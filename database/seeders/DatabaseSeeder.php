@@ -18,5 +18,29 @@ class DatabaseSeeder extends Seeder
         //     'name' => 'Test User',
         //     'email' => 'test@example.com',
         // ]);
+
+        \App\Models\Tenant::firstOrCreate([
+            'id' => 'rosalia'
+        ], [
+            'tenancy_db_name' => 'rosalia'
+        ])->domains()->firstOrCreate([
+            'domain' => 'rosalia'
+        ]);
+
+        /*
+
+        \App\Models\UnidadMonetaria::create([
+            'tipo' => 'UVT'
+        ]);
+
+        \App\Models\UnidadMonetaria::create([
+            'tipo' => 'SMMLV'
+        ]);
+
+        \App\Models\UnidadMonetaria::create([
+            'tipo' => 'Unidad'
+        ]);
+
+        */
     }
 }
