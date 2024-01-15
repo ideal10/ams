@@ -23,7 +23,7 @@ class StoreRangoAvaluoRequest extends FormRequest
     {
         return [
             'desde' => ['required', 'numeric'],
-            'hasta' => ['required', 'numeric'],
+            'hasta' => ['nullable', 'numeric'],
             'unidad_monetaria_id' => ['required', 'integer']
         ];
     }
