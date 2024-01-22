@@ -17,7 +17,7 @@ class DestinoEconomicoController extends Controller
      */
     public function index()
     {
-        return inertia('DestinoEconomicos/Index', [
+        return inertia('Parametros/DestinoEconomicos/Index', [
             'destinoEconomicos' => DestinoEconomico::withTrashed()->get()->map(function ($destino_economico) {
                 return [
                     'id' => $destino_economico->id,
@@ -34,7 +34,7 @@ class DestinoEconomicoController extends Controller
      */
     public function create()
     {
-        return inertia('DestinoEconomicos/Create', [
+        return inertia('Parametros/DestinoEconomicos/Create', [
             'codigoDestinoEconomicos' => CodigoDestinoEconomico::where('destino_economico_id', null)->get()->map(function ($codigo_destino_economico) {
                 return [
                     'id' => $codigo_destino_economico->id,
@@ -50,11 +50,13 @@ class DestinoEconomicoController extends Controller
     public function store(StoreDestinoEconomicoRequest $request)
     {
         // Store the destino economico...
-        $destino_economico = DestinoEconomico::create($request->safe()->except('codigo_destino_economicos'));
+        $destinoEconomico = DestinoEconomico::create($request->safe()->except('codigo_destino_economicos'));
+        $destinoEconomico->user = auth()->user();
+        $destinoEconomico->save();
 
         foreach ($request->safe()['codigo_destino_economicos'] as $codigo_destino_economico) {
             CodigoDestinoEconomico::find($codigo_destino_economico)
-                ->update(['destino_economico_id' => $destino_economico->id]);
+                ->update(['destino_economico_id' => $destinoEconomico->id]);
         }
 
         return to_route('destino_economicos.index');
@@ -73,7 +75,7 @@ class DestinoEconomicoController extends Controller
      */
     public function edit(DestinoEconomico $destinoEconomico)
     {
-        return inertia('DestinoEconomicos/Edit', [
+        return inertia('Parametros/DestinoEconomicos/Edit', [
             'destinoEconomico' => [
                 'id' => $destinoEconomico->id,
                 'nombre' => $destinoEconomico->nombre
@@ -109,6 +111,8 @@ class DestinoEconomicoController extends Controller
 
         // Update the destino economico...
         $destinoEconomico->update($request->safe()->except('codigo_destino_economicos'));
+        $destinoEconomico->user = auth()->user();
+        $destinoEconomico->save();
 
         foreach ($request->safe()['codigo_destino_economicos'] as $codigo_destino_economico) {
             CodigoDestinoEconomico::find($codigo_destino_economico['id'])

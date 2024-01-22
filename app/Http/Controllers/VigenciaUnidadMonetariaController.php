@@ -15,14 +15,14 @@ class VigenciaUnidadMonetariaController extends Controller
      */
     public function index()
     {
-        return inertia('VigenciaUnidadMonetarias/Index', [
-            'vigenciaUnidadMonetarias' => VigenciaUnidadMonetaria::withTrashed()->get()->map(function ($vigenciaUnidadMonetaria) {
+        return inertia('Parametros/VigenciaUnidadMonetarias/Index', [
+            'vigenciaUnidadMonetarias' => VigenciaUnidadMonetaria::withTrashed()->where('valor', '<>', 1)->get()->map(function ($vigenciaUnidadMonetaria) {
                 return [
                     'id' => $vigenciaUnidadMonetaria->id,
                     'vigencia' => $vigenciaUnidadMonetaria->vigencia,
                     'unidadMonetaria' => [
                         'id' => $vigenciaUnidadMonetaria->unidadMonetaria->id,
-                        'tipo' => $vigenciaUnidadMonetaria->unidadMonetaria->tipo
+                        'nombre' => $vigenciaUnidadMonetaria->unidadMonetaria->nombre
                     ],
                     'valor' => $vigenciaUnidadMonetaria->valor,
                     'state' => !$vigenciaUnidadMonetaria->trashed()
@@ -36,11 +36,11 @@ class VigenciaUnidadMonetariaController extends Controller
      */
     public function create()
     {
-        return inertia('VigenciaUnidadMonetarias/Create', [
+        return inertia('Parametros/VigenciaUnidadMonetarias/Create', [
             'unidadMonetarias' => UnidadMonetaria::all()->map(function ($unidadMonetaria) {
                 return [
                     'id' => $unidadMonetaria->id,
-                    'tipo' => $unidadMonetaria->tipo
+                    'nombre' => $unidadMonetaria->nombre
                 ];
             })
         ]);
@@ -70,7 +70,7 @@ class VigenciaUnidadMonetariaController extends Controller
      */
     public function edit(VigenciaUnidadMonetaria $vigenciaUnidadMonetaria)
     {
-        return inertia('VigenciaUnidadMonetarias/Edit', [
+        return inertia('Parametros/VigenciaUnidadMonetarias/Edit', [
             'vigenciaUnidadMonetaria' => [
                 'id' => $vigenciaUnidadMonetaria->id,
                 'vigencia' => $vigenciaUnidadMonetaria->vigencia,
@@ -80,7 +80,7 @@ class VigenciaUnidadMonetariaController extends Controller
             'unidadMonetarias' => UnidadMonetaria::all()->map(function ($unidadMonetaria) {
                 return [
                     'id' => $unidadMonetaria->id,
-                    'tipo' => $unidadMonetaria->tipo
+                    'nombre' => $unidadMonetaria->nombre
                 ];
             })
         ]);

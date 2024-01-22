@@ -14,11 +14,12 @@ class PredioTipoController extends Controller
      */
     public function index()
     {
-        return inertia('PredioTipos/Index', [
+        return inertia('Parametros/PredioTipos/Index', [
             'predioTipos' => PredioTipo::withTrashed()->get()->map(function ($predioTipo) {
                 return [
                     'id' => $predioTipo->id,
-                    'tipo' => $predioTipo->tipo,
+                    'nombre' => $predioTipo->nombre,
+                    'codigo' => $predioTipo->codigo,
                     'state' => !$predioTipo->trashed()
                 ];
             })
@@ -30,7 +31,7 @@ class PredioTipoController extends Controller
      */
     public function create()
     {
-        return inertia('PredioTipos/Create');
+        return inertia('Parametros/PredioTipos/Create');
     }
 
     /**
@@ -57,10 +58,11 @@ class PredioTipoController extends Controller
      */
     public function edit(PredioTipo $predioTipo)
     {
-        return inertia('PredioTipos/Edit', [
+        return inertia('Parametros/PredioTipos/Edit', [
             'predioTipo' => [
                 'id' => $predioTipo->id,
-                'tipo' => $predioTipo->tipo
+                'nombre' => $predioTipo->nombre,
+                'codigo' => $predioTipo->codigo,
             ]
         ]);
     }

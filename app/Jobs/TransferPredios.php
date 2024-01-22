@@ -10,7 +10,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Collection;
 
 class TransferPredios implements ShouldQueue, ShouldBeUnique
@@ -22,18 +21,14 @@ class TransferPredios implements ShouldQueue, ShouldBeUnique
      *
      * @var int
      */
-    public $timeout = 2000;
+    public $timeout = 180;
 
     /**
      * Execute the job.
      */
     public function handle(): void
     {
-        //Cache::put('transfer_predios', (object) ['total' => 0, 'count' => 0, 'finished' => false]);
-
-        $predios = Predio::all();
-
-        foreach ($predios as $predio) {
+        foreach (Predio::lazy() as $predio) {
             $this->transfer_predio($predio);
             $this->transfer_avaluos($predio->avaluos);
         }
@@ -49,8 +44,8 @@ class TransferPredios implements ShouldQueue, ShouldBeUnique
         // Format data for old database
         $tesopredios_data = [
             'cedulacatastral' => $predio->codigo_catastro,
-            'ord' => sprintf("%03d", $predio->orden),
-            'tot' => sprintf("%03d", $predio->total),
+            'ord' => sprintf('%03d', $predio->orden),
+            'tot' => sprintf('%03d', $predio->total),
             'e' => '',
             'd' => $predio->latest_historial_predio()->tipo_documento,
             'documento' => $predio->latest_historial_predio()->documento,
@@ -62,8 +57,8 @@ class TransferPredios implements ShouldQueue, ShouldBeUnique
             'avaluo' => $predio->latest_avaluo()->valor_avaluo,
             'vigencia' => $predio->latest_avaluo()->vigencia,
             'estado' => 'S',
-            'tipopredio' => $predio->latest_avaluo()->tipo_predio,
-            'clasifica' => $predio->latest_avaluo()->tipo_predio === 'rural' ? 1 : 2,
+            'tipopredio' => strtolower($predio->latest_avaluo()->predio_tipo->nombre),
+            'clasifica' => $predio->latest_avaluo()->predio_tipo->nombre === 'Rural' ? 1 : ($predio->latest_avaluo()->predio_tipo->nombre === 'Urbano' ? 2 : 0),
             'estratos' => ''
         ];
 
@@ -106,9 +101,9 @@ class TransferPredios implements ShouldQueue, ShouldBeUnique
                 'met2' => $avaluo->metros_cuadrados,
                 'areacon' => $avaluo->area_construida,
                 'tasa' => $avaluo->tasa_por_mil,
-                'tipopredio' => $avaluo->tipo_predio,
+                'tipopredio' => $avaluo->predio_tipo->nombre === 'Rural' ? 1 : ($avaluo->predio_tipo->nombre === 'Urbano' ? 2 : 0),
                 'estratos' => '',
-                'destino_economico' => $avaluo->destino_economico->codigo,
+                'destino_economico' => $avaluo->codigo_destino_economico->codigo,
                 'tasa_bomberil' => 0
             ];
 

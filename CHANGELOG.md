@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.2] - 2024-01-22
+
+feat(portal): public portal, municipality info and PDF dependencies
+
+- Home page and property search modal.
+- Login and registration modals.
+- Municipality information, interest jobs and PDF dependencies.
+
 ## [0.1.1] - 2023-12-29
 
 feat(predios): predio models, IGAC file import pipeline and SPA base

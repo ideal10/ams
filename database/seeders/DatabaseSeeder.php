@@ -12,35 +12,52 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
+        if (tenant() === null) {
+            \App\Models\Tenant::firstOrCreate([
+                'id' => 'rosalia'
+            ], [
+                'tenancy_db_name' => 'rosalia'
+            ])->domains()->firstOrCreate([
+                'domain' => 'rosalia'
+            ]);
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
-
-        \App\Models\Tenant::firstOrCreate([
-            'id' => 'rosalia'
-        ], [
-            'tenancy_db_name' => 'rosalia'
-        ])->domains()->firstOrCreate([
-            'domain' => 'rosalia'
-        ]);
-
-        /*
+            return;
+        }
 
         \App\Models\UnidadMonetaria::create([
-            'tipo' => 'UVT'
+            'nombre' => 'UVT'
         ]);
 
         \App\Models\UnidadMonetaria::create([
-            'tipo' => 'SMMLV'
+            'nombre' => 'SMMLV'
         ]);
 
-        \App\Models\UnidadMonetaria::create([
-            'tipo' => 'Unidad'
+        $unidad = \App\Models\UnidadMonetaria::create([
+            'nombre' => 'Unidad'
         ]);
 
-        */
+        for ($i = 1970; $i <= (int) now()->year; $i++) {
+            \App\Models\VigenciaUnidadMonetaria::create([
+                'vigencia' => $i,
+                'unidad_monetaria_id' => $unidad->id,
+                'valor' => 1
+            ]);
+        }
+
+        \App\Models\PredioTipo::create([
+            'nombre' => 'Rural',
+            'codigo' => '00'
+        ]);
+
+        \App\Models\PredioTipo::create([
+            'nombre' => 'Urbano',
+            'codigo' => '01'
+        ]);
+
+        for ($i = 1; $i <= 6; $i++) {
+            \App\Models\PredioEstrato::create([
+                'estrato' => $i
+            ]);
+        }
     }
 }
