@@ -5,6 +5,8 @@ import axios from 'axios'
 
 const props = defineProps({ predio: Object })
 
+const title = 'Consultar Estado de Cuenta: Predio ' + props.predio.codigo_catastro
+
 const estatutoFlags = computed(() => {
     return {
         descuento: props.predio.liquidacion.vigencias.some(v => v.predial_descuento > 0),
@@ -28,19 +30,19 @@ watch(selectedVigencias, selectedVigencias => {
     allSelected.value = selectedVigencias.length === props.predio.liquidacion.vigencias.length
 })
 
-const title = 'Consultar Estado de Cuenta: Predio ' + props.predio.codigo_catastro
-
 function create() {
     props.predio.totales = {
-        bomberil: selectedVigencias.value.reduce((a, v) => a + v.bomberil, 0),
-        alumbrado: selectedVigencias.value.reduce((a, v) => a + v.alumbrado, 0),
-        ambiental: selectedVigencias.value.reduce((a, v) => a + v.ambiental, 0),
-        intereses: selectedVigencias.value.reduce((a, v) => a + v.total_intereses, 0),
-        descuentos: selectedVigencias.value.reduce((a, v) => a + v.descuento_intereses, 0),
-        liquidacion: selectedVigencias.value.reduce((a, v) => a + v.total_liquidacion, 0),
-        predial: selectedVigencias.value.reduce((a, v) => a + v.predial, 0),
-        total_avaluo: selectedVigencias.value.reduce((a, v) => a + v.valor_avaluo, 0)
+        bomberil: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.bomberil, 0),
+        alumbrado: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.alumbrado, 0),
+        ambiental: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.ambiental, 0),
+        intereses: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.total_intereses, 0),
+        descuentos: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.descuento_intereses, 0),
+        liquidacion: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.total_liquidacion, 0),
+        predial: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial, 0),
+        total_avaluo: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.valor_avaluo, 0)
     }
+
+    props.predio.private = true
 
     axios.post(route('estado_cuentas.store', props.predio.id), { data: props.predio })
     .then(res => {
@@ -311,13 +313,6 @@ function create() {
                         </tfoot>
                     </table>
                 </div>
-
-                <!--
-                <button v-if="selectedVigencias.length !== 0" @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Generar estado de cuenta</button>
-                <div v-else class="p-4 mb-4 text-sm text-blue-800 rounded-lg bg-blue-50 dark:bg-gray-800 dark:text-blue-400" role="alert">
-                    <span class="font-medium">No ha seleccionado ninguna vigencia!</span> Para generar un estado de cuenta debe seleccionar al menos una vigencia.
-                </div>
-                -->
 
                 <button @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Generar estado de cuenta</button>
             </section>
