@@ -1,5 +1,6 @@
 <template>
-    <ModalConfirmarRegistro ref="rModalConfirmarRegistro" :documento="intVerContribuyente" :hideModal="hideModal" />
+    <ModalConfirmarRegistro ref="rModalConfirmarRegistro" :documento="intVerContribuyente" :hideModal="hideModal" :tenant="tenant" />
+
     <div id="modalRegistro" tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
         <div class="relative p-4 w-full lg:max-w-2xl md:max-w-4xl max-h-full">
             <!-- Modal content -->
@@ -63,7 +64,7 @@
                                 <div v-html="invalidPass"></div>
                             </div>
                             <div class="flex justify-between items-center mb-5">
-                                <button :disabled="loading" @click="loginUser" type="button" :class="{'text-white bg-greenp1 font-medium rounded-lg lg:text-sm md:text-2xl px-5 py-2.5 text-center me-2 inline-flex items-center': !loading,'text-black bg-white border border-gray-200 rounded-lg lg:text-sm md:text-2xl px-5 py-2.5 text-center me-2 inline-flex items-center':loading}">
+                                <button @click="loginUser" type="button" class="font-medium rounded-lg lg:text-sm md:text-2xl px-5 py-2.5 text-center me-2 inline-flex items-center" :class="{ 'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white': !loading, 'text-black bg-white border border-gray-200': loading }">
                                     <div v-if="loading">
                                         <svg aria-hidden="true" role="status" class="inline w-4 h-4 me-3 text-gray-200 animate-spin dark:text-gray-600" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
@@ -75,7 +76,7 @@
                                         Iniciar sesión
                                     </div>
                                 </button>
-                                <a href="#" class="lg:text-sm md:text-2xl text- text-gray-500 dark:text-white">¿Olvidaste la contraseña?</a>
+                                <a href="#" class="lg:text-sm md:text-2xl text-black dark:text-white">¿Olvidaste la contraseña?</a>
                             </div>
                             <hr>
                             <p class="lg:text-sm md:text-2xl text-gray-500 dark:text-gray-400">¿No tienes una cuenta? <button @click="changeTab('registrar')" type="button" class="text-black bg-white rounded-lg px-5 py-2.5 text-center dark:text-white dark:bg-gray-700">Registrate aquí</button></p>
@@ -96,7 +97,7 @@
                                 </div>
                             </div>
                             <div class="flex justify-between items-center">
-                                <button :disabled="loading" @click="verifyUser" type="button" :class="{'text-white bg-greenp1 font-medium rounded-lg lg:text-sm md:text-2xl px-5 py-2.5 text-center me-2 inline-flex items-center': !loading,'text-black bg-white border border-gray-200 rounded-lg lg:text-sm md:text-2xl px-5 py-2.5 text-center me-2 inline-flex items-center':loading}">
+                                <button @click="verifyUser" type="button" class="font-medium rounded-lg lg:text-sm md:text-2xl px-5 py-2.5 text-center me-2 inline-flex items-center" :class="{ 'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white': !loading, 'text-black bg-white border border-gray-200': loading }">
                                     <div v-if="loading">
                                         <svg aria-hidden="true" role="status" class="inline w-4 h-4 me-3 text-gray-200 animate-spin dark:text-gray-600" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
@@ -117,64 +118,68 @@
         </div>
     </div>
 </template>
-<script lang="ts" setup>
-    import {Ref,ref,defineEmits} from 'vue';
-    import { FwbTab, FwbTabs } from 'flowbite-vue'
-    import ModalConfirmarRegistro from './ModalConfirmarRegistro.vue';
+<script setup>
+import { ref } from 'vue'
+import { FwbTab, FwbTabs } from 'flowbite-vue'
+import ModalConfirmarRegistro from './ModalConfirmarRegistro.vue'
+const rModalConfirmarRegistro = ref(null)
 
-    const rModalConfirmarRegistro = ref<any>(null);
-    let loading:Ref<boolean> = ref(false);
-    let invalidContr:Ref<string> = ref("");
-    let invalidUser:Ref<string> = ref("");
-    let invalidPass:Ref<string> = ref("");
+const loading = ref(false)
+const invalidContr = ref()
+const invalidUser = ref()
+const invalidPass = ref()
 
-    const intVerContribuyente:Ref<number | null> = ref(null);
-    const intUsuario:Ref<number | null> = ref(null);
-    const strPass:Ref<string> = ref("");
-    const props = defineProps(['login']);
-    const emits = defineEmits(['hideModal',"showModal"]);
-    let activetab:Ref<string> = ref('iniciar');
+const intVerContribuyente = ref(null)
+const intUsuario = ref(null)
+const strPass = ref("")
+const props = defineProps(['login', 'tenant']);
+const emits = defineEmits(['hideModal',"showModal"])
+let activetab = ref('iniciar')
 
-    function verifyUser(){
-        if(intVerContribuyente.value !=null && intVerContribuyente.value > 100000 && intVerContribuyente.value < 9999999999){
+function verifyUser(){
+    if(intVerContribuyente.value !== null && intVerContribuyente.value > 100000 && intVerContribuyente.value < 9999999999){
+        loading.value = true;
+        setTimeout(() => {
+            loading.value = false
 
-            loading.value = true;
-            setTimeout(function(){
-                loading.value = false;
-                if(!props.login){
-                    showModal('modalConfirmarRegistro');
-                    hideModal('modalRegistro');
-                }
-            },2000)
-        }
+            if (!props.login) {
+                emits('showModal', 'modalConfirmarRegistro')
+                emits('hideModal', 'modalRegistro')
+            }
+        }, 2000)
     }
-    function loginUser(){
-        if(intUsuario.value !=null && strPass.value !="" &&(intUsuario.value > 100000 && intUsuario.value < 9999999999)){
-            loading.value = true;
-            setTimeout(function(){
-                loading.value = false;
-                invalidUser.value = '';
-                invalidPass.value = '';
-                if(!flag){
+}
 
-                }
-            },2000)
-        }else if(intUsuario.value < 100000 || intUsuario.value > 9999999999 || intUsuario.value ==null){
-            invalidUser.value = '<p class="mt-2 text-sm text-red-600 dark:text-red-500"><span class="font-medium">Oops!</span> El número de documento es invalido!</p>';
-        }else if(intUsuario.value ==null && strPass.value ==""){
-            invalidUser.value = '<p class="mt-2 text-sm text-red-600 dark:text-red-500"><Este class="font-medium">Este campo es obligatorio!</p>';
-            invalidPass.value ='<p class="mt-2 text-sm text-red-600 dark:text-red-500"><span class="font-medium">Este campo es obligatorio!</p>';
-        }else if(strPass.value =="" ){
-            invalidPass.value ='<p class="mt-2 text-sm text-red-600 dark:text-red-500"><span class="font-medium">Este campo es obligatorio!</p>';
-        }
+function loginUser() {
+    if (intUsuario.value !== null && strPass.value !== '' && intUsuario.value > 100000 && intUsuario.value < 9999999999) {
+        loading.value = true
+
+        setTimeout(() => {
+            loading.value = false
+            invalidUser.value = ''
+            invalidPass.value = ''
+
+            if(!flag){
+
+            }
+        }, 2000)
+    } else if (intUsuario.value < 100000 || intUsuario.value > 9999999999 || intUsuario.value == null) {
+        invalidUser.value = '<p class="mt-2 text-sm text-red-600 dark:text-red-500"><span class="font-medium">Oops!</span> El número de documento es invalido!</p>';
+    } else if (intUsuario.value ==null && strPass.value ==""){
+        invalidUser.value = '<p class="mt-2 text-sm text-red-600 dark:text-red-500"><Este class="font-medium">Este campo es obligatorio!</p>';
+        invalidPass.value ='<p class="mt-2 text-sm text-red-600 dark:text-red-500"><span class="font-medium">Este campo es obligatorio!</p>';
+    } else if (strPass.value === ''){
+        invalidPass.value ='<p class="mt-2 text-sm text-red-600 dark:text-red-500"><span class="font-medium">Este campo es obligatorio!</p>';
     }
-    function changeTab(tab){
-        activetab.value = tab;
-    }
-    function showModal(modal){
-        emits('showModal',modal);
-    }
-    function hideModal(modal){
-        emits('hideModal',modal);
-    }
+}
+
+function showModal(tab){
+    emits('showModal',tab);
+}
+function hideModal(tab){
+    emits('hideModal',tab);
+}
+function changeTab(tab){
+    activetab.value = tab;
+}
 </script>

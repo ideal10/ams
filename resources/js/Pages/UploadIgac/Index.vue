@@ -10,7 +10,7 @@ const step = ref(1)
 
 <template>
     <Layout :title="title">
-        <main class="p-4 mt-[69px] max-w-screen-xl mx-auto text-gray-900 dark:text-white">
+        <main class="p-4 pt-20 max-w-screen-xl mx-auto text-gray-900 dark:text-white">
             <h1 class="text-3xl text-left">{{ title }}</h1>
 
             <section class="border-t-2 mt-2 pt-6">
@@ -45,7 +45,7 @@ const step = ref(1)
 
                 <div class="w-full mt-2">
                     <Transition name="fade" mode="out-in">
-                        <component :is="step == 1 ? Form : Results" @step="step = 2"></component>
+                        <component :is="step == 1 ? Form : Results" @step="router.get(route('index')) /*step = 2*/"></component>
                     </Transition>
                 </div>
             </section>

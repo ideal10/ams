@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.3] - 2024-01-31
+
+feat(liquidation): predial liquidation, discounts, interest imports and responsive polish
+
+- Norma predial logic in the liquidation helper; discount and interest handling.
+- Interest and predio imports, estatutos editing, queue and job fixes.
+- Representante inscription form and responsive layout fixes.
+
 ## [0.1.2] - 2024-01-22
 
 feat(portal): public portal, municipality info and PDF dependencies

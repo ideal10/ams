@@ -6,7 +6,7 @@ use App\Http\Controllers\EstadoCuentaController;
 use App\Http\Controllers\EstatutoController;
 use App\Http\Controllers\EstratificacionController;
 use App\Http\Controllers\InteresController;
-use App\Http\Controllers\PredioController;
+use App\Http\Controllers\FacturaPredialController;
 use App\Http\Controllers\PredioEstratoController;
 use App\Http\Controllers\UploadIgacController;
 use App\Http\Controllers\RangoAvaluoController;
@@ -14,14 +14,13 @@ use App\Http\Controllers\UnidadMonetariaController;
 use App\Http\Controllers\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\PredioTipoController;
 use App\Http\Middleware\FinancieroAuth;
+use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Jobs\Tasificar;
 use App\Models\Predio;
-use App\Models\EstadoCuenta;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\PredioAvaluo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
-use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
 
 /*
 |--------------------------------------------------------------------------
@@ -35,19 +34,22 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 |
 */
 
-Route::middleware([
-    'web',
-    InitializeTenancyBySubdomain::class,
-    PreventAccessFromCentralDomains::class,
-])->group(function () {
+Route::group([
+    'prefix' => '/{tenant}',
+    'middleware' => [
+        'web',
+        InitializeTenancyByPath::class,
+        SetTenantDefaultParameter::class
+    ]
+], function () {
     Route::prefix('/financiero')->middleware(FinancieroAuth::class)->group(function () {
         Route::get('/login', function () {
             return inertia('Login');
         })->withoutMiddleware(FinancieroAuth::class)->name('login');
 
-        Route::get('/test', function () {
-            return Pdf::loadView('pdf.private.test')->stream();
-        })->name('test');
+        //Route::get('/test', function () {
+        //    return Pdf::loadView('pdf.private.test')->stream();
+        //})->name('test');
 
         Route::get('/', function () {
             return inertia('Index');
@@ -75,8 +77,15 @@ Route::middleware([
             Route::get('/dispatch', function () {
                 Tasificar::dispatch();
 
-                return to_route('tasificar.index');
+                return to_route('tasificar.process');
             })->name('tasificar.dispatch');
+
+            Route::get('/process', function () {
+                return inertia('Tasificar/Process', [
+                    'predios' => PredioAvaluo::where('tasa_por_mil', -1)->get(),
+                    'prediosTasa' => PredioAvaluo::whereNot('tasa_por_mil', -1)->get()
+                ]);
+            })->name('tasificar.process');
 
             Route::resource('rango_avaluos', RangoAvaluoController::class)->withTrashed();
             Route::resource('estratificacions', EstratificacionController::class)->withTrashed();
@@ -84,6 +93,10 @@ Route::middleware([
 
         Route::resource('upload_igac', UploadIgacController::class);
         Route::resource('estatutos', EstatutoController::class)->withTrashed();
+        Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
+
+        Route::get('/factura_predials/search', [FacturaPredialController::class, 'search'])->name('factura_predials.search');
+        Route::resource('factura_predials', FacturaPredialController::class)->withTrashed();
     });
 
     Route::name('public.')->group(function () {
@@ -106,16 +119,43 @@ Route::middleware([
             ]);
         })->name('impuesto_predial_unificado');
 
+        Route::get('/impuesto_industria_comercio',function(){
+            return inertia('Public/ImpuestoIndustriaComercio');
+        })->name('impuesto_industria_comercio');
+
         Route::get('/inscripcion',function(){
             return inertia('Public/Inscripcion');
         })->name('inscripcion');
 
-        Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
-        Route::get('estado_cuentas_view/{estado_cuenta}', function (EstadoCuenta $estadoCuenta) {
-            return view('pdf.estado_cuenta', ['estadoCuenta' => $estadoCuenta]);
-        });
-        Route::resource('liquidacion_predial',LiquidacionPredialController::class)->only(['show']);
+        Route::get('/normatividad',function(){
+            return inertia('Public/Normatividad');
+        })->name('normatividad');
 
-        Route::get('/predio', [PredioController::class, 'show'])->name('predio');
+        Route::get('/notificaciones',function(){
+            return inertia('Public/NotificacionesJuridicas');
+        })->name('notificaciones');
+
+        Route::get('/presentacion',function(){
+            return inertia('Public/PresentacionElectronica');
+        })->name('presentacion');
+
+        Route::get('/contacto',function(){
+            return inertia('Public/Contacto');
+        })->name('contacto');
+
+        Route::get('/preguntas',function(){
+            return inertia('Public/PreguntasFrecuentes');
+        })->name('preguntas');
+
+        Route::get('/manuales',function(){
+            return inertia('Public/ManualSistema');
+        })->name('manuales');
+
+        Route::get('/pago_confirmado',function(){
+            return inertia('Public/PagoConfirmado');
+        })->name('pago_confirmado');
+
+        Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
+        Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
     });
 });

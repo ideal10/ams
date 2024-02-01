@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -40,5 +41,16 @@ class Descuento extends Model
             ->first();
 
         return $incentivo !== null ? $incentivo->porcentaje : 0;
+    }
+
+    public static function firstDayWithoutDescuento()
+    {
+        $lastDescuento = self::where('es_nacional', false)
+            ->where('hasta', '>=', now()->month)
+            ->orderBy('hasta', 'asc')
+            ->first();
+
+        return $lastDescuento !== null ?
+            Carbon::createMidnightDate(null, $lastDescuento->hasta, 1)->lastOfMonth() : Carbon::createMidnightDate();
     }
 }

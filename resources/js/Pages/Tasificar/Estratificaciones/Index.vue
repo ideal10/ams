@@ -5,14 +5,12 @@ import StateIndicator from '~Components/StateIndicator.vue'
 import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 
-const props = defineProps({ estratificaciones: Array })
+defineProps({ estratificaciones: Array })
 
-function softDelete(allSelected) {
-    props.estratificaciones.forEach(async x => {
-        if (allSelected || x.selected) {
-            await axios.put(route('estratificacions.update', x.id), { 'toggle': true })
-        }
-    })
+function softDelete(selectedElements) {
+    selectedElements.forEach(async x =>
+        await axios.put(route('estratificacions.update', x.id), { 'toggle': true })
+    )
 
     router.reload()
 }
@@ -24,9 +22,9 @@ function formatTarifa($numbers, tarifa) {
 
         return `Rango ${tarifa.id} : ${desde} ~ ${hasta}`
     } else if (tarifa.type == "\\App\\Models\\PredioEstrato") {
-        return 'Estrato ' . tarifa.estrato
+        return 'Estrato ' + tarifa.estrato
     } else {
-        return 'Desconocida'
+        return 'Tarifa Desconocida'
     }
 }
 </script>
@@ -37,7 +35,7 @@ function formatTarifa($numbers, tarifa) {
             empty-message="No hay estratificaciones registradas."
             :headers="['Id', 'Vigencia', 'Tipo Predio', 'Destino Económico', 'Tarifa', 'Tasa', 'Estado']"
             :elements="estratificaciones"
-            :allow-create="true" :allow-edit="true" :allow-soft-delete="true" :allow-delete="false"
+            allow-create allow-edit allow-soft-delete
             @create="router.get(route('estratificacions.create'))"
             @edit="x => router.get(route('estratificacions.edit', x))"
             @soft-delete="softDelete"

@@ -1,10 +1,15 @@
 <?php
 
-namespace App\Calculations;
+namespace App\Helpers;
 
-class RoundPesos {
-    public static function round(int|float $value) {
+class Round
+{
+    public static function pesos(int|float $value) {
         $value = ceil($value);
+
+        return $value;
+
+        /*
         $last_digits = (int) substr((int) $value, -2);
 
         if ($last_digits > 50) {
@@ -14,5 +19,6 @@ class RoundPesos {
         } else {
             return $value;
         }
+        */
     }
 }

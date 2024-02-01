@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-    darkMode: 'media',
+    darkMode: 'class',
     content: [
         './resources/**/*.{blade.php,js,vue}',
         './node_modules/flowbite/**/*.{js,jsx,ts,tsx}',
@@ -9,9 +9,9 @@ export default {
     theme: {
         extend: {},
         colors: {
-            'greenp1': '#77dd77',
-            'bluep': '#84b6f4',
-            'greenp2': '#b0f2c2'
+            'greenp1': '#31C48D',
+            'bluep': '#3F83F8',
+            'greenp2': '#B0F2C2'
         }
     },
     plugins: [

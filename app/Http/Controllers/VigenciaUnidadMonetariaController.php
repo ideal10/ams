@@ -21,8 +21,8 @@ class VigenciaUnidadMonetariaController extends Controller
                     'id' => $vigenciaUnidadMonetaria->id,
                     'vigencia' => $vigenciaUnidadMonetaria->vigencia,
                     'unidadMonetaria' => [
-                        'id' => $vigenciaUnidadMonetaria->unidadMonetaria->id,
-                        'nombre' => $vigenciaUnidadMonetaria->unidadMonetaria->nombre
+                        'id' => $vigenciaUnidadMonetaria->unidad_monetaria->id,
+                        'nombre' => $vigenciaUnidadMonetaria->unidad_monetaria->nombre
                     ],
                     'valor' => $vigenciaUnidadMonetaria->valor,
                     'state' => !$vigenciaUnidadMonetaria->trashed()
@@ -52,7 +52,9 @@ class VigenciaUnidadMonetariaController extends Controller
     public function store(StoreVigenciaUnidadMonetariaRequest $request)
     {
         // Store the unidad monetaria...
-        VigenciaUnidadMonetaria::create($request->validated());
+        $vigenciaUnidadMonetaria = VigenciaUnidadMonetaria::create($request->validated());
+        $vigenciaUnidadMonetaria->user_id = auth()->id();
+        $vigenciaUnidadMonetaria->save();
 
         return to_route('vigencia_unidad_monetarias.index');
     }
@@ -74,7 +76,7 @@ class VigenciaUnidadMonetariaController extends Controller
             'vigenciaUnidadMonetaria' => [
                 'id' => $vigenciaUnidadMonetaria->id,
                 'vigencia' => $vigenciaUnidadMonetaria->vigencia,
-                'unidad_monetaria_id' => $vigenciaUnidadMonetaria->unidadMonetaria->id,
+                'unidad_monetaria_id' => $vigenciaUnidadMonetaria->unidad_monetaria->id,
                 'valor' => $vigenciaUnidadMonetaria->valor
             ],
             'unidadMonetarias' => UnidadMonetaria::all()->map(function ($unidadMonetaria) {
@@ -103,6 +105,8 @@ class VigenciaUnidadMonetariaController extends Controller
 
         // Update the unidad monetaria...
         $vigenciaUnidadMonetaria->update($request->validated());
+        $vigenciaUnidadMonetaria->user_id = auth()->id();
+        $vigenciaUnidadMonetaria->save();
 
         return to_route('vigencia_unidad_monetarias.index');
     }
