@@ -4,12 +4,12 @@ namespace App\Jobs;
 
 use App\Models\Predio;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class ImportPredios implements ShouldQueue
 {
@@ -20,7 +20,7 @@ class ImportPredios implements ShouldQueue
      *
      * @var int
      */
-    public $timeout = 5000;
+    public $timeout = 2400;
 
     private $tesoprediosavaluos;
 
@@ -34,34 +34,42 @@ class ImportPredios implements ShouldQueue
      */
     public function handle(): void
     {
-        $this->tesoprediosavaluos = DB::table('tesoprediosavaluos')->orderBy('vigencia')->lazy();
+        Predio::all()->pluck('codigo_catastro');
 
-        $old_predios_list = '';
+        $this->tesoprediosavaluos = DB::table('tesoprediosavaluos')
+            ->select('codigocatastral', 'tot', 'vigencia', 'pago', 'avaluo', 'tasa')
+            ->whereNotIn('codigocatastral', function (Builder $query) {
+                $query->select('codigo_catastro')->from('predios');
+            })
+            ->orderBy('vigencia')
+            ->lazy(500);
 
         foreach ($this->tesoprediosavaluos as $tesopredioavaluo) {
-            if (strlen($tesopredioavaluo->codigocatastral) === 25) {
+            if (strlen($tesopredioavaluo->codigocatastral) >= 25) {
                 $this->import($tesopredioavaluo);
-            } else {
-                $old_predios_list .= $tesopredioavaluo->codigocatastral . ',' . $tesopredioavaluo->tot . ',' . $tesopredioavaluo->ord . "\n";
             }
-        }
-
-        if ($old_predios_list !== '') {
-            Storage::put('old_predios/importpredios/' . now() . '.csv', $old_predios_list);
         }
     }
 
-    public function import($tesopredioavaluo)
+    private function import($tesopredioavaluo)
     {
-        Predio::firstOrCreate([
-            'codigo_catastro' => $tesopredioavaluo->codigocatastral,
-            'total' => ! $tesopredioavaluo->tot ? 1 : $tesopredioavaluo->tot
-        ])->avaluos()->updateOrCreate([
-            'vigencia' => $tesopredioavaluo->vigencia
+        $predio = Predio::updateOrCreate([
+            'codigo_catastro' => substr($tesopredioavaluo->codigocatastral, 0, 30)
         ], [
-            'pagado' => $tesopredioavaluo->pago != 'N',
-            'valor_avaluo' => $tesopredioavaluo->avaluo,
-            'tasa_por_mil' => $tesopredioavaluo->tasa
+            'total' => (int) (($tesopredioavaluo->tot == '') ? 1 : $tesopredioavaluo->tot)
         ]);
+
+        $avaluo = $predio->avaluos()->firstWhere('vigencia', (int) substr($tesopredioavaluo->vigencia, 0, 4));
+
+        if ($avaluo !== null) {
+            $avaluo->pagado = $tesopredioavaluo->pago != 'N';
+            $avaluo->save();
+        } else {
+            $avaluo = $predio->avaluos()->create([
+                'vigencia' => (int) substr($tesopredioavaluo->vigencia, 0, 4),
+                'pagado' => $tesopredioavaluo->pago != 'N',
+                'valor_avaluo' => (int) $tesopredioavaluo->avaluo
+            ]);
+        }
     }
 }

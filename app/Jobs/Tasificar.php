@@ -12,7 +12,7 @@ use App\Models\Predio;
 use App\Models\PredioAvaluo;
 use App\Models\PredioInformacion;
 use App\Models\VigenciaUnidadMonetaria;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class Tasificar implements ShouldQueue
@@ -36,19 +36,12 @@ class Tasificar implements ShouldQueue
         $estratificaciones = Estratificacion::all();
         $this->vigencia_unidad_monetarias = VigenciaUnidadMonetaria::all();
 
-        foreach (Predio::lazy() as $predio) {
-            foreach ($predio->avaluos()->where('tasa_por_mil', -1)
-                ->lazyById() as $avaluo) {
-                $date_start = Carbon::create($avaluo->vigencia, 1, 1);
-                $date_end = Carbon::create($avaluo->vigencia, 12, 31);
+        foreach (PredioAvaluo::where('tasa_por_mil', -1)
+            ->get() as $avaluo) {
 
-                $informacion = $predio->informacions()
-                    ->whereBetween('created_at', [$date_start, $date_end])
-                    ->orderBy('created_at', 'desc')
-                    ->first();
+            $informacion = $avaluo->predio->informacion_on($avaluo->vigencia);
 
-                $this->tasificar_avaluo($avaluo, $informacion, $estratificaciones);
-            }
+            $this->tasificar_avaluo($avaluo, $informacion, $estratificaciones);
         }
     }
 
@@ -62,19 +55,31 @@ class Tasificar implements ShouldQueue
     private function tasificar_avaluo(PredioAvaluo $avaluo, PredioInformacion $informacion, $estratificaciones): void
     {
         if ($informacion->codigo_destino_economico->destino_economico === null) {
+            Log::error('tenant: ' . tenant()->id . ', No se encontró destino económico para el predio: ' . $avaluo->predio->id);
             return;
         }
 
         $estratificacionesAvaluo = $estratificaciones
             ->where('vigencia', $avaluo->vigencia)
-            ->where('predio_tipo_id', $avaluo->predio_tipo->id)
-            ->where('destino_economico_id', $avaluo->codigo_destino_economico->destino_economico->id)
-            ->all();
+            ->where('predio_tipo_id', $informacion->get_predio_tipo())
+            ->where('destino_economico_id', $informacion->codigo_destino_economico->destino_economico->id);
+
+        if ($estratificacionesAvaluo->count() === 0) {
+            Log::error('tenant: ' . tenant()->id . ', No se encontró estratificación para el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
+            return;
+        }
+
+        $found = false;
 
         foreach($estratificacionesAvaluo as $estratificacion) {
             if ($this->check_estratificacion($avaluo, $informacion, $estratificacion)) {
+                $found = true;
                 break;
             }
+        }
+
+        if (!$found) {
+            Log::error('tenant: ' . tenant()->id . ', No se tasificó el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
         }
     }
 
@@ -96,7 +101,7 @@ class Tasificar implements ShouldQueue
                     ->where('unidad_monetaria_id', $rangoAvaluo->unidad_monetaria->id)
                     ->first();
 
-                if ($vigencia_unidad === null || $vigencia_unidad->valor !== 1.0) {
+                if ($vigencia_unidad === null || $vigencia_unidad->valor != 1.0) {
                     throw new RuntimeException('La unidad monetaria "Unidad" no tiene valor 1!');
                 }
             } else {
@@ -110,16 +115,17 @@ class Tasificar implements ShouldQueue
                 }
             }
 
-            $valor_avaluo = $avaluo->valor_avaluo;
+            $valor_avaluo = ceil($avaluo->valor_avaluo / $vigencia_unidad->valor);
+            $desde = (float) $rangoAvaluo->desde;
+            $hasta = (float) $rangoAvaluo->hasta;
 
-            $desde = $rangoAvaluo->desde * $vigencia_unidad->valor;
-            $hasta = $rangoAvaluo->hasta * $vigencia_unidad->valor;
-
-            if ($valor_avaluo >= $desde && ($hasta < 0 || $valor_avaluo <= $hasta)) {
+            if ($valor_avaluo >= $desde && (($hasta == -1.0) || $valor_avaluo <= $hasta)) {
                 $avaluo->tasa_por_mil = $estratificacion->tasa;
                 $avaluo->save();
 
                 return true;
+            } else {
+                Log::warning('tenant: ' . tenant()->id . ', El avaluo ' . $valor_avaluo . ' no está en el rango (' . $desde . ', ' . $hasta . ') ' . $vigencia_unidad->unidad_monetaria->nombre);
             }
         } else if ($estratificacion->tarifa_type === '\App\Models\PredioEstrato') {
             $predioEstrato = $estratificacion->tarifa;

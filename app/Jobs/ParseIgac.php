@@ -57,39 +57,36 @@ class ParseIgac implements ShouldQueue
                 'orden' => $r1_data->orden,
                 'created_at' => $r1_data->vigencia
             ], [
-                'nombre' => $r1_data->nombre_propietario,
+                'nombre_propietario' => $r1_data->nombre_propietario,
                 'tipo_documento' => $r1_data->tipo_documento,
                 'documento' => $r1_data->documento
             ]);
 
-            if (! $predio->informacions()->where('created_at', $r1_data->vigencia)->first()) {
+            if ($predio->informacions()->firstWhere('created_at', $r1_data->vigencia) === null) {
                 // Find or create CodigoDestinoEconomico
                 $codigo_destino_economico = CodigoDestinoEconomico::firstOrCreate([
                     'codigo' => $r1_data->codigo_destino_economico
                 ]);
 
-                $predio_tipo = $predio_tipos->where('codigo', $r1_data->tipo_predio)->firstOrFail();
+                $predio_tipo = $predio_tipos->firstWhere('codigo', $r1_data->tipo_predio);
+                $predio_tipo ??= $predio_tipos->find(2); // Default to Urbano (2)
 
-                // Update or create Predio Informacion
-                $informacion = $predio->informacions()->create([
-                    'created_at' => $r1_data->vigencia
-                ], [
+                // Create Predio Informacion
+                $predio->informacions()->create([
+                    'created_at' => $r1_data->vigencia,
                     'direccion' => $r1_data->direccion,
                     'hectareas' => $r1_data->hectareas,
                     'metros_cuadrados' => $r1_data->metros_cuadrados,
-                    'area_construida' => $r1_data->area_construida
+                    'area_construida' => $r1_data->area_construida,
+                    'codigo_destino_economico_id' => $codigo_destino_economico->id,
+                    'predio_tipo_id' => $predio_tipo->id
                 ]);
-
-                $informacion->codigo_destino_economico()->associate($codigo_destino_economico);
-                $informacion->predio_tipo()->associate($predio_tipo);
-                $informacion->save();
             }
 
-            if (! $predio->avaluos()->where('vigencia', $r1_data->vigencia->year)->first()) {
-                // Update or create Predio Avaluo
-                $predio->avaluos()->updateOrCreate([
-                    'vigencia' => $r1_data->vigencia->year
-                ], [
+            if ($predio->avaluos()->firstWhere('vigencia', $r1_data->vigencia->year) === null) {
+                // Create Predio Avaluo
+                $predio->avaluos()->create([
+                    'vigencia' => $r1_data->vigencia->year,
                     'valor_avaluo' => $r1_data->valor_avaluo
                 ]);
             }
@@ -120,7 +117,7 @@ class ParseIgac implements ShouldQueue
                 return;
             }
 
-            $predio_estrato = PredioEstrato::where('estrato', $r2_data->estrato)->firstOrFail();
+            $predio_estrato = PredioEstrato::firstOrFail('estrato', $r2_data->estrato);
 
             // Find and update latest informacion
             $predio->latest_informacion()

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Helpers\Liquidacion;
 use App\Helpers\Censor;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
@@ -67,13 +68,42 @@ class Predio extends Model
     }
 
     /**
+     * Get the closest informacion for a given vigencia
+     */
+    public function informacion_on($vigencia): PredioInformacion
+    {
+        return $this->informacions()
+                ->firstWhere('created_at', Carbon::create($vigencia))
+            ?? $this->informacions()
+                ->orderByDesc('created_at')
+                ->first();
+    }
+
+    /**
+     * Get the closest main propietario for a given vigencia
+     */
+    public function main_propietario_on($vigencia): PredioPropietario
+    {
+        return $this->propietarios()
+            ->whereBetween('orden', [1, $this->main_propietario])
+            ->where('created_at', '>=', Carbon::create($vigencia))
+            ->orderBy('created_at')
+            ->orderByDesc('orden')
+            ->first();
+    }
+
+    /**
      * Get the main predio propietario for the predio.
      */
     public function main_propietario(): PredioPropietario
     {
         return $this->propietarios()
-            ->where('orden', $this->main_propietario)
-            ->first() ?? $this->propietarios()->first();
+                ->where('orden', $this->main_propietario)
+                ->first()
+            ?? $this->propietarios()
+                ->orderByDesc('created_at')
+                ->orderBy('orden')
+                ->first();
     }
 
     public function factura_predials(): Collection
@@ -93,6 +123,7 @@ class Predio extends Model
                 'predios.id',
                 'codigo_catastro',
                 'total',
+                'predio_propietarios.orden',
                 'predio_informacions.direccion',
                 'predio_propietarios.documento',
                 'predio_propietarios.nombre_propietario',
@@ -104,7 +135,7 @@ class Predio extends Model
             ->where('codigo_catastro', 'like', '%' . $query . '%')
             ->orWhere('predio_informacions.direccion', 'like', '%' . $query . '%');
 
-        if (!$sensible) {
+        if (! $sensible) {
             $prediosQuery = $prediosQuery
                 ->orWhere('predio_propietarios.documento', 'like', '%' . $query . '%')
                 ->orWhere('predio_propietarios.nombre_propietario', 'like', '%' . $query . '%');
@@ -114,6 +145,7 @@ class Predio extends Model
                 'predios.id',
                 'codigo_catastro',
                 'total',
+                'predio_propietarios.orden',
                 'predio_informacions.direccion',
                 'predio_propietarios.documento',
                 'predio_propietarios.nombre_propietario',
@@ -130,6 +162,16 @@ class Predio extends Model
             }
         }
 
+        foreach ($predios as $predio) {
+            if ($sensible) {
+                $predio->documento = Censor::str($predio->documento, -2);
+                $predio->nombre_propietario = Censor::str($predio->nombre_propietario);
+            }
+
+            $predio->total = sprintf('%03d', $predio->total);
+            $predio->orden = sprintf('%03d', $predio->orden);
+        }
+
         return $predios;
     }
 
@@ -140,10 +182,10 @@ class Predio extends Model
 
         $main_propietario = $predio->main_propietario();
         $latest_info = $predio->latest_informacion();
-        $destino_economico = $predio->latest_avaluo()->codigo_destino_economico->destino_economico?->nombre ??
-            'Código: ' . $predio->latest_avaluo()->codigo_destino_economico->codigo;
 
-        $codigo_destino_economico = $predio->latest_avaluo()->codigo_destino_economico->codigo;
+        $codigo_destino_economico = $latest_info->codigo_destino_economico;
+        $destino_economico = $codigo_destino_economico->destino_economico?->nombre ??
+            'Código: ' . $codigo_destino_economico->codigo;
 
         $interes_vigente = Interes::getInteresVigente();
 
@@ -165,7 +207,7 @@ class Predio extends Model
             'predio_tipo' => $latest_info->predio_tipo->nombre,
             'predio_tipo_codigo' => $sensible ? null : $latest_info->predio_tipo->codigo,
             'destino_economico' => $destino_economico,
-            'codigo_destino_economico' => $sensible ? null : $codigo_destino_economico,
+            'codigo_destino_economico' => $sensible ? null : $codigo_destino_economico->codigo,
             'interes_vigente' => $interes_vigente?->moratorio ?? 0,
             'descuento_vigente' => $liquidacion->descuento_incentivo,
             'liquidacion' => $liquidacion->toArray(),

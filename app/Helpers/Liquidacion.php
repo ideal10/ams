@@ -15,6 +15,7 @@ class Liquidacion
     private Predio $predio;
     private Collection $estatutos;
     private Collection $avaluos;
+    private Collection $intereses;
 
     public array $vigencias = [];
     public int $descuento_incentivo = 0;
@@ -43,8 +44,13 @@ class Liquidacion
         $this->descuento_incentivo = Descuento::getDescuentoIncentivo();
         $this->descuento_intereses = Descuento::getDescuentoIntereses();
 
+        $vigencias ??= $this->predio->avaluos()->pluck('vigencia');
+
+        $this->intereses = Interes::whereIn('vigencia', $vigencias)->get();
+
         $this->avaluos = $this->predio->avaluos()
-            ->whereIn('vigencia', $vigencias ?? $this->predio->avaluos()->pluck('vigencia'))
+            ->whereIn('vigencia', $vigencias)
+            ->orderByDesc('vigencia')
             ->get();
 
         foreach ($this->avaluos as $avaluo) {
@@ -119,10 +125,11 @@ class Liquidacion
 
         if ($result['estatuto']->norma_predial && $avaluo->vigencia == now()->year) {
             $avaluo_anterior = $this->predio->avaluos()
+                ->where('tasa_por_mil', '<>', -1.0)
                 ->where('vigencia', $avaluo->vigencia - 1)
                 ->first();
 
-            if($avaluo_anterior) {
+            if($avaluo_anterior !== null) {
                 $predial_anterior = $this->calculate_tarifa(
                     $avaluo_anterior->valor_avaluo,
                     $avaluo_anterior->tasa_por_mil
@@ -155,14 +162,16 @@ class Liquidacion
             );
         }
 
+        $info = $this->predio->informacion_on($avaluo->vigencia);
+
         if ($result['estatuto']->alumbrado) {
-            if ($result['estatuto']->alumbrado_urbano && $avaluo->predio_tipo->codigo === '01') {
+            if ($result['estatuto']->alumbrado_urbano && $info->get_predio_tipo() === 2) {
                 $result['alumbrado'] = $this->calculate_tarifa(
                     $result['valor_avaluo'],
                     $result['estatuto']->alumbrado_tasa,
                     $result['estatuto']->alumbrado_tarifa
                 );
-            } else if ($result['estatuto']->alumbrado_rural && $avaluo->predio_tipo->codigo === '00') {
+            } else if ($result['estatuto']->alumbrado_rural && $info->get_predio_tipo() === 2) {
                 $result['alumbrado'] = $this->calculate_tarifa(
                     $result['valor_avaluo'],
                     $result['estatuto']->alumbrado_tasa,
@@ -171,26 +180,52 @@ class Liquidacion
             }
         }
 
-        $result['total_liquidacion'] = Round::pesos($result['predial'] + $result['bomberil'] + $result['ambiental'] + $result['alumbrado'] + $result['estatuto']->recibo_caja);
+        $result['total_liquidacion'] = Round::pesos(
+            $result['predial'] +
+            $result['bomberil'] +
+            $result['ambiental'] +
+            $result['alumbrado'] +
+            $result['estatuto']->recibo_caja
+        );
 
         if ($result['vigencia'] != now()->year || $this->descuento_incentivo == 0) {
             $from = new Carbon($result['vigencia'] . '-01-01');
 
             $result['dias_mora'] = Interes::diasMora($from);
 
-            $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from);
-            $result['predial_descuento_intereses'] = $this->calculate_tarifa($result['predial_intereses'], $this->descuento_intereses, false);
+            $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, null, $this->intereses);
+            $result['predial_descuento_intereses'] = $this->calculate_tarifa(
+                $result['predial_intereses'],
+                $this->descuento_intereses,
+                false
+            );
 
-            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from);
-            $result['bomberil_descuento_intereses'] = $this->calculate_tarifa($result['bomberil_intereses'], $this->descuento_intereses, false);
+            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, null, $this->intereses);
+            $result['bomberil_descuento_intereses'] = $this->calculate_tarifa(
+                $result['bomberil_intereses'],
+                $this->descuento_intereses,
+                false
+            );
 
-            $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from);
-            $result['ambiental_descuento_intereses'] = $this->calculate_tarifa($result['ambiental_intereses'], $this->descuento_intereses, false);
+            $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, null, $this->intereses);
+            $result['ambiental_descuento_intereses'] = $this->calculate_tarifa(
+                $result['ambiental_intereses'],
+                $this->descuento_intereses,
+                false
+            );
 
-            $result['descuento_intereses'] = Round::pesos($result['predial_descuento_intereses'] + $result['bomberil_descuento_intereses'] + $result['ambiental_descuento_intereses']);
+            $result['descuento_intereses'] = Round::pesos(
+                $result['predial_descuento_intereses'] +
+                $result['bomberil_descuento_intereses'] +
+                $result['ambiental_descuento_intereses']
+            );
 
-            $result['total_intereses'] = Round::pesos(($result['predial_intereses'] + $result['bomberil_intereses'] + $result['ambiental_intereses']) -
-                $result['descuento_intereses']);
+            $result['total_intereses'] = Round::pesos((
+                    $result['predial_intereses'] +
+                    $result['bomberil_intereses'] +
+                    $result['ambiental_intereses']
+                ) - $result['descuento_intereses']
+            );
 
             $result['total_liquidacion'] += $result['total_intereses'];
         }

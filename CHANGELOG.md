@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.4] - 2024-02-03
+
+feat(ica): industria y comercio views, Wompi widget, Telescope and Pulse
+
+- Industria y comercio views with stepper pagination.
+- Wompi payment widget.
+- Laravel Telescope and Pulse setup.
+
 ## [0.1.3] - 2024-01-31
 
 feat(liquidation): predial liquidation, discounts, interest imports and responsive polish
