@@ -27,7 +27,7 @@ class Descuento extends Model
             ->orderByDesc('hasta')
             ->first();
 
-        return $nacional !== null ? $nacional->porcentaje : 0;
+        return $nacional?->porcentaje ?? 0;
     }
 
     public static function getDescuentoIncentivo($date = null)
@@ -40,10 +40,10 @@ class Descuento extends Model
             ->orderBy('hasta')
             ->first();
 
-        return $incentivo !== null ? $incentivo->porcentaje : 0;
+        return $incentivo?->porcentaje ?? -1;
     }
 
-    public static function firstDayWithoutDescuento()
+    public static function lastDay(): Carbon
     {
         $lastDescuento = self::where('es_nacional', false)
             ->where('hasta', '>=', now()->month)
@@ -51,6 +51,6 @@ class Descuento extends Model
             ->first();
 
         return $lastDescuento !== null ?
-            Carbon::createMidnightDate(null, $lastDescuento->hasta, 1)->lastOfMonth() : Carbon::createMidnightDate();
+            Carbon::create(null, $lastDescuento->hasta)->endOfMonth() : Carbon::createMidnightDate();
     }
 }

@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use Milon\Barcode\Facades\DNS1DFacade;
 
 class FacturaPredial extends Model
 {
-    use HasFactory, SoftDeletes;
+    use SoftDeletes;
 
     protected $guarded = [];
 
@@ -17,26 +18,44 @@ class FacturaPredial extends Model
         'data' => 'array'
     ];
 
-    public function predio(): BelongsTo
-    {
-        return $this->belongsTo(Predio::class);
-    }
-
-    public static function getPagueHasta($vigencias)
+    public static function getPagueHasta($vigencias): \Illuminate\Support\Carbon
     {
         $pague_hasta = now();
 
         $deuda = $vigencias->filter(function ($v) {
             return $v['selected'] ?? $v['isSelected'] ?? false;
         })
-        ->every(function ($vigencia) {
+        ->contains(function ($vigencia) {
             return $vigencia['total_intereses'] > 0 || $vigencia['vigencia'] < now()->year;
         });
 
         if (! $deuda) {
-            $pague_hasta = Descuento::firstDayWithoutDescuento();
+            $pague_hasta = Descuento::lastDay();
         }
 
         return $pague_hasta;
+    }
+
+    public static function generateBarcode($id, $total_liquidacion, $pague_hasta)
+    {
+        $codigo_barras = DB::table('codigosbarras')
+            ->where('estado', 'S')
+            ->where('tipo', '01')
+            ->first(['codigo', 'codini']);
+
+        $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
+            sprintf('%07d', $id) . '111005001' .
+            chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
+            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+
+        $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
+            sprintf('%07d', $id) . '111005001' .
+            '(3900)' . sprintf('%010d', $total_liquidacion) .
+            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+
+        return [
+            'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
+            'human' => $barcode_human
+        ];
     }
 }

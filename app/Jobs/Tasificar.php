@@ -37,9 +37,16 @@ class Tasificar implements ShouldQueue
         $this->vigencia_unidad_monetarias = VigenciaUnidadMonetaria::all();
 
         foreach (PredioAvaluo::where('tasa_por_mil', -1)
-            ->get() as $avaluo) {
+            ->orderBy('predio_id')
+            ->orderBy('vigencia')
+            ->lazyById() as $avaluo) {
 
             $informacion = $avaluo->predio->informacion_on($avaluo->vigencia);
+
+            if ($informacion === null) {
+                Log::error('tenant: ' . tenant()->id . ', No se encontró información para el predio: ' . $avaluo->predio->id);
+                continue;
+            }
 
             $this->tasificar_avaluo($avaluo, $informacion, $estratificaciones);
         }
@@ -55,7 +62,7 @@ class Tasificar implements ShouldQueue
     private function tasificar_avaluo(PredioAvaluo $avaluo, PredioInformacion $informacion, $estratificaciones): void
     {
         if ($informacion->codigo_destino_economico->destino_economico === null) {
-            Log::error('tenant: ' . tenant()->id . ', No se encontró destino económico para el predio: ' . $avaluo->predio->id);
+            Log::error('tenant: ' . tenant()->id . ', No se encontró destino económico para el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
             return;
         }
 
@@ -65,7 +72,7 @@ class Tasificar implements ShouldQueue
             ->where('destino_economico_id', $informacion->codigo_destino_economico->destino_economico->id);
 
         if ($estratificacionesAvaluo->count() === 0) {
-            Log::error('tenant: ' . tenant()->id . ', No se encontró estratificación para el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
+            Log::warning('tenant: ' . tenant()->id . ', No se encontró estratificación para el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
             return;
         }
 
@@ -78,8 +85,8 @@ class Tasificar implements ShouldQueue
             }
         }
 
-        if (!$found) {
-            Log::error('tenant: ' . tenant()->id . ', No se tasificó el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
+        if (! $found) {
+            Log::warning('tenant: ' . tenant()->id . ', No se tasificó el predio: ' . $avaluo->predio->id . ', vigencia: ' . $avaluo->vigencia);
         }
     }
 
@@ -111,7 +118,8 @@ class Tasificar implements ShouldQueue
                     ->first();
 
                 if ($vigencia_unidad === null) {
-                    throw new RuntimeException('No se encontró vigencia unidad monetaria para la vigencia ' . $avaluo->vigencia);
+                    Log::error('No se encontró vigencia unidad monetaria para la vigencia ' . $avaluo->vigencia);
+                    return false;
                 }
             }
 
@@ -125,7 +133,7 @@ class Tasificar implements ShouldQueue
 
                 return true;
             } else {
-                Log::warning('tenant: ' . tenant()->id . ', El avaluo ' . $valor_avaluo . ' no está en el rango (' . $desde . ', ' . $hasta . ') ' . $vigencia_unidad->unidad_monetaria->nombre);
+                Log::debug('tenant: ' . tenant()->id . ', El avaluo ' . $valor_avaluo . ' no está en el rango (' . $desde . ', ' . $hasta . ') ' . $vigencia_unidad->unidad_monetaria->nombre);
             }
         } else if ($estratificacion->tarifa_type === '\App\Models\PredioEstrato') {
             $predioEstrato = $estratificacion->tarifa;

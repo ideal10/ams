@@ -17,7 +17,8 @@ class Liquidacion
     private Collection $avaluos;
     private Collection $intereses;
 
-    public array $vigencias = [];
+    public Collection $results;
+    public bool $has_deuda = false;
     public int $descuento_incentivo = 0;
     public int $descuento_intereses = 0;
     public float $total_liquidacion = 0;
@@ -50,12 +51,19 @@ class Liquidacion
 
         $this->avaluos = $this->predio->avaluos()
             ->whereIn('vigencia', $vigencias)
-            ->orderByDesc('vigencia')
+            ->orderBy('vigencia')
             ->get();
+
+        $this->has_deuda = $this->avaluos
+            ->where('vigencia', '<>', now()->year)
+            ->where('pagado', false)
+            ->isNotEmpty();
+
+        $this->results = new Collection();
 
         foreach ($this->avaluos as $avaluo) {
             if (($result = $this->liquidar($avaluo)) !== null) {
-                array_push($this->vigencias, $result);
+                $this->results->push($result);
             }
         }
     }
@@ -63,8 +71,9 @@ class Liquidacion
     public function toArray() : array
     {
         return [
-            'vigencias' => $this->vigencias,
+            'vigencias' => $this->results->sortByDesc('vigencia')->values()->all(),
             'predio_id' => $this->predio->id,
+            'codigo_catastro' => $this->predio->codigo_catastro,
             'total_liquidacion' => $this->total_liquidacion,
             'total_valor_avaluo' => $this->total_valor_avaluo,
             'total_predial' => $this->total_predial,
@@ -80,6 +89,49 @@ class Liquidacion
             'total_alumbrado' => $this->total_alumbrado,
             'total_intereses' => $this->total_intereses
         ];
+    }
+
+    private function liquidacionAnterior($result, $current_avaluo): array|null
+    {
+        $avaluo = $this->predio->avaluos()
+            ->whereNot('tasa_por_mil', -1.0)
+            ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
+
+        if ($avaluo !== null) {
+            $liquidacion = [
+                'vigencia' => $avaluo->vigencia,
+                'predial' => $this->calculate_tarifa(
+                    $avaluo->valor_avaluo,
+                    $avaluo->tasa_por_mil
+                )
+            ];
+
+            $liquidacion_anterior = $this->liquidacionAnterior($result, $avaluo);
+
+            if ($liquidacion_anterior !== null) {
+                $predial_anterior = $liquidacion_anterior['predial'];
+                $predial_anterior_doble = $predial_anterior * 2;
+                $info = $this->predio->informacion_on($avaluo->vigencia);
+                $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
+
+                $has_changed = $info_anterior === null ||
+                    Carbon::create($avaluo->vigencia) != $info->created_at ||
+                    Carbon::create($liquidacion_anterior['vigencia']) != $info_anterior->created_at ||
+                    ($info_anterior->area_construida == 0 && $info->area_construida > 0);
+
+                $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_doble)
+                    ? $predial_anterior + $this->calculate_tarifa(
+                        $predial_anterior,
+                        $result['estatuto']->norma_predial_tasa,
+                        false
+                    )
+                    : $liquidacion['predial'];
+            }
+
+            return $liquidacion;
+        } else {
+            return null;
+        }
     }
 
     private function liquidar(PredioAvaluo $avaluo)
@@ -121,27 +173,50 @@ class Liquidacion
             return $result;
         }
 
+        if ($result['vigencia'] == now()->year) {
+            if ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda) {
+                $apply_descuento = -1;
+            } else {
+                $apply_descuento = $this->descuento_incentivo >= 0 ? 0 : 1;
+            }
+        } else {
+            $apply_descuento = 1;
+        }
+
         $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil']);
 
-        if ($result['estatuto']->norma_predial && $avaluo->vigencia == now()->year) {
-            $avaluo_anterior = $this->predio->avaluos()
+        $info = $this->predio->informacion_on($avaluo->vigencia);
+
+        if ($result['estatuto']->norma_predial) {
+            $liquidacion_anterior = $this->results
                 ->where('tasa_por_mil', '<>', -1.0)
-                ->where('vigencia', $avaluo->vigencia - 1)
-                ->first();
+                ->firstWhere('vigencia', $avaluo->vigencia - 1)
+            ?? $this->liquidacionAnterior($result, $avaluo);
 
-            if($avaluo_anterior !== null) {
-                $predial_anterior = $this->calculate_tarifa(
-                    $avaluo_anterior->valor_avaluo,
-                    $avaluo_anterior->tasa_por_mil
-                );
+            if ($liquidacion_anterior !== null) {
+                $predial_anterior = $liquidacion_anterior['predial'];
+                $predial_anterior_doble = $predial_anterior * 2;
+                $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
 
-                $predial_anterior *= 2;
+                $has_changed = $info_anterior === null ||
+                    Carbon::create($avaluo->vigencia) != $info->created_at ||
+                    Carbon::create($liquidacion_anterior['vigencia']) != $info_anterior->created_at ||
+                    ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
-                $result['predial'] = $result['predial'] > $predial_anterior ? $predial_anterior : $result['predial'];
+                $result['predial'] = (! $has_changed) && ($result['predial'] > $predial_anterior_doble)
+                    ? $predial_anterior + $this->calculate_tarifa(
+                        $predial_anterior,
+                        $result['estatuto']->norma_predial_tasa,
+                        false
+                    )
+                    : $result['predial'];
             }
         }
 
-        if ($result['vigencia'] == now()->year && $this->descuento_incentivo > 0) {
+        $result['predial'] = $result['predial'] > $result['estatuto']->min_predial
+            ? $result['predial'] : $result['estatuto']->min_predial;
+
+        if ($apply_descuento == 0) {
             $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false);
             $result['predial'] -= $result['predial_descuento'];
         }
@@ -162,16 +237,14 @@ class Liquidacion
             );
         }
 
-        $info = $this->predio->informacion_on($avaluo->vigencia);
-
         if ($result['estatuto']->alumbrado) {
-            if ($result['estatuto']->alumbrado_urbano && $info->get_predio_tipo() === 2) {
+            if ($result['estatuto']->alumbrado_rural && $info->get_predio_tipo() === 1) {
                 $result['alumbrado'] = $this->calculate_tarifa(
                     $result['valor_avaluo'],
                     $result['estatuto']->alumbrado_tasa,
                     $result['estatuto']->alumbrado_tarifa
                 );
-            } else if ($result['estatuto']->alumbrado_rural && $info->get_predio_tipo() === 2) {
+            } else if ($result['estatuto']->alumbrado_urbano && $info->get_predio_tipo() === 2) {
                 $result['alumbrado'] = $this->calculate_tarifa(
                     $result['valor_avaluo'],
                     $result['estatuto']->alumbrado_tasa,
@@ -188,8 +261,8 @@ class Liquidacion
             $result['estatuto']->recibo_caja
         );
 
-        if ($result['vigencia'] != now()->year || $this->descuento_incentivo == 0) {
-            $from = new Carbon($result['vigencia'] . '-01-01');
+        if ($apply_descuento == 1) {
+            $from = Carbon::create($result['vigencia']);
 
             $result['dias_mora'] = Interes::diasMora($from);
 
@@ -252,12 +325,8 @@ class Liquidacion
         return $result;
     }
 
-    private function calculate_tarifa(float $value, float $tarifa, bool $is_tasa_por_mil = true): float
+    private static function calculate_tarifa(float $value, float $tarifa, bool $is_tasa_por_mil = true): float
     {
-        if ($is_tasa_por_mil) {
-            return Round::pesos($value * ($tarifa / 1000));
-        } else {
-            return Round::pesos($value * ($tarifa / 100));
-        }
+        return Round::pesos($value * $tarifa * ($is_tasa_por_mil ? 0.001 : 0.01));
     }
 }

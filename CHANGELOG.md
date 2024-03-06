@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.5] - 2024-03-06
+
+feat(paz-y-salvo): clearance certificates
+
+- Paz y salvo documents, PDF layout and counts.
+- Timezone fix in factura predial; Wompi for public services.
+
 ## [0.1.4] - 2024-02-03
 
 feat(ica): industria y comercio views, Wompi widget, Telescope and Pulse

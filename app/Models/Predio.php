@@ -7,13 +7,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Helpers\Liquidacion;
 use App\Helpers\Censor;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class Predio extends Model
 {
     /**
-     * The attributes that are mass assignable.
+     * The attributes that are mass assignable
      *
      * @var array
      */
@@ -24,7 +24,7 @@ class Predio extends Model
     ];
 
     /**
-     * Get the predio avaluos for the predio.
+     * Get the predio avaluos for the predio
      */
     public function avaluos(): HasMany
     {
@@ -32,7 +32,7 @@ class Predio extends Model
     }
 
     /**
-     * Get the predio informacions for the predio.
+     * Get the predio informacions for the predio
      */
     public function informacions(): HasMany
     {
@@ -40,7 +40,7 @@ class Predio extends Model
     }
 
     /**
-     * Get the predio propietarios for the predio.
+     * Get the predio propietarios for the predio
      */
     public function propietarios(): HasMany
     {
@@ -48,57 +48,77 @@ class Predio extends Model
     }
 
     /**
-     * Get the latest predio avaluo for the predio.
+     * Get the latest predio avaluo for the predio
      */
-    public function latest_avaluo(): PredioAvaluo
+    public function latest_avaluo(): PredioAvaluo|null
     {
         return $this->avaluos()
-            ->orderBy('vigencia', 'desc')
+            ->orderByDesc('vigencia')
             ->first();
     }
 
     /**
-     * Get the latest predio avaluo for the predio.
+     * Get the latest predio avaluo for the predio
      */
-    public function latest_informacion(): PredioInformacion
+    public function latest_informacion(): PredioInformacion|null
     {
         return $this->informacions()
-            ->orderBy('created_at', 'desc')
+            ->orderByDesc('created_at')
             ->first();
+    }
+
+    /**
+     * Get the closest avaluo for a given vigencia
+     */
+    public function avaluo_on($vigencia): PredioAvaluo|null
+    {
+        return $this->avaluos()
+                ->where('vigencia', '<=', Carbon::create($vigencia)->year)
+                ->orderByDesc('vigencia')
+                ->first()
+            ?? $this->latest_avaluo();
     }
 
     /**
      * Get the closest informacion for a given vigencia
      */
-    public function informacion_on($vigencia): PredioInformacion
+    public function informacion_on($vigencia): PredioInformacion|null
     {
         return $this->informacions()
-                ->firstWhere('created_at', Carbon::create($vigencia))
-            ?? $this->informacions()
+                ->where('created_at', '<=', Carbon::create($vigencia)->endOfYear())
                 ->orderByDesc('created_at')
-                ->first();
+                ->first()
+            ?? $this->latest_informacion();
     }
 
     /**
      * Get the closest main propietario for a given vigencia
      */
-    public function main_propietario_on($vigencia): PredioPropietario
+    public function main_propietario_on($vigencia): PredioPropietario|null
     {
+        $vigencia = Carbon::create($vigencia)->endOfYear();
+
         return $this->propietarios()
-            ->whereBetween('orden', [1, $this->main_propietario])
-            ->where('created_at', '>=', Carbon::create($vigencia))
-            ->orderBy('created_at')
-            ->orderByDesc('orden')
-            ->first();
+            ->where('created_at', '<=', $vigencia)
+            ->where('orden', $this->main_propietario)
+            ->orderByDesc('created_at')
+            ->first()
+        ?? $this->propietarios()
+            ->where('created_at', '<=', $vigencia)
+            ->orderByDesc('created_at')
+            ->orderBy('orden')
+            ->first()
+        ?? $this->main_propietario();
     }
 
     /**
-     * Get the main predio propietario for the predio.
+     * Get the main predio propietario for the predio
      */
-    public function main_propietario(): PredioPropietario
+    public function main_propietario(): PredioPropietario|null
     {
         return $this->propietarios()
                 ->where('orden', $this->main_propietario)
+                ->orderByDesc('created_at')
                 ->first()
             ?? $this->propietarios()
                 ->orderByDesc('created_at')
@@ -112,71 +132,51 @@ class Predio extends Model
     }
 
     /**
-     * Get a predio by searching a query.
+     * Get a predio by searching a query
      */
-    public static function search(string|null $query, bool $sensible = true) {
+    public static function search(string|null $query, bool $sensible = true)
+    {
         if (! $query) {
             return [];
         }
 
-        $prediosQuery = Predio::select(
-                'predios.id',
-                'codigo_catastro',
-                'total',
-                'predio_propietarios.orden',
-                'predio_informacions.direccion',
-                'predio_propietarios.documento',
-                'predio_propietarios.nombre_propietario',
-                'predio_tipos.nombre as predio_tipo'
-            )
+        $prediosQuery = Predio::select(DB::raw('distinct predios.*'))
             ->join('predio_informacions', 'predios.id', '=', 'predio_informacions.predio_id')
-            ->join('predio_propietarios', 'predios.id', '=', 'predio_propietarios.predio_id')
-            ->join('predio_tipos', 'predio_tipos.id', '=', 'predio_tipo_id')
             ->where('codigo_catastro', 'like', '%' . $query . '%')
-            ->orWhere('predio_informacions.direccion', 'like', '%' . $query . '%');
+            ->orWhere('direccion', 'like', '%' . $query . '%');
 
         if (! $sensible) {
             $prediosQuery = $prediosQuery
-                ->orWhere('predio_propietarios.documento', 'like', '%' . $query . '%')
-                ->orWhere('predio_propietarios.nombre_propietario', 'like', '%' . $query . '%');
+                ->join('predio_propietarios', 'predios.id', '=', 'predio_propietarios.predio_id')
+                ->orWhere('documento', 'like', '%' . $query . '%')
+                ->orWhere('nombre_propietario', 'like', '%' . $query . '%');
         }
 
-        $predios = $prediosQuery->groupBy(
-                'predios.id',
-                'codigo_catastro',
-                'total',
-                'predio_propietarios.orden',
-                'predio_informacions.direccion',
-                'predio_propietarios.documento',
-                'predio_propietarios.nombre_propietario',
-                'predio_tipos.nombre'
-            )
-            ->orderBy('codigo_catastro', 'asc')
-            ->take(50)
-            ->get();
+        $predios = [];
 
-        if ($sensible) {
-            foreach ($predios as $predio) {
-                $predio->documento = Censor::str($predio->documento, -2);
-                $predio->nombre_propietario = Censor::str($predio->nombre_propietario);
-            }
-        }
-
-        foreach ($predios as $predio) {
-            if ($sensible) {
-                $predio->documento = Censor::str($predio->documento, -2);
-                $predio->nombre_propietario = Censor::str($predio->nombre_propietario);
-            }
-
-            $predio->total = sprintf('%03d', $predio->total);
-            $predio->orden = sprintf('%03d', $predio->orden);
+        foreach ($prediosQuery->take(50)->get() as $predio) {
+            array_push($predios, [
+                'id' => $predio->id,
+                'codigo_catastro' => $predio->codigo_catastro,
+                'total' => sprintf('%03d', $predio->total),
+                'orden' => sprintf('%03d', $predio->main_propietario()->orden),
+                'direccion' => $predio->latest_informacion()->direccion,
+                'documento' => $sensible
+                    ? Censor::str($predio->main_propietario()->documento, -2)
+                    : $predio->main_propietario()->documento,
+                'nombre_propietario' => $sensible
+                    ? Censor::str($predio->main_propietario()->nombre_propietario)
+                    : $predio->main_propietario()->nombre_propietario,
+                'predio_tipo' => $predio->latest_informacion()->predio_tipo->nombre
+            ]);
         }
 
         return $predios;
     }
 
-    public static function show($id, $sensible = true) {
-        $predio = self::find($id);
+    public static function show($id, $sensible = true)
+    {
+        $predio = $id instanceof Predio ? $id : self::find($id);
 
         $liquidacion = new Liquidacion($predio);
 
@@ -185,7 +185,7 @@ class Predio extends Model
 
         $codigo_destino_economico = $latest_info->codigo_destino_economico;
         $destino_economico = $codigo_destino_economico->destino_economico?->nombre ??
-            'Código: ' . $codigo_destino_economico->codigo;
+            'Destino ' . $codigo_destino_economico->codigo;
 
         $interes_vigente = Interes::getInteresVigente();
 
@@ -205,13 +205,44 @@ class Predio extends Model
             'metros_cuadrados' => $latest_info->metros_cuadrados,
             'area_construida' => $latest_info->area_construida,
             'predio_tipo' => $latest_info->predio_tipo->nombre,
-            'predio_tipo_codigo' => $sensible ? null : $latest_info->predio_tipo->codigo,
+            'predio_tipo_codigo' => $sensible ? null : substr($predio->codigo_catastro, 0, 2) /* $latest_info->predio_tipo->codigo */,
             'destino_economico' => $destino_economico,
             'codigo_destino_economico' => $sensible ? null : $codigo_destino_economico->codigo,
             'interes_vigente' => $interes_vigente?->moratorio ?? 0,
             'descuento_vigente' => $liquidacion->descuento_incentivo,
             'liquidacion' => $liquidacion->toArray(),
             'factura_predials' => $predio->factura_predials()
+        ];
+    }
+
+    public static function show_on(string $codigo_catastro, $vigencia): array|null
+    {
+        $predio = self::firstWhere('codigo_catastro', $codigo_catastro);
+
+        if ($predio === null) {
+            return null;
+        }
+
+        $propietario = $predio->main_propietario_on($vigencia);
+        $avaluo = $predio->avaluo_on($vigencia);
+        $info = $predio->informacion_on($vigencia);
+
+        if ($propietario === null || $avaluo === null || $info === null) {
+            return null;
+        }
+
+        return [
+            'id' => $predio->id,
+            'codigo_catastro' => $predio->codigo_catastro,
+            'total' => sprintf('%03d', $predio->total),
+            'orden' => sprintf('%03d', $propietario->orden),
+            'valor_avaluo' => $avaluo->valor_avaluo,
+            'documento' => $propietario->documento,
+            'nombre_propietario' => $propietario->nombre_propietario,
+            'direccion' => $info->direccion,
+            'hectareas' => $info->hectareas,
+            'metros_cuadrados' => $info->metros_cuadrados,
+            'area_construida' => $info->area_construida
         ];
     }
 }
