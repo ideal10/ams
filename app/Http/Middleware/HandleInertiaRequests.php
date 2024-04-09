@@ -47,7 +47,13 @@ class HandleInertiaRequests extends Middleware
                 'correo',
                 'pagina'
             ),
-            'user' => fn () => $request->user()?->only('id', 'name', 'username', 'theme'),
+            'user' => function () use ($request) {
+                try {
+                    return $request->user()?->only('id', 'name', 'username', 'theme');
+                } catch (\Exception $e) {
+                    return null;
+                }
+            }
         ]);
     }
 }
