@@ -91,7 +91,7 @@ class FacturaMasivaController extends Controller
             $url = 'https://' . tenant()->id . '.ideal-10.com';
         }
 
-        if (! file_exists($facturaMasiva->path . 'consulta.pdf')) {
+        if (file_exists($facturaMasiva->path . 'consulta.pdf')) {
             $pdf_request = Http::sink($facturaMasiva->path . 'consulta.pdf')
                 ->timeout(120)
                 ->get($url . '/ams-pdf-factura_masivas', [
