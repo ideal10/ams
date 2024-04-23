@@ -47,28 +47,24 @@ class FacturaMasivaController extends Controller
      */
     public function show(FacturaMasiva $facturaMasiva)
     {
-
-        //dd($facturaMasiva);
         return inertia('FacturaMasivas/Show', [
             'facturaMasiva' => $facturaMasiva,
             'resolucions' => function () use ($facturaMasiva) {
-                //dd($facturaMasiva->path);
-                if (file_exists($facturaMasiva->path)) {
-                    $csv = fopen($facturaMasiva->path, 'r');
+                if (file_exists($facturaMasiva->path . 'consulta.csv')) {
+                    $csv = fopen($facturaMasiva->path . 'consulta.csv', 'r');
                     fgetcsv($csv);
 
                     $data = [];
                     $last_resolucion = null;
 
                     while (($row = fgetcsv($csv)) !== false) {
-                        //dd($row);
                         if ($row[1] !== $last_resolucion) {
                             $last_resolucion = $row[1];
 
                             $predio = Predio::find($row[0]);
 
                             array_push($data, [
-                                'id' => $row[1],
+                                'id' => $row[0],
                                 'codigo_catastro' => $predio->codigo_catastro,
                                 'documento' => $predio->main_propietario()->documento,
                                 'nombre_propietario' => $predio->main_propietario()->nombre_propietario,
@@ -99,7 +95,7 @@ class FacturaMasivaController extends Controller
             $pdf_request = Http::sink($facturaMasiva->path . 'consulta.pdf')
                 ->timeout(120)
                 ->get($url . '/ams-pdf-factura_masivas', [
-                    'input' => $facturaMasiva->path,
+                    'input' => $facturaMasiva->path . 'consulta.csv',
                     'date' => $facturaMasiva->created_at->toDateString(),
                 ]);
 
@@ -145,7 +141,7 @@ class FacturaMasivaController extends Controller
 
         $pdf_data = Http::withHeaders(['Content-Type' => 'application/pdf'])
             ->get($url . '/ams-pdf-factura_masivas', [
-                'input' => $facturaMasiva->path,
+                'input' => $facturaMasiva->path . 'consulta.csv',
                 'date' => $facturaMasiva->created_at->toDateString(),
                 'resolucion' => $resolucion
             ])
