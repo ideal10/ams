@@ -13,7 +13,7 @@ class ImportPrescripciones extends Command
      *
      * @var string
      */
-    protected $signature = 'app:prescripciones';
+    protected $signature = 'app:import-prescripciones';
 
     /**
      * The console command description.

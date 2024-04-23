@@ -33,7 +33,7 @@ class GenerateFacturaMasiva implements ShouldQueue
      */
     private function create_csv($path)
     {
-        $csv = fopen($path . 'consulta.csv', 'w');
+        $csv = fopen($path . 'cartera.csv', 'w');
 
         if (! $csv) return false;
 
@@ -114,7 +114,7 @@ class GenerateFacturaMasiva implements ShouldQueue
 
         $this->predios ??= Predio::lazy();
 
-        $liquidador = new Liquidacion(false);
+        $liquidador = new Liquidacion(false, $masivo = true);
 
         foreach ($this->predios as $predio) {
             if ((! $this->facturaMasiva->rurales) && $predio->latest_informacion()->predio_tipo_id === 2) continue;

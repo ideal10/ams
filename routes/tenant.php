@@ -11,6 +11,7 @@ use App\Http\Controllers\FacturaPredialController;
 use App\Http\Controllers\PazYSalvoController;
 use App\Http\Controllers\PredioEstratoController;
 use App\Http\Controllers\UploadIgacController;
+use App\Http\Controllers\UpdateIgacController;
 use App\Http\Controllers\RangoAvaluoController;
 use App\Http\Controllers\UnidadMonetariaController;
 use App\Http\Controllers\VigenciaUnidadMonetariaController;
@@ -92,6 +93,7 @@ Route::group([
         });
 
         Route::resource('upload_igac', UploadIgacController::class);
+        Route::resource('update_igac', UpdateIgacController::class);
         Route::resource('estatutos', EstatutoController::class)->withTrashed();
 
         Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);

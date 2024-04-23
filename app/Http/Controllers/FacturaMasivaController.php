@@ -47,17 +47,20 @@ class FacturaMasivaController extends Controller
      */
     public function show(FacturaMasiva $facturaMasiva)
     {
+        //dd($facturaMasiva);
         return inertia('FacturaMasivas/Show', [
             'facturaMasiva' => $facturaMasiva,
             'resolucions' => function () use ($facturaMasiva) {
-                if (file_exists($facturaMasiva->path . 'consulta.csv')) {
-                    $csv = fopen($facturaMasiva->path . 'consulta.csv', 'r');
+                //dd($facturaMasiva->path);
+                if (file_exists($facturaMasiva->path)) {
+                    $csv = fopen($facturaMasiva->path, 'r');
                     fgetcsv($csv);
 
                     $data = [];
                     $last_resolucion = null;
 
                     while (($row = fgetcsv($csv)) !== false) {
+                        //dd($row);
                         if ($row[1] !== $last_resolucion) {
                             $last_resolucion = $row[1];
 

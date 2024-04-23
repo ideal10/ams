@@ -35,10 +35,10 @@ class Liquidacion
     public float $total_alumbrado = 0;
     public float $total_intereses = 0;
 
-    public function __construct($descuento = true)
+    public function __construct($descuento = true , $masivo = false)
     {
         $this->estatutos = Estatuto::all();
-        $this->descuento_incentivo = $descuento ? Descuento::getDescuentoIncentivo() : -1;
+        $this->descuento_incentivo = $descuento ? Descuento::getDescuentoIncentivo() : ($masivo ? 0 : -1);
         $this->descuento_intereses = Descuento::getDescuentoIntereses();
         $this->intereses = Interes::all();
     }
