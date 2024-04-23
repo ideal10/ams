@@ -142,7 +142,7 @@ class GenerateCarteraPredial implements ShouldQueue
 
         $this->facturaMasiva->update([
             'processing' => false,
-            'path' => $path
+            'path' => $path . 'cartera.csv'
         ]);
     }
 }

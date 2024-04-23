@@ -33,7 +33,7 @@ class GenerateFacturaMasiva implements ShouldQueue
      */
     private function create_csv($path)
     {
-        $csv = fopen($path . 'cartera.csv', 'w');
+        $csv = fopen($path . 'consulta.csv', 'w');
 
         if (! $csv) return false;
 
