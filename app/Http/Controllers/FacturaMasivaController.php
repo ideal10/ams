@@ -47,6 +47,7 @@ class FacturaMasivaController extends Controller
      */
     public function show(FacturaMasiva $facturaMasiva)
     {
+
         //dd($facturaMasiva);
         return inertia('FacturaMasivas/Show', [
             'facturaMasiva' => $facturaMasiva,
