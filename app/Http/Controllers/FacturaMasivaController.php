@@ -68,7 +68,7 @@ class FacturaMasivaController extends Controller
                             $predio = Predio::find($row[0]);
 
                             array_push($data, [
-                                'id' => $row[0],
+                                'id' => $row[1],
                                 'codigo_catastro' => $predio->codigo_catastro,
                                 'documento' => $predio->main_propietario()->documento,
                                 'nombre_propietario' => $predio->main_propietario()->nombre_propietario,
@@ -94,9 +94,9 @@ class FacturaMasivaController extends Controller
         } else {
             $url = 'https://' . tenant()->id . '.ideal-10.com';
         }
-        //dd($facturaMasiva->path . 'consulta.pdf');
-        if (! file_exists($facturaMasiva->path)) {
-            $pdf_request = Http::sink($facturaMasiva->path)
+
+        if (! file_exists($facturaMasiva->path . 'consulta.pdf')) {
+            $pdf_request = Http::sink($facturaMasiva->path . 'consulta.pdf')
                 ->timeout(120)
                 ->get($url . '/ams-pdf-factura_masivas', [
                     'input' => $facturaMasiva->path,
@@ -123,7 +123,7 @@ class FacturaMasivaController extends Controller
             }
         }
 
-        return response(file_get_contents($facturaMasiva->path), 200, [
+        return response(file_get_contents($facturaMasiva->path . 'consulta.pdf'), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' =>
                 'attachment; filename=consulta_' .
