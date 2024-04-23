@@ -50,8 +50,8 @@ class FacturaMasivaController extends Controller
         return inertia('FacturaMasivas/Show', [
             'facturaMasiva' => $facturaMasiva,
             'resolucions' => function () use ($facturaMasiva) {
-                if (file_exists($facturaMasiva->path . 'consulta.csv')) {
-                    $csv = fopen($facturaMasiva->path . 'consulta.csv', 'r');
+                if (file_exists($facturaMasiva->path . 'cartera.csv')) {
+                    $csv = fopen($facturaMasiva->path . 'cartera.csv', 'r');
                     fgetcsv($csv);
 
                     $data = [];
@@ -95,7 +95,7 @@ class FacturaMasivaController extends Controller
             $pdf_request = Http::sink($facturaMasiva->path . 'consulta.pdf')
                 ->timeout(120)
                 ->get($url . '/ams-pdf-factura_masivas', [
-                    'input' => $facturaMasiva->path . 'consulta.csv',
+                    'input' => $facturaMasiva->path . 'cartera.csv',
                     'date' => $facturaMasiva->created_at->toDateString(),
                 ]);
 
@@ -141,7 +141,7 @@ class FacturaMasivaController extends Controller
 
         $pdf_data = Http::withHeaders(['Content-Type' => 'application/pdf'])
             ->get($url . '/ams-pdf-factura_masivas', [
-                'input' => $facturaMasiva->path . 'consulta.csv',
+                'input' => $facturaMasiva->path . 'cartera.csv',
                 'date' => $facturaMasiva->created_at->toDateString(),
                 'resolucion' => $resolucion
             ])
