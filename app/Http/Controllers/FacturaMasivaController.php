@@ -58,10 +58,10 @@ class FacturaMasivaController extends Controller
                     $last_resolucion = null;
 
                     while (($row = fgetcsv($csv)) !== false) {
-                        if ($row[1] !== $last_resolucion) {
-                            $last_resolucion = $row[1];
+                        if ($row[0] !== $last_resolucion) {
+                            $last_resolucion = $row[0];
 
-                            $predio = Predio::find($row[0]);
+                            $predio = Predio::find($row[1]);
 
                             array_push($data, [
                                 'id' => $row[1],
