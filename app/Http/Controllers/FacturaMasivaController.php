@@ -99,7 +99,7 @@ class FacturaMasivaController extends Controller
             $pdf_request = Http::sink($facturaMasiva->path . 'consulta.pdf')
                 ->timeout(120)
                 ->get($url . '/ams-pdf-factura_masivas', [
-                    'input' => $facturaMasiva->path . 'consulta.csv',
+                    'input' => $facturaMasiva->path,
                     'date' => $facturaMasiva->created_at->toDateString(),
                 ]);
 
@@ -145,7 +145,7 @@ class FacturaMasivaController extends Controller
 
         $pdf_data = Http::withHeaders(['Content-Type' => 'application/pdf'])
             ->get($url . '/ams-pdf-factura_masivas', [
-                'input' => $facturaMasiva->path . 'consulta.csv',
+                'input' => $facturaMasiva->path,
                 'date' => $facturaMasiva->created_at->toDateString(),
                 'resolucion' => $resolucion
             ])
