@@ -87,7 +87,7 @@ const title = 'Factura Masiva Consulta #' + props.facturaMasiva.id
                     </div>
 
                     <div class="relative overflow-x-auto mb-5">
-                        {{console.log(resolucions)}}
+
                         <Table
                             empty-message="No hay resoluciones generadas."
                             :headers="['Id', 'Código Catastro', 'Documento', 'Nombre Propietario', 'Dirección', 'Acción']"
