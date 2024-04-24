@@ -64,6 +64,7 @@ class FacturaMasivaController extends Controller
                             $predio = Predio::find($row[1]);
 
                             array_push($data, [
+                                'resolucion' => $row[0],
                                 'id' => $row[1],
                                 'codigo_catastro' => $predio->codigo_catastro,
                                 'documento' => $predio->main_propietario()->documento,
