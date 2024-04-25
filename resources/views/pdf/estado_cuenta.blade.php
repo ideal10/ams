@@ -32,6 +32,9 @@
     <head>
         <meta charset="utf-8">
         <style type="text/css">
+            .fi{
+                font-style: italic;
+            }
             body {
                 font-family: Arial, Helvetica, sans-serif;
             }
@@ -154,12 +157,15 @@
             .vertical-top {
                 vertical-align: top;
             }
+            .mb-3{
+                margin-bottom: 1rem;
+            }
             footer {
                 position: fixed;
                 bottom: 0;
                 left: 0px;
                 right: 0px;
-                height: 120px;
+                height: 160px;
                 width: 100vw;
             }
             .page-num::before{
@@ -182,6 +188,9 @@
                 <tr ><td colspan="10" class="border-none"></td></tr>
                 <tr>
                     <td class="border-none">
+                        <p class="fi mb-3 fw-bold text-center">Nota: El estado de cuenta no es válido como factura de pago, si desea pagar el valor total del presente dia,
+                            deberá acercarse al funcionario para generar la factura, en caso contrario, el valor total seguirá incrementando diariamente.
+                        </p>
                         <p class="text-center fs-1">
                             Señor contribuyente, La Alcaldía del municipio de {{ tenant()->nombre }} lo invita a pagar su impuesto predial.
                             Recuerde que para realizar su pago, deben acercarse a la secretaría de hacienda municipal y reclamar la liquidación correspondiente.

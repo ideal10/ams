@@ -20,7 +20,8 @@ class Predio extends Model
     protected $fillable = [
         'codigo_catastro',
         'total',
-        'main_propietario_id'
+        'main_propietario_id',
+        'cancelado'
     ];
 
     /**
@@ -174,11 +175,12 @@ class Predio extends Model
         return $predios;
     }
 
-    public static function show($id, $sensible = true)
+    public static function show($id, $sensible = true, $now = null)
     {
         $predio = $id instanceof Predio ? $id : self::find($id);
 
-        $liquidacion = new Liquidacion($predio);
+        $liquidacion = new Liquidacion;
+        $liquidacion->liquidar($predio, null, $now);
 
         $main_propietario = $predio->main_propietario();
         $latest_info = $predio->latest_informacion();

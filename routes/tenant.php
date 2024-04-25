@@ -5,18 +5,22 @@ use App\Http\Controllers\DestinoEconomicoController;
 use App\Http\Controllers\EstadoCuentaController;
 use App\Http\Controllers\EstatutoController;
 use App\Http\Controllers\EstratificacionController;
+use App\Http\Controllers\FacturaMasivaController;
 use App\Http\Controllers\InteresController;
 use App\Http\Controllers\FacturaPredialController;
 use App\Http\Controllers\PazYSalvoController;
 use App\Http\Controllers\PredioEstratoController;
 use App\Http\Controllers\UploadIgacController;
+use App\Http\Controllers\UpdateIgacController;
 use App\Http\Controllers\RangoAvaluoController;
 use App\Http\Controllers\UnidadMonetariaController;
 use App\Http\Controllers\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\PredioTipoController;
+use App\Http\Controllers\PrescripcionController;
 use App\Http\Middleware\FinancieroAuth;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Jobs\Tasificar;
+use App\Models\FacturaMasiva;
 use App\Models\Predio;
 use App\Models\PredioAvaluo;
 use Illuminate\Http\Request;
@@ -89,6 +93,7 @@ Route::group([
         });
 
         Route::resource('upload_igac', UploadIgacController::class);
+        Route::resource('update_igac', UpdateIgacController::class);
         Route::resource('estatutos', EstatutoController::class)->withTrashed();
 
         Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
@@ -96,11 +101,19 @@ Route::group([
         Route::resource('factura_predials', FacturaPredialController::class)->withTrashed();
         Route::get('/paz_y_salvos/search', [PazYSalvoController::class, 'search'])->name('paz_y_salvos.search');
         Route::resource('paz_y_salvos', PazYSalvoController::class)->withTrashed();
+        Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.show_pdf');
+        Route::get('/factura_masivas/{factura_masiva}/pdf/{resolucion}', [FacturaMasivaController::class, 'show_one_pdf'])->name('factura_masivas.show_one_pdf');
+        Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
+        Route::get('/prescripciones/search', [PrescripcionController::class, 'search'])->name('prescripciones.search');
+        Route::resource('prescripciones', PrescripcionController::class)->withTrashed();
+
+        Route::get('/prescripciones1/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones1.importInfo');
     });
 
     Route::name('public.')->group(function () {
         Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
         Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
+        Route::resource('prescripciones', PrescripcionController::class)->only(['store', 'show']);
         Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
 
         Route::get('/', function () {
@@ -161,5 +174,7 @@ Route::group([
         Route::get('/pago_confirmado', function() {
             return inertia('Public/PagoConfirmado');
         })->name('pago_confirmado');
+
+        Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
     });
 });

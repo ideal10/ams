@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.6] - 2024-04-25
+
+feat(facturas): bulk invoices and prescripciones
+
+- Factura masiva migration, jobs and bulk PDF with resolution.
+- Prescripciones import and handling.
+
 ## [0.1.5] - 2024-03-06
 
 feat(paz-y-salvo): clearance certificates

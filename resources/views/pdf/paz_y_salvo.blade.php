@@ -6,6 +6,15 @@ $limite = 16;
 $constante = 40;
 $porPagina = 40;
 
+$concepto="";
+$classConcepto = "fs-2";
+if(isset($pazYSalvo->data['concepto'])){
+    $total = Str::length($pazYSalvo->data['concepto']);
+    $concepto = "Valido para: ".$pazYSalvo->data['concepto'];
+    if($total >= 1158){
+        $classConcepto = "fs-1";
+    }
+}
 $propietarios = array_merge([[
     'nombre_propietario' => $pazYSalvo->data['nombre_propietario'],
     'documento' => $pazYSalvo->data['documento']
@@ -252,11 +261,6 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                         </h2>
                     </td>
                 </tr>
-                <tr><td class="border-none"></td></tr>
-                <tr><td class="border-none"></td></tr>
-                <tr><td class="border-none"></td></tr>
-                <tr><td class="border-none"></td></tr>
-                <tr><td class="border-none"></td></tr>
                 <tr>
                     <td class="border-none">
                         <p class="fs-2" style="text-align: justify; text-align-last: justify;">
@@ -277,7 +281,6 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                     </td>
                 </tr>
                 <tr><td class="border-none"></td></tr>
-                <tr><td class="border-none"></td></tr>
                 <tr>
                     <td class="border-none fs-2" style="text-align: justify; text-align-last: justify;">
                         @if ($totalPropietarios > 1)
@@ -285,11 +288,6 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                         @else
                             <table class="border-none">
                                 <tbody>
-                                    <tr><td class="border-none"></td></tr>
-                                    <tr><td class="border-none"></td></tr>
-                                    <tr><td class="border-none"></td></tr>
-                                    <tr><td class="border-none"></td></tr>
-                                    <tr><td class="border-none"></td></tr>
                                     <tr>
                                         <td class="border-none fs-2">Se Expide, a los {{ $pazYSalvo->created_at->setTimezone('America/Bogota')->locale('es')->isoFormat('D \d\i\a\s \d\e\l \m\e\s \d\e MMMM \d\e YYYY') }}.</td>
                                     </tr>
@@ -354,10 +352,8 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                 <tr><td class="border-none"></td></tr>
                 <tr><td class="border-none"></td></tr>
                 <tr>
-                    <td class="border-none fs-2">
-                        @isset($pazYSalvo->data['concepto'])
-                            Valido para: {{ $pazYSalvo->data['concepto'] }}
-                        @endisset
+                    <td class="border-none {{ $classConcepto }}">
+                        {{ $concepto }}
                     </td>
                 </tr>
             </table>
