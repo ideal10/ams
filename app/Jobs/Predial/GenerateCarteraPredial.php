@@ -56,16 +56,22 @@ class GenerateCarteraPredial implements ShouldQueue
      */
     private function append_csv($csv, array $liquidacion): void
     {
+        $propietarioDocumento = '';
+        $propietarioNombre = '';
         $predio = Predio::find($liquidacion['predio_id']);
         $propietario = $predio->main_propietario();
+        if(! $propietario){
+            $propietarioDocumento = $propietario->documento;
+            $propietarioNombre = $propietario->nombre_propietario;
+        }
 
         foreach ($liquidacion['vigencias'] as $result) {
             fputcsv($csv, [
                 $liquidacion['predio_id'],
                 $predio->codigo_catastro,
                 $predio->latest_informacion()->direccion,
-                $propietario->documento,
-                $propietario->nombre_propietario,
+                $propietarioDocumento,
+                $propietarioNombre,
                 $result['vigencia'],
                 $result['valor_avaluo'],
                 $result['tasa_por_mil'],
