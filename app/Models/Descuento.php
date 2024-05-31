@@ -23,7 +23,7 @@ class Descuento extends Model
 
         // find nacional descuento
         $nacional = self::where('es_nacional', true)
-            ->where('hasta', '>=', $date->year)
+            ->where('hasta', '<=', $date->year)
             ->orderByDesc('hasta')
             ->first();
 
