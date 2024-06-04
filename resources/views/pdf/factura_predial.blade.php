@@ -319,7 +319,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         <th class="fs-0">Recaudo<br>Predial</th>
                         <th class="fs-0">Intereses<br>Predial</th>
                         @if($estatutoFlags['descuento_interes'])
-                            <td class="fs-0">Descuento <br> Intereses Predial</td>
+                            <th class="fs-0">Descuento <br> Intereses Predial</th>
                         @endif
                         @if($estatutoFlags['bomberil'])
                             <th class="fs-0">Sobretasa bomberil</th>
