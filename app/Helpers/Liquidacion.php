@@ -300,18 +300,19 @@ class Liquidacion
             );
 
             $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            $result['bomberil_descuento_intereses'] = $this->calculate_tarifa(
+            //dd($result['estatuto']->desc_intereses_bomberil);
+            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil === 1 ? $this->calculate_tarifa(
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
                 false
-            );
+            ) : 0;
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
-            $result['ambiental_descuento_intereses'] = $this->calculate_tarifa(
+            $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental === 1 ? $this->calculate_tarifa(
                 $result['ambiental_intereses'],
                 $this->descuento_intereses,
                 false
-            );
+            ) : 0;
 
             $result['descuento_intereses'] = Round::pesos(
                 $result['predial_descuento_intereses'] +
