@@ -20,7 +20,7 @@ function softDelete(selectedElements) {
     <Layout title="Descuentos Incentivos">
         <Table
             empty-message="No hay descuentos registrados."
-            :headers="['Id', 'Es Nacional', 'Hasta', 'Porcentaje', 'Estado']"
+            :headers="['Id', 'Desc. Intereses', 'Hasta', 'Porcentaje', 'Estado']"
             :elements="descuentos"
             :allow-create="true" :allow-edit="true" :allow-soft-delete="true" :allow-delete="false"
             @create="router.get(route('descuentos.create'))"
