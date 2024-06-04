@@ -11,6 +11,7 @@ const estatutoFlags = computed(() => {
     return {
         descuento: props.predio.liquidacion.vigencias.some(v => v.predial_descuento > 0),
         predial_intereses: props.predio.liquidacion.vigencias.some(v => v.predial_intereses > 0),
+        predial_descuento_intereses: props.predio.liquidacion.vigencias.some(v => v.predial_descuento_intereses > 0),
         bomberil: props.predio.liquidacion.vigencias.some(v => v.estatuto.bomberil),
         descuento_bomberil: props.predio.liquidacion.vigencias.some(v => v.bomberil_descuento_intereses > 0),
         ambiental: props.predio.liquidacion.vigencias.some(v => v.estatuto.ambiental),
@@ -299,6 +300,10 @@ function openPdf(evt) {
                                     {{ vigencia.predial_intereses > 0 ? $numbers.cop(vigencia.predial_intereses) : 'N/A' }}
                                 </td>
 
+                                <td v-if="estatutoFlags.predial_descuento_intereses" class="px-6 py-4">
+                                    {{ vigencia.predial_descuento_intereses > 0 ? $numbers.cop(vigencia.predial_descuento_intereses) : 'N/A' }}
+                                </td>
+
                                 <td v-if="estatutoFlags.bomberil" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">
                                     {{ vigencia.estatuto.bomberil ? $numbers.cop(vigencia.bomberil) : 'N/A' }}
                                 </td>
@@ -351,7 +356,9 @@ function openPdf(evt) {
                                 <td v-if="estatutoFlags.predial_intereses" class="px-6 py-3">
                                     {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial_intereses, 0)) }}
                                 </td>
-
+                                <td v-if="estatutoFlags.predial_descuento_intereses" class="px-6 py-3">
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial_descuento_intereses, 0)) }}
+                                </td>
                                 <td v-if="estatutoFlags.bomberil" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">
                                     {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.bomberil, 0)) }}
                                 </td>
