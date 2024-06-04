@@ -50,7 +50,8 @@ function create() {
         intereses: selectedVigencias.value.reduce((a, v) => a + v.total_intereses, 0),
         descuentos: selectedVigencias.value.reduce((a, v) => a + v.descuento_intereses, 0),
         liquidacion: selectedVigencias.value.reduce((a, v) => a + v.total_liquidacion, 0),
-        predial: selectedVigencias.value.reduce((a, v) => a + v.predial, 0)
+        predial: selectedVigencias.value.reduce((a, v) => a + v.predial, 0),
+        intereses_totales_sin_descuento: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.intereses_totales_sin_descuento, 0)
     }
 
     props.predio.factura_pagada = false
@@ -227,15 +228,21 @@ function openPdf(evt) {
                                     Intereses<br>Predial
                                 </th>
 
+                                <th v-if="estatutoFlags.predial_descuento_intereses" class="px-6 py-3">
+                                    Descuento <br> Intereses Predial
+                                </th>
+
                                 <th v-if="estatutoFlags.bomberil" class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">
                                     Bomberil
                                 </th>
                                 <th v-if="estatutoFlags.bomberil" class="px-6 py-3">
                                     Intereses<br>Bomberil
                                 </th>
-                                <th v-if="estatutoFlags.bomberil && estatutoFlags.descuento_bomberil" class="px-6 py-3">
-                                    Descuento<br>Bomberil
+
+                                <th v-if="estatutoFlags.bomberil && estatutoFlags.descuento_bomberil" scope="col" class="px-6 py-3">
+                                    Descuento<br> Intereses Bomberil
                                 </th>
+
 
                                 <th v-if="estatutoFlags.ambiental" class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">
                                     Ambiental
@@ -244,7 +251,7 @@ function openPdf(evt) {
                                     Intereses<br>Ambiental
                                 </th>
                                 <th v-if="estatutoFlags.ambiental && estatutoFlags.descuento_ambiental" class="px-6 py-3">
-                                    Descuento<br>Ambiental
+                                    Descuento<br> Intereses Ambiental
                                 </th>
 
                                 <th v-if="estatutoFlags.alumbrado" class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">

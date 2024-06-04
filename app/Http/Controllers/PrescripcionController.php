@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Prescripcion;
 use App\Models\Predio;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 use App\Jobs\ImportPrescripciones;
 
@@ -20,14 +21,15 @@ class PrescripcionController extends Controller
     {
         return inertia('Prescripciones/Index', [
             'prescripciones' => Prescripcion::withTrashed()->orderBy('id', 'desc')->get()->map(function ($prescripcion){
-
+                //dd($prescripcion->data);
+                $resolucion = isset($prescripcion->data['resolucion']) ? $prescripcion->data['resolucion'] : $prescripcion->data['dataPres']['resolucion'];
                 return[
                     'id' => $prescripcion->id,
                     'created_at' => $prescripcion->created_at,
                     'codigo_catastro' => $prescripcion->data['codigo_catastro'],
                     'contribuyente' => $prescripcion->data['documento'] . ' - ' . $prescripcion->data['nombre_propietario'],
-                    'canDelete' => now() < $prescripcion->data['hasta'],
-                    'resolucion' => $prescripcion->data['resolucion'],
+                    'canDelete' => now(),
+                    'resolucion' => $resolucion,
                     'state' => ! $prescripcion->trashed()
                 ];
 
@@ -76,8 +78,21 @@ class PrescripcionController extends Controller
      */
     public function store(Request $request)
     {
-        $data = $request->input('data');
-        return response()->json(['data' => $data]);
+        //return response()->json(['data' => $request->input('data.liquidacion.vigencias.selected')]);
+        if(!$request->input('data.dataPres.resolucion')){
+            return response()->json(['error' => 'Falta información para prescribir.']);
+        }
+
+        $prescripcion = Prescripcion::create([
+            'ip' => $request->ip(),
+            'data' => $request->input('data'),
+            'user_id' => Auth::id()
+        ]);
+
+        return response()->json(['id' => $prescripcion->id]);
+
+        //return response()->json(['error' => 'El recibo de caja no existe o se encuentra anulado.']);
+
     }
 
     /**

@@ -34,6 +34,7 @@ class Liquidacion
     public float $total_ambiental_descuento_intereses = 0;
     public float $total_alumbrado = 0;
     public float $total_intereses = 0;
+    public float $intereses_totales_sin_descuento = 0;
 
     public function __construct($descuento = true , $masivo = false)
     {
@@ -58,6 +59,7 @@ class Liquidacion
         $this->total_ambiental_descuento_intereses = 0;
         $this->total_alumbrado = 0;
         $this->total_intereses = 0;
+        $this->intereses_totales_sin_descuento = 0;
 
         $this->predio = $predio;
 
@@ -102,7 +104,8 @@ class Liquidacion
             'total_ambiental_intereses' => $this->total_ambiental_intereses,
             'total_ambiental_descuento_intereses' => $this->total_ambiental_descuento_intereses,
             'total_alumbrado' => $this->total_alumbrado,
-            'total_intereses' => $this->total_intereses
+            'total_intereses' => $this->total_intereses,
+            'intereses_totales_sin_descuento' => $this->intereses_totales_sin_descuento
         ];
     }
 
@@ -178,7 +181,8 @@ class Liquidacion
             'ambiental_intereses' => 0,
             'ambiental_descuento_intereses' => 0,
             'descuento_intereses' => 0,
-            'total_intereses' => 0
+            'total_intereses' => 0,
+            'intereses_totales_sin_descuento' => 0
         ];
 
         $result['valor_avaluo'] = $avaluo->valor_avaluo;
@@ -242,6 +246,13 @@ class Liquidacion
                 $result['estatuto']->bomberil_tasa,
                 $result['estatuto']->bomberil_tarifa
             );
+        }
+
+        //Esta opcion se habilitará, cuando se agregue la opcion de cobro minimo bomberil
+        if ($result['estatuto']->min_bomberil > 0) {
+            $result['bomberil'] = $result['bomberil'] > $result['estatuto']->min_bomberil
+                ? $result['bomberil']
+                : $result['estatuto']->min_bomberil;
         }
 
         if ($result['estatuto']->ambiental) {
@@ -315,6 +326,12 @@ class Liquidacion
                 ) - $result['descuento_intereses']
             );
 
+            $result['intereses_totales_sin_descuento'] = round::pesos(
+                $result['predial_intereses'] +
+                $result['bomberil_intereses'] +
+                $result['ambiental_intereses']
+            );
+
             $result['total_liquidacion'] += $result['total_intereses'];
         }
 
@@ -335,6 +352,7 @@ class Liquidacion
         $this->total_ambiental_descuento_intereses += $result['ambiental_descuento_intereses'];
         $this->total_alumbrado += $result['alumbrado'];
         $this->total_intereses += $result['total_intereses'];
+        $this->intereses_totales_sin_descuento += $result['intereses_totales_sin_descuento'];
 
         return $result;
     }

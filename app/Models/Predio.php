@@ -54,6 +54,7 @@ class Predio extends Model
     public function latest_avaluo(): PredioAvaluo|null
     {
         return $this->avaluos()
+            ->where('cancelado', false)
             ->orderByDesc('vigencia')
             ->first();
     }
@@ -64,6 +65,7 @@ class Predio extends Model
     public function latest_informacion(): PredioInformacion|null
     {
         return $this->informacions()
+            ->where('cancelado', '=', false)
             ->orderByDesc('created_at')
             ->first();
     }
@@ -74,6 +76,7 @@ class Predio extends Model
     public function avaluo_on($vigencia): PredioAvaluo|null
     {
         return $this->avaluos()
+                ->where('cancelado', '=', false)
                 ->where('vigencia', '<=', Carbon::create($vigencia)->year)
                 ->orderByDesc('vigencia')
                 ->first()
@@ -87,6 +90,7 @@ class Predio extends Model
     {
         return $this->informacions()
                 ->where('created_at', '<=', Carbon::create($vigencia)->endOfYear())
+                ->where('cancelado', '=', false)
                 ->orderByDesc('created_at')
                 ->first()
             ?? $this->latest_informacion();
@@ -102,10 +106,12 @@ class Predio extends Model
         return $this->propietarios()
             ->where('created_at', '<=', $vigencia)
             ->where('orden', $this->main_propietario)
+            ->where('cancelado', '=', false)
             ->orderByDesc('created_at')
             ->first()
         ?? $this->propietarios()
             ->where('created_at', '<=', $vigencia)
+            ->where('cancelado', '=', false)
             ->orderByDesc('created_at')
             ->orderBy('orden')
             ->first()
@@ -119,9 +125,11 @@ class Predio extends Model
     {
         return $this->propietarios()
                 ->where('orden', $this->main_propietario)
+                ->where('cancelado', '=', false)
                 ->orderByDesc('created_at')
                 ->first()
             ?? $this->propietarios()
+                ->where('cancelado', '=', false)
                 ->orderByDesc('created_at')
                 ->orderBy('orden')
                 ->first();
@@ -144,31 +152,34 @@ class Predio extends Model
         $prediosQuery = Predio::select(DB::raw('distinct predios.*'))
             ->join('predio_informacions', 'predios.id', '=', 'predio_informacions.predio_id')
             ->where('codigo_catastro', 'like', '%' . $query . '%')
+            ->where('predios.cancelado', '=', false)
             ->orWhere('direccion', 'like', '%' . $query . '%');
 
         if (! $sensible) {
             $prediosQuery = $prediosQuery
                 ->join('predio_propietarios', 'predios.id', '=', 'predio_propietarios.predio_id')
                 ->orWhere('documento', 'like', '%' . $query . '%')
+                ->where('predio_propietarios.cancelado', '=', false)
                 ->orWhere('nombre_propietario', 'like', '%' . $query . '%');
         }
 
         $predios = [];
 
         foreach ($prediosQuery->take(50)->get() as $predio) {
+
             array_push($predios, [
                 'id' => $predio->id,
                 'codigo_catastro' => $predio->codigo_catastro,
                 'total' => sprintf('%03d', $predio->total),
                 'orden' => sprintf('%03d', $predio->main_propietario()->orden),
-                'direccion' => $predio->latest_informacion()->direccion,
+                'direccion' => $predio->latest_informacion()->direccion ?? '',
                 'documento' => $sensible
                     ? Censor::str($predio->main_propietario()->documento, -2)
                     : $predio->main_propietario()->documento,
                 'nombre_propietario' => $sensible
                     ? Censor::str($predio->main_propietario()->nombre_propietario)
                     : $predio->main_propietario()->nombre_propietario,
-                'predio_tipo' => $predio->latest_informacion()->predio_tipo->nombre
+                'predio_tipo' => $predio->latest_informacion()->predio_tipo->nombre ?? '',
             ]);
         }
 
@@ -185,9 +196,14 @@ class Predio extends Model
         $main_propietario = $predio->main_propietario();
         $latest_info = $predio->latest_informacion();
 
-        $codigo_destino_economico = $latest_info->codigo_destino_economico;
-        $destino_economico = $codigo_destino_economico->destino_economico?->nombre ??
-            'Destino ' . $codigo_destino_economico->codigo;
+        $codigo_destino_economico = $latest_info->codigo_destino_economico ?? '';
+        if($codigo_destino_economico !== '') {
+            $destino_economico = $codigo_destino_economico->destino_economico?->nombre ??
+            'Destino ' . $codigo_destino_economico->codigo ?? '';
+        }else{
+            $destino_economico = '';
+        }
+
 
         $interes_vigente = Interes::getInteresVigente();
 
@@ -199,17 +215,17 @@ class Predio extends Model
             'codigo_catastro' => $predio->codigo_catastro,
             'total' => sprintf('%03d', $predio->total),
             'orden' => sprintf('%03d', $main_propietario->orden),
-            'valor_avaluo' => $predio->latest_avaluo()->valor_avaluo,
+            'valor_avaluo' => $predio->latest_avaluo()->valor_avaluo ?? 0,
             'documento' => $documento,
             'nombre_propietario' => $nombre_propietario,
-            'direccion' => $latest_info->direccion,
-            'hectareas' => $latest_info->hectareas,
-            'metros_cuadrados' => $latest_info->metros_cuadrados,
-            'area_construida' => $latest_info->area_construida,
-            'predio_tipo' => $latest_info->predio_tipo->nombre,
+            'direccion' => $latest_info->direccion ?? '',
+            'hectareas' => $latest_info->hectareas ?? '',
+            'metros_cuadrados' => $latest_info->metros_cuadrados ?? '',
+            'area_construida' => $latest_info->area_construida ?? '',
+            'predio_tipo' => $latest_info->predio_tipo->nombre ?? '',
             'predio_tipo_codigo' => $sensible ? null : substr($predio->codigo_catastro, 0, 2) /* $latest_info->predio_tipo->codigo */,
             'destino_economico' => $destino_economico,
-            'codigo_destino_economico' => $sensible ? null : $codigo_destino_economico->codigo,
+            'codigo_destino_economico' => $sensible ? null : $codigo_destino_economico->codigo ?? '',
             'interes_vigente' => $interes_vigente?->moratorio ?? 0,
             'descuento_vigente' => $liquidacion->descuento_incentivo,
             'liquidacion' => $liquidacion->toArray(),
