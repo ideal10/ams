@@ -11,7 +11,8 @@
         'bomberil' => false,
         'ambiental' => false,
         'alumbrado' => false,
-        'descuento_interes' => false
+        'descuento_interes' => false,
+        'descuento_incentivo' => false
     ];
 
     //dd($estadoCuenta->data);
@@ -31,6 +32,10 @@
 
         if ($vigencia['predial_descuento_intereses'] > 0){
             $estatutoFlags['descuento_interes'] = true;
+        }
+
+        if ($vigencia['predial_descuento'] > 0){
+            $estatutoFlags['descuento_incentivo'] = true;
         }
     });
 @endphp
@@ -331,11 +336,14 @@
                         <th class="fs-0">Vigencia</th>
                         <th class="fs-0">Avaluo</th>
                         <th class="fs-0">Tasa x mil</th>
-                        <th class="fs-0">Valor<br>Predial</th>
-                        <th class="fs-0">Descuento<br>Incentivo</th>
+                        @if($estatutoFlags['descuento_incentivo'])
+                            <th class="fs-0">Valor<br>Predial</th>
+                            <th class="fs-0">Descuento<br>Incentivo</th>
+                        @endif
                         <th class="fs-0">Recaudo<br>Predial</th>
-                        @if(!$estatutoFlags['descuento_interes'])
-                            <th class="fs-0">Intereses<br>Predial</th>
+                        <th class="fs-0">Intereses<br>Predial</th>
+                        @if($estatutoFlags['descuento_interes'])
+                            <th class="fs-0">Descuento <br> Intereses Predial</th>
                         @endif
                         @if($estatutoFlags['bomberil'])
                             <th class="fs-0">Sobretasa bomberil</th>
@@ -346,12 +354,7 @@
                         @if($estatutoFlags['alumbrado'])
                             <th class="fs-0">Alumbrado</th>
                         @endif
-                        @if(!$estatutoFlags['descuento_interes'])
-                            <th class="fs-0">Intereses<br>Sobretasas</th>
-                        @else
-                            <th class="fs-0">Total<br>Interes</th>
-                            <th class="fs-0">Total<br>Descuento Intereses</th>
-                        @endif
+                        <th class="fs-0">Intereses<br>Sobretasas (Bom. + Amb.)</th>
                         <th class="fs-0">Total</th>
                     </tr>
                     <tbody>
@@ -367,11 +370,16 @@
                                 <td class="fs-s-1">{{ $vigencias[$j]['vigencia'] }}</td>
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['valor_avaluo'],0,',','.')}} </td>
                                 <td class="fs-s-1">{{ $vigencias[$j]['tasa_por_mil'] }}</td>
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'] + $vigencias[$j]['predial_descuento'],0,',','.')}} </td>
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento'],0,',','.') }}</td>
+                                @if($estatutoFlags['descuento_incentivo'])
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'] + $vigencias[$j]['predial_descuento'],0,',','.')}} </td>
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento'],0,',','.') }}</td>
+                                @endif
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'],0,',','.') }}  </td>
-                                @if (!$estatutoFlags['descuento_interes'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_intereses'],0,',','.') }}</td>
+
+                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_intereses'],0,',','.') }}</td>
+
+                                @if($estatutoFlags['descuento_interes'])
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento_intereses'],0,',','.') }}</td>
                                 @endif
                                 @if ($estatutoFlags['bomberil'])
                                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil'],0,',','.') }}</td>
@@ -382,12 +390,9 @@
                                 @if ($estatutoFlags['alumbrado'])
                                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['alumbrado'],0,',','.') }}</td>
                                 @endif
-                                @if(!$estatutoFlags['descuento_interes'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
-                                @else
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_intereses'] + $vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento_intereses'] + $vigencias[$j]['bomberil_descuento_intereses'] + $vigencias[$j]['ambiental_descuento_intereses'],0,',','.') }}</td>
-                                @endif
+
+                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
+
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['total_liquidacion'],0,',','.') }}</td>
                             </tr>
                         @endfor

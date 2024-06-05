@@ -375,7 +375,53 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             </tr>
                         @endfor
 
-                        <tr><td class="border-none" colspan="12"></td></tr>
+                        @if(count($periodosFacturados) > 1)
+                            <tr>
+                                <td class="fs-0 bg-primary fw-bold content-center" colspan="3">
+                                    Total
+                                </td>
+                                @if($estatutoFlags['descuento_incentivo'])
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial'] + $b['predial_descuento']; }, 0),0,',','.') }}
+                                    </td>
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial_descuento']; }, 0),0,',','.') }}
+                                    </td>
+                                @endif
+                                <td class="fs-0">
+                                    ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial']; }, 0),0,',','.') }}
+                                </td>
+                                <td class="fs-0">
+                                    ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial_intereses']; }, 0),0,',','.') }}
+                                </td>
+                                @if($estatutoFlags['descuento_interes'])
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial_descuento_intereses']; }, 0),0,',','.') }}
+                                    </td>
+                                @endif
+                                @if ($estatutoFlags['bomberil'])
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['bomberil']; }, 0),0,',','.') }}
+                                    </td>
+                                @endif
+                                @if ($estatutoFlags['ambiental'])
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['ambiental']; }, 0),0,',','.') }}
+                                    </td>
+                                @endif
+                                @if ($estatutoFlags['alumbrado'])
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['alumbrado']; }, 0),0,',','.') }}
+                                    </td>
+                                @endif
+                                <td class="fs-0">
+                                    ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['bomberil_intereses'] + $b['ambiental_intereses']; }, 0),0,',','.') }}
+                                </td>
+                                <td class="fs-0">
+                                    ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['total_liquidacion']; }, 0),0,',','.') }}
+                                </td>
+                            </tr>
+                        @endif
                     </tbody>
                 </table>
                 <table>
