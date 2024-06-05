@@ -91,6 +91,10 @@ class UpdateIgacController extends Controller
 
         } */
 
+        if ($predio === null) {
+            return;
+        }
+
         $predio_informacion = PredioInformacion::where('predio_id', $predio->id)
                                                     ->where('created_at', 'LIKE', '%'.$res_data->vigencia->year.'%')
                                                     ->where('cancelado', '=', false)->first();
