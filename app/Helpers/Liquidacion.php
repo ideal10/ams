@@ -69,12 +69,14 @@ class Liquidacion
 
         $this->avaluos = $this->predio->avaluos()
             ->whereIn('vigencia', $vigencias)
+            ->where('cancelado', false)
             ->orderBy('vigencia')
             ->get();
 
         $this->has_deuda = $this->avaluos
             ->where('vigencia', '<>', now()->year)
             ->where('pagado', false)
+            ->where('cancelado', false)
             ->isNotEmpty();
 
         $this->results = new Collection();
