@@ -214,14 +214,15 @@ class Liquidacion
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
             ?? $this->liquidacion_anterior($result, $avaluo);
 
+
             if ($liquidacion_anterior !== null) {
                 $predial_anterior = $liquidacion_anterior['predial'];
                 $predial_anterior_doble = $predial_anterior * 2;
                 $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
 
                 $has_changed = $info_anterior === null ||
-                    Carbon::create($avaluo->vigencia) != $info->created_at ||
-                    Carbon::create($liquidacion_anterior['vigencia']) != $info_anterior->created_at ||
+                    Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
+                    Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
                     ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
                 $result['predial'] = (! $has_changed) && ($result['predial'] > $predial_anterior_doble)
