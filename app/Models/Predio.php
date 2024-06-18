@@ -166,7 +166,9 @@ class Predio extends Model
         $predios = [];
 
         foreach ($prediosQuery->take(50)->get() as $predio) {
-
+            if(!isset($predio->main_propietario()->orden)){
+                continue;
+            }
             array_push($predios, [
                 'id' => $predio->id,
                 'codigo_catastro' => $predio->codigo_catastro,
