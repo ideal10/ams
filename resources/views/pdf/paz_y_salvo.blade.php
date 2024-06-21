@@ -274,7 +274,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                             {{ $pazYSalvo->data['area_construida'] }} AC. Avaluo de
                             ${{ number_format($pazYSalvo->data['valor_avaluo'], 0, '.') }} Se halla a PAZ Y SALVO con el
                             Tesoro Municipal, Por concepto de IMPUESTO PREDIAL hasta el
-                            {{ NumberFormatter::create('es', NumberFormatter::SPELLOUT)->format($hasta->day) }}
+                            {{-- {{ NumberFormatter::create('es', NumberFormatter::SPELLOUT)->format($hasta->day) }} --}}
                             {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. no se genera cobro por
                             valorizacion para la vigencia actual ni vigencias anteriores.
                         </p>
