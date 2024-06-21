@@ -67,8 +67,8 @@ class FacturaMasivaController extends Controller
                                 'resolucion' => $row[0],
                                 'id' => $row[1],
                                 'codigo_catastro' => $predio->codigo_catastro,
-                                'documento' => $predio->main_propietario()->documento,
-                                'nombre_propietario' => $predio->main_propietario()->nombre_propietario,
+                                'documento' => isset($predio->main_propietario()->documento) ? $predio->main_propietario()->documento : '',
+                                'nombre_propietario' => isset($predio->main_propietario()->nombre_propietario) ? $predio->main_propietario()->nombre_propietario : '',
                                 'direccion' => isset($predio->latest_informacion()->direccion) ? $predio->latest_informacion()->direccion : '',
                             ]);
                         }
