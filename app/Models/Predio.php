@@ -127,9 +127,10 @@ class Predio extends Model
     /**
      * Get the main predio propietario for the predio
      */
-    public function main_propietario(): PredioPropietario|null
+    public function main_propietario($cancelado = null): PredioPropietario|null
     {
-        return $this->propietarios()
+        if($cancelado === null){
+            return $this->propietarios()
                 ->where('orden', $this->main_propietario)
                 ->where('cancelado', '=', false)
                 ->orderByDesc('created_at')
@@ -139,6 +140,17 @@ class Predio extends Model
                 ->orderByDesc('created_at')
                 ->orderBy('orden')
                 ->first();
+        }else{
+            return $this->propietarios()
+                ->where('orden', $this->main_propietario)
+                ->orderByDesc('created_at')
+                ->first()
+            ?? $this->propietarios()
+                ->orderByDesc('created_at')
+                ->orderBy('orden')
+                ->first();
+        }
+
     }
 
     public function factura_predials(): Collection
