@@ -62,12 +62,18 @@ class Predio extends Model
     /**
      * Get the latest predio avaluo for the predio
      */
-    public function latest_informacion(): PredioInformacion|null
+    public function latest_informacion($cancelado = null): PredioInformacion|null
     {
-        return $this->informacions()
-            ->where('cancelado', '=', false)
+        if($cancelado === null){
+            return $this->informacions()
+            ->where('cancelado', false)
             ->orderByDesc('created_at')
             ->first();
+        }else{
+            return $this->informacions()
+            ->orderByDesc('created_at')
+            ->first();
+        }
     }
 
     /**
