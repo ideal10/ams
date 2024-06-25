@@ -271,8 +271,8 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                             @if (count($propietarios) > 1) y OTROS @endif Denominado
                             {{ $pazYSalvo->data['direccion'] }} con una Extension de {{ $pazYSalvo->data['hectareas'] }}
                             Hectareas, {{ $pazYSalvo->data['metros_cuadrados'] }} Metros y
-                            {{ $pazYSalvo->data['area_construida'] }} AC. Avaluo de
-                            ${{ number_format($pazYSalvo->data['valor_avaluo'], 0, '.') }} Se halla a PAZ Y SALVO con el
+                            {{ $pazYSalvo->data['area_construida'] }} AC. {{-- Avaluo de
+                            ${{ number_format($pazYSalvo->data['valor_avaluo'], 0, '.') }} --}} Se halla a PAZ Y SALVO con el
                             Tesoro Municipal, Por concepto de IMPUESTO PREDIAL hasta el
                             {{-- {{ NumberFormatter::create('es', NumberFormatter::SPELLOUT)->format($hasta->day) }} --}}
                             {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. no se genera cobro por
