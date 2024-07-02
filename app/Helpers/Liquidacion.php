@@ -290,8 +290,18 @@ class Liquidacion
             $result['estatuto']->recibo_caja
         );
 
-        if ($apply_descuento == 1) {
+
+        if($result['estatuto']->inicio_anio == 0){
+            $lastDescuento = Descuento::getLastDescuentoIncentivo()->toArray();
+            //dd($lastDescuento);
+            $from = Carbon::create($result['vigencia'], $lastDescuento['hasta']+1, 1);
+            //dd($from);
+        }else{
             $from = Carbon::create($result['vigencia']);
+        }
+
+        if ($apply_descuento == 1) {
+
 
             $result['dias_mora'] = Interes::diasMora($from, $now);
 
@@ -337,6 +347,17 @@ class Liquidacion
             );
 
             $result['total_liquidacion'] += $result['total_intereses'];
+        }else if($apply_descuento == -1){
+
+
+            $result['dias_mora'] = Interes::diasMora($from, $now);
+
+            $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
+
+            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
+
+            $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
+
         }
 
         $result['estatuto'] = $result['estatuto']->only(

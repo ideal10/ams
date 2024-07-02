@@ -43,6 +43,13 @@ class Descuento extends Model
         return $incentivo?->porcentaje ?? -1;
     }
 
+    public static function getLastDescuentoIncentivo(){
+
+        return self::where('es_nacional', false)
+            ->orderBy('hasta', 'desc')
+            ->first();
+    }
+
     public static function lastDay(): Carbon
     {
         $lastDescuento = self::where('es_nacional', false)
