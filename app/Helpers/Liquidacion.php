@@ -358,6 +358,13 @@ class Liquidacion
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
 
+            $result['total_intereses'] = Round::pesos(
+                $result['predial_intereses'] +
+                $result['bomberil_intereses'] +
+                $result['ambiental_intereses']
+        );
+
+            $result['total_liquidacion'] += $result['total_intereses'];
         }
 
         $result['estatuto'] = $result['estatuto']->only(
