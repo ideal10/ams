@@ -15,16 +15,44 @@ use Illuminate\Support\Carbon;
 use App\Models\CodigoDestinoEconomico;
 use App\Models\PredioAvaluo;
 use App\Helpers\Tasificar;
+use Illuminate\Support\Facades\Auth;
+
+use App\Models\ResolucionesIgac;
 
 class UpdateIgacController extends Controller
 {
     public $predioCancelado = '';
     private $predio_tipos;
     public string $path_r1;
+
+    public $dataResol;
+
+    public function __construct() {
+        $this->dataResol = [];
+    }
+
+    public function validaConsecutivo($consecutivoOriginalName) {
+        $busca = ResolucionesIgac::where('data', 'LIKE', "%{$consecutivoOriginalName}%")->first();
+        return $busca ? false : true;
+
+    }
+
     public function store(UpdateIgacRequest $request) {
-        /* dd($request); */
+
         $validated = $request->validated();
 
+        $originalName = $validated['igac_r1']->getClientOriginalName();
+
+        $consecutivoOriginalName = explode(".", explode("_", $originalName)[2])[0];
+
+        $this->dataResol['originalName'] = $originalName;
+        $this->dataResol['consecutivoOriginalName'] = $consecutivoOriginalName;
+
+        $validarResolucion = $this->validaConsecutivo($consecutivoOriginalName);
+
+        if (!$validarResolucion) {
+            return response()->json(['error' => 'Ya existe una resolución con ese consecutivo.']);
+        }
         // Store the files while we process them.
         $this -> path_r1 = $validated['igac_r1']->store('igac');
         /* dd($path_r1); */
@@ -39,18 +67,25 @@ class UpdateIgacController extends Controller
             yield from $this->generate_lines($this -> path_r1);
         })->each(function ($res_line) {
             $res_data = $this->parse_line($res_line);
+            $this->dataResol['resData'][] = $res_data;
 
             if ($res_data->cancela) {
                 $this->cancel_predio($res_data);
             } else if ($res_data->inscribe) {
                 $this->inscribe_predio($res_data);
             } else {
-                Log::warning('Invalid IGAC_RES line, does not cancel nor inscribe: ' . $res_line);
+                Log::warning("Invalid IGAC_RES line, does not cancel nor inscribe: " . $res_line);
                 return;
             }
         });
 
         Tasificar::tasificar();
+
+        $resolUpdateIgac = ResolucionesIgac::create([
+            'ip' => $request->ip(),
+            'data' => $this->dataResol,
+            'user_id' => Auth::id()
+        ]);
 
         return back()->with('stepRes', 'Predios actualizados correctamente');
     }
