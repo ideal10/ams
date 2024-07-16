@@ -35,7 +35,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
             }
 
             p {
-                font-size: 9pt;
+                font-size: 8pt;
                 margin: 0;
                 margin-bottom: 5px;
                 padding: 0;
@@ -95,7 +95,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                 font-size: 8pt;
             }
             .fs-2 {
-                font-size: 12pt;
+                font-size: 10pt;
             }
 
             .fs-3 {
@@ -136,7 +136,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
 
             table tr td, table tr th {
                 padding: 5px 6px;
-                font-size: 12px;
+                font-size: 10px;
                 font-weight: normal;
                 border: 1px solid #CCC;
             }
@@ -277,6 +277,12 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                             {{-- {{ NumberFormatter::create('es', NumberFormatter::SPELLOUT)->format($hasta->day) }} --}}
                             {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. no se genera cobro por
                             valorizacion para la vigencia actual ni vigencias anteriores.
+                        </p>
+                        <br>
+                        <p>
+                            @if(@isset(tenant()->pazYSalvo))
+                                {{ tenant()->pazYSalvo }}
+                            @endif
                         </p>
                     </td>
                 </tr>
