@@ -2,7 +2,7 @@
 $hasta = (new \Illuminate\Support\Carbon($pazYSalvo->data['hasta']))->setTimezone('America/Bogota');
 
 $index = 0;
-$limite = 16;
+$limite = 20;
 $constante = 40;
 $porPagina = 40;
 
