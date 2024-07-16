@@ -15,6 +15,8 @@ if(isset($pazYSalvo->data['concepto'])){
         $classConcepto = "fs-1";
     }
 }
+
+
 $propietarios = array_merge([[
     'nombre_propietario' => $pazYSalvo->data['nombre_propietario'],
     'documento' => $pazYSalvo->data['documento']
