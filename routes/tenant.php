@@ -17,6 +17,7 @@ use App\Http\Controllers\UnidadMonetariaController;
 use App\Http\Controllers\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\PredioTipoController;
 use App\Http\Controllers\PrescripcionController;
+use App\Http\Controllers\WompiWebhookController;
 use App\Http\Middleware\FinancieroAuth;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Jobs\Tasificar;
@@ -171,9 +172,7 @@ Route::group([
             return inertia('Public/ManualSistema');
         })->name('manuales');
 
-        Route::get('/pago_confirmado', function() {
-            return inertia('Public/PagoConfirmado');
-        })->name('pago_confirmado');
+        Route::get('/pago_confirmado', [WompiWebhookController::class, 'handleWebhook'])->name('pago_confirmado');
 
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
     });
