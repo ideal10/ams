@@ -253,12 +253,6 @@
                                         <th scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Intereses Predial
                                         </th>
-                                        <th scope="col" class="px-6 py-3 whitespace-nowrap">
-                                            Descuentos predial
-                                        </th>
-                                        <th scope="col" class="px-6 py-3 whitespace-nowrap">
-                                            Total Intereses Predial
-                                        </th>
                                         <th  v-if="vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Sobretasa Bomberil
                                         </th>
@@ -301,12 +295,6 @@
                                         </td>
                                         <td class="px-6 py-4">
                                             {{ formatNumber(vigencia.predial_intereses) }}
-                                        </td>
-                                        <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.predial_descuento_intereses) }}
-                                        </td>
-                                        <td class="px-6 py-4">
-                                            {{formatNumber(vigencia.total_intereses)}}
                                         </td>
                                         <td  v-if="vigencias[0].estatuto.bomberil" class="px-6 py-4">
                                             {{ formatNumber(vigencia.bomberil) }}
@@ -477,6 +465,7 @@ const integrity = ref("");
 let alertTimeOut;
 let predio = props.predio
 let vigencias = predio.liquidacion?.vigencias ?? []
+console.log(predio)
 const facturasGeneradas = computed(() => props.predio?.factura_predials ?? [])
 let checkout = {};
 
@@ -514,20 +503,18 @@ function showWompi(){
             let currency = 'COP'
             let total = parseInt(getTotal().liquidacion+'00');
             let reference = makeid(7);
-            let sign = 'test_integrity_MMP9tGxP6fm0LlwG4DKrflQjBedHBRZW';
+            let sign = 'test_integrity_3MhQ7D7Ryky11AF6Ah6fgUj8dplgvLhI';
             let concatString = new String(reference+total+currency+sign);
             sha256(concatString);
             checkout = new WidgetCheckout({
                 currency: 'COP',
                 amountInCents: total,
                 reference: reference,
-                publicKey: 'pub_test_a0o6QsjxremuUDqHpdVKzNbjqns4EL7p',
+                publicKey: 'pub_test_ajCperbP65pBczAByewCGoxPJsijvqGK',
                 signature: { integrity: integrity.value },
                 redirectUrl: route('public.pago_confirmado'),
-                taxInCents: {
-                vat: 1900,
-                consumption: 800,
-                }
+                //redirectUrl: 'http://127.0.0.1:8000/local/pago_confirmado'
+
             });
             window.clearTimeout(timeOut);
             timeOut = window.setTimeout(function(){
@@ -655,7 +642,8 @@ function getTotal(bypass = false) {
         'descuentos': 0,
         'liquidacion': 0,
         'predial': 0,
-        'total_avaluo': 0
+        'total_avaluo': 0,
+        'intereses_totales_sin_descuento': 0
     }
 
     if(vigencias.length > 0) {
@@ -668,6 +656,7 @@ function getTotal(bypass = false) {
             result.liquidacion += vigencia.total_liquidacion
             result.predial += vigencia.predial
             result.total_avaluo += vigencia.valor_avaluo
+            result.intereses_totales_sin_descuento += vigencia.intereses_totales_sin_descuento
         })
     }
 

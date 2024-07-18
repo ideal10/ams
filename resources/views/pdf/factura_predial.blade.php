@@ -96,16 +96,16 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                 font-size:6pt
             }
             .fs-0{
-                font-size:7.2pt
+                font-size:7pt
             }
             .fs-1{
-                font-size: 8pt;
+                font-size: 7pt;
             }
             .fs-2{
-                font-size: 12pt;
+                font-size: 10pt;
             }
             .fs-3{
-                font-size: 14pt;
+                font-size: 10pt;
             }
             .fs-4{
                 font-size: 16pt;
@@ -442,7 +442,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                 @if($longitud-$index <= $limiteLastTable && $i == $tablas-1)
                     <table class="border-none" >
                         <tr>
-                            <td class="border-none text-center fs-0"  colspan="10">
+                            <td class="border-none text-center fs-s-1"  colspan="10">
                                 Contra la presente liquidacion procede el recurso de reconsideracion dentro de los dos (2) meses siguientes a su notificacion
                             </td>
                         </tr>
