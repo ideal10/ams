@@ -34,10 +34,7 @@ class WompiWebhookController extends Controller
 
     private function getTransactionDetails($transactionId)
     {
-        $secretKey = 'test_events_RfbTXrYlw0u2TjqdTD5Gm3G1U2NPKq7c';
-        $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $secretKey,
-        ])->get("https://sandbox.wompi.co/v1/transactions/{$transactionId}");
+        $response = Http::get("https://sandbox.wompi.co/v1/transactions/{$transactionId}");
 
         if ($response->successful()) {
             return $response->json()['data'];
