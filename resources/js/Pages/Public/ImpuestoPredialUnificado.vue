@@ -462,6 +462,7 @@ const props = defineProps({ tenant: Object, predios: Object, predio: Object})
 const isCheckAll = ref(true)
 const alertText = ref("");
 const integrity = ref("");
+const idFactura = ref("");
 let alertTimeOut;
 let predio = props.predio
 let vigencias = predio.liquidacion?.vigencias ?? []
@@ -495,25 +496,38 @@ function makeid(length) {
     }
     return result;
 }
-
+console.log(props.tenant);
 function showWompi(){
     let timeOut;
     loadScript("https://checkout.wompi.co/widget.js")
-    .then(() => {
+    .then(async() => {
+
+            createRecibo(true)
+
             let currency = 'COP'
             let total = parseInt(getTotal().liquidacion+'00');
-            let reference = makeid(7);
-            let sign = 'test_integrity_3MhQ7D7Ryky11AF6Ah6fgUj8dplgvLhI';
+            //let reference = makeid(7);
+            let reference = idFactura
+            let sign = props.tenant.sign ? props.tenant.sign : '';
+            let publicKey = props.tenant.publicKey ? props.tenant.publicKey : '';
+            console.log(publicKey);
             let concatString = new String(reference+total+currency+sign);
             sha256(concatString);
             checkout = new WidgetCheckout({
                 currency: 'COP',
                 amountInCents: total,
                 reference: reference,
-                publicKey: 'pub_test_ajCperbP65pBczAByewCGoxPJsijvqGK',
+                publicKey: publicKey,
                 signature: { integrity: integrity.value },
                 redirectUrl: route('public.pago_confirmado'),
-                //redirectUrl: 'http://127.0.0.1:8000/local/pago_confirmado'
+                customerData: { // Opcional
+                    email:'',
+                    fullName: '',
+                    phoneNumber: '0',
+                    phoneNumberPrefix: '+57',
+                    legalId: '0',
+                    legalIdType: 'CC'
+                }
 
             });
             window.clearTimeout(timeOut);
@@ -559,9 +573,8 @@ function hideAlert(text){
     alertTimeOut = window.setTimeout(function(){
         alertText.value = "";
     },3000)
-
-
 }
+
 function dateIsoToGregorian(date){
     if(date !==undefined){
         date = date.substring(0,10);
@@ -582,7 +595,8 @@ function createEstadoCuenta() {
 function createPazSalvo(){
     window.open(route('public.paz_salvos'));
 }
-function createRecibo() {
+
+function createRecibo(pagoPse = false) {
     let periodosFacturados = vigencias.filter(vigencia => vigencia.selected);
     periodosFacturados = periodosFacturados.reverse()
     predio.totales = getTotal()
@@ -591,9 +605,14 @@ function createRecibo() {
     predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
     predio.factura_predials = undefined;
 
+
     axios.post(route('public.factura_predials.store'), { data: predio })
     .then(res => {
-        window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
+        if(pagoPse){
+            idFactura = res.data.id
+        }else{
+            window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
+        }
     })
 }
 

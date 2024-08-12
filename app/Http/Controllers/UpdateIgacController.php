@@ -31,6 +31,29 @@ class UpdateIgacController extends Controller
         $this->dataResol = [];
     }
 
+    public function index() {
+
+        return inertia('UpdateIgac/Index', [
+            'resoluciones' => ResolucionesIgac::all()->map(fn ($resolucion) => [
+                'id' => $resolucion->id,
+                'filename' => $resolucion->data['originalName'] ?? null, // ' => $resolucion->processing,
+                'created_at' => $resolucion->created_at
+            ])
+        ]);
+    }
+
+    public function create() {
+        return inertia('UpdateIgac/Create');
+    }
+
+    public function show(ResolucionesIgac $updateIgac) {
+        $data = $updateIgac->data;
+        return inertia('UpdateIgac/Show', [
+            'resolucion' => $updateIgac->id,
+            'data' => $data
+        ]);
+    }
+
     public function validaConsecutivo($consecutivoOriginalName) {
         $busca = ResolucionesIgac::where('data', 'LIKE', "%{$consecutivoOriginalName}%")->first();
         return $busca ? false : true;
@@ -87,7 +110,15 @@ class UpdateIgacController extends Controller
             'user_id' => Auth::id()
         ]);
 
-        return back()->with('stepRes', 'Predios actualizados correctamente');
+        //return back()->with('stepRes', 'Predios actualizados correctamente');
+
+        //return response()->json(['stepRes' => 'Predios actualizados correctamente']);
+        //return redirect()->back()->with('stepRes', 'Predios actualizados correctamente');
+
+        return Inertia('UpdateIgac/Create', [
+            'stepRes' => '2',
+            'resoluciones' => $resolUpdateIgac
+        ]);
     }
 
     private function generate_lines(string $file)
@@ -228,9 +259,13 @@ class UpdateIgacController extends Controller
 
             if ($predio->avaluos()->where('cancelado', '=', false)->firstWhere('vigencia', $res_data->vigencia->year) === null) {
                 // Create Predio Avaluo
+                $pago = $predio->avaluos()->where('cancelado', '=', true)->firstWhere('vigencia', $res_data->vigencia->year);
+
+                $pagado = $pago !== null ? $pago->pagado : 0;
                 $predio->avaluos()->create([
                     'vigencia' => $res_data->vigencia->year,
                     'valor_avaluo' => $res_data->valor_avaluo,
+                    'pagado' => $pagado,
                     'cancelado' => false
                 ]);
             }
@@ -381,7 +416,5 @@ class UpdateIgacController extends Controller
         );
     }
 
-    public function index() {
-        return inertia('UpdateIgac/Index');
-    }
+
 }
