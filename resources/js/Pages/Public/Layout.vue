@@ -3,7 +3,7 @@
         <ModalRegistro :login="login" @showModal="showModal" @hideModal="hideModal" :tenant="tenant"/>
         <nav id="main-nav"  class="bg-white text-black dark:text-white fixed top-0 w-full transition-all bg-transparent border-gray-200 dark:bg-gray-900 md:top-0 md:z-40">
             <div class="flex flex-wrap justify-between items-center w-full p-3">
-                <a :href="tenant.pagina" class="flex items-center space-x-3 rtl:space-x-reverse">
+                <a :href="route('public.index')" class="flex items-center space-x-3 rtl:space-x-reverse">
                     <img :src="img" class="xl:h-20 lg:h-24 md:h-36" alt="Logo Entidad" />
                     <div class="flex flex-col">
                         <span  class="self-center 2xl:text-xl xl:text-sm lg:text-2xl font-semibold whitespace-nowrap md:text-2xl ">{{ tenant.nombre.toUpperCase() }}</span>
