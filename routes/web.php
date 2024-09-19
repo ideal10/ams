@@ -34,6 +34,9 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
                 'correo' => $tenant->correo,
                 'pagina' => $tenant->pagina,
                 'telefono' => $tenant->telefono,
+                'pasarela_pago' => $tenant->pasarela_pago,
+                'sign' => $tenant->sign,
+                'publicKey' => $tenant->publicKey
             ];
         }
 

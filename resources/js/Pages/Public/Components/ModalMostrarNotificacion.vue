@@ -71,5 +71,7 @@
 
 <script lang="ts" setup>
     import { Ref,ref} from 'vue';
+
     const props = defineProps(['hideModal']);
+
 </script>

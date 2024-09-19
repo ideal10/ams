@@ -6,8 +6,8 @@
                 <a :href="tenant.pagina" class="flex items-center space-x-3 rtl:space-x-reverse">
                     <img :src="img" class="xl:h-20 lg:h-24 md:h-36" alt="Logo Entidad" />
                     <div class="flex flex-col">
-                        <span  class="self-center 2xl:text-2xl xl:text-sm lg:text-3xl font-semibold whitespace-nowrap md:text-3xl ">{{ tenant.nombre.toUpperCase() }} - META</span>
-                        <span  class="xl:text-sm lg:text-2xl  md:text-2xl">{{ tenant.entidad.toUpperCase() }}</span>
+                        <span  class="self-center 2xl:text-xl xl:text-sm lg:text-2xl font-semibold whitespace-nowrap md:text-2xl ">{{ tenant.nombre.toUpperCase() }}</span>
+                        <span  class="xl:text-sm lg:text-xl  md:text-xl">{{ tenant.entidad.toUpperCase() }}</span>
                     </div>
                 </a>
                 <div class="xl:block lg:hidden md:hidden lg:px-4 py-3 xl:px-2">
@@ -27,14 +27,14 @@
                                         <li>
                                             <Link :href="route('public.impuesto_predial_unificado')" class="block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto Predial Unificado</Link>
                                         </li>
-                                        <li>
+                                        <!-- <li>
                                             <Link v-if="login" :href="route('public.impuesto_industria_comercio')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto de industria y comercio</Link>
                                             <button v-else type="button" @click="showModal('modalRegistro')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto de industria y comercio</button>
-                                        </li>
-                                        <li>
+                                        </li> -->
+                                        <!-- <li>
                                             <Link v-if="login" href="#" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Retención de industria y comercio</Link>
                                             <button v-else type="button" @click="showModal('modalRegistro')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Retención de industria y comercio</button>
-                                        </li>
+                                        </li> -->
                                         <li>
                                             <Link :href="route('public.servicios_publicos')" class="block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Servicios publicos triple A</Link>
                                         </li>
@@ -47,9 +47,9 @@
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
                                 <Link :href="route('public.notificaciones')" >Notificaciones jurídicas</Link>
                             </li>
-                            <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
+                            <!-- <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
                                 <Link :href="route('public.presentacion')" >Presentación electrónica</Link>
-                            </li>
+                            </li> -->
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
                                 <Link :href="route('public.contacto')">Contacto</Link>
                             </li>
@@ -146,9 +146,9 @@
                     <li>
                         <Link :href="route('public.notificaciones')" class="hover:underline">Notificaciones jurídicas</Link>
                     </li>
-                    <li>
+                    <!-- <li>
                         <Link :href="route('public.presentacion')" class="hover:underline">Presentación electrónica</Link>
-                    </li>
+                    </li> -->
                     <li>
                         <Link :href="route('public.contacto')" class="hover:underline">Contacto</Link>
                     </li>

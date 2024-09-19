@@ -90,7 +90,6 @@ function create(){
     axios.post(route('prescripciones.store'), { data: clean_predio })
     .then(res =>
     {
-        console.log(res);
         if (res.data.error) {
             //tesorecibocaja_id.value = 0
             errorText.value = res.data.error
