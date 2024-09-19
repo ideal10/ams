@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('tesoreciboelectronico_det', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('tesoreciboelectronico_id')->constrained('tesoreciboelectronico')->onDelete('cascade');
+            $table->integer('tesoreciboelectronico_id');
             $table->string('codigo_ingreso');
             $table->string('vigencia');
             $table->double('valor', 16, 2);
