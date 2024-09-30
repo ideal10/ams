@@ -180,7 +180,7 @@ Route::group([
 
         Route::get('/pago_confirmado', [WompiWebhookController::class, 'handleWebhook'])->name('pago_confirmado');
 
-        Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
+        //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
 
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
     });

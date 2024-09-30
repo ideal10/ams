@@ -47,7 +47,8 @@ class HandleInertiaRequests extends Middleware
                 'pagina',
                 'pasarela_pago',
                 'sign',
-                'publicKey'
+                'publicKey',
+                'cuentaBanco'
             ),
             'user' => function () use ($request) {
                 try {

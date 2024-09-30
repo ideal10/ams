@@ -510,21 +510,28 @@ function pasarelaPago(){
             case 'wompi':
                 showWompi();
                 break;
+            case 'ecollet':
+                showEcollet();
+                break;
             default:
                 break;
         }
 }
 function showWompi(){
 
-    axios.get('pago_confirmado2')
+    /* axios.get('pago_confirmado')
         .then(response => {
-          console.log(response.data);
+            //console.log(response.data);
+          if(response.data.status === 'success'){
+            console.log(response);
+            window.open('');
+          }
         })
         .catch(error => {
           console.error(error);
         });
 
-    return
+    return */
     let timeOut;
     loadScript("https://checkout.wompi.co/widget.js")
     .then(async () => {
@@ -542,6 +549,7 @@ function showWompi(){
             sha256(concatString);
             checkout = new WidgetCheckout({
                 currency: 'COP',
+                "type": "PSE",
                 amountInCents: total,
                 reference: reference.toString(),
                 publicKey: publicKey,
@@ -567,10 +575,12 @@ function showWompi(){
     });
 
 }
+
 onMounted(() => {
     isCheckAll.value = true
     vigencias.forEach(vigencia => vigencia.selected = true)
 })
+
 function showRecibo(id){
     let factura = {};
     facturasGeneradas.value.forEach(fa => {
@@ -595,6 +605,7 @@ function showRecibo(id){
     }
     window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank')
 }
+
 function hideAlert(text){
     alertText.value = text;
     alertTimeOut = window.setTimeout(function(){
