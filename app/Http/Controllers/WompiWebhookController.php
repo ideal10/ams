@@ -315,7 +315,7 @@ class WompiWebhookController extends Controller
 
     public function insertPresupuesto($cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente){
 
-        DB::table('pptorecibocajappto')->insert([
+        DB::table('pptopagoselectronicos')->insert([
             'cuenta' => $cuenta,
             'idrecibo' => $idRecibo,
             'valor' => $valor,
@@ -340,7 +340,11 @@ class WompiWebhookController extends Controller
             'valdebito' => $debito,
             'valcredito' => $credito,
             'estado' => '1',
-            'vigencia' => Carbon::now()->format('Y')
+            'vigencia' => Carbon::now()->format('Y'),
+            'numacti' => '',
+            'cantarticulo' => '',
+            'bodega_ubicacion' => '',
+            'cedula_catastral' => ''
         ]);
     }
 
