@@ -109,7 +109,9 @@ class WompiWebhookController extends Controller
                                 $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
-
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
 
                     break;
                     //ingreso sobretasa ambiental
@@ -149,6 +151,10 @@ class WompiWebhookController extends Controller
                             }
                         }
 
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
+
                         break;
                     //Ingreso sobretasa bomberil
                     case '26': case '27':
@@ -174,6 +180,11 @@ class WompiWebhookController extends Controller
                                 $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
+
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
+
                         break;
                     //Descuento por pronto pago
                     case '31':
@@ -214,6 +225,10 @@ class WompiWebhookController extends Controller
                             }
                         }
 
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
+
                         break;
                     //Intereses sobretasa bomberil
                     case '30':
@@ -239,6 +254,11 @@ class WompiWebhookController extends Controller
                                 $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
+
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
+
                         break;
                     //Intereses sobretasa ambiental
                     case '29':
@@ -276,6 +296,10 @@ class WompiWebhookController extends Controller
                                 }
                             }
                         }
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
+
                         break;
                     //Alumbrado publico
                     case '34':
@@ -303,13 +327,13 @@ class WompiWebhookController extends Controller
                                 }
                             }
                         }
+                        if($valPpto > 0 && $valueConceptos->cuentapres){
+                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                        }
                         break;
                     default:
                         break;
 
-                    if($valPpto > 0 && $valueConceptos->cuentapres){
-                        $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                    }
                 }
             }
         }
