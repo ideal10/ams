@@ -364,8 +364,9 @@ class WompiWebhookController extends Controller
 
     public function handleWebhook(Request $request)
     {
-        //$data = $request->all();
-        $transaction['id'] = 1;
+        $data = $request->all();
+        dd($data, $data['data']);
+        $transaction['id'] = $data['data']['id'];
 
         if (isset($transaction['id'])) {
             $transactionId = $transaction['id'];

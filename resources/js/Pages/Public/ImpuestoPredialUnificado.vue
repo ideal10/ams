@@ -548,21 +548,36 @@ function showWompi(){
             let concatString = new String(reference.toString()+total+currency+sign);
             sha256(concatString);
             checkout = new WidgetCheckout({
+                "customer_email": "",
+                "payment_method": {
+                    "type": "PSE",
+                    "user_type": 0, // Tipo de persona, natural (0) o jurídica (1)
+                    "user_legal_id_type": "CC", // Tipo de documento, CC o NIT
+                    "user_legal_id": "", // Número de documento
+                    "financial_institution_code": "", // Código (`code`) de la institución financiera
+                    "payment_description": "" // Descripción de lo que está pagando. Máximo 64 caracteres
+                },
+
+                "customer_data": {
+                    "phone_number": "573145678901",
+                    "full_name": "Nombre(s) Apellido(s)"
+                },
+
                 currency: 'COP',
-                "type": "PSE",
+                /* payment_method: 'PSE', */
                 amountInCents: total,
                 reference: reference.toString(),
                 publicKey: publicKey,
                 signature: { integrity: integrity.value },
                 redirectUrl: route('public.pago_confirmado'),
-                customerData: { // Opcional
+                /* customerData: { // Opcional
                     email:'',
                     fullName: '',
                     phoneNumber: '0',
                     phoneNumberPrefix: '+57',
                     legalId: '0',
                     legalIdType: 'CC'
-                }
+                } */
 
             });
             window.clearTimeout(timeOut);
@@ -621,6 +636,7 @@ function dateIsoToGregorian(date){
     }
     return date;
 }
+
 function createEstadoCuenta() {
     predio.totales = getTotal(true);
     predio.factura_predials = undefined
@@ -630,6 +646,7 @@ function createEstadoCuenta() {
         window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank')
     })
 }
+
 function createPazSalvo(){
     window.open(route('public.paz_salvos'));
 }
