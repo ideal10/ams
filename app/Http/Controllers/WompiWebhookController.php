@@ -341,10 +341,10 @@ class WompiWebhookController extends Controller
             'valcredito' => $credito,
             'estado' => '1',
             'vigencia' => Carbon::now()->format('Y'),
-            'numacti' => '',
-            'cantarticulo' => '',
-            'bodega_ubicacion' => '',
-            'cedula_catastral' => ''
+            'numacti' => 0,
+            'cantarticulo' => 0,
+            'bodega_ubicacion' => ' ',
+            'cedula_catastral' => ' '
         ]);
     }
 
