@@ -288,17 +288,19 @@ class WompiWebhookController extends Controller
                         $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            if($valueCuentasContables->credito === 'S' && $valCredito > 0){
-                                //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
-                            }else{
-                                //Debito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
-                                //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                            if ($valCredito > 0){
+                                if($valueCuentasContables->credito === 'S'){
+                                    //Crédito
+                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                }else{
+                                    //Debito
+                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                    //Crédito
+                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
-                                //Débito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                    //Débito
+                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                }
                             }
                         }
                         break;

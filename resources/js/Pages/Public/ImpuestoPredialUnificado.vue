@@ -548,7 +548,7 @@ function showWompi(){
             let concatString = new String(reference.toString()+total+currency+sign);
             sha256(concatString);
             checkout = new WidgetCheckout({
-                "customer_email": "",
+                /* "customer_email": "",
                 "payment_method": {
                     "type": "PSE",
                     "user_type": 0, // Tipo de persona, natural (0) o jurídica (1)
@@ -556,12 +556,14 @@ function showWompi(){
                     "user_legal_id": "", // Número de documento
                     "financial_institution_code": "", // Código (`code`) de la institución financiera
                     "payment_description": "" // Descripción de lo que está pagando. Máximo 64 caracteres
-                },
+                }, */
 
-                "customer_data": {
+                /* "customer_data": {
                     "phone_number": "573145678901",
                     "full_name": "Nombre(s) Apellido(s)"
-                },
+                }, */
+
+                payment_method_type: 'PSE',
 
                 currency: 'COP',
                 /* payment_method: 'PSE', */
@@ -570,14 +572,14 @@ function showWompi(){
                 publicKey: publicKey,
                 signature: { integrity: integrity.value },
                 redirectUrl: route('public.pago_confirmado'),
-                /* customerData: { // Opcional
+                customerData: { // Opcional
                     email:'',
                     fullName: '',
                     phoneNumber: '0',
                     phoneNumberPrefix: '+57',
                     legalId: '0',
                     legalIdType: 'CC'
-                } */
+                }
 
             });
             window.clearTimeout(timeOut);
