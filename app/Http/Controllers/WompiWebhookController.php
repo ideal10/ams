@@ -464,7 +464,7 @@ class WompiWebhookController extends Controller
             }
         }
 
-        //return inertia('Public/PagoConfirmado', ['data' => $transaction]);
+        return inertia('Public/PagoConfirmado', ['data' => $transaction]);
         //return redirect('/PagoConfirmado')->with('status', $transaction);
 
         return response()->json(['status' => 'success', 'data' => $transaction]);
