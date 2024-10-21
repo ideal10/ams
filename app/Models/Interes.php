@@ -49,7 +49,7 @@ class Interes extends Model
     {
         $to ??= now();
         return Round::pesos(
-            $deuda * self::diasMora($from, $to) * self::getInteresVigente($to, $intereses)->dailyMoratorioInteres()
+            ($deuda * self::diasMora($from, $to) * self::getInteresVigente($to, $intereses)->dailyMoratorioInteres()) / 100
         );
 
         /* deprecated:
