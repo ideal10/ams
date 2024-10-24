@@ -6,20 +6,76 @@ use App\Http\Requests\UpdateIgacRequest;
 use App\Jobs\Predial\ProcessResIgac;
 use Illuminate\Support\LazyCollection;
 use App\Models\Predio;
+use App\Models\PredioInformacion;
+use App\Models\PredioPropietario;
 use App\Models\PredioTipo;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Carbon;
 use App\Models\CodigoDestinoEconomico;
+use App\Models\PredioAvaluo;
+use App\Helpers\Tasificar;
+use Illuminate\Support\Facades\Auth;
+
+use App\Models\ResolucionesIgac;
 
 class UpdateIgacController extends Controller
 {
+    public $predioCancelado = '';
     private $predio_tipos;
     public string $path_r1;
+
+    public $dataResol;
+
+    public function __construct() {
+        $this->dataResol = [];
+    }
+
+    public function index() {
+
+        return inertia('UpdateIgac/Index', [
+            'resoluciones' => ResolucionesIgac::all()->map(fn ($resolucion) => [
+                'id' => $resolucion->id,
+                'filename' => $resolucion->data['originalName'] ?? null, // ' => $resolucion->processing,
+                'created_at' => $resolucion->created_at
+            ])
+        ]);
+    }
+
+    public function create() {
+        return inertia('UpdateIgac/Create');
+    }
+
+    public function show(ResolucionesIgac $updateIgac) {
+        $data = $updateIgac->data;
+        return inertia('UpdateIgac/Show', [
+            'resolucion' => $updateIgac->id,
+            'data' => $data
+        ]);
+    }
+
+    public function validaConsecutivo($consecutivoOriginalName) {
+        $busca = ResolucionesIgac::where('data', 'LIKE', "%{$consecutivoOriginalName}%")->first();
+        return $busca ? false : true;
+
+    }
+
     public function store(UpdateIgacRequest $request) {
-        /* dd($request); */
+
         $validated = $request->validated();
 
+        $originalName = $validated['igac_r1']->getClientOriginalName();
+
+        $consecutivoOriginalName = explode(".", explode("_", $originalName)[2])[0];
+
+        $this->dataResol['originalName'] = $originalName;
+        $this->dataResol['consecutivoOriginalName'] = $consecutivoOriginalName;
+
+        $validarResolucion = $this->validaConsecutivo($consecutivoOriginalName);
+
+        if (!$validarResolucion) {
+            return response()->json(['error' => 'Ya existe una resolución con ese consecutivo.']);
+        }
         // Store the files while we process them.
         $this -> path_r1 = $validated['igac_r1']->store('igac');
         /* dd($path_r1); */
@@ -34,18 +90,35 @@ class UpdateIgacController extends Controller
             yield from $this->generate_lines($this -> path_r1);
         })->each(function ($res_line) {
             $res_data = $this->parse_line($res_line);
+            $this->dataResol['resData'][] = $res_data;
 
             if ($res_data->cancela) {
                 $this->cancel_predio($res_data);
             } else if ($res_data->inscribe) {
                 $this->inscribe_predio($res_data);
             } else {
-                Log::warning('Invalid IGAC_RES line, does not cancel nor inscribe: ' . $res_line);
+                Log::warning("Invalid IGAC_RES line, does not cancel nor inscribe: " . $res_line);
                 return;
             }
         });
 
-        return back()->with('stepRes', 'Predios actualizados correctamente');
+        Tasificar::tasificar();
+
+        $resolUpdateIgac = ResolucionesIgac::create([
+            'ip' => $request->ip(),
+            'data' => $this->dataResol,
+            'user_id' => Auth::id()
+        ]);
+
+        //return back()->with('stepRes', 'Predios actualizados correctamente');
+
+        //return response()->json(['stepRes' => 'Predios actualizados correctamente']);
+        //return redirect()->back()->with('stepRes', 'Predios actualizados correctamente');
+
+        return Inertia('UpdateIgac/Create', [
+            'stepRes' => '2',
+            'resoluciones' => $resolUpdateIgac
+        ]);
     }
 
     private function generate_lines(string $file)
@@ -69,13 +142,65 @@ class UpdateIgacController extends Controller
 
     private function cancel_predio($res_data)
     {
+
         // Find or create Predio
         $predio = Predio::where('codigo_catastro', $res_data->codigo_catastro)->first();
 
-        if ($predio !== null) {
-            $predio->update([
+        /* if ($predio !== null) {
+            try{
+                $predio->update([
+                    'cancelado' => true
+                ]);
+            }catch(\Exception $e){
+                Log::error($e->getMessage());
+            }
+
+        } */
+
+        if ($predio === null) {
+            return;
+        }
+
+        $predio_informacion = PredioInformacion::where('predio_id', $predio->id)
+                                                    ->where('created_at', 'LIKE', '%'.$res_data->vigencia->year.'%')
+                                                    ->where('cancelado', '=', false)->first();
+
+        if($predio_informacion !== null && $this->predioCancelado !== $res_data->codigo_catastro){
+            try{
+            $predio_informacion->update([
                 'cancelado' => true
             ]);
+            $this->predioCancelado = $res_data->codigo_catastro;
+            } catch (\Exception $e) {
+                Log::error($e->getMessage());
+            }
+        }
+
+        $predio_propietario = PredioPropietario::where('predio_id', $predio->id)
+                                                    ->where('cancelado', '=', false)
+                                                    ->where('documento', $res_data->documento)
+                                                    ->first();
+        if($predio_propietario !== null){
+            try{
+                $predio_propietario->update([
+                    'cancelado' => true
+                ]);
+            } catch (\Exception $e) {
+                Log::error($e->getMessage());
+            }
+
+        }
+
+        $predio_avaluo = PredioAvaluo::where('predio_id', $predio->id)->where('cancelado', '=', false)->where('vigencia', $res_data->vigencia)->first();
+        if($predio_avaluo !== null){
+            try {
+                $predio_avaluo->update([
+                    'cancelado' => true
+                ]);
+            } catch (\Exception $e) {
+                Log::error($e->getMessage());
+            }
+
         }
     }
 
@@ -95,20 +220,22 @@ class UpdateIgacController extends Controller
                 'cancelado' => false
             ]);
 
-            if ($predio === null) {
+            if ($predio === false) {
                 return;
             }
 
             $predio->propietarios()->updateOrCreate([
                 'orden' => $res_data->orden,
-                'created_at' => $res_data->vigencia
+                'created_at' => $res_data->vigencia,
+                'cancelado' => false
             ], [
                 'nombre_propietario' => isset($res_data->nombre_propietario) ? $res_data->nombre_propietario : '',
-                'tipo_documento' => isset($res_data->tipo_standard) ? $res_data->tipo_documento : '',
+                /* 'tipo_documento' => isset($res_data->tipo_standard) ? $res_data->tipo_documento : '', */
+                'tipo_documento' => $res_data->tipo_documento,
                 'documento' => isset($res_data->documento) ? $res_data->documento : ''
             ]);
 
-            if ($predio->informacions()->firstWhere('created_at', $res_data->vigencia) === null) {
+            if ($predio->informacions()->where('cancelado', '=', false)->firstWhere('created_at', $res_data->vigencia) === null) {
                 // Find or create CodigoDestinoEconomico
                 $codigo_destino_economico = CodigoDestinoEconomico::firstOrCreate([
                     'codigo' => $res_data->codigo_destino_economico
@@ -125,15 +252,21 @@ class UpdateIgacController extends Controller
                     'metros_cuadrados' => $res_data->metros_cuadrados,
                     'area_construida' => $res_data->area_construida,
                     'codigo_destino_economico_id' => $codigo_destino_economico->id,
-                    'predio_tipo_id' => $predio_tipo->id
+                    'predio_tipo_id' => $predio_tipo->id,
+                    'cancelado' => false
                 ]);
             }
 
-            if ($predio->avaluos()->firstWhere('vigencia', $res_data->vigencia->year) === null) {
+            if ($predio->avaluos()->where('cancelado', '=', false)->firstWhere('vigencia', $res_data->vigencia->year) === null) {
                 // Create Predio Avaluo
+                $pago = $predio->avaluos()->where('cancelado', '=', true)->firstWhere('vigencia', $res_data->vigencia->year);
+
+                $pagado = $pago !== null ? $pago->pagado : 0;
                 $predio->avaluos()->create([
                     'vigencia' => $res_data->vigencia->year,
-                    'valor_avaluo' => $res_data->valor_avaluo
+                    'valor_avaluo' => $res_data->valor_avaluo,
+                    'pagado' => $pagado,
+                    'cancelado' => false
                 ]);
             }
         }
@@ -195,7 +328,7 @@ class UpdateIgacController extends Controller
         // tipo documento
         $tipo_documento = mb_substr($line, 170, 1);
         // documento
-        $documento = rtrim(mb_substr($line, 171, 12));
+        $documento = (int) rtrim(mb_substr($line, 171, 12));
         // direccion
         $direccion = rtrim(mb_substr($line, 183, 100));
         // destino economico
@@ -208,9 +341,12 @@ class UpdateIgacController extends Controller
         // valor avaluo
         $valor_avaluo = (float) mb_substr($line, 306, 15);
         // vigencia
+        /* $vigencia = $header->cancela
+            ? Carbon::createFromFormat('dmY', mb_substr($line, 321, 8))
+            : Carbon::create((int) mb_substr($line, 325, 4), null, null); */
         $vigencia = $header->cancela
             ? Carbon::createFromFormat('dmY', mb_substr($line, 321, 8))
-            : Carbon::create((int) mb_substr($line, 325, 4), null, null);
+            : Carbon::createFromFormat('dmY', now()->toDate()->format('dmY'));
 
         return (object) [
             'nombre_propietario' => $nombre_propietario,
@@ -280,7 +416,5 @@ class UpdateIgacController extends Controller
         );
     }
 
-    public function index() {
-        return inertia('UpdateIgac/Index');
-    }
+
 }

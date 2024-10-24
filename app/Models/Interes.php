@@ -48,6 +48,11 @@ class Interes extends Model
     public static function calculateMoratorio(float $deuda, Carbon $from, Carbon|null $to = null, Collection|null $intereses = null)
     {
         $to ??= now();
+        return Round::pesos(
+            ($deuda * self::diasMora($from, $to) * self::getInteresVigente($to, $intereses)->dailyMoratorioInteres()) / 100
+        );
+
+        /* deprecated:
         $intereses ??= self::whereBetween('vigencia', [$from->year, $to->year])->get();
 
         $total = 0.0;
@@ -67,5 +72,6 @@ class Interes extends Model
         }
 
         return Round::pesos($total);
+        */
     }
 }

@@ -2,10 +2,11 @@
 import { useForm } from '@inertiajs/vue3'
 import { Transition } from 'vue'
 
-
 const form = useForm({
     igac_r1: null,
 })
+
+const props = defineProps(['stepRes'])
 
 
 const emit = defineEmits(['step'])
@@ -14,8 +15,8 @@ function submit() {
     form.post(route('update_igac.store'), {
         preserveScroll: false,
         onSuccess: (res) => {
-            //console.log(res);
             emit('step', 2)
+            //emit('resolucion', res.props.resolucion)
         }
     })
 }

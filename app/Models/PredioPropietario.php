@@ -15,7 +15,8 @@ class PredioPropietario extends Model
         'orden',
         'tipo_documento',
         'documento',
-        'nombre_propietario'
+        'nombre_propietario',
+        'cancelado'
     ];
 
     public function predio(): BelongsTo

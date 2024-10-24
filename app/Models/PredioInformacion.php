@@ -18,7 +18,8 @@ class PredioInformacion extends Model
         'metros_cuadrados',
         'area_construida',
         'predio_estrato_id',
-        'predio_tipo_id'
+        'predio_tipo_id',
+        'cancelado'
     ];
 
     public function predio(): BelongsTo

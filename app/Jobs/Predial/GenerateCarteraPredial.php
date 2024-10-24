@@ -59,13 +59,16 @@ class GenerateCarteraPredial implements ShouldQueue
         $predio = Predio::find($liquidacion['predio_id']);
         $propietario = $predio->main_propietario();
 
+        $propietarioDocumento = $propietario->documento !== null ? $propietario->documento : '';
+        $propietarioNombre = $propietario->nombre_propietario !== null ? $propietario->nombre_propietario : '';
+
         foreach ($liquidacion['vigencias'] as $result) {
             fputcsv($csv, [
                 $liquidacion['predio_id'],
                 $predio->codigo_catastro,
                 $predio->latest_informacion()->direccion,
-                $propietario->documento,
-                $propietario->nombre_propietario,
+                $propietarioDocumento,
+                $propietarioNombre,
                 $result['vigencia'],
                 $result['valor_avaluo'],
                 $result['tasa_por_mil'],

@@ -14,7 +14,8 @@ class PredioAvaluo extends Model
         'vigencia',
         'pagado',
         'valor_avaluo',
-        'tasa_por_mil'
+        'tasa_por_mil',
+        'cancelado'
     ];
 
     public function predio(): BelongsTo

@@ -34,6 +34,7 @@ class Liquidacion
     public float $total_ambiental_descuento_intereses = 0;
     public float $total_alumbrado = 0;
     public float $total_intereses = 0;
+    public float $intereses_totales_sin_descuento = 0;
 
     public function __construct($descuento = true , $masivo = false)
     {
@@ -58,21 +59,26 @@ class Liquidacion
         $this->total_ambiental_descuento_intereses = 0;
         $this->total_alumbrado = 0;
         $this->total_intereses = 0;
+        $this->intereses_totales_sin_descuento = 0;
 
         $this->predio = $predio;
 
         $vigencias ??= $this->predio->avaluos()->pluck('vigencia');
 
-        $intereses = $this->intereses->whereIn('vigencia', $vigencias);
+        //$intereses = $this->intereses->whereIn('vigencia', $vigencias);
+
+        $intereses = $this->intereses->where('vigencia', now()->year);
 
         $this->avaluos = $this->predio->avaluos()
             ->whereIn('vigencia', $vigencias)
+            ->where('cancelado', false)
             ->orderBy('vigencia')
             ->get();
 
         $this->has_deuda = $this->avaluos
             ->where('vigencia', '<>', now()->year)
             ->where('pagado', false)
+            ->where('cancelado', false)
             ->isNotEmpty();
 
         $this->results = new Collection();
@@ -102,7 +108,8 @@ class Liquidacion
             'total_ambiental_intereses' => $this->total_ambiental_intereses,
             'total_ambiental_descuento_intereses' => $this->total_ambiental_descuento_intereses,
             'total_alumbrado' => $this->total_alumbrado,
-            'total_intereses' => $this->total_intereses
+            'total_intereses' => $this->total_intereses,
+            'intereses_totales_sin_descuento' => $this->intereses_totales_sin_descuento
         ];
     }
 
@@ -178,7 +185,8 @@ class Liquidacion
             'ambiental_intereses' => 0,
             'ambiental_descuento_intereses' => 0,
             'descuento_intereses' => 0,
-            'total_intereses' => 0
+            'total_intereses' => 0,
+            'intereses_totales_sin_descuento' => 0
         ];
 
         $result['valor_avaluo'] = $avaluo->valor_avaluo;
@@ -208,14 +216,15 @@ class Liquidacion
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
             ?? $this->liquidacion_anterior($result, $avaluo);
 
+
             if ($liquidacion_anterior !== null) {
                 $predial_anterior = $liquidacion_anterior['predial'];
                 $predial_anterior_doble = $predial_anterior * 2;
                 $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
 
                 $has_changed = $info_anterior === null ||
-                    Carbon::create($avaluo->vigencia) != $info->created_at ||
-                    Carbon::create($liquidacion_anterior['vigencia']) != $info_anterior->created_at ||
+                    Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
+                    Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
                     ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
                 $result['predial'] = (! $has_changed) && ($result['predial'] > $predial_anterior_doble)
@@ -242,6 +251,13 @@ class Liquidacion
                 $result['estatuto']->bomberil_tasa,
                 $result['estatuto']->bomberil_tarifa
             );
+        }
+
+        //Esta opcion se habilitará, cuando se agregue la opcion de cobro minimo bomberil
+        if ($result['estatuto']->min_bomberil > 0) {
+            $result['bomberil'] = $result['bomberil'] > $result['estatuto']->min_bomberil
+                ? $result['bomberil']
+                : $result['estatuto']->min_bomberil;
         }
 
         if ($result['estatuto']->ambiental) {
@@ -276,8 +292,18 @@ class Liquidacion
             $result['estatuto']->recibo_caja
         );
 
-        if ($apply_descuento == 1) {
+
+        if($result['estatuto']->inicio_anio == 0){
+            $lastDescuento = Descuento::getLastDescuentoIncentivo()->toArray();
+            //dd($lastDescuento);
+            $from = Carbon::create($result['vigencia'], $lastDescuento['hasta']+1, 1);
+            //dd($from);
+        }else{
             $from = Carbon::create($result['vigencia']);
+        }
+
+        if ($apply_descuento == 1) {
+
 
             $result['dias_mora'] = Interes::diasMora($from, $now);
 
@@ -289,18 +315,19 @@ class Liquidacion
             );
 
             $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            $result['bomberil_descuento_intereses'] = $this->calculate_tarifa(
+            //dd($result['estatuto']->desc_intereses_bomberil);
+            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil === 1 ? $this->calculate_tarifa(
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
                 false
-            );
+            ) : 0;
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
-            $result['ambiental_descuento_intereses'] = $this->calculate_tarifa(
+            $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental === 1 ? $this->calculate_tarifa(
                 $result['ambiental_intereses'],
                 $this->descuento_intereses,
                 false
-            );
+            ) : 0;
 
             $result['descuento_intereses'] = Round::pesos(
                 $result['predial_descuento_intereses'] +
@@ -314,6 +341,30 @@ class Liquidacion
                     $result['ambiental_intereses']
                 ) - $result['descuento_intereses']
             );
+
+            $result['intereses_totales_sin_descuento'] = round::pesos(
+                $result['predial_intereses'] +
+                $result['bomberil_intereses'] +
+                $result['ambiental_intereses']
+            );
+
+            $result['total_liquidacion'] += $result['total_intereses'];
+        }else if($apply_descuento == -1){
+
+
+            $result['dias_mora'] = Interes::diasMora($from, $now);
+
+            $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
+
+            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
+
+            $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
+
+            $result['total_intereses'] = Round::pesos(
+                $result['predial_intereses'] +
+                $result['bomberil_intereses'] +
+                $result['ambiental_intereses']
+        );
 
             $result['total_liquidacion'] += $result['total_intereses'];
         }
@@ -335,6 +386,7 @@ class Liquidacion
         $this->total_ambiental_descuento_intereses += $result['ambiental_descuento_intereses'];
         $this->total_alumbrado += $result['alumbrado'];
         $this->total_intereses += $result['total_intereses'];
+        $this->intereses_totales_sin_descuento += $result['intereses_totales_sin_descuento'];
 
         return $result;
     }

@@ -1,47 +1,36 @@
 <script setup>
 import Layout from '~Layouts/Private.vue'
-import { useForm } from '@inertiajs/vue3'
+import { usePage, useForm } from '@inertiajs/vue3'
 
 const title = 'Editar Estatuto'
 
+const page = usePage()
+const errors = page.props.errors
 const props = defineProps({ estatuto: Object })
 
 const form = useForm({
     nombre: props.estatuto.nombre,
     vigencia_desde: props.estatuto.vigencia_desde,
     vigencia_hasta: props.estatuto.vigencia_hasta,
-    norma_predial: props.estatuto.norma_predial,
-    bomberil: props.estatuto.bomberil,
-    bomberil_predial: props.estatuto.bomberil_predial,
-    bomberil_tarifa: props.estatuto.bomberil_tarifa,
+    descuento_incentivo_deuda: props.estatuto.descuento_incentivo_deuda,
+    norma_predial: props.estatuto.norma_predial == 1,
+    norma_predial_tasa: props.estatuto.norma_predial_tasa,
+    min_predial: props.estatuto.min_predial,
+    bomberil: props.estatuto.bomberil == 1,
+    bomberil_predial: props.estatuto.bomberil_predial == 1,
+    bomberil_tarifa: props.estatuto.bomberil_tarifa == 1,
     bomberil_tasa: props.estatuto.bomberil_tasa,
-    ambiental: props.estatuto.ambiental,
-    ambiental_predial: props.estatuto.ambiental_predial,
-    ambiental_tarifa: props.estatuto.ambiental_tarifa,
+    ambiental: props.estatuto.ambiental == 1,
+    ambiental_predial: props.estatuto.ambiental_predial == 1,
+    ambiental_tarifa: props.estatuto.ambiental_tarifa == 1,
     ambiental_tasa: props.estatuto.ambiental_tasa,
-    alumbrado: props.estatuto.alumbrado,
-    alumbrado_urbano: props.estatuto.alumbrado_urbano,
-    alumbrado_rural: props.estatuto.alumbrado_rural,
-    alumbrado_tarifa: props.estatuto.alumbrado_tarifa,
+    alumbrado: props.estatuto.alumbrado == 1,
+    alumbrado_urbano: props.estatuto.alumbrado_urbano == 1,
+    alumbrado_rural: props.estatuto.alumbrado_rural == 1,
+    alumbrado_tarifa: props.estatuto.alumbrado_tarifa == 1,
     alumbrado_tasa: props.estatuto.alumbrado_tasa,
     recibo_caja: props.estatuto.recibo_caja
 })
-
-function normaPredialUpdate(evt) {
-    form.norma_predial = evt.target.checked
-}
-
-function bomberilUpdate(evt) {
-    form.bomberil = evt.target.checked
-}
-
-function ambientalUpdate(evt) {
-    form.ambiental = evt.target.checked
-}
-
-function alumbradoUpdate(evt) {
-    form.alumbrado = evt.target.checked
-}
 </script>
 
 <template>
@@ -94,25 +83,25 @@ function alumbradoUpdate(evt) {
 
                     <div class="mb-5 grid grid-cols-4">
                         <label class="relative inline-flex items-center me-5 cursor-pointer">
-                            <input type="checkbox" class="sr-only peer" :checked="form.norma_predial" @input="normaPredialUpdate">
+                            <input type="checkbox" class="sr-only peer" v-model="form.norma_predial">
                             <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-red-300 dark:peer-focus:ring-red-800 dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-red-600"></div>
                             <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">Norma predial</span>
                         </label>
 
                         <label class="relative inline-flex items-center me-5 cursor-pointer">
-                            <input type="checkbox" class="sr-only peer" :checked="form.bomberil" @input="bomberilUpdate">
+                            <input type="checkbox" class="sr-only peer" v-model="form.bomberil">
                             <div class="w-11 h-6 bg-gray-200 rounded-full peer dark:bg-gray-700 peer-focus:ring-4 peer-focus:ring-green-300 dark:peer-focus:ring-green-800 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"></div>
                             <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">Bomberil</span>
                         </label>
 
                         <label class="relative inline-flex items-center me-5 cursor-pointer">
-                            <input type="checkbox" class="sr-only peer" :checked="form.ambiental" @input="ambientalUpdate">
+                            <input type="checkbox" class="sr-only peer" v-model="form.ambiental">
                             <div class="w-11 h-6 bg-gray-200 rounded-full peer dark:bg-gray-700 peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
                             <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">Ambiental</span>
                         </label>
 
                         <label class="relative inline-flex items-center me-5 cursor-pointer">
-                            <input type="checkbox" class="sr-only peer" :checked="form.alumbrado" @input="alumbradoUpdate">
+                            <input type="checkbox" class="sr-only peer" v-model="form.alumbrado">
                             <div class="w-11 h-6 bg-gray-200 rounded-full peer dark:bg-gray-700 peer-focus:ring-4 peer-focus:ring-yellow-300 dark:peer-focus:ring-yellow-800 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-yellow-400"></div>
                             <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">Alumbrado</span>
                         </label>
@@ -123,22 +112,22 @@ function alumbradoUpdate(evt) {
                             <h2 class="mb-4 text-xl">Parámetros Bomberil</h2>
 
                             <div @click="form.bomberil_predial = true" class="flex items-center mb-4">
-                                <input checked id="default-radio-1" type="radio" value="" name="default-radio" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="form.bomberil_predial" id="default-radio-1" type="radio" value="" name="default-radio" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio-1" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tarifa a base del predial</label>
                             </div>
                             <div @click="form.bomberil_predial = false" class="flex items-center mb-4">
-                                <input id="default-radio-2" type="radio" value="" name="default-radio" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="!form.bomberil_predial" id="default-radio-2" type="radio" value="" name="default-radio" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio-2" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tarifa a base del avalúo</label>
                             </div>
 
                             <hr class="mb-4">
 
                             <div @click="form.bomberil_tarifa = true" class="flex items-center mb-4">
-                                <input checked id="default-radio2-1" type="radio" value="" name="default-radio2" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="form.bomberil_tarifa" id="default-radio2-1" type="radio" value="" name="default-radio2" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio2-1" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tipo de tarifa: tasa por mil</label>
                             </div>
                             <div @click="form.bomberil_tarifa = false" class="flex items-center mb-4">
-                                <input id="default-radio2-2" type="radio" value="" name="default-radio2" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="!form.bomberil_tarifa" id="default-radio2-2" type="radio" value="" name="default-radio2" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio2-2" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tipo de tarifa: porcentaje</label>
                             </div>
 
@@ -152,22 +141,22 @@ function alumbradoUpdate(evt) {
                             <h2 class="mb-4 text-xl">Parámetros Ambiental</h2>
 
                             <div @click="form.ambiental_predial = true" class="flex items-center mb-4">
-                                <input checked id="default-radio3-1" type="radio" value="" name="default-radio3" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="form.ambiental_predial" id="default-radio3-1" type="radio" value="" name="default-radio3" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio3-1" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tarifa a base del predial</label>
                             </div>
                             <div @click="form.ambiental_predial = false" class="flex items-center mb-4">
-                                <input id="default-radio3-2" type="radio" value="" name="default-radio3" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="!form.ambiental_predial" id="default-radio3-2" type="radio" value="" name="default-radio3" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio3-2" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tarifa a base del avalúo</label>
                             </div>
 
                             <hr class="mb-4">
 
                             <div @click="form.ambiental_tarifa = true" class="flex items-center mb-4">
-                                <input checked id="default-radio4-1" type="radio" value="" name="default-radio4" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="form.ambiental_tarifa" id="default-radio4-1" type="radio" value="" name="default-radio4" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio4-1" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tipo de tarifa: tasa por mil</label>
                             </div>
                             <div @click="form.ambiental_tarifa = false" class="flex items-center mb-4">
-                                <input id="default-radio4-2" type="radio" value="" name="default-radio4" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="!form.ambiental_tarifa" id="default-radio4-2" type="radio" value="" name="default-radio4" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio4-2" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tipo de tarifa: porcentaje</label>
                             </div>
 
@@ -192,11 +181,11 @@ function alumbradoUpdate(evt) {
                             <hr class="mb-4">
 
                             <div @click="form.alumbrado_tarifa = true" class="flex items-center mb-4">
-                                <input checked id="default-radio6-1" type="radio" value="" name="default-radio6" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="form.alumbrado_tarifa" id="default-radio6-1" type="radio" value="" name="default-radio6" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio6-1" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tipo de tarifa: tasa por mil</label>
                             </div>
                             <div @click="form.alumbrado_tarifa = false" class="flex items-center mb-4">
-                                <input id="default-radio6-2" type="radio" value="" name="default-radio6" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                                <input :checked="!form.alumbrado_tarifa" id="default-radio6-2" type="radio" value="" name="default-radio6" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                 <label for="default-radio6-2" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Tipo de tarifa: porcentaje</label>
                             </div>
 
@@ -212,6 +201,22 @@ function alumbradoUpdate(evt) {
 
                     <label for="number-input4" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Cobro recibo de caja:</label>
                     <input v-model="form.recibo_caja" type="number" id="number-input4" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+
+                    <div v-if="form.norma_predial">
+                        <label for="norma_predial_tasa" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Porcentaje de cambio norma predial:</label>
+                        <input v-model="form.norma_predial_tasa" type="number" id="norma_predial_tasa" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    </div>
+
+                    <label for="min_predial" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Cobro mínimo predial:</label>
+                    <input v-model="form.min_predial" type="number" id="min_predial" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+
+                    <div class="block mb-10">
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" value="" class="sr-only peer" v-model="form.descuento_incentivo_deuda">
+                            <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-red-300 dark:peer-focus:ring-red-800 dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-red-600"></div>
+                            <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">Aplicar descuento incentivo con deuda</span>
+                        </label>
+                    </div>
 
                     <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Guardar</button>
                 </form>

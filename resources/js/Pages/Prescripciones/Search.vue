@@ -2,7 +2,7 @@
 import Layout from '~Layouts/Private.vue'
 import SearchPredio from '~Components/SearchPredio.vue'
 
-const title = 'Consultar Predio - Paz y Salvo'
+const title = 'Consultar Predio - prescripciones'
 
 defineProps({ predios: Array })
 </script>

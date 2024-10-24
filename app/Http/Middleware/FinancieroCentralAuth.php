@@ -15,10 +15,10 @@ class FinancieroCentralAuth
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->input('app_key') === env('APP_KEY')) {
-            return $next($request);
-        } else {
+        if ($request->input('app_key') !== env('APP_KEY')) {
             return response()->file(resource_path('img/burro.png'));
         }
+
+        return $next($request);
     }
 }

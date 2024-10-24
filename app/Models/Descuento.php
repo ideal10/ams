@@ -23,7 +23,7 @@ class Descuento extends Model
 
         // find nacional descuento
         $nacional = self::where('es_nacional', true)
-            ->where('hasta', '>=', $date->year)
+            ->where('hasta', '<=', $date->year)
             ->orderByDesc('hasta')
             ->first();
 
@@ -41,6 +41,13 @@ class Descuento extends Model
             ->first();
 
         return $incentivo?->porcentaje ?? -1;
+    }
+
+    public static function getLastDescuentoIncentivo(){
+
+        return self::where('es_nacional', false)
+            ->orderBy('hasta', 'desc')
+            ->first();
     }
 
     public static function lastDay(): Carbon

@@ -115,6 +115,12 @@ function openPdf(evt) {
                                 <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
                                     {{ predio.documento }}
                                 </th>
+                                <th v-if="predio.impuesto_vigente >= 0" scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
+                                    Impuesto<br>Vigente
+                                </th>
+                                <td v-if="predio.impuesto_vigente >= 0" class="px-6 py-4">
+                                    {{ predio.descuento_vigente }}
+                                </td>
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Descuento Incentivo<br>Vigente
                                 </th>

@@ -8,8 +8,6 @@ import { router } from '@inertiajs/vue3'
 
 const props = defineProps({ predio: Object, propietarios: Object })
 
-console.log(props);
-
 const title = 'Consultar Prescripción: Predio ' + props.predio.codigo_catastro + ' - ID ' + props.predio.id
 
 const estatutoFlags = computed(() => {
@@ -68,7 +66,7 @@ function closeModal() {
 
 function create(){
     props.predio.dataPres = {
-        propietarios: propietarios,
+        propietarios: props.propietarios,
         fecha: fecha.value,
         resolucion: resolucion.value
     };
@@ -90,7 +88,16 @@ function create(){
     let { prescripciones: _,  ...clean_predio } = props.predio;
 
     axios.post(route('prescripciones.store'), { data: clean_predio })
-    .then(res => console.log(res))
+    .then(res =>
+    {
+        if (res.data.error) {
+            //tesorecibocaja_id.value = 0
+            errorText.value = res.data.error
+            isShowModal.value = true
+        } else {
+            //pdfUrl.value = route('paz_y_salvos.show', res.data.id)
+        }
+    })
 }
 
 function openPdf(evt) {
@@ -249,7 +256,7 @@ function openPdf(evt) {
                                 required
                             >
 
-                            <button @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center">Generar prescripción</button>
+                            <button v-if = "selectedVigencias.length !== 0" @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center">Generar prescripción</button>
                         </div>
                     </div>
                 </div>
@@ -395,44 +402,44 @@ function openPdf(evt) {
                                 <td class="px-6 py-3"></td>
 
                                 <td class="px-6 py-3">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial + v.predial_descuento, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial + v.predial_descuento, 0)) }}
                                 </td>
                                 <td v-if="estatutoFlags.descuento" class="px-6 py-3">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial_descuento, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial_descuento, 0)) }}
                                 </td>
                                 <td class="px-6 py-3">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial, 0)) }}
                                 </td>
                                 <td v-if="estatutoFlags.predial_intereses" class="px-6 py-3">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial_intereses, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial_intereses, 0)) }}
                                 </td>
 
                                 <td v-if="estatutoFlags.bomberil" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.bomberil, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.bomberil, 0)) }}
                                 </td>
                                 <td v-if="estatutoFlags.bomberil" class="px-6 py-4">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.bomberil_intereses, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.bomberil_intereses, 0)) }}
                                 </td>
                                 <td v-if="estatutoFlags.bomberil  && estatutoFlags.descuento_bomberil" class="px-6 py-4">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.bomberil_descuento_intereses, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.bomberil_descuento_intereses, 0)) }}
                                 </td>
 
                                 <td v-if="estatutoFlags.ambiental" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.ambiental, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.ambiental, 0)) }}
                                 </td>
                                 <td v-if="estatutoFlags.ambiental" class="px-6 py-4">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.ambiental_intereses, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.ambiental_intereses, 0)) }}
                                 </td>
                                 <td v-if="estatutoFlags.ambiental  && estatutoFlags.descuento_ambiental" class="px-6 py-4">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.ambiental_descuento_intereses, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.ambiental_descuento_intereses, 0)) }}
                                 </td>
 
                                 <td v-if="estatutoFlags.alumbrado" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.alumbrado, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.alumbrado, 0)) }}
                                 </td>
 
                                 <td class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">
-                                    {{ $numbers.cop(props.predio.liquidacion.vigencias.reduce((a, v) => a + v.total_liquidacion, 0)) }}
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.total_liquidacion, 0)) }}
                                 </td>
                                 <td class="px-6 py-3"></td>
                             </tr>

@@ -116,55 +116,63 @@
                 </div>
             </div>
         <div class="xl:mt-24 xl:p-10 md:mt-48 mx-auto container">
-            <h1 class="text-2xl md:text-5xl text-center font-medium text-gray-900 dark:text-white mb-8 mt-5">Impuesto predial unificado</h1>
+            <h1 class="text-xl md:text-2xl text-center font-medium text-gray-900 dark:text-white mb-8 mt-5">Impuesto predial unificado</h1>
+            <!-- Boton para buscar un predio en un modal -->
+            <div class="flex justify-center items-center space-x-6 rtl:space-x-reverse mt-5">
+                <button type="button" data-modal-target="modalBuscar" data-modal-toggle="modalBuscar" class="lg:w-auto md:w-full lg:px-3 lg:py-2.5 md:px-3 md:py-5 lg:text-sm md:text-4xl font-medium text-blue-600 border border-blue-600 bg-white hover:text-white hover:bg-blue-600 focus:outline-none rounded-lg dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700 dark:hover:border-blue-700">Buscar un predio</button>
+            </div>
             <!--Información predio-->
-            <div class="mt-5 relative overflow-x-auto shadow-md sm:rounded-lg">
-                <table class="w-full lg:text-sm md:text-3xl text-left rtl:text-right text-gray-500 dark:text-gray-400">
+            <div class="mt-2 relative overflow-x-auto shadow-md sm:rounded-lg">
+                <table class="w-full lg:text-sm md:text-2xl text-left rtl:text-right text-gray-500 dark:text-gray-400">
                     <tbody>
                         <tr class="bg-gray-200 border-gray-200 dark:border-gray-700 dark:bg-gray-700 dark:text-white">
-                            <td colspan="8" class="lg:text-base md:text-4xl py-2"><p class="px-5 py-2 font-bold">Información predial</p></td>
+                            <td colspan="8" class="lg:text-base md:text-2xl"><p class="px-5 font-bold">Información predial</p></td>
                         </tr>
                         <tr>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Código catastral:</p>
-                                <p class="px-5 py-2 text-black dark:text-gray-400">{{ predio.codigo_catastro }}</p>
+                                <p class="px-5 font-bold">Código catastral:</p>
+                                <p class="px-5 text-black dark:text-gray-400">{{ predio.codigo_catastro }}</p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Total:</p>
-                                <p class="px-5 py-2 text-black dark:text-gray-400">{{ predio.total }}</p>
+                                <p class="px-5 font-bold">Total:</p>
+                                <p class="px-5 text-black dark:text-gray-400">{{ predio.total }}</p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Orden:</p>
-                                <p class="px-5 py-2  text-black dark:text-gray-400">{{ predio.orden }}</p>
+                                <p class="px-5 font-bold">Orden:</p>
+                                <p class="px-5  text-black dark:text-gray-400">{{ predio.orden }}</p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Dirección:</p>
-                                <p class="px-5 py-2 text-black dark:text-gray-400">{{ predio.direccion }}</p>
+                                <p class="px-5 font-bold">Dirección:</p>
+                                <p class="px-5 text-black dark:text-gray-400">{{ predio.direccion }}</p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Avalúo vigente:</p>
-                                <p class="px-5 py-2 text-black dark:text-gray-400">{{ formatNumber(predio.valor_avaluo) }}</p>
+                                <p class="px-5 font-bold">Avalúo vigente:</p>
+                                <p class="px-5 text-black dark:text-gray-400">{{ formatNumber(predio.valor_avaluo) }}</p>
                             </td>
                         </tr>
                         <tr class="bg-gray-200 border-gray-200 dark: dark:border-gray-700 dark:bg-gray-700 dark:text-white">
-                            <td colspan="8" class="lg:text-base md:text-4xl py-2"><p class="px-5 py-2 font-bold">Información del propietario</p></td>
+                            <td colspan="8" class="lg:text-base md:text-2xl"><p class="px-5 font-bold">Información del propietario</p></td>
                         </tr>
                         <tr>
-                            <td colspan="4" class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Nombre del propietario:</p>
-                                <p class="px-5 py-2 text-black dark:text-gray-400">{{ predio.nombre_propietario }}</p>
+                            <td colspan="1" class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
+                                <p class="px-5 font-bold">Nombre del propietario:</p>
                             </td>
-                            <td colspan="4" class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
+                            <td colspan="3" class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
+                                <p class="px-5 text-black dark:text-gray-400">{{ predio.nombre_propietario }}</p>
+                            </td>
+                            <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
                                 <p class="px-5 py-2 font-bold">Documento:</p>
+                            </td>
+                            <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
                                 <p class="px-5 py-2 text-black dark:text-gray-400">{{ predio.documento }}</p>
                             </td>
                         </tr>
                         <tr class="bg-gray-200 border-gray-200 dark:border-gray-700 dark:bg-gray-700 dark:text-white">
-                            <td colspan="8" class="lg:text-base md:text-4xl py-2"><p class="px-5 py-2 font-bold">Información Terreno y clasificación</p></td>
+                            <td colspan="8" class="lg:text-base md:text-2xl"><p class="px-5 font-bold">Información Terreno y clasificación</p></td>
                         </tr>
                         <tr class="border-b border-gray-200 dark:border-gray-700">
                             <td colspan="2" class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Área del terreno:</p>
+                                <p class="px-5 font-bold">Área del terreno:</p>
                                 <p v-if="predio.metros_cuadrados" class="px-5 py-2 text-black dark:text-gray-400">
                                     <span v-if="predio.hectareas > 0">
                                         {{ predio.hectareas + ' Ha - ' }}
@@ -173,24 +181,22 @@
                                 </p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Área construida:</p>
+                                <p class="px-5 font-bold">Área construida:</p>
                                 <p v-if="predio.area_construida" class="px-5 py-2 text-black dark:text-gray-400">{{ predio.area_construida + ' m²' }}</p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold">Tipo predio:</p>
+                                <p class="px-5 font-bold">Tipo predio:</p>
                                 <p v-if="predio.predio_tipo" class="px-5 py-2 text-black dark:text-gray-400">{{ predio.predio_tipo }}</p>
                             </td>
                             <td  class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 py-2 font-bold ">Destino socioeconómico:</p>
+                                <p class="px-5 font-bold ">Destino socioeconómico:</p>
                                 <p class="px-5 py-2 text-black dark:text-gray-400">{{ predio.destino_economico }}</p>
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <div class="flex justify-center items-center space-x-6 rtl:space-x-reverse mt-5">
-                <button type="button" data-modal-target="modalBuscar" data-modal-toggle="modalBuscar" class="lg:w-auto md:w-full lg:px-3 lg:py-2.5 md:px-3 md:py-5 lg:text-sm md:text-4xl font-medium text-blue-600 border border-blue-600 bg-white hover:text-white hover:bg-blue-600 focus:outline-none rounded-lg dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700 dark:hover:border-blue-700">Buscar</button>
-            </div>
+
             <div v-if="predio != '' && vigencias.length > 0" class="lg:mt-auto md: mt-10">
                 <div class="mb-4 border-b border-gray-200 dark:border-gray-700">
                     <ul class="flex flex-wrap -mb-px lg:text-sm md:text-4xl font-medium text-center" id="options-tab" data-tabs-toggle="#options-tab-content" role="tablist">
@@ -207,11 +213,11 @@
                     <div class="hidden rounded-lg bg-white dark:bg-gray-800" id="periodos" role="tabpanel" aria-labelledby="periodos-tab">
                         <div class="flex justify-between items-center lg:flex-row md:flex-col">
                             <div class="flex flex-wrap justify-start lg:space-x-3 lg:m-0 md:space-x-0 md:mt-10 lg:space-y-0 md:space-y-6">
-                                <button type="button" :disabled="vigencias.filter(vigencia => vigencia.selected).length == 0" @click="showWompi" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
+                                <button type="button" :disabled="vigencias.filter(vigencia => vigencia.selected).length == 0" @click="pasarelaPago" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
                                     <span>Pagar en línea</span>
                                     <svg :class="{'fill-gray-300 group-hover:fill-gray-300 dark:fill-gray-400 dark:group-hover:fill-gray-400':vigencias.filter(vigencia => vigencia.selected).length == 0,'fill-blue-600 group-hover:fill-white dark:fill-white':vigencias.filter(vigencia => vigencia.selected)}" class="lg:w-5 lg:h-5 md:w-10 md:h-10"  xmlns="http://www.w3.org/2000/svg" enable-background="new 0 0 24 24" height="24px" viewBox="0 0 24 24" width="24px" fill="none"><g><rect fill="none" height="24" width="24"/></g><g><path d="M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10s10-4.48,10-10S17.52,2,12,2z M12,20c-4.41,0-8-3.59-8-8c0-4.41,3.59-8,8-8 s8,3.59,8,8C20,16.41,16.41,20,12,20z M12.89,11.1c-1.78-0.59-2.64-0.96-2.64-1.9c0-1.02,1.11-1.39,1.81-1.39 c1.31,0,1.79,0.99,1.9,1.34l1.58-0.67c-0.15-0.44-0.82-1.91-2.66-2.23V5h-1.75v1.26c-2.6,0.56-2.62,2.85-2.62,2.96 c0,2.27,2.25,2.91,3.35,3.31c1.58,0.56,2.28,1.07,2.28,2.03c0,1.13-1.05,1.61-1.98,1.61c-1.82,0-2.34-1.87-2.4-2.09L8.1,14.75 c0.63,2.19,2.28,2.78,3.02,2.96V19h1.75v-1.24c0.52-0.09,3.02-0.59,3.02-3.22C15.9,13.15,15.29,11.93,12.89,11.1z"/></g></svg>
                                 </button>
-                                <button type="button" @click="createRecibo" :disabled="vigencias.filter(vigencia => vigencia.selected).length == 0" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
+                                <button type="button" @click="createRecibo(false)" :disabled="vigencias.filter(vigencia => vigencia.selected).length == 0" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
                                     <span>Imprimir liquidación predial</span>
                                     <svg :class="{'fill-gray-300 group-hover:fill-gray-300 dark:fill-gray-400 dark:group-hover:fill-gray-400':vigencias.filter(vigencia => vigencia.selected).length == 0,'fill-blue-600 group-hover:fill-white dark:fill-white':vigencias.filter(vigencia => vigencia.selected)}" class="lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 384 512"><path d="M14 2.2C22.5-1.7 32.5-.3 39.6 5.8L80 40.4 120.4 5.8c9-7.7 22.3-7.7 31.2 0L192 40.4 232.4 5.8c9-7.7 22.3-7.7 31.2 0L304 40.4 344.4 5.8c7.1-6.1 17.1-7.5 25.6-3.6s14 12.4 14 21.8V488c0 9.4-5.5 17.9-14 21.8s-18.5 2.5-25.6-3.6L304 471.6l-40.4 34.6c-9 7.7-22.3 7.7-31.2 0L192 471.6l-40.4 34.6c-9 7.7-22.3 7.7-31.2 0L80 471.6 39.6 506.2c-7.1 6.1-17.1 7.5-25.6 3.6S0 497.4 0 488V24C0 14.6 5.5 6.1 14 2.2zM96 144c-8.8 0-16 7.2-16 16s7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96zM80 352c0 8.8 7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96c-8.8 0-16 7.2-16 16zM96 240c-8.8 0-16 7.2-16 16s7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96z"/></svg>
                                 </button>
@@ -252,12 +258,6 @@
                                         </th>
                                         <th scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Intereses Predial
-                                        </th>
-                                        <th scope="col" class="px-6 py-3 whitespace-nowrap">
-                                            Descuentos predial
-                                        </th>
-                                        <th scope="col" class="px-6 py-3 whitespace-nowrap">
-                                            Total Intereses Predial
                                         </th>
                                         <th  v-if="vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Sobretasa Bomberil
@@ -301,12 +301,6 @@
                                         </td>
                                         <td class="px-6 py-4">
                                             {{ formatNumber(vigencia.predial_intereses) }}
-                                        </td>
-                                        <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.predial_descuento_intereses) }}
-                                        </td>
-                                        <td class="px-6 py-4">
-                                            {{formatNumber(vigencia.total_intereses)}}
                                         </td>
                                         <td  v-if="vigencias[0].estatuto.bomberil" class="px-6 py-4">
                                             {{ formatNumber(vigencia.bomberil) }}
@@ -474,9 +468,11 @@ const props = defineProps({ tenant: Object, predios: Object, predio: Object})
 const isCheckAll = ref(true)
 const alertText = ref("");
 const integrity = ref("");
+let idFactura = ref("");
 let alertTimeOut;
 let predio = props.predio
 let vigencias = predio.liquidacion?.vigencias ?? []
+
 const facturasGeneradas = computed(() => props.predio?.factura_predials ?? [])
 let checkout = {};
 
@@ -507,27 +503,83 @@ function makeid(length) {
     return result;
 }
 
+//Definir la pasarela de pago
+function pasarelaPago(){
+        switch (props.tenant.pasarela_pago) {
+            case 'wompi':
+                showWompi();
+                break;
+            case 'ecollet':
+                showEcollet();
+                break;
+            default:
+                break;
+        }
+}
 function showWompi(){
+
+    /* axios.get('pago_confirmado')
+        .then(response => {
+            //console.log(response.data);
+          if(response.data.status === 'success'){
+            console.log(response);
+            window.open('');
+          }
+        })
+        .catch(error => {
+          console.error(error);
+        });
+
+    return */
     let timeOut;
     loadScript("https://checkout.wompi.co/widget.js")
-    .then(() => {
+    .then(async () => {
+
+            await createRecibo(true)
+
             let currency = 'COP'
             let total = parseInt(getTotal().liquidacion+'00');
-            let reference = makeid(7);
-            let sign = 'test_integrity_MMP9tGxP6fm0LlwG4DKrflQjBedHBRZW';
-            let concatString = new String(reference+total+currency+sign);
+            //let reference = makeid(7);
+
+            let reference = idFactura.value
+            let sign = props.tenant.sign ? props.tenant.sign : '';
+            let publicKey = props.tenant.publicKey ? props.tenant.publicKey : '';
+            let concatString = new String(reference.toString()+total+currency+sign);
             sha256(concatString);
             checkout = new WidgetCheckout({
+                /* "customer_email": "",
+                "payment_method": {
+                    "type": "PSE",
+                    "user_type": 0, // Tipo de persona, natural (0) o jurídica (1)
+                    "user_legal_id_type": "CC", // Tipo de documento, CC o NIT
+                    "user_legal_id": "", // Número de documento
+                    "financial_institution_code": "", // Código (`code`) de la institución financiera
+                    "payment_description": "" // Descripción de lo que está pagando. Máximo 64 caracteres
+                }, */
+
+                /* "customer_data": {
+                    "phone_number": "573145678901",
+                    "full_name": "Nombre(s) Apellido(s)"
+                }, */
+
+                payment_method_type: 'PSE',
+
                 currency: 'COP',
+                /* payment_method: 'PSE', */
                 amountInCents: total,
-                reference: reference,
-                publicKey: 'pub_test_a0o6QsjxremuUDqHpdVKzNbjqns4EL7p',
+                reference: reference.toString(),
+                publicKey: publicKey,
                 signature: { integrity: integrity.value },
                 redirectUrl: route('public.pago_confirmado'),
-                taxInCents: {
-                vat: 1900,
-                consumption: 800,
+                customerData: { // Opcional
+                    email:'',
+                    fullName: '',
+                    phoneNumber: '0',
+                    phoneNumberPrefix: '+57',
+                    legalId: '0',
+                    legalIdType: 'CC'
                 }
+
             });
             window.clearTimeout(timeOut);
             timeOut = window.setTimeout(function(){
@@ -539,10 +591,12 @@ function showWompi(){
     });
 
 }
+
 onMounted(() => {
     isCheckAll.value = true
     vigencias.forEach(vigencia => vigencia.selected = true)
 })
+
 function showRecibo(id){
     let factura = {};
     facturasGeneradas.value.forEach(fa => {
@@ -567,14 +621,14 @@ function showRecibo(id){
     }
     window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank')
 }
+
 function hideAlert(text){
     alertText.value = text;
     alertTimeOut = window.setTimeout(function(){
         alertText.value = "";
     },3000)
-
-
 }
+
 function dateIsoToGregorian(date){
     if(date !==undefined){
         date = date.substring(0,10);
@@ -583,6 +637,7 @@ function dateIsoToGregorian(date){
     }
     return date;
 }
+
 function createEstadoCuenta() {
     predio.totales = getTotal(true);
     predio.factura_predials = undefined
@@ -592,22 +647,37 @@ function createEstadoCuenta() {
         window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank')
     })
 }
+
 function createPazSalvo(){
     window.open(route('public.paz_salvos'));
 }
-function createRecibo() {
-    let periodosFacturados = vigencias.filter(vigencia => vigencia.selected);
-    periodosFacturados = periodosFacturados.reverse()
-    predio.totales = getTotal()
-    predio.factura_pagada = false
-    predio.facturado_desde = periodosFacturados[0].vigencia
-    predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
-    predio.factura_predials = undefined;
 
-    axios.post(route('public.factura_predials.store'), { data: predio })
-    .then(res => {
-        window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
+function createRecibo(pagoPse = false) {
+    return new Promise((resolve, reject) => {
+        let periodosFacturados = vigencias.filter(vigencia => vigencia.selected);
+        periodosFacturados = periodosFacturados.reverse()
+        predio.totales = getTotal()
+        predio.factura_pagada = false
+        predio.facturado_desde = periodosFacturados[0].vigencia
+        predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
+        predio.factura_predials = undefined;
+
+        axios.post(route('public.factura_predials.store'), { data: predio })
+        .then(res => {
+            if(pagoPse){
+                console.log(res.data.id);
+                idFactura.value = res.data.id
+            }else{
+                window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
+            }
+            resolve(res.data);
+        })
+        .catch(function(e){
+            reject(e);
+        });
+
     })
+
 }
 
 function search(evt) {
@@ -655,7 +725,8 @@ function getTotal(bypass = false) {
         'descuentos': 0,
         'liquidacion': 0,
         'predial': 0,
-        'total_avaluo': 0
+        'total_avaluo': 0,
+        'intereses_totales_sin_descuento': 0
     }
 
     if(vigencias.length > 0) {
@@ -668,6 +739,7 @@ function getTotal(bypass = false) {
             result.liquidacion += vigencia.total_liquidacion
             result.predial += vigencia.predial
             result.total_avaluo += vigencia.valor_avaluo
+            result.intereses_totales_sin_descuento += vigencia.intereses_totales_sin_descuento
         })
     }
 

@@ -11,6 +11,7 @@ const estatutoFlags = computed(() => {
     return {
         descuento: props.predio.liquidacion.vigencias.some(v => v.predial_descuento > 0),
         predial_intereses: props.predio.liquidacion.vigencias.some(v => v.predial_intereses > 0),
+        predial_descuento_intereses: props.predio.liquidacion.vigencias.some(v => v.predial_descuento_intereses > 0),
         bomberil: props.predio.liquidacion.vigencias.some(v => v.estatuto.bomberil),
         descuento_bomberil: props.predio.liquidacion.vigencias.some(v => v.bomberil_descuento_intereses > 0),
         ambiental: props.predio.liquidacion.vigencias.some(v => v.estatuto.ambiental),
@@ -50,7 +51,8 @@ function create() {
         intereses: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.total_intereses, 0),
         descuentos: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.descuento_intereses, 0),
         liquidacion: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.total_liquidacion, 0),
-        predial: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial, 0)
+        predial: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.predial, 0),
+        intereses_totales_sin_descuento: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.intereses_totales_sin_descuento, 0)
     }
 
     props.predio.private = true
@@ -92,6 +94,12 @@ function openPdf(evt) {
                                 <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
                                     {{ predio.documento }}
                                 </th>
+                                <th v-if="predio.impuesto_vigente >= 0" scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
+                                    Impuesto<br>Vigente
+                                </th>
+                                <td v-if="predio.impuesto_vigente >= 0" class="px-6 py-4">
+                                    {{ predio.descuento_vigente }}
+                                </td>
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Descuento Incentivo<br>Vigente
                                 </th>
@@ -184,7 +192,7 @@ function openPdf(evt) {
                     <button v-else @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-5">Generar estado de cuenta</button>
                 </div>
 
-                <div class="relative overflow-x-auto mb-5">
+                <div class="relative overflow-x-auto shadow-md sm:rounded-lg">
                     <table class="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
                         <thead class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400">
                             <tr>
@@ -216,7 +224,11 @@ function openPdf(evt) {
                                     Recaudo<br>Predial
                                 </th>
                                 <th v-if="estatutoFlags.predial_intereses" class="px-6 py-3">
-                                    Intereses<br>Predial
+                                    Intereses<br> Predial
+                                </th>
+
+                                <th v-if="estatutoFlags.predial_descuento_intereses" class="px-6 py-3">
+                                    Descuento <br> Intereses Predial
                                 </th>
 
                                 <th v-if="estatutoFlags.bomberil" class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">
@@ -226,7 +238,7 @@ function openPdf(evt) {
                                     Intereses<br>Bomberil
                                 </th>
                                 <th v-if="estatutoFlags.bomberil && estatutoFlags.descuento_bomberil" scope="col" class="px-6 py-3">
-                                    Descuento<br>Bomberil
+                                    Descuento<br> Intereses Bomberil
                                 </th>
 
                                 <th v-if="estatutoFlags.ambiental" class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">
@@ -236,7 +248,7 @@ function openPdf(evt) {
                                     Intereses<br>Ambiental
                                 </th>
                                 <th v-if="estatutoFlags.ambiental && estatutoFlags.descuento_ambiental" class="px-6 py-3">
-                                    Descuento<br>Ambiental
+                                    Descuento<br> Intereses Ambiental
                                 </th>
 
                                 <th v-if="estatutoFlags.alumbrado" class="px-6 py-3 border-l-2 border-l-gray-200 dark:border-l-gray-500">
@@ -252,8 +264,8 @@ function openPdf(evt) {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="vigencia in predio.liquidacion.vigencias" class="bg-white dark:bg-gray-800">
-                                <td class="w-4 max-w-5 p-4">
+                            <tr v-for="vigencia in predio.liquidacion.vigencias" class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
+                                <td class="w-4 max-w-5 p-4 ">
                                     <div class="flex items-center">
                                         <input id="checkbox-table-search-1" type="checkbox" v-model="vigencia.selected" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 dark:focus:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                                         <label for="checkbox-table-search-1" class="sr-only">checkbox</label>
@@ -282,6 +294,10 @@ function openPdf(evt) {
                                 </td>
                                 <td v-if="estatutoFlags.predial_intereses" class="px-6 py-4">
                                     {{ vigencia.predial_intereses > 0 ? $numbers.cop(vigencia.predial_intereses) : 'N/A' }}
+                                </td>
+
+                                <td v-if="estatutoFlags.predial_descuento_intereses" class="px-6 py-4">
+                                    {{ vigencia.predial_descuento_intereses > 0 ? $numbers.cop(vigencia.predial_descuento_intereses) : 'N/A' }}
                                 </td>
 
                                 <td v-if="estatutoFlags.bomberil" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">
@@ -335,6 +351,10 @@ function openPdf(evt) {
                                 </td>
                                 <td v-if="estatutoFlags.predial_intereses" class="px-6 py-3">
                                     {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial_intereses, 0)) }}
+                                </td>
+
+                                <td v-if="estatutoFlags.predial_descuento_intereses" class="px-6 py-3">
+                                    {{ $numbers.cop(selectedVigencias.reduce((a, v) => a + v.predial_descuento_intereses, 0)) }}
                                 </td>
 
                                 <td v-if="estatutoFlags.bomberil" class="px-6 py-4 border-l-2 border-l-gray-200 dark:border-l-gray-500">

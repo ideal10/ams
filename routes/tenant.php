@@ -17,6 +17,7 @@ use App\Http\Controllers\UnidadMonetariaController;
 use App\Http\Controllers\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\PredioTipoController;
 use App\Http\Controllers\PrescripcionController;
+use App\Http\Controllers\WompiWebhookController;
 use App\Http\Middleware\FinancieroAuth;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Jobs\Tasificar;
@@ -26,6 +27,8 @@ use App\Models\PredioAvaluo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
+
+use App\Http\Controllers\NotificacionesController;
 
 /*
 |--------------------------------------------------------------------------
@@ -155,6 +158,10 @@ Route::group([
             return inertia('Public/NotificacionesJuridicas');
         })->name('notificaciones');
 
+        Route::get('/notificaciones/buscar', [NotificacionesController::class, 'buscar'])->name('notifiaciones.buscar');
+
+        Route::get('/notificaciones/download', [NotificacionesController::class, 'pdfRes'])->name('notificaciones.download');
+
         Route::get('/presentacion', function() {
             return inertia('Public/PresentacionElectronica');
         })->name('presentacion');
@@ -171,9 +178,9 @@ Route::group([
             return inertia('Public/ManualSistema');
         })->name('manuales');
 
-        Route::get('/pago_confirmado', function() {
-            return inertia('Public/PagoConfirmado');
-        })->name('pago_confirmado');
+        Route::get('/pago_confirmado', [WompiWebhookController::class, 'handleWebhook'])->name('pago_confirmado');
+
+        //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
 
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
     });

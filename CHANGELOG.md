@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.7] - 2024-10-24
+
+feat: liquidation helper, IGAC updates, legal notifications and PSE
+
+- Liquidation moved into a helper; interest discounts for bomberil and ambiental.
+- IGAC updates and resolutions, cancelled predios, barcode parameter.
+- Notificaciones juridicas, PSE and Wompi hooks, late-interest fixes.
+
 ## [0.1.6] - 2024-04-25
 
 feat(facturas): bulk invoices and prescripciones
