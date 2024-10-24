@@ -14,9 +14,9 @@ const props = defineProps({ app_key: String, tenant: Object })
 const form = useForm({
     app_key: props.app_key,
     domain: props.tenant?.domain,
-    db_name: props.tenant?.db_name,
-    db_username: props.tenant?.db_username,
-    db_password: props.tenant?.db_password,
+    tenancy_db_name: props.tenant?.tenancy_db_name,
+    tenancy_db_username: props.tenant?.tenancy_db_username,
+    tenancy_db_password: props.tenant?.tenancy_db_password,
     nombre: props.tenant?.nombre,
     nit: props.tenant?.nit,
     lema: props.tenant?.lema,
@@ -57,16 +57,16 @@ const tenant_id = ref('')
                     <input v-model="form.domain" type="text" id="domain" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                 </div>
                 <div class="mb-5">
-                    <label for="db_name" class="block mb-2 text-sm font-medium">Nombre Base</label>
-                    <input v-model="form.db_name" type="text" id="db_name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    <label for="tenancy_db_name" class="block mb-2 text-sm font-medium">Nombre Base</label>
+                    <input v-model="form.tenancy_db_name" type="text" id="tenancy_db_name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                 </div>
                 <div class="mb-5">
-                    <label for="db_username" class="block mb-2 text-sm font-medium">Usuario Base</label>
-                    <input v-model="form.db_username" type="text" id="db_username" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    <label for="tenancy_db_username" class="block mb-2 text-sm font-medium">Usuario Base</label>
+                    <input v-model="form.tenancy_db_username" type="text" id="tenancy_db_username" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                 </div>
                 <div class="mb-5">
-                    <label for="db_password" class="block mb-2 text-sm font-medium">Contraseña Base</label>
-                    <input v-model="form.db_password" type="text" id="db_password" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    <label for="tenancy_db_password" class="block mb-2 text-sm font-medium">Contraseña Base</label>
+                    <input v-model="form.tenancy_db_password" type="text" id="tenancy_db_password" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                 </div>
                 <div class="mb-5">
                     <label for="nombre" class="block mb-2 text-sm font-medium">Nombre</label>
@@ -110,9 +110,19 @@ const tenant_id = ref('')
                 <img v-if="tenant?.imagen" :src="'data:image/jpg;base64,' + tenant.imagen">
                 <input class="block mb-5 w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 dark:text-gray-400 focus:outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400" id="imagen" @input="form.imagen = $event.target.files[0]" type="file">
 
+                <!-- Select bank type -->
+                <div class="mb-5">
+                    <label for="bank" class="block mb-2 text-sm font-medium">Banco</label>
+                    <select v-model="form.bank" id="bank" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                        <option value="1">Banco de Bogotá</option>
+                        <option value="2">Banco de Occidente</option>
+                        <option value="3">Banco de la República</option>
+                        <option value="4">Banco de la República</option>
+                    </select>
+                </div>
+
                 <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Guardar</button>
             </form>
         </section>
     </main>
 </template>
-
