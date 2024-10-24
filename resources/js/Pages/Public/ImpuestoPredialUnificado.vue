@@ -502,7 +502,6 @@ function makeid(length) {
     }
     return result;
 }
-//console.log(props.tenant);
 
 //Definir la pasarela de pago
 function pasarelaPago(){
