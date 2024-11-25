@@ -18,6 +18,7 @@ use App\Http\Controllers\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\PredioTipoController;
 use App\Http\Controllers\PrescripcionController;
 use App\Http\Controllers\WompiWebhookController;
+use App\Http\Controllers\EcollectWebhookController;
 use App\Http\Middleware\FinancieroAuth;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Jobs\Tasificar;
@@ -29,6 +30,8 @@ use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
 
 use App\Http\Controllers\NotificacionesController;
+
+use App\Http\Controllers\Api\EcollectController;
 
 /*
 |--------------------------------------------------------------------------
@@ -138,6 +141,16 @@ Route::group([
             ]);
         })->name('impuesto_predial_unificado');
 
+        Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken']);
+
+        Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
+
+        Route::get('/ecollect/transaction', [EcollectController::class, 'createTransaction1']);
+
+        /* Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
+
+        /* Route::match(['GET', 'POST'], '/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
+
         Route::get('/impuesto_industria_comercio', function() {
             return inertia('Public/ImpuestoIndustriaComercio');
         })->name('impuesto_industria_comercio');
@@ -179,6 +192,8 @@ Route::group([
         })->name('manuales');
 
         Route::get('/pago_confirmado', [WompiWebhookController::class, 'handleWebhook'])->name('pago_confirmado');
+
+        Route::get('/pago_confirmado_ecollect', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_ecollect');
 
         //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
 

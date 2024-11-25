@@ -509,13 +509,93 @@ function pasarelaPago(){
             case 'wompi':
                 showWompi();
                 break;
-            case 'ecollet':
+            case 'ecollect':
                 showEcollet();
                 break;
             default:
                 break;
         }
 }
+
+    /**
+     * Crear transacción de pago con Ecollect
+     *
+     * Este método crea una transacción de pago con Ecollect y redirige a la
+     * página de pago de la transacción.
+     *
+     * @param {Object} data - Información de la transacción
+     * @param {string} data.EntityCode - Código de la entidad
+     * @param {number} data.SrvCode - Código del servicio
+     * @param {number} data.TransValue - Valor de la transacción
+     * @param {string} data.SrvCurrency - Moneda de la transacción
+     * @param {string} data.URLRedirect - URL de redirección
+     * @param {string} data.URLResponse - URL de respuesta
+     * @param {string} data.LangCode - Código del idioma
+     * @param {Array<string>} data.ReferenceArray - Arreglo de referencias
+     */
+async function showEcollet(){
+
+    await createRecibo(true)
+
+    let total = parseInt(getTotal().liquidacion);
+    let SrvCode = idFactura.value;
+
+    let uuid = generateUUID();
+
+    const data = {
+        EntityCode: props.tenant.ECOLLECT_ENTITY_CODE,
+        SrvCode: 1001,
+        TransValue: total,
+        SrvCurrency: 'COP',
+        URLRedirect: route('public.pago_confirmado_ecollect', { uuid: uuid }),
+        URLResponse: null,
+        LangCode: 'ES',
+        ReferenceArray: [
+            'CC',
+        ],
+        UUID: uuid
+    };
+
+    createTransaction(data, uuid)
+}
+
+async function createTransaction(data){
+
+    //console.log(data)
+    axios.post(route('public.ecollect.transaction'), data)
+    .then(response => {
+        console.log(response.data);
+        if(response.data.ReturnCode === 'SUCCESS'){
+            let redirectUrl = response.data.eCollectUrl
+            window.open(redirectUrl, '_blank')
+            //window.location.href = redirectUrl
+        }
+
+    })
+
+    /* axios.post('http://127.0.0.1:8000/local/ecollect/transaction', data)
+    .then(response => {
+        console.log(response.data);
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    }); */
+
+    /* const response = await apiClient.post('/transaction', data);
+    return response.data; */
+}
+
+function generateUUID() {
+    var d = new Date().getTime();
+    var uuid = 'xxxxxxxxxxxx4xxxyxxxxxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+        var r = (d + Math.random() * 16) % 16 | 0;
+        d = Math.floor(d / 16);
+        return (c == 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+    return uuid;
+}
+
+
 function showWompi(){
 
     /* axios.get('pago_confirmado')
@@ -665,7 +745,7 @@ function createRecibo(pagoPse = false) {
         axios.post(route('public.factura_predials.store'), { data: predio })
         .then(res => {
             if(pagoPse){
-                console.log(res.data.id);
+                //console.log(res.data.id);
                 idFactura.value = res.data.id
             }else{
                 window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')

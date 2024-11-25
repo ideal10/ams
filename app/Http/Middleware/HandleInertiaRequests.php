@@ -48,7 +48,10 @@ class HandleInertiaRequests extends Middleware
                 'pasarela_pago',
                 'sign',
                 'publicKey',
-                'cuentaBanco'
+                'cuentaBanco',
+                'ECOLLECT_API_URL',
+                'ECOLLECT_API_KEY',
+                'ECOLLECT_ENTITY_CODE',
             ),
             'user' => function () use ($request) {
                 try {
