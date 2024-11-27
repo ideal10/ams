@@ -33,6 +33,8 @@ use App\Http\Controllers\NotificacionesController;
 
 use App\Http\Controllers\Api\EcollectController;
 
+use App\Http\Controllers\Api\NuveiController;
+
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -141,11 +143,18 @@ Route::group([
             ]);
         })->name('impuesto_predial_unificado');
 
+        Route::get('/nuvei', [NuveiController::class, 'showForm'])->name('nuvei');
+
         Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken']);
 
         Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
 
         Route::get('/ecollect/transaction', [EcollectController::class, 'createTransaction1']);
+
+        //Route::post('/nuvei', [NuveiController::class, 'index'])->name('nuvei');
+
+        /* Route::get('/nuvei/form', [NuveiController::class, 'showForm'])->name('nuvei.form');
+        Route::post('/nuvei', [NuveiController::class, 'processTransaction'])->name('nuvei'); */
 
         /* Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
 

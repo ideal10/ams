@@ -19,14 +19,19 @@ const printContent = () => {
 
 <template>
     <Layout :tenant="tenant">
-        <div class="flex justify-center xl:mt-36 xl:p-10 md:mt-48 mx-auto container ">
+        <div class="flex justify-center xl:mt-36 xl:p-10 md:mt-48 mx-auto container">
             <div class="p-4 lg:w-full lg:max-w-md md:w-full bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 printable-area">
                 <div class="relative flex flex-col items-center pb-10">
-                    <svg class="bg-green-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>
+                    <svg v-if="data?.TranState !== 'OK'" class="bg-red-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
+                        <path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg>
+
+                    <svg v-else class="bg-green-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960">
+                        <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/>
+                    </svg>
                     <h5 class="mb-1 lg:text-xl md:text-5xl font-medium text-gray-900 dark:text-white">
-                        Transacción {{ data?.ReturnCode === 'SUCCESS' ? 'aprobada' : 'no aprobada' }}
+                        Transacción {{ data?.TranState === 'OK' ? 'aprobada' : 'no aprobada' }}
                     </h5>
-                    <span class="lg:text-sm md:text-4xl mt-4 text-gray-500 dark:text-gray-400">
+                    <span class="lg:text-md md:text-4xl mt-4 text-gray-500 dark:text-gray-400">
                         {{ formatCurrency(data?.TransValue ?? 0) }}
                     </span>
                     <div class="mt-4 border-dashed border-2 w-full border-gray-300"></div>
@@ -47,13 +52,35 @@ const printContent = () => {
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
-                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Transacción</p>
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Razón Social:</p>
+                    <p class="lg:text-base md:text-3xl text-center dark:text-white">
+                        {{ tenant?.nombre ?? 'Razón social no disponible' }}
+                    </p>
+                </div>
+                <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">NIT:</p>
+                    <p class="lg:text-base md:text-3xl text-center dark:text-white">
+                        {{ tenant?.nit ?? 'NIT no disponible' }}
+                    </p>
+                </div>
+                <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Descripción del Pago</p>
+                    <p class="lg:text-base md:text-3xl text-center dark:text-white">
+                        {{ data?.PaymentDesc ?? 'N/A' }}
+                    </p>
+                </div>
+                <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Medio de Pago</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
                         {{ data?.FiName ?? 'N/A' }}
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
-                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Referencia</p>
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">No. Transacción eCollect</p>
+                    <p class="lg:text-base md:text-3xl text-center dark:text-white">{{ data?.TicketId }}</p>
+                </div>
+                <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">No. Autorización/CUS</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">{{ data?.TrazabilityCode }}</p>
                 </div>
 

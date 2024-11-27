@@ -16,6 +16,10 @@
                     </svg>
                 </button>
             </div>
+            <!-- Loadind -->
+             <!-- <div tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
+                <Loading />
+             </div> -->
             <!--Modal-->
             <div id="modalBuscar" tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
                 <div class="relative w-full max-w-7xl max-h-full">
@@ -450,8 +454,13 @@
                 <h3 class="text-xl md:text-3xl text-center font-medium text-gray-900 dark:text-white mb-8 mt-5">También te puede interesar</h3>
                 <CardImpuestos :tenant="tenant" :login ="login" :showModal="showModal" :hideModal="hideModal"/>
             </div>
+
         </div>
+
     </Layout>
+
+    <Loading v-show="loading" />
+
 </template>
 
 <script setup>
@@ -461,8 +470,10 @@ import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import { Dismiss } from 'flowbite'
 import CardImpuestos from './Components/CardImpuestos.vue';
+import Loading from '../../Components/Loading.vue'
 import { loadScript } from "vue-plugin-load-script";
 
+const loading = ref(false)
 
 const props = defineProps({ tenant: Object, predios: Object, predio: Object})
 const isCheckAll = ref(true)
@@ -512,6 +523,9 @@ function pasarelaPago(){
             case 'ecollect':
                 showEcollet();
                 break;
+            case 'nuvei':
+                showNuvei();
+                break;
             default:
                 break;
         }
@@ -536,6 +550,8 @@ function pasarelaPago(){
 async function showEcollet(){
 
     await createRecibo(true)
+
+    loading.value = true
 
     let total = parseInt(getTotal().liquidacion);
     let SrvCode = idFactura.value;
@@ -566,6 +582,7 @@ async function createTransaction(data){
     .then(response => {
         console.log(response.data);
         if(response.data.ReturnCode === 'SUCCESS'){
+            loading.value = false
             let redirectUrl = response.data.eCollectUrl
             window.open(redirectUrl, '_blank')
             //window.location.href = redirectUrl
@@ -583,6 +600,21 @@ async function createTransaction(data){
 
     /* const response = await apiClient.post('/transaction', data);
     return response.data; */
+}
+
+async function showNuvei(){
+    await createRecibo(true)
+
+    let total = parseInt(getTotal().liquidacion);
+    let idFacturaGenerada = idFactura.value;
+
+    const data = {
+        'total': total,
+        'idFactura': idFacturaGenerada,
+    }
+
+    window.open(route('public.nuvei', data))
+
 }
 
 function generateUUID() {

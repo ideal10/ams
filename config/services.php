@@ -39,4 +39,9 @@ return [
         'entity_code' => tenant()->ECOLLECT_ENTITY_CODE,
     ],
 
+    'nuvei' => [
+        'API_LOGIN_DEV' => tenant()->API_LOGIN_DEV,
+        'API_KEY_DEV' => tenant()->API_KEY_DEV,
+    ]
+
 ];
