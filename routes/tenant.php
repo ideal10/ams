@@ -143,23 +143,6 @@ Route::group([
             ]);
         })->name('impuesto_predial_unificado');
 
-        Route::get('/nuvei', [NuveiController::class, 'showForm'])->name('nuvei');
-
-        Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken']);
-
-        Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
-
-        Route::get('/ecollect/transaction', [EcollectController::class, 'createTransaction1']);
-
-        //Route::post('/nuvei', [NuveiController::class, 'index'])->name('nuvei');
-
-        /* Route::get('/nuvei/form', [NuveiController::class, 'showForm'])->name('nuvei.form');
-        Route::post('/nuvei', [NuveiController::class, 'processTransaction'])->name('nuvei'); */
-
-        /* Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
-
-        /* Route::match(['GET', 'POST'], '/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
-
         Route::get('/impuesto_industria_comercio', function() {
             return inertia('Public/ImpuestoIndustriaComercio');
         })->name('impuesto_industria_comercio');
@@ -208,4 +191,21 @@ Route::group([
 
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
     });
+
+    Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
+
+    Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
+
+    Route::get('/ecollect/transaction', [EcollectController::class, 'createTransaction1']);
+
+    Route::get('/nuvei', [NuveiController::class, 'showForm'])->name('nuvei');
+
+    //Route::post('/nuvei', [NuveiController::class, 'index'])->name('nuvei');
+
+    /* Route::get('/nuvei/form', [NuveiController::class, 'showForm'])->name('nuvei.form');
+    Route::post('/nuvei', [NuveiController::class, 'processTransaction'])->name('nuvei'); */
+
+    /* Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
+
+    /* Route::match(['GET', 'POST'], '/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
 });

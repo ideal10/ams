@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\FinancieroCentralAuth;
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(FinancieroCentralAuth::class)->group(function () {
     Route::get('/setup_municipio', function (Request $request) {
-        $tenant = tenant($request->input('tenant_id'))
+        $tenant = Tenant::find($request->input('tenant_id'))
         ?->only(
             'id',
             'tenancy_db_name',
@@ -34,8 +35,10 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
             'pagina',
             'telefono',
             'pasarela_pago',
-            'sign',
-            'publicKey',
+            'ecollect_api_key',
+            'ecollect_entity_code',
+            'nuvei_api_key',
+            'nuvei_api_login',
         );
 
         return inertia('SetupMunicipio', [
@@ -49,10 +52,12 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
 
         \App\Models\Tenant::updateOrCreate([
             'id' => $data['id']
-        ], array_merge(collect($data)->except('id', 'imagen'), [
-            'imagen' => base64_encode($request->file('imagen')->get()),
-        ]));
+        ], array_merge(collect($data)->except('id', 'imagen')->toArray(),
+            $request->hasFile('imagen')
+                ? ['imagen' => base64_encode($request->file('imagen')->get())]
+                : []
+        ));
 
-        return to_route('index', ['tenant' => $data['domain']]);
+        return to_route('index', ['tenant' => $data['id']]);
     })->name('setup_municipio');
 });

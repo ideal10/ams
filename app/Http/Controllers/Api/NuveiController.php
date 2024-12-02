@@ -1,19 +1,14 @@
 <?php
 
-
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\EcollectService;
 use Illuminate\Http\Request;
-
 use Carbon\Carbon;
 use App\Models\Transaccion;
-
 use GuzzleHttp\Client;
-
 use Illuminate\Support\Facades\Http;
-
 
 class NuveiController extends Controller
 {
@@ -31,16 +26,15 @@ class NuveiController extends Controller
 
     public function __construct()
     {
-        $this->api_login = config('services.nuvei.API_LOGIN_DEV');
-        $this->api_key = config('services.nuvei.API_KEY_DEV');
-
-        /* $this->client = new Client(); */
-        $this->baseUrl = env('NUVEI_ENV') === 'production'
-            ? 'https://noccapi.paymentez.com'
-            : 'https://noccapi-stg.paymentez.com';
+        $this->baseUrl = env('NUVEI_ENV', env('APP_ENV')) === 'production'
+            ? config('services.nuvei.endpoint')
+            : config('services.nuvei.endpoint_local');
     }
     public function showForm(Request $request)
     {
+        $this->api_login = tenant('nuvei_api_login');
+        $this->api_key = tenant('nuvei_api_key');
+
         // Obtener los datos iniciales desde los parámetros de la URL
         $total = $request->query('total');
         $idFactura = $request->query('idFactura');
@@ -64,7 +58,7 @@ class NuveiController extends Controller
     {
         $url = "{$this->baseUrl}/banks";
 
-       /*  $response = $this->client->get($url, [
+        /*  $response = $this->client->get($url, [
             'headers' => $this->getHeaders(),
         ]); */
 
@@ -119,7 +113,6 @@ class NuveiController extends Controller
 
         // Crear el auth_token en formato base64
         $auth_token = base64_encode($appCode . ";" . $unix_timestamp . ";" . $uniq_token_hash);
-
 
         return [
             'Content-Type' => 'application/json',

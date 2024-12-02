@@ -1,7 +1,5 @@
 <?php
 
-
-
 return [
 
     /*
@@ -34,14 +32,12 @@ return [
     ],
 
     'ecollect' => [
-        'api_url' => tenant()->ECOLLECT_API_URL,
-        'api_key' => tenant()->ECOLLECT_API_KEY,
-        'entity_code' => tenant()->ECOLLECT_ENTITY_CODE,
+        'endpoint' => env('ECOLLECT_ENDPOINT'),
+        'endpoint_local' => env('ECOLLECT_ENDPOINT_LOCAL'),
     ],
 
     'nuvei' => [
-        'API_LOGIN_DEV' => tenant()->API_LOGIN_DEV,
-        'API_KEY_DEV' => tenant()->API_KEY_DEV,
-    ]
-
+        'endpoint' => env('NUVEI_ENDPOINT'),
+        'endpoint_local' => env('NUVEI_ENDPOINT_LOCAL'),
+    ],
 ];

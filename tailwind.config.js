@@ -1,3 +1,5 @@
+import flowbite_plugin from 'flowbite/plugin';
+
 /** @type {import('tailwindcss').Config} */
 export default {
     darkMode: 'class',
@@ -15,7 +17,6 @@ export default {
         }
     },
     plugins: [
-        require('flowbite/plugin')
+        flowbite_plugin
     ],
 }
-

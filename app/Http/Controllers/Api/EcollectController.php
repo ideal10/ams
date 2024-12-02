@@ -1,39 +1,48 @@
 <?php
 
-
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\EcollectService;
 use Illuminate\Http\Request;
-
+use Illuminate\Support\Facades\Http;
 use App\Models\Transaccion;
 
 class EcollectController extends Controller
 {
-    protected $ecollectService;
+    protected $baseUrl;
+    protected $apiKey;
+    protected $entityCode;
 
-    public function __construct(EcollectService $ecollectService)
+    public function __construct()
     {
-        $this->ecollectService = $ecollectService;
+        $this->baseUrl = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
+            ? config('services.ecollect.endpoint')
+            : config('services.ecollect.endpoint_local');
     }
 
     public function getSessionToken()
     {
-        try {
-            $response = $this->ecollectService->getSessionToken();
-            return response()->json($response);
-        } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+        $response = Http::withoutVerifying()->post($this->baseUrl . '/getSessionToken', [
+            'EntityCode' => $this->entityCode,
+            'ApiKey' => $this->apiKey,
+        ]);
+
+        if ($response->failed()) {
+            throw new \Exception('Error obteniendo el SessionToken: ' . $response->body());
         }
+
+        return $response->json();
     }
 
     public function createTransaction1()
     {
-        $sessionToken = $this->ecollectService->getSessionToken()['SessionToken'];
+        $this->apiKey = tenant('ecollect_api_key');
+        $this->entityCode = tenant('ecollect_entity_code');
+
+        $sessionToken = $this->getSessionToken()['SessionToken'];
         $data = [
             "EntityCode"=>  "1076131",
-            "SessionToken"=>  "$sessionToken",
+            "SessionToken"=>  $sessionToken,
             "SrvCode"=>  1001,
             "TransValue"=>  1.00,
             "SrvCurrency"=> "COP",
@@ -44,12 +53,20 @@ class EcollectController extends Controller
                 "CC",
                 ]
             ];
-        $response = $this->ecollectService->createTransaction($data, $sessionToken);
+            $response = Http::withoutVerifying()
+            ->withHeaders([
+                'Authorization' => 'Bearer ' . $sessionToken,
+            ])
+            ->post($this->baseUrl . '/createTransactionPayment', $data);
+
         dd($response);
     }
 
     public function createTransaction(Request $request)
     {
+        $this->apiKey = tenant('ecollect_api_key');
+        $this->entityCode = tenant('ecollect_entity_code');
+
         $data = $request->validate([
             'EntityCode' => 'required',
             'SrvCode' => 'required|integer',
@@ -60,21 +77,25 @@ class EcollectController extends Controller
             'ReferenceArray' => 'required',
         ]);
 
-        //return response()->json($request->all()['UUID']);
         try {
-            $sessionToken = $this->ecollectService->getSessionToken()['SessionToken'];
-            $data['SessionToken']= $sessionToken;
-            $response = $this->ecollectService->createTransaction($data, $sessionToken);
+            $sessionToken = $this->getSessionToken()['SessionToken'];
+            $data['SessionToken'] = $sessionToken;
+
+            $response = Http::withoutVerifying()
+                    ->withHeaders([
+                        'Authorization' => 'Bearer ' . $sessionToken,
+                    ])
+                    ->post($this->baseUrl . '/createTransactionPayment', $data);
 
             Transaccion::create([
-                'UUID' => $request->all()['UUID'],
+                'UUID' => $request->input('UUID'),
                 'returnCode' => $response['ReturnCode'],
                 'tokenId' => $response['TicketId'],
                 'returnURL' => $response['eCollectUrl'],
                 'status' => 'PENDING'
             ]);
 
-            return response()->json($response);
+            return response()->json($response->json());
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 500);
         }
@@ -90,9 +111,22 @@ class EcollectController extends Controller
     public function getTransactionInformation(Request $request, string $transactionId)
     {
         try {
-            $sessionToken = $this->ecollectService->getSessionToken()['SessionToken'];
-            $response = $this->ecollectService->getTransactionInformation($transactionId, $sessionToken);
-            return response()->json($response);
+            $sessionToken = $this->getSessionToken()['SessionToken'];
+            $response = Http::withoutVerifying()
+            ->withHeaders([
+                'Authorization' => 'Bearer ' . $sessionToken,
+            ])
+            ->post($this->baseUrl . '/getTransactionInformation', [
+                'EntityCode' => $this->entityCode,
+                'TicketId' => $transactionId,
+                'SessionToken' => $sessionToken
+            ]);
+
+            if ($response->failed()) {
+                throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
+            }
+
+            return response()->json($response->json());
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 500);
         }

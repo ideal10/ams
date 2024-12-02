@@ -46,12 +46,12 @@ class HandleInertiaRequests extends Middleware
                 'correo',
                 'pagina',
                 'pasarela_pago',
-                'sign',
-                'publicKey',
-                'cuentaBanco',
-                'ECOLLECT_API_URL',
-                'ECOLLECT_API_KEY',
-                'ECOLLECT_ENTITY_CODE',
+                'wompi_public_key',
+                'wompi_signing_key',
+                'ecollect_api_key',
+                'ecollect_entity_code',
+                'nuvei_api_key',
+                'nuvei_api_login',
             ),
             'user' => function () use ($request) {
                 try {

@@ -472,6 +472,7 @@ import { Dismiss } from 'flowbite'
 import CardImpuestos from './Components/CardImpuestos.vue';
 import Loading from '../../Components/Loading.vue'
 import { loadScript } from "vue-plugin-load-script";
+import { v7 as uuidv7 } from 'uuid';
 
 const loading = ref(false)
 
@@ -556,14 +557,14 @@ async function showEcollet(){
     let total = parseInt(getTotal().liquidacion);
     let SrvCode = idFactura.value;
 
-    let uuid = generateUUID();
+    let uuid = uuidv7();
 
     const data = {
-        EntityCode: props.tenant.ECOLLECT_ENTITY_CODE,
+        EntityCode: props.tenant.ecollect_entity_code,
         SrvCode: 1001,
         TransValue: total,
         SrvCurrency: 'COP',
-        URLRedirect: route('public.pago_confirmado_ecollect', { uuid: uuid }),
+        URLRedirect: route('public.pago_confirmado_ecollect', { uuid }),
         URLResponse: null,
         LangCode: 'ES',
         ReferenceArray: [
@@ -578,7 +579,7 @@ async function showEcollet(){
 async function createTransaction(data){
 
     //console.log(data)
-    axios.post(route('public.ecollect.transaction'), data)
+    axios.post(route('ecollect.transaction'), data)
     .then(response => {
         console.log(response.data);
         if(response.data.ReturnCode === 'SUCCESS'){
@@ -617,17 +618,6 @@ async function showNuvei(){
 
 }
 
-function generateUUID() {
-    var d = new Date().getTime();
-    var uuid = 'xxxxxxxxxxxx4xxxyxxxxxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-        var r = (d + Math.random() * 16) % 16 | 0;
-        d = Math.floor(d / 16);
-        return (c == 'x' ? r : (r & 0x3 | 0x8)).toString(16);
-    });
-    return uuid;
-}
-
-
 function showWompi(){
 
     /* axios.get('pago_confirmado')
@@ -654,8 +644,8 @@ function showWompi(){
             //let reference = makeid(7);
 
             let reference = idFactura.value
-            let sign = props.tenant.sign ? props.tenant.sign : '';
-            let publicKey = props.tenant.publicKey ? props.tenant.publicKey : '';
+            let sign = props.tenant?.wompi_signing_key ?? '';
+            let publicKey = props.tenant?.wompi_public_key ?? '';
             let concatString = new String(reference.toString()+total+currency+sign);
             sha256(concatString);
             checkout = new WidgetCheckout({
