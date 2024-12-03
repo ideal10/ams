@@ -187,6 +187,8 @@ Route::group([
 
         Route::get('/pago_confirmado_ecollect', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_ecollect');
 
+        Route::get('/pago_confirmado_nuvei', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei');
+
         //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
 
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
@@ -198,7 +200,7 @@ Route::group([
 
     Route::get('/ecollect/transaction', [EcollectController::class, 'createTransaction1']);
 
-    Route::get('/nuvei', [NuveiController::class, 'showForm'])->name('nuvei');
+    Route::post('/nuvei/transaction', [NuveiController::class, 'createTransaction'])->name('nuvei.transaction');
 
     //Route::post('/nuvei', [NuveiController::class, 'index'])->name('nuvei');
 

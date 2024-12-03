@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\EcollectService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use App\Models\Transaccion;
@@ -12,135 +11,50 @@ use Illuminate\Support\Facades\Http;
 
 class NuveiController extends Controller
 {
-    protected $ecollectService;
-
-    /* public function __construct(EcollectService $ecollectService)
-    {
-        $this->ecollectService = $ecollectService;
-    }
- */
-    private $baseUrl;
-
-    protected $api_login;
+    protected $base_url;
     protected $api_key;
+    protected $api_login;
 
     public function __construct()
     {
-        $this->baseUrl = env('NUVEI_ENV', env('APP_ENV')) === 'production'
+        $this->base_url = env('NUVEI_ENV', env('APP_ENV')) === 'production'
             ? config('services.nuvei.endpoint')
             : config('services.nuvei.endpoint_local');
     }
-    public function showForm(Request $request)
+
+    public function createTransaction(Request $request)
     {
-        $this->api_login = tenant('nuvei_api_login');
-        $this->api_key = tenant('nuvei_api_key');
+        $this->api_key = tenant()->nuvei_api_key;
+        $this->api_login = tenant()->nuvei_api_login;
 
-        // Obtener los datos iniciales desde los parámetros de la URL
-        $total = $request->query('total');
-        $idFactura = $request->query('idFactura');
+        $data = $request->all();
 
-        // Verificar que los parámetros existan
-        if (!$total || !$idFactura) {
-            return redirect()->back()->withErrors('Faltan datos necesarios para continuar con la transacción.');
-        }
-        // Renderizar el formulario
-        $banksSearch = $this->getBanks();
-        dd($banksSearch);
-        return inertia('Public/Nuvei', [
-            'total' => $total,
-            'idFactura' => $idFactura,
-        ]);
-
-    }
-
-    // Obtener la lista de bancos
-    public function getBanks()
-    {
-        $url = "{$this->baseUrl}/banks";
-
-        /*  $response = $this->client->get($url, [
-            'headers' => $this->getHeaders(),
-        ]); */
-
-        $response = Http::withoutVerifying()
-                    ->withHeaders([
-                        $this->getHeaders()
-                    ])
-                    ->get($url);
-        dd($url, $this->getHeaders());
-        return response()->json(json_decode($response->getBody(), true));
-    }
-
-    // Crear referencia de transferencia
-    public function createBankTransfer(Request $request)
-    {
-        $validated = $request->validate([
-            'bank_id' => 'required|string',
-            'amount' => 'required|numeric',
-            'currency' => 'required|string',
-            'customer_name' => 'required|string',
-            'customer_email' => 'required|email',
-        ]);
-
-        $url = "{$this->baseUrl}/bank-transfers";
-
-        /* $response = $this->client->post($url, [
-            'headers' => $this->getHeaders(),
-            'json' => $validated,
-        ]); */
-
-        $response = Http::withoutVerifying()
-                    ->withHeaders([
-                        $this->getHeaders()
-                    ])
-                    ->post($url, $validated);
-
-        return response()->json(json_decode($response->getBody(), true));
-    }
-
-    private function getHeaders()
-    {
-        $appCode = $this->api_login ?? 'ejemplologin';
-        $secretKey = $this->api_key ?? 'ejemploapikey';
-        // Obtener timestamp Unix actual
-        $unix_timestamp = Carbon::now()->timestamp;
-
-        // Crear el string único para el token
-        $uniq_token_string = $secretKey . $unix_timestamp;
-
-        // Generar el hash SHA256 del string único
+        $unix_timestamp = now()->timestamp;
+        $uniq_token_string = $this->api_key . $unix_timestamp;
         $uniq_token_hash = hash('sha256', $uniq_token_string);
+        $auth_token = base64_encode($this->api_login . ';' . $unix_timestamp . ';' . $uniq_token_hash);
 
-        // Crear el auth_token en formato base64
-        $auth_token = base64_encode($appCode . ";" . $unix_timestamp . ";" . $uniq_token_hash);
+        try {
+            //dd($data);
+            $response = Http::
+                withHeaders([
+                    'Auth-Token' => $auth_token,
+                ])
+                ->post($this->base_url . '/linktopay/init_order/', $data);
 
-        return [
-            'Content-Type' => 'application/json',
-            'Authorization' => base64_encode($auth_token),
-        ];
-    }
+            // dd($response->body());
 
+            Transaccion::create([
+                'UUID' => $data['order']['dev_reference'],
+                'returnCode' => $response['detail'],
+                'tokenId' => $response['data']['order']['id'],
+                'returnURL' => $response['data']['payment']['payment_url'],
+                'status' => 'PENDING'
+            ]);
 
-    public function processTransaction(Request $request)
-    {
-        // Validar los datos enviados desde el formulario
-        $validated = $request->validate([
-            'total' => 'required|numeric',
-            'idFactura' => 'required|string',
-            'bank_code' => 'required|string',
-            'tipo_persona' => 'required|string|in:N,J',
-            'documento' => 'required|string',
-            'razon_social' => 'required|string',
-            'email' => 'required|email',
-            'telefono' => 'required|string',
-        ]);
-
-        // Procesar la transacción y generar URL del banco
-        $bankUrl = "https://example-bank.com/payment?transaction_id=12345"; // Simulación
-
-        return response()->json([
-            'success' => true,
-            'bank_url' => $bankUrl,
-        ]);
+            return response()->json($response->json());
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
     }
 }

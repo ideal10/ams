@@ -556,15 +556,15 @@ async function showEcollet(){
 
     let total = parseInt(getTotal().liquidacion);
     let SrvCode = idFactura.value;
-
     let uuid = uuidv7();
+    let urlRedirect = route('public.pago_confirmado_ecollect', { uuid });
 
     const data = {
         EntityCode: props.tenant.ecollect_entity_code,
         SrvCode: 1001,
         TransValue: total,
         SrvCurrency: 'COP',
-        URLRedirect: route('public.pago_confirmado_ecollect', { uuid }),
+        URLRedirect: urlRedirect,
         URLResponse: null,
         LangCode: 'ES',
         ReferenceArray: [
@@ -573,49 +573,62 @@ async function showEcollet(){
         UUID: uuid
     };
 
-    createTransaction(data, uuid)
-}
-
-async function createTransaction(data){
-
-    //console.log(data)
     axios.post(route('ecollect.transaction'), data)
     .then(response => {
-        console.log(response.data);
-        if(response.data.ReturnCode === 'SUCCESS'){
+        if (response.data.ReturnCode === 'SUCCESS') {
             loading.value = false
             let redirectUrl = response.data.eCollectUrl
-            window.open(redirectUrl, '_blank')
-            //window.location.href = redirectUrl
+            // window.open(redirectUrl, '_blank')
+            window.location.href = redirectUrl
         }
-
     })
-
-    /* axios.post('http://127.0.0.1:8000/local/ecollect/transaction', data)
-    .then(response => {
-        console.log(response.data);
-    })
-    .catch(error => {
-        console.error('Error:', error);
-    }); */
-
-    /* const response = await apiClient.post('/transaction', data);
-    return response.data; */
 }
 
-async function showNuvei(){
+async function showNuvei() {
     await createRecibo(true)
 
     let total = parseInt(getTotal().liquidacion);
-    let idFacturaGenerada = idFactura.value;
+    let factura_id = idFactura.value;
+    let uuid = uuidv7();
+    let urlRedirect = route('public.pago_confirmado_nuvei', { uuid });
 
     const data = {
-        'total': total,
-        'idFactura': idFacturaGenerada,
-    }
+        user: {
+            id: predio.orden,
+            email: 'mail@example.com',
+            name: predio.nombre_propietario.substring(0, predio.nombre_propietario.indexOf(' ')),
+            last_name: predio.nombre_propietario.substring(predio.nombre_propietario.indexOf(' ') + 1),
+        },
+        order: {
+            dev_reference: uuid,
+            description: 'Impuesto Predial Unificado - Factura #' + factura_id,
+            amount: total,
+            installments_type: 0,
+            currency: 'COP',
+            vat: 0
+        },
+        configuration: {
+            partial_payment: true,
+            expiration_days: 1,
+            allowed_payment_methods: ['All'],
+            success_url: urlRedirect,
+            failure_url: urlRedirect,
+            pending_url: urlRedirect,
+            review_url: urlRedirect
+        }
+    };
 
-    window.open(route('public.nuvei', data))
+    axios.post(route('nuvei.transaction'), data)
+    .then(response => {
+        console.log(response.data);
 
+        if (response.data.success === true) {
+            loading.value = false
+            let redirectUrl = response.data.data.payment.payment_url
+            window.open(redirectUrl, '_blank')
+            //window.location.href = redirectUrl
+        }
+    })
 }
 
 function showWompi(){
@@ -777,7 +790,6 @@ function createRecibo(pagoPse = false) {
         .catch(function(e){
             reject(e);
         });
-
     })
 
 }

@@ -9,22 +9,22 @@ use App\Models\Transaccion;
 
 class EcollectController extends Controller
 {
-    protected $baseUrl;
-    protected $apiKey;
-    protected $entityCode;
+    protected $base_url;
+    protected $api_key;
+    protected $entity_code;
 
     public function __construct()
     {
-        $this->baseUrl = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
+        $this->base_url = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
             ? config('services.ecollect.endpoint')
             : config('services.ecollect.endpoint_local');
     }
 
     public function getSessionToken()
     {
-        $response = Http::withoutVerifying()->post($this->baseUrl . '/getSessionToken', [
-            'EntityCode' => $this->entityCode,
-            'ApiKey' => $this->apiKey,
+        $response = Http::withoutVerifying()->post($this->base_url . '/getSessionToken/', [
+            'EntityCode' => $this->entity_code,
+            'ApiKey' => $this->api_key,
         ]);
 
         if ($response->failed()) {
@@ -36,8 +36,8 @@ class EcollectController extends Controller
 
     public function createTransaction1()
     {
-        $this->apiKey = tenant('ecollect_api_key');
-        $this->entityCode = tenant('ecollect_entity_code');
+        $this->api_key = tenant()->ecollect_api_key;
+        $this->entity_code = tenant()->ecollect_entity_code;
 
         $sessionToken = $this->getSessionToken()['SessionToken'];
         $data = [
@@ -57,15 +57,15 @@ class EcollectController extends Controller
             ->withHeaders([
                 'Authorization' => 'Bearer ' . $sessionToken,
             ])
-            ->post($this->baseUrl . '/createTransactionPayment', $data);
+            ->post($this->base_url . '/createTransactionPayment/', $data);
 
         dd($response);
     }
 
     public function createTransaction(Request $request)
     {
-        $this->apiKey = tenant('ecollect_api_key');
-        $this->entityCode = tenant('ecollect_entity_code');
+        $this->api_key = tenant('ecollect_api_key');
+        $this->entity_code = tenant('ecollect_entity_code');
 
         $data = $request->validate([
             'EntityCode' => 'required',
@@ -85,7 +85,7 @@ class EcollectController extends Controller
                     ->withHeaders([
                         'Authorization' => 'Bearer ' . $sessionToken,
                     ])
-                    ->post($this->baseUrl . '/createTransactionPayment', $data);
+                    ->post($this->base_url . '/createTransactionPayment/', $data);
 
             Transaccion::create([
                 'UUID' => $request->input('UUID'),
@@ -116,8 +116,8 @@ class EcollectController extends Controller
             ->withHeaders([
                 'Authorization' => 'Bearer ' . $sessionToken,
             ])
-            ->post($this->baseUrl . '/getTransactionInformation', [
-                'EntityCode' => $this->entityCode,
+            ->post($this->base_url . '/getTransactionInformation', [
+                'EntityCode' => $this->entity_code,
                 'TicketId' => $transactionId,
                 'SessionToken' => $sessionToken
             ]);
