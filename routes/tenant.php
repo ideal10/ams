@@ -28,12 +28,10 @@ use App\Models\PredioAvaluo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
-
 use App\Http\Controllers\NotificacionesController;
-
 use App\Http\Controllers\Api\EcollectController;
-
 use App\Http\Controllers\Api\NuveiController;
+use App\Http\Controllers\Api\NuveiWebhookController;
 
 /*
 |--------------------------------------------------------------------------
@@ -187,7 +185,7 @@ Route::group([
 
         Route::get('/pago_confirmado_ecollect', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_ecollect');
 
-        Route::get('/pago_confirmado_nuvei', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei');
+        Route::get('/review_pago_nuvei', [NuveiWebhookController::class, 'reviewPayment'])->name('review_pago_nuvei');
 
         //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
 

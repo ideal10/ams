@@ -49,8 +49,39 @@ class NuveiController extends Controller
                 'returnCode' => $response['detail'],
                 'tokenId' => $response['data']['order']['id'],
                 'returnURL' => $response['data']['payment']['payment_url'],
-                'status' => 'PENDING'
+                'status' => 'pending'
             ]);
+
+            return response()->json($response->json());
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Obtiene la información de una transacción especifica
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param string $transactionId
+     * @return \Illuminate\Http\Response
+     */
+    public function getTransactionInformation(Request $request, string $transactionId)
+    {
+        try {
+            $sessionToken = $this->getSessionToken()['SessionToken'];
+            $response = Http::withoutVerifying()
+            ->withHeaders([
+                'Authorization' => 'Bearer ' . $sessionToken,
+            ])
+            ->post($this->base_url . '/getTransactionInformation', [
+                'EntityCode' => $this->entity_code,
+                'TicketId' => $transactionId,
+                'SessionToken' => $sessionToken
+            ]);
+
+            if ($response->failed()) {
+                throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
+            }
 
             return response()->json($response->json());
         } catch (\Exception $e) {

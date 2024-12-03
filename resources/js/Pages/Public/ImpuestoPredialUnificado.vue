@@ -590,7 +590,7 @@ async function showNuvei() {
     let total = parseInt(getTotal().liquidacion);
     let factura_id = idFactura.value;
     let uuid = uuidv7();
-    let urlRedirect = route('public.pago_confirmado_nuvei', { uuid });
+    let urlRedirect = route('public.review_pago_nuvei', { uuid });
 
     const data = {
         user: {

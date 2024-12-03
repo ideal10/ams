@@ -23,36 +23,35 @@ use App\Models\Transaccion;
 
 class EcollectWebhookController extends Controller
 {
-
     protected $ecollectController;
 
     public function __construct(EcollectController $ecollectController){
         $this->ecollectController = $ecollectController;
     }
+
     public function transferenciaAprovada($transaction){
         // declarar un json
 
-
         $tesoliquidapredial = DB::table('tesoliquidapredial')
-                                    ->where('idpredial', $transaction['SrvCode'])
-                                    ->first();
+            ->where('idpredial', $transaction['SrvCode'])
+            ->first();
 
 
         $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
-                                    ->where('idpredial', $transaction['SrvCode'])
-                                    ->get();
+            ->where('idpredial', $transaction['SrvCode'])
+            ->get();
 
         $tesoreciboelectronico =Tesoreciboelectronico::create([
-                                    'data' => json_encode($transaction),
-                                    'ip' => request()->ip(),
-                                    'factura_id' => intval($transaction['SrvCode']),
-                                    'cuentabanco' => '123456789',
-                                    'total' => $transaction['TransValue'],
-                                    'estado' => $transaction['ReturnCode'] == 'SUCCESS' ? 'S' : 'N',
-                                    'descripcion' => $transaction['PaymentDesc'],
-                                    'tercero' => $tesoliquidapredial->tercero,
-                                    'user_id' => auth()->id() ?? null
-                                ]);
+            'data' => json_encode($transaction),
+            'ip' => request()->ip(),
+            'factura_id' => intval($transaction['SrvCode']),
+            'cuentabanco' => '123456789',
+            'total' => $transaction['TransValue'],
+            'estado' => $transaction['ReturnCode'] == 'SUCCESS' ? 'S' : 'N',
+            'descripcion' => $transaction['PaymentDesc'],
+            'tercero' => $tesoliquidapredial->tercero,
+            'user_id' => auth()->id() ?? null
+        ]);
 
         DB::table('comprobante_cab')->insert([
             'numerotipo' => $tesoreciboelectronico->id,
