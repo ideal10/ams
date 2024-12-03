@@ -120,7 +120,7 @@ class GenerateCarteraPredial implements ShouldQueue
             $vigencias = null;
         }
 
-        $this->predios ??= Predio::lazy();
+        $this->predios ??= Predio::lazy()->where(['cancelado', '<>', true]);
 
         $liquidador = new Liquidacion(false);
 
@@ -155,7 +155,8 @@ class GenerateCarteraPredial implements ShouldQueue
 
         $this->facturaMasiva->update([
             'processing' => false,
-            'path' => $path . 'cartera.csv'
+            'path' => $path // path trae la carpeta en la que se guardan el csv y el pdf,
+                            // mantener esta variable como tal y con un slash '/' al final
         ]);
     }
 }

@@ -109,6 +109,7 @@ Route::group([
         Route::resource('paz_y_salvos', PazYSalvoController::class)->withTrashed();
         Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.show_pdf');
         Route::get('/factura_masivas/{factura_masiva}/pdf/{resolucion}', [FacturaMasivaController::class, 'show_one_pdf'])->name('factura_masivas.show_one_pdf');
+        Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
         Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
         Route::get('/prescripciones/search', [PrescripcionController::class, 'search'])->name('prescripciones.search');
         Route::resource('prescripciones', PrescripcionController::class)->withTrashed();
