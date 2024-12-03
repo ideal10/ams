@@ -27,22 +27,22 @@ class NuveiWebhookController extends Controller
         // declarar un json
 
         $tesoliquidapredial = DB::table('tesoliquidapredial')
-            ->where('idpredial', $transaction['SrvCode'])
+            ->where('idpredial', $transaction['transaction']['order_description'])
             ->first();
 
 
         $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
-            ->where('idpredial', $transaction['SrvCode'])
+            ->where('idpredial', $transaction['transaction']['order_description'])
             ->get();
 
         $tesoreciboelectronico =Tesoreciboelectronico::create([
             'data' => json_encode($transaction),
             'ip' => request()->ip(),
-            'factura_id' => intval($transaction['SrvCode']),
+            'factura_id' => intval($transaction['transaction']['order_description']),
             'cuentabanco' => '123456789',
-            'total' => $transaction['TransValue'],
-            'estado' => $transaction['ReturnCode'] == 'SUCCESS' ? 'S' : 'N',
-            'descripcion' => $transaction['PaymentDesc'],
+            'total' => $transaction['transaction']['amount'],
+            'estado' => $transaction['transaction']['status'] == 1 ? 'S' : 'N',
+            'descripcion' => '',
             'tercero' => $tesoliquidapredial->tercero,
             'user_id' => auth()->id() ?? null
         ]);
@@ -52,9 +52,9 @@ class NuveiWebhookController extends Controller
             'tipo_comp' => '90',
             'fecha' => Carbon::now()->format('Y-m-d'),
             'concepto' => 'Liquidacion de Predial - Pago Ecollect',
-            'total' => $transaction['TransValue'],
-            'total_debito' => $transaction['TransValue'],
-            'total_credito' => $transaction['TransValue'],
+            'total' => $transaction['transaction']['amount'],
+            'total_debito' => $transaction['transaction']['amount'],
+            'total_credito' => $transaction['transaction']['amount'],
             'diferencia' => 0,
             'estado' => 1
         ]);
@@ -81,7 +81,7 @@ class NuveiWebhookController extends Controller
 
             //buscar los descuentos a intereses y el cobro de alumbrado publico
             $descuentoIntereses = DB::table('tesoliquidapredial_desc')
-                                        ->where('id_predial', $transaction['SrvCode'])
+                                        ->where('id_predial', $transaction['transaction']['order_description'])
                                         ->where('vigencia', $value->vigliquidada)
                                         ->first();
 
@@ -398,47 +398,34 @@ class NuveiWebhookController extends Controller
     public function handleWebhook(Request $request)
     {
         $data = $request->all();
-        Log::warning('Nuvei Webhook: ' . print_r($data, true));
 
-        return response()->json($data);
-
-        if (! $request->has('uuid')) {
-            throw new \Exception('');
+        if (! $request->has('transaction') || ! $request->has('transaction.dev_reference')) {
+            throw new \Exception('Malformed request, missing transaction data');
         }
 
-
-            $transaccion = Transaccion::where('UUID', $data['uuid'])
+        $transaccion = Transaccion::where('UUID', $data['transaction']['dev_reference'])
             ->where('status', 'pending')
             ->latest()
             ->first();
 
-            $transactionId = $transaccion->tokenId;
-            $transaction = $this->nuveiController->getTransactionInformation($request, $transactionId)->original;
+        if ($transaccion !== null) {
+            // Procesar la información de la transacción
+            if ($data['transaction']['status'] == 1) {
+                $this->transferenciaAprovada($data);
 
-            if ($transaction) {
-                // Procesar la información de la transacción
-                $transactionStatus = $transaction['ReturnCode'];
-                if($transactionStatus === 'SUCCESS'){
-                    $this->transferenciaAprovada($transaction);
-                    if ($transaccion) {
-                        $transaccion->update([
-                            'status' => 'success',
-                        ]);
-                    }
-                }
-                //$transactionReference = $transaction['reference'];
-
-                // Actualizar el estado de la transacción en la base de datos
-                // Transaction::where('reference', $transactionReference)->update(['status' => $transactionStatus]);
-
-                Log::info('Transaction details', $transaction);
+                $transaccion->update([
+                    'status' => 'success',
+                ]);
             }
+            //$transactionReference = $transaction['reference'];
 
-        //dd($transaction);
-        return inertia('Public/PagoConfirmadoEcollect', ['data' => $transaction]);
-        //return redirect('/PagoConfirmado')->with('status', $transaction);
+            // Actualizar el estado de la transacción en la base de datos
+            // Transaction::where('reference', $transactionReference)->update(['status' => $transactionStatus]);
 
-        //return response()->json(['status' => 'success', 'data' => $transaction]);
+            //Log::info('Transaction details', $transaccion);
+        }
+
+        return response()->json(['status' => 'success']);
     }
 
     public function reviewPayment(Request $request)
