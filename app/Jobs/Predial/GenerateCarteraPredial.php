@@ -10,6 +10,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class GenerateCarteraPredial implements ShouldQueue
@@ -54,11 +55,8 @@ class GenerateCarteraPredial implements ShouldQueue
     /**
      * @param resource $csv
      */
-    private function append_csv($csv, array $liquidacion): void
+    private function append_csv($csv, array $liquidacion, Predio $predio, $informacion, $propietario): void
     {
-        $predio = Predio::find($liquidacion['predio_id']);
-        $propietario = $predio->main_propietario();
-
         $propietarioDocumento = $propietario->documento !== null ? $propietario->documento : '';
         $propietarioNombre = $propietario->nombre_propietario !== null ? $propietario->nombre_propietario : '';
 
@@ -66,7 +64,7 @@ class GenerateCarteraPredial implements ShouldQueue
             fputcsv($csv, [
                 $liquidacion['predio_id'],
                 $predio->codigo_catastro,
-                $predio->latest_informacion()->direccion,
+                $informacion->direccion,
                 $propietarioDocumento,
                 $propietarioNombre,
                 $result['vigencia'],
@@ -127,8 +125,20 @@ class GenerateCarteraPredial implements ShouldQueue
         $liquidador = new Liquidacion(false);
 
         foreach ($this->predios as $predio) {
-            if ((! $this->facturaMasiva->rurales) && $predio->latest_informacion()->predio_tipo_id === 2) continue;
-            if ((! $this->facturaMasiva->urbanos) && $predio->latest_informacion()->predio_tipo_id === 1) continue;
+            $informacion = $predio->latest_informacion();
+            if ($informacion == null) {
+                Log::warning('Predio sin informacion: ' . $predio->id);
+                continue;
+            }
+
+            $propietario = $predio->main_propietario();
+            if ($propietario == null) {
+                Log::warning('Predio sin propietario: ' . $predio->id);
+                continue;
+            }
+
+            if ((! $this->facturaMasiva->rurales) && $informacion->predio_tipo_id === 2) continue;
+            if ((! $this->facturaMasiva->urbanos) && $informacion->predio_tipo_id === 1) continue;
 
             $liquidador->liquidar($predio, $vigencias);
             $liquidacion = $liquidador->toArray();
@@ -137,7 +147,7 @@ class GenerateCarteraPredial implements ShouldQueue
 
             if ($liquidacion !== null && count($liquidacion['vigencias']) > 0) {
                 // Save the liquidacion to a file
-                $this->append_csv($csv, $liquidacion);
+                $this->append_csv($csv, $liquidacion, $predio, $informacion, $propietario);
             }
         }
 
