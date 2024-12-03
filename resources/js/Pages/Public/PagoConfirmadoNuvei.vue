@@ -31,7 +31,7 @@ const printContent = () => {
                     </h5>
 
                     <span class="lg:text-md md:text-4xl mt-4 text-gray-500 dark:text-gray-400">
-                        {{ formatCurrency(data?.TransValue ?? 0) }}
+                        {{ formatCurrency(0) }}
                     </span>
 
                     <div class="mt-4 border-dashed border-2 w-full border-gray-300"></div>
@@ -43,42 +43,42 @@ const printContent = () => {
                         'bg-green-500 text-white dark:bg-green-900 dark:text-green-300': data?.TranState === 'OK',
                         'bg-red-500 text-white dark:bg-red-900 dark:text-red-300': data?.TranState !== 'OK'
                     }" class="lg:text-xs md:text-2xl font-medium me-2 px-2.5 py-0.5 rounded">
-                        {{ data?.TranState === 'OK' ? 'Pagado' : 'No Pagado' }}
+                        No Pagado
                     </span>
                 </div>
 
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Fecha</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ data?.BankProcessDate ? $date(data.BankProcessDate) : 'Fecha no disponible' }}
+                        Fecha no disponible
                     </p>
                 </div>
 
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Razón Social:</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ tenant?.nombre ?? 'Razón social no disponible' }}
+                        {{ tenant.nombre ?? 'Razón social no disponible' }}
                     </p>
                 </div>
 
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">NIT:</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ tenant?.nit ?? 'NIT no disponible' }}
+                        {{ tenant.nit ?? 'NIT no disponible' }}
                     </p>
                 </div>
 
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Descripción del Pago</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ data?.PaymentDesc ?? 'N/A' }}
+                        Impuesto Predial Unificado
                     </p>
                 </div>
 
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
-                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Medio de Pago</p>
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Banco</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ data?.FiName ?? 'N/A' }}
+                        Nombre de banco no disponible
                     </p>
                 </div>
 
@@ -106,70 +106,68 @@ const printContent = () => {
                 </div>
 
             </div>
-            <div v-else class="p-4 lg:w-full lg:max-w-md md:w-full bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 printable-area">
-
-
+            <div v-else-if="data.transaction?.status" class="p-4 lg:w-full lg:max-w-md md:w-full bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 printable-area">
                 <div class="relative flex flex-col items-center pb-10">
-                    <svg v-if="data?.TranState !== 'OK'" class="bg-red-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
+                    <svg v-if="data.transaction.status > 1" class="bg-red-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
                         <path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg>
 
                     <svg v-else class="bg-green-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960">
                         <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/>
                     </svg>
                     <h5 class="mb-1 lg:text-xl md:text-5xl font-medium text-gray-900 dark:text-white">
-                        Transacción {{ data?.TranState === 'OK' ? 'aprobada' : 'no aprobada' }}
+                        Transacción {{ data.transaction.status == 1 ? 'aprobada' : 'no aprobada' }}
                     </h5>
                     <span class="lg:text-md md:text-4xl mt-4 text-gray-500 dark:text-gray-400">
-                        {{ formatCurrency(data?.TransValue ?? 0) }}
+                        {{ formatCurrency(data.transaction.amount ?? 0) }}
                     </span>
                     <div class="mt-4 border-dashed border-2 w-full border-gray-300"></div>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Estado</p>
                     <span :class="{
-                        'bg-green-500 text-white dark:bg-green-900 dark:text-green-300': data?.TranState === 'OK',
-                        'bg-red-500 text-white dark:bg-red-900 dark:text-red-300': data?.TranState !== 'OK'
-                    }" class="lg:text-xs md:text-2xl font-medium me-2 px-2.5 py-0.5 rounded">
-                        {{ data?.TranState === 'OK' ? 'Pagado' : 'No Pagado' }}
+                        'bg-green-500 dark:bg-green-900 dark:text-green-300': data.transaction.status == 1,
+                        'bg-red-500 dark:bg-red-900 dark:text-red-300': data.transaction.status == 1
+                    }" class="text-white lg:text-xs md:text-2xl font-medium me-2 px-2.5 py-0.5 rounded">
+                        {{ data.transaction.status == 1 ? 'Pagado' : 'No Pagado' }}
                     </span>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Fecha</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ data?.BankProcessDate ? $date(data.BankProcessDate) : 'Fecha no disponible' }}
+                        {{ data.transaction.paid_date ? $date(data.transaction.paid_date) : 'Fecha no disponible' }}
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Razón Social:</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ tenant?.nombre ?? 'Razón social no disponible' }}
+                        {{ tenant.nombre ?? 'Razón social no disponible' }}
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">NIT:</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ tenant?.nit ?? 'NIT no disponible' }}
+                        {{ tenant.nit ?? 'NIT no disponible' }}
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
                     <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Descripción del Pago</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ data?.PaymentDesc ?? 'N/A' }}
+                        Impuesto Predial Unificado - Factura #{{ data.transaction.order_description ?? 'N/A' }}
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
-                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Medio de Pago</p>
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">Banco</p>
                     <p class="lg:text-base md:text-3xl text-center dark:text-white">
-                        {{ data?.FiName ?? 'N/A' }}
+                        {{ data.transaction.bank_name ?? 'N/A' }}
                     </p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
-                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">No. Transacción eCollect</p>
-                    <p class="lg:text-base md:text-3xl text-center dark:text-white">{{ data?.TicketId }}</p>
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">No. Transacción Nuvei</p>
+                    <p class="lg:text-base md:text-3xl text-center dark:text-white">{{ data.transaction.ltp_id }}</p>
                 </div>
                 <div class="mb-4 flex justify-between px-4 py-2 border-b-2 border-gray-200">
-                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">No. Autorización/CUS</p>
-                    <p class="lg:text-base md:text-3xl text-center dark:text-white">{{ data?.TrazabilityCode }}</p>
+                    <p class="lg:text-base md:text-3xl text-center text-gray-500 dark:text-white">No. Id Nuvei</p>
+                    <p class="lg:text-base md:text-3xl text-center dark:text-white">{{ data.transaction.id }}</p>
                 </div>
 
                 <div class="flex justify-center mt-6">

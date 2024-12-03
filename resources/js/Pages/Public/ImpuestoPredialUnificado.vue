@@ -601,14 +601,14 @@ async function showNuvei() {
         },
         order: {
             dev_reference: uuid,
-            description: 'Impuesto Predial Unificado - Factura #' + factura_id,
+            description: factura_id,
             amount: total,
-            installments_type: 0,
+            installments_type: -1,
             currency: 'COP',
             vat: 0
         },
         configuration: {
-            partial_payment: true,
+            partial_payment: false,
             expiration_days: 1,
             allowed_payment_methods: ['All'],
             success_url: urlRedirect,
