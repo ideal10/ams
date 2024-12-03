@@ -15,5 +15,6 @@ class VerifyCsrfToken extends Middleware
         'api/*', // Excluye todas las rutas que empiecen con /api/
         // O agrega rutas específicas si necesitas más control
         'local/ecollect/transaction', // Excluir solo esta ruta específica
+        '*/pago_confirmado_nuvei', // Excluir solo esta ruta específica
     ];
 }

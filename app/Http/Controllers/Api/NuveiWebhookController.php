@@ -398,7 +398,7 @@ class NuveiWebhookController extends Controller
     public function handleWebhook(Request $request)
     {
         $data = $request->all();
-        dd($data);
+        Log::warning('Nuvei Webhook: ' . print_r($data, true));
 
         if (! $request->has('uuid')) {
             throw new \Exception('');
