@@ -26,6 +26,7 @@ const form = useForm({
     correo: props.tenant?.correo,
     pagina: props.tenant?.pagina,
     telefono: props.tenant?.telefono,
+    cuentaBanco: props.tenant?.cuentaBanco,
     pasarela_pago: props.tenant?.pasarela_pago,
     wompi_public_key: props.tenant?.wompi_public_key,
     wompi_signing_key: props.tenant?.wompi_signing_key,
@@ -154,6 +155,11 @@ function setPasarelaPagoNuvei() {
                         <option value="3">Banco de la República</option>
                         <option value="4">Banco de la República</option>
                     </select>
+                </div>
+
+                <div class="mb-5">
+                    <label for="cuentaBanco" class="block mb-2 text-sm font-medium">Cuenta Banco</label>
+                    <input v-model="form.cuentaBanco" type="text" id="cuentaBanco" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                 </div>
 
                 <div class="mb-5">

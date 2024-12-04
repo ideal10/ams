@@ -42,6 +42,11 @@ class NuveiController extends Controller
                 ])
                 ->post($this->base_url . '/linktopay/init_order/', $data);
 
+            if (! array_key_exists('order', $response['data']))
+            {
+                dd($response);
+            }
+
             // dd($response->body());
 
             Transaccion::create([
@@ -67,10 +72,9 @@ class NuveiController extends Controller
         }
 
         $transaccion = Transaccion::where('UUID', $data['uuid'])
-            ->where('status', 'pending')
             ->latest()
             ->first();
 
-        return inertia('Public/PagoConfirmadoNuvei', ['data' => $transaccion->data]);
+        return inertia('Public/PagoConfirmadoNuvei', ['transaccion' => $transaccion]);
     }
 }

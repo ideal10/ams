@@ -34,6 +34,7 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
             'correo',
             'pagina',
             'telefono',
+            'cuentaBanco',
             'pasarela_pago',
             'ecollect_api_key',
             'ecollect_entity_code',

@@ -64,6 +64,10 @@ class NuveiWebhookController extends Controller
 
         $strCuentaBanco = tenant()->cuentaBanco;
 
+        if (empty($strCuentaBanco)) {
+            throw new \Exception('No se ha configurado cuentaBanco en el tenant: ' . tenant()->id);
+        }
+
         foreach ($tesoliquidapredial_det as $key => $value) {
 
             $vigenciaAcutal = Carbon::now()->format('Y');
@@ -412,14 +416,14 @@ class NuveiWebhookController extends Controller
         if ($transaccion !== null) {
             // Procesar la información de la transacción
             if ($data['transaction']['status'] == 1) {
-                $this->transferenciaAprovada($data);
-
                 $transaccion->update([
                     'status' => 'success',
                     'data' => $data,
                 ]);
 
                 FacturaPredial::pay($data['transaction']['order_description']);
+
+                $this->transferenciaAprovada($data);
             }
             //$transactionReference = $transaction['reference'];
 

@@ -596,8 +596,8 @@ async function showNuvei() {
         user: {
             id: predio.orden,
             email: 'mail@example.com',
-            name: predio.nombre_propietario.substring(0, predio.nombre_propietario.indexOf(' ')),
-            last_name: predio.nombre_propietario.substring(predio.nombre_propietario.indexOf(' ') + 1),
+            name: predio.nombre_propietario.substring(0, predio.nombre_propietario.indexOf(' ')) ?? '*',
+            last_name: predio.nombre_propietario.substring(predio.nombre_propietario.indexOf(' ') + 1) ?? '*',
         },
         order: {
             dev_reference: uuid,
