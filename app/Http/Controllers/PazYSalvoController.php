@@ -55,14 +55,23 @@ class PazYSalvoController extends Controller
         return inertia('PazYSalvos/Create', [
             'predio' => $predio_show,
             'propietarios' => $predio->propietarios()
-                ->select(['orden', 'id', 'documento', 'nombre_propietario'])
+                ->select(['orden', 'documento', 'nombre_propietario'])
                 ->distinct()
                 ->whereNot('orden', $predio_show['orden'])
                 ->orderByDesc('created_at')
-                ->get()->map(function ($propietario) {
+                ->get()->map(function ($propietario) use ($predio) {
+                    $propietario->id = $predio->propietarios()
+                        ->select('id')
+                        ->where([
+                            ['orden', '=', $propietario->orden],
+                            ['documento', '=', $propietario->documento],
+                            ['nombre_propietario', '=', $propietario->nombre_propietario]
+                        ])
+                        ->first()->id;
+
                     return [
-                        'orden' => $propietario->orden,
                         'id' => $propietario->id,
+                        'orden' => $propietario->orden,
                         'documento' => $propietario->documento,
                         'nombre_propietario' => $propietario->nombre_propietario
                     ];
