@@ -146,7 +146,7 @@ class FacturaMasivaController extends Controller
 
         $pdf_data = Http::withHeaders(['Content-Type' => 'application/pdf'])
             ->get($url . '/ams-pdf-factura_masivas', [
-                'input' => $facturaMasiva->path . 'consulta.csv',
+                'input' => $facturaMasiva->path . 'cartera.csv',
                 'date' => $facturaMasiva->created_at->toDateString(),
                 'resolucion' => $resolucion
             ])
@@ -155,7 +155,7 @@ class FacturaMasivaController extends Controller
         return response($pdf_data, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' =>
-                'attachment; filename=consulta_' .
+                'attachment; filename=cartera_' .
                 $facturaMasiva->created_at->toDateString() . '_' .
                 $resolucion . '.pdf',
             'Access-Control-Expose-Headers' => 'Content-Disposition',

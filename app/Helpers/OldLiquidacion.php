@@ -3,6 +3,7 @@
 namespace App\Helpers;
 
 use App\Models\Descuento;
+use App\Models\FacturaPredial;
 use App\Models\Interes;
 use App\Models\Predio;
 use Illuminate\Support\Facades\DB;
@@ -87,5 +88,29 @@ class OldLiquidacion
         }
 
         return $tesoliquidapredial;
+    }
+
+    public static function set_paid(FacturaPredial|int $facturaPredial)
+    {
+        if ($facturaPredial instanceof FacturaPredial) {
+            $facturaPredial = $facturaPredial->id;
+        }
+
+        $tesoliquidapredial = DB::table('tesoliquidapredial')
+            ->where('idpredial', $facturaPredial)
+            ->first();
+
+        $tesoliquidapredial->update(['estado' => 'P']);
+
+        $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
+            ->where('idpredial', $facturaPredial)
+            ->get();
+
+        foreach ($tesoliquidapredial_det as $row) {
+            DB::table('tesoprediosavaluos')
+                ->where('codigocatastral', $tesoliquidapredial->codigocatastral)
+                ->where('vigencia', $row->vigliquidada)
+                ->update(['pago' => 'S']);
+        }
     }
 }

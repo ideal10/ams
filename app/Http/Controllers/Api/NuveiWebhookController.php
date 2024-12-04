@@ -13,6 +13,7 @@ use App\Models\Tesoreciboelectronico_det;
 use Carbon\Carbon;
 use App\Http\Controllers\Api\NuveiController;
 use App\Http\Controllers\Controller;
+use App\Models\FacturaPredial;
 use App\Models\Transaccion;
 
 class NuveiWebhookController extends Controller
@@ -417,6 +418,8 @@ class NuveiWebhookController extends Controller
                     'status' => 'success',
                     'data' => $data,
                 ]);
+
+                FacturaPredial::pay($data['transaction']['order_description']);
             }
             //$transactionReference = $transaction['reference'];
 

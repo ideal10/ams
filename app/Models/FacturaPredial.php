@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Helpers\OldLiquidacion;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -57,5 +58,25 @@ class FacturaPredial extends Model
             'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
             'human' => $barcode_human
         ];
+    }
+
+    public static function pay(FacturaPredial|int $facturaPredial)
+    {
+        OldLiquidacion::set_paid($facturaPredial);
+
+        if ($facturaPredial instanceof int) {
+            $facturaPredial = FacturaPredial::find($facturaPredial);
+        }
+
+        DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$facturaPredial->id, $facturaPredial->id]);
+
+        $vigencias = collect($facturaPredial->data['vigencias'])->pluck('vigencia');
+
+        $predio = Predio::find($facturaPredial->data['id']);
+
+        $predio
+            ->avaluos()
+            ->whereIn('vigencia', $vigencias)
+            ->update(['pagado' => true]);
     }
 }
