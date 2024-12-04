@@ -224,7 +224,6 @@ class Predio extends Model
             $destino_economico = '';
         }
 
-
         $interes_vigente = Interes::getInteresVigente();
 
         $documento = $sensible ? Censor::str($main_propietario->documento, -2) : $main_propietario->documento;

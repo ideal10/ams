@@ -17,4 +17,13 @@ class Transaccion extends Model
         'status'
     ];
     protected $table = 'teso_transacciones';
+
+    /**
+     * The attributes that should be cast to native types.
+     *
+     * @var array
+     */
+    protected $casts = [
+        'data' => 'array',
+    ];
 }

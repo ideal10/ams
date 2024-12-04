@@ -186,7 +186,7 @@ Route::group([
 
         Route::get('/pago_confirmado_ecollect', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_ecollect');
 
-        Route::get('/review_pago_nuvei', [NuveiWebhookController::class, 'reviewPayment'])->name('review_pago_nuvei');
+        Route::get('/review_pago_nuvei', [NuveiController::class, 'reviewPayment'])->name('review_pago_nuvei');
         Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('public.pago_confirmado_nuvei');
 
         //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');

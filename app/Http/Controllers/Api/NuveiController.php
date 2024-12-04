@@ -58,34 +58,19 @@ class NuveiController extends Controller
         }
     }
 
-    /**
-     * Obtiene la información de una transacción especifica
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param string $transactionId
-     * @return \Illuminate\Http\Response
-     */
-    public function getTransactionInformation(Request $request, string $transactionId)
+    public function reviewPayment(Request $request)
     {
-        try {
-            $sessionToken = $this->getSessionToken()['SessionToken'];
-            $response = Http::withoutVerifying()
-            ->withHeaders([
-                'Authorization' => 'Bearer ' . $sessionToken,
-            ])
-            ->post($this->base_url . '/getTransactionInformation', [
-                'EntityCode' => $this->entity_code,
-                'TicketId' => $transactionId,
-                'SessionToken' => $sessionToken
-            ]);
+        $data = $request->all();
 
-            if ($response->failed()) {
-                throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
-            }
-
-            return response()->json($response->json());
-        } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+        if (! $request->has('uuid')) {
+            throw new \Exception('');
         }
+
+        $transaccion = Transaccion::where('UUID', $data['uuid'])
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        return inertia('Public/PagoConfirmadoNuvei', ['data' => $transaccion->data]);
     }
 }

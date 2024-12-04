@@ -415,6 +415,7 @@ class NuveiWebhookController extends Controller
 
                 $transaccion->update([
                     'status' => 'success',
+                    'data' => $data,
                 ]);
             }
             //$transactionReference = $transaction['reference'];
@@ -426,21 +427,5 @@ class NuveiWebhookController extends Controller
         }
 
         return response()->json(['status' => 'success']);
-    }
-
-    public function reviewPayment(Request $request)
-    {
-        $data = $request->all();
-
-        if (! $request->has('uuid')) {
-            throw new \Exception('');
-        }
-
-        $transaccion = Transaccion::where('UUID', $data['uuid'])
-            ->where('status', 'pending')
-            ->latest()
-            ->first();
-
-        return inertia('Public/PagoConfirmadoNuvei', ['data' => $transaccion]);
     }
 }
