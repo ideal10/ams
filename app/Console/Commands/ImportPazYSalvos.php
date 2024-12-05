@@ -27,6 +27,6 @@ class ImportPazYSalvos extends Command
      */
     public function handle()
     {
-        Bus::dispatch(new ImportPazYSalvosJob);
+        ImportPazYSalvosJob::dispatch();
     }
 }

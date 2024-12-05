@@ -27,6 +27,6 @@ class ImportPredios extends Command
      */
     public function handle()
     {
-        Bus::dispatch(new ImportPrediosJob);
+        ImportPrediosJob::dispatch();
     }
 }

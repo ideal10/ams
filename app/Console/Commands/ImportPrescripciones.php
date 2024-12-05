@@ -27,6 +27,6 @@ class ImportPrescripciones extends Command
      */
     public function handle()
     {
-        Bus::dispatch(new PrescripcionesJob);
+        PrescripcionesJob::dispatch();
     }
 }

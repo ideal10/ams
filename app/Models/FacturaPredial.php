@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Milon\Barcode\Facades\DNS1DFacade;
 
 class FacturaPredial extends Model
@@ -64,13 +65,19 @@ class FacturaPredial extends Model
     {
         OldLiquidacion::set_paid($facturaPredial);
 
-        if ($facturaPredial instanceof int) {
+        if (! $facturaPredial instanceof FacturaPredial) {
             $facturaPredial = FacturaPredial::find($facturaPredial);
+        }
+
+        if ($facturaPredial == null) {
+            return;
         }
 
         DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$facturaPredial->id, $facturaPredial->id]);
 
-        $vigencias = collect($facturaPredial->data['vigencias'])->pluck('vigencia');
+        //Log::warning('Factura data: ' . print_r($facturaPredial->data, true));
+
+        $vigencias = collect($facturaPredial->data['liquidacion']['vigencias'])->pluck('vigencia');
 
         $predio = Predio::find($facturaPredial->data['id']);
 

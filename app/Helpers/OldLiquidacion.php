@@ -96,11 +96,17 @@ class OldLiquidacion
             $facturaPredial = $facturaPredial->id;
         }
 
+        if ($facturaPredial == null) {
+            return;
+        }
+
+        DB::table('tesoliquidapredial')
+            ->where('idpredial', $facturaPredial)
+            ->update(['estado' => 'P']);
+
         $tesoliquidapredial = DB::table('tesoliquidapredial')
             ->where('idpredial', $facturaPredial)
             ->first();
-
-        $tesoliquidapredial->update(['estado' => 'P']);
 
         $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
             ->where('idpredial', $facturaPredial)

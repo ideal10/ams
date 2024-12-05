@@ -40,6 +40,6 @@ class QuickCarteraPredial extends Command
             'urbanos' => $this->option('urbanos'),
         ]);
 
-        Bus::dispatch(new GenerateCarteraPredial($facturaMasiva));
+        GenerateCarteraPredial::dispatch($facturaMasiva);
     }
 }

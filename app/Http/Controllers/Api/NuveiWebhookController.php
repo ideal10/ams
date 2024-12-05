@@ -52,7 +52,7 @@ class NuveiWebhookController extends Controller
             'numerotipo' => $tesoreciboelectronico->id,
             'tipo_comp' => '90',
             'fecha' => Carbon::now()->format('Y-m-d'),
-            'concepto' => 'Liquidacion de Predial - Pago Ecollect',
+            'concepto' => 'Liquidacion de Predial - Pago Nuvei',
             'total' => $transaction['transaction']['amount'],
             'total_debito' => $transaction['transaction']['amount'],
             'total_credito' => $transaction['transaction']['amount'],
@@ -402,6 +402,8 @@ class NuveiWebhookController extends Controller
 
     public function handleWebhook(Request $request)
     {
+        Log::warning('Nuvei webhook received');
+
         $data = $request->all();
 
         if (! $request->has('transaction') || ! $request->has('transaction.dev_reference')) {
@@ -416,14 +418,17 @@ class NuveiWebhookController extends Controller
         if ($transaccion !== null) {
             // Procesar la información de la transacción
             if ($data['transaction']['status'] == 1) {
-                $transaccion->update([
-                    'status' => 'success',
-                    'data' => $data,
-                ]);
+                $transaccion->status = 'success';
+                $transaccion->data = $data;
+                $transaccion->save();
 
                 FacturaPredial::pay($data['transaction']['order_description']);
 
+                Log::warning('FacturaPredial paid');
+
                 $this->transferenciaAprovada($data);
+
+                Log::warning('Transferencia aprovada');
             }
             //$transactionReference = $transaction['reference'];
 
