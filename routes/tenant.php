@@ -106,6 +106,7 @@ Route::group([
         Route::get('/factura_predials/search', [FacturaPredialController::class, 'search'])->name('factura_predials.search');
         Route::resource('factura_predials', FacturaPredialController::class)->withTrashed()->except(['edit', 'update']);
 
+        Route::get('/estado_cuentas/search', [EstadoCuentaController::class, 'search'])->name('estado_cuentas.search');
         Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
 
         Route::get('/paz_y_salvos/search', [PazYSalvoController::class, 'search'])->name('paz_y_salvos.search');

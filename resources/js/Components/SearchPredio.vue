@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { Link, router } from '@inertiajs/vue3'
 import Table from '~Components/Table.vue'
 
-defineProps({ predios: Array, href: String })
+const props = defineProps({ predios: Array, href: String })
 
 const searchQuery = ref('')
 watch(searchQuery, searchQuery => {
@@ -11,9 +11,9 @@ watch(searchQuery, searchQuery => {
 })
 
 // Make sure that the url is cleared when navigating
-if (searchQuery.value !== '' && predios.length > 0) {
-    router.reload()
-}
+// if (searchQuery.value == '' && props.predios.length > 0) {
+//     router.reload()
+// }
 </script>
 
 <template>
