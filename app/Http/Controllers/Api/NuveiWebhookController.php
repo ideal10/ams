@@ -410,6 +410,23 @@ class NuveiWebhookController extends Controller
             throw new \Exception('Malformed request, missing transaction data');
         }
 
+        // Check stoken
+
+        $recv_stoken = $data['transaction']['stoken'];
+
+        $api_key = tenant()->nuvei_api_key;
+        $api_login = tenant()->nuvei_api_login;
+
+        $gen_stoken =
+            $data['transaction']['id'] . '_' .
+            $api_login . '_' . // App code
+            $data['user']['id'] . '_' .
+            $api_key; // App key
+
+        if ($recv_stoken !== md5($gen_stoken)) {
+            Log::warning('Invalid stoken: ' . $recv_stoken . ' != ' . $gen_stoken . ' (' . $gen_stoken . ')');
+        }
+
         $transaccion = Transaccion::where('UUID', $data['transaction']['dev_reference'])
             ->where('status', 'pending')
             ->latest()

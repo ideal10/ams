@@ -98,19 +98,24 @@ Route::group([
             Route::resource('estratificacions', EstratificacionController::class)->withTrashed();
         });
 
-        Route::resource('upload_igac', UploadIgacController::class);
-        Route::resource('update_igac', UpdateIgacController::class);
         Route::resource('estatutos', EstatutoController::class)->withTrashed();
 
-        Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('upload_igac', UploadIgacController::class);
+        Route::resource('update_igac', UpdateIgacController::class);
+
         Route::get('/factura_predials/search', [FacturaPredialController::class, 'search'])->name('factura_predials.search');
-        Route::resource('factura_predials', FacturaPredialController::class)->withTrashed();
+        Route::resource('factura_predials', FacturaPredialController::class)->withTrashed()->except(['edit', 'update']);
+
+        Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
+
         Route::get('/paz_y_salvos/search', [PazYSalvoController::class, 'search'])->name('paz_y_salvos.search');
-        Route::resource('paz_y_salvos', PazYSalvoController::class)->withTrashed();
+        Route::resource('paz_y_salvos', PazYSalvoController::class)->withTrashed()->except(['edit', 'update']);
+
         Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.show_pdf');
         Route::get('/factura_masivas/{factura_masiva}/pdf/{resolucion}', [FacturaMasivaController::class, 'show_one_pdf'])->name('factura_masivas.show_one_pdf');
         Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
         Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
+
         Route::get('/prescripciones/search', [PrescripcionController::class, 'search'])->name('prescripciones.search');
         Route::resource('prescripciones', PrescripcionController::class)->withTrashed();
 
@@ -120,7 +125,6 @@ Route::group([
     Route::name('public.')->group(function () {
         Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
         Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
-        Route::resource('prescripciones', PrescripcionController::class)->only(['store', 'show']);
         Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
 
         Route::get('/', function () {
@@ -133,12 +137,39 @@ Route::group([
             }
 
             if ($request->has('predio_id') && $request->query('predio_id') !== null && $request->query('predio_id') !== '') {
-                $predio = Predio::show($request->query('predio_id'));
+                $predio = Predio::find($request->input('predio_id'));
+                $predio_show = Predio::show($predio);
+
+                if (count($predio_show['liquidacion']['vigencias']) <= 0) {
+                    $propietarios = $predio->propietarios()
+                        ->select(['orden', 'documento', 'nombre_propietario'])
+                        ->distinct()
+                        ->whereNot('orden', $predio_show['orden'])
+                        ->orderByDesc('created_at')
+                        ->get()->map(function ($propietario) use ($predio) {
+                            $propietario->id = $predio->propietarios()
+                                ->select('id')
+                                ->where([
+                                    ['orden', '=', $propietario->orden],
+                                    ['documento', '=', $propietario->documento],
+                                    ['nombre_propietario', '=', $propietario->nombre_propietario]
+                                ])
+                                ->first()->id;
+
+                            return [
+                                'id' => $propietario->id,
+                                'orden' => $propietario->orden,
+                                'documento' => $propietario->documento,
+                                'nombre_propietario' => $propietario->nombre_propietario
+                            ];
+                        });
+                }
             }
 
             return inertia('Public/ImpuestoPredialUnificado', [
                 'predios' => $predios ?? [],
-                'predio' => $predio ?? []
+                'predio' => $predio_show ?? [],
+                'propietarios' => $propietarios ?? [],
             ]);
         })->name('impuesto_predial_unificado');
 
