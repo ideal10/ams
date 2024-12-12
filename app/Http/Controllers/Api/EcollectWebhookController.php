@@ -1,25 +1,16 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
 use App\Models\Estatuto;
-use App\Models\Tenant;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-
-use Illuminate\Support\Facades\DB;
-
-use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
-use App\Http\Middleware\SetTenantDefaultParameter;
-
+use App\Models\Transaccion;
 use App\Models\Tesoreciboelectronico;
 use App\Models\Tesoreciboelectronico_det;
-use Carbon\Carbon;
-
-use App\Http\Controllers\Api\EcollectController;
-
-use App\Models\Transaccion;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class EcollectWebhookController extends Controller
 {

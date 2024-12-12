@@ -1,6 +1,5 @@
 <template>
-    <Layout :tenant="tenant" v-slot="{ login, showModal, hideModal }">
-
+    <Layout v-slot="{ login, showModal, hideModal }">
             <div id="toast-danger" :class="{'hidden':alertText==''}" class="fixed top-0 right-0 z-40 mt-10 mr-5 flex items-center w-full lg:max-w-xs md:max-w-lg p-4 mb-4 text-gray-500 bg-white rounded-lg border border-red-400 dark:text-gray-400 dark:bg-gray-800" role="alert">
                 <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 text-red-500 bg-red-100 rounded-lg dark:bg-red-800 dark:text-red-200">
                     <svg class="lg:w-5 lg:h-5 md:w-10 md:h-10" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
@@ -17,9 +16,9 @@
                 </button>
             </div>
             <!-- Loadind -->
-             <!-- <div tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
-                <Loading />
-             </div> -->
+                <!-- <div tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
+                    <Loading />
+                </div> -->
             <!--Modal-->
             <div id="modalBuscar" tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
                 <div class="relative w-full max-w-7xl max-h-full">
@@ -466,18 +465,20 @@
 
 <script setup>
 import Layout from './Layout.vue'
-import { ref, computed, onMounted } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { ref, computed, onMounted } from 'vue';
+import { usePage, router } from '@inertiajs/vue3';
 import axios from 'axios'
-import { Dismiss } from 'flowbite'
 import CardImpuestos from './Components/CardImpuestos.vue';
-import Loading from '../../Components/Loading.vue'
+import Loading from '../../Components/Loading.vue';
 import { loadScript } from "vue-plugin-load-script";
 import { v7 as uuidv7 } from 'uuid';
 
+const page = usePage();
+const tenant = page.props.tenant;
+
 const loading = ref(false)
 
-const props = defineProps({ tenant: Object, predios: Object, predio: Object, propietarios: Array })
+const props = defineProps({ predios: Object, predio: Object, propietarios: Array })
 const isCheckAll = ref(true)
 const alertText = ref("");
 const integrity = ref("");
@@ -487,70 +488,41 @@ let predio = props.predio
 let vigencias = predio.liquidacion?.vigencias ?? []
 
 const facturasGeneradas = computed(() => props.predio?.factura_predials ?? [])
-let checkout = {};
 
-async function sha256(message) {
-
-    // encode as UTF-8
-    const msgBuffer = new TextEncoder().encode(message);
-
-    // hash the message
-    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-
-    // convert ArrayBuffer to Array
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-
-    // convert bytes to hex string
-    integrity.value = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-function makeid(length) {
-    let result = '';
-    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    const charactersLength = characters.length;
-    let counter = 0;
-    while (counter < length) {
-      result += characters.charAt(Math.floor(Math.random() * charactersLength));
-      counter += 1;
+// Definir la pasarela de pago
+function pasarelaPago() {
+    switch (tenant.pasarela_pago) {
+        case 'wompi':
+            showWompi();
+            break;
+        case 'ecollect':
+            showEcollet();
+            break;
+        case 'nuvei':
+            showNuvei();
+            break;
+        default:
+            break;
     }
-    return result;
 }
 
-//Definir la pasarela de pago
-function pasarelaPago(){
-        switch (props.tenant.pasarela_pago) {
-            case 'wompi':
-                showWompi();
-                break;
-            case 'ecollect':
-                showEcollet();
-                break;
-            case 'nuvei':
-                showNuvei();
-                break;
-            default:
-                break;
-        }
-}
-
-    /**
-     * Crear transacción de pago con Ecollect
-     *
-     * Este método crea una transacción de pago con Ecollect y redirige a la
-     * página de pago de la transacción.
-     *
-     * @param {Object} data - Información de la transacción
-     * @param {string} data.EntityCode - Código de la entidad
-     * @param {number} data.SrvCode - Código del servicio
-     * @param {number} data.TransValue - Valor de la transacción
-     * @param {string} data.SrvCurrency - Moneda de la transacción
-     * @param {string} data.URLRedirect - URL de redirección
-     * @param {string} data.URLResponse - URL de respuesta
-     * @param {string} data.LangCode - Código del idioma
-     * @param {Array<string>} data.ReferenceArray - Arreglo de referencias
-     */
+/**
+ * Crear transacción de pago con Ecollect
+ *
+ * Este método crea una transacción de pago con Ecollect y redirige a la
+ * página de pago de la transacción.
+ *
+ * @param {Object} data - Información de la transacción
+ * @param {string} data.EntityCode - Código de la entidad
+ * @param {number} data.SrvCode - Código del servicio
+ * @param {number} data.TransValue - Valor de la transacción
+ * @param {string} data.SrvCurrency - Moneda de la transacción
+ * @param {string} data.URLRedirect - URL de redirección
+ * @param {string} data.URLResponse - URL de respuesta
+ * @param {string} data.LangCode - Código del idioma
+ * @param {Array<string>} data.ReferenceArray - Arreglo de referencias
+ */
 async function showEcollet(){
-
     await createRecibo(true)
 
     loading.value = true
@@ -558,10 +530,10 @@ async function showEcollet(){
     let total = parseInt(getTotal().liquidacion);
     let SrvCode = idFactura.value;
     let uuid = uuidv7();
-    let urlRedirect = route('public.pago_confirmado_ecollect', { uuid });
+    let urlRedirect = route('public.ecollect.review', { uuid });
 
     const data = {
-        EntityCode: props.tenant.ecollect_entity_code,
+        EntityCode: tenant.ecollect_entity_code,
         SrvCode: 1001,
         TransValue: total,
         SrvCurrency: 'COP',
@@ -574,12 +546,11 @@ async function showEcollet(){
         UUID: uuid
     };
 
-    axios.post(route('ecollect.transaction'), data)
+    axios.post(route('public.ecollect.transaction'), data)
     .then(response => {
         if (response.data.ReturnCode === 'SUCCESS') {
             loading.value = false
             let redirectUrl = response.data.eCollectUrl
-            // window.open(redirectUrl, '_blank')
             window.location.href = redirectUrl
         }
     })
@@ -591,7 +562,7 @@ async function showNuvei() {
     let total = parseInt(getTotal().liquidacion);
     let factura_id = idFactura.value;
     let uuid = uuidv7();
-    let urlRedirect = route('public.review_pago_nuvei', { uuid });
+    let urlRedirect = route('public.nuvei.review', { uuid });
 
     const data = {
         user: {
@@ -619,93 +590,50 @@ async function showNuvei() {
         }
     };
 
-    axios.post(route('nuvei.transaction'), data)
+    axios.post(route('public.nuvei.transaction'), data)
     .then(response => {
-        console.log(response.data);
-
         if (response.data.success === true) {
             loading.value = false
             let redirectUrl = response.data.data.payment.payment_url
-            window.open(redirectUrl, '_blank')
-            //window.location.href = redirectUrl
+            window.location.href = redirectUrl
         }
     })
 }
 
-function showWompi(){
-
-    /* axios.get('pago_confirmado')
-        .then(response => {
-            //console.log(response.data);
-          if(response.data.status === 'success'){
-            console.log(response);
-            window.open('');
-          }
-        })
-        .catch(error => {
-          console.error(error);
-        });
-
-    return */
-    let timeOut;
-    loadScript("https://checkout.wompi.co/widget.js")
+async function showWompi() {
+    loadScript('https://checkout.wompi.co/widget.js')
     .then(async () => {
+        await createRecibo(true);
 
-            await createRecibo(true)
+        let reference = uuidv7();
+        let amount_in_cents = parseInt(getTotal().liquidacion) * 100;
+        let factura_id = idFactura.value;
 
-            let currency = 'COP'
-            let total = parseInt(getTotal().liquidacion+'00');
-            //let reference = makeid(7);
+        axios.post(route('public.wompi.transaction'), {
+            reference,
+            amount_in_cents,
+            factura_id,
+        }).then(response => {
+            if (response.status === 200) {
+                /*
+                window.open('https://checkout.wompi.co/p?' +
+                    new URLSearchParams({
+                        'public-key': response.data.publicKey,
+                        'currency': response.data.currency,
+                        'amount-in-cents': response.data.amountInCents,
+                        'reference': response.data.reference,
+                        'signature:integrity': response.data.signature.integrity,
+                        'redirect-url': response.data.redirectUrl,
+                    })
+                );
+                */
 
-            let reference = idFactura.value
-            let sign = props.tenant?.wompi_signing_key ?? '';
-            let publicKey = props.tenant?.wompi_public_key ?? '';
-            let concatString = new String(reference.toString()+total+currency+sign);
-            sha256(concatString);
-            checkout = new WidgetCheckout({
-                /* "customer_email": "",
-                "payment_method": {
-                    "type": "PSE",
-                    "user_type": 0, // Tipo de persona, natural (0) o jurídica (1)
-                    "user_legal_id_type": "CC", // Tipo de documento, CC o NIT
-                    "user_legal_id": "", // Número de documento
-                    "financial_institution_code": "", // Código (`code`) de la institución financiera
-                    "payment_description": "" // Descripción de lo que está pagando. Máximo 64 caracteres
-                }, */
-
-                /* "customer_data": {
-                    "phone_number": "573145678901",
-                    "full_name": "Nombre(s) Apellido(s)"
-                }, */
-
-                payment_method_type: 'PSE',
-
-                currency: 'COP',
-                /* payment_method: 'PSE', */
-                amountInCents: total,
-                reference: reference.toString(),
-                publicKey: publicKey,
-                signature: { integrity: integrity.value },
-                redirectUrl: route('public.pago_confirmado'),
-                customerData: { // Opcional
-                    email:'',
-                    fullName: '',
-                    phoneNumber: '0',
-                    phoneNumberPrefix: '+57',
-                    legalId: '0',
-                    legalIdType: 'CC'
-                }
-
-            });
-            window.clearTimeout(timeOut);
-            timeOut = window.setTimeout(function(){
-                checkout.open(function ( result ) {})
-            },1000);
-        })
-    .catch(function(e){
-        console.log(e);
-    });
-
+                let checkout = new WidgetCheckout(response.data);
+                checkout.open(() => undefined);
+            }
+        });
+    })
+    .catch(e => console.error(e));
 }
 
 onMounted(() => {
@@ -713,7 +641,7 @@ onMounted(() => {
     vigencias.forEach(vigencia => vigencia.selected = true)
 })
 
-function showRecibo(id){
+function showRecibo(id) {
     let factura = {};
     facturasGeneradas.value.forEach(fa => {
         if(fa.id == id){
@@ -738,30 +666,29 @@ function showRecibo(id){
     window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank')
 }
 
-function hideAlert(text){
+function hideAlert(text) {
     alertText.value = text;
-    alertTimeOut = window.setTimeout(function(){
-        alertText.value = "";
-    },3000)
+    alertTimeOut = window.setTimeout(() => alertText.value = '', 3000);
 }
 
-function dateIsoToGregorian(date){
-    if(date !==undefined){
-        date = date.substring(0,10);
-        date = date.split("-");
-        date = date[2]+"/"+date[1]+"/"+date[0];
+function dateIsoToGregorian(date) {
+    if (date !== undefined) {
+        date = date.substring(0, 10);
+        date = date.split('-');
+        date = date[2] + '/' + date[1] + '/' + date[0];
     }
+
     return date;
 }
 
 function createEstadoCuenta() {
     predio.totales = getTotal(true);
-    predio.factura_predials = undefined
+    predio.factura_predials = undefined;
 
     axios.post(route('public.estado_cuentas.store'), { data: predio })
     .then(res => {
         window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank')
-    })
+    });
 }
 
 function createPazSalvo() {
@@ -794,27 +721,26 @@ function createRecibo(pagoPse = false) {
     return new Promise((resolve, reject) => {
         let periodosFacturados = vigencias.filter(vigencia => vigencia.selected);
         periodosFacturados = periodosFacturados.reverse()
-        predio.totales = getTotal()
-        predio.factura_pagada = false
-        predio.facturado_desde = periodosFacturados[0].vigencia
-        predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
-        predio.factura_predials = undefined;
+        props.predio.totales = getTotal()
+        props.predio.factura_pagada = false
+        props.predio.facturado_desde = periodosFacturados[0].vigencia
+        props.predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
+        props.predio.factura_predials = undefined;
 
-        axios.post(route('public.factura_predials.store'), { data: predio })
+        axios.post(route('public.factura_predials.store'), { data: props.predio })
         .then(res => {
-            if(pagoPse){
-                //console.log(res.data.id);
+            if (pagoPse) {
                 idFactura.value = res.data.id
-            }else{
+            } else {
                 window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
             }
+
             resolve(res.data);
         })
-        .catch(function(e){
+        .catch(function(e) {
             reject(e);
         });
     })
-
 }
 
 function search(evt) {
@@ -828,7 +754,7 @@ function show(predio_id) {
 function formatNumber(value){
     let number = isNaN(value) ? 0 : value
 
-    if (number < 0 ) {
+    if (number < 0) {
         number = Math.abs(number)
         number = '- $' + new Intl.NumberFormat('es-co').format(number)
     } else {
@@ -866,7 +792,7 @@ function getTotal(bypass = false) {
         'intereses_totales_sin_descuento': 0
     }
 
-    if(vigencias.length > 0) {
+    if (vigencias.length > 0) {
         vigencias.filter(vigencia => bypass || vigencia.selected).forEach(vigencia => {
             result.bomberil += vigencia.bomberil
             result.alumbrado += vigencia.alumbrado

@@ -29,16 +29,20 @@ const form = useForm({
     cuentaBanco: props.tenant?.cuentaBanco,
     pasarela_pago: props.tenant?.pasarela_pago,
     wompi_public_key: props.tenant?.wompi_public_key,
-    wompi_signing_key: props.tenant?.wompi_signing_key,
+    wompi_private_key: props.tenant?.wompi_private_key,
+    wompi_events_secret: props.tenant?.wompi_events_secret,
+    wompi_integrity_secret: props.tenant?.wompi_integrity_secret,
     wompi_public_key_local: props.tenant?.wompi_public_key_local,
-    wompi_signing_key_local: props.tenant?.wompi_signing_key_local,
+    wompi_private_key_local: props.tenant?.wompi_private_key_local,
+    wompi_events_secret_local: props.tenant?.wompi_events_secret_local,
+    wompi_integrity_secret_local: props.tenant?.wompi_integrity_secret_local,
     ecollect_api_key: props.tenant?.ecollect_api_key,
     ecollect_entity_code: props.tenant?.ecollect_entity_code,
     nuvei_api_key: props.tenant?.nuvei_api_key,
     nuvei_api_login: props.tenant?.nuvei_api_login,
 })
 
-const tenant_id = ref(props.tenant?.id ?? '')
+const tenant_id = ref('')
 
 function setPasarelaPagoWompi() {
     form.pasarela_pago = 'wompi';
@@ -81,17 +85,17 @@ function setPasarelaPagoNuvei() {
                     <input v-model="tenant_id" type="text" id="tenant_id" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                 </div>
 
-                <button @click="router.reload({ data: { app_key, tenant_id } })" type="button" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Buscar</button>
+                <button @click="router.reload({ data: { app_key, tenant_id }, only: ['app_key', 'tenant'] })" type="button" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Buscar</button>
             </div>
 
             <form @submit.prevent="form.post(route('setup_municipio'))">
                 <div class="mb-5">
                     <label for="app-key" class="block mb-2 text-sm font-medium">App Key</label>
-                    <input v-model="form.app_key" type="text" id="app-key" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    <input v-model="form.app_key" type="text" id="app-key" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required disabled>
                 </div>
                 <div class="mb-5">
                     <label for="domain" class="block mb-2 text-sm font-medium">Dominio</label>
-                    <input v-model="form.id" type="text" id="domain" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    <input v-model="form.id" type="text" id="domain" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required disabled>
                 </div>
                 <div class="mb-5">
                     <label for="tenancy_db_name" class="block mb-2 text-sm font-medium">Nombre Base</label>
@@ -144,7 +148,7 @@ function setPasarelaPagoNuvei() {
                 </div>
 
                 <label for="imagen" class="block mb-2 text-sm font-medium">Imagen</label>
-                <img v-if="tenant?.imagen" :src="'data:image/jpg;base64,' + tenant.imagen">
+                <img class="mx-auto" v-if="tenant?.imagen" :src="'data:image/jpg;base64,' + tenant.imagen" width="128" height="128">
                 <input class="block mb-5 w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 dark:text-gray-400 focus:outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400" id="imagen" @input="form.imagen = $event.target.files[0]" type="file">
 
                 <div class="mb-5">
@@ -182,16 +186,32 @@ function setPasarelaPagoNuvei() {
                             <input v-model="form.wompi_public_key" type="text" id="wompi_public_key" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                         </div>
                         <div class="mb-5">
-                            <label for="wompi_signing_key" class="block mb-2 text-sm font-medium">Wompi Signing Key</label>
-                            <input v-model="form.wompi_signing_key" type="text" id="wompi_signing_key" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                            <label for="wompi_private_key" class="block mb-2 text-sm font-medium">Wompi Private Key</label>
+                            <input v-model="form.wompi_private_key" type="text" id="wompi_private_key" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                        </div>
+                        <div class="mb-5">
+                            <label for="wompi_events_secret" class="block mb-2 text-sm font-medium">Wompi Events Secret</label>
+                            <input v-model="form.wompi_events_secret" type="text" id="wompi_events_secret" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                        </div>
+                        <div class="mb-5">
+                            <label for="wompi_integrity_secret" class="block mb-2 text-sm font-medium">Wompi Integrity Secret</label>
+                            <input v-model="form.wompi_integrity_secret" type="text" id="wompi_integrity_secret" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                         </div>
                         <div class="mb-5">
                             <label for="wompi_public_key_local" class="block mb-2 text-sm font-medium">Wompi Public Key Local</label>
                             <input v-model="form.wompi_public_key_local" type="text" id="wompi_public_key_local" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                         </div>
                         <div class="mb-5">
-                            <label for="wompi_signing_key_local" class="block mb-2 text-sm font-medium">Wompi Signing Key Local</label>
-                            <input v-model="form.wompi_signing_key_local" type="text" id="wompi_signing_key_local" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                            <label for="wompi_private_key_local" class="block mb-2 text-sm font-medium">Wompi Private Key Local</label>
+                            <input v-model="form.wompi_private_key_local" type="text" id="wompi_private_key_local" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                        </div>
+                        <div class="mb-5">
+                            <label for="wompi_events_secret_local" class="block mb-2 text-sm font-medium">Wompi Events Secret Local</label>
+                            <input v-model="form.wompi_events_secret_local" type="text" id="wompi_events_secret_local" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                        </div>
+                        <div class="mb-5">
+                            <label for="wompi_integrity_secret_local" class="block mb-2 text-sm font-medium">Wompi Integrity Secret Local</label>
+                            <input v-model="form.wompi_integrity_secret_local" type="text" id="wompi_integrity_secret_local" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                         </div>
                     </div>
                     <div v-else-if="form.pasarela_pago == 'ecollect'">

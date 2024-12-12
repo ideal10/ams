@@ -1,21 +1,17 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
 use App\Models\Estatuto;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-
 use Illuminate\Support\Facades\DB;
-
-use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
-use App\Http\Middleware\SetTenantDefaultParameter;
-
 use App\Models\Tesoreciboelectronico;
 use App\Models\Tesoreciboelectronico_det;
-use Carbon\Carbon;
 
 class WompiWebhookController extends Controller
 {
@@ -394,6 +390,10 @@ class WompiWebhookController extends Controller
 
     public function handleWebhook(Request $request)
     {
+        Log::warning(print_r($request->all(), true));
+
+        return response();
+
         $data = $request->all();
         //$transaction['id'] = $data['data']['id'];
 
@@ -464,7 +464,7 @@ class WompiWebhookController extends Controller
             }
         }
 
-        return inertia('Public/PagoConfirmado', ['data' => $transaction]);
+        //return inertia('Public/ReviewPagoWompi', ['data' => $transaction]);
         //return redirect('/PagoConfirmado')->with('status', $transaction);
 
         return response()->json(['status' => 'success', 'data' => $transaction]);
@@ -472,7 +472,11 @@ class WompiWebhookController extends Controller
 
     private function getTransactionDetails($transactionId)
     {
-        $response = Http::get("https://sandbox.wompi.co/v1/transactions/{$transactionId}");
+        $baseUrl = env('WOMPI_ENV', env('APP_ENV', 'local')) === 'production'
+            ? config('services.wompi.endpoint')
+            : config('services.wompi.endpoint_local');
+
+        $response = Http::get($baseUrl . '/transactions/' . $transactionId . '/');
 
         if ($response->successful()) {
             return $response->json()['data'];

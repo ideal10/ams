@@ -1,5 +1,14 @@
 <?php
 
+use App\Jobs\Tasificar;
+use App\Models\Predio;
+use App\Models\PredioAvaluo;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
+use App\Http\Middleware\FinancieroAuth;
+use App\Http\Middleware\SetTenantDefaultParameter;
+
 use App\Http\Controllers\DescuentoController;
 use App\Http\Controllers\DestinoEconomicoController;
 use App\Http\Controllers\EstadoCuentaController;
@@ -17,19 +26,12 @@ use App\Http\Controllers\UnidadMonetariaController;
 use App\Http\Controllers\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\PredioTipoController;
 use App\Http\Controllers\PrescripcionController;
-use App\Http\Controllers\WompiWebhookController;
-use App\Http\Controllers\EcollectWebhookController;
-use App\Http\Middleware\FinancieroAuth;
-use App\Http\Middleware\SetTenantDefaultParameter;
-use App\Jobs\Tasificar;
-use App\Models\FacturaMasiva;
-use App\Models\Predio;
-use App\Models\PredioAvaluo;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
 use App\Http\Controllers\NotificacionesController;
+
+use App\Http\Controllers\Api\WompiController;
+use App\Http\Controllers\Api\WompiWebhookController;
 use App\Http\Controllers\Api\EcollectController;
+use App\Http\Controllers\Api\EcollectWebhookController;
 use App\Http\Controllers\Api\NuveiController;
 use App\Http\Controllers\Api\NuveiWebhookController;
 
@@ -53,19 +55,16 @@ Route::group([
         SetTenantDefaultParameter::class
     ]
 ], function () {
-    Route::prefix('/financiero')->middleware(FinancieroAuth::class)->group(function () {
-        Route::get('/login', function () {
-            return inertia('Login');
-        })->withoutMiddleware(FinancieroAuth::class)->name('login');
+    Route::group([
+        'prefix' => '/financiero',
+        'middleware' => FinancieroAuth::class
+    ], function () {
+        Route::get('/login', fn () => inertia('Login'))->withoutMiddleware(FinancieroAuth::class)->name('login');
 
-        Route::get('/', function () {
-            return inertia('Index');
-        })->name('index');
+        Route::get('/', fn () => inertia('Index'))->name('index');
 
         Route::prefix('parametros')->group(function () {
-            Route::get('/', function () {
-                return inertia('Parametros/Index');
-            })->name('parametros.index');
+            Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');
 
             Route::resource('destino_economicos', DestinoEconomicoController::class)->withTrashed();
             Route::resource('unidad_monetarias', UnidadMonetariaController::class)->withTrashed();
@@ -77,9 +76,7 @@ Route::group([
         });
 
         Route::prefix('tasificar')->group(function () {
-            Route::get('/', function () {
-                return inertia('Tasificar/Index');
-            })->name('tasificar.index');
+            Route::get('/', fn () => inertia('Tasificar/Index'))->name('tasificar.index');
 
             Route::get('/dispatch', function () {
                 Tasificar::dispatch();
@@ -87,12 +84,10 @@ Route::group([
                 return to_route('tasificar.process');
             })->name('tasificar.dispatch');
 
-            Route::get('/process', function () {
-                return inertia('Tasificar/Process', [
-                    'predios' => PredioAvaluo::where('tasa_por_mil', -1)->get(),
-                    'prediosTasa' => PredioAvaluo::whereNot('tasa_por_mil', -1)->get()
-                ]);
-            })->name('tasificar.process');
+            Route::get('/process', fn () => inertia('Tasificar/Process', [
+                'predios' => PredioAvaluo::where('tasa_por_mil', -1)->get(),
+                'prediosTasa' => PredioAvaluo::whereNot('tasa_por_mil', -1)->get()
+            ]))->name('tasificar.process');
 
             Route::resource('rango_avaluos', RangoAvaluoController::class)->withTrashed();
             Route::resource('estratificacions', EstratificacionController::class)->withTrashed();
@@ -128,9 +123,7 @@ Route::group([
         Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
         Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
 
-        Route::get('/', function () {
-            return inertia('Public/Index');
-        })->name('index');
+        Route::get('/', fn () => inertia('Public/Index'))->name('index');
 
         Route::get('/impuesto_predial_unificado', function (Request $request) {
             if ($request->has('search') && $request->query('search') !== null && $request->query('search') !== '') {
@@ -174,72 +167,31 @@ Route::group([
             ]);
         })->name('impuesto_predial_unificado');
 
-        Route::get('/impuesto_industria_comercio', function() {
-            return inertia('Public/ImpuestoIndustriaComercio');
-        })->name('impuesto_industria_comercio');
+        Route::get('/impuesto_industria_comercio', fn () => inertia('Public/ImpuestoIndustriaComercio'))->name('impuesto_industria_comercio');
+        Route::get('/servicios_publicos', fn () => inertia('Public/ServiciosPublicos'))->name('servicios_publicos');
+        Route::get('/inscripcion', fn () => inertia('Public/Inscripcion'))->name('inscripcion');
+        Route::get('/normatividad', fn () => inertia('Public/Normatividad'))->name('normatividad');
+        Route::get('/presentacion', fn () => inertia('Public/PresentacionElectronica'))->name('presentacion');
+        Route::get('/contacto', fn () => inertia('Public/Contacto'))->name('contacto');
+        Route::get('/preguntas', fn () => inertia('Public/PreguntasFrecuentes'))->name('preguntas');
+        Route::get('/manuales', fn () => inertia('Public/ManualSistema'))->name('manuales');
 
-        Route::get('/servicios_publicos', function() {
-            return inertia('Public/ServiciosPublicos');
-        })->name('servicios_publicos');
-
-        Route::get('/inscripcion', function() {
-            return inertia('Public/Inscripcion');
-        })->name('inscripcion');
-
-        Route::get('/normatividad', function() {
-            return inertia('Public/Normatividad');
-        })->name('normatividad');
-
-        Route::get('/notificaciones', function() {
-            return inertia('Public/NotificacionesJuridicas');
-        })->name('notificaciones');
-
+        Route::get('/notificaciones', fn () => inertia('Public/NotificacionesJuridicas'))->name('notificaciones');
         Route::get('/notificaciones/buscar', [NotificacionesController::class, 'buscar'])->name('notifiaciones.buscar');
-
         Route::get('/notificaciones/download', [NotificacionesController::class, 'pdfRes'])->name('notificaciones.download');
 
-        Route::get('/presentacion', function() {
-            return inertia('Public/PresentacionElectronica');
-        })->name('presentacion');
-
-        Route::get('/contacto', function() {
-            return inertia('Public/Contacto');
-        })->name('contacto');
-
-        Route::get('/preguntas', function() {
-            return inertia('Public/PreguntasFrecuentes');
-        })->name('preguntas');
-
-        Route::get('/manuales', function() {
-            return inertia('Public/ManualSistema');
-        })->name('manuales');
-
-        Route::get('/pago_confirmado', [WompiWebhookController::class, 'handleWebhook'])->name('pago_confirmado');
-
-        Route::get('/pago_confirmado_ecollect', [EcollectWebhookController::class, 'handleWebhook'])->name('pago_confirmado_ecollect');
-
-        Route::get('/review_pago_nuvei', [NuveiController::class, 'reviewPayment'])->name('review_pago_nuvei');
-        Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('public.pago_confirmado_nuvei');
-
-        //Route::get('/pago_confirmado2', [WompiWebhookController::class, 'handleWebHook2'])->name('pago_confirmado2');
-
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
+
+        Route::get('/wompi/review', [WompiController::class, 'reviewPayment'])->name('wompi.review');
+        Route::post('/wompi/transaction', [WompiController::class, 'createTransaction'])->name('wompi.transaction');
+        Route::get('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
+
+        Route::get('/ecollect/review', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.review');
+        Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
+        Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
+
+        Route::get('/nuvei/review', [NuveiController::class, 'reviewPayment'])->name('nuvei.review');
+        Route::post('/nuvei/transaction', [NuveiController::class, 'createTransaction'])->name('nuvei.transaction');
+        Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei'); // No se puede cambiar esta url
     });
-
-    Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
-
-    Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
-
-    Route::get('/ecollect/transaction', [EcollectController::class, 'createTransaction1']);
-
-    Route::post('/nuvei/transaction', [NuveiController::class, 'createTransaction'])->name('nuvei.transaction');
-
-    //Route::post('/nuvei', [NuveiController::class, 'index'])->name('nuvei');
-
-    /* Route::get('/nuvei/form', [NuveiController::class, 'showForm'])->name('nuvei.form');
-    Route::post('/nuvei', [NuveiController::class, 'processTransaction'])->name('nuvei'); */
-
-    /* Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
-
-    /* Route::match(['GET', 'POST'], '/ecollect/transaction', [EcollectController::class, 'createTransaction']); */
 });

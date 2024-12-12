@@ -1,24 +1,38 @@
 <script setup>
-import Layout from './Layout.vue';
-import { ref } from 'vue';
+import Layout from '../Layout.vue';
+import { usePage } from '@inertiajs/vue3';
 
-defineProps({ tenant: Object, transaccion: Object });
+const page = usePage();
+const tenant = page.props.tenant;
 
-const formatCurrency = (value) =>
-    new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' }).format(value);
-
-const redirectToHome = () => {
-    window.location.href = route('public.index'); // Cambiar según la ruta deseada
-};
-
-// Función para imprimir
-const printContent = () => {
-    window.print();
-};
+defineProps({ transaccion: Object });
 </script>
 
+<style scoped>
+    @media print {
+        /* Ocultar elementos no deseados */
+        body * {
+            visibility: hidden;
+        }
+
+        /* Mostrar solo el contenido del componente */
+        .printable-area,
+        .printable-area * {
+            visibility: visible;
+        }
+
+        /* Asegurar que el área imprimible se ajuste a la página */
+        .printable-area {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+        }
+    }
+</style>
+
 <template>
-    <Layout :tenant="tenant">
+    <Layout>
         <div class="flex justify-center xl:mt-36 xl:p-10 md:mt-48 mx-auto container">
             <div v-if="transaccion.status == 'pending'" class="p-4 lg:w-full lg:max-w-md md:w-full bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 printable-area">
                 <div class="relative flex flex-col items-center pb-10">
@@ -31,7 +45,7 @@ const printContent = () => {
                     </h5>
 
                     <span class="lg:text-md md:text-4xl mt-4 text-gray-500 dark:text-gray-400">
-                        {{ formatCurrency(0) }}
+                        {{ $numbers.cop(0) }}
                     </span>
 
                     <div class="mt-4 border-dashed border-2 w-full border-gray-300"></div>
@@ -88,24 +102,18 @@ const printContent = () => {
                 </div>
 
                 <div class="flex justify-center mt-6">
-                    <button
-                        @click="printContent"
-                        class="bg-green-500 text-white font-bold py-2 px-4 rounded hover:bg-green-700 focus:outline-none focus:shadow-outline"
-                    >
+                    <button @click="window.print()" class="bg-green-500 text-white font-bold py-2 px-4 rounded hover:bg-green-700 focus:outline-none focus:shadow-outline">
                         Imprimir
                     </button>
                 </div>
-                <!-- Botón para redirigir -->
-                <div class="flex justify-center mt-6">
-                    <button
-                        @click="redirectToHome"
-                        class="bg-blue-500 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 focus:outline-none focus:shadow-outline"
-                    >
-                        Volver al Inicio
-                    </button>
-                </div>
 
+                <div class="flex justify-center mt-6">
+                    <Link :href="route('public.index')" class="bg-blue-500 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 focus:outline-none focus:shadow-outline">
+                        Volver al Inicio
+                    </Link>
+                </div>
             </div>
+
             <div v-else-if="transaccion.data.transaction?.status" class="p-4 lg:w-full lg:max-w-md md:w-full bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 printable-area">
                 <div class="relative flex flex-col items-center pb-10">
                     <svg v-if="transaccion.data.transaction.status > 1" class="bg-red-500 rounded-full relative h-20 w-20 -top-10 fill-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
@@ -119,7 +127,7 @@ const printContent = () => {
                         Transacción {{ transaccion.data.transaction.status == 1 ? 'aprobada' : 'no aprobada' }}
                     </h5>
                     <span class="lg:text-md md:text-4xl mt-4 text-gray-500 dark:text-gray-400">
-                        {{ formatCurrency(transaccion.data.transaction.amount ?? 0) }}
+                        {{ $numbers.cop(transaccion.data.transaction.amount ?? 0) }}
                     </span>
                     <div class="mt-4 border-dashed border-2 w-full border-gray-300"></div>
                 </div>
@@ -172,47 +180,17 @@ const printContent = () => {
                 </div>
 
                 <div class="flex justify-center mt-6">
-                    <button
-                        @click="printContent"
-                        class="bg-green-500 text-white font-bold py-2 px-4 rounded hover:bg-green-700 focus:outline-none focus:shadow-outline"
-                    >
+                    <button @click="window.print()" class="bg-green-500 text-white font-bold py-2 px-4 rounded hover:bg-green-700 focus:outline-none focus:shadow-outline">
                         Imprimir
                     </button>
                 </div>
-                <!-- Botón para redirigir -->
+
                 <div class="flex justify-center mt-6">
-                    <button
-                        @click="redirectToHome"
-                        class="bg-blue-500 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 focus:outline-none focus:shadow-outline"
-                    >
+                    <Link :href="route('public.index')" class="bg-blue-500 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 focus:outline-none focus:shadow-outline">
                         Volver al Inicio
-                    </button>
+                    </Link>
                 </div>
             </div>
         </div>
     </Layout>
 </template>
-
-<style scoped>
-    @media print {
-        /* Ocultar elementos no deseados */
-        body * {
-            visibility: hidden;
-        }
-
-        /* Mostrar solo el contenido del componente */
-        .printable-area,
-        .printable-area * {
-            visibility: visible;
-        }
-
-        /* Asegurar que el área imprimible se ajuste a la página */
-        .printable-area {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-        }
-    }
-
-</style>

@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Transaccion;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Carbon\Carbon;
-use App\Models\Transaccion;
-use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Http;
 
 class NuveiController extends Controller
@@ -17,7 +15,7 @@ class NuveiController extends Controller
 
     public function __construct()
     {
-        $this->base_url = env('NUVEI_ENV', env('APP_ENV')) === 'production'
+        $this->base_url = env('NUVEI_ENV', env('APP_ENV', 'local')) === 'production'
             ? config('services.nuvei.endpoint')
             : config('services.nuvei.endpoint_local');
     }
@@ -68,7 +66,9 @@ class NuveiController extends Controller
         $data = $request->all();
 
         if (! $request->has('uuid')) {
-            throw new \Exception('');
+            return response()->json([
+                'error' => 'uuid is required'
+            ], 400);
         }
 
         $transaccion = Transaccion::where('UUID', $data['uuid'])
