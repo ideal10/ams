@@ -50,10 +50,12 @@ class Descuento extends Model
             ->first();
     }
 
-    public static function lastDay(): Carbon
+    public static function lastDay($now = null): Carbon
     {
+        $now ??= now();
+
         $lastDescuento = self::where('es_nacional', false)
-            ->where('hasta', '>=', now()->month)
+            ->where('hasta', '>=', $now->month)
             ->orderBy('hasta')
             ->first();
 

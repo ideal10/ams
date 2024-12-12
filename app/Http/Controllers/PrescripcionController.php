@@ -2,15 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Prescripcion;
 use App\Models\Predio;
+use App\Models\Prescripcion;
+use App\Jobs\ImportPrescripciones;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
-use App\Jobs\ImportPrescripciones;
-
-use Illuminate\Support\Facades\DB;
-
 
 class PrescripcionController extends Controller
 {
@@ -134,7 +130,7 @@ class PrescripcionController extends Controller
         //MiJob::dispatch()->onConnection('sync');
         ImportPrescripciones::dispatch()->onConnection('sync');
 
-        return "El job ha sido despachado correctamente.";
+        return response()->json(['success' => 'El job ha sido despachado correctamente.']);
 
     }
 }

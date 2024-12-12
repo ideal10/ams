@@ -20,19 +20,21 @@ class FacturaPredial extends Model
         'data' => 'array'
     ];
 
-    public static function getPagueHasta($vigencias): \Illuminate\Support\Carbon
+    public static function getPagueHasta($vigencias, $now = null): \Illuminate\Support\Carbon
     {
-        $pague_hasta = now();
+        $now ??= now();
+
+        $pague_hasta = $now;
 
         $deuda = $vigencias->filter(function ($v) {
             return $v['selected'] ?? $v['isSelected'] ?? false;
         })
-        ->contains(function ($vigencia) {
-            return $vigencia['total_intereses'] > 0 || $vigencia['vigencia'] < now()->year;
+        ->contains(function ($vigencia) use ($now) {
+            return $vigencia['total_intereses'] > 0 || $vigencia['vigencia'] < $now->year;
         });
 
         if (! $deuda) {
-            $pague_hasta = Descuento::lastDay();
+            $pague_hasta = Descuento::lastDay($now);
         }
 
         return $pague_hasta;

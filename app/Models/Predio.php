@@ -210,6 +210,10 @@ class Predio extends Model
     {
         $predio = $id instanceof Predio ? $id : self::find($id);
 
+        if ($predio === null) {
+            return null;
+        }
+
         $liquidacion = new Liquidacion;
         $liquidacion->liquidar($predio, null, $now);
 

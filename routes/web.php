@@ -19,8 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(FinancieroCentralAuth::class)->group(function () {
     Route::get('/setup_municipio', function (Request $request) {
-        $tenant = Tenant::find($request->input('tenant_id'))
-        ?->only(
+        $tenant = Tenant::find($request->input('tenant_id'))?->only(
             'id',
             'tenancy_db_name',
             'tenancy_db_username',
@@ -36,6 +35,14 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
             'telefono',
             'cuentaBanco',
             'pasarela_pago',
+            'wompi_public_key',
+            'wompi_private_key',
+            'wompi_events_secret',
+            'wompi_integrity_secret',
+            'wompi_public_key_local',
+            'wompi_private_key_local',
+            'wompi_events_secret_local',
+            'wompi_integrity_secret_local',
             'ecollect_api_key',
             'ecollect_entity_code',
             'nuvei_api_key',

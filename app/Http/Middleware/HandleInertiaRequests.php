@@ -53,13 +53,9 @@ class HandleInertiaRequests extends Middleware
                 'nuvei_api_key',
                 'nuvei_api_login',
             ),
-            'user' => function () use ($request) {
-                try {
-                    return $request->user()?->only('id', 'name', 'username', 'theme');
-                } catch (\Exception $e) {
-                    return null;
-                }
-            }
+            'user' => fn () => tenant() ? auth()->user()?->only(
+                'id', 'name', 'username', 'theme'
+            ) : null,
         ]);
     }
 }
