@@ -511,16 +511,6 @@ function pasarelaPago() {
  *
  * Este método crea una transacción de pago con Ecollect y redirige a la
  * página de pago de la transacción.
- *
- * @param {Object} data - Información de la transacción
- * @param {string} data.EntityCode - Código de la entidad
- * @param {number} data.SrvCode - Código del servicio
- * @param {number} data.TransValue - Valor de la transacción
- * @param {string} data.SrvCurrency - Moneda de la transacción
- * @param {string} data.URLRedirect - URL de redirección
- * @param {string} data.URLResponse - URL de respuesta
- * @param {string} data.LangCode - Código del idioma
- * @param {Array<string>} data.ReferenceArray - Arreglo de referencias
  */
 async function showEcollet(){
     await createRecibo(true)

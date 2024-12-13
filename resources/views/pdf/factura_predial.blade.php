@@ -9,7 +9,7 @@ $longitud = count($periodosFacturados);
 $tablas = ceil($longitud/$limite) > 0 ? ceil($longitud/$limite) : 1;
 $index = 0;
 $total = 0;
-$periodoFacturado =$periodosFacturados[count($periodosFacturados) - 1]['vigencia'] . ' - ' . $periodosFacturados[0]['vigencia'];
+$periodoFacturado = $periodosFacturados[count($periodosFacturados) - 1]['vigencia'] . ' - ' . $periodosFacturados[0]['vigencia'];
 $estatutoFlags = [
     'bomberil' => false,
     'ambiental' => false,
@@ -245,7 +245,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
         <div class="state">anulado</div>
         @endif
         <main>
-            @for ( $i = 0;  $i < $tablas ;  $i++)
+            @for ($i = 0; $i < $tablas; $i++)
                 <div>
                     <table>
                         <tr>
@@ -382,7 +382,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 </td>
                                 @if($estatutoFlags['descuento_incentivo'])
                                     <td class="fs-0">
-                                        ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial'] + $b['predial_descuento']; }, 0),0,',','.') }}
+                                        ${{ number_format(array_reduce($periodosFacturados, fn ($a, $b) => $a + $b['predial'] + $b['predial_descuento'];, 0),0,',','.') }}
                                     </td>
                                     <td class="fs-0">
                                         ${{ number_format(array_reduce($periodosFacturados, function ($a, $b) { return $a + $b['predial_descuento']; }, 0),0,',','.') }}
