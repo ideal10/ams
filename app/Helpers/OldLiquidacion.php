@@ -3,14 +3,17 @@
 namespace App\Helpers;
 
 use App\Models\Descuento;
+use App\Models\FacturaPredial;
 use App\Models\Interes;
 use App\Models\Predio;
 use Illuminate\Support\Facades\DB;
 
 class OldLiquidacion
 {
-    public static function save(array $liquidacion_array, string $user_name): int
+    public static function save(array $liquidacion_array, string $user_name, $now = null): int
     {
+        $now ??= now();
+
         $predio = Predio::find($liquidacion_array['predio_id']);
 
         $selected_vigencias = array_filter($liquidacion_array['vigencias'], function ($vigencia) {
@@ -32,8 +35,8 @@ class OldLiquidacion
 
         $tesoliquidapredial = DB::table('tesoliquidapredial')->insertGetId([
             'codigocatastral' => substr($predio->codigo_catastro, 0, 30),
-            'fecha' => now(),
-            'vigencia' => substr(now()->year, 0, 4),
+            'fecha' => $now,
+            'vigencia' => substr($now->year, 0, 4),
             'tercero' => substr($predio->main_propietario()->documento, 0, 30),
             'tasamora' => Interes::getInteresVigente(now())->moratorio,
             'descuento' => Descuento::getDescuentoIncentivo(),
@@ -87,5 +90,35 @@ class OldLiquidacion
         }
 
         return $tesoliquidapredial;
+    }
+
+    public static function set_paid(FacturaPredial|int $facturaPredial)
+    {
+        if ($facturaPredial instanceof FacturaPredial) {
+            $facturaPredial = $facturaPredial->id;
+        }
+
+        if ($facturaPredial == null) {
+            return;
+        }
+
+        DB::table('tesoliquidapredial')
+            ->where('idpredial', $facturaPredial)
+            ->update(['estado' => 'P']);
+
+        $tesoliquidapredial = DB::table('tesoliquidapredial')
+            ->where('idpredial', $facturaPredial)
+            ->first();
+
+        $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
+            ->where('idpredial', $facturaPredial)
+            ->get();
+
+        foreach ($tesoliquidapredial_det as $row) {
+            DB::table('tesoprediosavaluos')
+                ->where('codigocatastral', $tesoliquidapredial->codigocatastral)
+                ->where('vigencia', $row->vigliquidada)
+                ->update(['pago' => 'S']);
+        }
     }
 }

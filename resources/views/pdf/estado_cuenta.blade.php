@@ -39,6 +39,7 @@
         }
     });
 @endphp
+
 <!DOCTYPE html>
 <html lang="es">
     <head>
@@ -189,60 +190,67 @@
         <footer>
             <table class="border-none">
                 @isset (tenant()->cuenta_recaudo)
-                <tr>
-                    <td class="border-none">
-                        <p class="text-center fs-1">
-                            Consignar a: {{ tenant()->cuenta_recaudo }}
-                        </p>
-                    </td>
-                </tr>
+                    <tr>
+                        <td class="border-none">
+                            <p class="text-center fs-1">
+                                Consignar a: {{ tenant()->cuenta_recaudo }}
+                            </p>
+                        </td>
+                    </tr>
                 @endif
-                <tr ><td colspan="10" class="border-none"></td></tr>
+
+                <tr><td colspan="10" class="border-none"></td></tr>
+
                 <tr>
                     <td class="border-none">
-                        <p class="fi mb-3 fw-bold text-center">Nota: El estado de cuenta no es válido como factura de pago, si desea pagar el valor total del presente dia,
+                        <p class="fi mb-3 fw-bold text-center">
+                            Nota: El estado de cuenta no es válido como factura de pago, si desea pagar el valor total del presente dia,
                             deberá acercarse al funcionario para generar la factura, en caso contrario, el valor total seguirá incrementando diariamente.
                         </p>
                         <p class="text-center fs-1">
                             Señor contribuyente, La Alcaldía del municipio de {{ tenant()->nombre }} lo invita a pagar su impuesto predial.
                             Recuerde que para realizar su pago, deben acercarse a la secretaría de hacienda municipal y reclamar la liquidación correspondiente.
-	                        'Evitese sanciones y embargos'.
+                            'Evitese sanciones y embargos'.
                         </p>
                     </td>
                 </tr>
             </table>
+
             <table class="border-none">
-                <tr ><td colspan="10" class="border-none"></td></tr>
+                <tr><td colspan="10" class="border-none"></td></tr>
+
                 <tr>
                     <td colspan="10" class="border-none">
                         <p class="text-center fs-0">Dirección: {{ tenant()->direccion }} - teléfono: {{ tenant()->telefono }}</p>
                         <p class="text-center fs-0">Correo: {{ tenant()->correo }} - Sitio web: {{ tenant()->pagina }}</p>
                     </td>
                 </tr>
-                <tr >
-                    <td class= "border-none">
+
+                <tr>
+                    <td class="border-none">
                         <p class="fs-s-1 text-start">Fecha y hora elaboración: {{ $estadoCuenta->created_at->format('Y-m-d H:i:s') }}</p>
                     </td>
+
                     <td class="border-none">
                         <p class="fs-s-1 text-center">Fecha y hora impresión: {{ now()->format('Y-m-d H:i:s') }}</p>
                     </td>
+
                     <td class="border-none" colspan="8">
                         <p class="fs-s-1 text-center">Dirección IP: {{ $estadoCuenta->ip }}</p>
                     </td>
-                    <td class="border-none">
-                        <p class="fs-s-1 text-right page-num"></p>
-                    </td>
+
+                    <td class="border-none"><p class="fs-s-1 text-right page-num"></p></td>
                 </tr>
             </table>
         </footer>
         <main>
-            @for ( $i = 0;  $i < $tablas ;  $i++)
+            @for ($i = 0;  $i < $tablas; $i++)
                 <div>
                     <table>
                         <tr>
                             <td rowspan="2" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    <img src="data:image/png;base64,{{ tenant()->imagen }}"  height="60" width="60"alt="">
+                                    <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt="">
                                 </div>
                             </td>
                             <td rowspan="2" class="w33 text-center">
@@ -324,118 +332,122 @@
                             </td>
                         </tr>
                     </table>
+                </div>
+
+                <div>
                     <table class="border-none">
                         <tr>
                             <td colspan="10" class="border-none bg-primary fw-bold text-center fs-3">Estado financiero</td>
                         </tr>
                         <tr><td class="border-none" colspan="10"></td></tr>
                     </table>
-                </div>
+
+                    <table class="body-table">
+                        <tr class="bg-primary  p-1">
+                            <th class="fs-0">Vigencia</th>
+                            <th class="fs-0">Avaluo</th>
+                            <th class="fs-0">Tasa x mil</th>
+                            @if($estatutoFlags['descuento_incentivo'])
+                                <th class="fs-0">Valor<br>Predial</th>
+                                <th class="fs-0">Descuento<br>Incentivo</th>
+                            @endif
+                            <th class="fs-0">Recaudo<br>Predial</th>
+                            <th class="fs-0">Intereses<br>Predial</th>
+                            @if($estatutoFlags['descuento_interes'])
+                                <th class="fs-0">Descuento <br> Intereses Predial</th>
+                            @endif
+                            @if($estatutoFlags['bomberil'])
+                                <th class="fs-0">Sobretasa bomberil</th>
+                            @endif
+                            @if($estatutoFlags['ambiental'])
+                                <th class="fs-0">Sobretasa ambiental</th>
+                            @endif
+                            @if($estatutoFlags['alumbrado'])
+                                <th class="fs-0">Alumbrado</th>
+                            @endif
+                            <th class="fs-0">Intereses<br>Sobretasas (Bom. + Amb.)</th>
+                            <th class="fs-0">Total</th>
+                        </tr>
+                        <tbody>
+                            @for ( $j =  $index;  $j < $longitud ;  $j++)
+                                @if ($j > $limite)
+                                    @php
+                                        $index += $constante+1;
+                                        $limite +=$constante+1;
+                                    @endphp
+                                    @break
+                                @endif
+                                <tr>
+                                    <td class="fs-s-1">{{ $vigencias[$j]['vigencia'] }}</td>
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['valor_avaluo'],0,',','.')}} </td>
+                                    <td class="fs-s-1">{{ $vigencias[$j]['tasa_por_mil'] }}</td>
+                                    @if($estatutoFlags['descuento_incentivo'])
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'] + $vigencias[$j]['predial_descuento'],0,',','.')}} </td>
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento'],0,',','.') }}</td>
+                                    @endif
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'],0,',','.') }}  </td>
+
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_intereses'],0,',','.') }}</td>
+
+                                    @if($estatutoFlags['descuento_interes'])
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento_intereses'],0,',','.') }}</td>
+                                    @endif
+                                    @if ($estatutoFlags['bomberil'])
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil'],0,',','.') }}</td>
+                                    @endif
+                                    @if ($estatutoFlags['ambiental'])
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['ambiental'],0,',','.') }}</td>
+                                    @endif
+                                    @if ($estatutoFlags['alumbrado'])
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['alumbrado'],0,',','.') }}</td>
+                                    @endif
+
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
+
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['total_liquidacion'],0,',','.') }}</td>
+                                </tr>
+                            @endfor
+                        </tbody>
+                    </table>
+                    @if ($i+1 != $tablas)
+                    <div style="page-break-after: always;"></div>
+                    @endif
+                @endfor
                 <table class="body-table">
                     <tr class="bg-primary  p-1">
-                        <th class="fs-0">Vigencia</th>
-                        <th class="fs-0">Avaluo</th>
-                        <th class="fs-0">Tasa x mil</th>
-                        @if($estatutoFlags['descuento_incentivo'])
-                            <th class="fs-0">Valor<br>Predial</th>
-                            <th class="fs-0">Descuento<br>Incentivo</th>
-                        @endif
-                        <th class="fs-0">Recaudo<br>Predial</th>
-                        <th class="fs-0">Intereses<br>Predial</th>
-                        @if($estatutoFlags['descuento_interes'])
-                            <th class="fs-0">Descuento <br> Intereses Predial</th>
-                        @endif
+                        <th class="fs-0 fw-bold">Total recuado predial</th>
                         @if($estatutoFlags['bomberil'])
-                            <th class="fs-0">Sobretasa bomberil</th>
+                            <th class="fs-0 fw-bold">Total bomberil</th>
                         @endif
                         @if($estatutoFlags['ambiental'])
-                            <th class="fs-0">Sobretasa ambiental</th>
+                            <th class="fs-0 fw-bold">Total ambiental</th>
                         @endif
                         @if($estatutoFlags['alumbrado'])
-                            <th class="fs-0">Alumbrado</th>
+                            <th class="fs-0 fw-bold">Total alumbrado</th>
                         @endif
-                        <th class="fs-0">Intereses<br>Sobretasas (Bom. + Amb.)</th>
-                        <th class="fs-0">Total</th>
+                        <th class="fs-0 fw-bold">Total intereses</th>
+                        <th class="fs-0 fw-bold">Total descuento intereses</th>
+                        <th class="fs-0 fw-bold">Total liquidacion</th>
                     </tr>
                     <tbody>
-                        @for ( $j =  $index;  $j < $longitud ;  $j++)
-                            @if ($j > $limite)
-                                @php
-                                    $index += $constante+1;
-                                    $limite +=$constante+1;
-                                @endphp
-                                @break
+                        <tr>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['predial'], 0, ',', '.') }}</td>
+                            @if($estatutoFlags['bomberil'])
+                                <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['bomberil'], 0, ',', '.') }}</td>
                             @endif
-                            <tr>
-                                <td class="fs-s-1">{{ $vigencias[$j]['vigencia'] }}</td>
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['valor_avaluo'],0,',','.')}} </td>
-                                <td class="fs-s-1">{{ $vigencias[$j]['tasa_por_mil'] }}</td>
-                                @if($estatutoFlags['descuento_incentivo'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'] + $vigencias[$j]['predial_descuento'],0,',','.')}} </td>
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento'],0,',','.') }}</td>
-                                @endif
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial'],0,',','.') }}  </td>
-
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_intereses'],0,',','.') }}</td>
-
-                                @if($estatutoFlags['descuento_interes'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['predial_descuento_intereses'],0,',','.') }}</td>
-                                @endif
-                                @if ($estatutoFlags['bomberil'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil'],0,',','.') }}</td>
-                                @endif
-                                @if ($estatutoFlags['ambiental'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['ambiental'],0,',','.') }}</td>
-                                @endif
-                                @if ($estatutoFlags['alumbrado'])
-                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['alumbrado'],0,',','.') }}</td>
-                                @endif
-
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
-
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['total_liquidacion'],0,',','.') }}</td>
-                            </tr>
-                        @endfor
+                            @if($estatutoFlags['ambiental'])
+                                <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['ambiental'], 0, ',', '.') }}</td>
+                            @endif
+                            @if($estatutoFlags['alumbrado'])
+                                <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['alumbrado'], 0, ',', '.') }}</td>
+                            @endif
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['intereses_totales_sin_descuento'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['descuentos'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['liquidacion'], 0, ',', '.') }}</td>
+                        </tr>
                     </tbody>
                 </table>
-                @if ($i+1 != $tablas)
-                <div style="page-break-after: always;"></div>
-                @endif
-            @endfor
-            <table class="body-table">
-                <tr class="bg-primary  p-1">
-                    <th class="fs-0 fw-bold">Total recuado predial</th>
-                    @if($estatutoFlags['bomberil'])
-                        <th class="fs-0 fw-bold">Total bomberil</th>
-                    @endif
-                    @if($estatutoFlags['ambiental'])
-                        <th class="fs-0 fw-bold">Total ambiental</th>
-                    @endif
-                    @if($estatutoFlags['alumbrado'])
-                        <th class="fs-0 fw-bold">Total alumbrado</th>
-                    @endif
-                    <th class="fs-0 fw-bold">Total intereses</th>
-                    <th class="fs-0 fw-bold">Total descuento intereses</th>
-                    <th class="fs-0 fw-bold">Total liquidacion</th>
-                </tr>
-                <tbody>
-                    <tr>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['predial'], 0, ',', '.') }}</td>
-                        @if($estatutoFlags['bomberil'])
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['bomberil'], 0, ',', '.') }}</td>
-                        @endif
-                        @if($estatutoFlags['ambiental'])
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['ambiental'], 0, ',', '.') }}</td>
-                        @endif
-                        @if($estatutoFlags['alumbrado'])
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['alumbrado'], 0, ',', '.') }}</td>
-                        @endif
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['intereses_totales_sin_descuento'], 0, ',', '.') }}</td>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['descuentos'], 0, ',', '.') }}</td>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['liquidacion'], 0, ',', '.') }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            </div>
         </main>
 
     </body>

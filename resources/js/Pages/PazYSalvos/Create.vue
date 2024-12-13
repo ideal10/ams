@@ -5,7 +5,7 @@ import { Link } from '@inertiajs/vue3'
 import { FwbButton, FwbModal } from 'flowbite-vue'
 import axios from 'axios'
 
-const props = defineProps({ predio: Object, propietarios: Object })
+const props = defineProps({ predio: Object, propietarios: Array })
 
 const title = 'Consultar Paz y Salvo: Predio ' + props.predio.codigo_catastro + ' - ID ' + props.predio.id
 

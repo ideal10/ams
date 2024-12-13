@@ -4,7 +4,8 @@ namespace App\Helpers;
 
 class Round
 {
-    public static function pesos(int|float $value) {
+    public static function pesos(int|float $value)
+    {
         $value = ceil($value);
 
         return $value;

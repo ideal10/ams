@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.8] - 2024-12-13
+
+refactor(payments): eCollect, Nuvei and Wompi
+
+- eCollect payment flow and Nuvei webhook refactor.
+- Wompi code consolidation and municipality setup; dependency updates.
+
 ## [0.1.7] - 2024-10-24
 
 feat: liquidation helper, IGAC updates, legal notifications and PSE

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\FinancieroCentralAuth;
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -18,8 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(FinancieroCentralAuth::class)->group(function () {
     Route::get('/setup_municipio', function (Request $request) {
-        $tenant = tenant($request->input('tenant_id'))
-        ?->only(
+        $tenant = Tenant::find($request->input('tenant_id'))?->only(
             'id',
             'tenancy_db_name',
             'tenancy_db_username',
@@ -33,9 +33,20 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
             'correo',
             'pagina',
             'telefono',
+            'cuentaBanco',
             'pasarela_pago',
-            'sign',
-            'publicKey',
+            'wompi_public_key',
+            'wompi_private_key',
+            'wompi_events_secret',
+            'wompi_integrity_secret',
+            'wompi_public_key_local',
+            'wompi_private_key_local',
+            'wompi_events_secret_local',
+            'wompi_integrity_secret_local',
+            'ecollect_api_key',
+            'ecollect_entity_code',
+            'nuvei_api_key',
+            'nuvei_api_login',
         );
 
         return inertia('SetupMunicipio', [
@@ -49,10 +60,12 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
 
         \App\Models\Tenant::updateOrCreate([
             'id' => $data['id']
-        ], array_merge(collect($data)->except('id', 'imagen'), [
-            'imagen' => base64_encode($request->file('imagen')->get()),
-        ]));
+        ], array_merge(collect($data)->except('id', 'imagen')->toArray(),
+            $request->hasFile('imagen')
+                ? ['imagen' => base64_encode($request->file('imagen')->get())]
+                : []
+        ));
 
-        return to_route('index', ['tenant' => $data['domain']]);
+        return to_route('index', ['tenant' => $data['id']]);
     })->name('setup_municipio');
 });

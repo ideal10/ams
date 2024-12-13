@@ -17,6 +17,27 @@ class EstadoCuentaController extends Controller
     public function index(Request $request)
     {
         return inertia('EstadoCuentas/Index', [
+            'estadoCuentas' => EstadoCuenta::orderByDesc('id')->get()->map(function ($estadoCuenta) {
+                return [
+                    'id' => $estadoCuenta->id,
+                    'created_at' => $estadoCuenta->created_at,
+                    'codigo_catastro' => $estadoCuenta->data['codigo_catastro'],
+                    'contribuyente' => $estadoCuenta->data['documento'] . ' - ' . $estadoCuenta->data['nombre_propietario'],
+                    'direccion' => $estadoCuenta->data['direccion'],
+                    'total' => $estadoCuenta->data['totales']['liquidacion'],
+                    // 'canDelete' => ! $estadoCuenta->trashed(),
+                    'state' => true // ! $estadoCuenta->trashed()
+                ];
+            })
+        ]);
+    }
+
+    /**
+     * Display a search listing of predios.
+     */
+    public function search(Request $request)
+    {
+        return inertia('EstadoCuentas/Search', [
             'predios' => Predio::search($request->input('searchQuery'), false)
         ]);
     }

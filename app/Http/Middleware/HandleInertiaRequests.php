@@ -46,17 +46,16 @@ class HandleInertiaRequests extends Middleware
                 'correo',
                 'pagina',
                 'pasarela_pago',
-                'sign',
-                'publicKey',
-                'cuentaBanco'
+                'wompi_public_key',
+                'wompi_signing_key',
+                'ecollect_api_key',
+                'ecollect_entity_code',
+                'nuvei_api_key',
+                'nuvei_api_login',
             ),
-            'user' => function () use ($request) {
-                try {
-                    return $request->user()?->only('id', 'name', 'username', 'theme');
-                } catch (\Exception $e) {
-                    return null;
-                }
-            }
+            'user' => fn () => tenant() ? auth()->user()?->only(
+                'id', 'name', 'username', 'theme'
+            ) : null,
         ]);
     }
 }

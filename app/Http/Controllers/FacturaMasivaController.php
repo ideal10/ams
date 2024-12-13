@@ -50,8 +50,8 @@ class FacturaMasivaController extends Controller
         return inertia('FacturaMasivas/Show', [
             'facturaMasiva' => $facturaMasiva,
             'resolucions' => function () use ($facturaMasiva) {
-                if (file_exists($facturaMasiva->path . 'consulta.csv')) {
-                    $csv = fopen($facturaMasiva->path . 'consulta.csv', 'r');
+                if (file_exists($facturaMasiva->path . 'cartera.csv')) {
+                    $csv = fopen($facturaMasiva->path . 'cartera.csv', 'r');
                     fgetcsv($csv);
 
                     $data = [];
@@ -61,7 +61,11 @@ class FacturaMasivaController extends Controller
                         if ($row[0] !== $last_resolucion) {
                             $last_resolucion = $row[0];
 
-                            $predio = Predio::find($row[1]);
+                            $predio = Predio::where('id', $row[0])->firstWhere('cancelado', false);
+
+                            if ($predio == null || $predio->latest_informacion() == null || $predio->main_propietario() == null) {
+                                continue;
+                            }
 
                             array_push($data, [
                                 'resolucion' => $row[0],
@@ -142,7 +146,7 @@ class FacturaMasivaController extends Controller
 
         $pdf_data = Http::withHeaders(['Content-Type' => 'application/pdf'])
             ->get($url . '/ams-pdf-factura_masivas', [
-                'input' => $facturaMasiva->path . 'consulta.csv',
+                'input' => $facturaMasiva->path . 'cartera.csv',
                 'date' => $facturaMasiva->created_at->toDateString(),
                 'resolucion' => $resolucion
             ])
@@ -151,9 +155,23 @@ class FacturaMasivaController extends Controller
         return response($pdf_data, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' =>
-                'attachment; filename=consulta_' .
+                'attachment; filename=cartera_' .
                 $facturaMasiva->created_at->toDateString() . '_' .
                 $resolucion . '.pdf',
+            'Access-Control-Expose-Headers' => 'Content-Disposition',
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0'
+        ]);
+    }
+
+    public function download_csv(FacturaMasiva $facturaMasiva)
+    {
+        return response(file_get_contents($facturaMasiva->path . 'cartera.csv'), 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' =>
+                'attachment; filename=cartera_' .
+                $facturaMasiva->created_at->toDateString() . '.csv',
             'Access-Control-Expose-Headers' => 'Content-Disposition',
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',

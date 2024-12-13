@@ -1,6 +1,5 @@
 <template>
-    <Layout :tenant="tenant" v-slot="{ login, showModal, hideModal }">
-
+    <Layout v-slot="{ login, showModal, hideModal }">
             <div id="toast-danger" :class="{'hidden':alertText==''}" class="fixed top-0 right-0 z-40 mt-10 mr-5 flex items-center w-full lg:max-w-xs md:max-w-lg p-4 mb-4 text-gray-500 bg-white rounded-lg border border-red-400 dark:text-gray-400 dark:bg-gray-800" role="alert">
                 <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 text-red-500 bg-red-100 rounded-lg dark:bg-red-800 dark:text-red-200">
                     <svg class="lg:w-5 lg:h-5 md:w-10 md:h-10" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
@@ -16,6 +15,10 @@
                     </svg>
                 </button>
             </div>
+            <!-- Loadind -->
+                <!-- <div tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
+                    <Loading />
+                </div> -->
             <!--Modal-->
             <div id="modalBuscar" tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
                 <div class="relative w-full max-w-7xl max-h-full">
@@ -197,7 +200,7 @@
                 </table>
             </div>
 
-            <div v-if="predio != '' && vigencias.length > 0" class="lg:mt-auto md: mt-10">
+            <div v-if="predio != ''" class="lg:mt-auto md: mt-10">
                 <div class="mb-4 border-b border-gray-200 dark:border-gray-700">
                     <ul class="flex flex-wrap -mb-px lg:text-sm md:text-4xl font-medium text-center" id="options-tab" data-tabs-toggle="#options-tab-content" role="tablist">
                         <li class="me-2" role="presentation">
@@ -213,19 +216,20 @@
                     <div class="hidden rounded-lg bg-white dark:bg-gray-800" id="periodos" role="tabpanel" aria-labelledby="periodos-tab">
                         <div class="flex justify-between items-center lg:flex-row md:flex-col">
                             <div class="flex flex-wrap justify-start lg:space-x-3 lg:m-0 md:space-x-0 md:mt-10 lg:space-y-0 md:space-y-6">
-                                <button type="button" :disabled="vigencias.filter(vigencia => vigencia.selected).length == 0" @click="pasarelaPago" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
+                                <button type="button" :disabled="vigencias.length <= 0 || vigencias.filter(vigencia => vigencia.selected).length == 0" @click="pasarelaPago" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
                                     <span>Pagar en línea</span>
                                     <svg :class="{'fill-gray-300 group-hover:fill-gray-300 dark:fill-gray-400 dark:group-hover:fill-gray-400':vigencias.filter(vigencia => vigencia.selected).length == 0,'fill-blue-600 group-hover:fill-white dark:fill-white':vigencias.filter(vigencia => vigencia.selected)}" class="lg:w-5 lg:h-5 md:w-10 md:h-10"  xmlns="http://www.w3.org/2000/svg" enable-background="new 0 0 24 24" height="24px" viewBox="0 0 24 24" width="24px" fill="none"><g><rect fill="none" height="24" width="24"/></g><g><path d="M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10s10-4.48,10-10S17.52,2,12,2z M12,20c-4.41,0-8-3.59-8-8c0-4.41,3.59-8,8-8 s8,3.59,8,8C20,16.41,16.41,20,12,20z M12.89,11.1c-1.78-0.59-2.64-0.96-2.64-1.9c0-1.02,1.11-1.39,1.81-1.39 c1.31,0,1.79,0.99,1.9,1.34l1.58-0.67c-0.15-0.44-0.82-1.91-2.66-2.23V5h-1.75v1.26c-2.6,0.56-2.62,2.85-2.62,2.96 c0,2.27,2.25,2.91,3.35,3.31c1.58,0.56,2.28,1.07,2.28,2.03c0,1.13-1.05,1.61-1.98,1.61c-1.82,0-2.34-1.87-2.4-2.09L8.1,14.75 c0.63,2.19,2.28,2.78,3.02,2.96V19h1.75v-1.24c0.52-0.09,3.02-0.59,3.02-3.22C15.9,13.15,15.29,11.93,12.89,11.1z"/></g></svg>
                                 </button>
-                                <button type="button" @click="createRecibo(false)" :disabled="vigencias.filter(vigencia => vigencia.selected).length == 0" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
+                                <button type="button" @click="createRecibo(false)" :disabled="vigencias.length <= 0 || vigencias.filter(vigencia => vigencia.selected).length == 0" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
                                     <span>Imprimir liquidación predial</span>
                                     <svg :class="{'fill-gray-300 group-hover:fill-gray-300 dark:fill-gray-400 dark:group-hover:fill-gray-400':vigencias.filter(vigencia => vigencia.selected).length == 0,'fill-blue-600 group-hover:fill-white dark:fill-white':vigencias.filter(vigencia => vigencia.selected)}" class="lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 384 512"><path d="M14 2.2C22.5-1.7 32.5-.3 39.6 5.8L80 40.4 120.4 5.8c9-7.7 22.3-7.7 31.2 0L192 40.4 232.4 5.8c9-7.7 22.3-7.7 31.2 0L304 40.4 344.4 5.8c7.1-6.1 17.1-7.5 25.6-3.6s14 12.4 14 21.8V488c0 9.4-5.5 17.9-14 21.8s-18.5 2.5-25.6-3.6L304 471.6l-40.4 34.6c-9 7.7-22.3 7.7-31.2 0L192 471.6l-40.4 34.6c-9 7.7-22.3 7.7-31.2 0L80 471.6 39.6 506.2c-7.1 6.1-17.1 7.5-25.6 3.6S0 497.4 0 488V24C0 14.6 5.5 6.1 14 2.2zM96 144c-8.8 0-16 7.2-16 16s7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96zM80 352c0 8.8 7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96c-8.8 0-16 7.2-16 16zM96 240c-8.8 0-16 7.2-16 16s7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96z"/></svg>
                                 </button>
-                                <button type="button" @click="createEstadoCuenta" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white  font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700">
+                                <button type="button" :disabled="vigencias.length <= 0" @click="createEstadoCuenta" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white  font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700">
                                     <span>Imprimir estado de cuenta</span>
                                     <svg class="fill-blue-600 group-hover:fill-white dark:fill-white lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M64 0C28.7 0 0 28.7 0 64V448c0 35.3 28.7 64 64 64H320c35.3 0 64-28.7 64-64V160H256c-17.7 0-32-14.3-32-32V0H64zM256 0V128H384L256 0zM80 64h64c8.8 0 16 7.2 16 16s-7.2 16-16 16H80c-8.8 0-16-7.2-16-16s7.2-16 16-16zm0 64h64c8.8 0 16 7.2 16 16s-7.2 16-16 16H80c-8.8 0-16-7.2-16-16s7.2-16 16-16zm16 96H288c17.7 0 32 14.3 32 32v64c0 17.7-14.3 32-32 32H96c-17.7 0-32-14.3-32-32V256c0-17.7 14.3-32 32-32zm0 32v64H288V256H96zM240 416h64c8.8 0 16 7.2 16 16s-7.2 16-16 16H240c-8.8 0-16-7.2-16-16s7.2-16 16-16z"/></svg>
                                 </button>
-                                <button type="button" @click="createPazSalvo" class="cursor-not-allowed flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center text-gray-300 bg-gray-100  font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600">
+                                <button type="button" :disabled="vigencias.length > 0" @click="createPazSalvo" class="flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5
+" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600': vigencias.length > 0, 'group text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700': vigencias.length <= 0}">
                                     <span>Imprimir paz y salvo</span>
                                     <svg class="fill-gray-300 dark:fill-gray-400 lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 512 512"><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zM432 248a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
                                 </button>
@@ -234,7 +238,7 @@
                                 <p class="lg:text-sm md:text-4xl font-normal text-gray-700 dark:text-gray-400"><span class="font-bold">Total:</span> {{ formatNumber(getTotal().liquidacion) }}</p>
                             </div>
                         </div>
-                        <div  class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
+                        <div v-if="vigencias.length > 0" class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
                             <table  class="w-full lg:text-xs md:text-3xl text-center  text-gray-500 dark:text-gray-400">
                                 <thead class="text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
                                     <tr>
@@ -324,7 +328,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        <div  class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
+                        <div v-if="vigencias.length > 0" class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
                             <table  class="w-full lg:text-xs md:text-3xl text-center  text-gray-500 dark:text-gray-400">
                                 <thead class="text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
                                     <tr>
@@ -450,21 +454,31 @@
                 <h3 class="text-xl md:text-3xl text-center font-medium text-gray-900 dark:text-white mb-8 mt-5">También te puede interesar</h3>
                 <CardImpuestos :tenant="tenant" :login ="login" :showModal="showModal" :hideModal="hideModal"/>
             </div>
+
         </div>
+
     </Layout>
+
+    <Loading v-show="loading" />
+
 </template>
 
 <script setup>
 import Layout from './Layout.vue'
-import { ref, computed, onMounted } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { ref, computed, onMounted } from 'vue';
+import { usePage, router } from '@inertiajs/vue3';
 import axios from 'axios'
-import { Dismiss } from 'flowbite'
 import CardImpuestos from './Components/CardImpuestos.vue';
+import Loading from '../../Components/Loading.vue';
 import { loadScript } from "vue-plugin-load-script";
+import { v7 as uuidv7 } from 'uuid';
 
+const page = usePage();
+const tenant = page.props.tenant;
 
-const props = defineProps({ tenant: Object, predios: Object, predio: Object})
+const loading = ref(false)
+
+const props = defineProps({ predios: Object, predio: Object, propietarios: Array })
 const isCheckAll = ref(true)
 const alertText = ref("");
 const integrity = ref("");
@@ -474,122 +488,142 @@ let predio = props.predio
 let vigencias = predio.liquidacion?.vigencias ?? []
 
 const facturasGeneradas = computed(() => props.predio?.factura_predials ?? [])
-let checkout = {};
 
-async function sha256(message) {
-
-    // encode as UTF-8
-    const msgBuffer = new TextEncoder().encode(message);
-
-    // hash the message
-    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-
-    // convert ArrayBuffer to Array
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-
-    // convert bytes to hex string
-    integrity.value = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-function makeid(length) {
-    let result = '';
-    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    const charactersLength = characters.length;
-    let counter = 0;
-    while (counter < length) {
-      result += characters.charAt(Math.floor(Math.random() * charactersLength));
-      counter += 1;
+// Definir la pasarela de pago
+function pasarelaPago() {
+    switch (tenant.pasarela_pago) {
+        case 'wompi':
+            showWompi();
+            break;
+        case 'ecollect':
+            showEcollet();
+            break;
+        case 'nuvei':
+            showNuvei();
+            break;
+        default:
+            break;
     }
-    return result;
 }
 
-//Definir la pasarela de pago
-function pasarelaPago(){
-        switch (props.tenant.pasarela_pago) {
-            case 'wompi':
-                showWompi();
-                break;
-            case 'ecollet':
-                showEcollet();
-                break;
-            default:
-                break;
+/**
+ * Crear transacción de pago con Ecollect
+ *
+ * Este método crea una transacción de pago con Ecollect y redirige a la
+ * página de pago de la transacción.
+ */
+async function showEcollet(){
+    await createRecibo(true)
+
+    loading.value = true
+
+    let total = parseInt(getTotal().liquidacion);
+    let SrvCode = idFactura.value;
+    let uuid = uuidv7();
+    let urlRedirect = route('public.ecollect.review', { uuid });
+
+    const data = {
+        EntityCode: tenant.ecollect_entity_code,
+        SrvCode: 1001,
+        TransValue: total,
+        SrvCurrency: 'COP',
+        URLRedirect: urlRedirect,
+        URLResponse: null,
+        LangCode: 'ES',
+        ReferenceArray: [
+            'CC',
+        ],
+        UUID: uuid
+    };
+
+    axios.post(route('public.ecollect.transaction'), data)
+    .then(response => {
+        if (response.data.ReturnCode === 'SUCCESS') {
+            loading.value = false
+            let redirectUrl = response.data.eCollectUrl
+            window.location.href = redirectUrl
         }
+    })
 }
-function showWompi(){
 
-    /* axios.get('pago_confirmado')
-        .then(response => {
-            //console.log(response.data);
-          if(response.data.status === 'success'){
-            console.log(response);
-            window.open('');
-          }
-        })
-        .catch(error => {
-          console.error(error);
-        });
+async function showNuvei() {
+    await createRecibo(true)
 
-    return */
-    let timeOut;
-    loadScript("https://checkout.wompi.co/widget.js")
+    let total = parseInt(getTotal().liquidacion);
+    let factura_id = idFactura.value;
+    let uuid = uuidv7();
+    let urlRedirect = route('public.nuvei.review', { uuid });
+
+    const data = {
+        user: {
+            id: predio.orden,
+            email: 'mail@example.com',
+            name: predio.nombre_propietario.substring(0, predio.nombre_propietario.indexOf(' ')) ?? '*',
+            last_name: predio.nombre_propietario.substring(predio.nombre_propietario.indexOf(' ') + 1) ?? '*',
+        },
+        order: {
+            dev_reference: uuid,
+            description: factura_id,
+            amount: total,
+            installments_type: -1,
+            currency: 'COP',
+            vat: 0
+        },
+        configuration: {
+            partial_payment: false,
+            expiration_days: 1,
+            allowed_payment_methods: ['All'],
+            success_url: urlRedirect,
+            failure_url: urlRedirect,
+            pending_url: urlRedirect,
+            review_url: urlRedirect
+        }
+    };
+
+    axios.post(route('public.nuvei.transaction'), data)
+    .then(response => {
+        if (response.data.success === true) {
+            loading.value = false
+            let redirectUrl = response.data.data.payment.payment_url
+            window.location.href = redirectUrl
+        }
+    })
+}
+
+async function showWompi() {
+    loadScript('https://checkout.wompi.co/widget.js')
     .then(async () => {
+        await createRecibo(true);
 
-            await createRecibo(true)
+        let reference = uuidv7();
+        let amount_in_cents = parseInt(getTotal().liquidacion) * 100;
+        let factura_id = idFactura.value;
 
-            let currency = 'COP'
-            let total = parseInt(getTotal().liquidacion+'00');
-            //let reference = makeid(7);
+        axios.post(route('public.wompi.transaction'), {
+            reference,
+            amount_in_cents,
+            factura_id,
+        }).then(response => {
+            if (response.status === 200) {
+                /*
+                window.open('https://checkout.wompi.co/p?' +
+                    new URLSearchParams({
+                        'public-key': response.data.publicKey,
+                        'currency': response.data.currency,
+                        'amount-in-cents': response.data.amountInCents,
+                        'reference': response.data.reference,
+                        'signature:integrity': response.data.signature.integrity,
+                        'redirect-url': response.data.redirectUrl,
+                    })
+                );
+                */
 
-            let reference = idFactura.value
-            let sign = props.tenant.sign ? props.tenant.sign : '';
-            let publicKey = props.tenant.publicKey ? props.tenant.publicKey : '';
-            let concatString = new String(reference.toString()+total+currency+sign);
-            sha256(concatString);
-            checkout = new WidgetCheckout({
-                /* "customer_email": "",
-                "payment_method": {
-                    "type": "PSE",
-                    "user_type": 0, // Tipo de persona, natural (0) o jurídica (1)
-                    "user_legal_id_type": "CC", // Tipo de documento, CC o NIT
-                    "user_legal_id": "", // Número de documento
-                    "financial_institution_code": "", // Código (`code`) de la institución financiera
-                    "payment_description": "" // Descripción de lo que está pagando. Máximo 64 caracteres
-                }, */
-
-                /* "customer_data": {
-                    "phone_number": "573145678901",
-                    "full_name": "Nombre(s) Apellido(s)"
-                }, */
-
-                payment_method_type: 'PSE',
-
-                currency: 'COP',
-                /* payment_method: 'PSE', */
-                amountInCents: total,
-                reference: reference.toString(),
-                publicKey: publicKey,
-                signature: { integrity: integrity.value },
-                redirectUrl: route('public.pago_confirmado'),
-                customerData: { // Opcional
-                    email:'',
-                    fullName: '',
-                    phoneNumber: '0',
-                    phoneNumberPrefix: '+57',
-                    legalId: '0',
-                    legalIdType: 'CC'
-                }
-
-            });
-            window.clearTimeout(timeOut);
-            timeOut = window.setTimeout(function(){
-                checkout.open(function ( result ) {})
-            },1000);
-        })
-    .catch(function(e){
-        console.log(e);
-    });
-
+                let checkout = new WidgetCheckout(response.data);
+                checkout.open(() => undefined);
+            }
+        });
+    })
+    .catch(e => console.error(e));
 }
 
 onMounted(() => {
@@ -597,7 +631,7 @@ onMounted(() => {
     vigencias.forEach(vigencia => vigencia.selected = true)
 })
 
-function showRecibo(id){
+function showRecibo(id) {
     let factura = {};
     facturasGeneradas.value.forEach(fa => {
         if(fa.id == id){
@@ -622,62 +656,81 @@ function showRecibo(id){
     window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank')
 }
 
-function hideAlert(text){
+function hideAlert(text) {
     alertText.value = text;
-    alertTimeOut = window.setTimeout(function(){
-        alertText.value = "";
-    },3000)
+    alertTimeOut = window.setTimeout(() => alertText.value = '', 3000);
 }
 
-function dateIsoToGregorian(date){
-    if(date !==undefined){
-        date = date.substring(0,10);
-        date = date.split("-");
-        date = date[2]+"/"+date[1]+"/"+date[0];
+function dateIsoToGregorian(date) {
+    if (date !== undefined) {
+        date = date.substring(0, 10);
+        date = date.split('-');
+        date = date[2] + '/' + date[1] + '/' + date[0];
     }
+
     return date;
 }
 
 function createEstadoCuenta() {
     predio.totales = getTotal(true);
-    predio.factura_predials = undefined
+    predio.factura_predials = undefined;
 
     axios.post(route('public.estado_cuentas.store'), { data: predio })
     .then(res => {
         window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank')
-    })
+    });
 }
 
-function createPazSalvo(){
-    window.open(route('public.paz_salvos'));
+function createPazSalvo() {
+    let data = {
+        id: props.predio.id,
+        codigo_catastro: props.predio.codigo_catastro,
+        valor_avaluo: props.predio.valor_avaluo,
+        direccion: props.predio.direccion,
+        hectareas: props.predio.hectareas,
+        metros_cuadrados: props.predio.metros_cuadrados,
+        area_construida: props.predio.area_construida,
+        documento: props.predio.documento,
+        nombre_propietario: props.predio.nombre_propietario,
+        propietarios: props.propietarios,
+        tesorecibocaja_id: 0,
+    };
+
+    axios.post(route('public.paz_y_salvos.store'), { data })
+    .then(res => {
+        if (res.data.error) {
+            // errorText.value = res.data.error
+            // isShowModal.value = true
+        } else {
+            window.open(route('public.paz_y_salvos.show', res.data.id), '_blank');
+        }
+    })
 }
 
 function createRecibo(pagoPse = false) {
     return new Promise((resolve, reject) => {
         let periodosFacturados = vigencias.filter(vigencia => vigencia.selected);
         periodosFacturados = periodosFacturados.reverse()
-        predio.totales = getTotal()
-        predio.factura_pagada = false
-        predio.facturado_desde = periodosFacturados[0].vigencia
-        predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
-        predio.factura_predials = undefined;
+        props.predio.totales = getTotal()
+        props.predio.factura_pagada = false
+        props.predio.facturado_desde = periodosFacturados[0].vigencia
+        props.predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
+        props.predio.factura_predials = undefined;
 
-        axios.post(route('public.factura_predials.store'), { data: predio })
+        axios.post(route('public.factura_predials.store'), { data: props.predio })
         .then(res => {
-            if(pagoPse){
-                console.log(res.data.id);
+            if (pagoPse) {
                 idFactura.value = res.data.id
-            }else{
+            } else {
                 window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
             }
+
             resolve(res.data);
         })
-        .catch(function(e){
+        .catch(function(e) {
             reject(e);
         });
-
     })
-
 }
 
 function search(evt) {
@@ -691,7 +744,7 @@ function show(predio_id) {
 function formatNumber(value){
     let number = isNaN(value) ? 0 : value
 
-    if (number < 0 ) {
+    if (number < 0) {
         number = Math.abs(number)
         number = '- $' + new Intl.NumberFormat('es-co').format(number)
     } else {
@@ -729,7 +782,7 @@ function getTotal(bypass = false) {
         'intereses_totales_sin_descuento': 0
     }
 
-    if(vigencias.length > 0) {
+    if (vigencias.length > 0) {
         vigencias.filter(vigencia => bypass || vigencia.selected).forEach(vigencia => {
             result.bomberil += vigencia.bomberil
             result.alumbrado += vigencia.alumbrado

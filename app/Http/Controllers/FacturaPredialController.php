@@ -6,12 +6,9 @@ use App\Helpers\OldLiquidacion;
 use App\Models\FacturaPredial;
 use App\Models\Predio;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\UnauthorizedException;
-use Milon\Barcode\Facades\DNS1DFacade;
 
 class FacturaPredialController extends Controller
 {
@@ -76,7 +73,7 @@ class FacturaPredialController extends Controller
             'data' => array_merge($data, [
                 'barcode' => FacturaPredial::generateBarcode(
                     $old_liquidacion_id,
-                    $data['liquidacion']['total_liquidacion'],
+                    $data['totales']['liquidacion'] ?? $data['liquidacion']['total_liquidacion'],
                     $data['pague_hasta']
                 )
             ]),

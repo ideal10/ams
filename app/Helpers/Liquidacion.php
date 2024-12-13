@@ -342,7 +342,7 @@ class Liquidacion
                 ) - $result['descuento_intereses']
             );
 
-            $result['intereses_totales_sin_descuento'] = round::pesos(
+            $result['intereses_totales_sin_descuento'] = Round::pesos(
                 $result['predial_intereses'] +
                 $result['bomberil_intereses'] +
                 $result['ambiental_intereses']

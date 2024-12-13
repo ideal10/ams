@@ -31,4 +31,18 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'wompi' => [
+        'endpoint' => env('WOMPI_ENDPOINT'),
+        'endpoint_local' => env('WOMPI_ENDPOINT_LOCAL'),
+    ],
+
+    'ecollect' => [
+        'endpoint' => env('ECOLLECT_ENDPOINT'),
+        'endpoint_local' => env('ECOLLECT_ENDPOINT_LOCAL'),
+    ],
+
+    'nuvei' => [
+        'endpoint' => env('NUVEI_ENDPOINT'),
+        'endpoint_local' => env('NUVEI_ENDPOINT_LOCAL'),
+    ],
 ];
