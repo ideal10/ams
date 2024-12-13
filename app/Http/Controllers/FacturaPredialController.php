@@ -73,7 +73,7 @@ class FacturaPredialController extends Controller
             'data' => array_merge($data, [
                 'barcode' => FacturaPredial::generateBarcode(
                     $old_liquidacion_id,
-                    $data['liquidacion']['total_liquidacion'],
+                    $data['totales']['liquidacion'] ?? $data['liquidacion']['total_liquidacion'],
                     $data['pague_hasta']
                 )
             ]),
