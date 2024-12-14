@@ -13,8 +13,7 @@ export default defineConfig({
     ],
     resolve: {
         alias: {
-            '~ziggy-vue': path.resolve(__dirname, 'vendor/tightenco/ziggy/dist/vue.es.js'),
-
+            'ziggy-js': path.resolve(__dirname, 'vendor/tightenco/ziggy'),
             '~Layouts': path.resolve(__dirname, 'resources/js/Layouts'),
             '~Pages': path.resolve(__dirname, 'resources/js/Pages'),
             '~Components': path.resolve(__dirname, 'resources/js/Components'),
