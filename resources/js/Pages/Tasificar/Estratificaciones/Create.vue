@@ -3,7 +3,13 @@ import Layout from '~Layouts/Tasificar.vue'
 import { useForm } from '@inertiajs/vue3'
 import { ref } from 'vue'
 import { FwbSelect } from 'flowbite-vue'
-import numbers from '~/js/numbers'
+
+// TODO: Change this into vue injection
+const numbers = {
+    decimal: value => new Intl.NumberFormat('es-CO', { style: 'decimal' }).format(value),
+    currency: (value, currency) => `${numbers.decimal(value)}  ${currency}`,
+    cop: value => `$${numbers.decimal(value)}`,
+};
 
 const props = defineProps({
     predioTipos: Array,
