@@ -4938,16 +4938,16 @@
         },
         {
             "name": "stancl/jobpipeline",
-            "version": "v1.7.1",
+            "version": "v1.7.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/archtechx/jobpipeline.git",
-                "reference": "59467693e6782d7f1995d19d2bf1558ec55d0afe"
+                "reference": "6b5aaa16a5c2b6ca32abcefd82c9c1320be8c2f3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/archtechx/jobpipeline/zipball/59467693e6782d7f1995d19d2bf1558ec55d0afe",
-                "reference": "59467693e6782d7f1995d19d2bf1558ec55d0afe",
+                "url": "https://api.github.com/repos/archtechx/jobpipeline/zipball/6b5aaa16a5c2b6ca32abcefd82c9c1320be8c2f3",
+                "reference": "6b5aaa16a5c2b6ca32abcefd82c9c1320be8c2f3",
                 "shasum": ""
             },
             "require": {
@@ -4978,9 +4978,9 @@
             "description": "Turn any series of jobs into Laravel listeners.",
             "support": {
                 "issues": "https://github.com/archtechx/jobpipeline/issues",
-                "source": "https://github.com/archtechx/jobpipeline/tree/v1.7.1"
+                "source": "https://github.com/archtechx/jobpipeline/tree/v1.7.2"
             },
-            "time": "2024-11-09T19:58:45+00:00"
+            "time": "2024-12-16T15:45:18+00:00"
         },
         {
             "name": "stancl/tenancy",
@@ -10262,6 +10262,6 @@
     "platform": {
         "php": "^8.2"
     },
-    "platform-dev": {},
+    "platform-dev": [],
     "plugin-api-version": "2.6.0"
 }
