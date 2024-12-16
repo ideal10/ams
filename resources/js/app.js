@@ -17,6 +17,28 @@ const numbers = {
 const month = month => new Date(new Date().getFullYear(), month - 1, 1).toLocaleString('es-CO', { month: 'long' });
 const date = date => new Date(date).toLocaleString('es-CO', { month: 'long', day: 'numeric', year: 'numeric' });
 
+const openPdf = evt => {
+    evt.target.dispatchEvent(new MouseEvent('click', { ctrlKey: true }));
+}
+
+const AMSPlugin = {
+    install: app => {
+        app.config.globalProperties.$numbers = numbers;
+        app.config.globalProperties.$month = month;
+        app.config.globalProperties.$date = date;
+        app.config.globalProperties.$goBack = () => window.history.back();
+        app.config.globalProperties.$goForward = () => window.history.forward();
+        app.config.globalProperties.$openPdf = openPdf;
+
+        app.provide('$numbers', numbers);
+        app.provide('$month', month);
+        app.provide('$date', date);
+        app.provide('$goBack', () => window.history.back());
+        app.provide('$goForward', () => window.history.forward());
+        app.provide('$openPdf', openPdf);
+    }
+};
+
 createInertiaApp({
     progress: {
         includeCSS: true
@@ -26,15 +48,8 @@ createInertiaApp({
         return pages[`./Pages/${name}.vue`];
     },
     setup({ el, App, props, plugin }) {
-        let app = createApp({ render: () => h(App, props) });
-
-        app.config.globalProperties.$numbers = numbers;
-        app.config.globalProperties.$month = month;
-        app.config.globalProperties.$date = date;
-        app.config.globalProperties.$goBack = () => window.history.back();
-        app.config.globalProperties.$goForward = () => window.history.forward();
-
-        app.use(plugin)
+        createApp({ render: () => h(App, props) }).use(plugin)
+            .use(AMSPlugin)
             .use(ZiggyVue)
             .use(LoadScript)
             .use(Vue3Signature)

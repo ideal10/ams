@@ -15,7 +15,7 @@ function softDelete(selectedElements) {
     router.reload()
 }
 
-function formatTarifa($numbers, tarifa) {
+function formatTarifa(tarifa) {
     if (tarifa.type == "\\App\\Models\\RangoAvaluo") {
         let desde = $numbers.currency(tarifa.desde, tarifa.unidad_monetaria)
         let hasta = tarifa.hasta === -1 ? 'En adelante' : $numbers.currency(tarifa.hasta, tarifa.unidad_monetaria)
@@ -56,7 +56,7 @@ function formatTarifa($numbers, tarifa) {
                 </td>
 
                 <td class="px-6 py-4">
-                    {{ formatTarifa($numbers, element.tarifa) }}
+                    {{ formatTarifa(element.tarifa) }}
                 </td>
 
                 <td class="px-6 py-4">

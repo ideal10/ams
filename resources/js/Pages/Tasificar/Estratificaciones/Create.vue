@@ -4,13 +4,6 @@ import { useForm } from '@inertiajs/vue3'
 import { ref } from 'vue'
 import { FwbSelect } from 'flowbite-vue'
 
-// TODO: Change this into vue injection
-const numbers = {
-    decimal: value => new Intl.NumberFormat('es-CO', { style: 'decimal' }).format(value),
-    currency: (value, currency) => `${numbers.decimal(value)}  ${currency}`,
-    cop: value => `$${numbers.decimal(value)}`,
-};
-
 const props = defineProps({
     predioTipos: Array,
     destinoEconomicos: Array,
@@ -28,9 +21,9 @@ const predioTiposSelect = props.predioTipos.map(x => ({ value: x.id, name: x.nom
 const destinoEconomicosSelect = props.destinoEconomicos.map(x => ({ value: x.id, name: x.nombre }))
 const rangoAvaluosSelect = props.rangoAvaluos.map(x => ({
     value: { id: x.id, type: '\\App\\Models\\RangoAvaluo'},
-    name: x.id + ' | ' + 'Desde ' + numbers.currency(x.desde, x.unidadMonetaria.nombre) +
+    name: x.id + ' | ' + 'Desde ' + $numbers.currency(x.desde, x.unidadMonetaria.nombre) +
         (x.hasta === -1 ? ' en adelante' :
-        ' hasta ' + numbers.currency(x.hasta, x.unidadMonetaria.nombre))
+        ' hasta ' + $numbers.currency(x.hasta, x.unidadMonetaria.nombre))
 }))
 const predioEstratosSelect = props.predioEstratos.map(x => ({
     value: { id: x.id, type: '\\App\\Models\\PredioEstrato' },
