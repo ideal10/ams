@@ -8,9 +8,9 @@ use App\Models\Descuento;
 use App\Models\Estatuto;
 use App\Models\Interes;
 use App\Models\Predio;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
+use Illuminate\Support\Carbon;
 use Tests\TestTenantCase;
 
 class LiquidacionTest extends TestTenantCase

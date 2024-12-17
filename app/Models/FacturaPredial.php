@@ -3,11 +3,10 @@
 namespace App\Models;
 
 use App\Helpers\OldLiquidacion;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Milon\Barcode\Facades\DNS1DFacade;
 
 class FacturaPredial extends Model

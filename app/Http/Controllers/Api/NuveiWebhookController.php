@@ -3,18 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Estatuto;
-use App\Models\Tenant;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\DB;
-use App\Models\Tesoreciboelectronico;
-use App\Models\Tesoreciboelectronico_det;
-use Carbon\Carbon;
-use App\Http\Controllers\Api\NuveiController;
-use App\Http\Controllers\Controller;
 use App\Models\FacturaPredial;
 use App\Models\Transaccion;
+use App\Models\Tesoreciboelectronico;
+use App\Models\Tesoreciboelectronico_det;
+use App\Http\Controllers\Api\NuveiController;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class NuveiWebhookController extends Controller
 {
