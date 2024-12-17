@@ -303,7 +303,7 @@ class Liquidacion
         }
 
         if ($apply_descuento == 1) {
-            $result['dias_mora'] = (integer) Interes::diasMora($from, $now);
+            $result['dias_mora'] = Interes::diasMora($from, $now);
 
             $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
             $result['predial_descuento_intereses'] = $this->calculate_tarifa(
@@ -348,7 +348,6 @@ class Liquidacion
 
             $result['total_liquidacion'] += $result['total_intereses'];
         }else if($apply_descuento == -1){
-
 
             $result['dias_mora'] = Interes::diasMora($from, $now);
 
