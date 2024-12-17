@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\Tesoreria\EstadoCuentasExport;
 use App\Models\EstadoCuenta;
 use App\Models\Predio;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\UnauthorizedException;
+use Maatwebsite\Excel\Facades\Excel;
 
 class EstadoCuentaController extends Controller
 {
@@ -78,5 +80,13 @@ class EstadoCuentaController extends Controller
         return Pdf::loadView('pdf.estado_cuenta', [
             'estadoCuenta' => $estadoCuenta
         ])->stream($estadoCuenta->id . '_' . now()->format('YmdHis') . '_estado-cuenta.pdf');
+    }
+
+    /**
+     * Generate an Excel file with the exported EstadoCuentas.
+     */
+    public function export()
+    {
+        return Excel::download(new EstadoCuentasExport, 'estado_cuentas.xlsx');
     }
 }
