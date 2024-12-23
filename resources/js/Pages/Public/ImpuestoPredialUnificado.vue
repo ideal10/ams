@@ -542,6 +542,8 @@ async function showEcollet(){
             loading.value = false
             let redirectUrl = response.data.eCollectUrl
             window.location.href = redirectUrl
+        } else {
+            console.error(response)
         }
     })
 }

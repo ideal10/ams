@@ -427,7 +427,7 @@ class EcollectWebhookController extends Controller
             }
         }
         //dd($transaction);
-        return inertia('Public/PagoConfirmadoEcollect', ['data' => $transaction]);
+        return inertia('Public/Ecollect/Review', ['data' => $transaction]);
         //return redirect('/PagoConfirmado')->with('status', $transaction);
 
         //return response()->json(['status' => 'success', 'data' => $transaction]);

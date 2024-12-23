@@ -75,6 +75,6 @@ class NuveiController extends Controller
             ->latest()
             ->first();
 
-        return inertia('Public/PagoConfirmadoNuvei', ['transaccion' => $transaccion]);
+        return inertia('Public/Nuvei/Review', ['transaccion' => $transaccion]);
     }
 }
