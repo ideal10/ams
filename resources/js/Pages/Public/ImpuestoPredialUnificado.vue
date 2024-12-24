@@ -234,12 +234,12 @@
                                     <svg class="fill-gray-300 dark:fill-gray-400 lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 512 512"><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zM432 248a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
                                 </button>
                             </div>
-                            <div  class="lg:mt-0 md:mt-5 block max-w-sm p-3 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
+                            <div class="lg:mt-0 md:mt-5 block max-w-sm p-3 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
                                 <p class="lg:text-sm md:text-4xl font-normal text-gray-700 dark:text-gray-400"><span class="font-bold">Total:</span> {{ formatNumber(getTotal().liquidacion) }}</p>
                             </div>
                         </div>
                         <div v-if="vigencias.length > 0" class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
-                            <table  class="w-full lg:text-xs md:text-3xl text-center  text-gray-500 dark:text-gray-400">
+                            <table class="w-full lg:text-xs md:text-3xl text-center  text-gray-500 dark:text-gray-400">
                                 <thead class="text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
                                     <tr>
                                         <th scope="col" class="p-4">
@@ -263,16 +263,16 @@
                                         <th scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Intereses Predial
                                         </th>
-                                        <th  v-if="vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Sobretasa Bomberil
                                         </th>
-                                        <th  v-if="vigencias[0].estatuto.ambiental" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="vigencias[0].estatuto.ambiental" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Sobretasa Ambiental
                                         </th>
-                                        <th  v-if="vigencias[0].estatuto.ambiental || vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="vigencias[0].estatuto.ambiental || vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Sobretasa intereses
                                         </th>
-                                        <th  v-if="vigencias[0].estatuto.alumbrado" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="vigencias[0].estatuto.alumbrado" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Alumbrado
                                         </th>
                                         <th scope="col" class="px-6 py-3 whitespace-nowrap">
@@ -284,7 +284,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-for="vigencia in vigencias" :key="vigencia.vigencia"  class="text-center bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                                    <tr v-for="vigencia in vigencias" :key="vigencia.vigencia" class="text-center bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
                                         <td class="w-4 p-4">
                                             <div class="flex items-center">
                                                 <input id="checkbox-table-search-3" type="checkbox" :checked="vigencia.selected" @change="evt => updateCheckAll(evt, vigencia)" class="lg:w-4 lg:h-4 md:w-10 md:h-10 text-greenp1 bg-gray-100 border-gray-300 rounded focus:ring-greenp1 dark:focus:ring-greenp1 dark:ring-offset-gray-800 dark:focus:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
@@ -306,16 +306,16 @@
                                         <td class="px-6 py-4">
                                             {{ formatNumber(vigencia.predial_intereses) }}
                                         </td>
-                                        <td  v-if="vigencias[0].estatuto.bomberil" class="px-6 py-4">
+                                        <td v-if="vigencias[0].estatuto.bomberil" class="px-6 py-4">
                                             {{ formatNumber(vigencia.bomberil) }}
                                         </td>
-                                        <td  v-if="vigencias[0].estatuto.ambiental" class="px-6 py-4">
+                                        <td v-if="vigencias[0].estatuto.ambiental" class="px-6 py-4">
                                             {{ formatNumber(vigencia.ambiental) }}
                                         </td>
                                         <td v-if="vigencias[0].estatuto.ambiental || vigencias[0].estatuto.bomberil" class="px-6 py-4">
                                             {{ formatNumber(vigencia.ambiental_intereses + vigencia.bomberil_intereses) }}
                                         </td>
-                                        <td  v-if="vigencias[0].estatuto.alumbrado" class="px-6 py-4">
+                                        <td v-if="vigencias[0].estatuto.alumbrado" class="px-6 py-4">
                                             {{  formatNumber(vigencia.alumbrado) }}
                                         </td>
                                         <td class="px-6 py-4">
@@ -338,13 +338,13 @@
                                         <th scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Total predial
                                         </th>
-                                        <th  v-if="predio !='' && vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="predio != '' && vigencias[0].estatuto.bomberil" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Total bomberil
                                         </th>
-                                        <th v-if="predio !='' && vigencias[0].estatuto.ambiental" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="predio != '' && vigencias[0].estatuto.ambiental" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Total ambiental
                                         </th>
-                                        <th v-if="predio !='' && vigencias[0].estatuto.alumbrado" scope="col" class="px-6 py-3 whitespace-nowrap">
+                                        <th v-if="predio != '' && vigencias[0].estatuto.alumbrado" scope="col" class="px-6 py-3 whitespace-nowrap">
                                             Total alumbrado
                                         </th>
                                         <th scope="col" class="px-6 py-3 whitespace-nowrap">
@@ -517,23 +517,20 @@ async function showEcollet(){
 
     loading.value = true
 
-    let total = parseInt(getTotal().liquidacion);
-    let SrvCode = idFactura.value;
-    let uuid = uuidv7();
-    let urlRedirect = route('public.ecollect.review', { uuid });
+    let TransValue = parseInt(getTotal().liquidacion);
+    let SrvCode = idFactura.value; // SrvCode has to be 1001 in testing
+    let UUID = uuidv7();
+    let URLRedirect = route('public.ecollect.review', { uuid: UUID });
 
     const data = {
         EntityCode: tenant.ecollect_entity_code,
-        SrvCode: 1001,
-        TransValue: total,
         SrvCurrency: 'COP',
-        URLRedirect: urlRedirect,
-        URLResponse: null,
         LangCode: 'ES',
-        ReferenceArray: [
-            'CC',
-        ],
-        UUID: uuid
+        ReferenceArray: ['CC'],
+        TransValue,
+        SrvCode,
+        UUID,
+        URLRedirect
     };
 
     axios.post(route('public.ecollect.transaction'), data)
