@@ -12,6 +12,7 @@ class EcollectController extends Controller
     protected $base_url;
     protected $api_key;
     protected $entity_code;
+    protected $service_code;
 
     public function __construct()
     {
@@ -66,15 +67,20 @@ class EcollectController extends Controller
     {
         $this->api_key = tenant('ecollect_api_key');
         $this->entity_code = tenant('ecollect_entity_code');
+        $this->service_code = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
+            ? 1001
+            : tenant('ecollect_service_code');
 
-        $data = $request->validate([
-            'EntityCode' => 'required',
-            'SrvCode' => 'required|integer',
+        $data = array_merge($request->validate([
             'TransValue' => 'required|numeric',
-            'SrvCurrency' => 'required|string',
-            'URLRedirect' => 'required',
-            'LangCode' => 'required',
-            'ReferenceArray' => 'required',
+            'UUID' => 'required|string',
+        ]), [
+            'SrvCurrency' => 'COP',
+            'LangCode' => 'ES',
+            'ReferenceArray' => ['CC'],
+            'EntityCode' => $this->entity_code,
+            'SrvCode' => $this->service_code,
+            'URLRedirect' => route('public.ecollect.review', ['uuid' => $request->input('UUID')])
         ]);
 
         try {

@@ -25,7 +25,21 @@ class NuveiController extends Controller
         $this->api_key = tenant()->nuvei_api_key;
         $this->api_login = tenant()->nuvei_api_login;
 
-        $data = $request->all();
+        $data = array_merge_recursive($request->all(), [
+            'user' => [
+                'email' => 'mail@example.com'
+            ],
+            'order' => [
+                'installments_type' => -1,
+                'currency' => 'COP',
+                'vat' => 0
+            ],
+            'configuration' => [
+                'partial_payment' => false,
+                'expiration_days' => 1,
+                'allowed_payment_methods' => ['All']
+            ]
+        ]);
 
         $unix_timestamp = now()->timestamp;
         $uniq_token_string = $this->api_key . $unix_timestamp;

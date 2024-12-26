@@ -1,3 +1,284 @@
+<script setup>
+import Layout from './Layout.vue';
+import CardImpuestos from './Components/CardImpuestos.vue';
+import Loading from '../../Components/Loading.vue';
+import { ref, computed, onMounted } from 'vue';
+import { usePage, router } from '@inertiajs/vue3';
+import axios from 'axios';
+import { loadScript } from 'vue-plugin-load-script';
+import { v7 as uuidv7 } from 'uuid';
+
+const page = usePage();
+const tenant = computed(() => page.props.tenant);
+
+const props = defineProps({ predios: Array, predio: Object, propietarios: Array });
+const vigencias = computed(() => props.predio.liquidacion?.vigencias ?? []);
+const facturasGeneradas = computed(() => props.predio?.factura_predials ?? []);
+const total = computed(() => getTotal());
+
+const loading = ref(false);
+const isCheckAll = ref(true);
+const alertText = ref('');
+const factura_id = ref('');
+
+let alertTimeOut;
+
+function dateIsoToGregorian(date) {
+    if (date !== undefined) {
+        date = date.substring(0, 10);
+        date = date.split('-');
+        date = date[2] + '/' + date[1] + '/' + date[0];
+    }
+
+    return date;
+}
+
+onMounted(() => {
+    isCheckAll.value = true;
+    vigencias.value.forEach(v => v.selected = true);
+});
+
+function updateCheckAll(evt, vigencia) {
+    if (evt.target.id === 'checkbox-table-search-all') {
+        isCheckAll.value = evt.target.checked;
+        vigencias.value.forEach(v => v.selected = evt.target.checked);
+    } else {
+        vigencia.selected = evt.target.checked;
+
+        if (!evt.target.checked) {
+            isCheckAll.value = false
+        } else if (vigencias.value.every(v => v.selected)) {
+            isCheckAll.value = true
+        }
+    }
+}
+
+function hideAlert(text) {
+    alertText.value = text;
+    window.clearTimeout(alertTimeOut);
+    alertTimeOut = window.setTimeout(() => alertText.value = '', 3000);
+}
+
+function search(evt) {
+    router.get(route('public.impuesto_predial_unificado'), { search: evt.target.value }, { preserveState: true });
+}
+
+function show(predio_id) {
+    router.get(route('public.impuesto_predial_unificado'), { predio_id });
+}
+
+function showRecibo(id) {
+    let factura = facturasGeneradas.value.find(x => x.id == id);
+
+    if (factura.data.factura_pagada) {
+        hideAlert('La factura ya está pagada');
+        return false;
+    }
+
+    let vencimiento_date = new Date(factura.data.pague_hasta);
+    let now = new Date();
+
+    vencimiento_date.setHours(23, 59, 0, 0);
+    now.setHours(now.getHours(), now.getMinutes(), 0, 0);
+
+    if (dateActual > vencimiento_date){
+        hideAlert('La factura ya está vencida');
+        return false;
+    }
+
+    window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank');
+}
+
+function createEstadoCuenta() {
+    props.predio.totales = getTotal(true);
+    let { factura_predials: _, ...clean_predio } = props.predio;
+
+    return axios.post(route('public.estado_cuentas.store'), { data: clean_predio })
+    .then(res => {
+        window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank');
+    });
+}
+
+function createPazSalvo() {
+    let data = {
+        id: props.predio.id,
+        codigo_catastro: props.predio.codigo_catastro,
+        valor_avaluo: props.predio.valor_avaluo,
+        direccion: props.predio.direccion,
+        hectareas: props.predio.hectareas,
+        metros_cuadrados: props.predio.metros_cuadrados,
+        area_construida: props.predio.area_construida,
+        documento: props.predio.documento,
+        nombre_propietario: props.predio.nombre_propietario,
+        propietarios: props.propietarios,
+        tesorecibocaja_id: 0,
+    };
+
+    return axios.post(route('public.paz_y_salvos.store'), { data })
+    .then(res => {
+        if (res.data.error) {
+            // errorText.value = res.data.error
+            // isShowModal.value = true
+        } else {
+            window.open(route('public.paz_y_salvos.show', res.data.id), '_blank');
+        }
+    });
+}
+
+function createRecibo(pagoPse = false) {
+    let periodosFacturados = vigencias.filter(v => v.selected).reverse();
+
+    props.predio.totales = total.value;
+    props.predio.factura_pagada = false;
+    props.predio.facturado_desde = periodosFacturados.min(x => x.vigencia);
+    props.predio.facturado_hasta = periodosFacturados.max(x => x.vigencia);
+    let { factura_predials: _, ...clean_predio } = props.predio;
+
+    return axios.post(route('public.factura_predials.store'), { data: clean_predio })
+    .then(res => {
+        if (pagoPse) {
+            factura_id.value = res.data.id;
+        } else {
+            window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank');
+        }
+
+        return res.data;
+    });
+}
+
+function getTotal(bypass = false) {
+    let result = {
+        'bomberil': 0,
+        'alumbrado': 0,
+        'ambiental': 0,
+        'intereses': 0,
+        'descuentos': 0,
+        'liquidacion': 0,
+        'predial': 0,
+        'total_avaluo': 0,
+        'intereses_totales_sin_descuento': 0
+    }
+
+    vigencias.value.filter(v => bypass || v.selected).forEach(v => {
+        result.bomberil += v.bomberil
+        result.alumbrado += v.alumbrado
+        result.ambiental += v.ambiental
+        result.intereses += v.total_intereses
+        result.descuentos += v.descuento_intereses
+        result.liquidacion += v.total_liquidacion
+        result.predial += v.predial
+        result.total_avaluo += v.valor_avaluo
+        result.intereses_totales_sin_descuento += v.intereses_totales_sin_descuento
+    });
+
+    return result;
+}
+
+function processPayment() {
+    switch (tenant.value.pasarela_pago) {
+        case 'wompi':
+            showWompi().catch(e => console.error(e));
+            break;
+        case 'ecollect':
+            showEcollet().catch(e => console.error(e));
+            break;
+        case 'nuvei':
+            showNuvei().catch(e => console.error(e));
+            break;
+        default:
+            break;
+    }
+}
+
+async function showWompi() {
+    await loadScript('https://checkout.wompi.co/widget.js');
+    await createRecibo(true);
+
+    let reference = uuidv7();
+    let amount_in_cents = total.value.liquidacion * 100;
+    let factura_id = factura_id.value;
+
+    return axios.post(route('public.wompi.transaction'), {
+        reference,
+        amount_in_cents,
+        factura_id,
+    }).then(res => {
+        if (res.status === 200) {
+            /*
+            window.open('https://checkout.wompi.co/p?' +
+                new URLSearchParams({
+                    'public-key': res.data.publicKey,
+                    'currency': res.data.currency,
+                    'amount-in-cents': res.data.amountInCents,
+                    'reference': res.data.reference,
+                    'signature:integrity': res.data.signature.integrity,
+                    'redirect-url': res.data.redirectUrl,
+                })
+            );
+            */
+
+            let checkout = new WidgetCheckout(res.data);
+            checkout.open(() => undefined);
+        }
+    });
+}
+
+async function showEcollet() {
+    await createRecibo(true);
+
+    loading.value = true
+
+    let TransValue = total.value.liquidacion;
+    let UUID = uuidv7();
+
+    return axios.post(route('public.ecollect.transaction'), { TransValue, UUID })
+    .then(res => {
+        if (res.data.ReturnCode === 'SUCCESS') {
+            loading.value = false;
+            let eCollectUrl = res.data.eCollectUrl;
+            window.open(eCollectUrl);
+        }
+    });
+}
+
+async function showNuvei() {
+    await createRecibo(true);
+
+    let amount = total.value.liquidacion;
+    let dev_reference = factura_id.value;
+    let uuid = uuidv7();
+    let url = route('public.nuvei.review', { uuid });
+
+    const data = {
+        user: {
+            id: props.predio.orden,
+            name: props.predio.nombre_propietario.substring(0, props.predio.nombre_propietario.indexOf(' ')) ?? '*',
+            last_name: props.predio.nombre_propietario.substring(props.predio.nombre_propietario.indexOf(' ') + 1) ?? '*',
+        },
+        order: {
+            description: factura_id,
+            dev_reference,
+            amount,
+        },
+        configuration: {
+            success_url: url,
+            failure_url: url,
+            pending_url: url,
+            review_url: url
+        }
+    };
+
+    return axios.post(route('public.nuvei.transaction'), data)
+    .then(res => {
+        if (res.data.success === true) {
+            loading.value = false;
+            let payment_url = res.data.data.payment.payment_url;
+            window.open(payment_url);
+        }
+    });
+}
+</script>
+
 <template>
     <Layout v-slot="{ login, showModal, hideModal }">
             <div id="toast-danger" :class="{'hidden':alertText==''}" class="fixed top-0 right-0 z-40 mt-10 mr-5 flex items-center w-full lg:max-w-xs md:max-w-lg p-4 mb-4 text-gray-500 bg-white rounded-lg border border-red-400 dark:text-gray-400 dark:bg-gray-800" role="alert">
@@ -150,7 +431,7 @@
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
                                 <p class="px-5 font-bold">Avalúo vigente:</p>
-                                <p class="px-5 text-black dark:text-gray-400">{{ formatNumber(predio.valor_avaluo) }}</p>
+                                <p class="px-5 text-black dark:text-gray-400">{{ $numbers.cop(predio.valor_avaluo) }}</p>
                             </td>
                         </tr>
                         <tr class="bg-gray-200 border-gray-200 dark: dark:border-gray-700 dark:bg-gray-700 dark:text-white">
@@ -216,11 +497,11 @@
                     <div class="hidden rounded-lg bg-white dark:bg-gray-800" id="periodos" role="tabpanel" aria-labelledby="periodos-tab">
                         <div class="flex justify-between items-center lg:flex-row md:flex-col">
                             <div class="flex flex-wrap justify-start lg:space-x-3 lg:m-0 md:space-x-0 md:mt-10 lg:space-y-0 md:space-y-6">
-                                <button type="button" :disabled="vigencias.length <= 0 || vigencias.filter(vigencia => vigencia.selected).length == 0" @click="pasarelaPago" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
+                                <button type="button" :disabled="vigencias.length <= 0 || vigencias.filter(v => v.selected).length == 0" @click="processPayment" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
                                     <span>Pagar en línea</span>
                                     <svg :class="{'fill-gray-300 group-hover:fill-gray-300 dark:fill-gray-400 dark:group-hover:fill-gray-400':vigencias.filter(vigencia => vigencia.selected).length == 0,'fill-blue-600 group-hover:fill-white dark:fill-white':vigencias.filter(vigencia => vigencia.selected)}" class="lg:w-5 lg:h-5 md:w-10 md:h-10"  xmlns="http://www.w3.org/2000/svg" enable-background="new 0 0 24 24" height="24px" viewBox="0 0 24 24" width="24px" fill="none"><g><rect fill="none" height="24" width="24"/></g><g><path d="M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10s10-4.48,10-10S17.52,2,12,2z M12,20c-4.41,0-8-3.59-8-8c0-4.41,3.59-8,8-8 s8,3.59,8,8C20,16.41,16.41,20,12,20z M12.89,11.1c-1.78-0.59-2.64-0.96-2.64-1.9c0-1.02,1.11-1.39,1.81-1.39 c1.31,0,1.79,0.99,1.9,1.34l1.58-0.67c-0.15-0.44-0.82-1.91-2.66-2.23V5h-1.75v1.26c-2.6,0.56-2.62,2.85-2.62,2.96 c0,2.27,2.25,2.91,3.35,3.31c1.58,0.56,2.28,1.07,2.28,2.03c0,1.13-1.05,1.61-1.98,1.61c-1.82,0-2.34-1.87-2.4-2.09L8.1,14.75 c0.63,2.19,2.28,2.78,3.02,2.96V19h1.75v-1.24c0.52-0.09,3.02-0.59,3.02-3.22C15.9,13.15,15.29,11.93,12.89,11.1z"/></g></svg>
                                 </button>
-                                <button type="button" @click="createRecibo(false)" :disabled="vigencias.length <= 0 || vigencias.filter(vigencia => vigencia.selected).length == 0" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
+                                <button type="button" @click="createRecibo(false)" :disabled="vigencias.length <= 0 || vigencias.filter(v => v.selected).length == 0" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 hover:bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:bg-gray-800':vigencias.filter(vigencia => vigencia.selected).length == 0,'text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700':vigencias.filter(vigencia => vigencia.selected).length>0}" class="group flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5">
                                     <span>Imprimir liquidación predial</span>
                                     <svg :class="{'fill-gray-300 group-hover:fill-gray-300 dark:fill-gray-400 dark:group-hover:fill-gray-400':vigencias.filter(vigencia => vigencia.selected).length == 0,'fill-blue-600 group-hover:fill-white dark:fill-white':vigencias.filter(vigencia => vigencia.selected)}" class="lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 384 512"><path d="M14 2.2C22.5-1.7 32.5-.3 39.6 5.8L80 40.4 120.4 5.8c9-7.7 22.3-7.7 31.2 0L192 40.4 232.4 5.8c9-7.7 22.3-7.7 31.2 0L304 40.4 344.4 5.8c7.1-6.1 17.1-7.5 25.6-3.6s14 12.4 14 21.8V488c0 9.4-5.5 17.9-14 21.8s-18.5 2.5-25.6-3.6L304 471.6l-40.4 34.6c-9 7.7-22.3 7.7-31.2 0L192 471.6l-40.4 34.6c-9 7.7-22.3 7.7-31.2 0L80 471.6 39.6 506.2c-7.1 6.1-17.1 7.5-25.6 3.6S0 497.4 0 488V24C0 14.6 5.5 6.1 14 2.2zM96 144c-8.8 0-16 7.2-16 16s7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96zM80 352c0 8.8 7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96c-8.8 0-16 7.2-16 16zM96 240c-8.8 0-16 7.2-16 16s7.2 16 16 16H288c8.8 0 16-7.2 16-16s-7.2-16-16-16H96z"/></svg>
                                 </button>
@@ -235,7 +516,7 @@
                                 </button>
                             </div>
                             <div class="lg:mt-0 md:mt-5 block max-w-sm p-3 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
-                                <p class="lg:text-sm md:text-4xl font-normal text-gray-700 dark:text-gray-400"><span class="font-bold">Total:</span> {{ formatNumber(getTotal().liquidacion) }}</p>
+                                <p class="lg:text-sm md:text-4xl font-normal text-gray-700 dark:text-gray-400"><span class="font-bold">Total:</span> {{ $numbers.cop(total.liquidacion) }}</p>
                             </div>
                         </div>
                         <div v-if="vigencias.length > 0" class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
@@ -295,34 +576,34 @@
                                             {{ vigencia.vigencia }}
                                         </td>
                                         <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.valor_avaluo) }}
+                                            {{ $numbers.cop(vigencia.valor_avaluo) }}
                                         </td>
                                         <td class="px-6 py-4">
                                             {{ vigencia.tasa_por_mil }}
                                         </td>
                                         <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.predial) }}
+                                            {{ $numbers.cop(vigencia.predial) }}
                                         </td>
                                         <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.predial_intereses) }}
+                                            {{ $numbers.cop(vigencia.predial_intereses) }}
                                         </td>
                                         <td v-if="vigencias[0].estatuto.bomberil" class="px-6 py-4">
-                                            {{ formatNumber(vigencia.bomberil) }}
+                                            {{ $numbers.cop(vigencia.bomberil) }}
                                         </td>
                                         <td v-if="vigencias[0].estatuto.ambiental" class="px-6 py-4">
-                                            {{ formatNumber(vigencia.ambiental) }}
+                                            {{ $numbers.cop(vigencia.ambiental) }}
                                         </td>
                                         <td v-if="vigencias[0].estatuto.ambiental || vigencias[0].estatuto.bomberil" class="px-6 py-4">
-                                            {{ formatNumber(vigencia.ambiental_intereses + vigencia.bomberil_intereses) }}
+                                            {{ $numbers.cop(vigencia.ambiental_intereses + vigencia.bomberil_intereses) }}
                                         </td>
                                         <td v-if="vigencias[0].estatuto.alumbrado" class="px-6 py-4">
-                                            {{  formatNumber(vigencia.alumbrado) }}
+                                            {{  $numbers.cop(vigencia.alumbrado) }}
                                         </td>
                                         <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.descuento_intereses) }}
+                                            {{ $numbers.cop(vigencia.descuento_intereses) }}
                                         </td>
                                         <td class="px-6 py-4">
-                                            {{ formatNumber(vigencia.total_liquidacion) }}
+                                            {{ $numbers.cop(vigencia.total_liquidacion) }}
                                         </td>
                                     </tr>
                                 </tbody>
@@ -361,28 +642,28 @@
                                 <tbody>
                                     <tr class="text-center border-b border-gray-200 dark:border-gray-700">
                                         <td  class="px-2 py-4 dark:bg-gray-800">
-                                            <p class="px-5 py-2">{{ formatNumber(getTotal().total_avaluo) }}</p>
+                                            <p class="px-5 py-2">{{ $numbers.cop(total.total_avaluo) }}</p>
                                         </td>
                                         <td  class="px-2 py-4 dark:bg-gray-800">
-                                            <p class="px-5 py-2">{{ formatNumber(getTotal().predial) }}</p>
+                                            <p class="px-5 py-2">{{ $numbers.cop(total.predial) }}</p>
                                         </td>
-                                        <td   v-if="predio !='' && vigencias[0].estatuto.bomberil" class="px-2 py-4 dark:bg-gray-800">
-                                            <p class="px-5 py-2">{{ formatNumber(getTotal().bomberil)}}</p>
+                                        <td v-if="predio !='' && vigencias[0].estatuto.bomberil" class="px-2 py-4 dark:bg-gray-800">
+                                            <p class="px-5 py-2">{{ $numbers.cop(total.bomberil)}}</p>
                                         </td>
-                                        <td  v-if="predio !='' && vigencias[0].estatuto.ambiental" class="px-2 py-4 dark:bg-gray-800">
-                                            <p class="px-5 py-2">{{ formatNumber(getTotal().ambiental) }}</p>
+                                        <td v-if="predio !='' && vigencias[0].estatuto.ambiental" class="px-2 py-4 dark:bg-gray-800">
+                                            <p class="px-5 py-2">{{ $numbers.cop(total.ambiental) }}</p>
                                         </td>
-                                        <td  v-if="predio !='' && vigencias[0].estatuto.alumbrado"  class="px-2 py-4 dark:bg-gray-800">
-                                            <p class="px-5 py-2">{{ formatNumber(getTotal().alumbrado) }}</p>
+                                        <td v-if="predio !='' && vigencias[0].estatuto.alumbrado"  class="px-2 py-4 dark:bg-gray-800">
+                                            <p class="px-5 py-2">{{ $numbers.cop(total.alumbrado) }}</p>
                                         </td>
                                         <td  class="px-2 py-4 dark:bg-gray-800">
-                                            <p class="px-5 py-2 ">{{ formatNumber(getTotal().intereses) }}</p>
+                                            <p class="px-5 py-2 ">{{ $numbers.cop(total.intereses) }}</p>
                                         </td>
                                         <td class="px-2 py-4  dark:bg-gray-800">
-                                            <p class="px-5 py-2">{{ formatNumber(getTotal().descuentos) }}</p>
+                                            <p class="px-5 py-2">{{ $numbers.cop(total.descuentos) }}</p>
                                         </td>
                                         <td  class="px-2 py-4 font-bold dark:bg-gray-800">
-                                            <p class="px-5 py-2 dark:text-white">{{ formatNumber(getTotal().liquidacion) }}</p>
+                                            <p class="px-5 py-2 dark:text-white">{{ $numbers.cop(total.liquidacion) }}</p>
                                         </td>
                                     </tr>
                                 </tbody>
@@ -437,7 +718,7 @@
                                             {{ factura.data.facturado_hasta }}
                                         </td>
                                         <td class="px-6 py-4">
-                                            {{ formatNumber(factura.data.totales.liquidacion) }}
+                                            {{ $numbers.cop(factura.data.totales.liquidacion) }}
                                         </td>
                                         <td class="px-6 py-4 text-center">
                                             <span v-if="factura.data.factura_pagada" class="bg-green-500 text-white lg:text-xs md:text-2xl font-medium me-2 px-2.5 py-0.5 rounded dark:bg-green-900 dark:text-green-300">Pagado</span>
@@ -462,339 +743,3 @@
     <Loading v-show="loading" />
 
 </template>
-
-<script setup>
-import Layout from './Layout.vue'
-import { ref, computed, onMounted } from 'vue';
-import { usePage, router } from '@inertiajs/vue3';
-import axios from 'axios'
-import CardImpuestos from './Components/CardImpuestos.vue';
-import Loading from '../../Components/Loading.vue';
-import { loadScript } from "vue-plugin-load-script";
-import { v7 as uuidv7 } from 'uuid';
-
-const page = usePage();
-const tenant = page.props.tenant;
-
-const loading = ref(false)
-
-const props = defineProps({ predios: Object, predio: Object, propietarios: Array })
-const isCheckAll = ref(true)
-const alertText = ref("");
-const integrity = ref("");
-let idFactura = ref("");
-let alertTimeOut;
-let predio = props.predio
-let vigencias = predio.liquidacion?.vigencias ?? []
-
-const facturasGeneradas = computed(() => props.predio?.factura_predials ?? [])
-
-// Definir la pasarela de pago
-function pasarelaPago() {
-    switch (tenant.pasarela_pago) {
-        case 'wompi':
-            showWompi();
-            break;
-        case 'ecollect':
-            showEcollet();
-            break;
-        case 'nuvei':
-            showNuvei();
-            break;
-        default:
-            break;
-    }
-}
-
-/**
- * Crear transacción de pago con Ecollect
- *
- * Este método crea una transacción de pago con Ecollect y redirige a la
- * página de pago de la transacción.
- */
-async function showEcollet(){
-    await createRecibo(true)
-
-    loading.value = true
-
-    let TransValue = parseInt(getTotal().liquidacion);
-    let SrvCode = idFactura.value; // SrvCode has to be 1001 in testing
-    let UUID = uuidv7();
-    let URLRedirect = route('public.ecollect.review', { uuid: UUID });
-
-    const data = {
-        EntityCode: tenant.ecollect_entity_code,
-        SrvCurrency: 'COP',
-        LangCode: 'ES',
-        ReferenceArray: ['CC'],
-        TransValue,
-        SrvCode,
-        UUID,
-        URLRedirect
-    };
-
-    axios.post(route('public.ecollect.transaction'), data)
-    .then(response => {
-        if (response.data.ReturnCode === 'SUCCESS') {
-            loading.value = false
-            let redirectUrl = response.data.eCollectUrl
-            window.location.href = redirectUrl
-        } else {
-            console.error(response)
-        }
-    })
-}
-
-async function showNuvei() {
-    await createRecibo(true)
-
-    let total = parseInt(getTotal().liquidacion);
-    let factura_id = idFactura.value;
-    let uuid = uuidv7();
-    let urlRedirect = route('public.nuvei.review', { uuid });
-
-    const data = {
-        user: {
-            id: predio.orden,
-            email: 'mail@example.com',
-            name: predio.nombre_propietario.substring(0, predio.nombre_propietario.indexOf(' ')) ?? '*',
-            last_name: predio.nombre_propietario.substring(predio.nombre_propietario.indexOf(' ') + 1) ?? '*',
-        },
-        order: {
-            dev_reference: uuid,
-            description: factura_id,
-            amount: total,
-            installments_type: -1,
-            currency: 'COP',
-            vat: 0
-        },
-        configuration: {
-            partial_payment: false,
-            expiration_days: 1,
-            allowed_payment_methods: ['All'],
-            success_url: urlRedirect,
-            failure_url: urlRedirect,
-            pending_url: urlRedirect,
-            review_url: urlRedirect
-        }
-    };
-
-    axios.post(route('public.nuvei.transaction'), data)
-    .then(response => {
-        if (response.data.success === true) {
-            loading.value = false
-            let redirectUrl = response.data.data.payment.payment_url
-            window.location.href = redirectUrl
-        }
-    })
-}
-
-async function showWompi() {
-    loadScript('https://checkout.wompi.co/widget.js')
-    .then(async () => {
-        await createRecibo(true);
-
-        let reference = uuidv7();
-        let amount_in_cents = parseInt(getTotal().liquidacion) * 100;
-        let factura_id = idFactura.value;
-
-        axios.post(route('public.wompi.transaction'), {
-            reference,
-            amount_in_cents,
-            factura_id,
-        }).then(response => {
-            if (response.status === 200) {
-                /*
-                window.open('https://checkout.wompi.co/p?' +
-                    new URLSearchParams({
-                        'public-key': response.data.publicKey,
-                        'currency': response.data.currency,
-                        'amount-in-cents': response.data.amountInCents,
-                        'reference': response.data.reference,
-                        'signature:integrity': response.data.signature.integrity,
-                        'redirect-url': response.data.redirectUrl,
-                    })
-                );
-                */
-
-                let checkout = new WidgetCheckout(response.data);
-                checkout.open(() => undefined);
-            }
-        });
-    })
-    .catch(e => console.error(e));
-}
-
-onMounted(() => {
-    isCheckAll.value = true
-    vigencias.forEach(vigencia => vigencia.selected = true)
-})
-
-function showRecibo(id) {
-    let factura = {};
-    facturasGeneradas.value.forEach(fa => {
-        if(fa.id == id){
-            factura = fa;
-            return;
-        }
-    });
-    let horaActual = new Date();
-    let dateVencimiento = new Date(factura.data.pague_hasta);
-    let dateActual =new Date();
-    dateVencimiento.setHours(23,59,0,0)
-    dateActual.setHours(horaActual.getHours(), horaActual.getMinutes(),0,0);
-    if(factura.data.factura_pagada){
-        window.clearTimeout(alertTimeOut)
-        hideAlert("La factura ya está pagada");
-        return false;
-    }else if(dateActual > dateVencimiento){
-        window.clearTimeout(alertTimeOut)
-        hideAlert("La factura ya está vencida");
-        return false;
-    }
-    window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank')
-}
-
-function hideAlert(text) {
-    alertText.value = text;
-    alertTimeOut = window.setTimeout(() => alertText.value = '', 3000);
-}
-
-function dateIsoToGregorian(date) {
-    if (date !== undefined) {
-        date = date.substring(0, 10);
-        date = date.split('-');
-        date = date[2] + '/' + date[1] + '/' + date[0];
-    }
-
-    return date;
-}
-
-function createEstadoCuenta() {
-    predio.totales = getTotal(true);
-    predio.factura_predials = undefined;
-
-    axios.post(route('public.estado_cuentas.store'), { data: predio })
-    .then(res => {
-        window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank')
-    });
-}
-
-function createPazSalvo() {
-    let data = {
-        id: props.predio.id,
-        codigo_catastro: props.predio.codigo_catastro,
-        valor_avaluo: props.predio.valor_avaluo,
-        direccion: props.predio.direccion,
-        hectareas: props.predio.hectareas,
-        metros_cuadrados: props.predio.metros_cuadrados,
-        area_construida: props.predio.area_construida,
-        documento: props.predio.documento,
-        nombre_propietario: props.predio.nombre_propietario,
-        propietarios: props.propietarios,
-        tesorecibocaja_id: 0,
-    };
-
-    axios.post(route('public.paz_y_salvos.store'), { data })
-    .then(res => {
-        if (res.data.error) {
-            // errorText.value = res.data.error
-            // isShowModal.value = true
-        } else {
-            window.open(route('public.paz_y_salvos.show', res.data.id), '_blank');
-        }
-    })
-}
-
-function createRecibo(pagoPse = false) {
-    return new Promise((resolve, reject) => {
-        let periodosFacturados = vigencias.filter(vigencia => vigencia.selected);
-        periodosFacturados = periodosFacturados.reverse()
-        props.predio.totales = getTotal()
-        props.predio.factura_pagada = false
-        props.predio.facturado_desde = periodosFacturados[0].vigencia
-        props.predio.facturado_hasta = periodosFacturados[periodosFacturados.length-1].vigencia;
-        props.predio.factura_predials = undefined;
-
-        axios.post(route('public.factura_predials.store'), { data: props.predio })
-        .then(res => {
-            if (pagoPse) {
-                idFactura.value = res.data.id
-            } else {
-                window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank')
-            }
-
-            resolve(res.data);
-        })
-        .catch(function(e) {
-            reject(e);
-        });
-    })
-}
-
-function search(evt) {
-    router.get(route('public.impuesto_predial_unificado'), { search: evt.target.value }, { preserveState: true })
-}
-
-function show(predio_id) {
-    router.get(route('public.impuesto_predial_unificado'), { predio_id: predio_id })
-}
-
-function formatNumber(value){
-    let number = isNaN(value) ? 0 : value
-
-    if (number < 0) {
-        number = Math.abs(number)
-        number = '- $' + new Intl.NumberFormat('es-co').format(number)
-    } else {
-        number = '$' + new Intl.NumberFormat('es-co').format(number)
-    }
-
-    return number
-}
-
-async function updateCheckAll(evt, vigencia) {
-    if (evt.target.id === 'checkbox-table-search-all') {
-        isCheckAll.value = evt.target.checked
-        vigencias.forEach(vigencia => vigencia.selected = evt.target.checked)
-    } else {
-        vigencia.selected = evt.target.checked
-
-        if (!evt.target.checked) {
-            isCheckAll.value = false
-        } else if (vigencias.every(vigencia => vigencia.selected)) {
-            isCheckAll.value = true
-        }
-    }
-}
-
-function getTotal(bypass = false) {
-    let result = {
-        'bomberil': 0,
-        'alumbrado': 0,
-        'ambiental': 0,
-        'intereses': 0,
-        'descuentos': 0,
-        'liquidacion': 0,
-        'predial': 0,
-        'total_avaluo': 0,
-        'intereses_totales_sin_descuento': 0
-    }
-
-    if (vigencias.length > 0) {
-        vigencias.filter(vigencia => bypass || vigencia.selected).forEach(vigencia => {
-            result.bomberil += vigencia.bomberil
-            result.alumbrado += vigencia.alumbrado
-            result.ambiental += vigencia.ambiental
-            result.intereses += vigencia.total_intereses
-            result.descuentos += vigencia.descuento_intereses
-            result.liquidacion += vigencia.total_liquidacion
-            result.predial += vigencia.predial
-            result.total_avaluo += vigencia.valor_avaluo
-            result.intereses_totales_sin_descuento += vigencia.intereses_totales_sin_descuento
-        })
-    }
-
-    return result
-}
-</script>
