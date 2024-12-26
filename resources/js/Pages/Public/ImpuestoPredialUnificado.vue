@@ -130,8 +130,8 @@ function createRecibo(pagoPse = false) {
 
     props.predio.totales = total.value;
     props.predio.factura_pagada = false;
-    props.predio.facturado_desde = periodosFacturados.min(x => x.vigencia);
-    props.predio.facturado_hasta = periodosFacturados.max(x => x.vigencia);
+    props.predio.facturado_desde = Math.min(...periodosFacturados.map(x => x.vigencia));
+    props.predio.facturado_hasta = Math.max(...periodosFacturados.map(x => x.vigencia));
     let { factura_predials: _, ...clean_predio } = props.predio;
 
     return axios.post(route('public.factura_predials.store'), { data: clean_predio })
