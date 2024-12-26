@@ -1,12 +1,10 @@
 <script setup>
-import Layout from '~Layouts/Private.vue'
-import { usePage, useForm } from '@inertiajs/vue3'
+import Layout from '~Layouts/Private.vue';
+import { useForm } from '@inertiajs/vue3';
 
-const title = 'Editar Estatuto'
+const title = 'Editar Estatuto';
 
-const page = usePage()
-const errors = page.props.errors
-const props = defineProps({ estatuto: Object })
+const props = defineProps({ estatuto: Object });
 
 const form = useForm({
     nombre: props.estatuto.nombre,
@@ -34,7 +32,7 @@ const form = useForm({
 </script>
 
 <template>
-    <Layout :title="title">
+    <Layout :title>
         <main class="p-4 pt-20 mx-auto text-gray-900 dark:text-white">
             <h1 class="text-3xl text-left">{{ title }}</h1>
 

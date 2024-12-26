@@ -1,10 +1,8 @@
 <script setup>
-import Layout from '~Layouts/Private.vue'
-import { computed, ref, watch } from 'vue'
-import { Link } from '@inertiajs/vue3'
-import { FwbButton, FwbModal } from 'flowbite-vue'
-import axios from 'axios'
-import { router } from '@inertiajs/vue3'
+import Layout from '~Layouts/Private.vue';
+import { computed, ref, watch } from 'vue';
+import { FwbButton, FwbModal } from 'flowbite-vue';
+import axios from 'axios';
 
 const props = defineProps({ predio: Object, propietarios: Object })
 
@@ -49,10 +47,8 @@ const today = new Date();
 const dd = String(today.getDate()).padStart(2, '0');
 const mm = String(today.getMonth() + 1).padStart(2, '0'); //January is 0!
 const yyyy = today.getFullYear();
-const todayDate = yyyy + '-' + mm + '-' + dd;
+const fecha = yyyy + '-' + mm + '-' + dd;
 
-/* console.log(Date.now('YYYY-MM-DD')); */
-const fecha = ref(todayDate)
 const resolucion = ref('')
 const pdfUrl = ref(null)
 const errorText = ref('')
@@ -62,9 +58,7 @@ function closeModal() {
     isShowModal.value = false
 }
 
-//crear una funcion que redireccione a prescripciones.store por medio de axios
-
-function create(){
+function create() {
     props.predio.dataPres = {
         propietarios: props.propietarios,
         fecha: fecha.value,
