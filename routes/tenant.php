@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\EcollectController;
 use App\Http\Controllers\Api\EcollectWebhookController;
 use App\Http\Controllers\Api\NuveiController;
 use App\Http\Controllers\Api\NuveiWebhookController;
+use App\Http\Controllers\UserController;
 
 /*
 |--------------------------------------------------------------------------
@@ -62,6 +63,8 @@ Route::group([
         Route::get('/login', fn () => inertia('Login'))->withoutMiddleware(FinancieroAuth::class)->name('login');
 
         Route::get('/', fn () => inertia('Index'))->name('index');
+
+        Route::resource('users', UserController::class, ['only' => ['update']]);
 
         Route::prefix('parametros')->group(function () {
             Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');

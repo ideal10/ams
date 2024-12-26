@@ -49,6 +49,12 @@ class HandleInertiaRequests extends Middleware
                 'ecollect_entity_code',
                 'nuvei_api_login',
             ) : null,
+
+            'user' => fn () => tenant() && $request->user()
+                ? $request->user()->only('id', 'name', 'username', 'theme')
+                : null,
+
+            'flash' => fn() => $request->session()->all(),
         ]);
     }
 }

@@ -7,7 +7,7 @@ import Vue3Signature from 'vue3-signature';
 
 router.on('navigate', () => {
     initFlowbite();
-})
+});
 
 const numbers = {
     decimal: value => new Intl.NumberFormat('es-CO', { style: 'decimal' }).format(value),
