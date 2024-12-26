@@ -19,39 +19,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(FinancieroCentralAuth::class)->group(function () {
     Route::get('/setup_municipio', function (Request $request) {
-        $tenant = Tenant::find($request->input('tenant_id'))?->only(
-            'id',
-            'tenancy_db_name',
-            'tenancy_db_username',
-            'tenancy_db_password',
-            'nombre',
-            'nit',
-            'lema',
-            'imagen',
-            'direccion',
-            'entidad',
-            'correo',
-            'pagina',
-            'telefono',
-            'cuentaBanco',
-            'pasarela_pago',
-            'wompi_public_key',
-            'wompi_private_key',
-            'wompi_events_secret',
-            'wompi_integrity_secret',
-            'wompi_public_key_local',
-            'wompi_private_key_local',
-            'wompi_events_secret_local',
-            'wompi_integrity_secret_local',
-            'ecollect_api_key',
-            'ecollect_entity_code',
-            'nuvei_api_key',
-            'nuvei_api_login',
-        );
-
         return inertia('SetupMunicipio', [
             'app_key' => $request->input('app_key'),
-            'tenant' => $tenant
+            'tenant' => Tenant::find($request->input('tenant_id'))
         ]);
     });
 
@@ -66,6 +36,8 @@ Route::middleware(FinancieroCentralAuth::class)->group(function () {
                 : []
         ));
 
-        return to_route('index', ['tenant' => $data['id']]);
+        return back()
+            ->with('success', 'Configuración del tenant guardada correctamente')
+            ->with('tenant_url', route('index', ['tenant' => $data['id']]));
     })->name('setup_municipio');
 });

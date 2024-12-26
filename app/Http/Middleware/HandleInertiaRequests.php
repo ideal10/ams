@@ -36,7 +36,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
-            'tenant' => fn () => tenant()?->only(
+            'tenant' => fn () => tenant() ? tenant()->only(
                 'nombre',
                 'nit',
                 'lema',
@@ -46,15 +46,8 @@ class HandleInertiaRequests extends Middleware
                 'correo',
                 'pagina',
                 'pasarela_pago',
-                'wompi_public_key',
-                'wompi_signing_key',
-                'ecollect_api_key',
                 'ecollect_entity_code',
-                'nuvei_api_key',
                 'nuvei_api_login',
-            ),
-            'user' => fn () => tenant() ? auth()->user()?->only(
-                'id', 'name', 'username', 'theme'
             ) : null,
         ]);
     }
