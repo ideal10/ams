@@ -68,8 +68,8 @@ class EcollectController extends Controller
         $this->api_key = tenant('ecollect_api_key');
         $this->entity_code = tenant('ecollect_entity_code');
         $this->service_code = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
-            ? 1001
-            : tenant('ecollect_service_code');
+            ? tenant('ecollect_service_code')
+            : 1001;
 
         $data = array_merge($request->validate([
             'TransValue' => 'required|numeric',
