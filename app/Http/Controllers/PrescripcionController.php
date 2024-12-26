@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Predio;
 use App\Models\Prescripcion;
-use App\Jobs\ImportPrescripciones;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -16,15 +15,15 @@ class PrescripcionController extends Controller
     public function index()
     {
         return inertia('Prescripciones/Index', [
-            'prescripciones' => Prescripcion::withTrashed()->orderBy('id', 'desc')->get()->map(function ($prescripcion){
-                //dd($prescripcion->data);
+            'prescripciones' => Prescripcion::withTrashed()->orderBy('id', 'desc')->get()->map(function ($prescripcion) {
                 $resolucion = isset($prescripcion->data['resolucion']) ? $prescripcion->data['resolucion'] : $prescripcion->data['dataPres']['resolucion'];
-                return[
+
+                return [
                     'id' => $prescripcion->id,
                     'created_at' => $prescripcion->created_at,
                     'codigo_catastro' => $prescripcion->data['codigo_catastro'],
                     'contribuyente' => $prescripcion->data['documento'] . ' - ' . $prescripcion->data['nombre_propietario'],
-                    'canDelete' => now(),
+                    'canDelete' => false,
                     'resolucion' => $resolucion,
                     'state' => ! $prescripcion->trashed()
                 ];
@@ -88,7 +87,6 @@ class PrescripcionController extends Controller
         return response()->json(['id' => $prescripcion->id]);
 
         //return response()->json(['error' => 'El recibo de caja no existe o se encuentra anulado.']);
-
     }
 
     /**
@@ -121,16 +119,5 @@ class PrescripcionController extends Controller
     public function destroy(Prescripcion $prescripcion)
     {
         //
-    }
-
-    public function importInfo(){
-
-        //dd('Importando informacion...');
-
-        //MiJob::dispatch()->onConnection('sync');
-        ImportPrescripciones::dispatch()->onConnection('sync');
-
-        return response()->json(['success' => 'El job ha sido despachado correctamente.']);
-
     }
 }

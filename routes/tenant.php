@@ -116,10 +116,8 @@ Route::group([
         Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
         Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
 
-        Route::get('/prescripciones/search', [PrescripcionController::class, 'search'])->name('prescripciones.search');
-        Route::resource('prescripciones', PrescripcionController::class)->withTrashed();
-
-        Route::get('/prescripciones1/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones1.importInfo');
+        Route::get('/prescripcions/search', [PrescripcionController::class, 'search'])->name('prescripcions.search');
+        Route::resource('prescripcions', PrescripcionController::class)->withTrashed();
     });
 
     Route::name('public.')->group(function () {

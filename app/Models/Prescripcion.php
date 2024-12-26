@@ -12,6 +12,9 @@ class Prescripcion extends Model
 
     protected $guarded = [];
 
+    /**
+     * The attributes that should be cast.
+     */
     protected $casts = [
         'data' => 'array'
     ];
