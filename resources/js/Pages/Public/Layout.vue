@@ -1,22 +1,18 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { usePage, Link } from '@inertiajs/vue3'
-import { initFlowbite, Modal } from 'flowbite'
-import ModalRegistro from './Components/ModalRegistro.vue'
-import ListRedesSociales from './Components/ListRedesSociales.vue'
-
-onMounted(() => {
-    initFlowbite()
-})
+import { ref, computed } from 'vue';
+import { usePage, Link } from '@inertiajs/vue3';
+import { Modal } from 'flowbite';
+import ModalRegistro from './Components/ModalRegistro.vue';
+import ListRedesSociales from './Components/ListRedesSociales.vue';
 
 const page = usePage();
-const tenant = page.props.tenant;
+const tenant = computed(() => page.props.tenant);
 
 const activeTab = ref('')
 const login = ref(true)
 const mobileNav = ref(false)
 const navBarScrollActive = ref(false)
-const img = 'data:image/png;base64,' + tenant.imagen
+const img = computed(() => 'data:image/png;base64,' + tenant.value.imagen)
 
 function showModal(id) {
     new Modal(document.getElementById(id), {
