@@ -13,45 +13,45 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        \App\Models\UnidadMonetaria::create([
+        \App\Models\Tesoreria\UnidadMonetaria::create([
             'nombre' => 'UVT'
         ]);
 
-        \App\Models\UnidadMonetaria::create([
+        \App\Models\Tesoreria\UnidadMonetaria::create([
             'nombre' => 'SMMLV'
         ]);
 
-        $unidad = \App\Models\UnidadMonetaria::create([
+        $unidad = \App\Models\Tesoreria\UnidadMonetaria::create([
             'nombre' => 'Unidad'
         ]);
 
         for ($i = 1970; $i <= now()->year; $i++) {
-            \App\Models\VigenciaUnidadMonetaria::create([
+            \App\Models\Tesoreria\VigenciaUnidadMonetaria::create([
                 'vigencia' => $i,
                 'unidad_monetaria_id' => $unidad->id,
                 'valor' => 1
             ]);
         }
 
-        \App\Models\PredioTipo::create([
+        \App\Models\Tesoreria\PredioTipo::create([
             'nombre' => 'Rural',
             'codigo' => '00'
         ]);
 
-        \App\Models\PredioTipo::create([
+        \App\Models\Tesoreria\PredioTipo::create([
             'nombre' => 'Urbano',
             'codigo' => '01'
         ]);
 
         for ($i = 1; $i <= 6; $i++) {
-            \App\Models\PredioEstrato::create([
+            \App\Models\Tesoreria\PredioEstrato::create([
                 'estrato' => $i
             ]);
         }
 
         if (Storage::disk('data')->exists('interes.json')) {
             foreach(json_decode(Storage::disk('data')->get('interes.json'))->interes as $interes) {
-                \App\Models\Interes::create([
+                \App\Models\Tesoreria\Interes::create([
                     'vigencia' => $interes->vigencia,
                     'mes' => $interes->mes,
                     'moratorio' => $interes->moratorio,

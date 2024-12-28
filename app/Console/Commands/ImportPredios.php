@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Bus;
-use App\Jobs\ImportPredios as ImportPrediosJob;
+use App\Jobs\Tesoreria\ImportPredios as ImportPrediosJob;
 
 class ImportPredios extends Command
 {

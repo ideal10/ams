@@ -2,11 +2,11 @@
 
 namespace App\Helpers;
 
-use App\Models\Estratificacion;
-use App\Models\Predio;
-use App\Models\PredioAvaluo;
-use App\Models\PredioInformacion;
-use App\Models\VigenciaUnidadMonetaria;
+use App\Models\Tesoreria\Estratificacion;
+use App\Models\Tesoreria\Predio;
+use App\Models\Tesoreria\PredioAvaluo;
+use App\Models\Tesoreria\PredioInformacion;
+use App\Models\Tesoreria\VigenciaUnidadMonetaria;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -73,7 +73,7 @@ class Tasificar
     private static function check_estratificacion($avaluo, $informacion, $estratificacion)
     {
         $vigencia_unidad_monetarias_t= VigenciaUnidadMonetaria::all();
-        if ($estratificacion->tarifa_type === '\App\Models\RangoAvaluo') {
+        if ($estratificacion->tarifa_type === '\App\Models\Tesoreria\RangoAvaluo') {
             $rangoAvaluo = $estratificacion->tarifa;
 
             if ($rangoAvaluo->unidad_monetaria->nombre === 'Unidad') {
@@ -108,7 +108,7 @@ class Tasificar
             } else {
                 Log::debug('tenant: ' . tenant()->id . ', El avaluo ' . $valor_avaluo . ' no está en el rango (' . $desde . ', ' . $hasta . ') ' . $vigencia_unidad->unidad_monetaria->nombre);
             }
-        } else if ($estratificacion->tarifa_type === '\App\Models\PredioEstrato') {
+        } else if ($estratificacion->tarifa_type === '\App\Models\Tesoreria\PredioEstrato') {
             $predioEstrato = $estratificacion->tarifa;
 
             if ($informacion->predio_estrato_id === $predioEstrato->id) {

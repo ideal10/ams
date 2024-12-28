@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Bus;
-use App\Jobs\ImportPrescripciones as PrescripcionesJob;
+use App\Jobs\Tesoreria\ImportPrescripciones as PrescripcionesJob;
 
 class ImportPrescripciones extends Command
 {

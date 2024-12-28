@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\NuveiWebhookController;
+use App\Http\Controllers\Tesoreria\NuveiWebhookController;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
