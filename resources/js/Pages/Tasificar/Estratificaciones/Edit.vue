@@ -1,8 +1,10 @@
 <script setup>
 import Layout from '~Layouts/Tasificar.vue'
 import { useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
 import { FwbSelect } from 'flowbite-vue'
+
+const $numbers = inject('$numbers');
 
 const props = defineProps({
     estratificacion: Object,

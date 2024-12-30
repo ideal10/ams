@@ -4,6 +4,7 @@
 
 namespace App\Models\Tesoreria;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,9 +17,21 @@ class RangoAvaluo extends Model
     protected $fillable = [
         'desde',
         'hasta',
-        'unidad_monetaria_id'
+        'unidad_monetaria_id',
+        'user_id'
     ];
 
+    /**
+     * Get the user that owns the RangoAvaluo
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the unidad monetaria that owns the RangoAvaluo
+     */
     public function unidad_monetaria(): BelongsTo
     {
         return $this->belongsTo(UnidadMonetaria::class);

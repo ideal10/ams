@@ -1,30 +1,33 @@
 <script setup>
-import Layout from '~Layouts/Tasificar.vue'
-import Table from '~Components/Table.vue'
-import StateIndicator from '~Components/StateIndicator.vue'
-import { router } from '@inertiajs/vue3'
-import axios from 'axios'
+import Layout from '~Layouts/Tasificar.vue';
+import Table from '~Components/Table.vue';
+import StateIndicator from '~Components/StateIndicator.vue';
+import { router } from '@inertiajs/vue3';
+import { inject } from 'vue';
+import axios from 'axios';
 
-defineProps({ estratificaciones: Array })
+const $numbers = inject('$numbers');
+
+defineProps({ estratificaciones: Array });
 
 function softDelete(selectedElements) {
     selectedElements.forEach(async x =>
         await axios.put(route('estratificacions.update', x.id), { 'toggle': true })
-    )
+    );
 
-    router.reload()
+    router.reload();
 }
 
 function formatTarifa(tarifa) {
     if (tarifa.type == "\\App\\Models\\Tesoreria\\RangoAvaluo") {
-        let desde = $numbers.currency(tarifa.desde, tarifa.unidad_monetaria)
-        let hasta = tarifa.hasta === -1 ? 'En adelante' : $numbers.currency(tarifa.hasta, tarifa.unidad_monetaria)
+        let desde = $numbers.currency(tarifa.desde, tarifa.unidad_monetaria);
+        let hasta = tarifa.hasta === -1 ? 'En adelante' : $numbers.currency(tarifa.hasta, tarifa.unidad_monetaria);
 
-        return `Rango ${tarifa.id} : ${desde} ~ ${hasta}`
+        return `Rango ${tarifa.id} : ${desde} ~ ${hasta}`;
     } else if (tarifa.type == "\\App\\Models\\Tesoreria\\PredioEstrato") {
-        return 'Estrato ' + tarifa.estrato
+        return 'Estrato ' + tarifa.estrato;
     } else {
-        return 'Tarifa Desconocida'
+        return 'Tarifa Desconocida';
     }
 }
 </script>

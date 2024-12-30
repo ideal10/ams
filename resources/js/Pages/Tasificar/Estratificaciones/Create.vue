@@ -1,34 +1,36 @@
 <script setup>
-import Layout from '~Layouts/Tasificar.vue'
-import { useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
-import { FwbSelect } from 'flowbite-vue'
+import Layout from '~Layouts/Tasificar.vue';
+import { useForm } from '@inertiajs/vue3';
+import { inject, ref, computed } from 'vue';
+import { FwbSelect } from 'flowbite-vue';
+
+const $numbers = inject('$numbers');
 
 const props = defineProps({
     predioTipos: Array,
     destinoEconomicos: Array,
     rangoAvaluos: Array,
     predioEstratos: Array
-})
+});
 const form = useForm({
     vigencia: null,
     predio_tipo_id: '',
     destino_economico_id: '',
     tarifa: '',
     tasa: 0
-})
-const predioTiposSelect = props.predioTipos.map(x => ({ value: x.id, name: x.nombre }))
-const destinoEconomicosSelect = props.destinoEconomicos.map(x => ({ value: x.id, name: x.nombre }))
-const rangoAvaluosSelect = props.rangoAvaluos.map(x => ({
+});
+const predioTiposSelect = computed(() => props.predioTipos.map(x => ({ value: x.id, name: x.nombre })));
+const destinoEconomicosSelect = computed(() => props.destinoEconomicos.map(x => ({ value: x.id, name: x.nombre })));
+const rangoAvaluosSelect = computed(() => props.rangoAvaluos.map(x => ({
     value: { id: x.id, type: '\\App\\Models\\Tesoreria\\RangoAvaluo'},
     name: x.id + ' | ' + 'Desde ' + $numbers.currency(x.desde, x.unidadMonetaria.nombre) +
         (x.hasta === -1 ? ' en adelante' :
         ' hasta ' + $numbers.currency(x.hasta, x.unidadMonetaria.nombre))
-}))
-const predioEstratosSelect = props.predioEstratos.map(x => ({
+})));
+const predioEstratosSelect = computed(() => props.predioEstratos.map(x => ({
     value: { id: x.id, type: '\\App\\Models\\Tesoreria\\PredioEstrato' },
     name: 'Estrato ' + x.estrato
-}))
+})));
 const tab = ref(1)
 </script>
 
