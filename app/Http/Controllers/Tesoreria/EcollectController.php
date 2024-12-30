@@ -72,7 +72,7 @@ class EcollectController extends Controller
             ? tenant('ecollect_service_code')
             : 1001;
 
-        $predial_transaction = PredialTransaction::create(array_merge($request->validated(), [
+        $predial_transaction = PredialTransaction::create(array_merge($request->safe()->except('extra_data'), [
             'payment_provider' => 'ecollect'
         ]));
 
@@ -82,7 +82,7 @@ class EcollectController extends Controller
             $data = [
                 'SrvCurrency' => 'COP',
                 'LangCode' => 'ES',
-                'ReferenceArray' => ['Factura Predial #' . $predial_transaction->factura_predial_id],
+                'ReferenceArray' => ['Factura Predial #' . $predial_transaction->factura_predial_id, $predial_transaction->uuid],
                 'EntityCode' => $this->entity_code,
                 'SrvCode' => $this->service_code,
                 'SessionToken' => $sessionToken,
@@ -98,7 +98,12 @@ class EcollectController extends Controller
 
             return response()->json($response->json());
         } catch (\Exception $e) {
-            $predial_transaction->update(['status' => 'failed']);
+            $predial_transaction->update(['status' => 'failed', 'data_transaction' => json_encode([
+                'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTrace()
+            ])]);
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }

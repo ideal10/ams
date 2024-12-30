@@ -20,22 +20,22 @@ class EcollectWebhookController extends Controller
         $this->ecollectController = $ecollectController;
     }
 
-    public function transferenciaAprovada($transaction, $user_id) {
+    public function transferenciaAprovada($transaction, $factura_predial_id, $user_id) {
         // declarar un json
 
         $tesoliquidapredial = DB::table('tesoliquidapredial')
-            ->where('idpredial', $transaction['SrvCode'])
+            ->where('idpredial', $factura_predial_id)
             ->first();
 
 
         $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
-            ->where('idpredial', $transaction['SrvCode'])
+            ->where('idpredial', $factura_predial_id)
             ->get();
 
         $tesoreciboelectronico = Tesoreciboelectronico::create([
             'data' => json_encode($transaction),
             'ip' => request()->ip(),
-            'factura_id' => intval($transaction['SrvCode']),
+            'factura_id' => $factura_predial_id,
             'cuentabanco' => '123456789',
             'total' => $transaction['TransValue'],
             'estado' => $transaction['ReturnCode'] == 'SUCCESS' ? 'S' : 'N',
@@ -78,7 +78,7 @@ class EcollectWebhookController extends Controller
 
             //buscar los descuentos a intereses y el cobro de alumbrado publico
             $descuentoIntereses = DB::table('tesoliquidapredial_desc')
-                                        ->where('id_predial', $transaction['SrvCode'])
+                                        ->where('id_predial', $factura_predial_id)
                                         ->where('vigencia', $value->vigliquidada)
                                         ->first();
 
@@ -398,19 +398,24 @@ class EcollectWebhookController extends Controller
     public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
     {
         $tokenId = $predialTransaction->data_transaction['tokenId'];
-        $transaction = $this->ecollectController->getTransactionInformation($tokenId)->original;
+        $response = $this->ecollectController->getTransactionInformation($tokenId);
+        $transaction = $response->original;
 
-        if (isset($transaction)) {
+        if ($response->status() == 200 && isset($transaction)) {
             // Procesar la información de la transacción
             if($transaction['ReturnCode'] === 'SUCCESS') {
-                $this->transferenciaAprovada($transaction, $request->user()->id);
+                $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
 
                 $predialTransaction->update(['status' => 'success', 'data_webhook' => json_encode($transaction)]);
+            } else {
+                $predialTransaction->update(['status' => 'failed', 'data_webhook' => json_encode($transaction)]);
             }
 
             Log::info('Transaction details', $transaction);
+            return inertia('Public/Ecollect/Review', ['data' => $transaction]);
+        } else {
+            $predialTransaction->update(['status' => 'failed', 'data_webhook' => json_encode($transaction)]);
+            throw new \Exception('Error obteniendo información de la transacción'); // TODO: FIXME
         }
-
-        return inertia('Public/Ecollect/Review', ['data' => $transaction]);
     }
 }

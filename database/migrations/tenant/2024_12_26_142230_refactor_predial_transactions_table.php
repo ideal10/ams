@@ -21,8 +21,8 @@ return new class extends Migration
             $table->double('amount')->default(0);
             $table->foreignIdFor(FacturaPredial::class)->constrained();
             $table->string('payment_provider')->nullable();
-            $table->json('data_transaction')->nullable();
-            $table->json('data_webhook')->nullable();
+            $table->json('data_transaction')->nullable(); // Data stored when the transaction is created
+            $table->json('data_webhook')->nullable(); // Data stored when a webhook is received
             $table->timestamps();
         });
     }
