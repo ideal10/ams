@@ -23,6 +23,9 @@ class EcollectController extends Controller
 
     public function getSessionToken()
     {
+        $this->api_key = tenant('ecollect_api_key');
+        $this->entity_code = tenant('ecollect_entity_code');
+
         $response = Http::withoutVerifying()
             ->post($this->base_url . '/getSessionToken/', [
                 'EntityCode' => $this->entity_code,
