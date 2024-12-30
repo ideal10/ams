@@ -116,6 +116,8 @@ class EcollectController extends Controller
      */
     public function getTransactionInformation(string $transactionId)
     {
+        $this->entity_code = tenant('ecollect_entity_code');
+
         try {
             $sessionToken = $this->getSessionToken()['SessionToken'];
             $response = Http::withoutVerifying()
