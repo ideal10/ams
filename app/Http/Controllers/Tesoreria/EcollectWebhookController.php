@@ -406,15 +406,15 @@ class EcollectWebhookController extends Controller
             if($transaction['ReturnCode'] === 'SUCCESS') {
                 $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
 
-                $predialTransaction->update(['status' => 'success', 'data_webhook' => json_encode($transaction)]);
+                $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
             } else {
-                $predialTransaction->update(['status' => 'failed', 'data_webhook' => json_encode($transaction)]);
+                $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
             }
 
             Log::info('Transaction details', $transaction);
             return inertia('Public/Ecollect/Review', ['data' => $transaction]);
         } else {
-            $predialTransaction->update(['status' => 'failed', 'data_webhook' => json_encode($transaction)]);
+            $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
             throw new \Exception('Error obteniendo información de la transacción'); // TODO: FIXME
         }
     }
