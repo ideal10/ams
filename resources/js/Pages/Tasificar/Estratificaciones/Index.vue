@@ -16,12 +16,12 @@ function softDelete(selectedElements) {
 }
 
 function formatTarifa(tarifa) {
-    if (tarifa.type == "\\App\\Models\\RangoAvaluo") {
+    if (tarifa.type == "\\App\\Models\\Tesoreria\\RangoAvaluo") {
         let desde = $numbers.currency(tarifa.desde, tarifa.unidad_monetaria)
         let hasta = tarifa.hasta === -1 ? 'En adelante' : $numbers.currency(tarifa.hasta, tarifa.unidad_monetaria)
 
         return `Rango ${tarifa.id} : ${desde} ~ ${hasta}`
-    } else if (tarifa.type == "\\App\\Models\\PredioEstrato") {
+    } else if (tarifa.type == "\\App\\Models\\Tesoreria\\PredioEstrato") {
         return 'Estrato ' + tarifa.estrato
     } else {
         return 'Tarifa Desconocida'

@@ -21,13 +21,13 @@ const form = useForm({
 const predioTiposSelect = props.predioTipos.map(x => ({ value: x.id, name: x.nombre }))
 const destinoEconomicosSelect = props.destinoEconomicos.map(x => ({ value: x.id, name: x.nombre }))
 const rangoAvaluosSelect = props.rangoAvaluos.map(x => ({
-    value: { id: x.id, type: '\\App\\Models\\RangoAvaluo'},
+    value: { id: x.id, type: '\\App\\Models\\Tesoreria\\RangoAvaluo'},
     name: x.id + ' | ' + 'Desde ' + $numbers.currency(x.desde, x.unidadMonetaria.nombre) +
         (x.hasta === -1 ? ' en adelante' :
         ' hasta ' + $numbers.currency(x.hasta, x.unidadMonetaria.nombre))
 }))
 const predioEstratosSelect = props.predioEstratos.map(x => ({
-    value: { id: x.id, type: '\\App\\Models\\PredioEstrato' },
+    value: { id: x.id, type: '\\App\\Models\\Tesoreria\\PredioEstrato' },
     name: 'Estrato ' + x.estrato
 }))
 const tab = ref(1)
