@@ -2,6 +2,7 @@
 
 namespace App\Models\Tesoreria;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,13 +15,25 @@ class VigenciaUnidadMonetaria extends Model
     protected $fillable = [
         'vigencia',
         'unidad_monetaria_id',
-        'valor'
+        'valor',
+        'user_id'
     ];
 
     protected $casts = [
         'valor' => 'float'
     ];
 
+    /**
+     * Get the user that owns the VigenciaUnidadMonetaria
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the unidad_monetaria that owns the VigenciaUnidadMonetaria
+     */
     public function unidad_monetaria(): BelongsTo
     {
         return $this->belongsTo(UnidadMonetaria::class);
