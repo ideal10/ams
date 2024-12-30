@@ -72,12 +72,9 @@ class EcollectController extends Controller
             ? tenant('ecollect_service_code')
             : 1001;
 
-        $transaction_data = $request->validated();
-        $predial_transaction = PredialTransaction::create([
-            'amount' => $transaction_data['amount'],
-            'factura_predial_id' => $transaction_data['factura_predial_id'],
+        $predial_transaction = PredialTransaction::create(array_merge($request->validated(), [
             'payment_provider' => 'ecollect'
-        ]);
+        ]));
 
         try {
             $sessionToken = $this->getSessionToken()['SessionToken'];
@@ -85,7 +82,7 @@ class EcollectController extends Controller
             $data = [
                 'SrvCurrency' => 'COP',
                 'LangCode' => 'ES',
-                'ReferenceArray' => ['CC'],
+                'ReferenceArray' => ['Factura Predial #' . $predial_transaction->factura_predial_id],
                 'EntityCode' => $this->entity_code,
                 'SrvCode' => $this->service_code,
                 'SessionToken' => $sessionToken,
@@ -101,6 +98,7 @@ class EcollectController extends Controller
 
             return response()->json($response->json());
         } catch (\Exception $e) {
+            $predial_transaction->update(['status' => 'failed']);
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }

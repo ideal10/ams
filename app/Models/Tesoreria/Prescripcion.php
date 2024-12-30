@@ -4,11 +4,12 @@ namespace App\Models\Tesoreria;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Prescripcion extends Model
 {
-    use HasFactory, SoftDeletes;
+    use SoftDeletes;
 
     protected $guarded = [];
 
@@ -18,4 +19,12 @@ class Prescripcion extends Model
     protected $casts = [
         'data' => 'array'
     ];
+
+    /**
+     * Get the factura predial that owns the prescripcion.
+     */
+    public function facturaPredial(): BelongsTo
+    {
+        return $this->belongsTo(FacturaPredial::class);
+    }
 }

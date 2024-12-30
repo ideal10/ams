@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('teso_transacciones');
 
-        Schema::table('predial_transactions', function (Blueprint $table) {
+        Schema::create('predial_transactions', function (Blueprint $table) {
             $table->uuid();
             $table->enum('status', ['pending', 'success', 'failed'])->default('pending');
             $table->double('amount')->default(0);

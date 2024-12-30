@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Milon\Barcode\Facades\DNS1DFacade;
 
 class FacturaPredial extends Model
@@ -62,25 +63,24 @@ class FacturaPredial extends Model
         ];
     }
 
-    public static function pay(FacturaPredial|int $facturaPredial)
+    /**
+     * Pay this FacturaPredial.
+     */
+    public function pay()
     {
-        OldLiquidacion::set_paid($facturaPredial);
-
-        if (! $facturaPredial instanceof FacturaPredial) {
-            $facturaPredial = FacturaPredial::find($facturaPredial);
+        try {
+            OldLiquidacion::set_paid($this);
+        } catch (\Exception $e) {
+            Log::warning('An exception was raised while trying to pay OldLiquidacion for FacturaPredial(' . $this->id . '): ' . $e->getMessage());
         }
 
-        if ($facturaPredial == null) {
-            return;
-        }
-
-        DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$facturaPredial->id, $facturaPredial->id]);
+        DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$this->id, $this->id]);
 
         //Log::warning('Factura data: ' . print_r($facturaPredial->data, true));
 
-        $vigencias = collect($facturaPredial->data['liquidacion']['vigencias'])->pluck('vigencia');
+        $vigencias = collect($this->data['liquidacion']['vigencias'])->pluck('vigencia');
 
-        $predio = Predio::find($facturaPredial->data['id']);
+        $predio = Predio::find($this->data['id']);
 
         $predio
             ->avaluos()

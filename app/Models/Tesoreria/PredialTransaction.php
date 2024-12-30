@@ -12,12 +12,19 @@ class PredialTransaction extends Model
     use HasVersion7Uuids;
 
     /**
+     * The primary key associated with the table.
+     */
+    protected $primaryKey = 'uuid';
+
+    /**
      * The attributes that are mass assignable.
      */
     protected $fillable = [
         'uuid',
         'status',
+        'amount',
         'factura_predial_id',
+        'payment_provider',
         'data_transaction',
         'data_webhook'
     ];

@@ -7,6 +7,7 @@ use App\Models\Tesoreria\Estatuto;
 use App\Models\Tesoreria\Tesoreciboelectronico;
 use App\Models\Tesoreria\Tesoreciboelectronico_det;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -394,18 +395,17 @@ class EcollectWebhookController extends Controller
         return $cuentasContables->toArray();
     }
 
-    public function handleWebhook(PredialTransaction $predialTransaction)
+    public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
     {
-        dd($predialTransaction->data_transaction);
         $tokenId = $predialTransaction->data_transaction['tokenId'];
-        $transaction = $this->ecollectController->getTransactionInformation($request, $tokenId)->original;
+        $transaction = $this->ecollectController->getTransactionInformation($tokenId)->original;
 
         if (isset($transaction)) {
             // Procesar la información de la transacción
             if($transaction['ReturnCode'] === 'SUCCESS') {
                 $this->transferenciaAprovada($transaction, $request->user()->id);
 
-                $predialTransaction->update(['status' => 'success']);
+                $predialTransaction->update(['status' => 'success', 'data_webhook' => json_encode($transaction)]);
             }
 
             Log::info('Transaction details', $transaction);

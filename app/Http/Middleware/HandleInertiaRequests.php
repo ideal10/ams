@@ -45,9 +45,7 @@ class HandleInertiaRequests extends Middleware
                 'entidad',
                 'correo',
                 'pagina',
-                'pasarela_pago',
-                'ecollect_entity_code',
-                'nuvei_api_login',
+                'pasarela_pago'
             ) : null,
 
             'user' => fn () => tenant() && $request->user()

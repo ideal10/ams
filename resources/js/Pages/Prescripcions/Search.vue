@@ -2,7 +2,7 @@
 import Layout from '~Layouts/Private.vue'
 import SearchPredio from '~Components/SearchPredio.vue'
 
-const title = 'Consultar Predio - prescripciones'
+const title = 'Consultar Predio - Prescripciones'
 
 defineProps({ predios: Array })
 </script>
@@ -13,7 +13,7 @@ defineProps({ predios: Array })
             <h1 class="text-3xl text-left">{{ title }}</h1>
 
             <section class="border-t-2 mt-2 pt-6">
-                <SearchPredio :href="route('prescripciones.create')" :predios="predios" />
+                <SearchPredio :href="route('prescripcions.create')" :predios="predios" />
             </section>
         </main>
     </Layout>

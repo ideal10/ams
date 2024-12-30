@@ -53,17 +53,17 @@ function create() {
         liquidacion: selectedVigencias.value.reduce((a, v) => a + v.total_liquidacion, 0),
         predial: selectedVigencias.value.reduce((a, v) => a + v.predial, 0),
         intereses_totales_sin_descuento: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.intereses_totales_sin_descuento, 0)
-    }
+    };
 
-    props.predio.factura_pagada = false
-    props.predio.facturado_desde = Math.min(...selectedVigencias.value.map(v => v.vigencia))
-    props.predio.facturado_hasta = Math.max(...selectedVigencias.value.map(v => v.vigencia))
-    props.predio.private = true
+    props.predio.factura_pagada = false;
+    props.predio.facturado_desde = Math.min(...selectedVigencias.value.map(v => v.vigencia));
+    props.predio.facturado_hasta = Math.max(...selectedVigencias.value.map(v => v.vigencia));
+    props.predio.private = true;
 
     let { factura_predials: _, ...clean_predio } = props.predio;
 
     axios.post(route('factura_predials.store'), { data: clean_predio })
-    .then(res => pdfUrl.value = route('factura_predials.show', res.data.id))
+    .then(res => pdfUrl.value = route('factura_predials.show', res.data.id));
 }
 </script>
 

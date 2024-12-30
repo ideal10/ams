@@ -196,12 +196,11 @@ async function showWompi() {
 
     let reference = uuidv7();
     let amount_in_cents = total.value.liquidacion * 100;
-    let factura_id = factura_id.value;
 
     return axios.post(route('public.wompi.transaction'), {
         reference,
         amount_in_cents,
-        factura_id,
+        factura_id: factura_id.value,
     }).then(res => {
         if (res.status === 200) {
             /*
@@ -228,10 +227,10 @@ async function showEcollet() {
 
     loading.value = true
 
-    let TransValue = total.value.liquidacion;
-    let UUID = uuidv7();
+    let amount = total.value.liquidacion;
+    let factura_predial_id = factura_id.value;
 
-    return axios.post(route('public.ecollect.transaction'), { TransValue, UUID })
+    return axios.post(route('public.ecollect.transaction'), { amount, factura_predial_id })
     .then(res => {
         if (res.data.ReturnCode === 'SUCCESS') {
             loading.value = false;
@@ -256,7 +255,7 @@ async function showNuvei() {
             last_name: props.predio.nombre_propietario.substring(props.predio.nombre_propietario.indexOf(' ') + 1) ?? '*',
         },
         order: {
-            description: factura_id,
+            description: factura_id.value,
             dev_reference,
             amount,
         },

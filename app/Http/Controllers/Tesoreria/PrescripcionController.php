@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Tesoreria;
 
+use App\Helpers\Tesoreria\OldLiquidacion;
 use App\Http\Controllers\Controller;
+use App\Models\Tesoreria\FacturaPredial;
 use App\Models\Tesoreria\Predio;
 use App\Models\Tesoreria\Prescripcion;
 use Illuminate\Http\Request;
@@ -15,17 +17,16 @@ class PrescripcionController extends Controller
      */
     public function index()
     {
-        return inertia('Prescripciones/Index', [
-            'prescripciones' => Prescripcion::withTrashed()->orderBy('id', 'desc')->get()->map(function ($prescripcion) {
-                $resolucion = isset($prescripcion->data['resolucion']) ? $prescripcion->data['resolucion'] : $prescripcion->data['dataPres']['resolucion'];
-
+        return inertia('Prescripcions/Index', [
+            'prescripcions' => Prescripcion::withTrashed()->orderBy('id', 'desc')->get()->map(function ($prescripcion) {
                 return [
                     'id' => $prescripcion->id,
                     'created_at' => $prescripcion->created_at,
-                    'codigo_catastro' => $prescripcion->data['codigo_catastro'],
-                    'contribuyente' => $prescripcion->data['documento'] . ' - ' . $prescripcion->data['nombre_propietario'],
+                    'codigo_catastro' => $prescripcion->facturaPredial->data['codigo_catastro'],
+                    'contribuyente' => $prescripcion->facturaPredial->data['documento'] . ' - ' . $prescripcion->facturaPredial->data['nombre_propietario'],
+                    'resolucion' => $prescripcion->resolucion,
+                    'fecha' => $prescripcion->fecha,
                     'canDelete' => false,
-                    'resolucion' => $resolucion,
                     'state' => ! $prescripcion->trashed()
                 ];
 
@@ -35,7 +36,7 @@ class PrescripcionController extends Controller
 
     public function search(Request $request)
     {
-        return inertia('Prescripciones/Search', [
+        return inertia('Prescripcions/Search', [
             'predios' => Predio::search($request->input('searchQuery'), false)
         ]);
     }
@@ -50,7 +51,7 @@ class PrescripcionController extends Controller
 
         //$vigMaxVigencia = max($predio_show['liquidacion']['vigencias']);
 
-        return inertia('Prescripciones/Create', [
+        return inertia('Prescripcions/Create', [
             'predio' => $predio_show,
             'propietarios' => $predio->propietarios()
                 ->select(['orden', 'id', 'documento', 'nombre_propietario'])
@@ -74,20 +75,41 @@ class PrescripcionController extends Controller
      */
     public function store(Request $request)
     {
-        //return response()->json(['data' => $request->input('data.liquidacion.vigencias.selected')]);
-        if(!$request->input('data.dataPres.resolucion')){
-            return response()->json(['error' => 'Falta información para prescribir.']);
-        }
+        $input = $request->validate([
+            'resolucion' => ['required', 'string'],
+            'fecha' => ['required', 'date'],
+            'data' => ['required', 'array']
+        ]);
+        $data = $input['data'];
+
+        $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
+
+        $old_liquidacion_id = OldLiquidacion::save($data['liquidacion'], $request->user()?->name ?? 'Usuario Publico');
+
+        $facturaPredial = FacturaPredial::create([
+            'id' => $old_liquidacion_id,
+            'ip' => $request->ip(),
+            'data' => array_merge($data, [
+                'barcode' => FacturaPredial::generateBarcode(
+                    $old_liquidacion_id,
+                    $data['totales']['liquidacion'] ?? $data['liquidacion']['total_liquidacion'],
+                    $data['pague_hasta']
+                )
+            ]),
+            'user_id' => $request->user()->id
+        ]);
+
+        $facturaPredial->pay();
 
         $prescripcion = Prescripcion::create([
             'ip' => $request->ip(),
-            'data' => $request->input('data'),
-            'user_id' => Auth::id()
+            'resolucion' => $input['resolucion'],
+            'fecha' => $input['fecha'],
+            'factura_predial_id' => $facturaPredial->id,
+            'user_id' => $request->user()->id
         ]);
 
         return response()->json(['id' => $prescripcion->id]);
-
-        //return response()->json(['error' => 'El recibo de caja no existe o se encuentra anulado.']);
     }
 
     /**

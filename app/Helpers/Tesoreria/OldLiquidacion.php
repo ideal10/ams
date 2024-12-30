@@ -94,12 +94,12 @@ class OldLiquidacion
 
     public static function set_paid(FacturaPredial|int $facturaPredial)
     {
-        if ($facturaPredial instanceof FacturaPredial) {
-            $facturaPredial = $facturaPredial->id;
-        }
-
         if ($facturaPredial == null) {
             return;
+        }
+
+        if ($facturaPredial instanceof FacturaPredial) {
+            $facturaPredial = $facturaPredial->id;
         }
 
         DB::table('tesoliquidapredial')

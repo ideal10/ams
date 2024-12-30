@@ -9,6 +9,7 @@ use App\Models\Tesoreria\Tesoreciboelectronico;
 use App\Models\Tesoreria\Tesoreciboelectronico_det;
 use App\Http\Controllers\Tesoreria\NuveiController;
 use App\Http\Controllers\Controller;
+use App\Models\Tesoreria\PredialTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -425,19 +426,17 @@ class NuveiWebhookController extends Controller
             Log::warning('Invalid stoken: ' . $recv_stoken . ' != ' . $gen_stoken . ' (' . $gen_stoken . ')');
         }
 
-        $transaccion = Transaccion::where('UUID', $data['transaction']['dev_reference'])
-            ->where('status', 'pending')
-            ->latest()
-            ->first();
+        $predial_transaction = PredialTransaction::find($data['transaction']['dev_reference']);
 
-        if ($transaccion !== null) {
+        if ($predial_transaction !== null) {
             // Procesar la información de la transacción
             if ($data['transaction']['status'] == 1) {
-                $transaccion->status = 'success';
-                $transaccion->data = $data;
-                $transaccion->save();
+                $predial_transaction->update([
+                    'status' => 'success',
+                    'data_webhook' => $data
+                ]);
 
-                FacturaPredial::pay($data['transaction']['order_description']);
+                $predial_transaction->facturaPredial->pay();
 
                 Log::warning('FacturaPredial paid');
 

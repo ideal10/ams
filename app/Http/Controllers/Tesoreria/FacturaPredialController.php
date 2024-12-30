@@ -62,11 +62,11 @@ class FacturaPredialController extends Controller
      */
     public function store(Request $request)
     {
-        $data = $request->input('data');
+        $data = $request->validate(['data' => 'required|array'])['data'];
 
         $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
 
-        $old_liquidacion_id = OldLiquidacion::save($data['liquidacion'], $request()->user()->name);
+        $old_liquidacion_id = OldLiquidacion::save($data['liquidacion'], $request->user()?->name ?? 'Usuario Publico');
 
         $facturaPredial = FacturaPredial::create([
             'id' => $old_liquidacion_id,
@@ -78,7 +78,7 @@ class FacturaPredialController extends Controller
                     $data['pague_hasta']
                 )
             ]),
-            'user_id' => $request->user()->id
+            'user_id' => $request->user()?->id
         ]);
 
         return response()->json(['id' => $facturaPredial->id]);

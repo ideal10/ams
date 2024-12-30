@@ -2,19 +2,14 @@
 
 namespace App\Http\Controllers\Tesoreria;
 
-use App\Models\Tesoreria\Transaccion;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\Tesoreria\CreatePredialTransactionRequest;
+use App\Models\Tesoreria\PredialTransaction;
 
 class WompiController extends Controller
 {
-    public function createTransaction(Request $request)
+    public function createTransaction(CreatePredialTransactionRequest $request)
     {
-        $data = $request->validate([
-            'reference' => 'required',
-            'amount_in_cents' => 'required',
-        ]);
-
         $public_key = env('WOMPI_ENV', env('APP_ENV', 'local')) === 'production'
             ? tenant()->wompi_public_key
             : tenant()->wompi_public_key_local;
@@ -23,9 +18,13 @@ class WompiController extends Controller
             ? tenant()->wompi_integrity_secret
             : tenant()->wompi_integrity_secret_local;
 
+        $predial_transaction = PredialTransaction::create(array_merge($request->validated(), [
+            'payment_provider' => 'wompi'
+        ]));
+
         $integrity_signature =
-            $data['reference'] .
-            $data['amount_in_cents'] .
+            $predial_transaction->uuid .
+            ($predial_transaction->amount * 100) .
             'COP' .
             $integrity_secret;
 
@@ -33,28 +32,16 @@ class WompiController extends Controller
 
         return response()->json([
             'currency' => 'COP',
-            'amountInCents' => $data['amount_in_cents'],
-            'reference' => $data['reference'],
+            'amountInCents' => ($predial_transaction->amount * 100),
+            'reference' => $predial_transaction->uuid,
             'publicKey' => $public_key,
             'signature' => ['integrity' => $sha_integrity_signature],
-            'redirectUrl' => route('public.wompi.review'),
+            'redirectUrl' => route('public.wompi.review', $predial_transaction),
         ]);
     }
 
-    public function reviewPayment(Request $request)
+    public function reviewPayment(PredialTransaction $transaction)
     {
-        if (! $request->has('id')) {
-            return response()->json([
-                'error' => 'id is required'
-            ], 400);
-        }
-
-        $data = $request->all();
-
-        $transaccion = Transaccion::where('UUID', $data['id'])
-            ->latest()
-            ->first();
-
-        return inertia('Public/Wompi/Review', ['transaccion' => $transaccion]);
+        return inertia('Public/Wompi/Review', ['transaccion' => $transaction->toArray()]);
     }
 }
