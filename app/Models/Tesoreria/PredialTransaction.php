@@ -40,6 +40,14 @@ class PredialTransaction extends Model
     ];
 
     /**
+     * Get the route key for the model.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
+
+    /**
      * Get the factura predial that owns the predial transaction.
      */
     public function facturaPredial(): BelongsTo
