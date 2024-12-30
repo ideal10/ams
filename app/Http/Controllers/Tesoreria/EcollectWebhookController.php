@@ -397,7 +397,7 @@ class EcollectWebhookController extends Controller
 
     public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
     {
-        $tokenId = $predialTransaction->data_transaction['tokenId'];
+        $tokenId = $predialTransaction->data_transaction['TokenId'];
         $response = $this->ecollectController->getTransactionInformation($tokenId);
         $transaction = $response->original;
 
