@@ -44,7 +44,7 @@ class PredialTransaction extends Model
      */
     public function getRouteKeyName(): string
     {
-        return 'uuid';
+        return $this->primaryKey;
     }
 
     /**
