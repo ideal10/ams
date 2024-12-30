@@ -94,7 +94,7 @@ class EcollectController extends Controller
                 ->withHeaders(['Authorization' => 'Bearer ' . $sessionToken])
                 ->post($this->base_url . '/createTransactionPayment/', $data);
 
-            $predial_transaction->update(['data_transaction' => json_encode($response->json())]);
+            $predial_transaction->update(['data_transaction' => $response->json()]);
 
             return response()->json($response->json());
         } catch (\Exception $e) {
