@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class EcollectWebhookController extends Controller
@@ -393,6 +394,62 @@ class EcollectWebhookController extends Controller
             ->get();
 
         return $cuentasContables->toArray();
+    }
+
+    public static function getSessionToken()
+    {
+        $base_url = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
+            ? config('services.ecollect.endpoint')
+            : config('services.ecollect.endpoint_local');
+        $api_key = tenant('ecollect_api_key');
+        $entity_code = tenant('ecollect_entity_code');
+
+        $response = Http::withoutVerifying()
+            ->post($base_url . '/getSessionToken/', [
+                'EntityCode' => $entity_code,
+                'ApiKey' => $api_key,
+            ]);
+
+        if ($response->failed()) {
+            throw new \Exception('Error obteniendo el SessionToken: ' . $response->body());
+        }
+
+        Log::info('SessionToken Response: ' . print_r($response->json(), true));
+
+        return $response->json();
+    }
+
+    /**
+     * Obtiene la informacion de una transaccion especifica
+     *
+     * @param string $transactionId
+     * @return mixed
+     */
+    public function getTransactionInformation(string $transactionId)
+    {
+        $base_url = env('ECOLLECT_ENV', env('APP_ENV')) === 'production'
+            ? config('services.ecollect.endpoint')
+            : config('services.ecollect.endpoint_local');
+        $entity_code = tenant('ecollect_entity_code');
+
+        try {
+            $sessionToken = Static::getSessionToken()['SessionToken'];
+            $response = Http::withoutVerifying()
+                ->withHeaders(['Authorization' => 'Bearer ' . $sessionToken])
+                ->post($base_url . '/getTransactionInformation', [
+                    'EntityCode' => $entity_code,
+                    'TicketId' => $transactionId,
+                    'SessionToken' => $sessionToken
+                ]);
+
+            if ($response->failed()) {
+                throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
+            }
+
+            return $response->json();
+        } catch (\Exception $e) {
+            return ['error' => $e->getMessage()];
+        }
     }
 
     public function handleWebhook(PredialTransaction $predialTransaction, Request $request)

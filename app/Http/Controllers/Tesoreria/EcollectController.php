@@ -22,26 +22,6 @@ class EcollectController extends Controller
             : config('services.ecollect.endpoint_local');
     }
 
-    public function getSessionToken()
-    {
-        $this->api_key = tenant('ecollect_api_key');
-        $this->entity_code = tenant('ecollect_entity_code');
-
-        $response = Http::withoutVerifying()
-            ->post($this->base_url . '/getSessionToken/', [
-                'EntityCode' => $this->entity_code,
-                'ApiKey' => $this->api_key,
-            ]);
-
-        if ($response->failed()) {
-            throw new \Exception('Error obteniendo el SessionToken: ' . $response->body());
-        }
-
-        Log::info('SessionToken Response: ' . print_r($response->json(), true));
-
-        return $response->json();
-    }
-
     public function createTransaction1()
     {
         $this->api_key = tenant()->ecollect_api_key;
@@ -83,7 +63,7 @@ class EcollectController extends Controller
         ]));
 
         try {
-            $sessionToken = $this->getSessionToken()['SessionToken'];
+            $sessionToken = EcollectWebhookController::getSessionToken()['SessionToken'];
 
             $data = [
                 'SrvCurrency' => 'COP',
@@ -111,36 +91,6 @@ class EcollectController extends Controller
                 'trace' => $e->getTrace()
             ])]);
             return response()->json(['error' => $e->getMessage()], 500);
-        }
-    }
-
-    /**
-     * Obtiene la informacion de una transaccion especifica
-     *
-     * @param string $transactionId
-     * @return mixed
-     */
-    public function getTransactionInformation(string $transactionId)
-    {
-        $this->entity_code = tenant('ecollect_entity_code');
-
-        try {
-            $sessionToken = $this->getSessionToken()['SessionToken'];
-            $response = Http::withoutVerifying()
-                ->withHeaders(['Authorization' => 'Bearer ' . $sessionToken])
-                ->post($this->base_url . '/getTransactionInformation', [
-                    'EntityCode' => $this->entity_code,
-                    'TicketId' => $transactionId,
-                    'SessionToken' => $sessionToken
-                ]);
-
-            if ($response->failed()) {
-                throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
-            }
-
-            return $response->json();
-        } catch (\Exception $e) {
-            return ['error' => $e->getMessage()];
         }
     }
 }
