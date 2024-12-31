@@ -460,17 +460,31 @@ class EcollectWebhookController extends Controller
             return inertia('Public/Ecollect/Review', ['data' => $predialTransaction->data_webhook]);
         }
 
-        $tokenId = $predialTransaction->data_transaction['TokenId'];
+        $tokenId = $predialTransaction->data_transaction['TicketId'];
         $transaction = $this->getTransactionInformation($tokenId);
 
         if (!array_key_exists('error', $transaction) && isset($transaction)) {
             // Procesar la información de la transacción
-            if ($transaction['ReturnCode'] === 'SUCCESS' && $transaction['TranState'] === 'OK') {
-                $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
-
-                $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
-            } else if ($transaction['TranState'] === 'PENDING') {
-                $predialTransaction->update(['status' => 'pending', 'data_webhook' => $transaction]);
+            if ($transaction['ReturnCode'] === 'SUCCESS') {
+                switch ($transaction['TranState']) {
+                    case 'OK':
+                        $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
+                        $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
+                        break;
+                    case 'CREATED':
+                    case 'BANK':
+                    case 'CAPTURED':
+                    case 'PENDING':
+                        $predialTransaction->update(['status' => 'pending', 'data_webhook' => $transaction]);
+                        break;
+                    default:
+                        Log::warning('Transaction status unknown: ' . $transaction['TranStatus']);
+                    case 'FAILED':
+                    case 'EXPIRED':
+                    case 'NOT_AUTHORIZED':
+                        $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
+                        break;
+                }
             } else {
                 $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
             }
