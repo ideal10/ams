@@ -6,6 +6,7 @@ use App\Models\Tesoreria\PredialTransaction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tesoreria\CreatePredialTransactionRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class EcollectController extends Controller
 {
@@ -35,6 +36,8 @@ class EcollectController extends Controller
         if ($response->failed()) {
             throw new \Exception('Error obteniendo el SessionToken: ' . $response->body());
         }
+
+        Log::info('SessionToken Response: ' . print_r($response->json(), true));
 
         return $response->json();
     }

@@ -401,7 +401,7 @@ class EcollectWebhookController extends Controller
         $response = $this->ecollectController->getTransactionInformation($tokenId);
         $transaction = $response->original;
 
-        if ($response->status() == 200 && isset($transaction)) {
+        if (!$response->failed() && isset($transaction)) {
             // Procesar la información de la transacción
             if($transaction['ReturnCode'] === 'SUCCESS') {
                 $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
