@@ -118,7 +118,7 @@ class EcollectController extends Controller
      * Obtiene la informacion de una transaccion especifica
      *
      * @param string $transactionId
-     * @return \Illuminate\Http\JsonResponse
+     * @return \Illuminate\Http\Response
      */
     public function getTransactionInformation(string $transactionId)
     {
