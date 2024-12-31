@@ -454,15 +454,22 @@ class EcollectWebhookController extends Controller
 
     public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
     {
+        if ($predialTransaction->status === 'success') {
+            // We dont have to reprocess the transaction if it was already successful
+            return inertia('Public/Ecollect/Review', ['data' => $predialTransaction->data_webhook]);
+        }
+
         $tokenId = $predialTransaction->data_transaction['TokenId'];
         $transaction = $this->getTransactionInformation($tokenId);
 
         if (!array_key_exists('error', $transaction) && isset($transaction)) {
             // Procesar la información de la transacción
-            if($transaction['ReturnCode'] === 'SUCCESS') {
+            if ($transaction['ReturnCode'] === 'SUCCESS' && $transaction['TranState'] === 'OK') {
                 $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
 
                 $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
+            } else if ($transaction['TranState'] === 'PENDING') {
+                $predialTransaction->update(['status' => 'pending', 'data_webhook' => $transaction]);
             } else {
                 $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
             }
