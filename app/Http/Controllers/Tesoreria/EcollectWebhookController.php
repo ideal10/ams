@@ -398,10 +398,9 @@ class EcollectWebhookController extends Controller
     public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
     {
         $tokenId = $predialTransaction->data_transaction['TokenId'];
-        $response = $this->ecollectController->getTransactionInformation($tokenId);
-        $transaction = $response->original;
+        $transaction = $this->ecollectController->getTransactionInformation($tokenId);
 
-        if (!$response->failed() && isset($transaction)) {
+        if (!array_key_exists('error', $transaction) && isset($transaction)) {
             // Procesar la información de la transacción
             if($transaction['ReturnCode'] === 'SUCCESS') {
                 $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);

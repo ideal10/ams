@@ -118,7 +118,7 @@ class EcollectController extends Controller
      * Obtiene la informacion de una transaccion especifica
      *
      * @param string $transactionId
-     * @return \Illuminate\Http\Response
+     * @return mixed
      */
     public function getTransactionInformation(string $transactionId)
     {
@@ -138,9 +138,9 @@ class EcollectController extends Controller
                 throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
             }
 
-            return response()->json($response->json());
+            return $response->json();
         } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+            return ['error' => $e->getMessage()];
         }
     }
 }
