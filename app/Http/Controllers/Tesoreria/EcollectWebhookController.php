@@ -454,8 +454,9 @@ class EcollectWebhookController extends Controller
 
     public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
     {
-        if ($predialTransaction->status === 'success') {
+        if ($predialTransaction->status === 'success' && !$request->has('force')) {
             // We dont have to reprocess the transaction if it was already successful
+            // unless we ask for it using ?force=true
             return inertia('Public/Ecollect/Review', ['data' => $predialTransaction->data_webhook]);
         }
 
