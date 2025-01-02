@@ -66,7 +66,7 @@ class FacturaPredial extends Model
     /**
      * Pay this FacturaPredial.
      */
-    public function pay()
+    public function pay(): bool
     {
         try {
             OldLiquidacion::set_paid($this);
@@ -74,17 +74,24 @@ class FacturaPredial extends Model
             Log::warning('An exception was raised while trying to pay OldLiquidacion for FacturaPredial(' . $this->id . '): ' . $e->getMessage());
         }
 
-        DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$this->id, $this->id]);
+        try {
+            DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$this->id, $this->id]);
 
-        //Log::warning('Factura data: ' . print_r($facturaPredial->data, true));
+            //Log::warning('Factura data: ' . print_r($facturaPredial->data, true));
 
-        $vigencias = collect($this->data['liquidacion']['vigencias'])->pluck('vigencia');
+            $vigencias = collect($this->data['liquidacion']['vigencias'])->pluck('vigencia');
 
-        $predio = Predio::find($this->data['id']);
+            $predio = Predio::find($this->data['id']);
 
-        $predio
-            ->avaluos()
-            ->whereIn('vigencia', $vigencias)
-            ->update(['pagado' => true]);
+            $predio
+                ->avaluos()
+                ->whereIn('vigencia', $vigencias)
+                ->update(['pagado' => true]);
+        } catch (\Exception $e) {
+            Log::error('An exception was raised while trying to pay FacturaPredial(' . $this->id . '): ' . $e->getMessage());
+            return false;
+        }
+
+        return true;
     }
 }

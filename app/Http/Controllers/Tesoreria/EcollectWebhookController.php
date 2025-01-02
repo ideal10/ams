@@ -468,6 +468,7 @@ class EcollectWebhookController extends Controller
             if ($transaction['ReturnCode'] === 'SUCCESS') {
                 switch ($transaction['TranState']) {
                     case 'OK':
+                        $predialTransaction->facturaPredial->pay();
                         $this->transferenciaAprovada($transaction, $predialTransaction->facturaPredial->id, $request->user()?->id);
                         $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
                         break;
