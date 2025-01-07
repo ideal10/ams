@@ -29,7 +29,7 @@ class PazYSalvoPolicy
      */
     public function create(User $user): bool
     {
-        return true;
+        return false;
     }
 
     /**
@@ -37,7 +37,7 @@ class PazYSalvoPolicy
      */
     public function update(User $user, PazYSalvo $pazYSalvo): bool
     {
-        return true;
+        return false;
     }
 
     /**
@@ -45,7 +45,7 @@ class PazYSalvoPolicy
      */
     public function delete(User $user, PazYSalvo $pazYSalvo): bool
     {
-        return true;
+        return false;
     }
 
     /**
@@ -53,7 +53,7 @@ class PazYSalvoPolicy
      */
     public function restore(User $user, PazYSalvo $pazYSalvo): bool
     {
-        return true;
+        return false;
     }
 
     /**
@@ -61,6 +61,6 @@ class PazYSalvoPolicy
      */
     public function forceDelete(User $user, PazYSalvo $pazYSalvo): bool
     {
-        return true;
+        return false;
     }
 }

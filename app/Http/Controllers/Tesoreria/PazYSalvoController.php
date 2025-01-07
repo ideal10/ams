@@ -11,14 +11,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\UnauthorizedException;
+use Svg\Tag\Rect;
 
 class PazYSalvoController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
+        if ($request->user()->cannot('viewAny', PazYSalvo::class)) {
+            abort(403, 'El usuario no tiene permisos para listar paz y salvos');
+        }
+
         return inertia('PazYSalvos/Index', [
             'pazYSalvos' => PazYSalvo::withTrashed()->orderByDesc('id')->get()->map(function ($pazYSalvo) {
                 return [
@@ -50,6 +55,10 @@ class PazYSalvoController extends Controller
      */
     public function create(Request $request)
     {
+        if ($request->user()->cannot('create', PazYSalvo::class)) {
+            abort(403, 'El usuario no tiene permisos para crear paz y salvos');
+        }
+
         $predio = Predio::find($request->input('predio'));
         $predio_show = Predio::show($predio, false);
 
@@ -85,6 +94,10 @@ class PazYSalvoController extends Controller
      */
     public function store(Request $request)
     {
+        if ($request->user()->cannot('store', PazYSalvo::class)) {
+            abort(403, 'El usuario no tiene permisos para guardar este paz y salvo');
+        }
+
         if ($request->data['tesorecibocaja_id'] != 0) {
             if (! DB::table('tesoreciboscaja')->whereNot('estado', 'N')->where('id_recibos', $request->data['tesorecibocaja_id'])->exists()) {
                 return response()->json(['error' => 'El recibo de caja no existe o se encuentra anulado.']);
@@ -105,8 +118,12 @@ class PazYSalvoController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(PazYSalvo $pazYSalvo)
+    public function show(PazYSalvo $pazYSalvo, Request $request)
     {
+        if ($request->user()->cannot('view', $pazYSalvo)) {
+            abort(403, 'El usuario no tiene permisos para ver este paz y salvo');
+        }
+
         if (($pazYSalvo->data['private'] ?? false) && ! Auth::check()) {
             throw new UnauthorizedException();
         }
@@ -131,8 +148,12 @@ class PazYSalvoController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(PazYSalvo $pazYSalvo)
+    public function destroy(PazYSalvo $pazYSalvo, Request $request)
     {
+        if ($request->user()->cannot('delete', $pazYSalvo)) {
+            abort(403, 'El usuario no tiene permisos para eliminar este paz y salvo');
+        }
+
         if (! $pazYSalvo->trashed()) {
             $pazYSalvo->delete();
         }
