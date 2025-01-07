@@ -3,6 +3,7 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { ZiggyVue } from 'ziggy-js';
 import { initFlowbite } from 'flowbite';
 import LoadScript from 'vue-plugin-load-script';
+import Vue3Signature from 'vue3-signature';
 
 router.on('navigate', () => {
     initFlowbite();
