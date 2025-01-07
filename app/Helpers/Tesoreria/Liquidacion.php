@@ -293,13 +293,11 @@ class Liquidacion
             $result['estatuto']->recibo_caja
         );
 
+        $lastDescuento = Descuento::getLastDescuentoIncentivo();
 
-        if($result['estatuto']->inicio_anio == 0){
-            $lastDescuento = Descuento::getLastDescuentoIncentivo()->toArray();
-            //dd($lastDescuento);
-            $from = Carbon::create($result['vigencia'], $lastDescuento['hasta']+1, 1);
-            //dd($from);
-        }else{
+        if ($result['estatuto']->inicio_anio == 0 && $lastDescuento !== null) {
+            $from = Carbon::create($result['vigencia'], $lastDescuento->hasta + 1, 1);
+        } else {
             $from = Carbon::create($result['vigencia']);
         }
 
