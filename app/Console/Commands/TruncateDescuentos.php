@@ -3,10 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\Tesoreria\Descuento;
-use App\Models\Tesoreria\Interes;
 use Illuminate\Console\Command;
 
-class AddInteres extends Command
+class TruncateDescuentos extends Command
 {
     /**
      * The name and signature of the console command.
