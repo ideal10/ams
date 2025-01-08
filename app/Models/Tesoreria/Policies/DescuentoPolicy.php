@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Policies\Tesoreria;
+namespace App\Models\Tesoreria\Policies\Tesoreria;
 
 use App\Models\User;
 use App\Models\Tesoreria\Descuento;

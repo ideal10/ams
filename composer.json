@@ -11,6 +11,7 @@
         "guzzlehttp/guzzle": "^7.9.2",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^11.35.1",
+        "laravel/horizon": "^5.30",
         "laravel/pennant": "^1.14",
         "laravel/pulse": "^1.0@beta",
         "laravel/sanctum": "^4.0.6",

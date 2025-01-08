@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Policies\Tesoreria;
+namespace App\Models\Tesoreria\Policies\Tesoreria;
 
 use App\Models\Tesoreria\FacturaMasiva;
 use App\Models\User;
