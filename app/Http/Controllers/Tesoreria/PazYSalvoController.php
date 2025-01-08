@@ -10,6 +10,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\UnauthorizedException;
 use Svg\Tag\Rect;
 
@@ -120,12 +121,8 @@ class PazYSalvoController extends Controller
      */
     public function show(PazYSalvo $pazYSalvo, Request $request)
     {
-        if ($request->user()->cannot('view', $pazYSalvo)) {
+        if ((! Auth::check()) && ((! Gate::authorize('view', $pazYSalvo)) || ($pazYSalvo->data['private'] ?? false))) {
             abort(403, 'El usuario no tiene permisos para ver este paz y salvo');
-        }
-
-        if (($pazYSalvo->data['private'] ?? false) && ! Auth::check()) {
-            throw new UnauthorizedException();
         }
 
         $firma = DB::table('firmaspdf_det')
