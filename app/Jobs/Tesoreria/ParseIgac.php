@@ -48,20 +48,18 @@ class ParseIgac implements ShouldQueue
             $r1_data = $this->parse_line_r1($r1_line);
 
             // Find or create Predio
-            $predio = Predio::updateOrCreate([
-                'codigo_catastro' => $r1_data->codigo_catastro
-            ], [
+            $predio = Predio::upsert([[
+                'codigo_catastro' => $r1_data->codigo_catastro,
                 'total' => $r1_data->total
-            ]);
+            ]], 'codigo_catastro', 'total');
 
-            $predio->propietarios()->updateOrCreate([
+            $predio->propietarios()->upsert([[
                 'orden' => $r1_data->orden,
-                'created_at' => $r1_data->vigencia
-            ], [
+                'created_at' => $r1_data->vigencia,
                 'nombre_propietario' => $r1_data->nombre_propietario,
                 'tipo_documento' => $r1_data->tipo_documento,
                 'documento' => $r1_data->documento
-            ]);
+            ]], ['orden', 'created_at'], ['nombre_propietario', 'tipo_documento', 'documento']);
 
             if ($predio->informacions()->firstWhere('created_at', $r1_data->vigencia) === null) {
                 // Find or create CodigoDestinoEconomico
@@ -124,6 +122,16 @@ class ParseIgac implements ShouldQueue
             $predio->latest_informacion()
                 ->predio_estrato()
                 ->associate($predio_estrato);
+
+            $predio_estrato = PredioEstrato::firstWhere('estrato', $r2_data->estrato);
+
+            $info = $predio->latest_informacion();
+
+            if ($predio->predio_tipo_id === 2 && $info !== null) {
+                $info->update([
+                    'predio_estrato_id' => $predio_estrato?->id
+                ]);
+            }
         });
     }
 

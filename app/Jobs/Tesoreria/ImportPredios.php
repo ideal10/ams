@@ -6,7 +6,6 @@ use App\Models\Tesoreria\CodigoDestinoEconomico;
 use App\Models\Tesoreria\Predio;
 use App\Models\Tesoreria\PredioEstrato;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
