@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.9] - 2025-01-13
+
+refactor: project structure, namespaces, Pulse and Telescope
+
+- Restructured helpers, policies and namespaces.
+- Pulse and Telescope, planillas, unified predial tax refactor, dependency updates.
+
 ## [0.1.8] - 2024-12-13
 
 refactor(payments): eCollect, Nuvei and Wompi

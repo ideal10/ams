@@ -1,15 +1,14 @@
 <script setup>
-import { Head, useForm, router } from '@inertiajs/vue3'
-import { onMounted, ref } from 'vue'
-import { initFlowbite } from 'flowbite'
+import ToastSuccess from '~Components/Toasts/ToastSuccess.vue';
+import { ref, computed } from 'vue';
+import { usePage, useForm, Head, router } from '@inertiajs/vue3';
 
-onMounted(() => {
-    initFlowbite()
-})
+const title = 'Setup Municipio Ideal10';
 
-const title = 'Setup Municipio'
+const page = usePage();
+const flash = computed(() => page.props.flash);
 
-const props = defineProps({ app_key: String, tenant: Object })
+const props = defineProps({ app_key: String, tenant: Object });
 
 const form = useForm({
     app_key: props.app_key,
@@ -38,11 +37,12 @@ const form = useForm({
     wompi_integrity_secret_local: props.tenant?.wompi_integrity_secret_local,
     ecollect_api_key: props.tenant?.ecollect_api_key,
     ecollect_entity_code: props.tenant?.ecollect_entity_code,
+    ecollect_service_code: props.tenant?.ecollect_service_code,
     nuvei_api_key: props.tenant?.nuvei_api_key,
     nuvei_api_login: props.tenant?.nuvei_api_login,
-})
+});
 
-const tenant_id = ref('')
+const tenant_id = ref('');
 
 function setPasarelaPagoWompi() {
     form.pasarela_pago = 'wompi';
@@ -73,19 +73,21 @@ function setPasarelaPagoNuvei() {
 }
 </script>
 <template>
-    <Head :title="title + ' Ideal10'"></Head>
+    <Head :title />
 
     <main class="p-4 mt-4 max-w-screen-sm mx-auto text-gray-900 dark:text-white">
         <h1 class="text-3xl text-left">{{ title }}</h1>
 
         <section class="border-t-2 mt-2 pt-6">
+            <ToastSuccess v-if="flash.success" :message="page.props.flash.success" link="Ir al Tenant" :link-href="page.props.flash.tenant_url" />
+
             <div class="mb-5">
                 <div class="mb-5">
                     <label for="tenant_id" class="block mb-2 text-sm font-medium">Buscar tenant</label>
                     <input v-model="tenant_id" type="text" id="tenant_id" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                 </div>
 
-                <button @click="router.reload({ data: { app_key, tenant_id }, only: ['app_key', 'tenant'] })" type="button" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Buscar</button>
+                <button @click="router.get(route('setup_municipio'), { data: { app_key, tenant_id } }); form.reset()" type="button" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Buscar</button>
             </div>
 
             <form @submit.prevent="form.post(route('setup_municipio'))">
@@ -222,6 +224,10 @@ function setPasarelaPagoNuvei() {
                         <div class="mb-5">
                             <label for="ecollect_entity_code" class="block mb-2 text-sm font-medium">eCollect Entity Code</label>
                             <input v-model="form.ecollect_entity_code" type="text" id="ecollect_entity_code" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                        </div>
+                        <div class="mb-5">
+                            <label for="ecollect_service_code" class="block mb-2 text-sm font-medium">eCollect Service Code</label>
+                            <input v-model="form.ecollect_service_code" type="text" id="ecollect_service_code" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                         </div>
                     </div>
                     <div v-else-if="form.pasarela_pago == 'nuvei'">

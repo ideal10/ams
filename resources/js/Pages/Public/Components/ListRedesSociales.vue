@@ -1,8 +1,9 @@
 <script setup>
+import { computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 
 const page = usePage();
-const tenant = page.props.tenant;
+const tenant = computed(() => page.props.tenant);
 </script>
 
 <template>

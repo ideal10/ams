@@ -1,39 +1,38 @@
 <?php
 
-use App\Jobs\Tasificar;
-use App\Models\Predio;
-use App\Models\PredioAvaluo;
+use App\Jobs\Tesoreria\Tasificar;
+use App\Models\Tesoreria\Predio;
+use App\Models\Tesoreria\PredioAvaluo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
 use App\Http\Middleware\FinancieroAuth;
 use App\Http\Middleware\SetTenantDefaultParameter;
-
-use App\Http\Controllers\DescuentoController;
-use App\Http\Controllers\DestinoEconomicoController;
-use App\Http\Controllers\EstadoCuentaController;
-use App\Http\Controllers\EstatutoController;
-use App\Http\Controllers\EstratificacionController;
-use App\Http\Controllers\FacturaMasivaController;
-use App\Http\Controllers\InteresController;
-use App\Http\Controllers\FacturaPredialController;
-use App\Http\Controllers\PazYSalvoController;
-use App\Http\Controllers\PredioEstratoController;
-use App\Http\Controllers\UploadIgacController;
-use App\Http\Controllers\UpdateIgacController;
-use App\Http\Controllers\RangoAvaluoController;
-use App\Http\Controllers\UnidadMonetariaController;
-use App\Http\Controllers\VigenciaUnidadMonetariaController;
-use App\Http\Controllers\PredioTipoController;
-use App\Http\Controllers\PrescripcionController;
-use App\Http\Controllers\NotificacionesController;
-
-use App\Http\Controllers\Api\WompiController;
-use App\Http\Controllers\Api\WompiWebhookController;
-use App\Http\Controllers\Api\EcollectController;
-use App\Http\Controllers\Api\EcollectWebhookController;
-use App\Http\Controllers\Api\NuveiController;
-use App\Http\Controllers\Api\NuveiWebhookController;
+use App\Http\Controllers\Tesoreria\DescuentoController;
+use App\Http\Controllers\Tesoreria\DestinoEconomicoController;
+use App\Http\Controllers\Tesoreria\EstadoCuentaController;
+use App\Http\Controllers\Tesoreria\EstatutoController;
+use App\Http\Controllers\Tesoreria\EstratificacionController;
+use App\Http\Controllers\Tesoreria\FacturaMasivaController;
+use App\Http\Controllers\Tesoreria\InteresController;
+use App\Http\Controllers\Tesoreria\FacturaPredialController;
+use App\Http\Controllers\Tesoreria\PazYSalvoController;
+use App\Http\Controllers\Tesoreria\PredioEstratoController;
+use App\Http\Controllers\Tesoreria\UploadIgacController;
+use App\Http\Controllers\Tesoreria\UpdateIgacController;
+use App\Http\Controllers\Tesoreria\RangoAvaluoController;
+use App\Http\Controllers\Tesoreria\UnidadMonetariaController;
+use App\Http\Controllers\Tesoreria\VigenciaUnidadMonetariaController;
+use App\Http\Controllers\Tesoreria\PredioTipoController;
+use App\Http\Controllers\Tesoreria\PrescripcionController;
+use App\Http\Controllers\Tesoreria\NotificacionesController;
+use App\Http\Controllers\Tesoreria\WompiController;
+use App\Http\Controllers\Tesoreria\WompiWebhookController;
+use App\Http\Controllers\Tesoreria\EcollectController;
+use App\Http\Controllers\Tesoreria\EcollectWebhookController;
+use App\Http\Controllers\Tesoreria\NuveiController;
+use App\Http\Controllers\Tesoreria\NuveiWebhookController;
+use App\Http\Controllers\UserController;
 
 /*
 |--------------------------------------------------------------------------
@@ -62,6 +61,8 @@ Route::group([
         Route::get('/login', fn () => inertia('Login'))->withoutMiddleware(FinancieroAuth::class)->name('login');
 
         Route::get('/', fn () => inertia('Index'))->name('index');
+
+        Route::resource('users', UserController::class, ['only' => ['update']]);
 
         Route::prefix('parametros')->group(function () {
             Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');
@@ -102,6 +103,7 @@ Route::group([
         Route::resource('factura_predials', FacturaPredialController::class)->withTrashed()->except(['edit', 'update']);
 
         Route::get('/estado_cuentas/search', [EstadoCuentaController::class, 'search'])->name('estado_cuentas.search');
+        Route::get('/estado_cuentas/export', [EstadoCuentaController::class, 'export'])->name('estado_cuentas.export');
         Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
 
         Route::get('/paz_y_salvos/search', [PazYSalvoController::class, 'search'])->name('paz_y_salvos.search');
@@ -112,10 +114,8 @@ Route::group([
         Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
         Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
 
-        Route::get('/prescripciones/search', [PrescripcionController::class, 'search'])->name('prescripciones.search');
-        Route::resource('prescripciones', PrescripcionController::class)->withTrashed();
-
-        Route::get('/prescripciones1/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones1.importInfo');
+        Route::get('/prescripcions/search', [PrescripcionController::class, 'search'])->name('prescripcions.search');
+        Route::resource('prescripcions', PrescripcionController::class)->withTrashed();
     });
 
     Route::name('public.')->group(function () {
@@ -182,15 +182,15 @@ Route::group([
 
         Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
 
-        Route::get('/wompi/review', [WompiController::class, 'reviewPayment'])->name('wompi.review');
+        Route::get('/wompi/review/{predial_transaction}', [WompiController::class, 'reviewPayment'])->name('wompi.review');
         Route::post('/wompi/transaction', [WompiController::class, 'createTransaction'])->name('wompi.transaction');
         Route::get('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
 
-        Route::get('/ecollect/review', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.review');
+        Route::get('/ecollect/review/{predial_transaction}', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.review');
         Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
         Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
 
-        Route::get('/nuvei/review', [NuveiController::class, 'reviewPayment'])->name('nuvei.review');
+        Route::get('/nuvei/review/{predial_transaction}', [NuveiController::class, 'reviewPayment'])->name('nuvei.review');
         Route::post('/nuvei/transaction', [NuveiController::class, 'createTransaction'])->name('nuvei.transaction');
         Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei'); // No se puede cambiar esta url
     });

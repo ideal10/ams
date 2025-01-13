@@ -23,6 +23,10 @@ class FinancieroAuth
             return $next($request);
         }
 
+        if (! ($request->has('username') && $request->has('password'))) {
+            return to_route('login');
+        }
+
         $username = $request->input('username');
         $password = $request->input('password');
 
@@ -51,11 +55,15 @@ class FinancieroAuth
 
     protected function updatePassword($user, $password)
     {
-        $financieroUser = DB::table('usuarios')
-            ->select(['nom_usu', 'pass_usu'])
-            ->where('usu_usu', $user->username)
-            ->where('pass_usu', $password)
-            ->first();
+        try {
+            $financieroUser = DB::table('usuarios')
+                ->select(['nom_usu', 'pass_usu'])
+                ->where('usu_usu', $user->username)
+                ->where('pass_usu', $password)
+                ->first();
+        } catch (\Exception $e) {
+            return null;
+        }
 
         if ($financieroUser === null) {
             return null;
@@ -68,11 +76,15 @@ class FinancieroAuth
 
     protected function createUser($username, $password)
     {
-        $financieroUser = DB::table('usuarios')
-            ->select(['nom_usu', 'pass_usu'])
-            ->where('usu_usu', $username)
-            ->where('pass_usu', $password)
-            ->first();
+        try {
+            $financieroUser = DB::table('usuarios')
+                ->select(['nom_usu', 'pass_usu'])
+                ->where('usu_usu', $username)
+                ->where('pass_usu', $password)
+                ->first();
+        } catch (\Exception $e) {
+            return null;
+        }
 
         if ($financieroUser === null) {
             return null;

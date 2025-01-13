@@ -7,12 +7,7 @@ $longitud = count($resolucion);
 $index = 0;
 $limite = 0;
 
-//fecha actual
-
-//$carbon = new \Carbon\Carbon();
-
-//$fecha = new \Carbon\Carbon();
-$date = new \Carbon\Carbon();
+$date = new \Illuminate\Support\Carbon();
 $days = [
     1 => 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ',
     'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO',
@@ -26,7 +21,7 @@ $months = [
 ];
 
 // Formatear la fecha actual
-$formattedDate = "a los " . $days[$date->day] . " ({$date->day}) días de " . $months[$date->month] . " del ({$date->year})";
+$formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
 // Mostrar el resultado
 

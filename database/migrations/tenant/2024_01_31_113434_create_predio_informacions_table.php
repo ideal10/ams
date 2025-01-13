@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\CodigoDestinoEconomico;
-use App\Models\Predio;
-use App\Models\PredioEstrato;
-use App\Models\PredioTipo;
+use App\Models\Tesoreria\CodigoDestinoEconomico;
+use App\Models\Tesoreria\Predio;
+use App\Models\Tesoreria\PredioEstrato;
+use App\Models\Tesoreria\PredioTipo;
 use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;

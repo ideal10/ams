@@ -4,8 +4,8 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Bus;
-use App\Jobs\Predial\GenerateCarteraPredial;
-use App\Models\FacturaMasiva;
+use App\Jobs\Tesoreria\GenerateCarteraPredial;
+use App\Models\Tesoreria\FacturaMasiva;
 
 class QuickCarteraPredial extends Command
 {

@@ -2,15 +2,15 @@
 
 namespace Tests\Feature;
 
-use App\Helpers\Liquidacion;
-use App\Models\CodigoDestinoEconomico;
-use App\Models\Descuento;
-use App\Models\Estatuto;
-use App\Models\Interes;
-use App\Models\Predio;
-use Carbon\Carbon;
+use App\Helpers\Tesoreria\Liquidacion;
+use App\Models\Tesoreria\CodigoDestinoEconomico;
+use App\Models\Tesoreria\Descuento;
+use App\Models\Tesoreria\Estatuto;
+use App\Models\Tesoreria\Interes;
+use App\Models\Tesoreria\Predio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
+use Illuminate\Support\Carbon;
 use Tests\TestTenantCase;
 
 class LiquidacionTest extends TestTenantCase

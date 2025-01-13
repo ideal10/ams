@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\DestinoEconomico;
-use App\Models\PredioTipo;
+use App\Models\Tesoreria\DestinoEconomico;
+use App\Models\Tesoreria\PredioTipo;
 use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
