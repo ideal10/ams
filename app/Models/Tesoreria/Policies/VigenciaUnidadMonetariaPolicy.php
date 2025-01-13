@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\Tesoreria\Policies\Tesoreria;
+namespace App\Models\Tesoreria\Policies;
 
 use Illuminate\Auth\Access\Response;
 use App\Models\Tesoreria\VigenciaUnidadMonetaria;

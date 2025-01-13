@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\Tesoreria\Policies\Tesoreria;
+namespace App\Models\Tesoreria\Policies;
 
 use App\Models\User;
 use App\Models\Tesoreria\CodigoDestinoEconomico;

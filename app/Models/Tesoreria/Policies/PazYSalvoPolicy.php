@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\Tesoreria\Policies\Tesoreria;
+namespace App\Models\Tesoreria\Policies;
 
 use App\Models\Tesoreria\PazYSalvo;
 use App\Models\User;
