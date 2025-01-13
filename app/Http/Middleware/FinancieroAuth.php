@@ -19,7 +19,6 @@ class FinancieroAuth
      */
     public function handle(Request $request, Closure $next): Response
     {
-        return $next($request);
         if (Auth::check()) {
             return $next($request);
         }
