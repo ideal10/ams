@@ -63,7 +63,7 @@ class EstadoCuentaController extends Controller
         $estadoCuenta = EstadoCuenta::create([
             'ip' => $request->ip(),
             'data' => $request->input('data'),
-            'user_id' => $request->user()->id
+            'user_id' => $request->user()?->id
         ]);
 
         return response()->json(['id' => $estadoCuenta->id]);
