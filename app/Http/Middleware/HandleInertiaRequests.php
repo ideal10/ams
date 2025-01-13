@@ -52,7 +52,7 @@ class HandleInertiaRequests extends Middleware
                 ? $request->user()->only('id', 'name', 'username', 'theme')
                 : null,
 
-            'flash' => fn() => $request->session()->all(),
+            'flash' => fn() => collect($request->session()->all())->except('_token', '_previous', '_flash'),
         ]);
     }
 }
