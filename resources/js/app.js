@@ -25,6 +25,21 @@ const openPdf = evt => {
     }
 }
 
+const meses = [
+    { value: 1, name: 'Enero' },
+    { value: 2, name: 'Febrero' },
+    { value: 3, name: 'Marzo' },
+    { value: 4, name: 'Abril' },
+    { value: 5, name: 'Mayo' },
+    { value: 6, name: 'Junio' },
+    { value: 7, name: 'Julio' },
+    { value: 8, name: 'Agosto' },
+    { value: 9, name: 'Septiembre' },
+    { value: 10, name: 'Octubre' },
+    { value: 11, name: 'Noviembre' },
+    { value: 12, name: 'Diciembre' }
+];
+
 const AMSPlugin = {
     install: app => {
         app.config.globalProperties.$numbers = numbers;
@@ -33,6 +48,7 @@ const AMSPlugin = {
         app.config.globalProperties.$goBack = () => window.history.back();
         app.config.globalProperties.$goForward = () => window.history.forward();
         app.config.globalProperties.$openPdf = openPdf;
+        app.config.globalProperties.$meses = meses;
 
         app.provide('$numbers', numbers);
         app.provide('$month', month);
@@ -40,12 +56,13 @@ const AMSPlugin = {
         app.provide('$goBack', () => window.history.back());
         app.provide('$goForward', () => window.history.forward());
         app.provide('$openPdf', openPdf);
+        app.provide('$meses', meses);
     }
 };
 
 createInertiaApp({
     progress: {
-        includeCSS: true
+        includeCSS: true,
     },
     resolve: name => {
         const pages = import.meta.glob('./Pages/**/*.vue', { eager: true });

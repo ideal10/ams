@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
 use App\Http\Middleware\FinancieroAuth;
 use App\Http\Middleware\SetTenantDefaultParameter;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\Tesoreria\DescuentoController;
 use App\Http\Controllers\Tesoreria\DestinoEconomicoController;
 use App\Http\Controllers\Tesoreria\EstadoCuentaController;
@@ -32,7 +33,8 @@ use App\Http\Controllers\Tesoreria\EcollectController;
 use App\Http\Controllers\Tesoreria\EcollectWebhookController;
 use App\Http\Controllers\Tesoreria\NuveiController;
 use App\Http\Controllers\Tesoreria\NuveiWebhookController;
-use App\Http\Controllers\UserController;
+use App\Http\Controllers\GestionHumana\OperadorController;
+use App\Http\Controllers\GestionHumana\RawPlanillaController;
 
 /*
 |--------------------------------------------------------------------------
@@ -104,7 +106,7 @@ Route::group([
 
         Route::get('/estado_cuentas/search', [EstadoCuentaController::class, 'search'])->name('estado_cuentas.search');
         Route::get('/estado_cuentas/export', [EstadoCuentaController::class, 'export'])->name('estado_cuentas.export');
-        Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('estado_cuentas', EstadoCuentaController::class)->except(['edit', 'update', 'destroy']);
 
         Route::get('/paz_y_salvos/search', [PazYSalvoController::class, 'search'])->name('paz_y_salvos.search');
         Route::resource('paz_y_salvos', PazYSalvoController::class)->withTrashed()->except(['edit', 'update']);
@@ -116,6 +118,10 @@ Route::group([
 
         Route::get('/prescripcions/search', [PrescripcionController::class, 'search'])->name('prescripcions.search');
         Route::resource('prescripcions', PrescripcionController::class)->withTrashed();
+
+        Route::prefix('gestion_humana')->group(function () {
+            Route::resource('raw_planillas', RawPlanillaController::class)->except(['show', 'edit', 'update']);
+        });
     });
 
     Route::name('public.')->group(function () {
