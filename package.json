@@ -1,4 +1,5 @@
 {
+    "name": "financiero_ams",
     "private": true,
     "type": "module",
     "scripts": {
