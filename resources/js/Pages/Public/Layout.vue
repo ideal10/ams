@@ -32,6 +32,8 @@ function openMobileNav() {
 }
 
 window.document.onscroll = () => {
+console.log(tenant.value);
+
     let navBar = document.getElementById("main-nav");
 
     if (window.scrollY > navBar.offsetTop) {
@@ -183,7 +185,7 @@ window.document.onscroll = () => {
             <div>
                 <Link :href="tenant.pagina" class="text-center flex items-center flex-col md:justify-center">
                     <img :src="img" class="lg:h-16 md:h-24 mb-3" alt="Logo Entidad" />
-                    <span class="self-center lg:text-base font-semibold md:text-2xl whitespace-nowrap dark:text-white">{{ tenant.nombre.toUpperCase() }} - META</span>
+                    <span class="self-center lg:text-base font-semibold md:text-2xl whitespace-nowrap dark:text-white">{{ tenant.nombre.toUpperCase() }} - {{ tenant.departamento?.toUpperCase() ?? 'META' }}</span>
                     <span class="lg:text-sm text-gray-900 md:text-xl dark:text-white">{{ tenant.entidad.toUpperCase() }}</span>
                 </Link>
             </div>
@@ -246,7 +248,7 @@ window.document.onscroll = () => {
                 <Link :href="tenant.pagina" class="flex items-center md:justify-center">
                     <img :src="img" class="lg:h-8 me-3 md:h-24" alt="Logo Entidad" />
                     <div class="flex flex-col">
-                        <span class="self-center lg:text-base font-semibold md:text-2xl whitespace-nowrap dark:text-white">{{ tenant.nombre.toUpperCase() }} - META</span>
+                        <span class="self-center lg:text-base font-semibold md:text-2xl whitespace-nowrap dark:text-white">{{ tenant.nombre.toUpperCase() }} - {{ tenant.departamento?.toUpperCase() ?? 'META' }}</span>
                         <span class="lg:text-sm text-gray-900 md:text-xl dark:text-white">{{ tenant.entidad.toUpperCase() }}</span>
                     </div>
                 </Link>
