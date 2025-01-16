@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\GestionHumana;
 
 use App\Enums\GestionHumana\OperadorPlanilla;
+use App\Helpers\FinancieroAuditoria;
 use App\Helpers\GestionHumana\ParsePlanilla;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GestionHumana\StoreRawPlanillaRequest;
@@ -11,6 +12,13 @@ use Illuminate\Support\Facades\Storage;
 
 class RawPlanillaController extends Controller
 {
+    private FinancieroAuditoria $auditoria;
+
+    public function __construct()
+    {
+        $this->auditoria = new FinancieroAuditoria('hum_auditoria', 'hum_funciones', 'hum_funciones_id');
+    }
+
     public function index()
     {
         return inertia('GestionHumana/RawPlanillas/Index', [
@@ -29,7 +37,7 @@ class RawPlanillaController extends Controller
 
         $filename = $data['file']->getClientOriginalName();
         $path = $data['file']->store('planillas');
-        $operador = OperadorPlanilla::SOI;
+        $operador = OperadorPlanilla::ASOPAGOS;
 
         $rawPlanilla = RawPlanilla::create([
             'filename' => $filename,
@@ -41,9 +49,13 @@ class RawPlanillaController extends Controller
         ]);
 
         try {
-            new ParsePlanilla($path, $rawPlanilla);
+            $parser = new ParsePlanilla($path, $rawPlanilla);
+            $parser->resolveAndParse();
+
+            $this->auditoria->insert($request, 'Crear', $rawPlanilla->id, 'Cargue Planillas Nomina');
         } catch (\Exception $e) {
             Storage::delete($path);
+            $rawPlanilla->hum_operadores_planillas_dets()->delete();
             $rawPlanilla->forceDelete();
 
             return redirect()->back()->withErrors(['parse' => 'Error al procesar la planilla: ' . $e->getMessage()]);
@@ -64,6 +76,8 @@ class RawPlanillaController extends Controller
         if ($rawPlanilla->is_aprobada ?? false) {
             return redirect()->back()->withErrors(['delete' => 'No se puede anular esta planilla porque ya fue aprobada.']);
         }
+
+        $this->auditoria->insert(request(), 'Anular', $rawPlanilla->id, 'Cargue Planillas Nomina');
 
         Storage::delete($rawPlanilla->path);
         $rawPlanilla->delete();

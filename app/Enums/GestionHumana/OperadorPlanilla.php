@@ -2,6 +2,8 @@
 
 namespace App\Enums\GestionHumana;
 
+use App\Helpers\GestionHumana\ParseAportesEnLineaPlanilla;
+use App\Helpers\GestionHumana\ParseAsopagosPlanilla;
 use App\Helpers\GestionHumana\ParseSOIPlanilla;
 
 enum OperadorPlanilla: string
@@ -14,6 +16,8 @@ enum OperadorPlanilla: string
     {
         return match ($this) {
             static::SOI => ParseSOIPlanilla::class,
+            static::ASOPAGOS => ParseAsopagosPlanilla::class,
+            static::APORTES_EN_LINEA => ParseAportesEnLineaPlanilla::class,
             default => throw new \Exception('Operador no soportado'),
         };
     }

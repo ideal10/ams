@@ -6,24 +6,20 @@ use App\Models\GestionHumana\RawPlanilla;
 
 class ParsePlanilla
 {
-    protected string $path;
-    protected RawPlanilla $rawPlanilla;
-
     // Data to be extracted from the file.
     protected array $data = [];
 
-    /**
-     * @throws \Exception
-     */
-    public function __construct(string $path, RawPlanilla $rawPlanilla)
-    {
-        $this->path = $path;
-        $this->rawPlanilla = $rawPlanilla;
+    public function __construct(
+        protected string $path, protected RawPlanilla $rawPlanilla
+    ) {}
 
-        (new ($this->rawPlanilla->operador->parser())($path, $this->rawPlanilla))->parse($path);
+    public function resolveAndParse()
+    {
+        $resolvedParser = new ($this->rawPlanilla->operador->parser())($this->path, $this->rawPlanilla);
+        $resolvedParser->parse();
     }
 
-    public function save_to_table()
+    protected function saveToTable()
     {
         // Save the extracted data to the table.
         $this->rawPlanilla->hum_operadores_planillas_dets()->createMany($this->data);

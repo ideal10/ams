@@ -18,8 +18,6 @@ class ParseSOIPlanilla extends ParsePlanilla
 
         // Open file
         $this->spreadsheet = IOFactory::load(Storage::path($path));
-
-        $this->parse();
     }
 
     public function parse()
@@ -74,7 +72,7 @@ class ParseSOIPlanilla extends ParsePlanilla
         }
 
         // Save the extracted data to the table.
-        $this->save_to_table();
+        $this->saveToTable();
     }
 
     private function novedades($row)
