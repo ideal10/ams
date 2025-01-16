@@ -38,6 +38,7 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'tenant' => fn () => tenant() ? tenant()->only(
                 'nombre',
+                'departamento',
                 'nit',
                 'lema',
                 'imagen',
