@@ -125,7 +125,7 @@ window.document.onscroll = () => {
                     <a :href="tenant.pagina" class="flex items-center space-x-3 rtl:space-x-reverse">
                         <img :src="img" class="xl:h-20 lg:h-24 md:h-36" alt="Logo Entidad" />
                         <div class="flex flex-col">
-                            <span class="self-center text-2xl font-semibold whitespace-nowrap md:text-3xl dark:text-white">{{ tenant.nombre.toUpperCase() }} - META</span>
+                            <span class="self-center text-2xl font-semibold whitespace-nowrap md:text-3xl dark:text-white">{{ tenant.nombre.toUpperCase() }} - {{ tenant.departamento?.toUpperCase() ?? 'META' }}</span>
                             <span class="text-sm text-gray-900 md:text-2xl dark:text-white">{{ tenant.entidad.toUpperCase() }}</span>
                         </div>
                     </a>
