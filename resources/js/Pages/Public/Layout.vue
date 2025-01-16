@@ -32,8 +32,6 @@ function openMobileNav() {
 }
 
 window.document.onscroll = () => {
-console.log(tenant.value);
-
     let navBar = document.getElementById("main-nav");
 
     if (window.scrollY > navBar.offsetTop) {
