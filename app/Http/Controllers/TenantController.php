@@ -41,10 +41,14 @@ class TenantController extends Controller
                 : []
         );
 
+        foreach ($data as $k => $v) {
+            if (empty($k)) {
+                unset($data[$v]);
+            }
+        }
+
         $tenant = Tenant::create($data);
         $tenant->createDomain($request->get('domain'));
-
-        dd($tenant);
 
         return to_route('tenants.index')
             ->with('success', [
