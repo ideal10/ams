@@ -116,8 +116,10 @@ class GenerateCarteraPredial implements ShouldQueue
         }
 
         $this->predios ??= Predio::lazy()->where(['cancelado', '<>', true]);
+        Log::warning(print_r($this->predios, true));
 
         $liquidador = new Liquidacion(false);
+        Log::warning(print_r($liquidador, true));
 
         foreach ($this->predios as $predio) {
             $informacion = $predio->latest_informacion();
@@ -137,6 +139,7 @@ class GenerateCarteraPredial implements ShouldQueue
 
             $liquidador->liquidar($predio, $vigencias);
             $liquidacion = $liquidador->toArray();
+            Log::warning(print_r($liquidacion, true));
 
             if ($liquidacion['total_liquidacion'] < $this->facturaMasiva->min_deuda) continue;
 
