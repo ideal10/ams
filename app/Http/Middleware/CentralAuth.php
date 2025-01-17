@@ -4,10 +4,19 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-class FinancieroCentralAuth
+class CentralAuth
 {
+    /**
+     * Check if the request is authorized.
+     */
+    public static function check(Request $request): bool
+    {
+        return $request->input('app_key') === env('APP_KEY');
+    }
+
     /**
      * Handle an incoming request.
      *
@@ -15,7 +24,7 @@ class FinancieroCentralAuth
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->input('app_key') !== env('APP_KEY')) {
+        if (! static::check($request)) {
             return response()->file(resource_path('img/burro.png'));
         }
 
