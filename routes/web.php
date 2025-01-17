@@ -1,9 +1,7 @@
 <?php
 
-use App\Http\Middleware\FinancieroCentralAuth;
-use App\Models\Tenant;
-use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use App\Http\Controllers\TenantController;
+use App\Http\Middleware\CentralAuth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,27 +15,10 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(FinancieroCentralAuth::class)->group(function () {
-    Route::get('/setup_municipio', function (Request $request) {
-        return inertia('SetupMunicipio', [
-            'app_key' => $request->input('app_key'),
-            'tenant' => Tenant::find($request->input('tenant_id'))
-        ]);
+Route::middleware(CentralAuth::class)->group(function () {
+    Route::get('/', function () {
+        return inertia('Central/Index');
     });
 
-    Route::post('/setup_municipio', function (Request $request) {
-        $data = $request->all();
-
-        \App\Models\Tenant::updateOrCreate([
-            'id' => $data['id']
-        ], array_merge(collect($data)->except('id', 'imagen')->toArray(),
-            $request->hasFile('imagen')
-                ? ['imagen' => base64_encode($request->file('imagen')->get())]
-                : []
-        ));
-
-        return back()
-            ->with('success', 'Configuración del tenant guardada correctamente')
-            ->with('tenant_url', route('index', ['tenant' => $data['id']]));
-    })->name('setup_municipio');
+    Route::resource('tenants', TenantController::class);
 });
