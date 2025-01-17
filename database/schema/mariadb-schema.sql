@@ -151,12 +151,10 @@ CREATE TABLE `features` (
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
 /*M!999999\- enable the sandbox mode */
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'0000_00_00_000000_create_websockets_statistics_entries_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (2,'2019_08_19_000000_create_failed_jobs_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (3,'2019_09_15_000010_create_tenants_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (4,'2019_09_15_000020_create_domains_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (5,'2019_12_14_000001_create_personal_access_tokens_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (6,'2023_06_07_000001_create_pulse_tables',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (7,'2023_12_09_141624_create_jobs_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (8,'2018_08_08_100000_create_telescope_entries_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (9,'2022_11_01_000001_create_features_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2019_08_19_000000_create_failed_jobs_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (2,'2019_09_15_000010_create_tenants_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (3,'2019_09_15_000020_create_domains_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (4,'2019_12_14_000001_create_personal_access_tokens_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (5,'2023_12_09_141624_create_jobs_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (6,'2018_08_08_100000_create_telescope_entries_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (7,'2022_11_01_000001_create_features_table',1);

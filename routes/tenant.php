@@ -5,9 +5,8 @@ use App\Models\Tesoreria\Predio;
 use App\Models\Tesoreria\PredioAvaluo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
+use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use App\Http\Middleware\FinancieroAuth;
-use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Tesoreria\DescuentoController;
 use App\Http\Controllers\Tesoreria\DestinoEconomicoController;
@@ -33,8 +32,8 @@ use App\Http\Controllers\Tesoreria\EcollectController;
 use App\Http\Controllers\Tesoreria\EcollectWebhookController;
 use App\Http\Controllers\Tesoreria\NuveiController;
 use App\Http\Controllers\Tesoreria\NuveiWebhookController;
-use App\Http\Controllers\GestionHumana\OperadorController;
 use App\Http\Controllers\GestionHumana\RawPlanillaController;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 /*
 |--------------------------------------------------------------------------
@@ -49,11 +48,10 @@ use App\Http\Controllers\GestionHumana\RawPlanillaController;
 */
 
 Route::group([
-    'prefix' => '/{tenant}',
     'middleware' => [
         'web',
-        InitializeTenancyByPath::class,
-        SetTenantDefaultParameter::class
+        PreventAccessFromCentralDomains::class,
+        InitializeTenancyBySubdomain::class,
     ]
 ], function () {
     Route::group([
@@ -64,7 +62,7 @@ Route::group([
 
         Route::get('/', fn () => inertia('Index'))->name('index');
 
-        Route::resource('users', UserController::class, ['only' => ['update']]);
+        Route::resource('users', UserController::class)->only('update');
 
         Route::prefix('parametros')->group(function () {
             Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');
@@ -132,11 +130,11 @@ Route::group([
         Route::get('/', fn () => inertia('Public/Index'))->name('index');
 
         Route::get('/impuesto_predial_unificado', function (Request $request) {
-            if ($request->has('search') && $request->query('search') !== null && $request->query('search') !== '') {
-                $predios = Predio::search($request->query('search'));
+            if ($request->has('search') && $request->input('search') !== null && $request->input('search') !== '') {
+                $predios = Predio::search($request->input('search'));
             }
 
-            if ($request->has('predio_id') && $request->query('predio_id') !== null && $request->query('predio_id') !== '') {
+            if ($request->has('predio_id') && $request->input('predio_id') !== null && $request->input('predio_id') !== '') {
                 $predio = Predio::find($request->input('predio_id'));
                 $predio_show = Predio::show($predio);
 
