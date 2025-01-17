@@ -50,6 +50,8 @@ class FinancieroAuth
 
         Auth::login($user);
 
+        $request->session()->regenerate();
+
         return $next($request);
     }
 
