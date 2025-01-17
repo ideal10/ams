@@ -98,7 +98,7 @@ watch(selectedElements, selectedElements =>
                         <slot name="row" :element="element" />
 
                         <td v-if="allowEdit" class="px-6 py-4">
-                            <a @click="$emit('edit', element.id)" href="#" type="button" class="font-medium text-blue-600 dark:text-blue-500 hover:underline">Editar</a>
+                            <a @click="$emit('edit', element.id)" type="button" class="font-medium text-blue-600 dark:text-blue-500 cursor-pointer hover:underline">Editar</a>
                         </td>
                     </tr>
                 </tbody>
