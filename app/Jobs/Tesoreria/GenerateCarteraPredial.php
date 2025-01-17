@@ -94,12 +94,7 @@ class GenerateCarteraPredial implements ShouldQueue
      */
     public function handle(): void
     {
-        // Genera un nombre de directorio compatible con Windows
-        $dir_path = 'cartera_predials/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
-        // Asegúrate de que el directorio base existe
-        //Storage::makeDirectory('cartera_predials');
-
-        //$dir_path = 'cartera_predials/' . now()->toAtomString() . '/';
+        $dir_path = 'cartera_predials/' . now()->format('Y-m-d\TH_i_s') . '/';
         Storage::createDirectory('cartera_predials');
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
