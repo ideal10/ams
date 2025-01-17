@@ -33,7 +33,7 @@ class PayFacturaPredial extends Command
         }
 
         $this->table(['ID', 'Valor', 'Pague hasta'], [
-            [$facturaPredial->id, $facturaPredial->total_liquidacion, $facturaPredial->pague_hasta]
+            [$facturaPredial->id, $facturaPredial->data['total_liquidacion'], $facturaPredial->data['pague_hasta']]
         ]);
 
         if (! $facturaPredial->pay()) {
