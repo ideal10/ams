@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\FinancieroCentralAuth;
+use App\Http\Middleware\CentralAuth;
 use Illuminate\Support\Str;
 
 return [
@@ -71,7 +71,7 @@ return [
     |
     */
 
-    'middleware' => ['web', FinancieroCentralAuth::class],
+    'middleware' => ['web', CentralAuth::class],
 
     /*
     |--------------------------------------------------------------------------

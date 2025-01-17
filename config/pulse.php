@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\FinancieroCentralAuth;
+use App\Http\Middleware\CentralAuth;
 use Laravel\Pulse\Http\Middleware\Authorize;
 use Laravel\Pulse\Pulse;
 use Laravel\Pulse\Recorders;
@@ -119,7 +119,7 @@ return [
 
     'middleware' => [
         'web',
-        FinancieroCentralAuth::class,
+        CentralAuth::class,
         //Authorize::class,
     ],
 
