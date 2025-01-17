@@ -116,7 +116,6 @@ class GenerateCarteraPredial implements ShouldQueue
         }
 
         $this->predios ??= Predio::lazy()->where(['cancelado', '<>', true]);
-        Log::warning(print_r($this->predios, true));
 
         $liquidador = new Liquidacion(false);
         Log::warning(print_r($liquidador, true));
@@ -133,6 +132,8 @@ class GenerateCarteraPredial implements ShouldQueue
                 Log::warning('Predio sin propietario: ' . $predio->id);
                 continue;
             }
+
+            Log::warning(print_r([$informacion->predio_tipo_id, $this->facturaMasiva->rurales, $this->facturaMasiva->urbanos], true));
 
             if ((! $this->facturaMasiva->rurales) && $informacion->predio_tipo_id === 2) continue;
             if ((! $this->facturaMasiva->urbanos) && $informacion->predio_tipo_id === 1) continue;
