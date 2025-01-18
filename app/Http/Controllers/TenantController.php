@@ -53,7 +53,7 @@ class TenantController extends Controller
         return to_route('tenants.index')
             ->with('success', [
                 'message' => 'Configuración del tenant guardada correctamente',
-                'tenant_url' => tenant_route($tenant->domains()->first(), $tenant),
+                'tenant_url' => tenant_route($tenant->domains()->first()?->domain, 'login'),
             ]);
     }
 
