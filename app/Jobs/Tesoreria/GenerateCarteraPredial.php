@@ -94,12 +94,7 @@ class GenerateCarteraPredial implements ShouldQueue
      */
     public function handle(): void
     {
-        // Genera un nombre de directorio compatible con Windows
-        $dir_path = 'cartera_predials/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
-        // Asegúrate de que el directorio base existe
-        //Storage::makeDirectory('cartera_predials');
-
-        //$dir_path = 'cartera_predials/' . now()->toAtomString() . '/';
+        $dir_path = 'cartera_predials/' . now()->format('Y-m-d\TH_i_s') . '/';
         Storage::createDirectory('cartera_predials');
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
@@ -123,6 +118,7 @@ class GenerateCarteraPredial implements ShouldQueue
         $this->predios ??= Predio::lazy()->where(['cancelado', '<>', true]);
 
         $liquidador = new Liquidacion(false);
+        Log::warning(print_r($liquidador, true));
 
         foreach ($this->predios as $predio) {
             $informacion = $predio->latest_informacion();
@@ -137,11 +133,14 @@ class GenerateCarteraPredial implements ShouldQueue
                 continue;
             }
 
+            Log::warning(print_r([$informacion->predio_tipo_id, $this->facturaMasiva->rurales, $this->facturaMasiva->urbanos], true));
+
             if ((! $this->facturaMasiva->rurales) && $informacion->predio_tipo_id === 2) continue;
             if ((! $this->facturaMasiva->urbanos) && $informacion->predio_tipo_id === 1) continue;
 
             $liquidador->liquidar($predio, $vigencias);
             $liquidacion = $liquidador->toArray();
+            Log::warning(print_r($liquidacion, true));
 
             if ($liquidacion['total_liquidacion'] < $this->facturaMasiva->min_deuda) continue;
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tesoreria;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\Estatuto;
+use App\Models\Tesoreria\PredialTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -451,15 +452,23 @@ class WompiWebhookController extends Controller
             if ($transaction) {
                 // Procesar la información de la transacción
                 $transactionStatus = $transaction['status'];
-                if($transactionStatus === 'APPROVED'){
+                $transactionReference = $transaction['reference'];
+                $predialTransaction = PredialTransaction::where('uuid', $transactionReference)->first();
+
+                if ($transactionStatus === 'APPROVED') {
                     $this->transferenciaAprovada($transaction, $request->user()->id);
+                    $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
+                } else if ($transactionStatus === 'PENDING') {
+                    $predialTransaction->update(['status' => 'pending', 'data_webhook' => $transaction]);
+                } else {
+                    $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
                 }
                 //$transactionReference = $transaction['reference'];
 
                 // Actualizar el estado de la transacción en la base de datos
                 // Transaction::where('reference', $transactionReference)->update(['status' => $transactionStatus]);
 
-                Log::info('Transaction details', $transaction);
+                Log::info('Transaction details: ' . print_r($transaction, true));
             }
         }
 
