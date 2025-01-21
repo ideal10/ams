@@ -5,6 +5,8 @@ namespace App\Jobs\Tesoreria;
 use App\Helpers\Tesoreria\Liquidacion;
 use App\Models\Tesoreria\FacturaMasiva;
 use App\Models\Tesoreria\Predio;
+use App\Models\Tesoreria\PredioInformacion;
+use App\Models\Tesoreria\PredioPropietario;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -55,7 +57,7 @@ class GenerateCarteraPredial implements ShouldQueue
     /**
      * @param resource $csv
      */
-    private function append_csv($csv, array $liquidacion, Predio $predio, $informacion, $propietario): void
+    private function append_csv($csv, array $liquidacion, Predio $predio, PredioInformacion $informacion, PredioPropietario $propietario): void
     {
         $propietarioDocumento = $propietario->documento !== null ? $propietario->documento : '';
         $propietarioNombre = $propietario->nombre_propietario !== null ? $propietario->nombre_propietario : '';
@@ -115,10 +117,9 @@ class GenerateCarteraPredial implements ShouldQueue
             $vigencias = null;
         }
 
-        $this->predios ??= Predio::lazy()->where(['cancelado', '<>', true]);
+        $this->predios ??= Predio::lazy()->where('cancelado', false);
 
         $liquidador = new Liquidacion(false);
-        Log::warning(print_r($liquidador, true));
 
         foreach ($this->predios as $predio) {
             $informacion = $predio->latest_informacion();
@@ -140,9 +141,10 @@ class GenerateCarteraPredial implements ShouldQueue
 
             $liquidador->liquidar($predio, $vigencias);
             $liquidacion = $liquidador->toArray();
-            Log::warning(print_r($liquidacion, true));
 
             if ($liquidacion['total_liquidacion'] < $this->facturaMasiva->min_deuda) continue;
+
+            Log::warning(print_r($liquidacion['vigencias'], true));
 
             if ($liquidacion !== null && count($liquidacion['vigencias']) > 0) {
                 // Save the liquidacion to a file
