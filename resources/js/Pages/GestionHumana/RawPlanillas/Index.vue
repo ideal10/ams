@@ -13,7 +13,7 @@ defineProps({ rawPlanillas: Array });
     <Layout allow-create @create="router.get(route('raw_planillas.create'))" @search="router.reload()">
         <h1 class="text-white text-md font-bold bg-bs-title-blue ps-2.5 py-0.5">Buscar Planillas</h1>
 
-        <div v-if="success" class="bg-bs-success text-white p-2 rounded-lg">
+        <div v-if="success" class="bg-bs-success text-white m-4 p-2 rounded-lg">
             {{ success }}
         </div>
 
@@ -30,7 +30,7 @@ defineProps({ rawPlanillas: Array });
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="rawPlanilla in rawPlanillas" @dblclick="router.get(route('raw_planillas.show', rawPlanilla.id))" class="bg-gray-100 hover:text-white hover:bg-bs-primary">
+                <tr v-for="rawPlanilla in rawPlanillas" @dblclick="/*router.get(route('raw_planillas.show', rawPlanilla.id))*/" class="bg-gray-100 hover:text-white hover:bg-bs-primary">
                     <td class="border-e-4 border-white text-center py-4">{{ rawPlanilla.id }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.filename }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ $date(rawPlanilla.created_at) }}</td>
