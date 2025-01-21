@@ -66,13 +66,13 @@ class Predio extends Model
     {
         if($cancelado === null){
             return $this->informacions()
-            ->where('cancelado', false)
-            ->orderByDesc('created_at')
-            ->first();
+                ->where('cancelado', false)
+                ->orderByDesc('created_at')
+                ->first();
         }else{
             return $this->informacions()
-            ->orderByDesc('created_at')
-            ->first();
+                ->orderByDesc('created_at')
+                ->first();
         }
     }
 
@@ -82,7 +82,7 @@ class Predio extends Model
     public function avaluo_on($vigencia): PredioAvaluo|null
     {
         return $this->avaluos()
-                ->where('cancelado', '=', false)
+                ->where('cancelado', false)
                 ->where('vigencia', '<=', Carbon::create($vigencia)->year)
                 ->orderByDesc('vigencia')
                 ->first()
@@ -95,8 +95,8 @@ class Predio extends Model
     public function informacion_on($vigencia): PredioInformacion|null
     {
         return $this->informacions()
+                ->where('cancelado', false)
                 ->where('created_at', '<=', Carbon::create($vigencia)->endOfYear())
-                ->where('cancelado', '=', false)
                 ->orderByDesc('created_at')
                 ->first()
             ?? $this->latest_informacion();
@@ -110,18 +110,18 @@ class Predio extends Model
         $vigencia = Carbon::create($vigencia)->endOfYear();
 
         return $this->propietarios()
-            ->where('created_at', '<=', $vigencia)
-            ->where('orden', $this->main_propietario)
-            ->where('cancelado', '=', false)
-            ->orderByDesc('created_at')
-            ->first()
-        ?? $this->propietarios()
-            ->where('created_at', '<=', $vigencia)
-            ->where('cancelado', '=', false)
-            ->orderByDesc('created_at')
-            ->orderBy('orden')
-            ->first()
-        ?? $this->main_propietario();
+                ->where('created_at', '<=', $vigencia)
+                ->where('orden', $this->main_propietario)
+                ->where('cancelado', false)
+                ->orderByDesc('created_at')
+                ->first()
+            ?? $this->propietarios()
+                ->where('created_at', '<=', $vigencia)
+                ->where('cancelado', false)
+                ->orderByDesc('created_at')
+                ->orderBy('orden')
+                ->first()
+            ?? $this->main_propietario();
     }
 
     /**
