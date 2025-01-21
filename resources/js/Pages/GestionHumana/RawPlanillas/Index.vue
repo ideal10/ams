@@ -13,13 +13,13 @@ defineProps({ rawPlanillas: Array });
 
 <template>
     <Layout allow-create @create="router.get(route('raw_planillas.create'))" @search="router.reload()">
-        <h1 class="text-white text-md font-bold bg-bs-title-blue ps-2.5 py-0.5">Buscar Planillas</h1>
+        <h1 class="text-white text-md font-bold bg-bs-title-blue ps-2.5 py-0.5 mb-5">Buscar Planillas</h1>
 
-        <div v-if="success" class="bg-bs-success text-white m-4 p-2 rounded-lg">
+        <div v-if="success" class="bg-bs-success text-white p-2 rounded-lg m-4 mb-5">
             {{ success }}
         </div>
 
-        <table class="text-xs table-auto w-full m-2">
+        <table class="text-xs table-auto w-full">
             <thead>
                 <tr>
                     <th class="bg-bs-secondary text-center py-1">Código</th>

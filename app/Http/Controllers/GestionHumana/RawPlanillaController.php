@@ -37,7 +37,7 @@ class RawPlanillaController extends Controller
 
         $filename = $data['file']->getClientOriginalName();
         $path = $data['file']->store('planillas');
-        $operador = OperadorPlanilla::ASOPAGOS;
+        $operador = OperadorPlanilla::SOI;
 
         $rawPlanilla = RawPlanilla::create([
             'filename' => $filename,
