@@ -31,9 +31,7 @@ class ParseAsopagosPlanilla extends ParsePlanilla
 
         foreach ($rowGenerator as $row) {
             // Check for empty rows
-            if (count(array_filter($row, function ($value) {
-                return $value !== null;
-            })) === 0) {
+            if (count(array_filter($row, fn ($x) => $x !== null)) === 0) {
                 continue;   // Ignore empty rows
             }
 
