@@ -1,11 +1,6 @@
 <script setup>
-import { usePage, Head, router } from '@inertiajs/vue3';
-import { ref, computed, onMounted } from 'vue';
-import axios from 'axios';
-
-const page = usePage();
-const user = computed(() => page.props.user);
 const emit = defineEmits(['create', 'save', 'search', 'upload', 'exportPdf', 'exportExcel']);
+
 defineProps({
     allowCreate: { type: Boolean, default: true },
     allowSave: { type: Boolean, default: false },
@@ -15,31 +10,12 @@ defineProps({
     allowExportExcel: { type: Boolean, default: false },
     allowGoBack: { type: Boolean, default: false },
 });
-const isDark = ref(user.value?.theme == 'dark' ?? document.querySelector('html').classList.contains('dark'));
-
-onMounted(() => {
-    if (user.value?.theme == 'dark') {
-        document.querySelector('html').classList.add('dark');
-    } else {
-        document.querySelector('html').classList.remove('dark');
-    }
-});
-
-function toggleTheme() {
-    isDark.value = document.querySelector('html').classList.toggle('dark');
-
-    axios.put(route('users.update', user.value.id), {
-        theme: isDark.value ? 'dark' : 'light'
-    });
-}
 
 function newWindow() {
-    //window.open(windowTop.value.new, '_blank');
     top.postMessage({ action: 'newWindow' }, '*');
 }
 
 function duplicateWindow() {
-    //window.open(windowTop.value.duplicate, '_blank');
     top.postMessage({ action: 'duplicateWindow' }, '*');
 }
 </script>

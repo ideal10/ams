@@ -8,6 +8,7 @@ use App\Helpers\GestionHumana\ParsePlanilla;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GestionHumana\StoreRawPlanillaRequest;
 use App\Models\GestionHumana\RawPlanilla;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class RawPlanillaController extends Controller
@@ -28,7 +29,14 @@ class RawPlanillaController extends Controller
 
     public function create()
     {
-        return inertia('GestionHumana/RawPlanillas/Create');
+        $vigencias = DB::table('admbloqueoanio')
+            ->where('bloqueado', 'N')
+            ->pluck('anio')
+            ->map(fn ($x) => ['value' => $x, 'name' => $x]);
+
+        return inertia('GestionHumana/RawPlanillas/Create', [
+            'vigencias' => $vigencias,
+        ]);
     }
 
     public function store(StoreRawPlanillaRequest $request)
