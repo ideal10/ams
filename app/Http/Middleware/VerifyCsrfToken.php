@@ -12,9 +12,8 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        'api/*', // Excluye todas las rutas que empiecen con /api/
-        // O agrega rutas específicas si necesitas más control
-        'local/ecollect/transaction', // Excluir solo esta ruta específica
-        '*/pago_confirmado_nuvei', // Excluir solo esta ruta específica
+        'api/*',
+        'local/ecollect/transaction',
+        '*/pago_confirmado_nuvei',
     ];
 }
