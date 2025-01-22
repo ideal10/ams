@@ -24,7 +24,7 @@ class GenerateCarteraPredial implements ShouldQueue
      *
      * @var int
      */
-    public $timeout = 10_000;
+    public $timeout = 10800;
 
     /**
      * Create a new job instance.
@@ -97,7 +97,6 @@ class GenerateCarteraPredial implements ShouldQueue
     public function handle(): void
     {
         $dir_path = 'cartera_predials/' . now()->format('Y-m-d\TH_i_s') . '/';
-        Storage::createDirectory('cartera_predials');
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
 
@@ -117,7 +116,7 @@ class GenerateCarteraPredial implements ShouldQueue
             $vigencias = null;
         }
 
-        $this->predios ??= Predio::lazy()->where('cancelado', false);
+        $this->predios ??= Predio::lazy();
 
         $liquidador = new Liquidacion(false);
 
@@ -134,8 +133,6 @@ class GenerateCarteraPredial implements ShouldQueue
                 continue;
             }
 
-            Log::warning(print_r([$informacion->predio_tipo_id, $this->facturaMasiva->rurales, $this->facturaMasiva->urbanos], true));
-
             if ((! $this->facturaMasiva->rurales) && $informacion->predio_tipo_id === 2) continue;
             if ((! $this->facturaMasiva->urbanos) && $informacion->predio_tipo_id === 1) continue;
 
@@ -143,8 +140,6 @@ class GenerateCarteraPredial implements ShouldQueue
             $liquidacion = $liquidador->toArray();
 
             if ($liquidacion['total_liquidacion'] < $this->facturaMasiva->min_deuda) continue;
-
-            Log::warning(print_r($liquidacion['vigencias'], true));
 
             if ($liquidacion !== null && count($liquidacion['vigencias']) > 0) {
                 // Save the liquidacion to a file
