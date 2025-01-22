@@ -19,19 +19,20 @@ const form = useForm({ vigencia: null, mes: null, file: null });
         </div>
 
         <form>
+            <p class="text-sm mx-6 mb-6">Todos los campos con (<span class="text-bs-danger font-bold">*</span>) son obligatorios</p>
             <div class="flex flex-row gap-4 px-6 py-2">
                 <div class="flex flex-col">
-                    <label for="vigencia" class="mb-5 text-sm">Digite el año de pension de la planilla: <span class="text-red-600">*</span></label>
+                    <label for="vigencia" class="mb-5 text-sm">Digite el año de pension de la planilla: <span class="text-bs-danger font-bold">*</span></label>
                     <input v-model="form.vigencia" type="number" id="vigencia" placeholder="YYYY" class="rounded-md" required>
                 </div>
 
                 <div class="flex flex-col">
-                    <label for="mes" class="mb-5 text-sm">Seleccione el mes de pension de la planilla: <span class="text-red-600">*</span></label>
+                    <label for="mes" class="mb-5 text-sm">Seleccione el mes de pension de la planilla: <span class="text-bs-danger font-bold">*</span></label>
                     <FwbSelect v-model="form.mes" :options="$meses" placeholder="Seleccione un mes" required />
                 </div>
 
                 <div class="flex flex-col flex-grow">
-                    <label for="file" class="mb-5 text-sm">Archivo Excel de la planilla (.xls, xlsx): <span class="text-red-600">*</span></label>
+                    <label for="file" class="mb-5 text-sm">Archivo Excel de la planilla (.xls, xlsx): <span class="text-bs-danger font-bold">*</span></label>
                     <input @input="form.file = $event.target.files[0]" type="file" id="file" class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 dark:text-gray-400 focus:outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400" required>
                 </div>
             </div>
