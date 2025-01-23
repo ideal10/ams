@@ -7,23 +7,10 @@ use Illuminate\Console\Command;
 
 class TruncateDescuentos extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'app:truncate-descuentos {es_nacional=false}';
+    protected $signature = 'ams:truncate-descuentos {es_nacional=false}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Command description';
+    protected $description = 'Truncate Descuentos';
 
-    /**
-     * Execute the console command.
-     */
     public function handle()
     {
         Descuento::where('es_nacional', $this->argument('es_nacional'))->forceDelete();

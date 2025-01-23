@@ -8,9 +8,9 @@ use App\Jobs\Tesoreria\GenerateCarteraPredial;
 
 class QuickCarteraPredial extends Command
 {
-    protected $signature = 'app:quick-cartera-predial {min_deuda=0} {--rurales} {--urbanos}';
+    protected $signature = 'ams:quick-cartera-predial {min_deuda=0} {--rurales} {--urbanos}';
 
-    protected $description = 'Command description';
+    protected $description = 'Dispatch GenerateCarteraPredial job';
 
     public function handle()
     {
