@@ -1,7 +1,8 @@
 <script setup>
 import Layout from '~Layouts/Central.vue';
+import TenantForm from './TenantForm.vue';
 import { computed } from 'vue';
-import { usePage, useForm, Head, router } from '@inertiajs/vue3';
+import { usePage, useForm } from '@inertiajs/vue3';
 
 const page = usePage();
 const errors = computed(() => page.props.errors);
@@ -38,46 +39,13 @@ const form = useForm({
     nuvei_api_key: props.tenant.nuvei_api_key,
     nuvei_api_login: props.tenant.nuvei_api_login,
 });
-
-const previewImage = computed(() => {
-    if (form.imagen) {
-        return URL.createObjectURL(form.imagen);
-    }
-
-    return null;
-});
-
-function setPasarelaPagoWompi() {
-    form.pasarela_pago = 'wompi';
-    form.ecollect_api_key = null;
-    form.ecollect_entity_code = null;
-    form.nuvei_api_key = null;
-    form.nuvei_api_login = null;
-}
-
-function setPasarelaPagoEcollect() {
-    form.pasarela_pago = 'ecollect';
-    form.wompi_public_key = null;
-    form.wompi_signing_key = null;
-    form.wompi_public_key_local = null;
-    form.wompi_signing_key_local = null;
-    form.nuvei_api_key = null;
-    form.nuvei_api_login = null;
-}
-
-function setPasarelaPagoNuvei() {
-    form.pasarela_pago = 'nuvei';
-    form.wompi_public_key = null;
-    form.wompi_signing_key = null;
-    form.wompi_public_key_local = null;
-    form.wompi_signing_key_local = null;
-    form.ecollect_api_key = null;
-    form.ecollect_entity_code = null;
-}
 </script>
 
 <template>
     <Layout title="Editar Tenant">
+        <TenantForm :form :tenant @submit="form.post(route('tenants.update', { tenant: tenant.id, app_key }))" />
+
+        <!--
         <form @submit.prevent="form.post(route('tenants.update', tenant.id))">
             <div class="grid grid-cols-2 flex-wrap gap-16 mb-6">
                 <div class="flex flex-col gap-6">
@@ -85,28 +53,34 @@ function setPasarelaPagoNuvei() {
                         <h2 class="text-xl text-left">Dominios</h2>
                         <section class="border-t-2 mt-2 pt-6">
                             <div class="mb-5">
-                                <label for="domain" class="block mb-2 text-sm font-medium">Nombre Dominio</label>
+                                <label for="domain" class="block mb-2 text-sm font-medium">Dominio</label>
                                 <input v-model="form.domain" type="text" id="domain" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                             </div>
                         </section>
                     </div>
 
                     <div>
-                        <h2 class="text-xl text-left">Parámetros Base de Datos</h2>
+                        <h2 class="text-xl text-left">Database</h2>
                         <section class="border-t-2 mt-2 pt-6">
                             <div class="mb-5">
-                                <label for="tenancy_db_name" class="block mb-2 text-sm font-medium">Nombre Base</label>
+                                <label for="tenancy_db_name" class="block mb-2 text-sm font-medium">DB Name</label>
                                 <input v-model="form.tenancy_db_name" type="text" id="tenancy_db_name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                             </div>
-
                             <div class="mb-5">
-                                <label for="tenancy_db_username" class="block mb-2 text-sm font-medium">Usuario Base</label>
+                                <label for="tenancy_db_username" class="block mb-2 text-sm font-medium">DB Username</label>
                                 <input v-model="form.tenancy_db_username" type="text" id="tenancy_db_username" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                             </div>
-
                             <div class="mb-5">
-                                <label for="tenancy_db_password" class="block mb-2 text-sm font-medium">Contraseña Base</label>
+                                <label for="tenancy_db_password" class="block mb-2 text-sm font-medium">DB Password</label>
                                 <input v-model="form.tenancy_db_password" type="text" id="tenancy_db_password" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                            </div>
+                            <div class="mb-5">
+                                <label for="tenancy_db_host" class="block mb-2 text-sm font-medium">DB Host</label>
+                                <input v-model="form.tenancy_db_host" type="text" id="tenancy_db_host" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                            </div>
+                            <div class="mb-5">
+                                <label for="tenancy_db_port" class="block mb-2 text-sm font-medium">DB Port</label>
+                                <input v-model="form.tenancy_db_port" type="text" id="tenancy_db_port" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                             </div>
                         </section>
                     </div>
@@ -125,6 +99,7 @@ function setPasarelaPagoNuvei() {
                                 </select>
                             </div>
                             -->
+                            <!--
 
                             <div class="mb-5">
                                 <label for="cuentaBanco" class="block mb-2 text-sm font-medium">Cuenta Banco</label>
@@ -291,5 +266,6 @@ function setPasarelaPagoNuvei() {
 
             <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Guardar</button>
         </form>
+        -->
     </Layout>
 </template>

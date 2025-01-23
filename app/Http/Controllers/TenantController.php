@@ -2,16 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tenant;
 use App\Http\Requests\StoreTenantRequest;
 use App\Http\Requests\UpdateTenantRequest;
-use App\Models\Tenant;
-use Illuminate\Http\Request;
 
 class TenantController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
         return inertia('Central/Tenants/Index', [
@@ -20,9 +16,6 @@ class TenantController extends Controller
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
         return inertia('Central/Tenants/Create', [
@@ -30,12 +23,9 @@ class TenantController extends Controller
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(StoreTenantRequest $request)
     {
-        $data = array_merge($request->except(['app_key', 'domain', 'imagen']),
+        $data = array_merge($request->safe()->except(['app_key', 'domain', 'imagen']),
             $request->hasFile('imagen')
                 ? ['imagen' => base64_encode($request->file('imagen')->get())]
                 : []
@@ -48,7 +38,7 @@ class TenantController extends Controller
         }
 
         $tenant = Tenant::create($data);
-        $tenant->createDomain($request->get('domain'));
+        $tenant->createDomain($request->validated('domain'));
 
         return to_route('tenants.index')
             ->with('success', [
@@ -57,17 +47,11 @@ class TenantController extends Controller
             ]);
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(Tenant $tenant)
     {
         //
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(Tenant $tenant)
     {
         return inertia('Central/Tenants/Edit', [
@@ -76,9 +60,6 @@ class TenantController extends Controller
         ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(UpdateTenantRequest $request, Tenant $tenant)
     {
         //
