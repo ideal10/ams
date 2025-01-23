@@ -23,12 +23,12 @@ class UpdateTenantRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'domain' => ['required', 'string', 'unique:domains,domain', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'domain' => ['required', 'string', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'tenancy_db_name' => ['required', 'string', 'regex:/^[a-z0-9]+(?:_[a-z0-9]+)*$/'],
             'tenancy_db_username' => ['required', 'string'],
             'tenancy_db_password' => ['required', 'string'],
-            'tenancy_db_host' => ['required', 'string', 'regex:/^(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(([0-9a-fA-F]{1,4}:){1,7}:|::([0-9a-fA-F]{1,4}:){1,6}|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4})))$/'],
-            'tenancy_db_port' => ['required', 'integer', 'min:1', 'max:65535'],
+            'tenancy_db_host' => ['nullable', 'string', 'regex:/^(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(([0-9a-fA-F]{1,4}:){1,7}:|::([0-9a-fA-F]{1,4}:){1,6}|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4})))$/'],
+            'tenancy_db_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'nombre' => ['required', 'string'],
             'departamento' => ['required', 'string'],
             'nit' => ['required', 'string'],
@@ -38,7 +38,7 @@ class UpdateTenantRequest extends FormRequest
             'entidad' => ['required', 'string'],
             'correo' => ['required', 'email'],
             'pagina' => ['required', 'url'],
-            'telefono' => ['required', 'string'],
+            'telefono' => ['nullable', 'string'],
             'pasarela_pago' => ['required', 'string'],
             'wompi_public_key' => ['nullable', 'string'],
             'wompi_private_key' => ['nullable', 'string'],

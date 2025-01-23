@@ -15,9 +15,9 @@ const form = useForm({
     tenancy_db_username: props.tenant.tenancy_db_username,
     tenancy_db_password: props.tenant.tenancy_db_password,
     nombre: props.tenant.nombre,
+    departamento: props.tenant.departamento,
     nit: props.tenant.nit,
     lema: props.tenant.lema,
-    imagen: null,
     direccion: props.tenant.direccion,
     entidad: props.tenant.entidad,
     correo: props.tenant.correo,
@@ -38,12 +38,13 @@ const form = useForm({
     ecollect_service_code: props.tenant.ecollect_service_code,
     nuvei_api_key: props.tenant.nuvei_api_key,
     nuvei_api_login: props.tenant.nuvei_api_login,
+    imagen: null,
 });
 </script>
 
 <template>
     <Layout title="Editar Tenant">
-        <TenantForm :form :tenant @submit="form.post(route('tenants.update', { tenant: tenant.id, app_key }))" />
+        <TenantForm :form :tenant @submit="form.post(route('tenants.update', { tenant: tenant.id, app_key, _method: 'put' }))" />
 
         <!--
         <form @submit.prevent="form.post(route('tenants.update', tenant.id))">

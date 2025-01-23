@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Tenant;
 use App\Http\Requests\StoreTenantRequest;
 use App\Http\Requests\UpdateTenantRequest;
+use Stancl\Tenancy\Database\Models\Domain;
 
 class TenantController extends Controller
 {
@@ -42,7 +43,7 @@ class TenantController extends Controller
 
         return to_route('tenants.index')
             ->with('success', [
-                'message' => 'Configuración del tenant guardada correctamente',
+                'message' => 'Tenant creado exitosamente',
                 'tenant_url' => tenant_route($tenant->domains()->first()?->domain, 'login'),
             ]);
     }
@@ -62,7 +63,31 @@ class TenantController extends Controller
 
     public function update(UpdateTenantRequest $request, Tenant $tenant)
     {
-        //
+        $data = array_merge($request->safe()->except(['app_key', 'domain', 'imagen']),
+            $request->hasFile('imagen')
+                ? ['imagen' => base64_encode($request->file('imagen')->get())]
+                : []
+        );
+
+        foreach ($data as $k => $v) {
+            if (empty($k)) {
+                unset($data[$v]);
+            }
+        }
+
+        $tenant->update($data);
+
+        if ($tenant->domains()->first()?->domain !== ($new_domain = $request->validated('domain'))) {
+            $new_domain = Domain::firstOrCreate(['domain' => $new_domain]);
+            $tenant->domains()->delete();
+            $tenant->domains()->associate($new_domain);
+        }
+
+        return to_route('tenants.index', ['app_key' => $request->input('app_key')])
+            ->with('success', [
+                'message' => 'Tenant actualizado exitosamente',
+                'tenant_url' => tenant_route($tenant->domains()->first()?->domain, 'login'),
+            ]);
     }
 
     /**

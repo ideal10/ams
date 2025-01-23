@@ -228,7 +228,7 @@ function setPasarelaPagoNuvei() {
                     </div>
 
                     <label for="imagen" class="block mb-5 text-sm font-medium">Imagen</label>
-                    <div class="mx-auto flex flex-row gap-2 items-center mb-5">
+                    <div class="mx-auto flex flex-row justify-evenly items-center mb-5">
                         <img class="size-[256px]" v-if="tenant?.imagen" :src="'data:image/jpg;base64,' + tenant.imagen" width="256" height="256">
                         <img class="size-[256px]" v-if="previewImage" :src="previewImage" width="128" height="128">
                     </div>
