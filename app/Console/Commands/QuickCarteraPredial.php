@@ -3,29 +3,15 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Bus;
+use App\Models\Tesoreria\CarteraPredial;
 use App\Jobs\Tesoreria\GenerateCarteraPredial;
-use App\Models\Tesoreria\FacturaMasiva;
 
 class QuickCarteraPredial extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'app:quick-cartera-predial {min_deuda=0} {vigencias=-1} {--rurales} {--urbanos}';
+    protected $signature = 'app:quick-cartera-predial {min_deuda=0} {--rurales} {--urbanos}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Command description';
 
-    /**
-     * Execute the console command.
-     */
     public function handle()
     {
         if (! ($this->option('rurales') || $this->option('urbanos'))) {
@@ -33,13 +19,12 @@ class QuickCarteraPredial extends Command
             return;
         }
 
-        $facturaMasiva = FacturaMasiva::create([
+        $carteraPredial = CarteraPredial::create([
             'min_deuda' => $this->argument('min_deuda'),
-            'vigencias' => $this->argument('vigencias'),
             'rurales' => $this->option('rurales'),
             'urbanos' => $this->option('urbanos'),
         ]);
 
-        GenerateCarteraPredial::dispatch($facturaMasiva);
+        GenerateCarteraPredial::dispatch($carteraPredial);
     }
 }
