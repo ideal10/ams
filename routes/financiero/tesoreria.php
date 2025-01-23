@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Tesoreria\CarteraPredialController;
 use Illuminate\Support\Facades\Route;
 use App\Jobs\Tesoreria\Tasificar;
 use App\Models\Tesoreria\PredioAvaluo;
@@ -66,10 +67,15 @@ Route::resource('estado_cuentas', EstadoCuentaController::class)->except(['edit'
 Route::get('/paz_y_salvos/search', [PazYSalvoController::class, 'search'])->name('paz_y_salvos.search');
 Route::resource('paz_y_salvos', PazYSalvoController::class)->withTrashed()->except(['edit', 'update']);
 
-Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.show_pdf');
-Route::get('/factura_masivas/{factura_masiva}/pdf/{resolucion}', [FacturaMasivaController::class, 'show_one_pdf'])->name('factura_masivas.show_one_pdf');
-Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
-Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
-
 Route::get('/prescripcions/search', [PrescripcionController::class, 'search'])->name('prescripcions.search');
 Route::resource('prescripcions', PrescripcionController::class)->withTrashed();
+
+Route::prefix('tesoreria')->name('tesoreria.')->group(function () {
+    Route::get('/cartera_predials/{cartera_predial}/csv', [CarteraPredialController::class, 'csv'])->name('cartera_predials.csv');
+    Route::resource('cartera_predials', CarteraPredialController::class)->except('edit', 'update', 'destroy');
+
+    Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.pdf');
+    Route::get('/factura_masivas/{factura_masiva}/{resolucion}/pdf', [FacturaMasivaController::class, 'show_one_pdf'])->name('factura_masivas.resolucion.pdf');
+    Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
+    Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
+});
