@@ -41,7 +41,7 @@ class TenantController extends Controller
         $tenant = Tenant::create($data);
         $tenant->createDomain($request->validated('domain'));
 
-        return to_route('tenants.index')
+        return to_route('tenants.index', ['app_key' => $request->input('app_key')])
             ->with('success', [
                 'message' => 'Tenant creado exitosamente',
                 'tenant_url' => tenant_route($tenant->domains()->first()?->domain, 'login'),
@@ -90,11 +90,9 @@ class TenantController extends Controller
             ]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Tenant $tenant)
     {
-        //
+        $tenant->domains()->delete();
+        $tenant->delete();
     }
 }
