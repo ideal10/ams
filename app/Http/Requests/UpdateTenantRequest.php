@@ -30,10 +30,9 @@ class UpdateTenantRequest extends FormRequest
             'tenancy_db_host' => ['nullable', 'string', 'regex:/^(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(([0-9a-fA-F]{1,4}:){1,7}:|::([0-9a-fA-F]{1,4}:){1,6}|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4})))$/'],
             'tenancy_db_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'nombre' => ['required', 'string'],
-            'departamento' => ['required', 'string'],
+            'departamento' => ['required', 'string', 'regex:/^\d{9}(-\d)?$/'],
             'nit' => ['required', 'string'],
             'lema' => ['required', 'string'],
-            'imagen' => ['nullable', 'file', 'image'],
             'direccion' => ['required', 'string'],
             'entidad' => ['required', 'string'],
             'correo' => ['required', 'email'],
@@ -53,6 +52,7 @@ class UpdateTenantRequest extends FormRequest
             'ecollect_service_code' => ['nullable', 'string'],
             'nuvei_api_key' => ['nullable', 'string'],
             'nuvei_api_login' => ['nullable', 'string'],
+            'imagen' => ['nullable', 'file', 'image'],
         ];
     }
 }
