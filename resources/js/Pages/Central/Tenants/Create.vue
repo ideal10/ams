@@ -11,11 +11,11 @@ defineProps({ app_key: String });
 
 const form = useForm({
     domain: null,
-    tenancy_db_name: null,
-    tenancy_db_username: null,
-    tenancy_db_password: null,
-    tenancy_db_host: null,
-    tenancy_db_port: null,
+    financiero_db: {
+        name: null,
+        username: null,
+        password: null,
+    },
     nombre: null,
     departamento: null,
     nit: null,

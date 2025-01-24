@@ -11,9 +11,7 @@ const props = defineProps({ app_key: String, tenant: Object });
 
 const form = useForm({
     domain: props.tenant.domains[0]?.domain,
-    tenancy_db_name: props.tenant.tenancy_db_name,
-    tenancy_db_username: props.tenant.tenancy_db_username,
-    tenancy_db_password: props.tenant.tenancy_db_password,
+    financiero_db: props.tenant.financiero_db,
     nombre: props.tenant.nombre,
     departamento: props.tenant.departamento,
     nit: props.tenant.nit,
