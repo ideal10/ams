@@ -15,7 +15,8 @@ const numbers = {
     cop: value => `$${numbers.decimal(value)}`,
 };
 const month = month => new Date(new Date().getFullYear(), month - 1, 1).toLocaleString('es-CO', { month: 'long' });
-const date = date => new Date(date).toLocaleString('es-CO', { month: 'long', day: 'numeric', year: 'numeric' });
+const date = date => new Date(date).toLocaleString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+const timestamp = timestamp => new Date(timestamp).toLocaleString('es-CO', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: 'numeric', second: 'numeric' });
 
 const openPdf = evt => {
     if (!evt.openPdfFixed) {
@@ -45,6 +46,7 @@ const AMSPlugin = {
         app.config.globalProperties.$numbers = numbers;
         app.config.globalProperties.$month = month;
         app.config.globalProperties.$date = date;
+        app.config.globalProperties.$timestamp = timestamp;
         app.config.globalProperties.$goBack = () => window.history.back();
         app.config.globalProperties.$goForward = () => window.history.forward();
         app.config.globalProperties.$openPdf = openPdf;
@@ -53,6 +55,7 @@ const AMSPlugin = {
         app.provide('$numbers', numbers);
         app.provide('$month', month);
         app.provide('$date', date);
+        app.provide('$timestamp', timestamp);
         app.provide('$goBack', () => window.history.back());
         app.provide('$goForward', () => window.history.forward());
         app.provide('$openPdf', openPdf);
