@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Facades\DB;
 use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
@@ -19,5 +20,10 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'created_at',
             'updated_at',
         ];
+    }
+
+    public function financieroDB()
+    {
+        return DB::connectUsing('financiero', $this->financiero_db);
     }
 }

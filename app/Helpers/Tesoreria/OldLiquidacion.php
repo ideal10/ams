@@ -6,7 +6,6 @@ use App\Models\Tesoreria\Descuento;
 use App\Models\Tesoreria\FacturaPredial;
 use App\Models\Tesoreria\Interes;
 use App\Models\Tesoreria\Predio;
-use Illuminate\Support\Facades\DB;
 
 class OldLiquidacion
 {
@@ -33,7 +32,9 @@ class OldLiquidacion
         $total_bomberil_descuento_intereses = array_reduce($selected_vigencias, fn ($a, $v) => $a + $v['bomberil_descuento_intereses'], 0);
         $total_ambiental_descuento_intereses = array_reduce($selected_vigencias, fn ($a, $v) => $a + $v['ambiental_descuento_intereses'], 0);
 
-        $tesoliquidapredial = DB::table('tesoliquidapredial')->insertGetId([
+        $DB = tenant()->financieroDB();
+
+        $tesoliquidapredial = $DB->table('tesoliquidapredial')->insertGetId([
             'codigocatastral' => substr($predio->codigo_catastro, 0, 30),
             'fecha' => $now,
             'vigencia' => substr($now->year, 0, 4),
@@ -60,7 +61,7 @@ class OldLiquidacion
         ]);
 
         foreach ($selected_vigencias as $vigencia) {
-            DB::table('tesoliquidapredial_desc')->insert([
+            $DB->table('tesoliquidapredial_desc')->insert([
                 'id_predial' => $tesoliquidapredial,
                 'cod_catastral' => substr($predio->codigo_catastro, 0, 30),
                 'vigencia' => (string) $vigencia['vigencia'],
@@ -72,7 +73,7 @@ class OldLiquidacion
                 'user' => substr($user_name, 0, 50)
             ]);
 
-            DB::table('tesoliquidapredial_det')->insert([
+            $DB->table('tesoliquidapredial_det')->insert([
                 'idpredial' => $tesoliquidapredial,
                 'vigliquidada' => (string) $vigencia['vigencia'],
                 'avaluo' => $vigencia['valor_avaluo'],
@@ -102,20 +103,22 @@ class OldLiquidacion
             $facturaPredial = $facturaPredial->id;
         }
 
-        DB::table('tesoliquidapredial')
+        $DB = tenant()->financieroDB();
+
+        $DB->table('tesoliquidapredial')
             ->where('idpredial', $facturaPredial)
             ->update(['estado' => 'P']);
 
-        $tesoliquidapredial = DB::table('tesoliquidapredial')
+        $tesoliquidapredial = $DB->table('tesoliquidapredial')
             ->where('idpredial', $facturaPredial)
             ->first();
 
-        $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
+        $tesoliquidapredial_det = $DB->table('tesoliquidapredial_det')
             ->where('idpredial', $facturaPredial)
             ->get();
 
         foreach ($tesoliquidapredial_det as $row) {
-            DB::table('tesoprediosavaluos')
+            $DB->table('tesoprediosavaluos')
                 ->where('codigocatastral', $tesoliquidapredial->codigocatastral)
                 ->where('vigencia', $row->vigliquidada)
                 ->update(['pago' => 'S']);

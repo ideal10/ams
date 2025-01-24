@@ -60,27 +60,19 @@ function setPasarelaPagoNuvei() {
                 </div>
 
                 <div>
-                    <h2 class="text-xl text-left">Database</h2>
+                    <h2 class="text-xl text-left">Financiero Database</h2>
                     <section class="border-t-2 mt-2 pt-6">
                         <div class="mb-5">
-                            <label for="tenancy_db_name" class="block mb-2 text-sm font-medium">DB Name</label>
-                            <input v-model="form.tenancy_db_name" type="text" id="tenancy_db_name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                            <label for="financiero_db_name" class="block mb-2 text-sm font-medium">DB Name</label>
+                            <input v-model="form.financiero_db.name" type="text" id="financiero_db_name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
                         <div class="mb-5">
-                            <label for="tenancy_db_username" class="block mb-2 text-sm font-medium">DB Username</label>
-                            <input v-model="form.tenancy_db_username" type="text" id="tenancy_db_username" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                            <label for="financiero_db_username" class="block mb-2 text-sm font-medium">DB Username</label>
+                            <input v-model="form.financiero_db.username" type="text" id="financiero_db_username" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
                         <div class="mb-5">
-                            <label for="tenancy_db_password" class="block mb-2 text-sm font-medium">DB Password</label>
-                            <input v-model="form.tenancy_db_password" type="text" id="tenancy_db_password" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
-                        </div>
-                        <div class="mb-5">
-                            <label for="tenancy_db_host" class="block mb-2 text-sm font-medium">DB Host</label>
-                            <input v-model="form.tenancy_db_host" type="text" id="tenancy_db_host" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
-                        </div>
-                        <div class="mb-5">
-                            <label for="tenancy_db_port" class="block mb-2 text-sm font-medium">DB Port</label>
-                            <input v-model="form.tenancy_db_port" type="text" id="tenancy_db_port" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                            <label for="financiero_db_password" class="block mb-2 text-sm font-medium">DB Password</label>
+                            <input v-model="form.financiero_db.password" type="text" id="financiero_db_password" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
                     </section>
                 </div>
@@ -88,18 +80,6 @@ function setPasarelaPagoNuvei() {
                 <div>
                     <h2 class="text-xl text-left">Parámetros Financieros</h2>
                     <section class="border-t-2 mt-2 pt-6">
-                        <!--
-                        <div class="mb-5">
-                            <label for="bank" class="block mb-2 text-sm font-medium">Banco</label>
-                            <select v-model="form.bank" id="bank" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
-                                <option value="1">Banco de Bogotá</option>
-                                <option value="2">Banco de Occidente</option>
-                                <option value="3">Banco de la República</option>
-                                <option value="4">Banco de la República</option>
-                            </select>
-                        </div>
-                        -->
-
                         <div class="mb-5">
                             <label for="cuentaBanco" class="block mb-2 text-sm font-medium">Cuenta Banco</label>
                             <input v-model="form.cuentaBanco" type="text" id="cuentaBanco" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">

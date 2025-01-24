@@ -71,7 +71,7 @@ return [
     |
     */
 
-    'middleware' => ['web', CentralAuth::class],
+    'middleware' => ['web', /*CentralAuth::class*/],
 
     /*
     |--------------------------------------------------------------------------
@@ -121,6 +121,7 @@ return [
 
     'silenced' => [
         // App\Jobs\ExampleJob::class,
+        Laravel\Telescope\Jobs\ProcessPendingUpdates::class,
     ],
 
     /*

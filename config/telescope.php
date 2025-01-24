@@ -78,7 +78,7 @@ return [
 
     'middleware' => [
         'web',
-        CentralAuth::class,
+        //CentralAuth::class,
         //Authorize::class
     ],
 
