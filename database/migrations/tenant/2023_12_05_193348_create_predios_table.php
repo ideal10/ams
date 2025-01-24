@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,13 +12,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('predios', function (Blueprint $table) {
-            $table->id();
-            $table->string('codigo_catastro', 30);
-            $table->integer('total');
-            $table->integer('orden');
+        Schema::table('predios', function (Blueprint $table) {
+            $table->integer('main_propietario')->default(1);
+            $table->foreignIdFor(User::class)->nullable()->default(null);
+            $table->timestamps();
 
-            $table->unique(['codigo_catastro', 'total', 'orden']);
+            $table->unique('codigo_catastro');
         });
     }
 
