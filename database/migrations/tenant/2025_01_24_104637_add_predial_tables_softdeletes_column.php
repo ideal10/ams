@@ -28,7 +28,7 @@ return new class extends Migration
                 $table->dropColumn('cancelado');
 
                 if ($unique) {
-                    $table->unique(array_merge($unique, 'deleted_at'));
+                    $table->unique(array_merge($unique, ['deleted_at']));
                 }
             });
         }
