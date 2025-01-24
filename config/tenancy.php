@@ -188,7 +188,6 @@ return [
      */
     'migration_parameters' => [
         '--force' => true, // This needs to be true to run migrations in production.
-        '--schema-path' => [database_path('migrations/schema/tenant-schema.sql')],
         '--path' => [database_path('migrations/tenant')],
         '--realpath' => true,
     ],
