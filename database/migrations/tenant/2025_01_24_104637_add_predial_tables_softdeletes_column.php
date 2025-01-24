@@ -9,9 +9,11 @@ return new class extends Migration
 {
     private function upColumn(string $table): void
     {
-        Schema::table($table, function (Blueprint $table) {
-            $table->softDeletes()->after('updated_at');
-        });
+        if (! Schema::hasColumn($table, 'deleted_at')) {
+            Schema::table($table, function (Blueprint $table) {
+                $table->softDeletes()->after('updated_at');
+            });
+        }
 
         if (Schema::hasColumn($table, 'cancelado')) {
             foreach(DB::table($table)->where('cancelado', true)->get() as $row) {
@@ -26,9 +28,11 @@ return new class extends Migration
 
     private function downColumn(string $table): void
     {
-        Schema::table($table, function (Blueprint $table) {
-            $table->boolean('cancelado')->default(false)->after('updated_at');
-        });
+        if (! Schema::hasColumn($table, 'cancelado')) {
+            Schema::table($table, function (Blueprint $table) {
+                $table->boolean('cancelado')->default(false)->after('updated_at');
+            });
+        }
 
         if (Schema::hasColumn($table, 'deleted_at')) {
             foreach(DB::table($table)->whereNotNull('deleted_at')->get() as $row) {
