@@ -2,6 +2,7 @@
 import Layout from '~Layouts/Private.vue';
 
 const props = defineProps({ carteraPredial: Object });
+
 const title = 'Cartera Predial #' + props.carteraPredial.id;
 </script>
 
