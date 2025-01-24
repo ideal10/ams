@@ -19,7 +19,7 @@ return new class extends Migration
             $table->boolean('urbanos');
             $table->boolean('processing')->default(true);
             $table->string('path')->nullable();
-            $table->string('exception')->nullable();
+            $table->longText('exception')->nullable();
             $table->foreignIdFor(User::class)->nullable()->default(null);
             $table->timestamps();
             $table->timestamp('failed_at')->nullable();

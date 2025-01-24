@@ -34,7 +34,6 @@ class NotificacionesController extends Controller
         //informacion del predio
 
         $infoPredio = PredioInformacion::where('predio_id', $resolucion[0]->predio_id)
-                                        ->where('cancelado', false)
                                         ->orderByDesc('created_at')
                                         ->first();
 
