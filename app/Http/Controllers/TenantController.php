@@ -44,7 +44,7 @@ class TenantController extends Controller
         return to_route('tenants.index', ['app_key' => $request->input('app_key')])
             ->with('success', [
                 'message' => 'Tenant creado exitosamente',
-                'tenant_url' => tenant_route($tenant->domains()->first()?->domain, 'login'),
+                'tenant_url' => tenant_route($tenant->domains->first()?->domain, 'login'),
             ]);
     }
 
@@ -77,7 +77,7 @@ class TenantController extends Controller
 
         $tenant->update($data);
 
-        if ($tenant->domains()->first()?->domain !== ($new_domain = $request->validated('domain'))) {
+        if ($tenant->domains()->first?->domain !== ($new_domain = $request->validated('domain'))) {
             $new_domain = Domain::firstOrCreate(['domain' => $new_domain]);
             $tenant->domains()->delete();
             $tenant->domains()->associate($new_domain);
@@ -86,7 +86,7 @@ class TenantController extends Controller
         return to_route('tenants.index', ['app_key' => $request->input('app_key')])
             ->with('success', [
                 'message' => 'Tenant actualizado exitosamente',
-                'tenant_url' => tenant_route($tenant->domains()->first()?->domain, 'login'),
+                'tenant_url' => tenant_route($tenant->domains()->first?->domain, 'login'),
             ]);
     }
 

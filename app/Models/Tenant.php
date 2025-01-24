@@ -24,6 +24,6 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     public function financieroDB()
     {
-        return DB::connectUsing('financiero', $this->financiero_db);
+        return DB::connectUsing('financiero', array_merge(config('database.connections.financiero'), $this->financiero_db));
     }
 }
