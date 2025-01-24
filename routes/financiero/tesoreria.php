@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Tesoreria\CarteraPredialController;
 use Illuminate\Support\Facades\Route;
 use App\Jobs\Tesoreria\Tasificar;
 use App\Models\Tesoreria\PredioAvaluo;
@@ -14,13 +13,14 @@ use App\Http\Controllers\Tesoreria\InteresController;
 use App\Http\Controllers\Tesoreria\FacturaPredialController;
 use App\Http\Controllers\Tesoreria\PazYSalvoController;
 use App\Http\Controllers\Tesoreria\PredioEstratoController;
-use App\Http\Controllers\Tesoreria\UploadIgacController;
 use App\Http\Controllers\Tesoreria\UpdateIgacController;
 use App\Http\Controllers\Tesoreria\RangoAvaluoController;
 use App\Http\Controllers\Tesoreria\UnidadMonetariaController;
 use App\Http\Controllers\Tesoreria\VigenciaUnidadMonetariaController;
 use App\Http\Controllers\Tesoreria\PredioTipoController;
 use App\Http\Controllers\Tesoreria\PrescripcionController;
+use App\Http\Controllers\Tesoreria\PredialIgacUpdateController;
+use App\Http\Controllers\Tesoreria\CarteraPredialController;
 
 Route::prefix('parametros')->group(function () {
     Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');
@@ -54,7 +54,6 @@ Route::prefix('tasificar')->group(function () {
 
 Route::resource('estatutos', EstatutoController::class)->withTrashed();
 
-Route::resource('upload_igac', UploadIgacController::class);
 Route::resource('update_igac', UpdateIgacController::class);
 
 Route::get('/factura_predials/search', [FacturaPredialController::class, 'search'])->name('factura_predials.search');
@@ -71,6 +70,9 @@ Route::get('/prescripcions/search', [PrescripcionController::class, 'search'])->
 Route::resource('prescripcions', PrescripcionController::class)->withTrashed();
 
 Route::prefix('tesoreria')->name('tesoreria.')->group(function () {
+    Route::get('/predial_igac_updates/{predial_igac_update}/file', [PredialIgacUpdateController::class, 'file'])->name('predial_igac_updates.file');
+    Route::resource('predial_igac_updates', PredialIgacUpdateController::class)->except(['edit', 'update', 'destroy']);
+
     Route::get('/cartera_predials/{cartera_predial}/csv', [CarteraPredialController::class, 'csv'])->name('cartera_predials.csv');
     Route::resource('cartera_predials', CarteraPredialController::class)->except('edit', 'update', 'destroy');
 
