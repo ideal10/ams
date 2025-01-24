@@ -29,7 +29,7 @@ class StoreTenantRequest extends FormRequest
             'correo' => ['required', 'email'],
             'pagina' => ['required', 'url'],
             'telefono' => ['nullable', 'string'],
-            'pasarela_pago' => ['required', 'string'],
+            'pasarela_pago' => ['nullable', 'string'],
             'wompi_public_key' => ['nullable', 'string'],
             'wompi_private_key' => ['nullable', 'string'],
             'wompi_events_secret' => ['nullable', 'string'],
