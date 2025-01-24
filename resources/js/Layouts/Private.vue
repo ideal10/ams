@@ -32,7 +32,7 @@ function duplicateWindow() {
 </script>
 
 <template>
-    <Head :title="title + ' - Ideal10'"></Head>
+    <Head :title="title + ' - AMS'"></Head>
 
     <!-- FOR THIS NAV TO WORK, IT NEEDS "pt-20" ON EVERY ELEMENT BELOW IT -->
 
@@ -67,7 +67,7 @@ function duplicateWindow() {
                     </div>
                     -->
 
-                    <h1 class="pl-1 text-4xl font-bold text-black dark:text-white">Financiero AMS</h1> <!-- Placeholder -->
+                    <h1 class="pl-1 text-4xl font-bold text-black dark:text-white">FinancieroAMS</h1> <!-- Placeholder -->
                 </div>
                 <div class="grid grid-cols-5 gap-1 sm:gap-3">
                     <button @click="toggleTheme()" type="button" class="text-black dark:text-white bg-white dark:bg-black hover:bg-gray-400 hover:black:bg-gray-600 rounded-lg">
