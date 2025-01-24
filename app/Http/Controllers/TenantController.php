@@ -26,7 +26,7 @@ class TenantController extends Controller
 
     public function store(StoreTenantRequest $request)
     {
-        $data = array_merge($request->safe()->except(['app_key', 'domain', 'imagen']),
+        $data = array_merge($request->safe()->except(['domain', 'imagen']),
             $request->hasFile('imagen')
                 ? ['imagen' => base64_encode($request->file('imagen')->get())]
                 : []

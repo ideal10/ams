@@ -24,11 +24,10 @@ class StoreTenantRequest extends FormRequest
     {
         return [
             'domain' => ['required', 'string', 'unique:domains,domain', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
-            'tenancy_db_name' => ['nullable', 'string', 'regex:/^[a-z0-9]+(?:_[a-z0-9]+)*$/'],
-            'tenancy_db_username' => ['present_with:tenancy_db_name', 'string'],
-            'tenancy_db_password' => ['present_with:tenancy_db_name', 'string'],
-            'tenancy_db_host' => ['nullable', 'string', 'regex:/^(((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])|(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(([0-9a-fA-F]{1,4}:){1,7}:|::([0-9a-fA-F]{1,4}:){1,6}|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4})))$/'],
-            'tenancy_db_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'financiero_db' => ['required', 'array:database,username,password'],
+            'financiero_db.database' => ['required', 'string', 'regex:/^[a-z0-9]+(?:_[a-z0-9]+)*$/'],
+            'financiero_db.username' => ['required', 'string'],
+            'financiero_db.password' => ['required', 'string'],
             'nombre' => ['required', 'string'],
             'departamento' => ['required', 'string'],
             'nit' => ['required', 'string', 'regex:/^\d{9}(-\d)?$/'],
