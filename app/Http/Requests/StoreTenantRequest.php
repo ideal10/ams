@@ -7,25 +7,17 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreTenantRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return CentralAuth::check($this);
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            'domain' => ['required', 'string', 'unique:domains,domain', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'domain' => ['required', 'string', 'alpha_dash:ascii', 'unique:domains,domain'],
             'financiero_db' => ['required', 'array:database,username,password'],
-            'financiero_db.database' => ['required', 'string', 'regex:/^[a-z0-9]+(?:_[a-z0-9]+)*$/'],
+            'financiero_db.database' => ['required', 'string', 'alpha_dash:ascii'],
             'financiero_db.username' => ['required', 'string'],
             'financiero_db.password' => ['required', 'string'],
             'nombre' => ['required', 'string'],
