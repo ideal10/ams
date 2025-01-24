@@ -17,19 +17,26 @@ class FinancieroAuditoria
     }
 
     public function insert(Request $request, string $strAccion, string $strConsecutivo, string $nombreFuncion, $now = null) {
+        $DB = tenant()->financieroDB();
+
         try {
             $now ??= now();
             //$strAccion = strClean(ucwords(strtolower($strAccion)));
             $strAccion = ucwords(strtolower($strAccion));
             $nombreFuncion = ucwords(strtolower($nombreFuncion));
 
-            $intFuncion = $this->verificaNombreFuncion($nombreFuncion);
+            $intFuncion = $DB->table($this->tablaFuncion)->where('nombre', $nombreFuncion)->first()?->id;
 
-            $usuario = DB::table('usuarios')->where('usu_usu', $request->user()?->username)->first();
+            if ($intFuncion === null) {
+                $intFuncion = ($DB->table($this->tablaFuncion)->max('id') ?? 0) + 1;
+                $DB->table($this->tablaFuncion)->insert(['id' => $intFuncion, 'nombre' => $nombreFuncion]);
+            }
 
-            $maxId = DB::table($this->tablaAuditoria)->max('id') ?? 0;
+            $usuario = $DB->table('usuarios')->where('usu_usu', $request->user()?->username)->first();
 
-            DB::table($this->tablaAuditoria)->insert([
+            $maxId = $DB->table($this->tablaAuditoria)->max('id') ?? 0;
+
+            $DB->table($this->tablaAuditoria)->insert([
                 'id' => $maxId + 1,
                 $this->nombreIdFuncion => $intFuncion,
                 'accion' => $strAccion,
@@ -41,17 +48,8 @@ class FinancieroAuditoria
             ]);
         } catch (\Exception $e) {
             Log::error('Excepcion al intentar insertar FinancieroAuditoria: ' . $e->getMessage());
+        } finally {
+            tenant()->financieroDBClose();
         }
-    }
-
-    private function verificaNombreFuncion($nombreFuncion) {
-        $funcion = DB::table($this->tablaFuncion)->where('nombre', $nombreFuncion)->first()?->id;
-
-        if ($funcion === null) {
-            $funcion = (DB::table($this->tablaFuncion)->max('id') ?? 0) + 1;
-            DB::table($this->tablaFuncion)->insert(['id' => $funcion, 'nombre' => $nombreFuncion]);
-        }
-
-        return $funcion;
     }
 }
