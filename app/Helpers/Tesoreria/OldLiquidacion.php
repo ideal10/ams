@@ -90,6 +90,8 @@ class OldLiquidacion
             ]);
         }
 
+        tenant()->financieroDBClose();
+
         return $tesoliquidapredial;
     }
 
@@ -123,5 +125,7 @@ class OldLiquidacion
                 ->where('vigencia', $row->vigliquidada)
                 ->update(['pago' => 'S']);
         }
+
+        tenant()->financieroDBClose();
     }
 }
