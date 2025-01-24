@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    private function upColumn(string $table): void
+    private function upColumn(string $table, ?array $unique = null): void
     {
         if (! Schema::hasColumn($table, 'deleted_at')) {
             Schema::table($table, function (Blueprint $table) {
@@ -20,8 +20,16 @@ return new class extends Migration
                 DB::table($table)->where('id', $row->id)->update(['deleted_at' => now()]);
             }
 
-            Schema::table($table, function (Blueprint $table) {
+            Schema::table($table, function (Blueprint $table) use ($unique) {
+                if ($unique) {
+                    $table->dropUnique($unique);
+                }
+
                 $table->dropColumn('cancelado');
+
+                if ($unique) {
+                    $table->unique(array_merge($unique, 'deleted_at'));
+                }
             });
         }
     }
@@ -47,10 +55,10 @@ return new class extends Migration
 
     public function up(): void
     {
-        $this->upColumn('predios');
-        $this->upColumn('predio_informacions');
-        $this->upColumn('predio_avaluos');
-        $this->upColumn('predio_propietarios');
+        $this->upColumn('predios', ['codigo_catastro']);
+        $this->upColumn('predio_informacions', ['predio_id', 'created_at']);
+        $this->upColumn('predio_avaluos', ['predio_id', 'vigencia']);
+        $this->upColumn('predio_propietarios', ['predio_id', 'orden', 'created_at']);
     }
 
     public function down(): void
