@@ -63,8 +63,8 @@ function setPasarelaPagoNuvei() {
                     <h2 class="text-xl text-left">Financiero Database</h2>
                     <section class="border-t-2 mt-2 pt-6">
                         <div class="mb-5">
-                            <label for="financiero_db_name" class="block mb-2 text-sm font-medium">DB Name</label>
-                            <input v-model="form.financiero_db.name" type="text" id="financiero_db_name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                            <label for="financiero_db_database" class="block mb-2 text-sm font-medium">DB Name</label>
+                            <input v-model="form.financiero_db.database" type="text" id="financiero_db_database" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
                         <div class="mb-5">
                             <label for="financiero_db_username" class="block mb-2 text-sm font-medium">DB Username</label>

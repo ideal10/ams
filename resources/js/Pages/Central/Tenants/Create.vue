@@ -12,7 +12,7 @@ defineProps({ app_key: String });
 const form = useForm({
     domain: null,
     financiero_db: {
-        name: null,
+        database: null,
         username: null,
         password: null,
     },
