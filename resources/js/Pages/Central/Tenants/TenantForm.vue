@@ -66,14 +66,21 @@ function setPasarelaPagoNuvei() {
                             <label for="financiero_db_database" class="block mb-2 text-sm font-medium">DB Name</label>
                             <input v-model="form.financiero_db.database" type="text" id="financiero_db_database" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
+                        <p v-if="errors.financiero_db?.database" class="-mt-3 mb-5 text-sm text-red-600 dark:text-red-500">{{ errors.financiero_db.database }}</p>
+
                         <div class="mb-5">
                             <label for="financiero_db_username" class="block mb-2 text-sm font-medium">DB Username</label>
                             <input v-model="form.financiero_db.username" type="text" id="financiero_db_username" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
+                        <p v-if="errors.financiero_db?.username" class="-mt-3 mb-5 text-sm text-red-600 dark:text-red-500">{{ errors.financiero_db.username }}</p>
+
                         <div class="mb-5">
                             <label for="financiero_db_password" class="block mb-2 text-sm font-medium">DB Password</label>
                             <input v-model="form.financiero_db.password" type="text" id="financiero_db_password" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                         </div>
+                        <p v-if="errors.financiero_db?.password" class="-mt-3 mb-5 text-sm text-red-600 dark:text-red-500">{{ errors.financiero_db.password }}</p>
+
+                        <p v-if="errors.financiero_db" class="mt-3 mb-5 text-sm text-red-600 dark:text-red-500">{{ errors.financiero_db }}</p>
                     </section>
                 </div>
 
