@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Policies;
+namespace App\Models\Tesoreria\Policies;
 
 use App\Models\Tesoreria\PredialIgacUpdate;
 use App\Models\User;
