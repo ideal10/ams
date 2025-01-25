@@ -113,16 +113,21 @@ class Liquidacion
 
     private function do_norma_predial($result, $avaluo, $liquidacion, $liquidacion_anterior): array
     {
-        $result['estatuto']->norma_predial_tasa ??= 100;
+        $estatuto = $this->estatutos
+            ->where('vigencia_desde', '<=', $avaluo->vigencia)
+            ->where('vigencia_hasta', '>=', $avaluo->vigencia)
+            ->first();
 
-        if (empty($result['estatuto']->norma_predial_tasa)) {
-            $result['estatuto']->norma_predial_tasa = 100;
+        $estatuto->norma_predial_tasa ??= 100;
+
+        if (empty($estatuto->norma_predial_tasa)) {
+            $estatuto->norma_predial_tasa = 100;
         }
 
         $predial_anterior = $liquidacion_anterior['predial'];
         $predial_anterior_norma = $predial_anterior + $this->calculate_tarifa(
             $predial_anterior,
-            $result['estatuto']->norma_predial_tasa,
+            $estatuto->norma_predial_tasa,
             false
         );
         $info = $this->predio->informacion_on($avaluo->vigencia);
