@@ -5,7 +5,6 @@ namespace App\Jobs\Tesoreria;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use App\Models\Tesoreria\Estratificacion;
 use App\Models\Tesoreria\PredioAvaluo;
@@ -16,7 +15,7 @@ use RuntimeException;
 
 class Tasificar implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, Queueable, SerializesModels;
 
     /**
      * The number of seconds the job can run before timing out.
