@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tesoreria;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\PredialIgacUpdate;
+use App\Jobs\Tesoreria\PredialIgacUpdateJob;
 use App\Http\Requests\Tesoreria\StorePredialIgacUpdateRequest;
 use Illuminate\Support\Facades\Storage;
 
@@ -35,7 +36,7 @@ class PredialIgacUpdateController extends Controller
             'type' => $request->validated('type')
         ]);
 
-        PredialIgacUpdate::dispatch($update);
+        PredialIgacUpdateJob::dispatch($update);
 
         return to_route('tesoreria.predial_igac_updates.show', $update->id);
     }
