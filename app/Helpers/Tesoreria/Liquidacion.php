@@ -111,10 +111,37 @@ class Liquidacion
         ];
     }
 
+    private function do_norma_predial($result, $avaluo, $liquidacion, $liquidacion_anterior): array
+    {
+        $result['estatuto']->norma_predial_tasa ??= 100;
+
+        if (empty($result['estatuto']->norma_predial_tasa)) {
+            $result['estatuto']->norma_predial_tasa = 100;
+        }
+
+        $predial_anterior = $liquidacion_anterior['predial'];
+        $predial_anterior_norma = $predial_anterior + $this->calculate_tarifa(
+            $predial_anterior,
+            $result['estatuto']->norma_predial_tasa,
+            false
+        );
+        $info = $this->predio->informacion_on($avaluo->vigencia);
+        $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
+
+        $has_changed = $info_anterior === null ||
+            Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
+            ($info_anterior->area_construida == 0 && $info->area_construida > 0);
+
+        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
+            ? $predial_anterior_norma
+            : $liquidacion['predial'];
+
+        return $liquidacion;
+    }
+
     private function liquidacion_anterior($result, $current_avaluo): array|null
     {
-        dd([$result, $current_avaluo]);
-
         $avaluo = $this->predio->avaluos()
             ->whereNot('tasa_por_mil', -1.0)
             ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
@@ -131,29 +158,7 @@ class Liquidacion
             $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
-                $result['estatuto']->norma_predial_tasa ??= 100;
-
-                if (empty($result['estatuto']->norma_predial_tasa)) {
-                    $result['estatuto']->norma_predial_tasa = 100;
-                }
-
-                $predial_anterior = $liquidacion_anterior['predial'];
-                $predial_anterior_norma = $predial_anterior + $this->calculate_tarifa(
-                    $predial_anterior,
-                    $result['estatuto']->norma_predial_tasa,
-                    false
-                );
-                $info = $this->predio->informacion_on($avaluo->vigencia);
-                $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
-
-                $has_changed = $info_anterior === null ||
-                    Carbon::create($avaluo->vigencia) != $info->created_at ||
-                    Carbon::create($liquidacion_anterior['vigencia']) != $info_anterior->created_at ||
-                    ($info_anterior->area_construida == 0 && $info->area_construida > 0);
-
-                $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
-                    ? $predial_anterior_norma
-                    : $liquidacion['predial'];
+                $liquidacion = $this->do_norma_predial($result, $avaluo, $liquidacion, $liquidacion_anterior);
             }
 
             return $liquidacion;
@@ -222,24 +227,8 @@ class Liquidacion
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
             ?? $this->liquidacion_anterior($result, $avaluo);
 
-
             if ($liquidacion_anterior !== null) {
-                $predial_anterior = $liquidacion_anterior['predial'];
-                $predial_anterior_doble = $predial_anterior * 2;
-                $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
-
-                $has_changed = $info_anterior === null ||
-                    Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
-                    Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
-                    ($info_anterior->area_construida == 0 && $info->area_construida > 0);
-
-                $result['predial'] = (! $has_changed) && ($result['predial'] > $predial_anterior_doble)
-                    ? $predial_anterior + $this->calculate_tarifa(
-                        $predial_anterior,
-                        $result['estatuto']->norma_predial_tasa,
-                        false
-                    )
-                    : $result['predial'];
+                $result = $this->do_norma_predial($result, $avaluo, $result, $liquidacion_anterior);
             }
         }
 
