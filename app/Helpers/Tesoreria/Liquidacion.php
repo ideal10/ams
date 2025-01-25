@@ -111,7 +111,7 @@ class Liquidacion
         ];
     }
 
-    private function do_norma_predial($result, $avaluo, $liquidacion, $liquidacion_anterior): array
+    private function do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior): array
     {
         $estatuto = $this->estatutos
             ->where('vigencia_desde', '<=', $avaluo->vigencia)
@@ -163,7 +163,7 @@ class Liquidacion
             $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
-                $liquidacion = $this->do_norma_predial($result, $avaluo, $liquidacion, $liquidacion_anterior);
+                $liquidacion = $this->do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior);
             }
 
             return $liquidacion;
@@ -233,7 +233,7 @@ class Liquidacion
             ?? $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
-                $result = $this->do_norma_predial($result, $avaluo, $result, $liquidacion_anterior);
+                $result = $this->do_norma_predial($avaluo, $result, $liquidacion_anterior);
             }
         }
 
