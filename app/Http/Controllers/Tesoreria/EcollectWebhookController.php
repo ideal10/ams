@@ -15,21 +15,33 @@ use Illuminate\Support\Facades\Log;
 
 class EcollectWebhookController extends Controller
 {
+    private $DB = null;
     protected $ecollectController;
 
     public function __construct(EcollectController $ecollectController){
         $this->ecollectController = $ecollectController;
+
+        if ($this->DB === null) {
+            $this->DB = tenant()->financieroDB();
+        }
+    }
+
+    public function __destruct()
+    {
+        if ($this->DB !== null) {
+            tenant()->financieroDBClose();
+        }
     }
 
     public function transferenciaAprovada($transaction, $factura_predial_id, $user_id) {
         // declarar un json
 
-        $tesoliquidapredial = DB::table('tesoliquidapredial')
+        $tesoliquidapredial = $this->DB->table('tesoliquidapredial')
             ->where('idpredial', $factura_predial_id)
             ->first();
 
 
-        $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
+        $tesoliquidapredial_det = $this->DB->table('tesoliquidapredial_det')
             ->where('idpredial', $factura_predial_id)
             ->get();
 
@@ -45,7 +57,7 @@ class EcollectWebhookController extends Controller
             'user_id' => $user_id
         ]);
 
-        DB::table('comprobante_cab')->insert([
+        $this->DB->table('comprobante_cab')->insert([
             'numerotipo' => $tesoreciboelectronico->id,
             'tipo_comp' => '90',
             'fecha' => Carbon::now()->format('Y-m-d'),
@@ -78,15 +90,15 @@ class EcollectWebhookController extends Controller
             ]);
 
             //buscar los descuentos a intereses y el cobro de alumbrado publico
-            $descuentoIntereses = DB::table('tesoliquidapredial_desc')
+            $descuentoIntereses = $this->DB->table('tesoliquidapredial_desc')
                                         ->where('id_predial', $factura_predial_id)
                                         ->where('vigencia', $value->vigliquidada)
                                         ->first();
 
-            $max_vigencia_ing= DB::table('tesoingresos_predial_det')
+            $max_vigencia_ing= $this->DB->table('tesoingresos_predial_det')
                             ->max('vigencia');
 
-            $tesoIngresosPredialDet = DB::table('tesoingresos_predial_det')
+            $tesoIngresosPredialDet = $this->DB->table('tesoingresos_predial_det')
                             ->where('vigencia', $max_vigencia_ing)
                             ->where('codigo', $codigo_ingreso)->get();
             foreach ($tesoIngresosPredialDet as $key => $valueConceptos) {
@@ -342,7 +354,7 @@ class EcollectWebhookController extends Controller
 
     public function insertPresupuesto($cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente){
 
-        DB::table('pptopagoselectronicos')->insert([
+        $this->DB->table('pptopagoselectronicos')->insert([
             'cuenta' => $cuenta,
             'idrecibo' => $idRecibo,
             'valor' => $valor,
@@ -357,7 +369,7 @@ class EcollectWebhookController extends Controller
     }
 
     public function insertContabilidadCajaDet($idRecibo,$cuenta,$tercero,$detalle,$debito,$credito){
-        DB::table('comprobante_det')->insert([
+        $this->DB->table('comprobante_det')->insert([
             'id_comp' => '90 '.$idRecibo,
             'cuenta' => $cuenta,
             'tercero' => $tercero,
@@ -376,13 +388,13 @@ class EcollectWebhookController extends Controller
     }
 
     public function selectCuentasContables($concepto) {
-        $cuentasContables = DB::table('conceptoscontables_det')
+        $cuentasContables = $this->DB->table('conceptoscontables_det')
             ->where([
                 'codigo' => $concepto,
                 'estado' => 'S',
                 'modulo' => '4',
                 'tipo' => 'PR',
-                'fechainicial' => DB::table('conceptoscontables_det')
+                'fechainicial' => $this->DB->table('conceptoscontables_det')
                     ->where([
                         'codigo' => $concepto,
                         'estado' => 'S',

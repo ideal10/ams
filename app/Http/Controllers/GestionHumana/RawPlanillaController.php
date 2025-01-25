@@ -29,10 +29,14 @@ class RawPlanillaController extends Controller
 
     public function create()
     {
-        $vigencias = DB::table('admbloqueoanio')
+        $DB = tenant()->financieroDB();
+
+        $vigencias = $DB->table('admbloqueoanio')
             ->where('bloqueado', 'N')
             ->pluck('anio')
             ->map(fn ($x) => ['value' => $x, 'name' => $x]);
+
+        tenant()->financieroDBClose();
 
         return inertia('GestionHumana/RawPlanillas/Create', [
             'vigencias' => $vigencias,
