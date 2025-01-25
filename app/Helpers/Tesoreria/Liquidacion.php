@@ -113,6 +113,8 @@ class Liquidacion
 
     private function liquidacion_anterior($result, $current_avaluo): array|null
     {
+        dd([$result, $current_avaluo]);
+
         $avaluo = $this->predio->avaluos()
             ->whereNot('tasa_por_mil', -1.0)
             ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
@@ -215,7 +217,7 @@ class Liquidacion
         $info = $this->predio->informacion_on($avaluo->vigencia);
 
         if ($result['estatuto']->norma_predial) {
-            $liquidacion_anterior = $this->predio->avaluos()
+            $liquidacion_anterior = $this->results
                 ->where('tasa_por_mil', '<>', -1.0)
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
             ?? $this->liquidacion_anterior($result, $avaluo);
