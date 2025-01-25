@@ -91,7 +91,7 @@ class GenerateCarteraPredial implements ShouldQueue
 
         $this->predios ??= Predio::lazy();
 
-        $liquidador = new Liquidacion(false);
+        $liquidador = new Liquidacion();
 
         foreach ($this->predios as $predio) {
             $informacion = $predio->latest_informacion();
