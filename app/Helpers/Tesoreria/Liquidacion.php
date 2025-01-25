@@ -215,7 +215,7 @@ class Liquidacion
         $info = $this->predio->informacion_on($avaluo->vigencia);
 
         if ($result['estatuto']->norma_predial) {
-            $liquidacion_anterior = $this->results
+            $liquidacion_anterior = $this->predio->avaluos()
                 ->where('tasa_por_mil', '<>', -1.0)
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
             ?? $this->liquidacion_anterior($result, $avaluo);
