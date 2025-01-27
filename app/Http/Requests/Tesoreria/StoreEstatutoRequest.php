@@ -27,22 +27,23 @@ class StoreEstatutoRequest extends FormRequest
             'vigencia_hasta' => ['required', 'date_format:Y'],
             'descuento_incentivo_deuda' => ['required', 'boolean'],
             'norma_predial' => ['required', 'boolean'],
-            'norma_predial_tasa' => ['required_if:norma_predial,true', 'integer'],
+            'norma_predial_tasa' => ['required_if:norma_predial,true', 'decimal:2'],
             'min_predial' => ['required', 'integer'],
             'bomberil' => ['required', 'boolean'],
             'bomberil_predial' => ['required_if:bomberil,true', 'boolean'],
             'bomberil_tarifa' => ['required_if:bomberil,true', 'boolean'],
-            'bomberil_tasa' => ['required_if:bomberil,true', 'integer'],
+            'bomberil_tasa' => ['required_if:bomberil,true', 'decimal:2'],
             'ambiental' => ['required', 'boolean'],
             'ambiental_predial' => ['required_if:ambiental,true', 'boolean'],
             'ambiental_tarifa' => ['required_if:ambiental,true', 'boolean'],
-            'ambiental_tasa' => ['required_if:ambiental,true', 'integer'],
+            'ambiental_tasa' => ['required_if:ambiental,true', 'decimal:2'],
             'alumbrado' => ['required', 'boolean'],
             'alumbrado_urbano' => ['exclude_if:alumbrado,false', 'required', 'boolean', 'accepted_if:alumbrado_rural,false'],
             'alumbrado_rural' => ['exclude_if:alumbrado,false', 'required', 'boolean', 'accepted_if:alumbrado_urbano,false'],
             'alumbrado_tarifa' => ['required_if:alumbrado,true', 'boolean'],
-            'alumbrado_tasa' => ['required_if:alumbrado,true', 'integer'],
-            'recibo_caja' => ['required', 'integer']
+            'alumbrado_tasa' => ['required_if:alumbrado,true', 'decimal:2'],
+            'recibo_caja' => ['required', 'integer'],
+            'min_bomberil' => ['required', 'integer'],
         ];
     }
 }
