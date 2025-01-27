@@ -152,9 +152,9 @@ class Predio extends Model
         $predios = [];
 
         foreach ($prediosQuery->take(50)->get() as $predio) {
-            if ($predio->main_propietario() === null) {
-                continue;
-            }
+            //if ($predio->main_propietario() === null) {
+            //    continue;
+            //}
 
             array_push($predios, [
                 'id' => $predio->id,
