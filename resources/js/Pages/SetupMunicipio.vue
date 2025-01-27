@@ -150,7 +150,7 @@ function setPasarelaPagoNuvei() {
                 </div>
 
                 <label for="imagen" class="block mb-2 text-sm font-medium">Imagen</label>
-                <img class="mx-auto" v-if="tenant?.imagen" :src="'data:image/jpg;base64,' + tenant.imagen" width="128" height="128">
+                <img class="mx-auto" v-if="tenant?.imagen" :src="'data:image/png;base64,' + tenant.imagen" width="128" height="128">
                 <input class="block mb-5 w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 dark:text-gray-400 focus:outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400" id="imagen" @input="form.imagen = $event.target.files[0]" type="file">
 
                 <div class="mb-5">
