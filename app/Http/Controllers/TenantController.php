@@ -76,11 +76,7 @@ class TenantController extends Controller
         }
 
         $tenant->update($data);
-
-        if ($tenant->domains->first()?->domain !== ($new_domain = $request->validated('domain'))) {
-            $tenant->domains()->where('domain', '<>', $new_domain)->delete();
-            $tenant->domains()->firstOrCreate(['domain' => $new_domain]);
-        }
+        $tenant->domains()->upsert([['domain' => $request->validated('domain')]], ['domain']);
 
         return to_route('tenants.index', ['app_key' => $request->input('app_key')])
             ->with('success', [
