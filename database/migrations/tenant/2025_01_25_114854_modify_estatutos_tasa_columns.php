@@ -12,14 +12,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('estatutos', function (Blueprint $table) {
-            $table->double('norma_predial_tasa')->change();
-            $table->double('min_predial')->change();
-            $table->double('bomberil_tasa')->change();
-            $table->double('ambiental_tasa')->change();
-            $table->double('alumbrado_tasa')->change();
-            $table->double('min_bomberil')->change();
-            $table->double('desc_intereses_bomberil')->change();
-            $table->double('desc_intereses_ambiental')->change();
+            $table->double('norma_predial_tasa')->nullable()->change();
+            $table->double('min_predial')->nullable()->change();
+            $table->double('bomberil_tasa')->nullable()->change();
+            $table->double('ambiental_tasa')->nullable()->change();
+            $table->double('alumbrado_tasa')->nullable()->change();
+            $table->double('min_bomberil')->nullable()->change();
+            $table->double('desc_intereses_bomberil')->nullable()->change();
+            $table->double('desc_intereses_ambiental')->nullable()->change();
         });
     }
 
@@ -29,14 +29,14 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('estatutos', function (Blueprint $table) {
-            $table->integer('norma_predial_tasa')->change();
-            $table->integer('min_predial')->change();
-            $table->integer('bomberil_tasa')->change();
-            $table->integer('ambiental_tasa')->change();
-            $table->integer('alumbrado_tasa')->change();
-            $table->integer('min_bomberil')->change();
-            $table->integer('desc_intereses_bomberil')->change();
-            $table->integer('desc_intereses_ambiental')->change();
+            $table->integer('norma_predial_tasa')->nullable()->change();
+            $table->integer('min_predial')->nullable()->change();
+            $table->integer('bomberil_tasa')->nullable()->change();
+            $table->integer('ambiental_tasa')->nullable()->change();
+            $table->integer('alumbrado_tasa')->nullable()->change();
+            $table->integer('min_bomberil')->nullable()->change();
+            $table->integer('desc_intereses_bomberil')->nullable()->change();
+            $table->integer('desc_intereses_ambiental')->nullable()->change();
         });
     }
 };
