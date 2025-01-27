@@ -145,7 +145,7 @@ class Predio extends Model
         if (! $sensible) {
             $prediosQuery = $prediosQuery
                 ->join('predio_propietarios', 'predios.id', '=', 'predio_propietarios.predio_id')
-                ->where('documento', 'like', '%' . $query . '%')
+                ->orWhere('documento', 'like', '%' . $query . '%')
                 ->orWhere('nombre_propietario', 'like', '%' . $query . '%');
         }
 
