@@ -200,19 +200,6 @@ async function showWompi() {
     return axios.post(route('public.wompi.transaction'), { amount, factura_predial_id })
     .then(res => {
         if (res.status === 200) {
-            /*
-            window.open('https://checkout.wompi.co/p?' +
-                new URLSearchParams({
-                    'public-key': res.data.publicKey,
-                    'currency': res.data.currency,
-                    'amount-in-cents': res.data.amountInCents,
-                    'reference': res.data.reference,
-                    'signature:integrity': res.data.signature.integrity,
-                    'redirect-url': res.data.redirectUrl,
-                })
-            );
-            */
-
             let checkout = new WidgetCheckout(res.data);
             checkout.open(() => undefined);
         }
