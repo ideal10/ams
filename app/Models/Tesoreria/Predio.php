@@ -139,14 +139,12 @@ class Predio extends Model
 
         $prediosQuery = Predio::select(DB::raw('distinct predios.*'))
             ->join('predio_informacions', 'predios.id', '=', 'predio_informacions.predio_id')
-            ->where('predios.deleted_at', '=', null)
             ->where('codigo_catastro', 'like', '%' . $query . '%')
             ->orWhere('direccion', 'like', '%' . $query . '%');
 
         if (! $sensible) {
             $prediosQuery = $prediosQuery
                 ->join('predio_propietarios', 'predios.id', '=', 'predio_propietarios.predio_id')
-                ->where('predio_propietarios.deleted_at', '=', null)
                 ->where('documento', 'like', '%' . $query . '%')
                 ->orWhere('nombre_propietario', 'like', '%' . $query . '%');
         }
@@ -154,9 +152,10 @@ class Predio extends Model
         $predios = [];
 
         foreach ($prediosQuery->take(50)->get() as $predio) {
-            if(!isset($predio->main_propietario()->orden)){
+            if ($predio->main_propietario() === null) {
                 continue;
             }
+
             array_push($predios, [
                 'id' => $predio->id,
                 'codigo_catastro' => $predio->codigo_catastro,
