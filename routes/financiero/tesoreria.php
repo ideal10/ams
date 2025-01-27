@@ -43,10 +43,7 @@ Route::prefix('tasificar')->group(function () {
         return to_route('tasificar.process');
     })->name('tasificar.dispatch');
 
-    Route::get('/process', fn () => inertia('Tasificar/Process', [
-        'predios' => PredioAvaluo::where('tasa_por_mil', -1)->get(),
-        'prediosTasa' => PredioAvaluo::whereNot('tasa_por_mil', -1)->get()
-    ]))->name('tasificar.process');
+    Route::get('/process', fn () => inertia('Tasificar/Process'))->name('tasificar.process');
 
     Route::resource('rango_avaluos', RangoAvaluoController::class)->withTrashed();
     Route::resource('estratificacions', EstratificacionController::class)->withTrashed();
