@@ -27,7 +27,8 @@ const form = useForm({
     alumbrado_rural: props.estatuto.alumbrado_rural == 1,
     alumbrado_tarifa: props.estatuto.alumbrado_tarifa == 1,
     alumbrado_tasa: props.estatuto.alumbrado_tasa,
-    recibo_caja: props.estatuto.recibo_caja
+    recibo_caja: props.estatuto.recibo_caja,
+    min_bomberil: props.estatuto.min_bomberil,
 })
 </script>
 
@@ -132,7 +133,7 @@ const form = useForm({
                             <hr class="mb-4">
 
                             <label for="number-input" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Tarifa bomberil:</label>
-                            <input v-model="form.bomberil_tasa" type="number" id="number-input" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Valor" required>
+                            <input v-model="form.bomberil_tasa" type="number" step="0.01" id="number-input" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Valor" required>
                         </div>
 
                         <div v-if="form.ambiental" class="mb-5">
@@ -161,7 +162,7 @@ const form = useForm({
                             <hr class="mb-4">
 
                             <label for="number-input2" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Tarifa ambiental:</label>
-                            <input v-model="form.ambiental_tasa" type="number" id="number-input2" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Valor" required>
+                            <input v-model="form.ambiental_tasa" type="number" step="0.01" id="number-input2" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Valor" required>
                         </div>
 
                         <div v-if="form.alumbrado" class="mb-5">
@@ -190,7 +191,7 @@ const form = useForm({
                             <hr class="mb-4">
 
                             <label for="number-input3" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Tarifa alumbrado:</label>
-                            <input v-model="form.alumbrado_tasa" type="number" id="number-input3" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Valor" required>
+                            <input v-model="form.alumbrado_tasa" type="number" step="0.01" id="number-input3" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Valor" required>
                         </div>
 
                     </div>
@@ -202,11 +203,16 @@ const form = useForm({
 
                     <div v-if="form.norma_predial">
                         <label for="norma_predial_tasa" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Porcentaje de cambio norma predial:</label>
-                        <input v-model="form.norma_predial_tasa" type="number" id="norma_predial_tasa" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                        <input v-model="form.norma_predial_tasa" type="number" step="0.01" id="norma_predial_tasa" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
                     </div>
 
                     <label for="min_predial" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Cobro mínimo predial:</label>
                     <input v-model="form.min_predial" type="number" id="min_predial" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+
+                    <div v-if="form.bomberil">
+                        <label for="min_bomberil" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Cobro mínimo bomberil:</label>
+                        <input v-model="form.min_bomberil" type="number" id="min_bomberil" class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" required>
+                    </div>
 
                     <div class="block mb-10">
                         <label class="relative inline-flex items-center cursor-pointer">
