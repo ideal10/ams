@@ -20,8 +20,8 @@ class Liquidacion
 
     public Collection $results;
     public bool $has_deuda = false;
-    public bool $force_descuento;
-    public bool $force_intereses;
+    public ?bool $force_descuento;
+    public ?bool $force_intereses;
     public int $descuento_incentivo = 0;
     public int $descuento_intereses = 0;
     public float $total_liquidacion = 0;
