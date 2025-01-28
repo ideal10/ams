@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 class QuickCarteraPredial extends Command
 {
-    protected $signature = 'ams:quick-cartera-predial {--min_deuda=0} {--rurales} {--urbanos} {--now=null}';
+    protected $signature = 'ams:quick-cartera-predial {--D|min_deuda=0} {--R|rurales} {--U|urbanos} {--N|now=null}';
 
     protected $description = 'Dispatch GenerateCarteraPredial job';
 

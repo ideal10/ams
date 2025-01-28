@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\Tesoreria\FacturaPredial;
+use App\Models\Tesoreria\Predio;
 
 class PayFacturaPredial extends Command
 {
@@ -12,7 +13,7 @@ class PayFacturaPredial extends Command
      *
      * @var string
      */
-    protected $signature = 'app:pay-factura-predial {factura_predial_id}';
+    protected $signature = 'app:pay-factura-predial {factura_predial_id*}';
 
     /**
      * The console command description.
@@ -26,25 +27,33 @@ class PayFacturaPredial extends Command
      */
     public function handle()
     {
-        if (empty($this->argument('factura_predial_id')) ||
-            ($facturaPredial = FacturaPredial::find($this->argument('factura_predial_id'))) === null) {
-            $this->error('Debe especificar un id de factura predial válido');
-            return;
+        foreach ($this->argument('factura_predial_id') as $id) {
+            if (($facturaPredial = FacturaPredial::find($this->argument('factura_predial_id'))) === null) {
+                $this->error('Debe especificar un id de factura predial válido: ' . $id);
+                continue;
+            }
+
+            if ($facturaPredial->data['factura_pagada']) {
+                $this->warn('La factura predial ya se encuentra pagada: ' . $facturaPredial->id);
+                continue;
+            }
+
+            if (! $facturaPredial->pay()) {
+                $this->error('Un error ocurrió al intentar pagar la factura predial: ' . $facturaPredial->id);
+                continue;
+            }
+
+            $predio = Predio::find($facturaPredial->data['id']);
+            $vigencias = collect($facturaPredial->data['vigencias'])->where('selected', true)->orWhere('isSelected', true)->pluck('vigencia');
+
+            $processed[] = [$facturaPredial->id, $facturaPredial->data['totales']['liquidacion'],
+                $predio->codigo_catastro . ' | ' . $predio->main_propietario()?->documento ?? 'N/A' . ' - ' . $predio->main_propietario()?->nombre_propietario ?? 'N/A',
+                implode(', ', $vigencias->toArray())
+            ];
         }
 
-        $this->table(['ID', 'Valor', 'Pague hasta'], [
-            [$facturaPredial->id, $facturaPredial->data['totales']['liquidacion'], $facturaPredial->data['pague_hasta']]
-        ]);
+        $this->table(['ID', 'Valor', 'Predio', 'Vigencias'], $processed);
 
-        if ($facturaPredial->data['factura_pagada']) {
-            $this->warn('La factura predial ya se encuentra pagada');
-            return;
-        }
-
-        if (! $facturaPredial->pay()) {
-            $this->error('Un error ocurrió al intentar pagar la factura predial');
-        } else {
-            $this->info('Factura predial pagada exitosamente');
-        }
+        $this->info(count($processed) . ' Factura(s) predial(es) pagada(s) exitosamente');
     }
 }
