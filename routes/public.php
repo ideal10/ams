@@ -93,7 +93,8 @@ Route::name('public.')->group(function () {
 
     Route::get('/wompi/review/{predial_transaction}', [WompiController::class, 'reviewPayment'])->name('wompi.review');
     Route::post('/wompi/transaction', [WompiController::class, 'createTransaction'])->name('wompi.transaction');
-    Route::get('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
+    Route::post('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
+    Route::post('/wompi/sandbox_webhook', [WompiWebhookController::class, 'handleSandboxWebhook'])->name('wompi.sandbox_webhook');
 
     Route::get('/ecollect/review/{predial_transaction}', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.review');
     Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');

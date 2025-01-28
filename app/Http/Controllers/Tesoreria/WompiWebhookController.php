@@ -390,107 +390,67 @@ class WompiWebhookController extends Controller
 
     public function handleWebhook(Request $request)
     {
-        Log::warning(print_r($request->all(), true));
+        $webhook_data = $request->validate([
+            'event' => ['required'],
+            'data' => ['required', 'array'],
+            'data.transaction' => ['required', 'array'],
+            'environment' => ['required'],
+            'signature' => ['required', 'array'],
+            'timestamp' => ['required'],
+        ]);
 
-        $data = $request->all();
-        //$transaction['id'] = $data['data']['id'];
+        if ($webhook_data['event'] !== 'transaction.updated') {
+            abort(400, 'Invalid event');
+        }
 
-        if (isset($data['id'])) {
-            $transactionId = $data['id'];
-            $transaction = $this->getTransactionDetails($transactionId);
+        if ($webhook_data['environment'] !== 'prod') {
+            abort(400, 'Invalid environment');
+        }
 
-            /* $transaction = [
-                "id" => "197604-1726113424-74367",
-                "created_at" => "2024-09-12T03:57:04.851Z",
-                "finalized_at" => "2024-09-12T03:57:05.598Z",
-                "amount_in_cents" => 15340700,
-                "reference" => "3136",
-                "currency" => "COP",
-                "payment_method_type" => "PSE",
-                "payment_method" => [
-                    "type" => "PSE",
-                    "extra" => [
-                        "ticket_id" => "197604172611342474367",
-                        "is_three_ds" => false,
-                        "return_code" => "SUCCESS",
-                        "request_date" => "2024-09-12",
-                        "async_payment_url" => "https://api-sandbox.wompi.co/v1/pse/redirect?ticket_id=197604172611342474367",
-                        "traceability_code" => "SANDBOX-Egmvl01Vdx-OK",
-                        "transaction_cycle" => "1",
-                        "transaction_state" => null,
-                        "external_identifier" => "SANDBOX-Egmvl01Vdx-OK",
-                        "bank_processing_date" => "2024-09-12"
-                    ],
-                    "user_type" => 0,
-                    "user_legal_id" => "232211",
-                    "user_legal_id_type" => "CC",
-                    "payment_description" => "Pago a Municipio de cubarral, ref: 3136",
-                    "financial_institution_code" => "1"
-                ],
-                "payment_link_id" => null,
-                "redirect_url" => "https://ams.ideal-10.com/cubarral/pago_confirmado",
-                "status" => "APPROVED",
-                "status_message" => null,
-                "merchant" => [
-                    "id" => 97604,
-                    "name" => "Municipio de cubarral",
-                    "legal_name" => "Municipio de cubarral",
-                    "contact_name" => "Luz Omaira Murillo Hernandez",
-                    "phone_number" => "+573103026889",
-                    "logo_url" => null,
-                    "legal_id_type" => "NIT",
-                    "email" => "sechacienda@cubarral-meta.gov.co",
-                    "legal_id" => "892000812-0",
-                    "public_key" => "pub_test_ajCperbP65pBczAByewCGoxPJsijvqGK"
-                ],
-                "taxes" => [],
-                "tip_in_cents" => null
-            ]; */
+        // Check the signature
 
-            if ($transaction) {
-                // Procesar la información de la transacción
-                $transactionStatus = $transaction['status'];
-                $transactionReference = $transaction['reference'];
-                $predialTransaction = PredialTransaction::where('uuid', $transactionReference)->first();
+        $events_secret = tenant()->wompi_events_secret;
 
-                if ($transactionStatus === 'APPROVED') {
-                    tenant()->usingFinancieroDB(function ($DB) use ($transaction, $request) {
-                        $this->transferenciaAprovada($DB, $transaction, $request->user()?->id);
-                    });
-                    $predialTransaction->update(['status' => 'success', 'data_webhook' => $transaction]);
-                } else if ($transactionStatus === 'PENDING') {
-                    $predialTransaction->update(['status' => 'pending', 'data_webhook' => $transaction]);
-                } else {
-                    $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
-                }
-                //$transactionReference = $transaction['reference'];
+        $incoming_checksum = $webhook_data['signature']['checksum'];
+        $properties = array_map(fn ($x) => explode('.', $x), $webhook_data['signature']['properties']);
 
-                // Actualizar el estado de la transacción en la base de datos
-                // Transaction::where('reference', $transactionReference)->update(['status' => $transactionStatus]);
-
-                Log::info('Transaction details: ' . print_r($transaction, true));
+        foreach ($properties as $property) {
+            $value = $webhook_data['data'];
+            foreach ($property as $key) {
+                $value = $value[$key];
             }
+            $checksum_properties[] = $value;
         }
 
-        //return inertia('Public/ReviewPagoWompi', ['data' => $transaction]);
-        //return redirect('/PagoConfirmado')->with('status', $transaction);
+        $checksum = implode($checksum_properties)
+            . $webhook_data['timestamp']
+            . $events_secret;
 
-        return response()->json(['status' => 'success', 'data' => $transaction]);
-    }
-
-    private function getTransactionDetails($transactionId)
-    {
-        $baseUrl = env('WOMPI_ENV', env('APP_ENV', 'local')) === 'production'
-            ? config('services.wompi.endpoint')
-            : config('services.wompi.endpoint_local');
-
-        $response = Http::get($baseUrl . '/transactions/' . $transactionId . '/');
-
-        if ($response->successful()) {
-            return $response->json()['data'];
+        if (! hash_equals(hash('sha256', $checksum), $incoming_checksum)) {
+            abort(403, 'Invalid signature');
         }
 
-        return null;
-    }
+        $transaction = $webhook_data['data']['transaction'];
 
+        $predialTransaction = PredialTransaction::find($transaction['reference']);
+        $predialTransaction->data_webhook = $webhook_data;
+
+        if ($transaction['status'] === 'APPROVED') {
+            tenant()->usingFinancieroDB(function ($DB) use ($transaction, $request) {
+                $this->transferenciaAprovada($DB, $transaction, $request->user()?->id);
+            });
+
+            $predialTransaction->status = 'success';
+        } else if ($transaction['status'] === 'PENDING') {
+            $predialTransaction->status = 'pending';
+        } else {
+            $predialTransaction->status = 'failed';
+        }
+
+        $predialTransaction->save();
+
+        Log::info('Wompi Transaction details: ' . print_r($webhook_data, true));
+
+        return response();
+    }
 }
