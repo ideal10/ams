@@ -463,11 +463,22 @@ class WompiWebhookController extends Controller
             'timestamp' => ['required'],
         ]);
 
+        $transaction = $webhook_data['data']['transaction'];
+
+        $predialTransaction = PredialTransaction::find($transaction['reference']);
+
+        if ($predialTransaction === null) {
+            Log::error('Transaction not found: ' . print_r($webhook_data, true));
+            abort(404, 'Transaction not found');
+        }
+
         if ($webhook_data['event'] !== 'transaction.updated') {
+            Log::error('Invalid event: ' . $predialTransaction->uuid);
             abort(400, 'Invalid event');
         }
 
         if ($webhook_data['environment'] === 'prod') {
+            Log::error('Invalid environment: ' . $predialTransaction->uuid);
             abort(400, 'Invalid environment');
         }
 
@@ -491,24 +502,23 @@ class WompiWebhookController extends Controller
             . $events_secret;
 
         if (! hash_equals(hash('sha256', $checksum), $incoming_checksum)) {
+            Log::error('Invalid signature: ' . $predialTransaction->uuid);
             abort(403, 'Invalid signature');
         }
 
-        $transaction = $webhook_data['data']['transaction'];
 
-        $predialTransaction = PredialTransaction::find($transaction['reference']);
         $predialTransaction->data_webhook = $webhook_data;
 
         if ($transaction['status'] === 'APPROVED') {
-            Log::info('Sandbox Transaction approved: ' . print_r($webhook_data, true));
+            Log::info('Sandbox Transaction approved: ' . $predialTransaction->uuid);
 
             $predialTransaction->status = 'success';
         } else if ($transaction['status'] === 'PENDING') {
-            Log::warning('Sandbox Transaction pending: ' . print_r($webhook_data, true));
+            Log::warning('Sandbox Transaction pending: ' . $predialTransaction->uuid);
 
             $predialTransaction->status = 'pending';
         } else {
-            Log::error('Sandbox Transaction failed: ' . print_r($webhook_data, true));
+            Log::error('Sandbox Transaction failed: ' . $predialTransaction->uuid);
 
             $predialTransaction->status = 'failed';
         }
