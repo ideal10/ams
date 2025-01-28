@@ -36,6 +36,11 @@ class PayFacturaPredial extends Command
             [$facturaPredial->id, $facturaPredial->data['totales']['liquidacion'], $facturaPredial->data['pague_hasta']]
         ]);
 
+        if ($facturaPredial->data['factura_pagada']) {
+            $this->warn('La factura predial ya se encuentra pagada');
+            return;
+        }
+
         if (! $facturaPredial->pay()) {
             $this->error('Un error ocurrió al intentar pagar la factura predial');
         } else {
