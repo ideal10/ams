@@ -64,10 +64,12 @@ class Liquidacion
 
         $this->predio = $predio;
 
-        $vigencias ??= $this->predio->avaluos()->pluck('vigencia');
+        $now ??= now();
+
+        $vigencias ??= $this->predio->avaluos()->where('vigencia', '<=', $now->year)->pluck('vigencia');
 
         // $intereses = $this->intereses->whereIn('vigencia', $vigencias);
-        $intereses = $this->intereses->where('vigencia', now()->year);
+        $intereses = $this->intereses->where('vigencia', $now->year);
 
         $this->avaluos = $this->predio->avaluos()
             ->whereIn('vigencia', $vigencias)
@@ -75,11 +77,11 @@ class Liquidacion
             ->get();
 
         $this->has_deuda = $this->avaluos
-            ->where('vigencia', '<>', now()->year)
+            ->where('vigencia', '<>', $now->year)
             ->where('pagado', false)
             ->isNotEmpty();
 
-        $this->results = new Collection();
+        $this->results = new Collection;
 
         foreach ($this->avaluos as $avaluo) {
             if (($result = $this->liquidar_avaluo($avaluo, $intereses, $now)) !== null) {
@@ -212,7 +214,7 @@ class Liquidacion
             return $result;
         }
 
-        if ($result['vigencia'] == now()->year) {
+        if ($result['vigencia'] == $now->year) {
             if ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda) {
                 $apply_descuento = false;
                 $apply_mora = false;

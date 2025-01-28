@@ -22,7 +22,7 @@ class GenerateCarteraPredial implements ShouldQueue
 
     public $timeout = 10800;
 
-    public function __construct(public CarteraPredial $carteraPredial, public $predios = null) {}
+    public function __construct(public CarteraPredial $carteraPredial, public $predios = null, public $now = null) {}
 
     private function create_csv($path)
     {
@@ -80,10 +80,15 @@ class GenerateCarteraPredial implements ShouldQueue
 
     public function handle(): void
     {
+        $use_latest = $this->now === null;
+        $this->now ??= now();
+
         $dir_path = 'cartera_predials/';
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
-        $filename = 'cartera_' . now()->format('Y-m-d\TH_i_s') . '.csv';
+        $filename = $use_latest
+            ? 'cartera_' . $this->now->format('Y-m-d\TH_i_s') . '.csv'
+            : 'cartera_' . now()->format('Y-m-d\TH_i_s') . '_at_' . $this->now->format('Y-m-d\TH_i_s') . '.csv';
 
         $csv = $this->create_csv($path . $filename);
 
@@ -91,10 +96,10 @@ class GenerateCarteraPredial implements ShouldQueue
 
         $this->predios ??= Predio::lazy();
 
-        $liquidador = new Liquidacion();
+        $liquidador = new Liquidacion;
 
         foreach ($this->predios as $predio) {
-            $informacion = $predio->latest_informacion();
+            $informacion = $use_latest ? $predio->latest_informacion() : $predio->informacion_on($this->now);
             if ($informacion == null) {
                 Log::warning('Predio sin informacion: ' . $predio->id);
                 continue;
@@ -109,7 +114,7 @@ class GenerateCarteraPredial implements ShouldQueue
             if ((! $this->carteraPredial->rurales) && $informacion->predio_tipo_id === 2) continue;
             if ((! $this->carteraPredial->urbanos) && $informacion->predio_tipo_id === 1) continue;
 
-            $liquidador->liquidar($predio);
+            $liquidador->liquidar($predio, now: $this->now);
             $liquidacion = $liquidador->toArray();
 
             if ($liquidacion['total_liquidacion'] < $this->carteraPredial->min_deuda) continue;

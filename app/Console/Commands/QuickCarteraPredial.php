@@ -5,10 +5,11 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use App\Models\Tesoreria\CarteraPredial;
 use App\Jobs\Tesoreria\GenerateCarteraPredial;
+use Illuminate\Support\Carbon;
 
 class QuickCarteraPredial extends Command
 {
-    protected $signature = 'ams:quick-cartera-predial {min_deuda=0} {--rurales} {--urbanos}';
+    protected $signature = 'ams:quick-cartera-predial {min_deuda=0} {--rurales} {--urbanos} {now=null}';
 
     protected $description = 'Dispatch GenerateCarteraPredial job';
 
@@ -25,6 +26,14 @@ class QuickCarteraPredial extends Command
             'urbanos' => $this->option('urbanos'),
         ]);
 
-        GenerateCarteraPredial::dispatch($carteraPredial);
+        $now = $this->argument('now');
+
+        if ($now !== null) {
+            $now = Carbon::create($now);
+            $carteraPredial->created_at = $now;
+            $carteraPredial->save();
+        }
+
+        GenerateCarteraPredial::dispatch($carteraPredial, null, $now);
     }
 }
