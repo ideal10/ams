@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 class QuickCarteraPredial extends Command
 {
-    protected $signature = 'ams:quick-cartera-predial {min_deuda=0} {--rurales} {--urbanos} {now=null}';
+    protected $signature = 'ams:quick-cartera-predial {--min_deuda=0} {--rurales} {--urbanos} {--now=null}';
 
     protected $description = 'Dispatch GenerateCarteraPredial job';
 
@@ -21,12 +21,12 @@ class QuickCarteraPredial extends Command
         }
 
         $carteraPredial = CarteraPredial::create([
-            'min_deuda' => $this->argument('min_deuda'),
+            'min_deuda' => $this->option('min_deuda'),
             'rurales' => $this->option('rurales'),
             'urbanos' => $this->option('urbanos'),
         ]);
 
-        $now = $this->argument('now');
+        $now = $this->option('now');
 
         if ($now !== null) {
             $now = Carbon::create($now);
