@@ -20,6 +20,8 @@ class Liquidacion
 
     public Collection $results;
     public bool $has_deuda = false;
+    public bool $force_descuento;
+    public bool $force_intereses;
     public int $descuento_incentivo = 0;
     public int $descuento_intereses = 0;
     public float $total_liquidacion = 0;
@@ -37,11 +39,14 @@ class Liquidacion
     public float $total_intereses = 0;
     public float $intereses_totales_sin_descuento = 0;
 
-    public function __construct($descuento = true , $masivo = false)
+    public function __construct($force_descuento = null, $force_intereses = null, $now = null)
     {
+        $this->force_descuento = $force_descuento;
+        $this->force_intereses = $force_intereses;
+
         $this->estatutos = Estatuto::all();
-        $this->descuento_incentivo = $descuento ? Descuento::getDescuentoIncentivo() : ($masivo ? 0 : -1);
-        $this->descuento_intereses = Descuento::getDescuentoIntereses();
+        $this->descuento_incentivo = Descuento::getDescuentoIncentivo($now);
+        $this->descuento_intereses = Descuento::getDescuentoIntereses($now);
         $this->intereses = Interes::all();
     }
 
@@ -226,6 +231,9 @@ class Liquidacion
             $apply_descuento = false;
             $apply_mora = true;
         }
+
+        $apply_descuento = $this->force_descuento ?? $apply_descuento;
+        $apply_mora = $this->force_intereses ?? $apply_mora;
 
         $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil']);
 

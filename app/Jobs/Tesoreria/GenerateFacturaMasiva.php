@@ -114,7 +114,7 @@ class GenerateFacturaMasiva implements ShouldQueue
 
         $this->predios ??= Predio::lazy();
 
-        $liquidador = new Liquidacion(false, true);
+        $liquidador = new Liquidacion(force_descuento: false, force_intereses: true);
 
         foreach ($this->predios as $predio) {
             if ((! $this->facturaMasiva->rurales) && $predio->latest_informacion()->predio_tipo_id === 2) continue;
