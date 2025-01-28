@@ -413,7 +413,7 @@ class WompiWebhookController extends Controller
             abort(400, 'Invalid event');
         }
 
-        if ($webhook_data['environment'] === 'prod') {
+        if ($webhook_data['environment'] !== 'prod') {
             Log::error('Invalid environment: ' . $predialTransaction->uuid);
             abort(400, 'Invalid environment');
         }
@@ -445,9 +445,13 @@ class WompiWebhookController extends Controller
         $predialTransaction->data_webhook = $webhook_data;
 
         if ($transaction['status'] === 'APPROVED') {
-            tenant()->usingFinancieroDB(function ($DB) use ($transaction, $request) {
-                $this->transferenciaAprovada($DB, $transaction, $request->user()?->id);
-            });
+            if ($predialTransaction->status === 'success') {
+                Log::warning('Duplicate approved event: ' . $predialTransaction->uuid);
+            } else {
+                tenant()->usingFinancieroDB(function ($DB) use ($transaction, $request) {
+                    $this->transferenciaAprovada($DB, $transaction, $request->user()?->id);
+                });
+            }
 
             $predialTransaction->status = 'success';
         } else if ($transaction['status'] === 'PENDING') {
@@ -516,6 +520,10 @@ class WompiWebhookController extends Controller
         $predialTransaction->data_webhook = $webhook_data;
 
         if ($transaction['status'] === 'APPROVED') {
+            if ($predialTransaction->status === 'success') {
+                Log::warning('Duplicate approved event: ' . $predialTransaction->uuid);
+            }
+
             Log::info('Sandbox Transaction approved: ' . $predialTransaction->uuid);
 
             $predialTransaction->status = 'success';
