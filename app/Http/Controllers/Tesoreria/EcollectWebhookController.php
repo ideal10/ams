@@ -21,7 +21,7 @@ class EcollectWebhookController extends Controller
     public function __construct(EcollectController $ecollectController){
         $this->ecollectController = $ecollectController;
 
-        if ($this->DB === null) {
+        if ($this->DB === null && tenant() !== null) {
             $this->DB = tenant()->financieroDB();
         }
     }
