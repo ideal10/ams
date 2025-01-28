@@ -399,17 +399,28 @@ class WompiWebhookController extends Controller
             'timestamp' => ['required'],
         ]);
 
+        $transaction = $webhook_data['data']['transaction'];
+
+        $predialTransaction = PredialTransaction::find($transaction['reference']);
+
+        if ($predialTransaction === null) {
+            Log::error('Transaction not found: ' . print_r($webhook_data, true));
+            abort(404, 'Transaction not found');
+        }
+
         if ($webhook_data['event'] !== 'transaction.updated') {
+            Log::error('Invalid event: ' . $predialTransaction->uuid);
             abort(400, 'Invalid event');
         }
 
-        if ($webhook_data['environment'] !== 'prod') {
+        if ($webhook_data['environment'] === 'prod') {
+            Log::error('Invalid environment: ' . $predialTransaction->uuid);
             abort(400, 'Invalid environment');
         }
 
         // Check the signature
 
-        $events_secret = tenant()->wompi_events_secret;
+        $events_secret = tenant()->wompi_events_secret_local;
 
         $incoming_checksum = $webhook_data['signature']['checksum'];
         $properties = array_map(fn ($x) => explode('.', $x), $webhook_data['signature']['properties']);
@@ -427,12 +438,10 @@ class WompiWebhookController extends Controller
             . $events_secret;
 
         if (! hash_equals(hash('sha256', $checksum), $incoming_checksum)) {
+            Log::error('Invalid signature: ' . $predialTransaction->uuid);
             abort(403, 'Invalid signature');
         }
 
-        $transaction = $webhook_data['data']['transaction'];
-
-        $predialTransaction = PredialTransaction::find($transaction['reference']);
         $predialTransaction->data_webhook = $webhook_data;
 
         if ($transaction['status'] === 'APPROVED') {
@@ -448,8 +457,6 @@ class WompiWebhookController extends Controller
         }
 
         $predialTransaction->save();
-
-        return response();
     }
 
     public function handleSandboxWebhook(Request $request)
@@ -506,7 +513,6 @@ class WompiWebhookController extends Controller
             abort(403, 'Invalid signature');
         }
 
-
         $predialTransaction->data_webhook = $webhook_data;
 
         if ($transaction['status'] === 'APPROVED') {
@@ -525,6 +531,6 @@ class WompiWebhookController extends Controller
 
         $predialTransaction->save();
 
-        return response();
+        return response()->noContent(200);
     }
 }
