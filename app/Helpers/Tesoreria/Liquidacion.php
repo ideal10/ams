@@ -217,7 +217,7 @@ class Liquidacion
         if ($result['vigencia'] == $now->year) {
             if ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda) {
                 $apply_descuento = false;
-                $apply_mora = false;
+                $apply_mora = true;
             } else {
                 $apply_descuento = $this->descuento_incentivo >= 0;
                 $apply_mora = false;
