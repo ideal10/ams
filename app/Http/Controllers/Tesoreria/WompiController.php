@@ -47,6 +47,6 @@ class WompiController extends Controller
 
     public function reviewPayment(PredialTransaction $transaction)
     {
-        return inertia('Public/Wompi/Review', ['transaccion' => $transaction->toArray(), 'data' => $transaction->data_webhook]);
+        return inertia('Public/Wompi/Review', ['predialTransaction' => $transaction->load('facturaPredial')->toArray()]);
     }
 }
