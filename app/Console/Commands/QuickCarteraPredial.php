@@ -34,6 +34,12 @@ class QuickCarteraPredial extends Command
             $carteraPredial->save();
         }
 
+        $this->table(['Id', 'Min Deuda', 'Rurales', 'Urbanos', 'Now'], [
+            [$carteraPredial->id, $carteraPredial->min_deuda, $carteraPredial->rurales, $carteraPredial->urbanos, $now]
+        ]);
+
         GenerateCarteraPredial::dispatch($carteraPredial, null, $now);
+
+        $this->info('GenerateCarteraPredial Job dispatched successfully');
     }
 }
