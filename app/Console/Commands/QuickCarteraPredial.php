@@ -26,10 +26,10 @@ class QuickCarteraPredial extends Command
             'urbanos' => $this->option('urbanos'),
         ]);
 
-        $now = $this->option('now');
+        $now = null;
 
-        if (! $now) {
-            $now = Carbon::create($now);
+        if ($this->hasOption('now')) {
+            $now = Carbon::create($this->option('now'));
             $carteraPredial->created_at = $now;
             $carteraPredial->save();
         }
@@ -38,7 +38,7 @@ class QuickCarteraPredial extends Command
             [$carteraPredial->id, $carteraPredial->min_deuda, $carteraPredial->rurales, $carteraPredial->urbanos, $now]
         ]);
 
-        GenerateCarteraPredial::dispatch($carteraPredial, null, $now);
+        dispatch(new GenerateCarteraPredial($carteraPredial, now: $now));
 
         $this->info('GenerateCarteraPredial Job dispatched successfully');
     }
