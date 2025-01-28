@@ -32,17 +32,21 @@ class Interes extends Model
     }
 
     /**
-     * Get the days of mora between two dates, returns a float value
+     * Get the days of mora between two dates, returns an always positive float value, or zero
      */
-    public static function diasMoraFloat(Carbon $from, Carbon|null $to = null) : float
+    public static function diasMoraFloat(Carbon $from, ?Carbon $to = null) : float
     {
-        return $from->diffInDays($to ?? now());
+        $diff = $from->diffInDays($to ?? now());
+
+        if ($diff < 0.0) $diff = 0.0;
+
+        return $diff;
     }
 
     /**
-     * Get the days of mora between two dates, returns an integer value
+     * Get the days of mora between two dates, returns an always positive integer value, or zero
      */
-    public static function diasMora(Carbon $from, Carbon|null $to = null, $mode = PHP_ROUND_HALF_DOWN) : int
+    public static function diasMora(Carbon $from, ?Carbon $to = null, $mode = PHP_ROUND_HALF_DOWN) : int
     {
         return intval(round(static::diasMoraFloat($from, $to), mode: $mode));
     }
@@ -55,7 +59,7 @@ class Interes extends Model
         return $intereses->where('vigencia', $date->year)->firstWhere('mes', $date->month);
     }
 
-    public static function calculateMoratorio(float $deuda, Carbon $from, Carbon|null $to = null, Collection|null $intereses = null)
+    public static function calculateMoratorio(float $deuda, Carbon $from, ?Carbon $to = null, ?Collection $intereses = null)
     {
         $to ??= now();
 

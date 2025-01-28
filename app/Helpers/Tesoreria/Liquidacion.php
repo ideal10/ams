@@ -214,12 +214,15 @@ class Liquidacion
 
         if ($result['vigencia'] == now()->year) {
             if ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda) {
-                $apply_descuento = -1;
+                $apply_descuento = false;
+                $apply_mora = false;
             } else {
-                $apply_descuento = $this->descuento_incentivo >= 0 ? 0 : 1;
+                $apply_descuento = $this->descuento_incentivo >= 0;
+                $apply_mora = false;
             }
         } else {
-            $apply_descuento = 1;
+            $apply_descuento = false;
+            $apply_mora = true;
         }
 
         $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil']);
@@ -240,7 +243,7 @@ class Liquidacion
         $result['predial'] = $result['predial'] > $result['estatuto']->min_predial
             ? $result['predial'] : $result['estatuto']->min_predial;
 
-        if ($apply_descuento == 0) {
+        if ($apply_descuento) {
             $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false);
             $result['predial'] -= $result['predial_descuento'];
         }
@@ -300,7 +303,7 @@ class Liquidacion
             $from = Carbon::create($result['vigencia']);
         }
 
-        if ($apply_descuento == 1) {
+        if ($apply_mora) {
             $result['dias_mora'] = Interes::diasMora($from, $now);
 
             $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
@@ -311,7 +314,6 @@ class Liquidacion
             );
 
             $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            //dd($result['estatuto']->desc_intereses_bomberil);
             $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil === 1 ? $this->calculate_tarifa(
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
@@ -343,23 +345,6 @@ class Liquidacion
                 $result['bomberil_intereses'] +
                 $result['ambiental_intereses']
             );
-
-            $result['total_liquidacion'] += $result['total_intereses'];
-        }else if($apply_descuento == -1){
-
-            $result['dias_mora'] = Interes::diasMora($from, $now);
-
-            $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
-
-            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-
-            $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
-
-            $result['total_intereses'] = Round::pesos(
-                $result['predial_intereses'] +
-                $result['bomberil_intereses'] +
-                $result['ambiental_intereses']
-        );
 
             $result['total_liquidacion'] += $result['total_intereses'];
         }
