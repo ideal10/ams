@@ -13,7 +13,7 @@ class QuickCarteraPredial extends Command
 {
     use TenantAwareCommand, HasATenantsOption;
 
-    protected $signature = 'ams:quick-cartera-predial {--R|rurales} {--U|urbanos} {--D|min_deuda=0} {--N|now}';
+    protected $signature = 'ams:quick-cartera-predial {--R|rurales} {--U|urbanos} {--D|min_deuda=0} {--N|now=?}';
 
     protected $description = 'Dispatch GenerateCarteraPredial job';
 
