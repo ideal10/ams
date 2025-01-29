@@ -37,7 +37,9 @@ class PayFacturaPredial extends Command
             }
 
             $predio = Predio::find($facturaPredial->data['id']);
-            $vigencias = collect($facturaPredial->data['liquidacion']['vigencias'])->where('selected', true)->orWhere('isSelected', true)->pluck('vigencia');
+            $vigencias = collect($facturaPredial->data['liquidacion']['vigencias'])
+                ->filter(fn ($v) => $v['selected'] ?? $v['isSelected'] ?? false)
+                ->pluck('vigencia');
 
             $processed[] = [$facturaPredial->id, $facturaPredial->data['totales']['liquidacion'],
                 $predio->codigo_catastro . ' | ' . $predio->main_propietario()?->documento ?? 'N/A' . ' - ' . $predio->main_propietario()?->nombre_propietario ?? 'N/A',
