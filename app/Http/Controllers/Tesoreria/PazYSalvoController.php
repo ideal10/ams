@@ -5,20 +5,13 @@ namespace App\Http\Controllers\Tesoreria;
 use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\PazYSalvo;
 use App\Models\Tesoreria\Predio;
-use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\UnauthorizedException;
-use Svg\Tag\Rect;
 
 class PazYSalvoController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index(Request $request)
     {
         if ($request->user()->cannot('viewAny', PazYSalvo::class)) {
@@ -41,9 +34,6 @@ class PazYSalvoController extends Controller
         ]);
     }
 
-    /**
-     * Display a search listing of predios.
-     */
     public function search(Request $request)
     {
         return inertia('PazYSalvos/Search', [
@@ -51,9 +41,6 @@ class PazYSalvoController extends Controller
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create(Request $request)
     {
         if ($request->user()->cannot('create', PazYSalvo::class)) {
@@ -90,17 +77,14 @@ class PazYSalvoController extends Controller
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        if ($request->user()->cannot('store', PazYSalvo::class)) {
-            abort(403, 'El usuario no tiene permisos para guardar este paz y salvo');
-        }
-
         if ($request->data['tesorecibocaja_id'] != 0) {
-            if (! DB::table('tesoreciboscaja')->whereNot('estado', 'N')->where('id_recibos', $request->data['tesorecibocaja_id'])->exists()) {
+            $DB = tenant()->financieroDB();
+            $exists = $DB->table('tesoreciboscaja')->whereNot('estado', 'N')->where('id_recibos', $request->data['tesorecibocaja_id'])->exists();
+            tenant()->financieroDBClose();
+
+            if (! $exists) {
                 return response()->json(['error' => 'El recibo de caja no existe o se encuentra anulado.']);
             } else if (PazYSalvo::where('data->tesorecibocaja_id', $request->data['tesorecibocaja_id'])->exists()) {
                 return response()->json(['error' => 'El recibo de caja ya está asociado a un paz y salvo.']);
@@ -110,41 +94,41 @@ class PazYSalvoController extends Controller
         $pazYSalvo = PazYSalvo::create([
             'ip' => $request->ip(),
             'data' => array_merge($request->input('data'), ['hasta' => now()->endOfYear()->toISOString(true)]),
-            'user_id' => Auth::id()
+            'user_id' => $request->user()?->id
         ]);
 
         return response()->json(['id' => $pazYSalvo->id]);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(PazYSalvo $pazYSalvo, Request $request)
+    public function show(PazYSalvo $pazYSalvo)
     {
-        if ((! Auth::check()) && ((! Gate::authorize('view', $pazYSalvo)) || ($pazYSalvo->data['private'] ?? false))) {
-            abort(403, 'El usuario no tiene permisos para ver este paz y salvo');
+        if ($pazYSalvo->data['private'] ?? false) {
+            if ((! Auth::check()) || (! Gate::authorize('view', $pazYSalvo))) {
+                abort(403, 'El usuario no tiene permisos para ver este paz y salvo');
+            }
         }
 
-        $firma = DB::table('firmaspdf_det')
+        $DB = tenant()->financieroDB();
+
+        $firma = $DB->table('firmaspdf_det')
             ->where('estado', 'S')
             ->where('idfirmas', 8)
             ->orderBy('orden')
             ->first(['funcionario', 'titulo']);
+
+        tenant()->financieroDBClose();
 
         return Pdf::loadView('pdf.paz_y_salvo', [
             'pazYSalvo' => (object) [
                 'id' => $pazYSalvo->id,
                 'ip' => $pazYSalvo->ip,
                 'data' => array_merge($pazYSalvo->data, ['firma' => $firma]),
-                'user' => User::find($pazYSalvo->user_id),
+                'user' => $pazYSalvo->user,
                 'created_at' => $pazYSalvo->created_at
             ]
         ])->stream($pazYSalvo->id . '_' . now()->format('YmdHis') . '_paz-y-salvo.pdf');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(PazYSalvo $pazYSalvo, Request $request)
     {
         if ($request->user()->cannot('delete', $pazYSalvo)) {

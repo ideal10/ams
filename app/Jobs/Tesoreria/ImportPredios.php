@@ -16,40 +16,37 @@ use Illuminate\Support\Facades\Log;
 
 class ImportPredios implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, Queueable, SerializesModels;
 
-    /**
-     * The number of seconds the job can run before timing out.
-     *
-     * @var int
-     */
-    public $timeout = 2400;
+    public $timeout = 3600;
 
     private $tesoprediosavaluos;
 
-    /**
-     * Create a new job instance.
-     */
     public function __construct() {}
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
-        $this->tesoprediosavaluos = DB::table('tesoprediosavaluos')
-            ->select(
-                'codigocatastral', 'tot', 'vigencia',
-                'pago', 'avaluo', 'tasa', 'destino_economico',
-                'ha', 'met2', 'areacon', 'estratos'
-            )
-            ->orderBy('vigencia')
-            ->lazyById(1000, 'codigocatastral');
+        $DB = tenant()->financieroDB();
 
-        foreach ($this->tesoprediosavaluos as $tesopredioavaluo) {
-            if (strlen($tesopredioavaluo->codigocatastral) >= 25) {
-                $this->import($tesopredioavaluo);
+        try {
+            $this->tesoprediosavaluos = $DB->table('tesoprediosavaluos')
+                ->select(
+                    'codigocatastral', 'tot', 'vigencia',
+                    'pago', 'avaluo', 'tasa', 'destino_economico',
+                    'ha', 'met2', 'areacon', 'estratos'
+                )
+                ->orderBy('vigencia')
+                ->lazyById(1000, 'codigocatastral');
+
+            foreach ($this->tesoprediosavaluos as $tesopredioavaluo) {
+                if (strlen($tesopredioavaluo->codigocatastral) >= 25) {
+                    $this->import($tesopredioavaluo);
+                }
             }
+        } catch (\Throwable $th) {
+            throw $th;
+        } finally {
+            tenant()->financieroDBClose();
         }
     }
 

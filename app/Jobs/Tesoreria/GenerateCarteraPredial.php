@@ -2,39 +2,31 @@
 
 namespace App\Jobs\Tesoreria;
 
-use App\Helpers\Tesoreria\Liquidacion;
-use App\Models\Tesoreria\FacturaMasiva;
-use App\Models\Tesoreria\Predio;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use App\Helpers\Tesoreria\Liquidacion;
+use App\Models\Tesoreria\CarteraPredial;
+use App\Models\Tesoreria\Predio;
+use App\Models\Tesoreria\PredioInformacion;
+use App\Models\Tesoreria\PredioPropietario;
+use ErrorException;
+use Throwable;
 
 class GenerateCarteraPredial implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, Queueable, SerializesModels;
 
-    /**
-     * The number of seconds the job can run before timing out.
-     *
-     * @var int
-     */
-    public $timeout = 10_000;
+    public $timeout = 10800;
 
-    /**
-     * Create a new job instance.
-     */
-    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null) {}
+    public function __construct(public CarteraPredial $carteraPredial, public $predios = null, public $now = null) {}
 
-    /**
-     * @return resource|false
-     */
     private function create_csv($path)
     {
-        $csv = fopen($path . 'cartera.csv', 'w');
+        $csv = fopen($path, 'w');
 
         if (! $csv) return false;
 
@@ -52,10 +44,7 @@ class GenerateCarteraPredial implements ShouldQueue
         return $csv;
     }
 
-    /**
-     * @param resource $csv
-     */
-    private function append_csv($csv, array $liquidacion, Predio $predio, $informacion, $propietario): void
+    private function append_csv($csv, array $liquidacion, Predio $predio, PredioInformacion $informacion, PredioPropietario $propietario): void
     {
         $propietarioDocumento = $propietario->documento !== null ? $propietario->documento : '';
         $propietarioNombre = $propietario->nombre_propietario !== null ? $propietario->nombre_propietario : '';
@@ -89,43 +78,28 @@ class GenerateCarteraPredial implements ShouldQueue
         }
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
-        // Genera un nombre de directorio compatible con Windows
-        $dir_path = 'cartera_predials/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
-        // Asegúrate de que el directorio base existe
-        //Storage::makeDirectory('cartera_predials');
+        $use_latest = $this->now === null;
+        $this->now ??= now();
 
-        //$dir_path = 'cartera_predials/' . now()->toAtomString() . '/';
-        Storage::createDirectory('cartera_predials');
+        $dir_path = 'cartera_predials/';
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
+        $filename = $use_latest
+            ? 'cartera_' . $this->now->format('Y-m-d\TH_i_s') . '.csv'
+            : 'cartera_' . now()->format('Y-m-d\TH_i_s') . '_at_' . $this->now->format('Y-m-d\TH_i_s') . '.csv';
 
-        $csv = $this->create_csv($path);
+        $csv = $this->create_csv($path . $filename);
 
-        if (! $csv) return;
+        if (! $csv) throw new ErrorException('No se pudo crear archivo CSV.');
 
-        if ($this->facturaMasiva->vigencias > 0) {
-            $vigencias = [];
+        $this->predios ??= Predio::lazy();
 
-            for ($s = now()->year - $this->facturaMasiva->vigencias + 1, $y = 0;
-                $y < $this->facturaMasiva->vigencias; $y++
-            ) {
-                $vigencias[$y] = $y + $s;
-            }
-        } else {
-            $vigencias = null;
-        }
-
-        $this->predios ??= Predio::lazy()->where(['cancelado', '<>', true]);
-
-        $liquidador = new Liquidacion(false);
+        $liquidador = new Liquidacion(force_descuento: false, force_intereses: true, now: $this->now);
 
         foreach ($this->predios as $predio) {
-            $informacion = $predio->latest_informacion();
+            $informacion = $use_latest ? $predio->latest_informacion() : $predio->informacion_on($this->now);
             if ($informacion == null) {
                 Log::warning('Predio sin informacion: ' . $predio->id);
                 continue;
@@ -137,13 +111,13 @@ class GenerateCarteraPredial implements ShouldQueue
                 continue;
             }
 
-            if ((! $this->facturaMasiva->rurales) && $informacion->predio_tipo_id === 2) continue;
-            if ((! $this->facturaMasiva->urbanos) && $informacion->predio_tipo_id === 1) continue;
+            if ((! $this->carteraPredial->rurales) && $informacion->predio_tipo_id === 2) continue;
+            if ((! $this->carteraPredial->urbanos) && $informacion->predio_tipo_id === 1) continue;
 
-            $liquidador->liquidar($predio, $vigencias);
+            $liquidador->liquidar($predio, now: $this->now);
             $liquidacion = $liquidador->toArray();
 
-            if ($liquidacion['total_liquidacion'] < $this->facturaMasiva->min_deuda) continue;
+            if ($liquidacion['total_liquidacion'] < $this->carteraPredial->min_deuda) continue;
 
             if ($liquidacion !== null && count($liquidacion['vigencias']) > 0) {
                 // Save the liquidacion to a file
@@ -153,10 +127,19 @@ class GenerateCarteraPredial implements ShouldQueue
 
         fclose($csv);
 
-        $this->facturaMasiva->update([
-            'processing' => false,
-            'path' => $path // path trae la carpeta en la que se guardan el csv y el pdf,
-                            // mantener esta variable como tal y con un slash '/' al final
-        ]);
+        $this->carteraPredial->processing = false;
+        $this->carteraPredial->path = $dir_path . $filename;    // path trae la carpeta en la que se guardan los csv
+                                                                // y el nombre del csv actual, usar la facade Storage
+                                                                // para acceder al contenido del archivo
+                                                                // mantener esta variable como tal
+        $this->carteraPredial->save();
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $this->carteraPredial->processing = false;
+        $this->carteraPredial->failed_at = now();
+        $this->carteraPredial->exception = $exception?->getMessage();
+        $this->carteraPredial->save();
     }
 }

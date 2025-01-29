@@ -194,28 +194,12 @@ async function showWompi() {
     await loadScript('https://checkout.wompi.co/widget.js');
     await createRecibo(true);
 
-    let reference = uuidv7();
-    let amount_in_cents = total.value.liquidacion * 100;
+    let amount = total.value.liquidacion;
+    let factura_predial_id = factura_id.value;
 
-    return axios.post(route('public.wompi.transaction'), {
-        reference,
-        amount_in_cents,
-        factura_id: factura_id.value,
-    }).then(res => {
+    return axios.post(route('public.wompi.transaction'), { amount, factura_predial_id })
+    .then(res => {
         if (res.status === 200) {
-            /*
-            window.open('https://checkout.wompi.co/p?' +
-                new URLSearchParams({
-                    'public-key': res.data.publicKey,
-                    'currency': res.data.currency,
-                    'amount-in-cents': res.data.amountInCents,
-                    'reference': res.data.reference,
-                    'signature:integrity': res.data.signature.integrity,
-                    'redirect-url': res.data.redirectUrl,
-                })
-            );
-            */
-
             let checkout = new WidgetCheckout(res.data);
             checkout.open(() => undefined);
         }

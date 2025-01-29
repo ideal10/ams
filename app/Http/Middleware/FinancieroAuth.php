@@ -50,19 +50,24 @@ class FinancieroAuth
 
         Auth::login($user);
 
+        $request->session()->regenerate();
+
         return $next($request);
     }
 
     protected function updatePassword($user, $password)
     {
         try {
-            $financieroUser = DB::table('usuarios')
+            $DB = tenant()->financieroDB();
+            $financieroUser = $DB->table('usuarios')
                 ->select(['nom_usu', 'pass_usu'])
                 ->where('usu_usu', $user->username)
                 ->where('pass_usu', $password)
                 ->first();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return null;
+        } finally {
+            tenant()->financieroDBClose();
         }
 
         if ($financieroUser === null) {
@@ -77,13 +82,16 @@ class FinancieroAuth
     protected function createUser($username, $password)
     {
         try {
-            $financieroUser = DB::table('usuarios')
+            $DB = tenant()->financieroDB();
+            $financieroUser = $DB->table('usuarios')
                 ->select(['nom_usu', 'pass_usu'])
                 ->where('usu_usu', $username)
                 ->where('pass_usu', $password)
                 ->first();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return null;
+        }  finally {
+            tenant()->financieroDBClose();
         }
 
         if ($financieroUser === null) {

@@ -17,36 +17,44 @@ class Descuento extends Model
         'porcentaje',
     ];
 
-    public static function getDescuentoIntereses($date = null)
+    public static function getDescuentoIntereses($now = null)
     {
-        $date ??= now();
+        $now ??= now();
 
         // find nacional descuento
-        $nacional = self::where('es_nacional', true)
-            ->where('hasta', '<=', $date->year)
+        $nacional = static::where('es_nacional', true)
+            ->where('hasta', '<=', $now->year)
             ->orderByDesc('hasta')
             ->first();
 
         return $nacional?->porcentaje ?? 0;
     }
 
-    public static function getDescuentoIncentivo($date = null)
+    public static function getDescuentoIncentivo($now = null)
     {
-        $date ??= now();
+        $now ??= now();
 
         // find descuento for month
-        $incentivo = self::where('es_nacional', false)
-            ->where('hasta', '>=', $date->month)
+        $incentivo = static::where('es_nacional', false)
+            ->where('hasta', '>=', $now->month)
             ->orderBy('hasta')
             ->first();
 
         return $incentivo?->porcentaje ?? -1;
     }
 
-    public static function getLastDescuentoIncentivo(){
-
-        return self::where('es_nacional', false)
+    public static function getLastDescuentoIncentivo() {
+        return static::where('es_nacional', false)
             ->orderBy('hasta', 'desc')
+            ->first();
+    }
+
+    public static function getNextDescuentoIncentivo($now = null) {
+        $now ??= now();
+
+        return static::where('es_nacional', false)
+            ->where('hasta', '>=', $now->month)
+            ->orderBy('hasta')
             ->first();
     }
 
@@ -54,12 +62,9 @@ class Descuento extends Model
     {
         $now ??= now();
 
-        $lastDescuento = self::where('es_nacional', false)
-            ->where('hasta', '>=', $now->month)
-            ->orderBy('hasta')
-            ->first();
+        $nextDescuento = static::getNextDescuentoIncentivo();
 
-        return $lastDescuento !== null ?
-            Carbon::create(null, $lastDescuento->hasta)->endOfMonth() : Carbon::createMidnightDate();
+        return $nextDescuento !== null ?
+            Carbon::create($now->year, $nextDescuento->hasta)->endOfMonth() : Carbon::createMidnightDate($now->year);
     }
 }

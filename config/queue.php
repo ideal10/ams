@@ -40,7 +40,7 @@ return [
             'queue' => 'default',
             'retry_after' => 10100,
             'after_commit' => false,
-            'connection' => 'mysql',
+            'connection' => 'central',
         ],
 
         'beanstalkd' => [
@@ -72,6 +72,16 @@ return [
             'after_commit' => false,
         ],
 
+        'central' => [
+            'driver' => 'redis',
+            'connection' => 'default',
+            'queue' => env('REDIS_QUEUE', 'default'),
+            'retry_after' => 90,
+            'block_for' => null,
+            'after_commit' => false,
+            'central' => true,
+        ]
+
     ],
 
     /*
@@ -86,7 +96,7 @@ return [
     */
 
     'batching' => [
-        'database' => env('DB_CONNECTION', 'mysql'),
+        'database' => env('DB_CONNECTION', 'central'),
         'table' => 'job_batches',
     ],
 
@@ -103,7 +113,7 @@ return [
 
     'failed' => [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
-        'database' => env('DB_CONNECTION', 'mysql'),
+        'database' => env('DB_CONNECTION', 'central'),
         'table' => 'failed_jobs',
     ],
 

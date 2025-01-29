@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.10] - 2025-01-29
+
+refactor(tenancy): tenant controller, planillas and migration pruning
+
+- Tenant controller and tenant refactor.
+- Reordered and pruned tenant migrations; PredialIgacUpdate.
+
 ## [0.1.9] - 2025-01-13
 
 refactor: project structure, namespaces, Pulse and Telescope

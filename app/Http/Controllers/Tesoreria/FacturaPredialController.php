@@ -21,7 +21,7 @@ class FacturaPredialController extends Controller
         return inertia('FacturaPredials/Index', [
             'facturaPredials' => FacturaPredial::withTrashed()->orderByDesc('id')->get()->map(function ($facturaPredial) {
                 $total_liquidacion = array_reduce(array_values(array_filter($facturaPredial->data['liquidacion']['vigencias'], function($v) {
-                    return $v['isSelected'] ?? $v['selected'] ?? false;
+                    return $v['selected'] ?? $v['isSelected'] ?? false;
                 })), function($a, $v) {
                     return $a + $v['total_liquidacion'];
                 }, 0);

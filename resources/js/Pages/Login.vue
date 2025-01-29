@@ -1,11 +1,12 @@
 <script setup>
-import { ref } from 'vue'
-import { router, Head } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
+import { router, Head, usePage } from '@inertiajs/vue3'
 
-defineProps({ errors: Object })
-const username = ref('')
-const password = ref('')
-const title = 'Iniciar Sesión'
+const page = usePage();
+const errors = computed(() => page.props.errors);
+const username = ref('');
+const password = ref('');
+const title = 'Iniciar Sesión';
 </script>
 
 <template>
@@ -14,7 +15,7 @@ const title = 'Iniciar Sesión'
     <main class="max-w-[90%] md:max-w-sm mx-auto mt-8 md:mt-16">
         <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ title + ' - Ideal 10' }}</h1>
 
-        <form @submit.prevent="router.get(route('index'), { username: username, password: password })" class="mt-10">
+        <form @submit.prevent="router.get(route('index'), { username, password })" class="mt-10">
             <div class="mb-5">
                 <label for="username" class="block mb-2 text-sm font-medium" :class="{ 'text-gray-900 dark:text-white': !errors.username, 'text-red-700 dark:text-red-500': errors.username }">Nombre de usuario</label>
                 <input v-model="username" type="text" id="username" class="text-sm rounded-lg block w-full p-2.5 border" :class="{ 'bg-gray-50 border-gray-300 text-gray-900 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500': !errors.username, 'bg-red-50 border-red-500 text-red-900 placeholder-red-700 focus:ring-red-500 focus:border-red-500 dark:bg-red-100 dark:border-red-400': errors.username }" required>

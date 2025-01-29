@@ -26,25 +26,21 @@ class Interes extends Model
     {
         $is_leap = !($this->vigencia % 4) && ($this->vigencia % 100 || !($this->vigencia % 400));
 
-        $days = $is_leap ? 366 : 365;
+        $days = $is_leap ? 366.0 : 365.0;
 
         return $this->moratorio / $days;
     }
 
     /**
-     * Get the days of mora between two dates, returns a float value
+     * Get the days of mora between two dates as a floored value, returns an always positive float value, or zero
+     *
+     * Negative values become zero, meaning that if the `$from` date is greater than the `$to` date, the result will be zero.
      */
-    public static function diasMoraFloat(Carbon $from, Carbon|null $to = null) : float
+    public static function diasMora(Carbon $from, ?Carbon $to = null) : float
     {
-        return $from->diffInDays($to ?? now());
-    }
+        $diff = floor($from->diffInDays($to ?? now()));
 
-    /**
-     * Get the days of mora between two dates, returns an integer value
-     */
-    public static function diasMora(Carbon $from, Carbon|null $to = null, $mode = PHP_ROUND_HALF_DOWN) : int
-    {
-        return intval(round(static::diasMoraFloat($from, $to), mode: $mode));
+        return $diff > 0.0 ? $diff : 0.0;
     }
 
     public static function getInteresVigente(Carbon $date = null, Collection $intereses = null)
@@ -55,12 +51,12 @@ class Interes extends Model
         return $intereses->where('vigencia', $date->year)->firstWhere('mes', $date->month);
     }
 
-    public static function calculateMoratorio(float $deuda, Carbon $from, Carbon|null $to = null, Collection|null $intereses = null)
+    public static function calculateMoratorio(float $deuda, Carbon $from, ?Carbon $to = null, ?Collection $intereses = null): float
     {
         $to ??= now();
 
         return Round::pesos(
-            ($deuda * static::diasMoraFloat($from, $to) * static::getInteresVigente($to, $intereses)->dailyMoratorioInteres()) / 100
+            ($deuda * static::diasMora($from, $to) * static::getInteresVigente($to, $intereses)->dailyMoratorioInteres()) / 100
         );
 
         /* deprecated:

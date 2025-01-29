@@ -5,10 +5,11 @@ namespace App\Models\Tesoreria;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PredioInformacion extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'created_at',
@@ -18,8 +19,7 @@ class PredioInformacion extends Model
         'metros_cuadrados',
         'area_construida',
         'predio_estrato_id',
-        'predio_tipo_id',
-        'cancelado'
+        'predio_tipo_id'
     ];
 
     public function predio(): BelongsTo

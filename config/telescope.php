@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\FinancieroCentralAuth;
+use App\Http\Middleware\CentralAuth;
 use Laravel\Telescope\Http\Middleware\Authorize;
 use Laravel\Telescope\Watchers;
 
@@ -78,7 +78,7 @@ return [
 
     'middleware' => [
         'web',
-        FinancieroCentralAuth::class,
+        //CentralAuth::class,
         //Authorize::class
     ],
 

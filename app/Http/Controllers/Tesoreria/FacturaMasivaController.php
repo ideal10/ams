@@ -62,7 +62,7 @@ class FacturaMasivaController extends Controller
                         if ($row[0] !== $last_resolucion) {
                             $last_resolucion = $row[0];
 
-                            $predio = Predio::where('id', $row[0])->firstWhere('cancelado', false);
+                            $predio = Predio::where('id', $row[0])->first();
 
                             if ($predio == null || $predio->latest_informacion() == null || $predio->main_propietario() == null) {
                                 continue;
@@ -72,9 +72,9 @@ class FacturaMasivaController extends Controller
                                 'resolucion' => $row[0],
                                 'id' => $row[1],
                                 'codigo_catastro' => $predio->codigo_catastro,
-                                'documento' => isset($predio->main_propietario($cancelado = true)->documento) ? $predio->main_propietario($cancelado = true)->documento : '',
-                                'nombre_propietario' => isset($predio->main_propietario($cancelado = true)->nombre_propietario) ? $predio->main_propietario($cancelado = true)->nombre_propietario : '',
-                                'direccion' => isset($predio->latest_informacion($cancelado = true)->direccion) ? $predio->latest_informacion($cancelado = true)->direccion : '',
+                                'documento' => isset($predio->main_propietario(true)->documento) ? $predio->main_propietario(true)->documento : '',
+                                'nombre_propietario' => isset($predio->main_propietario(true)->nombre_propietario) ? $predio->main_propietario(true)->nombre_propietario : '',
+                                'direccion' => isset($predio->latest_informacion(true)->direccion) ? $predio->latest_informacion(true)->direccion : '',
                             ]);
                         }
                     }

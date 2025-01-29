@@ -10,15 +10,32 @@ use Illuminate\Support\Facades\DB;
 
 class ContabilidadPrescripcion
 {
+    private $DB = null;
+
+    public function __construct()
+    {
+        if ($this->DB === null) {
+            $this->DB = tenant()->financieroDB();
+        }
+    }
+
+    public function __destruct()
+    {
+        if ($this->DB !== null) {
+            tenant()->financieroDBClose();
+            $DB = null;
+        }
+    }
+
     public function transferenciaAprovada($transaction, $user_id){
         // declarar un json
 
-        $tesoliquidapredial = DB::table('tesoliquidapredial')
+        $tesoliquidapredial = $this->DB->table('tesoliquidapredial')
             ->where('idpredial', $transaction['transaction']['order_description'])
             ->first();
 
 
-        $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
+        $tesoliquidapredial_det = $this->DB->table('tesoliquidapredial_det')
             ->where('idpredial', $transaction['transaction']['order_description'])
             ->get();
 
@@ -34,7 +51,7 @@ class ContabilidadPrescripcion
             'user_id' => $user_id
         ]);
 
-        DB::table('comprobante_cab')->insert([
+        $this->DB->table('comprobante_cab')->insert([
             'numerotipo' => $tesoreciboelectronico->id,
             'tipo_comp' => '90',
             'fecha' => Carbon::now()->format('Y-m-d'),
@@ -71,15 +88,15 @@ class ContabilidadPrescripcion
             ]);
 
             //buscar los descuentos a intereses y el cobro de alumbrado publico
-            $descuentoIntereses = DB::table('tesoliquidapredial_desc')
+            $descuentoIntereses = $this->DB->table('tesoliquidapredial_desc')
                                         ->where('id_predial', $transaction['transaction']['order_description'])
                                         ->where('vigencia', $value->vigliquidada)
                                         ->first();
 
-            $max_vigencia_ing= DB::table('tesoingresos_predial_det')
+            $max_vigencia_ing= $this->DB->table('tesoingresos_predial_det')
                             ->max('vigencia');
 
-            $tesoIngresosPredialDet = DB::table('tesoingresos_predial_det')
+            $tesoIngresosPredialDet = $this->DB->table('tesoingresos_predial_det')
                             ->where('vigencia', $max_vigencia_ing)
                             ->where('codigo', $codigo_ingreso)->get();
             foreach ($tesoIngresosPredialDet as $key => $valueConceptos) {
@@ -338,7 +355,7 @@ class ContabilidadPrescripcion
     }
 
     public function insertContabilidadCajaDet($idRecibo,$cuenta,$tercero,$detalle,$debito,$credito){
-        DB::table('comprobante_det')->insert([
+        $this->DB->table('comprobante_det')->insert([
             'id_comp' => '90 '.$idRecibo,
             'cuenta' => $cuenta,
             'tercero' => $tercero,
@@ -358,12 +375,12 @@ class ContabilidadPrescripcion
 
     public function selectCuentasContables($concepto){
 
-        $cuentasContables = DB::table('conceptoscontables_det')
+        $cuentasContables = $this->DB->table('conceptoscontables_det')
                                 ->where('codigo', $concepto)
                                 ->where('estado', 'S')
                                 ->where('modulo', '4')
                                 ->where('tipo', 'PR')
-                                ->where('fechainicial', DB::table('conceptoscontables_det')
+                                ->where('fechainicial', $this->DB->table('conceptoscontables_det')
 
                                                                         ->where('codigo', $concepto)
                                                                         ->where('estado', 'S')

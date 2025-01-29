@@ -11,14 +11,8 @@ class PredialTransaction extends Model
 {
     use HasVersion7Uuids;
 
-    /**
-     * The primary key associated with the table.
-     */
     protected $primaryKey = 'uuid';
 
-    /**
-     * The attributes that are mass assignable.
-     */
     protected $fillable = [
         'uuid',
         'status',
@@ -29,27 +23,19 @@ class PredialTransaction extends Model
         'data_webhook'
     ];
 
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array
-     */
-    protected $casts = [
-        'data_transaction' => 'array',
-        'data_webhook' => 'array'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'data_transaction' => 'array',
+            'data_webhook' => 'array'
+        ];
+    }
 
-    /**
-     * Get the route key for the model.
-     */
     public function getRouteKeyName(): string
     {
         return $this->primaryKey;
     }
 
-    /**
-     * Get the factura predial that owns the predial transaction.
-     */
     public function facturaPredial(): BelongsTo
     {
         return $this->belongsTo(FacturaPredial::class);

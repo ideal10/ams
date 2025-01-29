@@ -20,6 +20,8 @@ class Liquidacion
 
     public Collection $results;
     public bool $has_deuda = false;
+    public ?bool $force_descuento;
+    public ?bool $force_intereses;
     public int $descuento_incentivo = 0;
     public int $descuento_intereses = 0;
     public float $total_liquidacion = 0;
@@ -37,12 +39,15 @@ class Liquidacion
     public float $total_intereses = 0;
     public float $intereses_totales_sin_descuento = 0;
 
-    public function __construct($descuento = true , $masivo = false)
+    public function __construct($force_descuento = null, $force_intereses = null, $now = null)
     {
+        $this->force_descuento = $force_descuento;
+        $this->force_intereses = $force_intereses;
+
         $this->estatutos = Estatuto::all();
-        $this->descuento_incentivo = $descuento ? Descuento::getDescuentoIncentivo() : ($masivo ? 0 : -1);
-        $this->descuento_intereses = Descuento::getDescuentoIntereses();
         $this->intereses = Interes::all();
+        $this->descuento_incentivo = Descuento::getDescuentoIncentivo($now);
+        $this->descuento_intereses = Descuento::getDescuentoIntereses($now);
     }
 
     public function liquidar(Predio $predio, array $vigencias = null, $now = null)
@@ -64,25 +69,24 @@ class Liquidacion
 
         $this->predio = $predio;
 
-        $vigencias ??= $this->predio->avaluos()->pluck('vigencia');
+        $now ??= now();
 
-        //$intereses = $this->intereses->whereIn('vigencia', $vigencias);
+        $vigencias ??= $this->predio->avaluos()->where('vigencia', '<=', $now->year)->pluck('vigencia');
 
-        $intereses = $this->intereses->where('vigencia', now()->year);
+        // $intereses = $this->intereses->whereIn('vigencia', $vigencias);
+        $intereses = $this->intereses->where('vigencia', $now->year);
 
         $this->avaluos = $this->predio->avaluos()
             ->whereIn('vigencia', $vigencias)
-            ->where('cancelado', false)
             ->orderBy('vigencia')
             ->get();
 
         $this->has_deuda = $this->avaluos
-            ->where('vigencia', '<>', now()->year)
+            ->where('vigencia', '<>', $now->year)
             ->where('pagado', false)
-            ->where('cancelado', false)
             ->isNotEmpty();
 
-        $this->results = new Collection();
+        $this->results = new Collection;
 
         foreach ($this->avaluos as $avaluo) {
             if (($result = $this->liquidar_avaluo($avaluo, $intereses, $now)) !== null) {
@@ -114,6 +118,40 @@ class Liquidacion
         ];
     }
 
+    private function do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior): array
+    {
+        $estatuto = $this->estatutos
+            ->where('vigencia_desde', '<=', $avaluo->vigencia)
+            ->where('vigencia_hasta', '>=', $avaluo->vigencia)
+            ->first();
+
+        $estatuto->norma_predial_tasa ??= 100;
+
+        if (empty($estatuto->norma_predial_tasa)) {
+            $estatuto->norma_predial_tasa = 100;
+        }
+
+        $predial_anterior = $liquidacion_anterior['predial'];
+        $predial_anterior_norma = $predial_anterior + $this->calculate_tarifa(
+            $predial_anterior,
+            $estatuto->norma_predial_tasa,
+            false
+        );
+        $info = $this->predio->informacion_on($avaluo->vigencia);
+        $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
+
+        $has_changed = $info_anterior === null ||
+            Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
+            ($info_anterior->area_construida == 0 && $info->area_construida > 0);
+
+        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
+            ? $predial_anterior_norma
+            : $liquidacion['predial'];
+
+        return $liquidacion;
+    }
+
     private function liquidacion_anterior($result, $current_avaluo): array|null
     {
         $avaluo = $this->predio->avaluos()
@@ -132,23 +170,7 @@ class Liquidacion
             $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
-                $predial_anterior = $liquidacion_anterior['predial'];
-                $predial_anterior_doble = $predial_anterior * 2;
-                $info = $this->predio->informacion_on($avaluo->vigencia);
-                $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
-
-                $has_changed = $info_anterior === null ||
-                    Carbon::create($avaluo->vigencia) != $info->created_at ||
-                    Carbon::create($liquidacion_anterior['vigencia']) != $info_anterior->created_at ||
-                    ($info_anterior->area_construida == 0 && $info->area_construida > 0);
-
-                $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_doble)
-                    ? $predial_anterior + $this->calculate_tarifa(
-                        $predial_anterior,
-                        $result['estatuto']->norma_predial_tasa,
-                        false
-                    )
-                    : $liquidacion['predial'];
+                $liquidacion = $this->do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior);
             }
 
             return $liquidacion;
@@ -197,14 +219,20 @@ class Liquidacion
             return $result;
         }
 
-        if ($result['vigencia'] == now()->year) {
-            if ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda) {
-                $apply_descuento = -1;
-            } else {
-                $apply_descuento = $this->descuento_incentivo >= 0 ? 0 : 1;
-            }
+        if (($result['vigencia'] != $now->year) || ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda)) {
+            $apply_descuento = false;
+            $apply_mora = true;
         } else {
-            $apply_descuento = 1;
+            $apply_descuento = $this->descuento_incentivo >= 0;
+            $apply_mora = $this->descuento_incentivo < 0;
+        }
+
+        if ($this->force_descuento !== null) {
+            $apply_descuento = $this->force_descuento;
+        }
+
+        if ($this->force_intereses !== null) {
+            $apply_mora = $this->force_intereses;
         }
 
         $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil']);
@@ -217,34 +245,18 @@ class Liquidacion
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
             ?? $this->liquidacion_anterior($result, $avaluo);
 
-
             if ($liquidacion_anterior !== null) {
-                $predial_anterior = $liquidacion_anterior['predial'];
-                $predial_anterior_doble = $predial_anterior * 2;
-                $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
-
-                $has_changed = $info_anterior === null ||
-                    Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
-                    Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
-                    ($info_anterior->area_construida == 0 && $info->area_construida > 0);
-
-                $result['predial'] = (! $has_changed) && ($result['predial'] > $predial_anterior_doble)
-                    ? $predial_anterior + $this->calculate_tarifa(
-                        $predial_anterior,
-                        $result['estatuto']->norma_predial_tasa,
-                        false
-                    )
-                    : $result['predial'];
+                $result = $this->do_norma_predial($avaluo, $result, $liquidacion_anterior);
             }
+        }
+
+        if ($apply_descuento) {
+            $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false);
+            $result['predial'] -= $result['predial_descuento'];
         }
 
         $result['predial'] = $result['predial'] > $result['estatuto']->min_predial
             ? $result['predial'] : $result['estatuto']->min_predial;
-
-        if ($apply_descuento == 0) {
-            $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false);
-            $result['predial'] -= $result['predial_descuento'];
-        }
 
         if ($result['estatuto']->bomberil) {
             $result['bomberil'] = $this->calculate_tarifa(
@@ -254,11 +266,9 @@ class Liquidacion
             );
         }
 
-        //Esta opcion se habilitará, cuando se agregue la opcion de cobro minimo bomberil
         if ($result['estatuto']->min_bomberil > 0) {
             $result['bomberil'] = $result['bomberil'] > $result['estatuto']->min_bomberil
-                ? $result['bomberil']
-                : $result['estatuto']->min_bomberil;
+                ? $result['bomberil'] : $result['estatuto']->min_bomberil;
         }
 
         if ($result['estatuto']->ambiental) {
@@ -301,7 +311,7 @@ class Liquidacion
             $from = Carbon::create($result['vigencia']);
         }
 
-        if ($apply_descuento == 1) {
+        if ($apply_mora) {
             $result['dias_mora'] = Interes::diasMora($from, $now);
 
             $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
@@ -312,7 +322,6 @@ class Liquidacion
             );
 
             $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            //dd($result['estatuto']->desc_intereses_bomberil);
             $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil === 1 ? $this->calculate_tarifa(
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
@@ -344,23 +353,6 @@ class Liquidacion
                 $result['bomberil_intereses'] +
                 $result['ambiental_intereses']
             );
-
-            $result['total_liquidacion'] += $result['total_intereses'];
-        }else if($apply_descuento == -1){
-
-            $result['dias_mora'] = Interes::diasMora($from, $now);
-
-            $result['predial_intereses'] = Interes::calculateMoratorio($result['predial'], $from, $now, $intereses);
-
-            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-
-            $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
-
-            $result['total_intereses'] = Round::pesos(
-                $result['predial_intereses'] +
-                $result['bomberil_intereses'] +
-                $result['ambiental_intereses']
-        );
 
             $result['total_liquidacion'] += $result['total_intereses'];
         }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tesoreria;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\Estatuto;
+use App\Models\Tesoreria\PredialTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -14,16 +15,16 @@ use App\Models\Tesoreria\Tesoreciboelectronico_det;
 
 class WompiWebhookController extends Controller
 {
-    public function transferenciaAprovada($transaction, $user_id){
+    public function transferenciaAprovada($DB, $transaction, $user_id) {
         // declarar un json
 
 
-        $tesoliquidapredial = DB::table('tesoliquidapredial')
+        $tesoliquidapredial = $DB->table('tesoliquidapredial')
                                     ->where('idpredial', $transaction['reference'])
                                     ->first();
 
 
-        $tesoliquidapredial_det = DB::table('tesoliquidapredial_det')
+        $tesoliquidapredial_det = $DB->table('tesoliquidapredial_det')
                                     ->where('idpredial', $transaction['reference'])
                                     ->get();
 
@@ -39,7 +40,7 @@ class WompiWebhookController extends Controller
                                     'user_id' => $user_id
                                 ]);
 
-        DB::table('comprobante_cab')->insert([
+        $DB->table('comprobante_cab')->insert([
             'numerotipo' => $tesoreciboelectronico->id,
             'tipo_comp' => '90',
             'fecha' => Carbon::now()->format('Y-m-d'),
@@ -72,15 +73,15 @@ class WompiWebhookController extends Controller
             ]);
 
             //buscar los descuentos a intereses y el cobro de alumbrado publico
-            $descuentoIntereses = DB::table('tesoliquidapredial_desc')
+            $descuentoIntereses = $DB->table('tesoliquidapredial_desc')
                                         ->where('id_predial', $transaction['reference'])
                                         ->where('vigencia', $value->vigliquidada)
                                         ->first();
 
-            $max_vigencia_ing= DB::table('tesoingresos_predial_det')
+            $max_vigencia_ing= $DB->table('tesoingresos_predial_det')
                             ->max('vigencia');
 
-            $tesoIngresosPredialDet = DB::table('tesoingresos_predial_det')
+            $tesoIngresosPredialDet = $DB->table('tesoingresos_predial_det')
                             ->where('vigencia', $max_vigencia_ing)
                             ->where('codigo', $codigo_ingreso)->get();
             foreach ($tesoIngresosPredialDet as $key => $valueConceptos) {
@@ -94,18 +95,18 @@ class WompiWebhookController extends Controller
 
                         $valPpto = $parametrosTributario['ambiental'] ? $valCredito - $value->medioambiente : $valCredito;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             if($valueCuentasContables->debito === 'S' && $valCredito > 0){
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle,0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle,0, $valCredito);
                                 //Débito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
 
                     break;
@@ -117,37 +118,37 @@ class WompiWebhookController extends Controller
                         $strDetalle = 'Ingreso sobretasa ambiental '.$value->vigliquidada;
                         $strDetalleRec = 'Reconocimiento de Ingreso Sobretasa Ambiental '.$value->vigliquidada;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             $inicioCuenta = substr($valueCuentasContables->cuenta, 0, 1);
                             if($inicioCuenta == '2'){
                                 if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle,0, $valCredito);
                                     //Débito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                                 }
                             }else{
                                 if( $valCredito > 0){
                                     if($valueCuentasContables->credito === 'S'){
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
                                     }else{
                                         //Debito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
                                         //Débito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                                     }
                                 }
                             }
                         }
 
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
 
                         break;
@@ -159,25 +160,25 @@ class WompiWebhookController extends Controller
                         $strDetalle = 'Ingreso sobretasa Bomberil '.$value->vigliquidada;
                         $strDetalleRec = 'Reconocimiento de Ingreso Sobretasa Bomberil '.$value->vigliquidada;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
                             }else{
                                 //Debito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
                                 //Débito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
 
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
 
                         break;
@@ -186,11 +187,11 @@ class WompiWebhookController extends Controller
                         $valDebito = $value->descuentos;
                         $valPpto = 0;
                         $strDetalle = 'Descuento Pronto Pago Predial '.$value->vigliquidada;
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             if($valueCuentasContables->credito === 'S' && $valDebito > 0){
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito, 0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito, 0);
                             }
                         }
 
@@ -203,25 +204,25 @@ class WompiWebhookController extends Controller
                         $strDetalle = 'Intereses Predial '.$value->vigliquidada;
                         $strDetalleRec = 'Reconocimiento Intereses Predial '.$value->vigliquidada;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
                             }else{
                                 //Debito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
                                 //Débito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
 
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
 
                         break;
@@ -233,25 +234,25 @@ class WompiWebhookController extends Controller
                         $strDetalle = 'Intereses sobretasa bomberil '.$value->vigliquidada;
                         $strDetalleRec = 'Reconocimiento Intereses sobretasa bomberil '.$value->vigliquidada;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
                             }else{
                                 //Debito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
                                 //Crédito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
                                 //Débito
-                                $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                             }
                         }
 
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
 
                         break;
@@ -263,36 +264,36 @@ class WompiWebhookController extends Controller
                         $strDetalle = 'Intereses sobretasa ambiental '.$value->vigliquidada;
                         $strDetalleRec = 'Reconocimiento Intereses sobretasa ambiental '.$value->vigliquidada;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             $inicioCuenta = substr($valueCuentasContables->cuenta, 0, 1);
                             if($inicioCuenta == '2'){
                                 if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle,0, $valCredito);
                                     //Débito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                                 }
                             }else{
                                 if( $valCredito > 0){
                                     if($valueCuentasContables->credito === 'S'){
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
                                     }else{
                                         //Debito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
                                         //Débito
-                                        $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                        $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                                     }
                                 }
                             }
                         }
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
 
                         break;
@@ -304,26 +305,26 @@ class WompiWebhookController extends Controller
                         $strDetalle = 'Ingreso Impuesto sobre el Servicio de Alumbrado Publico '.$value->vigliquidada;
                         $strDetalleRec = 'Reconocimiento Ingreso Impuesto sobre el Servicio de Alumbrado Publico '.$value->vigliquidada;
 
-                        $arrCuentasContables = $this->selectCuentasContables($valueConceptos->concepto);
+                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                         foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                             if ($valCredito > 0){
                                 if($valueCuentasContables->credito === 'S'){
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,0, $valCredito);
                                 }else{
                                     //Debito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalleRec,$valDebito, 0);
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $valueCuentasContables->cuenta, $transaction['payment_method']['user_legal_id'],$strDetalle, 0, $valCredito);
 
                                     //Débito
-                                    $this->insertContabilidadCajaDet($tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $tesoreciboelectronico->id, $strCuentaBanco, $transaction['payment_method']['user_legal_id'],$strDetalle, $valDebito,0);
                                 }
                             }
                         }
                         if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoreciboelectronico->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                         }
                         break;
                     default:
@@ -334,9 +335,9 @@ class WompiWebhookController extends Controller
         }
     }
 
-    public function insertPresupuesto($cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente){
+    public function insertPresupuesto($DB, $cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente){
 
-        DB::table('pptopagoselectronicos')->insert([
+        $DB->table('pptopagoselectronicos')->insert([
             'cuenta' => $cuenta,
             'idrecibo' => $idRecibo,
             'valor' => $valor,
@@ -350,8 +351,8 @@ class WompiWebhookController extends Controller
         ]);
     }
 
-    public function insertContabilidadCajaDet($idRecibo,$cuenta,$tercero,$detalle,$debito,$credito){
-        DB::table('comprobante_det')->insert([
+    public function insertContabilidadCajaDet($DB, $idRecibo,$cuenta,$tercero,$detalle,$debito,$credito){
+        $DB->table('comprobante_det')->insert([
             'id_comp' => '90 '.$idRecibo,
             'cuenta' => $cuenta,
             'tercero' => $tercero,
@@ -369,14 +370,14 @@ class WompiWebhookController extends Controller
         ]);
     }
 
-    public function selectCuentasContables($concepto){
+    public function selectCuentasContables($DB, $concepto){
 
-        $cuentasContables = DB::table('conceptoscontables_det')
+        $cuentasContables = $DB->table('conceptoscontables_det')
                                 ->where('codigo', $concepto)
                                 ->where('estado', 'S')
                                 ->where('modulo', '4')
                                 ->where('tipo', 'PR')
-                                ->where('fechainicial', DB::table('conceptoscontables_det')
+                                ->where('fechainicial', $DB->table('conceptoscontables_det')
 
                                                                         ->where('codigo', $concepto)
                                                                         ->where('estado', 'S')
@@ -389,99 +390,155 @@ class WompiWebhookController extends Controller
 
     public function handleWebhook(Request $request)
     {
-        Log::warning(print_r($request->all(), true));
+        $webhook_data = $request->validate([
+            'event' => ['required'],
+            'data' => ['required', 'array'],
+            'data.transaction' => ['required', 'array'],
+            'environment' => ['required'],
+            'signature' => ['required', 'array'],
+            'timestamp' => ['required'],
+        ]);
 
-        return response();
+        $transaction = $webhook_data['data']['transaction'];
 
-        $data = $request->all();
-        //$transaction['id'] = $data['data']['id'];
+        $predialTransaction = PredialTransaction::find($transaction['reference']);
 
-        if (isset($data['id'])) {
-            $transactionId = $data['id'];
-            $transaction = $this->getTransactionDetails($transactionId);
+        if ($predialTransaction === null) {
+            Log::error('Transaction not found: ' . print_r($webhook_data, true));
+            abort(404, 'Transaction not found');
+        }
 
-            /* $transaction = [
-                "id" => "197604-1726113424-74367",
-                "created_at" => "2024-09-12T03:57:04.851Z",
-                "finalized_at" => "2024-09-12T03:57:05.598Z",
-                "amount_in_cents" => 15340700,
-                "reference" => "3136",
-                "currency" => "COP",
-                "payment_method_type" => "PSE",
-                "payment_method" => [
-                    "type" => "PSE",
-                    "extra" => [
-                        "ticket_id" => "197604172611342474367",
-                        "is_three_ds" => false,
-                        "return_code" => "SUCCESS",
-                        "request_date" => "2024-09-12",
-                        "async_payment_url" => "https://api-sandbox.wompi.co/v1/pse/redirect?ticket_id=197604172611342474367",
-                        "traceability_code" => "SANDBOX-Egmvl01Vdx-OK",
-                        "transaction_cycle" => "1",
-                        "transaction_state" => null,
-                        "external_identifier" => "SANDBOX-Egmvl01Vdx-OK",
-                        "bank_processing_date" => "2024-09-12"
-                    ],
-                    "user_type" => 0,
-                    "user_legal_id" => "232211",
-                    "user_legal_id_type" => "CC",
-                    "payment_description" => "Pago a Municipio de cubarral, ref: 3136",
-                    "financial_institution_code" => "1"
-                ],
-                "payment_link_id" => null,
-                "redirect_url" => "https://ams.ideal-10.com/cubarral/pago_confirmado",
-                "status" => "APPROVED",
-                "status_message" => null,
-                "merchant" => [
-                    "id" => 97604,
-                    "name" => "Municipio de cubarral",
-                    "legal_name" => "Municipio de cubarral",
-                    "contact_name" => "Luz Omaira Murillo Hernandez",
-                    "phone_number" => "+573103026889",
-                    "logo_url" => null,
-                    "legal_id_type" => "NIT",
-                    "email" => "sechacienda@cubarral-meta.gov.co",
-                    "legal_id" => "892000812-0",
-                    "public_key" => "pub_test_ajCperbP65pBczAByewCGoxPJsijvqGK"
-                ],
-                "taxes" => [],
-                "tip_in_cents" => null
-            ]; */
+        if ($webhook_data['event'] !== 'transaction.updated') {
+            Log::error('Invalid event: ' . $predialTransaction->uuid);
+            abort(400, 'Invalid event');
+        }
 
-            if ($transaction) {
-                // Procesar la información de la transacción
-                $transactionStatus = $transaction['status'];
-                if($transactionStatus === 'APPROVED'){
-                    $this->transferenciaAprovada($transaction, $request->user()->id);
-                }
-                //$transactionReference = $transaction['reference'];
+        if ($webhook_data['environment'] !== 'prod') {
+            Log::error('Invalid environment: ' . $predialTransaction->uuid);
+            abort(400, 'Invalid environment');
+        }
 
-                // Actualizar el estado de la transacción en la base de datos
-                // Transaction::where('reference', $transactionReference)->update(['status' => $transactionStatus]);
+        // Check the signature
 
-                Log::info('Transaction details', $transaction);
+        $events_secret = tenant()->wompi_events_secret_local;
+
+        $incoming_checksum = $webhook_data['signature']['checksum'];
+        $properties = array_map(fn ($x) => explode('.', $x), $webhook_data['signature']['properties']);
+
+        foreach ($properties as $property) {
+            $value = $webhook_data['data'];
+            foreach ($property as $key) {
+                $value = $value[$key];
             }
+            $checksum_properties[] = $value;
         }
 
-        //return inertia('Public/ReviewPagoWompi', ['data' => $transaction]);
-        //return redirect('/PagoConfirmado')->with('status', $transaction);
+        $checksum = implode($checksum_properties)
+            . $webhook_data['timestamp']
+            . $events_secret;
 
-        return response()->json(['status' => 'success', 'data' => $transaction]);
+        if (! hash_equals(hash('sha256', $checksum), $incoming_checksum)) {
+            Log::error('Invalid signature: ' . $predialTransaction->uuid);
+            abort(403, 'Invalid signature');
+        }
+
+        $predialTransaction->data_webhook = $webhook_data;
+
+        if ($transaction['status'] === 'APPROVED') {
+            if ($predialTransaction->status === 'success') {
+                Log::warning('Duplicate approved event: ' . $predialTransaction->uuid);
+            } else {
+                tenant()->usingFinancieroDB(function ($DB) use ($transaction, $request) {
+                    $this->transferenciaAprovada($DB, $transaction, $request->user()?->id);
+                });
+            }
+
+            $predialTransaction->status = 'success';
+        } else if ($transaction['status'] === 'PENDING') {
+            $predialTransaction->status = 'pending';
+        } else {
+            $predialTransaction->status = 'failed';
+        }
+
+        $predialTransaction->save();
     }
 
-    private function getTransactionDetails($transactionId)
+    public function handleSandboxWebhook(Request $request)
     {
-        $baseUrl = env('WOMPI_ENV', env('APP_ENV', 'local')) === 'production'
-            ? config('services.wompi.endpoint')
-            : config('services.wompi.endpoint_local');
+        $webhook_data = $request->validate([
+            'event' => ['required'],
+            'data' => ['required', 'array'],
+            'data.transaction' => ['required', 'array'],
+            'environment' => ['required'],
+            'signature' => ['required', 'array'],
+            'timestamp' => ['required'],
+        ]);
 
-        $response = Http::get($baseUrl . '/transactions/' . $transactionId . '/');
+        $transaction = $webhook_data['data']['transaction'];
 
-        if ($response->successful()) {
-            return $response->json()['data'];
+        $predialTransaction = PredialTransaction::find($transaction['reference']);
+
+        if ($predialTransaction === null) {
+            Log::error('Transaction not found: ' . print_r($webhook_data, true));
+            abort(404, 'Transaction not found');
         }
 
-        return null;
-    }
+        if ($webhook_data['event'] !== 'transaction.updated') {
+            Log::error('Invalid event: ' . $predialTransaction->uuid);
+            abort(400, 'Invalid event');
+        }
 
+        if ($webhook_data['environment'] === 'prod') {
+            Log::error('Invalid environment: ' . $predialTransaction->uuid);
+            abort(400, 'Invalid environment');
+        }
+
+        // Check the signature
+
+        $events_secret = tenant()->wompi_events_secret_local;
+
+        $incoming_checksum = $webhook_data['signature']['checksum'];
+        $properties = array_map(fn ($x) => explode('.', $x), $webhook_data['signature']['properties']);
+
+        foreach ($properties as $property) {
+            $value = $webhook_data['data'];
+            foreach ($property as $key) {
+                $value = $value[$key];
+            }
+            $checksum_properties[] = $value;
+        }
+
+        $checksum = implode($checksum_properties)
+            . $webhook_data['timestamp']
+            . $events_secret;
+
+        if (! hash_equals(hash('sha256', $checksum), $incoming_checksum)) {
+            Log::error('Invalid signature: ' . $predialTransaction->uuid);
+            abort(403, 'Invalid signature');
+        }
+
+        $predialTransaction->data_webhook = $webhook_data;
+
+        if ($transaction['status'] === 'APPROVED') {
+            if ($predialTransaction->status === 'success') {
+                Log::warning('Duplicate approved event: ' . $predialTransaction->uuid);
+            }
+
+            Log::info('Sandbox Transaction approved: ' . $predialTransaction->uuid);
+
+            $predialTransaction->status = 'success';
+        } else if ($transaction['status'] === 'PENDING') {
+            Log::warning('Sandbox Transaction pending: ' . $predialTransaction->uuid);
+
+            $predialTransaction->status = 'pending';
+        } else {
+            Log::error('Sandbox Transaction failed: ' . $predialTransaction->uuid);
+
+            $predialTransaction->status = 'failed';
+        }
+
+        $predialTransaction->save();
+
+        return response()->noContent(200);
+    }
 }

@@ -6,23 +6,16 @@ use App\Helpers\Tesoreria\Liquidacion;
 use App\Helpers\Censor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Predio extends Model
 {
-    /**
-     * The attributes that are mass assignable
-     *
-     * @var array
-     */
-    protected $fillable = [
-        'codigo_catastro',
-        'total',
-        'main_propietario_id',
-        'cancelado'
-    ];
+    use SoftDeletes;
+
+    protected $fillable = ['codigo_catastro', 'total', 'main_propietario_id'];
 
     /**
      * Get the predio avaluos for the predio
@@ -54,7 +47,6 @@ class Predio extends Model
     public function latest_avaluo(): PredioAvaluo|null
     {
         return $this->avaluos()
-            ->where('cancelado', false)
             ->orderByDesc('vigencia')
             ->first();
     }
@@ -62,18 +54,12 @@ class Predio extends Model
     /**
      * Get the latest predio avaluo for the predio
      */
-    public function latest_informacion($cancelado = null): PredioInformacion|null
+    public function latest_informacion($withTrashed = false): PredioInformacion|null
     {
-        if($cancelado === null){
-            return $this->informacions()
-            ->where('cancelado', false)
+        return $this->informacions()
+            ->withTrashed($withTrashed)
             ->orderByDesc('created_at')
             ->first();
-        }else{
-            return $this->informacions()
-            ->orderByDesc('created_at')
-            ->first();
-        }
     }
 
     /**
@@ -82,7 +68,6 @@ class Predio extends Model
     public function avaluo_on($vigencia): PredioAvaluo|null
     {
         return $this->avaluos()
-                ->where('cancelado', '=', false)
                 ->where('vigencia', '<=', Carbon::create($vigencia)->year)
                 ->orderByDesc('vigencia')
                 ->first()
@@ -96,7 +81,6 @@ class Predio extends Model
     {
         return $this->informacions()
                 ->where('created_at', '<=', Carbon::create($vigencia)->endOfYear())
-                ->where('cancelado', '=', false)
                 ->orderByDesc('created_at')
                 ->first()
             ?? $this->latest_informacion();
@@ -110,47 +94,33 @@ class Predio extends Model
         $vigencia = Carbon::create($vigencia)->endOfYear();
 
         return $this->propietarios()
-            ->where('created_at', '<=', $vigencia)
-            ->where('orden', $this->main_propietario)
-            ->where('cancelado', '=', false)
-            ->orderByDesc('created_at')
-            ->first()
-        ?? $this->propietarios()
-            ->where('created_at', '<=', $vigencia)
-            ->where('cancelado', '=', false)
-            ->orderByDesc('created_at')
-            ->orderBy('orden')
-            ->first()
-        ?? $this->main_propietario();
+                ->where('created_at', '<=', $vigencia)
+                ->where('orden', $this->main_propietario)
+                ->orderByDesc('created_at')
+                ->first()
+            ?? $this->propietarios()
+                ->where('created_at', '<=', $vigencia)
+                ->orderByDesc('created_at')
+                ->orderBy('orden')
+                ->first()
+            ?? $this->main_propietario();
     }
 
     /**
      * Get the main predio propietario for the predio
      */
-    public function main_propietario($cancelado = null): PredioPropietario|null
+    public function main_propietario($withTrashed = false): PredioPropietario|null
     {
-        if($cancelado === null){
-            return $this->propietarios()
-                ->where('orden', $this->main_propietario)
-                ->where('cancelado', '=', false)
-                ->orderByDesc('created_at')
-                ->first()
-            ?? $this->propietarios()
-                ->where('cancelado', '=', false)
-                ->orderByDesc('created_at')
-                ->orderBy('orden')
-                ->first();
-        }else{
-            return $this->propietarios()
-                ->where('orden', $this->main_propietario)
-                ->orderByDesc('created_at')
-                ->first()
-            ?? $this->propietarios()
-                ->orderByDesc('created_at')
-                ->orderBy('orden')
-                ->first();
-        }
-
+        return $this->propietarios()
+            ->withTrashed($withTrashed)
+            ->where('orden', $this->main_propietario)
+            ->orderByDesc('created_at')
+            ->first()
+        ?? $this->propietarios()
+            ->withTrashed($withTrashed)
+            ->orderByDesc('created_at')
+            ->orderBy('orden')
+            ->first();
     }
 
     public function factura_predials(): Collection
@@ -170,23 +140,22 @@ class Predio extends Model
         $prediosQuery = Predio::select(DB::raw('distinct predios.*'))
             ->join('predio_informacions', 'predios.id', '=', 'predio_informacions.predio_id')
             ->where('codigo_catastro', 'like', '%' . $query . '%')
-            ->where('predios.cancelado', '=', false)
             ->orWhere('direccion', 'like', '%' . $query . '%');
 
         if (! $sensible) {
             $prediosQuery = $prediosQuery
                 ->join('predio_propietarios', 'predios.id', '=', 'predio_propietarios.predio_id')
                 ->orWhere('documento', 'like', '%' . $query . '%')
-                ->where('predio_propietarios.cancelado', '=', false)
                 ->orWhere('nombre_propietario', 'like', '%' . $query . '%');
         }
 
         $predios = [];
 
         foreach ($prediosQuery->take(50)->get() as $predio) {
-            if(!isset($predio->main_propietario()->orden)){
+            if ($predio->main_propietario() === null) {
                 continue;
             }
+
             array_push($predios, [
                 'id' => $predio->id,
                 'codigo_catastro' => $predio->codigo_catastro,

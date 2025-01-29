@@ -21,7 +21,7 @@ class GenerateFacturaMasiva implements ShouldQueue
      *
      * @var int
      */
-    public $timeout = 10_000;
+    public $timeout = 10800;
 
     /**
      * Create a new job instance.
@@ -88,7 +88,6 @@ class GenerateFacturaMasiva implements ShouldQueue
     {
         //$dir_path = 'factura_masivas/' . now()->toAtomString() . '/';
         $dir_path = 'factura_masivas/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
-        Storage::createDirectory('factura_masivas');
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
 
@@ -115,7 +114,7 @@ class GenerateFacturaMasiva implements ShouldQueue
 
         $this->predios ??= Predio::lazy();
 
-        $liquidador = new Liquidacion(false, $masivo = true);
+        $liquidador = new Liquidacion(force_descuento: false, force_intereses: true);
 
         foreach ($this->predios as $predio) {
             if ((! $this->facturaMasiva->rurales) && $predio->latest_informacion()->predio_tipo_id === 2) continue;
