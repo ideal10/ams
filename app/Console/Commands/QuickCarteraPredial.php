@@ -3,13 +3,17 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+use Stancl\Tenancy\Concerns\TenantAwareCommand;
+use Stancl\Tenancy\Concerns\HasATenantsOption;
 use App\Models\Tesoreria\CarteraPredial;
 use App\Jobs\Tesoreria\GenerateCarteraPredial;
-use Illuminate\Support\Carbon;
 
 class QuickCarteraPredial extends Command
 {
-    protected $signature = 'ams:quick-cartera-predial {--D|min_deuda=0} {--R|rurales} {--U|urbanos} {--N|now}';
+    use TenantAwareCommand, HasATenantsOption;
+
+    protected $signature = 'ams:quick-cartera-predial {--R|rurales} {--U|urbanos} {--D|min_deuda=0} {--N|now}';
 
     protected $description = 'Dispatch GenerateCarteraPredial job';
 
@@ -35,7 +39,7 @@ class QuickCarteraPredial extends Command
         }
 
         $this->table(['Id', 'Min Deuda', 'Rurales', 'Urbanos', 'Now'], [
-            [$carteraPredial->id, $carteraPredial->min_deuda, $carteraPredial->rurales, $carteraPredial->urbanos, $now]
+            [$carteraPredial->id, $carteraPredial->min_deuda, $carteraPredial->rurales, $carteraPredial->urbanos, $now ?? 'N/A']
         ]);
 
         dispatch(new GenerateCarteraPredial($carteraPredial, now: $now));

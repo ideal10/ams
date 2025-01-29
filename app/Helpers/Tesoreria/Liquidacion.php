@@ -45,9 +45,9 @@ class Liquidacion
         $this->force_intereses = $force_intereses;
 
         $this->estatutos = Estatuto::all();
+        $this->intereses = Interes::all();
         $this->descuento_incentivo = Descuento::getDescuentoIncentivo($now);
         $this->descuento_intereses = Descuento::getDescuentoIntereses($now);
-        $this->intereses = Interes::all();
     }
 
     public function liquidar(Predio $predio, array $vigencias = null, $now = null)
@@ -219,21 +219,21 @@ class Liquidacion
             return $result;
         }
 
-        if ($result['vigencia'] == $now->year) {
-            if ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda) {
-                $apply_descuento = false;
-                $apply_mora = true;
-            } else {
-                $apply_descuento = $this->descuento_incentivo >= 0;
-                $apply_mora = false;
-            }
-        } else {
+        if (($result['vigencia'] != $now->year) || ((! $result['estatuto']->descuento_incentivo_deuda) && $this->has_deuda)) {
             $apply_descuento = false;
             $apply_mora = true;
+        } else {
+            $apply_descuento = $this->descuento_incentivo >= 0;
+            $apply_mora = $this->descuento_incentivo < 0;
         }
 
-        $apply_descuento = $this->force_descuento ?? $apply_descuento;
-        $apply_mora = $this->force_intereses ?? $apply_mora;
+        if ($this->force_descuento !== null) {
+            $apply_descuento = $this->force_descuento;
+        }
+
+        if ($this->force_intereses !== null) {
+            $apply_mora = $this->force_intereses;
+        }
 
         $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil']);
 
@@ -250,13 +250,13 @@ class Liquidacion
             }
         }
 
-        $result['predial'] = $result['predial'] > $result['estatuto']->min_predial
-            ? $result['predial'] : $result['estatuto']->min_predial;
-
         if ($apply_descuento) {
             $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false);
             $result['predial'] -= $result['predial_descuento'];
         }
+
+        $result['predial'] = $result['predial'] > $result['estatuto']->min_predial
+            ? $result['predial'] : $result['estatuto']->min_predial;
 
         if ($result['estatuto']->bomberil) {
             $result['bomberil'] = $this->calculate_tarifa(
@@ -266,11 +266,9 @@ class Liquidacion
             );
         }
 
-        //Esta opcion se habilitará, cuando se agregue la opcion de cobro minimo bomberil
         if ($result['estatuto']->min_bomberil > 0) {
             $result['bomberil'] = $result['bomberil'] > $result['estatuto']->min_bomberil
-                ? $result['bomberil']
-                : $result['estatuto']->min_bomberil;
+                ? $result['bomberil'] : $result['estatuto']->min_bomberil;
         }
 
         if ($result['estatuto']->ambiental) {

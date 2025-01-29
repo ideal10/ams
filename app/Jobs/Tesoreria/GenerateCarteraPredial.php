@@ -138,8 +138,8 @@ class GenerateCarteraPredial implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         $this->carteraPredial->processing = false;
-        $this->carteraPredial->failed_at = false;
-        $this->carteraPredial->exception = $exception->getMessage();
+        $this->carteraPredial->failed_at = now();
+        $this->carteraPredial->exception = $exception?->getMessage();
         $this->carteraPredial->save();
     }
 }
