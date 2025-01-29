@@ -32,17 +32,17 @@ class PayFacturaPredial extends Command
         $this->withProgressBar(collect($this->argument('factura_predial_id')), function ($id) use (&$processed) {
             if (($facturaPredial = FacturaPredial::find($this->argument('factura_predial_id'))) === null) {
                 $this->error('Debe especificar un id de factura predial válido: ' . $id);
-                continue;
+                return;
             }
 
             if ($facturaPredial->data['factura_pagada']) {
                 $this->warn('La factura predial ya se encuentra pagada: ' . $facturaPredial->id);
-                continue;
+                return;
             }
 
             if (! $facturaPredial->pay()) {
                 $this->error('Un error ocurrió al intentar pagar la factura predial: ' . $facturaPredial->id);
-                continue;
+                return;
             }
 
             $predio = Predio::find($facturaPredial->data['id']);
