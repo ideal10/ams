@@ -31,17 +31,17 @@ class PayFacturaPredial extends Command
 
         $this->withProgressBar(collect($this->argument('factura_predial_id')), function ($id) use (&$processed) {
             if (($facturaPredial = FacturaPredial::find($this->argument('factura_predial_id'))) === null) {
-                $this->error("\nDebe especificar un id de factura predial válido: " . $id . "\n");
+                $this->error("\nDebe especificar un id de factura predial válido: " . $id);
                 return;
             }
 
             if ($facturaPredial->data['factura_pagada']) {
-                $this->warn("\nLa factura predial ya se encuentra pagada: " . $facturaPredial->id . "\n");
+                $this->warn("\nLa factura predial ya se encuentra pagada: " . $facturaPredial->id);
                 return;
             }
 
             if (! $facturaPredial->pay()) {
-                $this->error("\nUn error ocurrió al intentar pagar la factura predial: " . $facturaPredial->id . "\n");
+                $this->error("\nUn error ocurrió al intentar pagar la factura predial: " . $facturaPredial->id);
                 return;
             }
 
@@ -54,9 +54,11 @@ class PayFacturaPredial extends Command
             ];
         });
 
-        $this->newLine();
+        $this->newLine(2);
 
         $this->table(['ID', 'Valor', 'Predio', 'Vigencias'], $processed);
+
+        $this->newLine();
 
         $this->info(count($processed) . ' Factura(s) predial(es) pagada(s) exitosamente');
     }
