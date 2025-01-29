@@ -27,7 +27,9 @@ class PayFacturaPredial extends Command
      */
     public function handle()
     {
-        foreach ($this->argument('factura_predial_id') as $id) {
+        $processed = [];
+
+        $this->withProgressBar(collect($this->argument('factura_predial_id')), function ($id) use (&$processed) {
             if (($facturaPredial = FacturaPredial::find($this->argument('factura_predial_id'))) === null) {
                 $this->error('Debe especificar un id de factura predial válido: ' . $id);
                 continue;
@@ -50,7 +52,7 @@ class PayFacturaPredial extends Command
                 $predio->codigo_catastro . ' | ' . $predio->main_propietario()?->documento ?? 'N/A' . ' - ' . $predio->main_propietario()?->nombre_propietario ?? 'N/A',
                 implode(', ', $vigencias->toArray())
             ];
-        }
+        });
 
         $this->table(['ID', 'Valor', 'Predio', 'Vigencias'], $processed);
 
