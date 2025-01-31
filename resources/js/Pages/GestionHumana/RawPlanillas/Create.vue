@@ -7,7 +7,7 @@ import { FwbSelect } from 'flowbite-vue';
 const page = usePage();
 const errors = computed(() => page.props.errors);
 
-defineProps({ vigencias: Array });
+defineProps({ vigencias: Array, operador: String });
 
 const form = useForm({ vigencia: null, mes: null, file: null });
 </script>
@@ -21,7 +21,12 @@ const form = useForm({ vigencia: null, mes: null, file: null });
         </div>
 
         <form>
-            <p class="text-sm mx-6 mb-6">Todos los campos con (<span class="text-bs-danger font-bold">*</span>) son obligatorios</p>
+            <div class="flex justify-between">
+                <p class="text-sm mx-6 mb-6">Todos los campos con (<span class="text-bs-danger font-bold">*</span>) son obligatorios</p>
+
+                <p class="text-sm mx-6 mb-6">Operador: {{ operador }}</p>
+            </div>
+
             <div class="flex flex-row gap-4 px-6 py-2">
                 <div class="flex flex-col">
                     <label for="vigencia" class="mb-5 text-sm">Seleccione el año de pension de la planilla: <span class="text-bs-danger font-bold">*</span></label>
