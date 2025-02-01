@@ -12,288 +12,138 @@ class PredialTransactionContabilidad
 
         $DB = tenant()->financieroDB();
 
-        $facturaPredial = $predialTransaction->facturaPredial;
+        $DB->transaction(function () use ($DB, $predialTransaction, $now) {
+            $facturaPredial = $predialTransaction->facturaPredial;
 
-        $tesoliquidapredial = $DB->table('tesoliquidapredial')
-            ->where('idpredial', $facturaPredial->id)
-            ->first();
-
-        $tesoliquidapredial_dets = $DB->table('tesoliquidapredial_det')
-            ->where('idpredial', $facturaPredial->id)
-            ->get();
-
-        $DB->table('comprobante_cab')->insert([
-            'numerotipo' => $predialTransaction->id,
-            'tipo_comp' => '90',
-            'fecha' => $now->format('Y-m-d'),
-            'concepto' => 'Pago Electrónico Predial, pasarela: ' . $predialTransaction->payment_provider . ', Factura Predial #' . $facturaPredial->id,
-            'total' => $predialTransaction->amount,
-            'total_debito' => $predialTransaction->amount,
-            'total_credito' => $predialTransaction->amount,
-            'diferencia' => 0,
-            'estado' => 1
-        ]);
-
-        $strCuentaBanco = tenant()->cuentaBanco;
-        $documento_propietario = $facturaPredial->data['documento'];
-
-        foreach ($tesoliquidapredial_dets as $tesoliquidapredial_det) {
-            $estatuto = collect($facturaPredial->data['vigencias'])
-                ->where('vigencia', $tesoliquidapredial_det->vigliquidada);
-
-            if ($tesoliquidapredial_det->vigliquidada == $now->year) {
-                $codigo_ingreso = substr($tesoliquidapredial->codigocatastral, 0, 2) == '00' ? '03' : '01';
-            } else {
-                $codigo_ingreso = substr($tesoliquidapredial->codigocatastral, 0, 2) == '00' ? '04' : '02';
-            }
-
-            // buscar los descuentos a intereses y el cobro de alumbrado publico
-            $descuentoIntereses = $DB->table('tesoliquidapredial_desc')
-                ->where('id_predial', $facturaPredial)
-                ->where('vigencia', $tesoliquidapredial_det->vigliquidada)
+            $tesoliquidapredial = $DB->table('tesoliquidapredial')
+                ->where('idpredial', $facturaPredial->id)
                 ->first();
 
-            $max_vigencia_ing = $DB->table('tesoingresos_predial_det')->max('vigencia');
-
-            $tesoIngresosPredialDet = $DB->table('tesoingresos_predial_det')
-                ->where('vigencia', $max_vigencia_ing)
-                ->where('codigo', $codigo_ingreso)
+            $tesoliquidapredial_dets = $DB->table('tesoliquidapredial_det')
+                ->where('idpredial', $facturaPredial->id)
                 ->get();
 
-            foreach ($tesoIngresosPredialDet as $valueConceptos) {
-                switch ($valueConceptos->concepto) {
-                    //Impuesto predial
-                    case '20': case '21': case '22': case '23':
-                        $valCredito = $tesoliquidapredial_det->predial + $tesoliquidapredial_det->descuentos;
-                        $valDebito = $tesoliquidapredial_det->predial;
-                        $strDetalle = ($valueConceptos->concepto == '21' || $valueConceptos->concepto == '20') ? 'Ingreso Impuesto Predial Vigente ' : 'Ingreso Impuesto Predial Otras Vigencias ';
-                        $strDetalle .= $tesoliquidapredial_det->vigliquidada;
+            $DB->table('comprobante_cab')->insert([
+                'numerotipo' => $predialTransaction->id,
+                'tipo_comp' => '90',
+                'fecha' => $now->format('Y-m-d'),
+                'concepto' => 'Pago Electrónico Factura Predial #'. $facturaPredial->id . ', Pasarela: ' . $predialTransaction->payment_provider,
+                'total' => $predialTransaction->amount,
+                'total_debito' => $predialTransaction->amount,
+                'total_credito' => $predialTransaction->amount,
+                'diferencia' => 0,
+                'estado' => 1
+            ]);
 
-                        $valPpto = $estatuto['ambiental'] ? $valCredito - $tesoliquidapredial_det->medioambiente : $valCredito;
+            $strCuentaBanco = tenant()->cuentaBanco;
+            $documento_propietario = $facturaPredial->data['documento'];
 
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+            foreach ($tesoliquidapredial_dets as $tesoliquidapredial_det) {
+                $estatuto = collect($facturaPredial->data['liquidacion']['vigencias'])
+                    ->where('vigencia', $tesoliquidapredial_det->vigliquidada);
 
-                        foreach ($arrCuentasContables as $valueCuentasContables) {
-                            if ($valueCuentasContables->debito === 'S' && $valCredito > 0) {
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
-                                //Débito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
-                            }
-                        }
+                if ($tesoliquidapredial_det->vigliquidada == $now->year) {
+                    $codigo_ingreso = substr($tesoliquidapredial->codigocatastral, 0, 2) == '00' ? '03' : '01';
+                } else {
+                    $codigo_ingreso = substr($tesoliquidapredial->codigocatastral, 0, 2) == '00' ? '04' : '02';
+                }
 
-                        if ($valPpto > 0 && $valueConceptos->cuentapres) {
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
+                // buscar los descuentos a intereses y el cobro de alumbrado publico
+                $descuentoIntereses = $DB->table('tesoliquidapredial_desc')
+                    ->where('id_predial', $facturaPredial)
+                    ->where('vigencia', $tesoliquidapredial_det->vigliquidada)
+                    ->first();
 
-                        break;
+                $max_vigencia_ing = $DB->table('tesoingresos_predial_det')->max('vigencia');
 
-                    //ingreso sobretasa ambiental
-                    case '24': case '25':
-                        $valCredito = $tesoliquidapredial_det->medioambiente;
-                        $valDebito = $tesoliquidapredial_det->medioambiente;
-                        $valPpto = $tesoliquidapredial_det->medioambiente;
-                        $strDetalle = 'Ingreso sobretasa ambiental '.$tesoliquidapredial_det->vigliquidada;
-                        $strDetalleRec = 'Reconocimiento de Ingreso Sobretasa Ambiental '.$tesoliquidapredial_det->vigliquidada;
+                $tesoIngresosPredialDet = $DB->table('tesoingresos_predial_det')
+                    ->where('vigencia', $max_vigencia_ing)
+                    ->where('codigo', $codigo_ingreso)
+                    ->get();
 
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+                foreach ($tesoIngresosPredialDet as $valueConceptos) {
+                    switch ($valueConceptos->concepto) {
+                        //Impuesto predial
+                        case '20': case '21': case '22': case '23':
+                            $valCredito = $tesoliquidapredial_det->predial + $tesoliquidapredial_det->descuentos;
+                            $valDebito = $tesoliquidapredial_det->predial;
+                            $strDetalle = ($valueConceptos->concepto == '21' || $valueConceptos->concepto == '20') ? 'Ingreso Impuesto Predial Vigente ' : 'Ingreso Impuesto Predial Otras Vigencias ';
+                            $strDetalle .= $tesoliquidapredial_det->vigliquidada;
 
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            $inicioCuenta = substr($valueCuentasContables->cuenta, 0, 1);
-                            if($inicioCuenta == '2'){
-                                if($valueCuentasContables->credito === 'S' && $valCredito > 0){
+                            $valPpto = $estatuto['ambiental'] ? $valCredito - $tesoliquidapredial_det->medioambiente : $valCredito;
+
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $valueCuentasContables) {
+                                if ($valueCuentasContables->debito === 'S' && $valCredito > 0) {
                                     //Crédito
                                     $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
                                     //Débito
                                     $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                 }
-                            }else{
-                                if( $valCredito > 0){
-                                    if($valueCuentasContables->credito === 'S'){
-                                        //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
-                                    }else{
-                                        //Debito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
-                                        //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                            }
 
+                            if ($valPpto > 0 && $valueConceptos->cuentapres) {
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            }
+
+                            break;
+
+                        //ingreso sobretasa ambiental
+                        case '24': case '25':
+                            $valCredito = $tesoliquidapredial_det->medioambiente;
+                            $valDebito = $tesoliquidapredial_det->medioambiente;
+                            $valPpto = $tesoliquidapredial_det->medioambiente;
+                            $strDetalle = 'Ingreso sobretasa ambiental '.$tesoliquidapredial_det->vigliquidada;
+                            $strDetalleRec = 'Reconocimiento de Ingreso Sobretasa Ambiental '.$tesoliquidapredial_det->vigliquidada;
+
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
+                                $inicioCuenta = substr($valueCuentasContables->cuenta, 0, 1);
+                                if($inicioCuenta == '2'){
+                                    if($valueCuentasContables->credito === 'S' && $valCredito > 0){
+                                        //Crédito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
                                         //Débito
                                         $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                     }
+                                }else{
+                                    if( $valCredito > 0){
+                                        if($valueCuentasContables->credito === 'S'){
+                                            //Crédito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                        }else{
+                                            //Debito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                            //Crédito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+
+                                            //Débito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                        }
+                                    }
                                 }
                             }
-                        }
 
-                        if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
-
-                        break;
-
-                    //Ingreso sobretasa bomberil
-                    case '26': case '27':
-                        $valCredito = $tesoliquidapredial_det->bomberil;
-                        $valDebito = $tesoliquidapredial_det->bomberil;
-                        $valPpto = $tesoliquidapredial_det->bomberil;
-                        $strDetalle = 'Ingreso sobretasa Bomberil '.$tesoliquidapredial_det->vigliquidada;
-                        $strDetalleRec = 'Reconocimiento de Ingreso Sobretasa Bomberil '.$tesoliquidapredial_det->vigliquidada;
-
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
-
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            if($valueCuentasContables->credito === 'S' && $valCredito > 0){
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
-                            }else{
-                                //Debito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
-
-                                //Débito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                            if($valPpto > 0 && $valueConceptos->cuentapres){
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
-                        }
 
-                        if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
+                            break;
 
-                        break;
+                        //Ingreso sobretasa bomberil
+                        case '26': case '27':
+                            $valCredito = $tesoliquidapredial_det->bomberil;
+                            $valDebito = $tesoliquidapredial_det->bomberil;
+                            $valPpto = $tesoliquidapredial_det->bomberil;
+                            $strDetalle = 'Ingreso sobretasa Bomberil '.$tesoliquidapredial_det->vigliquidada;
+                            $strDetalleRec = 'Reconocimiento de Ingreso Sobretasa Bomberil '.$tesoliquidapredial_det->vigliquidada;
 
-                    //Descuento por pronto pago
-                    case '31':
-                        $valDebito = $tesoliquidapredial_det->descuentos;
-                        $valPpto = 0;
-                        $strDetalle = 'Descuento Pronto Pago Predial '.$tesoliquidapredial_det->vigliquidada;
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            if($valueCuentasContables->credito === 'S' && $valDebito > 0){
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, $valDebito, 0);
-                            }
-                        }
-
-                        break;
-
-                    //intereses predial
-                    case '28':
-                        $valCredito = $tesoliquidapredial_det->intpredial - $descuentoIntereses->descuentointpredial;
-                        $valDebito = $tesoliquidapredial_det->intpredial - $descuentoIntereses->descuentointpredial;
-                        $valPpto = $tesoliquidapredial_det->intpredial - $descuentoIntereses->descuentointpredial;
-                        $strDetalle = 'Intereses Predial '.$tesoliquidapredial_det->vigliquidada;
-                        $strDetalleRec = 'Reconocimiento Intereses Predial '.$tesoliquidapredial_det->vigliquidada;
-
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
-
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            if($valueCuentasContables->credito === 'S' && $valCredito > 0){
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
-                            }else{
-                                //Debito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
-
-                                //Débito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
-                            }
-                        }
-
-                        if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
-
-                        break;
-
-                    //Intereses sobretasa bomberil
-                    case '30':
-                        $valCredito = $tesoliquidapredial_det->intbomb - $descuentoIntereses->descuentointbomberil;
-                        $valDebito = $tesoliquidapredial_det->intbomb - $descuentoIntereses->descuentointbomberil;
-                        $valPpto = $tesoliquidapredial_det->intbomb - $descuentoIntereses->descuentointbomberil;
-                        $strDetalle = 'Intereses sobretasa bomberil '.$tesoliquidapredial_det->vigliquidada;
-                        $strDetalleRec = 'Reconocimiento Intereses sobretasa bomberil '.$tesoliquidapredial_det->vigliquidada;
-
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
-
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            if($valueCuentasContables->credito === 'S' && $valCredito > 0){
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
-                            }else{
-                                //Debito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
-                                //Crédito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
-
-                                //Débito
-                                $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
-                            }
-                        }
-
-                        if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
-
-                        break;
-
-                    //Intereses sobretasa ambiental
-                    case '29':
-                        $valCredito = $tesoliquidapredial_det->intmedioambiente - $descuentoIntereses->descuentointambiental;
-                        $valDebito = $tesoliquidapredial_det->intmedioambiente - $descuentoIntereses->descuentointambiental;
-                        $valPpto = $tesoliquidapredial_det->intmedioambiente - $descuentoIntereses->descuentointambiental;
-                        $strDetalle = 'Intereses sobretasa ambiental '.$tesoliquidapredial_det->vigliquidada;
-                        $strDetalleRec = 'Reconocimiento Intereses sobretasa ambiental '.$tesoliquidapredial_det->vigliquidada;
-
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
-
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            $inicioCuenta = substr($valueCuentasContables->cuenta, 0, 1);
-                            if($inicioCuenta == '2'){
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                                 if($valueCuentasContables->credito === 'S' && $valCredito > 0){
-                                    //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
-                                    //Débito
-                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
-                                }
-                            }else{
-                                if( $valCredito > 0){
-                                    if($valueCuentasContables->credito === 'S'){
-                                        //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
-                                    }else{
-                                        //Debito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
-                                        //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
-
-                                        //Débito
-                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
-                                    }
-                                }
-                            }
-                        }
-                        if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
-
-                        break;
-
-                    //Alumbrado publico
-                    case '34':
-                        $valCredito = $descuentoIntereses->val_alumbrado;
-                        $valDebito = $descuentoIntereses->val_alumbrado;
-                        $valPpto = $descuentoIntereses->val_alumbrado;
-                        $strDetalle = 'Ingreso Impuesto sobre el Servicio de Alumbrado Publico '.$tesoliquidapredial_det->vigliquidada;
-                        $strDetalleRec = 'Reconocimiento Ingreso Impuesto sobre el Servicio de Alumbrado Publico '.$tesoliquidapredial_det->vigliquidada;
-
-                        $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
-
-                        foreach ($arrCuentasContables as $key => $valueCuentasContables) {
-                            if ($valCredito > 0){
-                                if($valueCuentasContables->credito === 'S'){
                                     //Crédito
                                     $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                 }else{
@@ -306,14 +156,166 @@ class PredialTransactionContabilidad
                                     $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                 }
                             }
-                        }
-                        if($valPpto > 0 && $valueConceptos->cuentapres){
-                            $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
-                        }
-                        break;
+
+                            if($valPpto > 0 && $valueConceptos->cuentapres){
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            }
+
+                            break;
+
+                        //Descuento por pronto pago
+                        case '31':
+                            $valDebito = $tesoliquidapredial_det->descuentos;
+                            $valPpto = 0;
+                            $strDetalle = 'Descuento Pronto Pago Predial '.$tesoliquidapredial_det->vigliquidada;
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
+                                if($valueCuentasContables->credito === 'S' && $valDebito > 0){
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, $valDebito, 0);
+                                }
+                            }
+
+                            break;
+
+                        //intereses predial
+                        case '28':
+                            $valCredito = $tesoliquidapredial_det->intpredial - $descuentoIntereses->descuentointpredial;
+                            $valDebito = $tesoliquidapredial_det->intpredial - $descuentoIntereses->descuentointpredial;
+                            $valPpto = $tesoliquidapredial_det->intpredial - $descuentoIntereses->descuentointpredial;
+                            $strDetalle = 'Intereses Predial '.$tesoliquidapredial_det->vigliquidada;
+                            $strDetalleRec = 'Reconocimiento Intereses Predial '.$tesoliquidapredial_det->vigliquidada;
+
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
+                                if($valueCuentasContables->credito === 'S' && $valCredito > 0){
+                                    //Crédito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                }else{
+                                    //Debito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                    //Crédito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+
+                                    //Débito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                }
+                            }
+
+                            if($valPpto > 0 && $valueConceptos->cuentapres){
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            }
+
+                            break;
+
+                        //Intereses sobretasa bomberil
+                        case '30':
+                            $valCredito = $tesoliquidapredial_det->intbomb - $descuentoIntereses->descuentointbomberil;
+                            $valDebito = $tesoliquidapredial_det->intbomb - $descuentoIntereses->descuentointbomberil;
+                            $valPpto = $tesoliquidapredial_det->intbomb - $descuentoIntereses->descuentointbomberil;
+                            $strDetalle = 'Intereses sobretasa bomberil '.$tesoliquidapredial_det->vigliquidada;
+                            $strDetalleRec = 'Reconocimiento Intereses sobretasa bomberil '.$tesoliquidapredial_det->vigliquidada;
+
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
+                                if($valueCuentasContables->credito === 'S' && $valCredito > 0){
+                                    //Crédito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                }else{
+                                    //Debito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                    //Crédito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+
+                                    //Débito
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                }
+                            }
+
+                            if($valPpto > 0 && $valueConceptos->cuentapres){
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            }
+
+                            break;
+
+                        //Intereses sobretasa ambiental
+                        case '29':
+                            $valCredito = $tesoliquidapredial_det->intmedioambiente - $descuentoIntereses->descuentointambiental;
+                            $valDebito = $tesoliquidapredial_det->intmedioambiente - $descuentoIntereses->descuentointambiental;
+                            $valPpto = $tesoliquidapredial_det->intmedioambiente - $descuentoIntereses->descuentointambiental;
+                            $strDetalle = 'Intereses sobretasa ambiental '.$tesoliquidapredial_det->vigliquidada;
+                            $strDetalleRec = 'Reconocimiento Intereses sobretasa ambiental '.$tesoliquidapredial_det->vigliquidada;
+
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
+                                $inicioCuenta = substr($valueCuentasContables->cuenta, 0, 1);
+                                if($inicioCuenta == '2'){
+                                    if($valueCuentasContables->credito === 'S' && $valCredito > 0){
+                                        //Crédito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
+                                        //Débito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                    }
+                                }else{
+                                    if( $valCredito > 0){
+                                        if($valueCuentasContables->credito === 'S'){
+                                            //Crédito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                        }else{
+                                            //Debito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                            //Crédito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+
+                                            //Débito
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                        }
+                                    }
+                                }
+                            }
+                            if($valPpto > 0 && $valueConceptos->cuentapres){
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            }
+
+                            break;
+
+                        //Alumbrado publico
+                        case '34':
+                            $valCredito = $descuentoIntereses->val_alumbrado;
+                            $valDebito = $descuentoIntereses->val_alumbrado;
+                            $valPpto = $descuentoIntereses->val_alumbrado;
+                            $strDetalle = 'Ingreso Impuesto sobre el Servicio de Alumbrado Publico '.$tesoliquidapredial_det->vigliquidada;
+                            $strDetalleRec = 'Reconocimiento Ingreso Impuesto sobre el Servicio de Alumbrado Publico '.$tesoliquidapredial_det->vigliquidada;
+
+                            $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
+
+                            foreach ($arrCuentasContables as $key => $valueCuentasContables) {
+                                if ($valCredito > 0){
+                                    if($valueCuentasContables->credito === 'S'){
+                                        //Crédito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                    }else{
+                                        //Debito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                        //Crédito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+
+                                        //Débito
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                    }
+                                }
+                            }
+                            if($valPpto > 0 && $valueConceptos->cuentapres){
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                            }
+                            break;
+                    }
                 }
             }
-        }
+        });
     }
 
     public function insertPresupuesto($DB, $cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente) {
