@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tesoreria;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tesoreria\CreatePredialTransactionRequest;
 use App\Models\Tesoreria\PredialTransaction;
+use Illuminate\Support\Str;
 
 class WompiController extends Controller
 {
@@ -18,13 +19,15 @@ class WompiController extends Controller
             ? tenant()->wompi_integrity_secret
             : tenant()->wompi_integrity_secret_local;
 
-        $predial_transaction = PredialTransaction::create(array_merge($request->validated(), [
-            'payment_provider' => 'wompi'
-        ]));
+        $predialTransaction = new PredialTransaction;
+        $predialTransaction->uuid = Str::uuid7();
+        $predialTransaction->payment_provider = 'wompi';
+        $predialTransaction->fill($request->validated()->except('extra_data'));
+        $predialTransaction->amount = $predialTransaction->facturaPredial->data['totales']['liquidacion'];
 
         $integrity_signature =
-            $predial_transaction->uuid .
-            ($predial_transaction->amount * 100) .
+            $predialTransaction->uuid .
+            ($predialTransaction->amount * 100) .
             'COP' .
             $integrity_secret;
 
@@ -32,21 +35,23 @@ class WompiController extends Controller
 
         $transaction_data = [
             'currency' => 'COP',
-            'amountInCents' => ($predial_transaction->amount * 100),
-            'reference' => $predial_transaction->uuid,
+            'amountInCents' => ($predialTransaction->amount * 100),
+            'reference' => $predialTransaction->uuid,
             'publicKey' => $public_key,
             'signature' => ['integrity' => $sha_integrity_signature],
-            'redirectUrl' => route('public.wompi.review', $predial_transaction),
+            'redirectUrl' => route('public.wompi.review', $predialTransaction),
         ];
 
-        $predial_transaction->data_transaction = $transaction_data;
-        $predial_transaction->save();
+        $predialTransaction->data_transaction = $transaction_data;
+        $predialTransaction->save();
 
         return response()->json($transaction_data);
     }
 
-    public function reviewPayment(PredialTransaction $transaction)
+    public function reviewPayment(PredialTransaction $predialTransaction)
     {
-        return inertia('Public/Wompi/Review', ['predialTransaction' => $transaction->load('facturaPredial')->toArray()]);
+        return inertia('Public/Wompi/Review', [
+            'predialTransaction' => $predialTransaction->load('facturaPredial')->toArray()
+        ]);
     }
 }

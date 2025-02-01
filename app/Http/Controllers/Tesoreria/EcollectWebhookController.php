@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tesoreria;
 
+use App\Helpers\Tesoreria\PredialTransactionContabilidad;
 use App\Models\Tesoreria\PredialTransaction;
 use App\Models\Tesoreria\Estatuto;
 use App\Models\Tesoreria\Tesoreciboelectronico;
@@ -426,9 +427,7 @@ class EcollectWebhookController extends Controller
             throw new \Exception('Error obteniendo el SessionToken: ' . $response->body());
         }
 
-        Log::info('SessionToken Response: ' . print_r($response->json(), true));
-
-        return $response->json();
+        return $response->json()['SessionToken'];
     }
 
     /**
@@ -444,31 +443,25 @@ class EcollectWebhookController extends Controller
             : config('services.ecollect.endpoint_local');
         $entity_code = tenant('ecollect_entity_code');
 
-        try {
-            $sessionToken = Static::getSessionToken()['SessionToken'];
-            $response = Http::withoutVerifying()
-                ->withHeaders(['Authorization' => 'Bearer ' . $sessionToken])
-                ->post($base_url . '/getTransactionInformation', [
-                    'EntityCode' => $entity_code,
-                    'TicketId' => $transactionId,
-                    'SessionToken' => $sessionToken
-                ]);
+        $sessionToken = Static::getSessionToken();
+        $response = Http::withoutVerifying()
+            ->withHeaders(['Authorization' => 'Bearer ' . $sessionToken])
+            ->post($base_url . '/getTransactionInformation', [
+                'EntityCode' => $entity_code,
+                'TicketId' => $transactionId,
+                'SessionToken' => $sessionToken
+            ]);
 
-            if ($response->failed()) {
-                throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
-            }
-
-            return $response->json();
-        } catch (\Exception $e) {
-            return ['error' => $e->getMessage()];
+        if ($response->failed()) {
+            throw new \Exception('Error obteniendo información de la transacción: ' . $response->body());
         }
+
+        return $response->json();
     }
 
-    public function handleWebhook(PredialTransaction $predialTransaction, Request $request)
+    public function handleReview(PredialTransaction $predialTransaction, Request $request)
     {
-        if ($predialTransaction->status === 'success' && !$request->has('force')) {
-            // We dont have to reprocess the transaction if it was already successful
-            // unless we ask for it using ?force=true
+        if ($predialTransaction->status === 'success') {
             return inertia('Public/Ecollect/Review', ['data' => $predialTransaction->data_webhook]);
         }
 
@@ -508,5 +501,71 @@ class EcollectWebhookController extends Controller
             $predialTransaction->update(['status' => 'failed', 'data_webhook' => $transaction]);
             throw new \Exception('Error obteniendo información de la transacción'); // TODO: FIXME
         }
+    }
+
+    public function handleWebhook(Request $request)
+    {
+        $webhook_data = $request->validate([
+            'TicketId' => ['required', 'string'],
+            'TranState' => ['required', 'string'],
+            'ReturnCode' => ['required', 'string'],
+            'ReferenceArray' => ['required', 'array'],
+        ]);
+
+        $predialTransaction = PredialTransaction::where('uuid', $webhook_data['ReferenceArray'][1])->first();
+
+        if ($predialTransaction->status === 'success') {
+            return response()->noContent(200);
+        }
+
+        if (!isset($webhook_data) || array_key_exists('error', $webhook_data)) {
+            $predialTransaction->status = 'pending';
+            $predialTransaction->data_webhook = $webhook_data;
+            $predialTransaction->save();
+
+            abort(400, 'Error obteniendo información de la transacción');
+        }
+
+        if ($webhook_data['ReturnCode'] !== 'SUCCESS') {
+            $predialTransaction->status = 'failed';
+            $predialTransaction->data_webhook = $webhook_data;
+            $predialTransaction->save();
+
+            abort(400, 'Error en la transacción');
+        }
+
+        switch ($webhook_data['TranState']) {
+            case 'OK':
+                $predialTransaction->facturaPredial->pay();
+
+                $predialContabilidad = new PredialTransactionContabilidad;
+                $predialContabilidad->transferenciaAprovada($predialTransaction);
+
+                $predialTransaction->status = 'success';
+                $predialTransaction->data_webhook = $webhook_data;
+                $predialTransaction->save();
+                break;
+
+            default:
+                Log::warning('Transaction status unknown: ' . $webhook_data['TranState']);
+            case 'CREATED':
+            case 'BANK':
+            case 'CAPTURED':
+            case 'PENDING':
+                $predialTransaction->status = 'pending';
+                $predialTransaction->data_webhook = $webhook_data;
+                $predialTransaction->save();
+                break;
+
+            case 'FAILED':
+            case 'EXPIRED':
+            case 'NOT_AUTHORIZED':
+                $predialTransaction->status = 'failed';
+                $predialTransaction->data_webhook = $webhook_data;
+                $predialTransaction->save();
+                break;
+        }
+
+        Log::info('ecollect webhook transaction details: ' . print_r($webhook_data, true));
     }
 }
