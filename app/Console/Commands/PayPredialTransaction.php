@@ -13,7 +13,7 @@ class PayPredialTransaction extends Command
 {
     use TenantAwareCommand, HasATenantsOption;
 
-    protected $signature = 'ams:pay-predial-transaction {predial_transaction_id*} {-S|--update-state} {--U|uuid}';
+    protected $signature = 'ams:pay-predial-transaction {--S|update-state} {--U|uuid} {predial_transaction_id*}';
 
     protected $description = '';
 
