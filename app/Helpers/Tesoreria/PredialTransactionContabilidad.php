@@ -41,8 +41,10 @@ class PredialTransactionContabilidad
             $documento_propietario = $facturaPredial->data['documento'];
 
             foreach ($tesoliquidapredial_dets as $tesoliquidapredial_det) {
-                $estatuto = collect($facturaPredial->data['liquidacion']['vigencias'])
-                    ->where('vigencia', $tesoliquidapredial_det->vigliquidada);
+                $estatutos = collect($facturaPredial->data['liquidacion']['vigencias'])
+                    ->where('vigencia', $tesoliquidapredial_det->vigliquidada)
+                    ->pluck('estatuto');
+                $estatuto = $estatutos[0];
 
                 if ($tesoliquidapredial_det->vigliquidada == $now->year) {
                     $codigo_ingreso = substr($tesoliquidapredial->codigocatastral, 0, 2) == '00' ? '03' : '01';
@@ -52,7 +54,7 @@ class PredialTransactionContabilidad
 
                 // buscar los descuentos a intereses y el cobro de alumbrado publico
                 $descuentoIntereses = $DB->table('tesoliquidapredial_desc')
-                    ->where('id_predial', $facturaPredial)
+                    ->where('id_predial', $facturaPredial->id)
                     ->where('vigencia', $tesoliquidapredial_det->vigliquidada)
                     ->first();
 
