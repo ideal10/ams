@@ -50,6 +50,8 @@ class GenerateCarteraPredial implements ShouldQueue
         $propietarioNombre = $propietario->nombre_propietario !== null ? $propietario->nombre_propietario : '';
 
         foreach ($liquidacion['vigencias'] as $result) {
+            if ($result['estatuto'] === null || $result['tasa_por_mil'] < 0) continue;
+
             fputcsv($csv, [
                 $liquidacion['predio_id'],
                 $predio->codigo_catastro,
@@ -117,12 +119,12 @@ class GenerateCarteraPredial implements ShouldQueue
             $liquidador->liquidar($predio, now: $this->now);
             $liquidacion = $liquidador->toArray();
 
+            if ($liquidacion === null) continue;
+            if (count($liquidacion['vigencias']) < 0) continue;
             if ($liquidacion['total_liquidacion'] < $this->carteraPredial->min_deuda) continue;
 
-            if ($liquidacion !== null && count($liquidacion['vigencias']) > 0) {
-                // Save the liquidacion to a file
-                $this->append_csv($csv, $liquidacion, $predio, $informacion, $propietario);
-            }
+            // Save the liquidacion to a file
+            $this->append_csv($csv, $liquidacion, $predio, $informacion, $propietario);
         }
 
         fclose($csv);
