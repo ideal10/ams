@@ -12,7 +12,9 @@ class PredialTransactionContabilidad
 
         $DB = tenant()->financieroDB();
 
-        $DB->transaction(function () use ($DB, $predialTransaction, $now) {
+        $DB->beginTransaction();
+
+        try {
             $facturaPredial = $predialTransaction->facturaPredial;
 
             $tesoliquidapredial = $DB->table('tesoliquidapredial')
@@ -315,7 +317,12 @@ class PredialTransactionContabilidad
                     }
                 }
             }
-        });
+
+            $DB->commit();
+        } catch (\Throwable $e) {
+            $DB->rollBack();
+            throw $e;
+        }
     }
 
     public function insertPresupuesto($DB, $cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente) {
