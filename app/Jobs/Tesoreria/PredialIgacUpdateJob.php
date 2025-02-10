@@ -58,12 +58,19 @@ class PredialIgacUpdateJob implements ShouldQueue
             $detail = $this->update->predial_igac_update_details()->create(array_merge((array) $r1_data, ['line' => $line]));
 
             // Find or create Predio
-            Predio::upsert([[
-                'codigo_catastro' => $r1_data->codigo_catastro,
-                'total' => $r1_data->total
-            ]], ['codigo_catastro'], ['total']);
+            $predio = Predio::firstWhere(['codigo_catastro' => $r1_data->codigo_catastro]);
 
-            $predio = Predio::where(['codigo_catastro' => $r1_data->codigo_catastro])->firstOrFail();
+            if ($predio === null) {
+                $predio = new Predio;
+                $predio->codigo_catastro = $r1_data->codigo_catastro;
+            }
+
+            $predio->total = $r1_data->total;
+            $predio->save();
+
+            $propietario = $predio->propietarios()->firstWhere([
+                ['orden', '', $r1_data->orden]
+            ]);
 
             $predio->propietarios()->upsert([[
                 'orden' => $r1_data->orden,
