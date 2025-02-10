@@ -22,7 +22,7 @@ class WompiController extends Controller
         $predialTransaction = new PredialTransaction;
         $predialTransaction->uuid = Str::uuid7();
         $predialTransaction->payment_provider = 'wompi';
-        $predialTransaction->fill($request->validated()->except('extra_data'));
+        $predialTransaction->fill($request->safe()->except('extra_data'));
         $predialTransaction->amount = $predialTransaction->facturaPredial->data['totales']['liquidacion'];
 
         $integrity_signature =

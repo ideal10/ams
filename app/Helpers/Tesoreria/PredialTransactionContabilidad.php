@@ -37,7 +37,12 @@ class PredialTransactionContabilidad
                 'estado' => 1
             ]);
 
-            $strCuentaBanco = tenant()->cuentaBanco;
+            $strCuentaBanco = tenant('cuentaBanco');
+
+            if (empty($strCuentaBanco)) {
+                throw new \Exception('No se ha configurado la cuenta bancaria para realizar la contabilidad');
+            }
+
             $documento_propietario = $facturaPredial->data['documento'];
 
             foreach ($tesoliquidapredial_dets as $tesoliquidapredial_det) {
@@ -81,9 +86,9 @@ class PredialTransactionContabilidad
                             foreach ($arrCuentasContables as $valueCuentasContables) {
                                 if ($valueCuentasContables->debito === 'S' && $valCredito > 0) {
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario, $strDetalle, 0, $valCredito);
                                     //Débito
-                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario, $strDetalle, $valDebito, 0);
                                 }
                             }
 
