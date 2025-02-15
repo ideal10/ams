@@ -47,7 +47,7 @@ class EcollectController extends Controller
                 'SrvCode' => $this->service_code,
                 'SessionToken' => $sessionToken,
                 'TransValue' => $predialTransaction->amount,
-                'URLRedirect' => route('public.ecollect.review', $predialTransaction),
+                'URLRedirect' => route('public.ecollect.review', ['predialTransaction' => $predialTransaction]),
                 'URLResponse' => route('public.ecollect.webhook'),
             ];
 
