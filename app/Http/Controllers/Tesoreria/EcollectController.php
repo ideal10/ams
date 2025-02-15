@@ -33,7 +33,7 @@ class EcollectController extends Controller
         $predialTransaction = new PredialTransaction;
         $predialTransaction->uuid = Str::uuid7();
         $predialTransaction->payment_provider = 'ecollect';
-        $predialTransaction->fill($request->validated()->except('extra_data'));
+        $predialTransaction->fill($request->safe()->except('extra_data'));
         $predialTransaction->amount = $predialTransaction->facturaPredial->data['totales']['liquidacion'];
 
         try {
