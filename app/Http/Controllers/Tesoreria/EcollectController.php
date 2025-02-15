@@ -36,6 +36,8 @@ class EcollectController extends Controller
         $predialTransaction->fill($request->safe()->except('extra_data'));
         $predialTransaction->amount = $predialTransaction->facturaPredial->data['totales']['liquidacion'];
 
+        $predialTransaction->save();
+
         try {
             $sessionToken = EcollectWebhookController::getSessionToken();
 
