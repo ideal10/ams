@@ -1,6 +1,7 @@
 <script setup>
 import Layout from '~Layouts/Private.vue'
 import SearchPredio from '~Components/SearchPredio.vue'
+import { router, Link } from '@inertiajs/vue3'
 
 const title = 'Consultar Predio - Factura Predial'
 
