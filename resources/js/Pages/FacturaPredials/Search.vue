@@ -21,6 +21,7 @@ defineProps({ predios: Array })
                     </svg>
                 </Link>
             </div>
+            
             <section class="border-t-2 mt-2 pt-6">
                 <SearchPredio :href="route('factura_predials.create')" :predios="predios" />
             </section>
