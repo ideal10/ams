@@ -326,7 +326,7 @@ class Liquidacion
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
                 false
-            ) : 0;
+            ) : 0;dd($result['bomberil_descuento_intereses']);
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
             $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental === 1 ? $this->calculate_tarifa(

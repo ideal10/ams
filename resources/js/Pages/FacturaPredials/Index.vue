@@ -17,7 +17,10 @@ const softDeleteId = ref(null)
 function closeModal (accept) {
     if (accept) {
         axios.delete(route('factura_predials.destroy', softDeleteId.value))
-        .then(router.reload())
+        .then(() =>{
+            //router.reload()
+            router.reload({ only: ['facturaPredials'] });
+        })
     }
 
     isShowModal.value = false
@@ -29,13 +32,22 @@ function showModal (id) {
     isShowModal.value = true
 }
 
-function softDelete(selectedElements) {
+/* function softDelete(selectedElements) {
     selectedElements.forEach(async x =>
         await axios.delete(route('factura_predials.destroy', x.id))
     )
 
     router.reload()
+} */
+
+async function softDelete(selectedElements) {
+    await Promise.all(selectedElements.map(x => 
+        axios.delete(route('factura_predials.destroy', x.id))
+    ));
+    router.reload({ only: ['facturaPredials'] });
+    //router.reload();
 }
+
 </script>
 
 <template>
