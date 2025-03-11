@@ -140,9 +140,14 @@ class Liquidacion
         $info = $this->predio->informacion_on($avaluo->vigencia);
         $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
 
+        // Convert dates from UTC in database to local timezone
+        // TODO: This is a workaround, this is not good, this needs to be solved in another way later
+        $info_created_at = Carbon::create($info->created_at, timezone: 'America/Bogota');
+        $info_anterior_created_at = Carbon::create($info_anterior->created_at, timezone: 'America/Bogota');
+
         $has_changed = $info_anterior === null ||
-            Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
-            Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
+            Carbon::create($avaluo->vigencia, timezone: 'America/Bogota')->year != $info_created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
             ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
         $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
