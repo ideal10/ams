@@ -251,6 +251,7 @@ class Liquidacion
             ?? $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
+                dd($liquidacion_anterior);
                 $liquidacion_anterior = $liquidacion_anterior > $result['estatuto']->min_predial ? $liquidacion_anterior : $result['estatuto']->min_predial;
                 $result = $this->do_norma_predial($avaluo, $result, $liquidacion_anterior);
             }
