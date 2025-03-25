@@ -36,6 +36,7 @@ class Liquidacion
     public float $total_ambiental_intereses = 0;
     public float $total_ambiental_descuento_intereses = 0;
     public float $total_alumbrado = 0;
+    public float $total_cobro_recibo_caja = 0;
     public float $total_intereses = 0;
     public float $intereses_totales_sin_descuento = 0;
 
@@ -64,6 +65,7 @@ class Liquidacion
         $this->total_ambiental_intereses = 0;
         $this->total_ambiental_descuento_intereses = 0;
         $this->total_alumbrado = 0;
+        $this->total_cobro_recibo_caja = 0;
         $this->total_intereses = 0;
         $this->intereses_totales_sin_descuento = 0;
 
@@ -113,6 +115,7 @@ class Liquidacion
             'total_ambiental_intereses' => $this->total_ambiental_intereses,
             'total_ambiental_descuento_intereses' => $this->total_ambiental_descuento_intereses,
             'total_alumbrado' => $this->total_alumbrado,
+            'total_cobro_recibo_caja' => $this->total_cobro_recibo_caja,
             'total_intereses' => $this->total_intereses,
             'intereses_totales_sin_descuento' => $this->intereses_totales_sin_descuento
         ];
@@ -204,6 +207,7 @@ class Liquidacion
             'bomberil' => 0,
             'ambiental' => 0,
             'alumbrado' => 0,
+            'cobro_recibo_caja' => 0,
             'total_liquidacion' => 0,
             'dias_mora' => 0,
             'predial_intereses' => 0,
@@ -301,6 +305,10 @@ class Liquidacion
             }
         }
 
+        if ($result['estatuto']->recibo_caja > 0) {
+            $result['cobro_recibo_caja'] = $result['estatuto']->recibo_caja;
+        }
+
         $result['total_liquidacion'] = Round::pesos(
             $result['predial'] +
             $result['bomberil'] +
@@ -379,6 +387,7 @@ class Liquidacion
         $this->total_ambiental_intereses += $result['ambiental_intereses'];
         $this->total_ambiental_descuento_intereses += $result['ambiental_descuento_intereses'];
         $this->total_alumbrado += $result['alumbrado'];
+        $this->total_cobro_recibo_caja += $result['cobro_recibo_caja'];
         $this->total_intereses += $result['total_intereses'];
         $this->intereses_totales_sin_descuento += $result['intereses_totales_sin_descuento'];
 
