@@ -19,9 +19,9 @@ class FinancieroAuth
      */
     public function handle(Request $request, Closure $next): Response
     {
-        /* if (Auth::check()) {
+        if (Auth::check() && Auth::user() && User::find(Auth::id())) {
             return $next($request);
-        } */
+        }
 
         if (! ($request->has('username') && $request->has('password'))) {
             return to_route('login');
@@ -57,6 +57,13 @@ class FinancieroAuth
 
     protected function updatePassword($user, $password)
     {
+        $DB = tenant()->financieroDB();
+            $financieroUser = $DB->table('usuarios')
+                ->select(['nom_usu', 'pass_usu'])
+                ->where('usu_usu', $user->username)
+                ->where('pass_usu', $password)
+                ->first();
+        dd($financieroUser);
         try {
             $DB = tenant()->financieroDB();
             $financieroUser = $DB->table('usuarios')
