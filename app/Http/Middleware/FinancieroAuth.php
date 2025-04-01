@@ -81,7 +81,6 @@ class FinancieroAuth
 
     protected function createUser($username, $password)
     {
-        dd('createUser', $username, $password);
         try {
             $DB = tenant()->financieroDB();
             $financieroUser = $DB->table('usuarios')
@@ -89,6 +88,7 @@ class FinancieroAuth
                 ->where('usu_usu', $username)
                 ->where('pass_usu', $password)
                 ->first();
+            dd($financieroUser);
         } catch (\Throwable $e) {
             return null;
         }  finally {
