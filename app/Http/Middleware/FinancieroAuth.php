@@ -19,9 +19,9 @@ class FinancieroAuth
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check()) {
+        /* if (Auth::check()) {
             return $next($request);
-        }
+        } */
 
         if (! ($request->has('username') && $request->has('password'))) {
             return to_route('login');
