@@ -81,6 +81,7 @@ class FinancieroAuth
 
     protected function createUser($username, $password)
     {
+        dd('createUser', $username, $password);
         try {
             $DB = tenant()->financieroDB();
             $financieroUser = $DB->table('usuarios')
