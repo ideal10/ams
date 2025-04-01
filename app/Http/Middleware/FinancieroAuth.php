@@ -31,7 +31,7 @@ class FinancieroAuth
         $password = $request->input('password');
 
         $user = User::where('username', $username)->first();
-
+        dd($user);
         if ($user === null) {
             $user = $this->createUser($username, $password);
 
@@ -57,6 +57,13 @@ class FinancieroAuth
 
     protected function updatePassword($user, $password)
     {
+        $DB = tenant()->financieroDB();
+            $financieroUser = $DB->table('usuarios')
+                ->select(['nom_usu', 'pass_usu'])
+                ->where('usu_usu', $user->username)
+                ->where('pass_usu', $password)
+                ->first();
+        dd($financieroUser);
         try {
             $DB = tenant()->financieroDB();
             $financieroUser = $DB->table('usuarios')
@@ -81,15 +88,13 @@ class FinancieroAuth
 
     protected function createUser($username, $password)
     {
-        $DB = tenant()->financieroDB();
+        try {
+            $DB = tenant()->financieroDB();
             $financieroUser = $DB->table('usuarios')
                 ->select(['nom_usu', 'pass_usu'])
                 ->where('usu_usu', $username)
                 ->where('pass_usu', $password)
                 ->first();
-            dd($financieroUser);
-        /* try {
-            
         } catch (\Throwable $e) {
             return null;
         }  finally {
@@ -98,7 +103,7 @@ class FinancieroAuth
 
         if ($financieroUser === null) {
             return null;
-        } */
+        }
 
         return User::create([
             'name' => $financieroUser->nom_usu,
