@@ -81,14 +81,15 @@ class FinancieroAuth
 
     protected function createUser($username, $password)
     {
-        try {
-            $DB = tenant()->financieroDB();
+        $DB = tenant()->financieroDB();
             $financieroUser = $DB->table('usuarios')
                 ->select(['nom_usu', 'pass_usu'])
                 ->where('usu_usu', $username)
                 ->where('pass_usu', $password)
                 ->first();
             dd($financieroUser);
+        /* try {
+            
         } catch (\Throwable $e) {
             return null;
         }  finally {
@@ -97,7 +98,7 @@ class FinancieroAuth
 
         if ($financieroUser === null) {
             return null;
-        }
+        } */
 
         return User::create([
             'name' => $financieroUser->nom_usu,
