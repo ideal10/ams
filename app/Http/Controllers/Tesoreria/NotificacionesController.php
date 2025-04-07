@@ -26,10 +26,12 @@ class NotificacionesController extends Controller
 
     public function pdfRes(Request $request ) {
 
-        $resolucion = FacturasMasivas::where('resolucion', $request->resolucion)->get();
-        $configBasica = DB::table('configbasica')->where('estado', 'S')->first();
+        $DB = tenant()->financieroDB();
 
-        $tesoParametros = DB::table('tesoparametros')->where('estado', 'S')->first();
+        $resolucion = FacturasMasivas::where('resolucion', $request->resolucion)->get();
+        $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
+
+        $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
 
         //informacion del predio
 
