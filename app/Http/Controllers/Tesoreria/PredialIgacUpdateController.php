@@ -21,7 +21,7 @@ class PredialIgacUpdateController extends Controller
     {
         return inertia('Tesoreria/PredialIgacUpdates/Create', ['types' => [
             ['value' => 'r1', 'name' => 'IGAC Anual R1'],
-            ['value' => 'res', 'name' => 'Resolución IGAC'],
+            //['value' => 'res', 'name' => 'Resolución IGAC'],
         ]]);
     }
 
