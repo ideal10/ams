@@ -129,6 +129,8 @@ class PrescripcionController extends Controller
                 ]);
             }
 
+            $DB = tenant()->financieroDB();
+            
             foreach ($arrConceptosPredial as $concepto) {
                 
                 if($concepto->debito == 'S'){
