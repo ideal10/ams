@@ -7,8 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\FacturaPredial;
 use App\Models\Tesoreria\Predio;
 use App\Models\Tesoreria\Prescripcion;
+use App\Models\Tesoreria\PredioAvaluo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\UnauthorizedException;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class PrescripcionController extends Controller
 {
@@ -22,8 +25,8 @@ class PrescripcionController extends Controller
                 return [
                     'id' => $prescripcion->id,
                     'created_at' => $prescripcion->created_at,
-                    'codigo_catastro' => $prescripcion->facturaPredial->data['codigo_catastro'],
-                    'contribuyente' => $prescripcion->facturaPredial->data['documento'] . ' - ' . $prescripcion->facturaPredial->data['nombre_propietario'],
+                    'codigo_catastro' => $prescripcion->data['codigo_catastro'],
+                    'contribuyente' => $prescripcion->data['documento'] . ' - ' . $prescripcion->data['nombre_propietario'],
                     'resolucion' => $prescripcion->resolucion,
                     'fecha' => $prescripcion->fecha,
                     'canDelete' => false,
@@ -48,7 +51,6 @@ class PrescripcionController extends Controller
     {
         $predio = Predio::find($request->input('predio'));
         $predio_show = Predio::show($predio, false);
-
         //$vigMaxVigencia = max($predio_show['liquidacion']['vigencias']);
 
         return inertia('Prescripcions/Create', [
@@ -75,6 +77,7 @@ class PrescripcionController extends Controller
      */
     public function store(Request $request)
     {
+        
         $input = $request->validate([
             'resolucion' => ['required', 'string'],
             'fecha' => ['required', 'date'],
@@ -82,7 +85,8 @@ class PrescripcionController extends Controller
         ]);
         $data = $input['data'];
 
-        $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
+
+        /* $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
 
         $old_liquidacion_id = OldLiquidacion::save($data['liquidacion'], $request->user()?->name ?? 'Usuario Publico');
 
@@ -99,14 +103,31 @@ class PrescripcionController extends Controller
             'user_id' => $request->user()->id
         ]);
 
-        $facturaPredial->pay();
+        $facturaPredial->pay(); */
+
+        
+
+        $selected_vigencias = array_filter($data['liquidacion']['vigencias'], function ($vigencia) {
+            return $vigencia['selected'] ?? $vigencia['isSelected'] ?? false;
+        });
+
+        foreach ($selected_vigencias as $vigencia) {
+            $predio_avaluo = PredioAvaluo::where('predio_id', $data['id'])
+                ->where('vigencia', $vigencia['vigencia'])
+                ->first();
+            if ($predio_avaluo) {
+                $predio_avaluo->update([
+                    'pagado' => 1
+                ]);
+            }
+        }
 
         $prescripcion = Prescripcion::create([
             'ip' => $request->ip(),
             'resolucion' => $input['resolucion'],
             'fecha' => $input['fecha'],
-            'factura_predial_id' => $facturaPredial->id,
-            'user_id' => $request->user()->id
+            'data' => $data,
+            'user_id' => Auth::user()->id
         ]);
 
         return response()->json(['id' => $prescripcion->id]);
@@ -117,7 +138,13 @@ class PrescripcionController extends Controller
      */
     public function show(Prescripcion $prescripcion)
     {
-        //
+        if (($prescripcion->data['private'] ?? false) && !Auth::check()) {
+            return tenant() ? to_route('login') : throw new UnauthorizedException();
+        }
+
+        return Pdf::loadView('pdf.prescripcion', [
+            'prescripcion' => $prescripcion
+        ])->stream($prescripcion->id . '_' . now()->format('YmdHis') . '_estado-cuenta.pdf');
     }
 
     /**
