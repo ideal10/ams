@@ -130,6 +130,7 @@ class PrescripcionController extends Controller
             }
 
             foreach ($arrConceptosPredial as $concepto) {
+                
                 if($concepto->debito == 'S'){
                     $debito = $vigencia['predial'];
                     $credito = 0;
@@ -148,7 +149,11 @@ class PrescripcionController extends Controller
                     'valdebito' => $debito,
                     'valcredito' => $credito,
                     'estado' => '1',
-                    'vigencia' => $vigencia['vigencia']
+                    'vigencia' => $vigencia['vigencia'],
+                    'numacti' => 0,
+                    'cantarticulo' => 0,
+                    'bodega_ubicacion' => '',
+                    'cedula_catastral' => ''
                 ]);
                 
             }
@@ -172,7 +177,13 @@ class PrescripcionController extends Controller
                     'valdebito' => $debito,
                     'valcredito' => $credito,
                     'estado' => '1',
-                    'vigencia' => $vigencia['vigencia']
+                    'vigencia' => $vigencia['vigencia'],
+                    'numerotipo' => $prescripcion->id,
+                    'tipo_comp' => '18',
+                    'numacti' => 0,
+                    'cantarticulo' => 0,
+                    'bodega_ubicacion' => '',
+                    'cedula_catastral' => ''
                 ]);
                 
             }
@@ -196,7 +207,13 @@ class PrescripcionController extends Controller
                     'valdebito' => $debito,
                     'valcredito' => $credito,
                     'estado' => '1',
-                    'vigencia' => $vigencia['vigencia']
+                    'vigencia' => $vigencia['vigencia'],
+                    'numerotipo' => $prescripcion->id,
+                    'tipo_comp' => '18',
+                    'numacti' => 0,
+                    'cantarticulo' => 0,
+                    'bodega_ubicacion' => '',
+                    'cedula_catastral' => ''
                 ]);
                 
             }
