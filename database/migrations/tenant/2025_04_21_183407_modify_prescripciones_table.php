@@ -12,6 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('prescripcions', function (Blueprint $table) {
+            $table->dropForeign('prescripcions_factura_predial_id_foreign');
             $table->dropColumn('factura_predial_id');
             $table->text('data')->nullable();
         });
