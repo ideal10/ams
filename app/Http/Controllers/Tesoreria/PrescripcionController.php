@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\UnauthorizedException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 
 class PrescripcionController extends Controller
 {
@@ -151,7 +152,7 @@ class PrescripcionController extends Controller
                     'valdebito' => $debito,
                     'valcredito' => $credito,
                     'estado' => '1',
-                    'vigencia' => $vigencia['vigencia'],
+                    'vigencia' => Carbon::now()->format('Y'),
                     'numacti' => 0,
                     'cantarticulo' => 0,
                     'bodega_ubicacion' => '',
@@ -179,7 +180,7 @@ class PrescripcionController extends Controller
                     'valdebito' => $debito,
                     'valcredito' => $credito,
                     'estado' => '1',
-                    'vigencia' => $vigencia['vigencia'],
+                    'vigencia' => Carbon::now()->format('Y'),
                     'numerotipo' => $prescripcion->id,
                     'tipo_comp' => '18',
                     'numacti' => 0,
@@ -209,7 +210,7 @@ class PrescripcionController extends Controller
                     'valdebito' => $debito,
                     'valcredito' => $credito,
                     'estado' => '1',
-                    'vigencia' => $vigencia['vigencia'],
+                    'vigencia' => Carbon::now()->format('Y'),
                     'numerotipo' => $prescripcion->id,
                     'tipo_comp' => '18',
                     'numacti' => 0,
