@@ -36,6 +36,7 @@ class Liquidacion
     public float $total_ambiental_intereses = 0;
     public float $total_ambiental_descuento_intereses = 0;
     public float $total_alumbrado = 0;
+    public float $total_cobro_recibo_caja = 0;
     public float $total_intereses = 0;
     public float $intereses_totales_sin_descuento = 0;
 
@@ -64,6 +65,7 @@ class Liquidacion
         $this->total_ambiental_intereses = 0;
         $this->total_ambiental_descuento_intereses = 0;
         $this->total_alumbrado = 0;
+        $this->total_cobro_recibo_caja = 0;
         $this->total_intereses = 0;
         $this->intereses_totales_sin_descuento = 0;
 
@@ -113,6 +115,7 @@ class Liquidacion
             'total_ambiental_intereses' => $this->total_ambiental_intereses,
             'total_ambiental_descuento_intereses' => $this->total_ambiental_descuento_intereses,
             'total_alumbrado' => $this->total_alumbrado,
+            'total_cobro_recibo_caja' => $this->total_cobro_recibo_caja,
             'total_intereses' => $this->total_intereses,
             'intereses_totales_sin_descuento' => $this->intereses_totales_sin_descuento
         ];
@@ -140,9 +143,14 @@ class Liquidacion
         $info = $this->predio->informacion_on($avaluo->vigencia);
         $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
 
+        // Convert dates from UTC in database to local timezone
+        // TODO: This is a workaround, this is not good, this needs to be solved in another way later
+        $info_created_at = Carbon::create($info->created_at, timezone: 'America/Bogota');
+        $info_anterior_created_at = Carbon::create($info_anterior->created_at, timezone: 'America/Bogota');
+
         $has_changed = $info_anterior === null ||
-            Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
-            Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
+            Carbon::create($avaluo->vigencia, timezone: 'America/Bogota')->year != $info_created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
             ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
         $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
@@ -199,6 +207,7 @@ class Liquidacion
             'bomberil' => 0,
             'ambiental' => 0,
             'alumbrado' => 0,
+            'cobro_recibo_caja' => 0,
             'total_liquidacion' => 0,
             'dias_mora' => 0,
             'predial_intereses' => 0,
@@ -246,6 +255,7 @@ class Liquidacion
             ?? $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
+                $liquidacion_anterior['predial'] = $liquidacion_anterior['predial'] > $result['estatuto']->min_predial ? $liquidacion_anterior['predial'] : $result['estatuto']->min_predial;
                 $result = $this->do_norma_predial($avaluo, $result, $liquidacion_anterior);
             }
         }
@@ -295,6 +305,10 @@ class Liquidacion
             }
         }
 
+        if ($result['estatuto']->recibo_caja > 0) {
+            $result['cobro_recibo_caja'] = $result['estatuto']->recibo_caja;
+        }
+
         $result['total_liquidacion'] = Round::pesos(
             $result['predial'] +
             $result['bomberil'] +
@@ -322,14 +336,14 @@ class Liquidacion
             );
 
             $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil === 1 ? $this->calculate_tarifa(
+            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil == 1 ? $this->calculate_tarifa(
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
                 false
             ) : 0;
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
-            $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental === 1 ? $this->calculate_tarifa(
+            $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental == 1 ? $this->calculate_tarifa(
                 $result['ambiental_intereses'],
                 $this->descuento_intereses,
                 false
@@ -373,6 +387,7 @@ class Liquidacion
         $this->total_ambiental_intereses += $result['ambiental_intereses'];
         $this->total_ambiental_descuento_intereses += $result['ambiental_descuento_intereses'];
         $this->total_alumbrado += $result['alumbrado'];
+        $this->total_cobro_recibo_caja += $result['cobro_recibo_caja'];
         $this->total_intereses += $result['total_intereses'];
         $this->intereses_totales_sin_descuento += $result['intereses_totales_sin_descuento'];
 

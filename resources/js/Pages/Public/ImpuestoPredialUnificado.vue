@@ -191,14 +191,17 @@ function processPayment() {
 }
 
 async function showWompi() {
+    loading.value = true;
+
     await loadScript('https://checkout.wompi.co/widget.js');
     await createRecibo(true);
 
-    let amount = total.value.liquidacion;
     let factura_predial_id = factura_id.value;
 
-    return axios.post(route('public.wompi.transaction'), { amount, factura_predial_id })
+    return axios.post(route('public.wompi.transaction'), { factura_predial_id })
     .then(res => {
+        loading.value = false;
+
         if (res.status === 200) {
             let checkout = new WidgetCheckout(res.data);
             checkout.open(() => undefined);
@@ -207,17 +210,17 @@ async function showWompi() {
 }
 
 async function showEcollet() {
+    loading.value = true;
+
     await createRecibo(true);
 
-    loading.value = true
-
-    let amount = total.value.liquidacion;
     let factura_predial_id = factura_id.value;
 
-    return axios.post(route('public.ecollect.transaction'), { amount, factura_predial_id })
+    return axios.post(route('public.ecollect.transaction'), { factura_predial_id })
     .then(res => {
-        if (res.data.ReturnCode === 'SUCCESS') {
-            loading.value = false;
+        loading.value = false;
+
+        if (res.status === 200) {
             let eCollectUrl = res.data.eCollectUrl;
             window.open(eCollectUrl);
         }
@@ -225,12 +228,11 @@ async function showEcollet() {
 }
 
 async function showNuvei() {
+    loading.value = true;
+
     await createRecibo(true);
 
-    let amount = total.value.liquidacion;
-    let dev_reference = factura_id.value;
-    let uuid = uuidv7();
-    let url = route('public.nuvei.review', { uuid });
+    let factura_predial_id = factura_id.value;
 
     const data = {
         user: {
@@ -251,12 +253,13 @@ async function showNuvei() {
         }
     };
 
-    return axios.post(route('public.nuvei.transaction'), data)
+    return axios.post(route('public.nuvei.transaction'), { factura_predial_id })
     .then(res => {
-        if (res.data.success === true) {
-            loading.value = false;
-            let payment_url = res.data.data.payment.payment_url;
-            window.open(payment_url);
+        loading.value = false;
+
+        if (res.status = 200) {
+            let nuveiUrl = res.data.data.payment.payment_url;
+            window.open(nuveiUrl);
         }
     });
 }

@@ -94,7 +94,7 @@ class PazYSalvoController extends Controller
         $pazYSalvo = PazYSalvo::create([
             'ip' => $request->ip(),
             'data' => array_merge($request->input('data'), ['hasta' => now()->endOfYear()->toISOString(true)]),
-            'user_id' => $request->user()?->id
+            'user_id' => Auth::user()->id
         ]);
 
         return response()->json(['id' => $pazYSalvo->id]);

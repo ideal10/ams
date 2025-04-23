@@ -13,7 +13,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 {
     use HasDatabase, HasDomains;
 
-    protected $appends = ['wompi_webhook'];
+    // protected $appends = ['wompi_webhook'];
 
     public static function getCustomColumns(): array
     {

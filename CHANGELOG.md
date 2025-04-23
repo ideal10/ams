@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.11] - 2025-04-22
+
+feat: payment webhooks, Windows/Horizon fix and prescripciones PDF
+
+- eCollect payment processing as a webhook and a pay-predial-transaction tenant command.
+- Horizon fix for Windows, duplicate predios fix on IGAC update.
+- Prescripciones table, store logic and PDF view.
+
 ## [0.1.10] - 2025-01-29
 
 refactor(tenancy): tenant controller, planillas and migration pruning

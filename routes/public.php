@@ -1,6 +1,5 @@
 <?php
 
-
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Models\Tesoreria\Predio;
@@ -91,16 +90,17 @@ Route::name('public.')->group(function () {
 
     Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
 
-    Route::get('/wompi/review/{predial_transaction}', [WompiController::class, 'reviewPayment'])->name('wompi.review');
+    Route::get('/wompi/review/{predialTransaction}', [WompiController::class, 'reviewPayment'])->name('wompi.review');
     Route::post('/wompi/transaction', [WompiController::class, 'createTransaction'])->name('wompi.transaction');
     Route::post('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
     Route::post('/wompi/sandbox_webhook', [WompiWebhookController::class, 'handleSandboxWebhook'])->name('wompi.sandbox_webhook');
 
-    Route::get('/ecollect/review/{predial_transaction}', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.review');
-    Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
+    Route::get('/ecollect/review/{predialTransaction}', [EcollectController::class, 'reviewPayment'])->name('ecollect.review');
     Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
+    Route::post('/ecollect/webhook', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.webhook');
+    //Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
 
-    Route::get('/nuvei/review/{predial_transaction}', [NuveiController::class, 'reviewPayment'])->name('nuvei.review');
+    Route::get('/nuvei/review/{predialTransaction}', [NuveiController::class, 'reviewPayment'])->name('nuvei.review');
     Route::post('/nuvei/transaction', [NuveiController::class, 'createTransaction'])->name('nuvei.transaction');
-    Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei'); // No se puede cambiar esta url
+    Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei'); // No se puede cambiar esta url, //TODO: hay que cambiar esta url
 });

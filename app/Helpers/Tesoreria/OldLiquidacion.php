@@ -39,7 +39,7 @@ class OldLiquidacion
             'fecha' => $now,
             'vigencia' => substr($now->year, 0, 4),
             'tercero' => substr($predio->main_propietario()->documento, 0, 30),
-            'tasamora' => Interes::getInteresVigente(now())->moratorio,
+            'tasamora' => Interes::getInteresVigente(now())?->moratorio ?? 0,
             'descuento' => Descuento::getDescuentoIncentivo(),
             'tasapredial' => $predio->latest_avaluo()->tasa_por_mil,
             'totaliquida' => $total_liquidacion,
@@ -69,6 +69,7 @@ class OldLiquidacion
                 'descuentointbomberil' => $vigencia['bomberil_descuento_intereses'],
                 'descuentointambiental' => $vigencia['ambiental_descuento_intereses'],
                 'val_alumbrado' => $vigencia['alumbrado'],
+                'cobro_papeleria' => $vigencia['estatuto']['recibo_caja'],
                 'estado' => 'S',
                 'user' => substr($user_name, 0, 50)
             ]);

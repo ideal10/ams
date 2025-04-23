@@ -1,9 +1,12 @@
 <script setup>
 import Layout from '~Layouts/Private.vue';
 import { computed, ref, watch } from 'vue';
+import { router } from '@inertiajs/vue3'
 import axios from 'axios';
 
 const props = defineProps({ predio: Object, propietarios: Object })
+
+const isLoading = ref(false);
 
 const title = 'Consultar Prescripción: Predio ' + props.predio.codigo_catastro + ' - ID ' + props.predio.id
 
@@ -49,28 +52,44 @@ watch(selectedVigencias, selectedVigencias => {
 })
 
 function create() {
-    props.predio.totales = {
-        bomberil: selectedVigencias.value.reduce((a, v) => a + v.bomberil, 0),
-        alumbrado: selectedVigencias.value.reduce((a, v) => a + v.alumbrado, 0),
-        ambiental: selectedVigencias.value.reduce((a, v) => a + v.ambiental, 0),
-        intereses: selectedVigencias.value.reduce((a, v) => a + v.total_intereses, 0),
-        descuentos: selectedVigencias.value.reduce((a, v) => a + v.descuento_intereses, 0),
-        liquidacion: selectedVigencias.value.reduce((a, v) => a + v.total_liquidacion, 0),
-        predial: selectedVigencias.value.reduce((a, v) => a + v.predial, 0)
-    };
+    if (isLoading.value) return;
+    
+    isLoading.value = true;
 
-    props.predio.prescrito_desde = Math.min(...selectedVigencias.value.map(v => v.vigencia));
-    props.predio.prescrito_hasta = Math.max(...selectedVigencias.value.map(v => v.vigencia));
-    props.predio.private = true;
+    try {console.log(isLoading.value)
+        props.predio.totales = {
+            bomberil: selectedVigencias.value.reduce((a, v) => a + v.bomberil, 0),
+            alumbrado: selectedVigencias.value.reduce((a, v) => a + v.alumbrado, 0),
+            ambiental: selectedVigencias.value.reduce((a, v) => a + v.ambiental, 0),
+            intereses: selectedVigencias.value.reduce((a, v) => a + v.total_intereses, 0),
+            descuentos: selectedVigencias.value.reduce((a, v) => a + v.descuento_intereses, 0),
+            liquidacion: selectedVigencias.value.reduce((a, v) => a + v.total_liquidacion, 0),
+            predial: selectedVigencias.value.reduce((a, v) => a + v.predial, 0)
+        };
 
-    let { prescripcions: _,  ...clean_predio } = props.predio;
+        props.predio.prescrito_desde = Math.min(...selectedVigencias.value.map(v => v.vigencia));
+        props.predio.prescrito_hasta = Math.max(...selectedVigencias.value.map(v => v.vigencia));
+        props.predio.private = true;
 
-    axios.post(route('prescripcions.store'), { resolucion: resolucion.value, fecha: fecha.value, data: clean_predio })
-    .then(res => pdfUrl.value = route('prescripcions.show', res.data.id));
+        let { prescripcions: _,  ...clean_predio } = props.predio;
+
+        axios.post(route('prescripcions.store'), { resolucion: resolucion.value, fecha: fecha.value, data: clean_predio })
+        .then(res => pdfUrl.value = route('prescripcions.show', res.data.id));
+    } catch (error) {
+        console.error('Error al generar prescripción:', error);
+        //Puedes mostrar un mensaje de error al usuario si lo deseas
+    } finally {
+        setTimeout(() => {
+            isLoading.value = false; // Desactivar estado de carga después de 2 segundos
+        }, 2000);
+        //isLoading.value = false; // Desactivar estado de carga
+    }
 }
 </script>
 
 <template>
+    
+
     <Layout :title="title">
         <main class="p-4 pt-20 text-gray-900 dark:text-white">
             <h1 class="text-3xl text-left">{{ title }}</h1>
@@ -168,13 +187,24 @@ function create() {
                     </table>
                 </div>
             </section>
+            <div class="relative">
+                <div v-if="isLoading" class="absolute inset-0 bg-gray-500 bg-opacity-50 flex items-center justify-center z-10">
+                <div class="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-lg">
+                    <svg class="animate-spin h-8 w-8 text-blue-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <p class="mt-2 text-center">Generando prescripción...</p>
+                </div>
+                </div>
+            </div>
 
             <section class="border-t-2 mt-2 pt-6">
                 <div class="flex flex-row justify-between">
                     <h2 class="text-2xl text-left mb-5">Selección de vigencias</h2>
 
                     <div v-if="pdfUrl" class="flex flex-row items-center">
-                        <button @click="pdfUrl = ''" type="button" class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-5">Generar otro</button>
+                        <button @click="router.get(route('prescripcions.search'))" type="button" class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-5">Generar otro</button>
 
                         <a :href="pdfUrl" target="_blank" @click.prevent="$openPdf" class="flex flex-row items-center justify-center text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-5">
                             Ver PDF
@@ -209,7 +239,23 @@ function create() {
                             <label for="date-input" class="my-auto block text-md font-medium text-gray-900 dark:text-white">Fecha:</label>
                             <input v-model="fecha" type="date" id="date-input" class="w-40 h-10 me-2 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
 
-                            <button @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center">Generar prescripción</button>
+                            <!-- <button @click="create" type="button" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center">Generar prescripción</button> -->
+                            <button 
+                                @click="create" 
+                                type="button" 
+                                :disabled="isLoading || selectedVigencias.length < 1"
+                                class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center"
+                                :class="{'opacity-50 cursor-not-allowed': isLoading}"
+                            >
+                                <span v-if="!isLoading">Generar prescripción</span>
+                                <span v-else>
+                                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Procesando...
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </div>

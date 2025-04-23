@@ -8,7 +8,6 @@ use App\Helpers\GestionHumana\ParsePlanilla;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GestionHumana\StoreRawPlanillaRequest;
 use App\Models\GestionHumana\RawPlanilla;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class RawPlanillaController extends Controller
@@ -38,8 +37,11 @@ class RawPlanillaController extends Controller
 
         tenant()->financieroDBClose();
 
+        $operador = OperadorPlanilla::tryFrom(tenant('operador_planilla')) ?? OperadorPlanilla::SOI;
+
         return inertia('GestionHumana/RawPlanillas/Create', [
             'vigencias' => $vigencias,
+            'operador' => $operador,
         ]);
     }
 
@@ -49,7 +51,7 @@ class RawPlanillaController extends Controller
 
         $filename = $data['file']->getClientOriginalName();
         $path = $data['file']->store('planillas');
-        $operador = OperadorPlanilla::ASOPAGOS;
+        $operador = OperadorPlanilla::tryFrom(tenant('operador_planilla')) ?? OperadorPlanilla::SOI;
 
         $rawPlanilla = RawPlanilla::create([
             'filename' => $filename,

@@ -22,7 +22,6 @@ class CreatePredialTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric'],
             'factura_predial_id' => ['required', 'numeric'],
             'extra_data' => ['nullable', 'array'],
         ];

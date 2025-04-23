@@ -14,7 +14,7 @@ class PayFacturaPredial extends Command
 
     protected $signature = 'ams:pay-factura-predial {factura_predial_id*}';
 
-    protected $description = 'Command description';
+    protected $description = '';
 
     public function handle()
     {
