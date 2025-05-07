@@ -27,9 +27,8 @@ class ParseAsopagosPlanilla extends ParsePlanilla
 
         $maxDataRow = $sheet->getHighestDataRow();
 
-        dd($maxDataRow);
 
-        $rowGenerator = $sheet->rangeToArrayYieldRows('A18:DB' . $maxDataRow, calculateFormulas: true, formatData: false);
+        $rowGenerator = $sheet->rangeToArrayYieldRows('A4:DB' . $maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
             // Check for empty rows
@@ -38,14 +37,14 @@ class ParseAsopagosPlanilla extends ParsePlanilla
             }
 
             // Check for invalid rows
-            if (substr($row[1], 0, 2) !== 'CC') {
-                continue;   // Ignore invalid rows
-            }
+            $cellValue = trim(strtoupper($row[1]));
+            if (substr($cellValue, 0, 2) !== 'CC') continue;
+            
 
             $novedades = $this->novedades($row);
 
             array_push($this->data, [
-                'documento' => str_replace(['CC', ' '], '', $row[1]),
+                'documento' => str_replace(['CC', ' '], '', $cellValue),
                 'dia_inicio' => $novedades['dia_inicio'],
                 'dia_fin' => $novedades['dia_fin'],
                 'dias' => $row[74],
