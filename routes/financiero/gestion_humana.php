@@ -6,5 +6,5 @@ use App\Http\Controllers\GestionHumana\RawPlanillaController;
 
 Route::prefix('gestion_humana')->group(function () {
     Route::get('operador_planillas', fn () => response()->json(OperadorPlanilla::getValues()))->name('operador_planillas.index'); // TODO: move to api route
-    Route::resource('raw_planillas', RawPlanillaController::class)->except(['show', 'edit', 'update']);
+    Route::resource('raw_planillas', RawPlanillaController::class)->except(['edit', 'update']);
 });
