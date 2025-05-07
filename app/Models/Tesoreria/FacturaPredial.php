@@ -74,7 +74,7 @@ class FacturaPredial extends Model
 
         return [
             //'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
-            'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128', 2, 80, [0, 0, 0], false),
+            'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128C', 1, 80, [0, 0, 0], false),
             'human' => $barcode_human
         ];
     }
