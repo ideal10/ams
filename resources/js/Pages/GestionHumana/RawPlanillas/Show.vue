@@ -20,12 +20,12 @@ defineProps({ rawPlanilla: Object });
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="rawPlanilla in rawPlanillas" @dblclick="router.get(route('raw_planillas.show', rawPlanilla.id))" class="bg-gray-100 hover:text-white hover:bg-bs-primary">
-                    <td class="border-e-4 border-white text-center py-4">{{ rawPlanilla.id }}</td>
-                    <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.filename }}</td>
-                    <td class="border-e-4 border-white py-4 px-2">{{ $date(rawPlanilla.created_at) }}</td>
-                    <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.user?.name ?? 'Sin Usuario' }}</td>
-                    <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.operador.nombre }}</td>
+                <tr v-for="planilla in rawPlanilla" @dblclick="router.get(route('raw_planillas.show', planilla.id))" class="bg-gray-100 hover:text-white hover:bg-bs-primary">
+                    <td class="border-e-4 border-white text-center py-4">{{ planilla.id }}</td>
+                    <td class="border-e-4 border-white py-4 px-2">{{ planilla.filename }}</td>
+                    <td class="border-e-4 border-white py-4 px-2">{{ $date(planilla.created_at) }}</td>
+                    <td class="border-e-4 border-white py-4 px-2">{{ planilla.user?.name ?? 'Sin Usuario' }}</td>
+                    <td class="border-e-4 border-white py-4 px-2">{{ planilla.operador.nombre }}</td>
                 </tr>
             </tbody>
         </table>
