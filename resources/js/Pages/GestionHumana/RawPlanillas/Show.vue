@@ -25,7 +25,7 @@ defineProps({ rawPlanilla: Object });
                     <td class="border-e-4 border-white py-4 px-2">{{ planilla.filename }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ $date(planilla.created_at) }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ planilla.user?.name ?? 'Sin Usuario' }}</td>
-                    <td class="border-e-4 border-white py-4 px-2">{{ planilla.operador.nombre }}</td>
+                    <td class="border-e-4 border-white py-4 px-2">{{ planilla.operador }}</td>
                 </tr>
             </tbody>
         </table>
