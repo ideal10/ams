@@ -67,9 +67,9 @@ class FacturaPredial extends Model
             chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
             chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
-        $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
-            sprintf('%07d', $id) . '111005001' .
-            '(3900)' . sprintf('%010d', $total_liquidacion) .
+        $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
+            sprintf('%04d', $id) .
+            '(3900)' . sprintf('%08d', $total_liquidacion) .
             '(96)' . (new Carbon($pague_hasta))->format('Ymd');
 
         return [
