@@ -80,7 +80,6 @@ class RawPlanillaController extends Controller
 
     public function show(RawPlanilla $rawPlanilla)
     {
-        dd($rawPlanilla->load(['user', 'hum_operadores_planillas_dets'])->toArray());
         return inertia('GestionHumana/RawPlanillas/Show', [
             'rawPlanilla' => $rawPlanilla->load(['user', 'hum_operadores_planillas_dets'])->toArray(),
         ]);
