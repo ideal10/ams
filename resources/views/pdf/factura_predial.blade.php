@@ -210,8 +210,8 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
 
             .barcode {
                 margin-top: 5mm;
-                width: 100mm;
-                height: 15mm;
+                width: 140mm;
+                height: 14mm;
             }
         </style>
     </head>
@@ -227,15 +227,15 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                 </tr>
                 <tr >
                     <td class= "border-none">
-                        <p class="fs-s-1 text-start">Fecha y hora elaboración: {{ $facturaPredial->created_at->setTimezone('America/Bogota')->format('Y-m-d H:i:s') }}</p>
+                        <p class="fs-s-1 text-start">Elaboración: {{ $facturaPredial->created_at->setTimezone('America/Bogota')->format('Y-m-d H:i:s') }}</p>
                     </td>
                     <td class="border-none">
-                        <p class="fs-s-1 text-center">Fecha y hora impresión: {{ now()->setTimezone('America/Bogota')->format('Y-m-d H:i:s') }}</p>
+                        <p class="fs-s-1 text-center">Impresión: {{ now()->setTimezone('America/Bogota')->format('Y-m-d H:i:s') }}</p>
                     </td>
-                    <td class="border-none" colspan="8">
+                    <td class="border-none" colspan="6">
                         <p class="fs-s-1 text-center">Dirección IP: {{ $facturaPredial->ip }}</p>
                     </td>
-                    <td class="border-none">
+                    <td class="border-none" colspan="2">
                         <p class="fs-s-1 text-right page-num"></p>
                     </td>
                 </tr>
