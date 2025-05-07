@@ -160,6 +160,32 @@ class Liquidacion
         return $liquidacion;
     }
 
+    private function do_norma_ambiental($avaluo, $liquidacion, $liquidacion_anterior): array
+    {
+        $estatuto = $this->estatutos
+            ->where('vigencia_desde', '<=', $avaluo->vigencia)
+            ->where('vigencia_hasta', '>=', $avaluo->vigencia)
+            ->first();
+
+        // Si no hay tasa definida, se asume 100% (no hay límite)
+        $estatuto->norma_ambiental_tasa ??= 100;
+
+        // Calcula el valor máximo permitido (aplicando la tasa de aumento)
+        $ambiental_anterior = $liquidacion_anterior['ambiental'];
+        $ambiental_anterior_norma = $ambiental_anterior + $this->calculate_tarifa(
+            $ambiental_anterior,
+            $estatuto->norma_ambiental_tasa,
+            false
+        );
+
+        // Verifica si el impuesto ambiental actual supera el límite
+        $liquidacion['ambiental'] = $liquidacion['ambiental'] > $ambiental_anterior_norma
+            ? $ambiental_anterior_norma
+            : $liquidacion['ambiental'];
+
+        return $liquidacion;
+    }
+
     private function liquidacion_anterior($result, $current_avaluo): array|null
     {
         $avaluo = $this->predio->avaluos()
@@ -167,11 +193,21 @@ class Liquidacion
             ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
 
         if ($avaluo !== null) {
-            $liquidacion = [
+            /* $liquidacion = [
                 'vigencia' => $avaluo->vigencia,
                 'predial' => $this->calculate_tarifa(
                     $avaluo->valor_avaluo,
                     $avaluo->tasa_por_mil
+                )
+            ]; */
+
+            $liquidacion = [
+                'vigencia' => $avaluo->vigencia,
+                'predial' => $this->calculate_tarifa($avaluo->valor_avaluo, $avaluo->tasa_por_mil),
+                'ambiental' => $this->calculate_tarifa(
+                    $result['estatuto']->ambiental_predial ? $avaluo->valor_avaluo : $avaluo->valor_avaluo,
+                    $result['estatuto']->ambiental_tasa,
+                    $result['estatuto']->ambiental_tarifa
                 )
             ];
 
@@ -281,12 +317,25 @@ class Liquidacion
                 ? $result['bomberil'] : $result['estatuto']->min_bomberil;
         }
 
+        
+
         if ($result['estatuto']->ambiental) {
             $result['ambiental'] = $this->calculate_tarifa(
                 $result['estatuto']->ambiental_predial ? $result['predial'] : $result['valor_avaluo'],
                 $result['estatuto']->ambiental_tasa,
                 $result['estatuto']->ambiental_tarifa
             );
+        }
+
+        if ($result['estatuto']->norma_ambiental) {
+            $liquidacion_anterior = $this->results
+                ->where('tasa_por_mil', '<>', -1.0)
+                ->firstWhere('vigencia', $avaluo->vigencia - 1)
+                ?? $this->liquidacion_anterior($result, $avaluo);
+        
+            if ($liquidacion_anterior !== null && isset($liquidacion_anterior['ambiental'])) {
+                $result = $this->do_norma_ambiental($avaluo, $result, $liquidacion_anterior);
+            }
         }
 
         if ($result['estatuto']->alumbrado) {
