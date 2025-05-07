@@ -21,6 +21,7 @@ class ParsePlanilla
 
     protected function saveToTable()
     {
+        dd($this->data);
         // Save the extracted data to the table.
         $this->rawPlanilla->hum_operadores_planillas_dets()->createMany($this->data);
     }
