@@ -73,7 +73,8 @@ class FacturaPredial extends Model
             '(96)' . (new Carbon($pague_hasta))->format('Ymd');
 
         return [
-            'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
+            //'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
+            'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128', 2, 80, [0, 0, 0], false),
             'human' => $barcode_human
         ];
     }

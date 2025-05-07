@@ -208,10 +208,25 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                 text-transform: uppercase;
             }
 
-            .barcode {
+            /* .barcode {
                 margin-top: 5mm;
                 width: 140mm;
                 height: 14mm;
+            } */
+
+            .barcode {
+                display: block;
+                margin: 0 auto;
+                padding: 8px;
+                background-color: #fff;
+                border: 1px solid #000;
+                max-width: 100%;
+                height: auto;
+            }
+            .barcode-text {
+                font-size: 14px;
+                font-weight: bold;
+                letter-spacing: 1px;
             }
         </style>
     </head>
@@ -476,7 +491,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 </tr>
                                 <tr>
                                     <td colspan="10" class="border-none text-center">
-                                        <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                        <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                         <p class="fs-s-1">
                                             Señor Cajero: Por favor no colocar el sello en el código de barras
                                         </p>
@@ -489,7 +504,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             </tr>
                             <tr>
                                 <td colspan="10" class="border-none text-center">
-                                    <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                    <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
                                     </p>
@@ -526,7 +541,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 </tr>
                                 <tr>
                                     <td colspan="10" class="border-none text-center">
-                                        <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                        <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                         <p class="fs-s-1">
                                             Señor Cajero: Por favor no colocar el sello en el código de barras
                                         </p>
@@ -539,7 +554,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             </tr>
                             <tr>
                                 <td colspan="10" class="border-none text-center">
-                                    <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                    <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
                                     </p>
@@ -589,7 +604,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             </tr>
                             <tr>
                                 <td colspan="10" class="border-none text-center">
-                                    <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                    <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
                                     </p>
@@ -602,7 +617,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         </tr>
                         <tr>
                             <td colspan="10" class="border-none text-center">
-                                <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                 <p class="fs-s-1">
                                     Señor Cajero: Por favor no colocar el sello en el código de barras
                                 </p>
@@ -638,7 +653,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             </tr>
                             <tr>
                                 <td colspan="10" class="border-none text-center">
-                                    <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                    <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
                                     </p>
@@ -651,7 +666,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         </tr>
                         <tr>
                             <td colspan="10" class="border-none text-center">
-                                <p class="fs-s-1">{{ $facturaPredial->data['barcode']['human'] }}</p>
+                                <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                 <p class="fs-s-1">
                                     Señor Cajero: Por favor no colocar el sello en el código de barras
                                 </p>
