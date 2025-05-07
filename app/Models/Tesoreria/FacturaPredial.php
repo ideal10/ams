@@ -48,11 +48,11 @@ class FacturaPredial extends Model
         $codigo_barras = $DB->table('codigosbarras')
             ->where('estado', 'S')
             ->where('tipo', '01')
-            ->first(['codigo', 'codini', 'tipo']);
+            ->first(['codigo', 'codini', 'tipo_barras']);
 
         tenant()->financieroDBClose();
 
-        if($codigo_barras->tipo == 1){
+        if($codigo_barras->tipo_barras == 1){
             $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
             sprintf('%07d', $id) . '111005001' .
             chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
