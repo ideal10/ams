@@ -48,9 +48,33 @@ class FacturaPredial extends Model
         $codigo_barras = $DB->table('codigosbarras')
             ->where('estado', 'S')
             ->where('tipo', '01')
-            ->first(['codigo', 'codini']);
+            ->first(['codigo', 'codini', 'tipo']);
 
         tenant()->financieroDBClose();
+
+        if($codigo_barras->tipo == 1){
+            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
+            sprintf('%07d', $id) . '111005001' .
+            chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
+            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+
+            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
+            sprintf('%07d', $id) . '111005001' .
+            '(3900)' . sprintf('%010d', $total_liquidacion) .
+            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+        }else{
+            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' . 
+            (new Carbon($pague_hasta))->format('Y') .
+            sprintf('%04d', $id) .
+            chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
+            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+
+            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
+            (new Carbon($pague_hasta))->format('Y') .
+            sprintf('%04d', $id) .
+            '(3900)' . sprintf('%08d', $total_liquidacion) .
+            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+        }
 
         /* $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
             sprintf('%07d', $id) . '111005001' .
@@ -62,17 +86,8 @@ class FacturaPredial extends Model
             '(3900)' . sprintf('%010d', $total_liquidacion) .
             '(96)' . (new Carbon($pague_hasta))->format('Ymd'); */
 
-        $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' . 
-            (new Carbon($pague_hasta))->format('Y') .
-            sprintf('%04d', $id) .
-            chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
-            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
-
-        $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
-            (new Carbon($pague_hasta))->format('Y') .
-            sprintf('%04d', $id) .
-            '(3900)' . sprintf('%08d', $total_liquidacion) .
-            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+        
+        
 
         return [
             //'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
