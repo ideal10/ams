@@ -27,6 +27,8 @@ class ParseAsopagosPlanilla extends ParsePlanilla
 
         $maxDataRow = $sheet->getHighestDataRow();
 
+        dd($maxDataRow);
+
         $rowGenerator = $sheet->rangeToArrayYieldRows('A18:DB' . $maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
