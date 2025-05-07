@@ -32,7 +32,7 @@ defineProps({ rawPlanillas: Array });
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="rawPlanilla in rawPlanillas" class="bg-gray-100 hover:text-white hover:bg-bs-primary">
+                <tr v-for="rawPlanilla in rawPlanillas" @dblclick="router.get(route('raw_planillas.show', rawPlanilla.id))" class="bg-gray-100 hover:text-white hover:bg-bs-primary">
                     <td class="border-e-4 border-white text-center py-4">{{ rawPlanilla.id }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.filename }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ $date(rawPlanilla.created_at) }}</td>
