@@ -31,23 +31,20 @@ class ParseAsopagosPlanilla extends ParsePlanilla
         $rowGenerator = $sheet->rangeToArrayYieldRows('A4:DB' . $maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
-
-            dd($row);
-            
             // Check for empty rows
             if (count(array_filter($row, fn ($x) => $x !== null)) === 0) {
                 continue;   // Ignore empty rows
             }
 
             // Check for invalid rows
-            $cellValue = trim(strtoupper($row[1]));
+            $cellValue = trim(strtoupper($row[0]));
             if (substr($cellValue, 0, 2) !== 'CC') continue;
             
 
             $novedades = $this->novedades($row);
 
             array_push($this->data, [
-                'documento' => str_replace(['CC', ' '], '', $cellValue),
+                'documento' => preg_replace('/\D/', '', $row[1]),
                 'dia_inicio' => $novedades['dia_inicio'],
                 'dia_fin' => $novedades['dia_fin'],
                 'dias' => $row[74],
