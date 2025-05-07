@@ -52,9 +52,19 @@ class FacturaPredial extends Model
 
         tenant()->financieroDBClose();
 
-        $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
+        /* $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
             sprintf('%07d', $id) . '111005001' .
             chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
+            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+
+        $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
+            sprintf('%07d', $id) . '111005001' .
+            '(3900)' . sprintf('%010d', $total_liquidacion) .
+            '(96)' . (new Carbon($pague_hasta))->format('Ymd'); */
+
+        $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' .
+            sprintf('%04d', $id) .
+            chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
             chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
         $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
