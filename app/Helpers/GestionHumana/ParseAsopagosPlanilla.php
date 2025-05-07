@@ -31,6 +31,9 @@ class ParseAsopagosPlanilla extends ParsePlanilla
         $rowGenerator = $sheet->rangeToArrayYieldRows('A4:DB' . $maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
+
+            dd($row);
+            
             // Check for empty rows
             if (count(array_filter($row, fn ($x) => $x !== null)) === 0) {
                 continue;   // Ignore empty rows
