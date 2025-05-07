@@ -224,7 +224,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                 height: auto;
             }
             .barcode-text {
-                font-size: 14px;
+                font-size: 12px;
                 font-weight: bold;
                 letter-spacing: 1px;
             }
@@ -487,10 +487,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         @if (tenant()->mostrar_barcode)
                             @if (tenant()->mostrar_barcode == 'S')
                                 <tr>
-                                    <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                                    <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                                 </tr>
                                 <tr>
-                                    <td colspan="10" class="border-none text-center">
+                                    <td colspan="6" class="border-none text-center">
                                         <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                         <p class="fs-s-1">
                                             Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -500,10 +500,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             @endif
                         @else
                             <tr>
-                                <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                                <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                             </tr>
                             <tr>
-                                <td colspan="10" class="border-none text-center">
+                                <td colspan="6" class="border-none text-center">
                                     <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -537,10 +537,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         @if (tenant()->mostrar_barcode)
                             @if (tenant()->mostrar_barcode == 'S')
                                 <tr>
-                                    <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                                    <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                                 </tr>
                                 <tr>
-                                    <td colspan="10" class="border-none text-center">
+                                    <td colspan="6" class="border-none text-center">
                                         <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                         <p class="fs-s-1">
                                             Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -550,10 +550,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             @endif
                         @else
                             <tr>
-                                <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                                <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                             </tr>
                             <tr>
-                                <td colspan="10" class="border-none text-center">
+                                <td colspan="6" class="border-none text-center">
                                     <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -600,10 +600,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                     @if (tenant()->mostrar_barcode)
                         @if (tenant()->mostrar_barcode == 'S')
                             <tr>
-                                <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                                <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                             </tr>
                             <tr>
-                                <td colspan="10" class="border-none text-center">
+                                <td colspan="6" class="border-none text-center">
                                     <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -613,10 +613,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         @endif
                     @else
                         <tr>
-                            <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                            <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                         </tr>
                         <tr>
-                            <td colspan="10" class="border-none text-center">
+                            <td colspan="6" class="border-none text-center">
                                 <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                 <p class="fs-s-1">
                                     Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -649,10 +649,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                     @if (tenant()->mostrar_barcode)
                         @if (tenant()->mostrar_barcode == 'S')
                             <tr>
-                                <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                                <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                             </tr>
                             <tr>
-                                <td colspan="10" class="border-none text-center">
+                                <td colspan="6" class="border-none text-center">
                                     <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                     <p class="fs-s-1">
                                         Señor Cajero: Por favor no colocar el sello en el código de barras
@@ -662,10 +662,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         @endif
                     @else
                         <tr>
-                            <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
+                            <td colspan="6" class="border-none text-center"><img src="data:image/png;base64,{{ $facturaPredial->data['barcode']['img'] }}" class="barcode" alt="barcode" /></td>
                         </tr>
                         <tr>
-                            <td colspan="10" class="border-none text-center">
+                            <td colspan="6" class="border-none text-center">
                                 <p class="barcode-text">{{ $facturaPredial->data['barcode']['human'] }}</p>
                                 <p class="fs-s-1">
                                     Señor Cajero: Por favor no colocar el sello en el código de barras
