@@ -333,6 +333,7 @@ class Liquidacion
                 ->firstWhere('vigencia', $avaluo->vigencia - 1)
                 ?? $this->liquidacion_anterior($result, $avaluo);
         
+            dd($liquidacion_anterior['ambiental']);
             if ($liquidacion_anterior !== null && isset($liquidacion_anterior['ambiental'])) {
                 $result = $this->do_norma_ambiental($avaluo, $result, $liquidacion_anterior);
             }
