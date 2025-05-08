@@ -12,11 +12,11 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 use ErrorException;
-use Throwable;
+use Stancl\Tenancy\Jobs\TenantAware;
 
 class GenerateFacturaMasiva implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAware;
 
     /**
      * The number of seconds the job can run before timing out.
