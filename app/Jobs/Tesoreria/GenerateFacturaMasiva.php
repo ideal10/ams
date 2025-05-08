@@ -11,6 +11,8 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
+use ErrorException;
+use Throwable;
 
 class GenerateFacturaMasiva implements ShouldQueue
 {
@@ -26,7 +28,7 @@ class GenerateFacturaMasiva implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null) {}
+    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null, public $now = null) {}
 
     /**
      * @return resource|false
@@ -86,13 +88,27 @@ class GenerateFacturaMasiva implements ShouldQueue
      */
     public function handle(): void
     {
-        //$dir_path = 'factura_masivas/' . now()->toAtomString() . '/';
-        $dir_path = 'factura_masivas/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
-        dd($dir_path);
+        $use_latest = $this->now === null;
+        $this->now ??= now();
+
+        $dir_path = 'factura_masivas/';
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
+        $filename = $use_latest
+            ? 'factura_' . $this->now->format('Y-m-d\TH_i_s') . '.csv'
+            : 'factura_' . now()->format('Y-m-d\TH_i_s') . '_at_' . $this->now->format('Y-m-d\TH_i_s') . '.csv';
 
-        $csv = $this->create_csv($path);
+        //$dir_path = 'factura_masivas/' . now()->toAtomString() . '/';
+        /* $dir_path = 'factura_masivas/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
+        
+        Storage::createDirectory($dir_path);
+        $path = Storage::path($dir_path); */
+
+        $csv = $this->create_csv($path . $filename);
+
+        if (! $csv) throw new ErrorException('No se pudo crear archivo CSV.');
+
+        //$csv = $this->create_csv($path);
 
         if (! $csv) return;
 
