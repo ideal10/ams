@@ -192,7 +192,7 @@ class UpdateIgacController extends Controller
 
         }
 
-        $predio_avaluo = PredioAvaluo::where('predio_id', $predio->id)->where('cancelado', '=', false)->where('vigencia', $res_data->vigencia)->first();
+        /* $predio_avaluo = PredioAvaluo::where('predio_id', $predio->id)->where('cancelado', '=', false)->where('vigencia', $res_data->vigencia)->first();
         if($predio_avaluo !== null){
             try {
                 $predio_avaluo->update([
@@ -202,6 +202,17 @@ class UpdateIgacController extends Controller
                 Log::error($e->getMessage());
             }
 
+        } */
+        $predio_avaluo = PredioAvaluo::where('predio_id', $predio->id)
+            ->where('vigencia', $res_data->vigencia)
+            ->first();
+        
+        if ($predio_avaluo) {
+            try {
+                $predio_avaluo->delete(); // ← Ahora se usa soft delete
+            } catch (\Exception $e) {
+                Log::error("Error al eliminar (soft delete) PredioAvaluo: " . $e->getMessage());
+            }
         }
     }
 

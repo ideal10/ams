@@ -7,6 +7,7 @@ use App\Models\Tesoreria\FacturaMasiva;
 use App\Models\Tesoreria\Predio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use App\Jobs\Tesoreria\GenerateFacturaMasiva;
 
 class FacturaMasivaController extends Controller
 {
@@ -40,7 +41,19 @@ class FacturaMasivaController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $data = $request->validate([
+            'min_deuda' => ['required', 'numeric', 'gte:0'],
+            'rurales' => ['required', 'boolean', 'accepted_if:urbanos,false'],
+            'urbanos' => ['required', 'boolean', 'accepted_if:rurales,false']
+        ]);
+
+        $facturaMasiva = FacturaMasiva::create($data);
+        //dd($facturaMasiva);
+        if ($facturaMasiva !== null) {
+            GenerateFacturaMasiva::dispatch($facturaMasiva);
+        }
+
+        return to_route('tesoreria.factura_masivas.show', $facturaMasiva->id);
     }
 
     /**

@@ -74,7 +74,8 @@ function softDelete(selectedElements) {
                     :headers="['Id', 'Fecha de Elaboración', 'Última Resolución', 'Deuda Mínima', 'Estado', 'Acción']"
                     :elements="facturaMasivas"
                     allow-soft-delete
-                    @create="router.get(route('factura_masivas.create'))"
+                    allow-create
+                    @create="router.get(route('tesoreria.factura_masivas.create'))"
                     @soft-delete="softDelete"
                 >
                     <template #id="{ element }">{{ element.id }}</template>
@@ -107,7 +108,7 @@ function softDelete(selectedElements) {
                         </td>
 
                         <td class="px-3 py-4 flex items-center justify-center">
-                            <Link :href="route('factura_masivas.show', { factura_masiva: element.id })" class="text-white text-lg bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 font-medium rounded-lg px-4 py-2.5 text-center flex flex-row gap-3 items-center">
+                            <Link :href="route('tesoreria.factura_masivas.show', { factura_masiva: element.id })" class="text-white text-lg bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 font-medium rounded-lg px-4 py-2.5 text-center flex flex-row gap-3 items-center">
                                 Ver
 
                                 <svg class="w-6 h-6 pointer-events-none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
