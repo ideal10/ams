@@ -62,6 +62,21 @@ return [
             'throw' => false,
         ],
 
+        'tenant' => [
+            'driver' => 'local',
+            'root' => storage_path('app/tenants/' . (tenant('id') ?? 'central')),
+            'throw' => true,
+            'visibility' => 'private',
+        ],
+
+        'tenant-public' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public/tenants/' . (tenant('id') ?? 'central')),
+            'url' => env('APP_URL').'/storage/' . (tenant('id') ?? 'central'),
+            'visibility' => 'public',
+            'throw' => true,
+        ],
+
     ],
 
     /*
