@@ -88,6 +88,7 @@ class GenerateFacturaMasiva implements ShouldQueue
      */
     public function handle(): void
     {
+        dd($this->facturaMasiva->id);
         $use_latest = $this->now === null;
         $this->now ??= now();
 
