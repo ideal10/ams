@@ -88,6 +88,7 @@ class GenerateFacturaMasiva implements ShouldQueue
     {
         //$dir_path = 'factura_masivas/' . now()->toAtomString() . '/';
         $dir_path = 'factura_masivas/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
+        dd($dir_path);
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
 
