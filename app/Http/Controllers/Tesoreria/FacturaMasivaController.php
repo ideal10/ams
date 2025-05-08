@@ -48,7 +48,7 @@ class FacturaMasivaController extends Controller
         ]);
 
         $facturaMasiva = FacturaMasiva::create($data);
-        //dd($facturaMasiva);
+        dd($facturaMasiva);
         if ($facturaMasiva !== null) {
             GenerateFacturaMasiva::dispatch($facturaMasiva);
         }
