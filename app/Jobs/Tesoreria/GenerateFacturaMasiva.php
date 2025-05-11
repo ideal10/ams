@@ -28,9 +28,7 @@ class GenerateFacturaMasiva implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null, public $now = null) {
-        dd($predios);
-    }
+    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null, public $now = null) { }
 
     /**
      * @return resource|false
