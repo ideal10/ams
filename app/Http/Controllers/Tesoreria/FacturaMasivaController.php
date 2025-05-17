@@ -7,6 +7,7 @@ use App\Models\Tesoreria\FacturaMasiva;
 use App\Models\Tesoreria\Predio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use App\Jobs\Tesoreria\GenerateFacturaMasiva;
 
 class FacturaMasivaController extends Controller
@@ -41,18 +42,23 @@ class FacturaMasivaController extends Controller
      */
     public function store(Request $request)
     {
-        $data = $request->validate([
+        $validated = $request->validate([
             'min_deuda' => ['required', 'numeric', 'gte:0'],
             'rurales' => ['required', 'boolean', 'accepted_if:urbanos,false'],
             'urbanos' => ['required', 'boolean', 'accepted_if:rurales,false']
         ]);
 
-        $facturaMasiva = FacturaMasiva::create($data);
-        if ($facturaMasiva !== null) {
+        try {
+            $facturaMasiva = FacturaMasiva::create($validated);
             GenerateFacturaMasiva::dispatch($facturaMasiva);
+            
+            return to_route('tesoreria.factura_masivas.show', $facturaMasiva->id)
+                ->with('success', 'Proceso de factura masiva iniciado');
+                
+        } catch (\Exception $e) {
+            Log::error('Error al crear factura masiva: '.$e->getMessage());
+            return back()->with('error', 'Error al iniciar el proceso');
         }
-
-        return to_route('tesoreria.factura_masivas.show', $facturaMasiva->id);
     }
 
     /**
