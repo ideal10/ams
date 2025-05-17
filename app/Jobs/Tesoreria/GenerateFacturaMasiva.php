@@ -28,20 +28,16 @@ class GenerateFacturaMasiva implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null, public $now = null) {
-
-    }
+    public function __construct(public FacturaMasiva $facturaMasiva, public $predios = null) {}
 
     /**
      * @return resource|false
      */
     private function create_csv($path)
     {
-        dd($path);
         $csv = fopen($path . 'consulta.csv', 'w');
 
         if (! $csv) return false;
-
         fputcsv($csv, [
             'resolucion', 'predio_id', 'vigencia', 'valor_avaluo',
             'tasa_por_mil', 'predial', 'predial_descuento', 'bomberil',
@@ -91,28 +87,12 @@ class GenerateFacturaMasiva implements ShouldQueue
      */
     public function handle(): void
     {
-        dd($this->facturaMasiva->path);
-        $use_latest = $this->now === null;
-        $this->now ??= now();
-
-        $dir_path = 'factura_masivas/';
+        //$dir_path = 'factura_masivas/' . now()->toAtomString() . '/';
+        $dir_path = 'factura_masivas/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
         Storage::createDirectory($dir_path);
         $path = Storage::path($dir_path);
-        $filename = $use_latest
-            ? 'factura_' . $this->now->format('Y-m-d\TH_i_s') . '.csv'
-            : 'factura_' . now()->format('Y-m-d\TH_i_s') . '_at_' . $this->now->format('Y-m-d\TH_i_s') . '.csv';
 
-        //$dir_path = 'factura_masivas/' . now()->toAtomString() . '/';
-        /* $dir_path = 'factura_masivas/' . now()->format('Y-m-d\TH-i-s') . '-00-00/';
-        
-        Storage::createDirectory($dir_path);
-        $path = Storage::path($dir_path); */
-
-        $csv = $this->create_csv($path . $filename);
-
-        if (! $csv) throw new ErrorException('No se pudo crear archivo CSV.');
-
-        //$csv = $this->create_csv($path);
+        $csv = $this->create_csv($path);
 
         if (! $csv) return;
 
