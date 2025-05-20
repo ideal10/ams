@@ -6,8 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\FacturasMasivas;
 use App\Models\Tesoreria\PredioInformacion;
 use Illuminate\Http\Request;
-use Illuminate\Container\Attributes\Log;
-
 
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -52,67 +50,70 @@ class NotificacionesController extends Controller
 
     public function pdfResMasiva()
     {
-        $DB = tenant()->financieroDB();
-        $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
-        $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
-        $batchSize = 200;
-        $totalResoluciones = FacturasMasivas::count();
-        $totalBatches = ceil($totalResoluciones / $batchSize);
-
-        if (!$configBasica || !$tesoParametros) {
-            return back()->with('error', 'Configuración básica no encontrada');
-        }
-
         try {
-            // Generar contenido PDF en memoria primero para validación
-            $testResolucion = FacturasMasivas::with(['predioInfo' => function($query) {
-                $query->latest();
-            }])->first();
-
-            if (!$testResolucion) {
-                return back()->with('error', 'No se encontraron resoluciones');
+            $DB = tenant()->financieroDB();
+            
+            // 1. Configuración básica con verificación
+            $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
+            $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
+            
+            if (!$configBasica || !$tesoParametros) {
+                throw new \Exception("Configuración básica no encontrada");
             }
 
-            return response()->stream(function() use ($batchSize, $totalBatches, $configBasica, $tesoParametros) {
-                for ($i = 0; $i < $totalBatches; $i++) {
-                    // Obtener resoluciones con eager loading para infoPredio
-                    $resoluciones = FacturasMasivas::with(['infoPredio' => function($query) {
-                        $query->orderByDesc('created_at');
-                    }])
-                    ->skip($i * $batchSize)
-                    ->take($batchSize)
-                    ->get()
-                    ->map(function($resolucion) {
-                        // Convertir a array incluyendo la relación
-                        $resolucionArray = $resolucion->toArray();
-                        $resolucionArray['infoPredio'] = $resolucion->infoPredio ? $resolucion->infoPredio->toArray() : null;
-                        return $resolucionArray;
-                    });
+            // 2. Obtener resoluciones con eager loading para optimizar
+            $resoluciones = FacturasMasivas::with(['predioInfo' => function($query) {
+                                $query->latest();
+                            }])
+                            ->take(150)
+                            ->get();
 
-                    $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', [
-                        'resoluciones' => $resoluciones->toArray(),
-                        'configBasica' => $configBasica,
-                        'tesoParametros' => $tesoParametros
-                        // infoPredio ya está incluido en cada resolución
-                    ]);
-                    
-                    echo $pdf->output();
-                    flush();
-                    
-                    if (connection_aborted()) {
-                        break;
-                    }
-                    
-                    // Liberar memoria
-                    unset($data, $pdf, $resoluciones);
-                    gc_collect_cycles();
-                }
-            }, 200, [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="facturas_stream_'.now()->format('YmdHis').'.pdf"'
-            ]);
+            if ($resoluciones->isEmpty()) {
+                throw new \Exception("No se encontraron resoluciones");
+            }
+
+            // 3. Preparar datos para la vista
+            $datosVista = [
+                'resoluciones' => $resoluciones->map(function($item) {
+                    return [
+                        // Datos de la factura
+                        'id' => $item->id,
+                        'resolucion' => $item->resolucion,
+                        'predio_id' => $item->predio_id,
+                        'cedula_catastral' => $item->cedula_catastral,
+                        'direccion' => $item->direccion,
+                        'documento' => $item->documento,
+                        'nombre_propietario' => $item->nombre_propietario,
+                        'vigencia' => $item->vigencia,
+                        'valor_avaluo' => $item->valor_avaluo,
+                        'tasa_por_mil' => $item->tasa_por_mil,
+                        'predial' => $item->predial,
+                        'bomberil' => $item->bomberil,
+                        'total_liquidacion' => $item->total_liquidacion,
+                        
+                        // Datos del predio
+                        'infoPredio' => $item->predioInfo ? [
+                            'hectareas' => $item->predioInfo->hectareas,
+                            'metros_cuadrados' => $item->predioInfo->metros_cuadrados,
+                            'area_construida' => $item->predioInfo->area_construida
+                        ] : null
+                    ];
+                })->toArray(),
+                'configBasica' => $configBasica,
+                'tesoParametros' => $tesoParametros
+            ];
+
+            // 4. Generar PDF con configuración optimizada
+            $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', $datosVista)
+                    ->setPaper('letter', 'portrait')
+                    ->setOption('isPhpEnabled', true)
+                    ->setOption('isRemoteEnabled', true);
+
+            // 5. Retornar el stream con headers adecuados
+            return $pdf->stream('facturas_'.now()->format('Ymd_His').'.pdf');
+
         } catch (\Exception $e) {
-            /* Log::error('Error generando PDF: '.$e->getMessage()); */
+           /*  \Log::error("Error generando PDF: ".$e->getMessage()); */
             return back()->with('error', 'Error al generar el PDF: '.$e->getMessage());
         }
     }
