@@ -1,31 +1,24 @@
 @php
-$limite = 25;
-$constante = 25;
-$limiteLastTable = 7;
+// ==============================================
+// CONFIGURACIÓN INICIAL Y OPTIMIZACIÓN DE MEMORIA
+// ==============================================
 
-ini_set('memory_limit', '256M');
+// Aumentar límite de memoria (si es posible)
+@ini_set('memory_limit', '256M'); // Aumentar límite de memoria
+$batchSize = 30; // Número de resoluciones por lote
 
-
-// Agrupar las resoluciones por número de resolución
+// Agrupar resoluciones por número optimizando memoria
 $resolucionesAgrupadas = [];
 foreach ($resoluciones as $resolucion) {
     $resolucionesAgrupadas[$resolucion['resolucion']][] = $resolucion;
 }
 
-$date = new \Illuminate\Support\Carbon();
-$days = [
-    1 => 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ',
-    'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO',
-    'DIECINUEVE', 'VEINTE', 'VEINTIUNO', 'VEINTIDÓS', 'VEINTITRÉIS', 'VEINTICUATRO', 'VEINTICINCO',
-    'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE', 'TREINTA', 'TREINTA Y UNO'
-];
+// Configuración de fechas optimizada
+$date = now();
+$formattedDate = 'a los '.trans('dates.days.'.$date->day).' ('.$date->day.') días del mes de '.trans('dates.months.'.$date->month).' del ('.$date->year.')';
 
-$months = [
-    1 => 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE',
-    'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
-];
-
-$formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
+// Liberar memoria inmediatamente
+unset($resoluciones);
 @endphp
 
 <!DOCTYPE html>
@@ -33,173 +26,27 @@ $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de 
 <head>
     <meta charset="utf-8">
     <style type="text/css">
-        body {
-            font-family:Arial, Helvetica, sans-serif;
-        }
-
-        p {
-            font-size: 9pt;
-            margin:0;
-            margin-bottom:5px;
-            padding: 0;
-        }
-        .m-0{
-            margin: 0;
-        }
-        .t-1 {
-            color:#E05A10;
-        }
-
-        .t-2 {
-            color:#03071E;
-        }
-
-        .t-3 {
-            color:#6D6A75;
-        }
-
-        .text-white{
-            color:#fff;
-        }
-        .w10{
-            width:10%;
-        }
-        .w33{
-            width:33.33%;
-        }
-        .w55{
-            width:55%;
-        }
-        .w50{
-            width:50%;
-        }
-        .w15{
-            width:15%;
-        }
-        .w100{
-            width:100%;
-        }
-        .fs-s-1{
-            font-size:6pt
-        }
-        .fs-0{
-            font-size:7pt
-        }
-        .fs-1{
-            font-size: 7pt;
-        }
-        .fs-2{
-            font-size: 10pt;
-        }
-        .fs-3{
-            font-size: 10pt;
-        }
-        .fs-4{
-            font-size: 16pt;
-        }
-        .fs-5{
-            font-size: 20pt;
-        }
-        .fw-bold{
-            font-weight: bold;
-        }
-        .fw-semibold{
-            font-weight:500;
-        }
-        .p-1{
-            padding: 5px 10px;
-        }
-        hr{border:0; border-top: 1px solid #CCC;}
-        h4{margin: 0;}
-        table{
-            margin: 10px 0;
-            width:100%;
-            max-width:600px;
-            border: 1px solid #CCC;
-            border-spacing: 0;
-        }
-        table tr td, table tr th{
-            padding: 5px 6px;
-            font-size: 12px;
-            font-weight: normal;
-            border: 1px solid #CCC;
-        }
-
-        .body-table td {
-            text-align: right;
-        }
-
-        .border-none{
-            border: none
-        }
-        .border-dotted{
-            border:none;
-            border-top: 2px dashed black;
-        }
-        .bg-primary{
-            background: #b5d8fc;
-        }
-        .bg-dark{
-            background: #000;
-        }
-        .bg-gray{
-            background: #ccc;
-        }
-        .table-active{
-            background-color: #CCC;
-        }
-        .text-center{
-            text-align: center;
-        }
-        .text-right{
-            text-align: right;
-        }
-        .vertical-top{
-            vertical-align: top;
-        }
-        .page-break-after{
-            page-break-after: always;
-        }
-
-        .margin-break{
-            margin-top:7rem;
-        }
-        .page-num::before{
-            content: 'Página ' counter(page)
-        }
-        footer {
-            position: fixed;
-            bottom: 0;
-            left: 0px;
-            right: 0px;
-            height: 30px;
-            width: 100vw;
-        }
-        header{
-            position: fixed;
-            top: 0;
-            left: 0px;
-            right: 0px;
-            height: 120px;
-            width: 100vw;
-        }
-        .state{
-            top: 50%;
-            left: 50%;
-            position: fixed;
-            font-size: 4cm;
-            color:#FF0000;
-            opacity: 0.5;
-            transform: translate(-50%,-50%);
-            z-index: -10;
-            text-transform: uppercase;
-        }
-
-        .barcode {
-            margin-top: 5mm;
-            width: 140mm;
-            height: 14mm;
-        }
+        body { font-family:Arial, Helvetica, sans-serif; margin:0; padding:0; }
+        p { font-size:9pt; margin:0 0 5px 0; padding:0; }
+        table { width:100%; border-collapse:collapse; margin:10px 0; }
+        table tr td, table tr th { padding:5px 6px; font-size:12px; border:1px solid #CCC; }
+        .text-center { text-align:center; }
+        .text-right { text-align:right; }
+        .fw-bold { font-weight:bold; }
+        .page-break-after { page-break-after:always; }
+        footer { position:fixed; bottom:0; left:0; right:0; height:30px; }
+        .w33 { width:33.33%; }
+        .fs-0 { font-size:7pt; }
+        .fs-1 { font-size:8pt; }
+        .fs-2 { font-size:10pt; }
+        .fs-s-1 { font-size:6pt; }
+        .border-none { border:none; }
+        .bg-primary { background:#b5d8fc; }
+        .p-1 { padding:5px 10px; }
+        .m-0 { margin:0; }
+        .align-center { text-align:center; }
+        .vertical-top { vertical-align:top; }
+        .body-table td { text-align:right; }
     </style>
 </head>
 <body>
@@ -222,16 +69,25 @@ $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de 
     </footer>
 
     <main>
+        @php
+            // Contador para control de lotes
+            $currentCount = 0;
+            $totalGroups = count($resolucionesAgrupadas);
+        @endphp
+
         @foreach($resolucionesAgrupadas as $numeroResolucion => $resolucionesGrupo)
             @php
-                // Obtener información del predio del primer elemento del grupo (asumiendo que todos son del mismo predio)
+                // Obtener información del primer registro del grupo
                 $resolucionActual = $resolucionesGrupo[0];
                 $infoPredio = $resolucionActual['infoPredio'];
                 
-                // Calcular deuda total para esta resolución
-                $deudaTotal = array_reduce($resolucionesGrupo, function ($carry, $item) {
-                    return $carry + $item['total_liquidacion'];
-                });
+                // Calcular deuda total para este grupo
+                $deudaTotal = 0;
+                foreach ($resolucionesGrupo as $resolucion) {
+                    $deudaTotal += $resolucion['total_liquidacion'];
+                }
+                
+                $currentCount++;
             @endphp
 
             <div>
@@ -388,6 +244,9 @@ $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de 
                 </tr>
             </table>
 
+            
+            
+
             <table class="border-none">
                 <tr>
                     <td colspan="10" class="border-none fw-bold text-center fs-2">NOTIFÍQUESE Y CÚMPLASE</td>
@@ -412,6 +271,12 @@ $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de 
             @if(!$loop->last)
                 <div class="page-break-after"></div>
             @endif
+
+            @php
+                // Liberar memoria después de procesar cada grupo
+                if($loop->iteration % $batchSize === 0) gc_collect_cycles();
+                unset($resolucionesGrupo, $resolucionActual, $infoPredio);
+            @endphp
         @endforeach
     </main>
 </body>
