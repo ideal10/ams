@@ -87,7 +87,7 @@ Route::name('public.')->group(function () {
     Route::get('/notificaciones', fn () => inertia('Public/NotificacionesJuridicas'))->name('notificaciones');
     Route::get('/notificaciones/buscar', [NotificacionesController::class, 'buscar'])->name('notifiaciones.buscar');
     Route::get('/notificaciones/download', [NotificacionesController::class, 'pdfRes'])->name('notificaciones.download');
-    Route::get('/notificaciones/download', [NotificacionesController::class, 'pdfResMasiva'])->name('notificaciones.downloadMasiva');
+    Route::get('/notificaciones/downloadMasiva', [NotificacionesController::class, 'pdfResMasiva'])->name('notificaciones.downloadMasiva');
 
     Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
 
