@@ -3,6 +3,9 @@ $limite = 25;
 $constante = 25;
 $limiteLastTable = 7;
 
+ini_set('memory_limit', '256M');
+
+
 // Agrupar las resoluciones por número de resolución
 $resolucionesAgrupadas = [];
 foreach ($resoluciones as $resolucion) {
