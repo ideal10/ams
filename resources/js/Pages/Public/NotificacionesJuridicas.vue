@@ -20,7 +20,7 @@
     </Layout>
 </template>
 
-<script setup>
+<script lang="ts" setup>
 import Layout from './Layout.vue'
 import CardNotificacion from './Components/CardNotificacion.vue'
 import ModalMostrarNotificacion from './Components/ModalMostrarNotificacion.vue'
@@ -44,7 +44,7 @@ defineProps({
     }
 })
 
-const resoluciones = ref([])  // Usa ref en lugar de reactive
+const resoluciones = ref<any[]>([])  // Usa ref en lugar de reactive
 
 // Debounce fuera de la función
 const debouncedSearch = debounce((value) => {
@@ -58,8 +58,8 @@ const debouncedSearch = debounce((value) => {
     })
 }, 400)
 
-const imprimirPdf = (res) => {
-        window.open(route('public.notificaciones.download'), '_blank');
+const imprimirPdfMasivo = (res) => {
+        window.open(route('public.notificaciones.downloadMasiva', { resolucion: res}), '_blank');
     }
 
 function search(evt) {
