@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\FacturasMasivas;
 use App\Models\Tesoreria\PredioInformacion;
 use Illuminate\Http\Request;
+use Illuminate\Container\Attributes\Log;
 
 
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -58,45 +59,61 @@ class NotificacionesController extends Controller
         $totalResoluciones = FacturasMasivas::count();
         $totalBatches = ceil($totalResoluciones / $batchSize);
 
-        return response()->stream(function() use ($batchSize, $totalBatches, $configBasica, $tesoParametros) {
-            for ($i = 0; $i < $totalBatches; $i++) {
-                // Obtener resoluciones con eager loading para infoPredio
-                $resoluciones = FacturasMasivas::with(['infoPredio' => function($query) {
-                    $query->orderByDesc('created_at');
-                }])
-                ->skip($i * $batchSize)
-                ->take($batchSize)
-                ->get()
-                ->map(function($resolucion) {
-                    // Convertir a array incluyendo la relación
-                    $resolucionArray = $resolucion->toArray();
-                    $resolucionArray['infoPredio'] = $resolucion->infoPredio ? $resolucion->infoPredio->toArray() : null;
-                    return $resolucionArray;
-                });
+        if (!$configBasica || !$tesoParametros) {
+            return back()->with('error', 'Configuración básica no encontrada');
+        }
 
-                $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', [
-                    'resoluciones' => $resoluciones->toArray(),
-                    'configBasica' => $configBasica,
-                    'tesoParametros' => $tesoParametros
-                    // infoPredio ya está incluido en cada resolución
-                ]);
-                
-                echo $pdf->output();
-                flush();
-                
-                if (connection_aborted()) {
-                    break;
-                }
-                
-                // Liberar memoria
-                unset($resoluciones, $pdf);
-                if ($i % 5 === 0) {
+        try {
+            // Generar contenido PDF en memoria primero para validación
+            $testResolucion = FacturasMasivas::with(['predioInfo' => function($query) {
+                $query->latest();
+            }])->first();
+
+            if (!$testResolucion) {
+                return back()->with('error', 'No se encontraron resoluciones');
+            }
+
+            return response()->stream(function() use ($batchSize, $totalBatches, $configBasica, $tesoParametros) {
+                for ($i = 0; $i < $totalBatches; $i++) {
+                    // Obtener resoluciones con eager loading para infoPredio
+                    $resoluciones = FacturasMasivas::with(['infoPredio' => function($query) {
+                        $query->orderByDesc('created_at');
+                    }])
+                    ->skip($i * $batchSize)
+                    ->take($batchSize)
+                    ->get()
+                    ->map(function($resolucion) {
+                        // Convertir a array incluyendo la relación
+                        $resolucionArray = $resolucion->toArray();
+                        $resolucionArray['infoPredio'] = $resolucion->infoPredio ? $resolucion->infoPredio->toArray() : null;
+                        return $resolucionArray;
+                    });
+
+                    $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', [
+                        'resoluciones' => $resoluciones->toArray(),
+                        'configBasica' => $configBasica,
+                        'tesoParametros' => $tesoParametros
+                        // infoPredio ya está incluido en cada resolución
+                    ]);
+                    
+                    echo $pdf->output();
+                    flush();
+                    
+                    if (connection_aborted()) {
+                        break;
+                    }
+                    
+                    // Liberar memoria
+                    unset($data, $pdf, $resoluciones);
                     gc_collect_cycles();
                 }
-            }
-        }, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="facturas_stream_'.now()->format('YmdHis').'.pdf"'
-        ]);
+            }, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="facturas_stream_'.now()->format('YmdHis').'.pdf"'
+            ]);
+        } catch (\Exception $e) {
+            /* Log::error('Error generando PDF: '.$e->getMessage()); */
+            return back()->with('error', 'Error al generar el PDF: '.$e->getMessage());
+        }
     }
 }
