@@ -47,4 +47,35 @@ class NotificacionesController extends Controller
         ])->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
         //dd($request->resolucion);
     }
+
+    public function pdfResMasiva() {
+
+        $DB = tenant()->financieroDB();
+
+        $resolucion = FacturasMasivas::get();
+        $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
+
+        $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
+
+
+        //informacion del predio
+        $infoPredio = [];
+        for ($i=0; $i < count($resolucion); $i++) {
+            $infoPredio[$i] = PredioInformacion::where('predio_id', $resolucion[$i]->predio_id)
+                                        ->orderByDesc('created_at')
+                                        ->first();
+            $resolucion[$i]->infoPredio = $infoPredio[$i];
+        }
+       /*  $infoPredio = PredioInformacion::where('predio_id', $resolucion[0]->predio_id)
+                                        ->orderByDesc('created_at')
+                                        ->first(); */
+
+        return Pdf::loadView('pdf.factura_predial_masiva_todos', [
+            'resoluciones' => $resolucion->toArray(),
+            'configBasica' => $configBasica,
+            'infoPredio' => $infoPredio,
+            'tesoParametros' => $tesoParametros
+        ])->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
+        //dd($request->resolucion);
+    }
 }
