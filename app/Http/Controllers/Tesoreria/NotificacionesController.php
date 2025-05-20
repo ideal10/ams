@@ -60,22 +60,25 @@ class NotificacionesController extends Controller
 
         return response()->stream(function() use ($batchSize, $totalBatches, $configBasica, $tesoParametros) {
             for ($i = 0; $i < $totalBatches; $i++) {
-                $resoluciones = FacturasMasivas::skip($i * $batchSize)
-                    ->take($batchSize)
-                    ->get();
-                
-                $infoPredio = [];
-                foreach ($resoluciones as $resolucion) {
-                    $infoPredio[] = PredioInformacion::where('predio_id', $resolucion->predio_id)
-                                        ->orderByDesc('created_at')
-                                        ->first();
-                }
-                
+                // Obtener resoluciones con eager loading para infoPredio
+                $resoluciones = FacturasMasivas::with(['infoPredio' => function($query) {
+                    $query->orderByDesc('created_at');
+                }])
+                ->skip($i * $batchSize)
+                ->take($batchSize)
+                ->get()
+                ->map(function($resolucion) {
+                    // Convertir a array incluyendo la relación
+                    $resolucionArray = $resolucion->toArray();
+                    $resolucionArray['infoPredio'] = $resolucion->infoPredio ? $resolucion->infoPredio->toArray() : null;
+                    return $resolucionArray;
+                });
+
                 $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', [
                     'resoluciones' => $resoluciones->toArray(),
                     'configBasica' => $configBasica,
-                    'infoPredio' => $infoPredio,
                     'tesoParametros' => $tesoParametros
+                    // infoPredio ya está incluido en cada resolución
                 ]);
                 
                 echo $pdf->output();
@@ -84,10 +87,16 @@ class NotificacionesController extends Controller
                 if (connection_aborted()) {
                     break;
                 }
+                
+                // Liberar memoria
+                unset($resoluciones, $pdf);
+                if ($i % 5 === 0) {
+                    gc_collect_cycles();
+                }
             }
         }, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="facturas_stream.pdf"'
+            'Content-Disposition' => 'inline; filename="facturas_stream_'.now()->format('YmdHis').'.pdf"'
         ]);
     }
 }
