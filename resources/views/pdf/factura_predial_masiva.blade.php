@@ -20,6 +20,7 @@ $months = [
     'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
 ];
 
+dd($ressolucion);
 $date = $resolucion['fecha_factura'] ?? $date;
 // Formatear la fecha actual
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
@@ -263,7 +264,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                             <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $resolucion[0]['resolucion'] }} - {{ $resolucion[0]['vigencia'] }}</td>
                         </tr>
                         <tr>
-                            <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ tenant()->nombre }}</td>
+                            <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ strtoupper(tenant()->nombre) }}</td>
                         </tr>
 
                         <tr>

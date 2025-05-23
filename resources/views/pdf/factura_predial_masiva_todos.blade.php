@@ -29,6 +29,7 @@ $months = [
 
 // Configuración de fechas optimizada
 $date = now();
+dd($resoluciones);
 $date = $resoluciones ? $resoluciones[0]['fecha_factura'] : now();
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
@@ -138,7 +139,7 @@ unset($resoluciones);
                         <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $numeroResolucion }} - {{ $resolucionActual['vigencia'] }}</td>
                     </tr>
                     <tr>
-                        <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ tenant()->nombre }}</td>
+                        <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ strtoupper(tenant()->nombre) }}</td>
                     </tr>
 
                     <tr>
