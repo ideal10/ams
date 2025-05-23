@@ -60,11 +60,11 @@ class NotificacionesController extends Controller
         //dd($request->resolucion);
     }
 
-    /* public function pdfResMasiva() {
+    public function pdfResMasiva() {
 
         $DB = tenant()->financieroDB();
 
-        $resolucion = FacturasMasivas::get()->take(700);
+        $resolucion = FacturasMasivas::where('resolucion', '<=', '50')->get()->take();
         $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
 
         $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
@@ -90,8 +90,8 @@ class NotificacionesController extends Controller
          ->setOption('isRemoteEnabled', true)
          ->setOption('enable_javascript', true)->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
         //dd($request->resolucion);
-    } */
-    public function pdfResMasiva()
+    }
+    /* public function pdfResMasiva()
 {
     $DB = tenant()->financieroDB();
     $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
@@ -138,5 +138,5 @@ class NotificacionesController extends Controller
         'Content-Type' => 'application/pdf',
         'Content-Disposition' => 'inline; filename="facturas_por_resolucion_'.now()->format('YmdHis').'.pdf"'
     ]);
-}
+} */
 }
