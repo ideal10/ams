@@ -13,8 +13,6 @@ foreach ($resoluciones as $resolucion) {
     $resolucionesAgrupadas[$resolucion['resolucion']][] = $resolucion;
 }
 
-dd($resolucionesAgrupadas);
-
 $date = new \Illuminate\Support\Carbon();
 
 $days = [
