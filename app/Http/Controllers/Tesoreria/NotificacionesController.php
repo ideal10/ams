@@ -18,7 +18,7 @@ class NotificacionesController extends Controller
         $resoluciones = FacturasMasivas::select('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->groupBy('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->take(100)->get();
 
         return inertia('Public/NotificacionesJuridicas', [
-            'resoluciones' => $resoluciones
+            'resolucionesIndex' => $resoluciones
         ]);
         /* return inertia('NotificacionesJuridicas/Index'); */
     }

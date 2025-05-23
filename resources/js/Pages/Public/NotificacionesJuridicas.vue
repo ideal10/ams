@@ -29,7 +29,7 @@ import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import { debounce } from 'lodash-es'
 
-defineProps({
+const props = defineProps({
     tenant: {
         type: Object,
         required: true
@@ -41,10 +41,16 @@ defineProps({
     hideModal: {
         type: Function,
         required: true
+    },
+    resolucionesIndex: {
+        type: Array,
+        required: true
     }
 })
 
 const resoluciones = ref<any[]>([])  // Usa ref en lugar de reactive
+
+resoluciones.value = props.resolucionesIndex // Asigna el valor inicial
 
 // Debounce fuera de la función
 const debouncedSearch = debounce((value) => {
