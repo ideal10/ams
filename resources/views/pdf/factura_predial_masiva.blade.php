@@ -175,9 +175,9 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
             .margin-break{
                 margin-top:7rem;
             }
-            .page-num::before{
+            /* .page-num::before{
                 content: "Página " counter(page) " de " counter(pages);
-            }
+            } */
             footer {
                 position: fixed;
                 bottom: 0;
