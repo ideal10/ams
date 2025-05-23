@@ -98,6 +98,7 @@ unset($resoluciones);
             @php
                 // Obtener información del primer registro del grupo
                 $resolucionActual = $resolucionesGrupo[0];
+                dd($resolucionActual);
                 $infoPredio = $resolucionActual['infoPredio'];
                 
                 // Calcular deuda total para este grupo
