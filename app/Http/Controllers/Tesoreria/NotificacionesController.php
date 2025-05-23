@@ -14,11 +14,20 @@ use Illuminate\Support\Facades\DB;
 class NotificacionesController extends Controller
 {
 
+    public function index() {
+        $resoluciones = FacturasMasivas::select('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->groupBy('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->take(100)->get();
+
+        return inertia('Notificaciones/Index', [
+            'resoluciones' => $resoluciones
+        ]);
+        /* return inertia('NotificacionesJuridicas/Index'); */
+    }
+
     public function buscar(Request $request ) {
 
         $resoluciones = FacturasMasivas::select('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->where(DB::raw("CONCAT(resolucion, direccion, documento, nombre_propietario, cedula_catastral)"), 'LIKE', "%{$request->search}%")
                                             ->groupBy('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')
-                                            ->take(3)
+                                            ->take(100)
                                             ->get();
 
         return response()->json(['resoluciones' => $resoluciones]);
