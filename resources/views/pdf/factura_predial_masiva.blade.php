@@ -209,6 +209,17 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                 width: 140mm;
                 height: 14mm;
             }
+
+            .page-number {
+                position: fixed;
+                bottom: 20px;
+                right: 20px;
+                font-size: 10pt;
+                color: #666;
+            }
+            .page-number:after {
+                content: "Página " counter(page) " de " counter(pages);
+            }
         </style>
     </head>
     <body>
@@ -424,6 +435,6 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                 </table>
 
         </main>
-
+        <div class="page-number"></div>
     </body>
 </html>
