@@ -92,13 +92,14 @@ unset($resoluciones);
             // Contador para control de lotes
             $currentCount = 0;
             $totalGroups = count($resolucionesAgrupadas);
+            dd($resolucionesAgrupadas);
         @endphp
 
         @foreach($resolucionesAgrupadas as $numeroResolucion => $resolucionesGrupo)
             @php
                 // Obtener información del primer registro del grupo
                 $resolucionActual = $resolucionesGrupo[0];
-                dd($resolucionActual);
+                
                 $infoPredio = $resolucionActual['infoPredio'];
                 
                 // Calcular deuda total para este grupo
