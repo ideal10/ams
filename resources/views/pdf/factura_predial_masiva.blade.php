@@ -263,13 +263,13 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                             <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $resolucion[0]['resolucion'] }} - {{ $resolucion[0]['vigencia'] }}</td>
                         </tr>
                         <tr>
-                            <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ tenant()->entidad }}</td>
+                            <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ tenant()->nombre }}</td>
                         </tr>
 
                         <tr>
                             <td colspan="10" class="border-none">
                                 <p>
-                                    La Secretaría de Hacienda del {{ tenant()->entidad }}, en uso de sus facultades legales y especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; {{ $configBasica->art_predial }} Estatuto Tributario Municipal profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cedula catastral No.{{ $resolucion[0]['cedula_catastral'] }} denominado y/o ubicado en {{ $resolucion[0]['direccion'] }} zona {{ subStr($resolucion[0]['cedula_catastral'], 0, 2) === '00' ? 'Rural' : 'Urbana' }}, del {{ tenant()->entidad }} , y con cargo al contribuyente {{ $resolucion[0]['nombre_propietario'] }} identificado con la C.C./Nit. No. {{ $resolucion[0]['documento'] }}, y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de  (${{ number_format($deudaTotal,2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                                    La Secretaría de Hacienda del {{ tenant()->nombre }}, en uso de sus facultades legales y especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; {{ $configBasica->art_predial }} Estatuto Tributario Municipal profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cedula catastral No.{{ $resolucion[0]['cedula_catastral'] }} denominado y/o ubicado en {{ $resolucion[0]['direccion'] }} zona {{ subStr($resolucion[0]['cedula_catastral'], 0, 2) === '00' ? 'Rural' : 'Urbana' }}, del {{ tenant()->nombre }} , y con cargo al contribuyente {{ $resolucion[0]['nombre_propietario'] }} identificado con la C.C./Nit. No. {{ $resolucion[0]['documento'] }}, y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de  (${{ number_format($deudaTotal,2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                                 </p>
                             </td>
 
