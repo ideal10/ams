@@ -13,6 +13,8 @@ foreach ($resoluciones as $resolucion) {
     $resolucionesAgrupadas[$resolucion['resolucion']][] = $resolucion;
 }
 
+dd($resolucionesAgrupadas);
+
 $date = new \Illuminate\Support\Carbon();
 
 $days = [
@@ -92,7 +94,7 @@ unset($resoluciones);
             // Contador para control de lotes
             $currentCount = 0;
             $totalGroups = count($resolucionesAgrupadas);
-            dd($resolucionesAgrupadas);
+            
         @endphp
 
         @foreach($resolucionesAgrupadas as $numeroResolucion => $resolucionesGrupo)
