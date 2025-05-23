@@ -44,7 +44,10 @@ class NotificacionesController extends Controller
             'configBasica' => $configBasica,
             'infoPredio' => $infoPredio,
             'tesoParametros' => $tesoParametros
-        ])->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
+        ])->setPaper('letter', 'portrait')
+         ->setOption('isPhpEnabled', true)
+         ->setOption('isRemoteEnabled', true)
+         ->setOption('enable_javascript', true)->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
         //dd($request->resolucion);
     }
 
@@ -75,7 +78,10 @@ class NotificacionesController extends Controller
             'configBasica' => $configBasica,
             'infoPredio' => $infoPredio,
             'tesoParametros' => $tesoParametros
-        ])->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
+        ])->setPaper('letter', 'portrait')
+         ->setOption('isPhpEnabled', true)
+         ->setOption('isRemoteEnabled', true)
+         ->setOption('enable_javascript', true)->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
         //dd($request->resolucion);
     }
 }
