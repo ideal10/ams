@@ -20,8 +20,8 @@ $months = [
     'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
 ];
 
-dd($resolucion);
-$date = $resolucion['fecha_factura'] ?? $date;
+$date = $resolucion[0]['fecha_factura'] ?? $date;
+$date = \Illuminate\Support\Carbon::parse($date);
 // Formatear la fecha actual
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 

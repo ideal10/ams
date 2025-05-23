@@ -29,8 +29,8 @@ $months = [
 
 // Configuración de fechas optimizada
 $date = now();
-dd($resoluciones);
 $date = $resoluciones ? $resoluciones[0]['fecha_factura'] : now();
+$date = \Illuminate\Support\Carbon::parse($date);
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
 // Liberar memoria inmediatamente
