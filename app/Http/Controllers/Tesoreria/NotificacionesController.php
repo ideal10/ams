@@ -106,14 +106,14 @@ class NotificacionesController extends Controller
 
     return response()->stream(function() use ($resolucionesDistintas, $configBasica, $tesoParametros) {
         foreach ($resolucionesDistintas as $numeroResolucion) {
-            $resoluciones = FacturasMasivas::with(['predioInfo' => function($query) {
+            $resoluciones = FacturasMasivas::with(['infoPredio' => function($query) {
                                 $query->latest();
                             }])
                             ->where('resolucion', $numeroResolucion)
                             ->orderBy('vigencia', 'desc')
                             ->get();
 
-            $infoPredio = $resoluciones->pluck('predioInfo')->filter()->all();
+            $infoPredio = $resoluciones->pluck('infoPredio')->filter()->all();
 
             $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', [
                 'resoluciones' => $resoluciones->toArray(),

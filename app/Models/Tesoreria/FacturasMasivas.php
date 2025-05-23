@@ -17,7 +17,7 @@ class FacturasMasivas extends Model
      */
     protected $table = 'facturas_masivas';
 
-    public function predioInfo()
+    public function infoPredio()
     {
         return $this->belongsTo(PredioInformacion::class, 'predio_id', 'predio_id')
                    ->orderByDesc('created_at');
