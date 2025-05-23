@@ -64,7 +64,7 @@ unset($resoluciones);
         .vertical-top { vertical-align:top; }
         .body-table td { text-align:right; }
         .page-num::before{
-                content: "Página " counter(page) " de " counter(pages);
+                content: "Página " counter(page);/*  " de " counter(pages); */
             }
     </style>
 </head>
@@ -79,7 +79,7 @@ unset($resoluciones);
                 </td>
             </tr>
             <tr>
-                <td colspan="12" class="border-none"></td>
+                {{-- <td colspan="12" class="border-none"></td> --}}
                 <td class="border-none">
                     <p class="fs-s-1 text-right page-num"></p>
                 </td>

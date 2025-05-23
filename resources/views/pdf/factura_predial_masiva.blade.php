@@ -175,9 +175,9 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
             .margin-break{
                 margin-top:7rem;
             }
-            /* .page-num::before{
-                content: "Página " counter(page) " de " counter(pages);
-            } */
+            .page-num::before{
+                content: "Página " counter(page);
+            }
             footer {
                 position: fixed;
                 bottom: 0;
@@ -216,6 +216,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
     <body>
         <footer>
             <table class="border-none">
+
                 <tr>
                     <td colspan="10" class="border-none align-center">
                         <p class="text-center fs-0 m-0">{{ tenant()->lema }}</p>
@@ -224,22 +225,12 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                     </td>
                 </tr>
                 <tr>
-                    <td colspan="10" class="border-none text-center">
-                        <p class="fs-s-1 m-0 page-number">Página <span class="page"></span> de <span class="total"></span></p>
+                    {{-- <td colspan="10" class="border-none"></td> --}}
+                    <td class="border-none">
+                        <p class="fs-s-1 text-right page-num"></p>
                     </td>
                 </tr>
             </table>
-            
-            <script type="text/php">
-                if (isset($pdf)) {
-                    $font = $fontMetrics->get_font("Arial, Helvetica, sans-serif", "normal");
-                    $size = 8;
-                    $pageText = "Página " . $PAGE_NUM . " de " . $PAGE_COUNT;
-                    $y = $pdf->get_height() - 20;
-                    $x = $pdf->get_width() - 50;
-                    $pdf->text($x, $y, $pageText, $font, $size);
-                }
-            </script>
         </footer>
 
         <main>
