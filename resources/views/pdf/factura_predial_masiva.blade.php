@@ -174,7 +174,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                 margin-top:7rem;
             }
             .page-num::before{
-                content: 'Página ' counter(page)
+                content: "Página " counter(page) " de " counter(pages);
             }
             footer {
                 position: fixed;
@@ -208,17 +208,6 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                 margin-top: 5mm;
                 width: 140mm;
                 height: 14mm;
-            }
-
-            .page-number {
-                position: fixed;
-                bottom: 20px;
-                right: 20px;
-                font-size: 10pt;
-                color: #666;
-            }
-            .page-number:after {
-                content: "Página " counter(page) " de " counter(pages);
             }
         </style>
     </head>
@@ -257,15 +246,15 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                                 <p>{{ tenant()->entidad }}</p>
                             </td>
                             <td class="w-1/4 fs-2 text-center">Código</td>
-                            <td class="text-center">D.A 2000</td>
+                            <td class="text-center">A4CU-110</td>
                         </tr>
                         <tr>
-                            <td class="w-1/4 fs-2 text-center">TRD</td>
-                            <td class="text-center"></td>
+                            <td class="w-1/4 fs-2 text-center">ACTUALIZACIÓN:</td>
+                            <td class="text-center">27/03/2016</td>
                         </tr>
                         <tr>
                             <td class="w-1/4 fs-2 text-center">Versión</td>
-                            <td class="text-center">01</td>
+                            <td class="text-center">03</td>
                         </tr>
                     </table>
                     <table class="border-none">
@@ -396,7 +385,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                     <tr>
                         <td colspan="10" class="border-none">
                             <p>
-                                De conformidad con el decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
+                                De conformidad con el Decreto 2150 de 1995 y la Resolución No. 90 de mayo 9 de 2025, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
                             </p>
                         </td>
                     </tr>
@@ -435,6 +424,6 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                 </table>
 
         </main>
-        <div class="page-number"></div>
+
     </body>
 </html>

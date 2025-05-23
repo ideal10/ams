@@ -13,9 +13,24 @@ foreach ($resoluciones as $resolucion) {
     $resolucionesAgrupadas[$resolucion['resolucion']][] = $resolucion;
 }
 
+$date = new \Illuminate\Support\Carbon();
+
+$days = [
+    1 => 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ',
+    'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO',
+    'DIECINUEVE', 'VEINTE', 'VEINTIUNO', 'VEINTIDÓS', 'VEINTITRÉS', 'VEINTICUATRO', 'VEINTICINCO',
+    'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE', 'TREINTA', 'TREINTA Y UNO'
+];
+
+$months = [
+    1 => 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE',
+    'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+];
+
 // Configuración de fechas optimizada
 $date = now();
-$formattedDate = 'a los '.trans('dates.days.'.$date->day).' ('.$date->day.') días del mes de '.trans('dates.months.'.$date->month).' del ('.$date->year.')';
+$date = $resolucionesAgrupadas ? $resolucionesAgrupadas[0][0]['fecha_factura'] : now();
+$formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
 // Liberar memoria inmediatamente
 unset($resoluciones);
@@ -47,6 +62,9 @@ unset($resoluciones);
         .align-center { text-align:center; }
         .vertical-top { vertical-align:top; }
         .body-table td { text-align:right; }
+        .page-num::before{
+                content: "Página " counter(page) " de " counter(pages);
+            }
     </style>
 </head>
 <body>
@@ -104,15 +122,15 @@ unset($resoluciones);
                             <p>{{ tenant()->entidad }}</p>
                         </td>
                         <td class="w-1/4 fs-2 text-center">Código</td>
-                        <td class="text-center">D.A 2000</td>
+                        <td class="text-center">A4CU-110</td>
                     </tr>
                     <tr>
-                        <td class="w-1/4 fs-2 text-center">TRD</td>
-                        <td class="text-center"></td>
+                        <td class="w-1/4 fs-2 text-center">ACTUALIZACIÓN:</td>
+                        <td class="text-center">27/03/2016</td>
                     </tr>
                     <tr>
                         <td class="w-1/4 fs-2 text-center">Versión</td>
-                        <td class="text-center">01</td>
+                        <td class="text-center">03</td>
                     </tr>
                 </table>
                 <table class="border-none">
@@ -231,7 +249,7 @@ unset($resoluciones);
                 <tr>
                     <td colspan="10" class="border-none">
                         <p>
-                            De conformidad con el decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
+                            De conformidad con el Decreto 2150 de 1995 y la Resolución No. 90 de mayo 9 de 2025, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
                         </p>
                     </td>
                 </tr>
