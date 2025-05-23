@@ -33,6 +33,8 @@ $date = $resoluciones ? $resoluciones[0]['fecha_factura'] : now();
 $date = \Illuminate\Support\Carbon::parse($date);
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
+$vigenciRes = $date->year;
+
 // Liberar memoria inmediatamente
 unset($resoluciones);
 @endphp
@@ -138,7 +140,7 @@ unset($resoluciones);
                 </table>
                 <table class="border-none">
                     <tr>
-                        <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $numeroResolucion }} - {{ $resolucionActual['vigencia'] }}</td>
+                        <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $numeroResolucion }} - {{ $vigenciRes }}</td>
                     </tr>
                     <tr>
                         <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ strtoupper(tenant()->nombre) }}</td>

@@ -25,6 +25,8 @@ $date = \Illuminate\Support\Carbon::parse($date);
 // Formatear la fecha actual
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
+$vigenciRes = $date->year;
+
 // Mostrar el resultado
 
 //dd($carbon->format('Y'));
@@ -261,7 +263,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                     </table>
                     <table class="border-none">
                         <tr>
-                            <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $resolucion[0]['resolucion'] }} - {{ $resolucion[0]['vigencia'] }}</td>
+                            <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $resolucion[0]['resolucion'] }} - {{ $vigenciRes }}</td>
                         </tr>
                         <tr>
                             <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ strtoupper(tenant()->nombre) }}</td>
