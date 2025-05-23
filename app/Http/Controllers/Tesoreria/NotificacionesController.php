@@ -60,7 +60,7 @@ class NotificacionesController extends Controller
         //dd($request->resolucion);
     }
 
-    public function pdfResMasiva() {
+    /* public function pdfResMasiva() {
 
         $DB = tenant()->financieroDB();
 
@@ -78,9 +78,7 @@ class NotificacionesController extends Controller
                                         ->first();
             $resolucion[$i]->infoPredio = $infoPredio[$i];
         }
-       /*  $infoPredio = PredioInformacion::where('predio_id', $resolucion[0]->predio_id)
-                                        ->orderByDesc('created_at')
-                                        ->first(); */
+       
 
         return Pdf::loadView('pdf.factura_predial_masiva_todos', [
             'resoluciones' => $resolucion->toArray(),
@@ -92,5 +90,53 @@ class NotificacionesController extends Controller
          ->setOption('isRemoteEnabled', true)
          ->setOption('enable_javascript', true)->stream(4 . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
         //dd($request->resolucion);
-    }
+    } */
+    public function pdfResMasiva()
+{
+    $DB = tenant()->financieroDB();
+    $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
+    $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
+
+    // Obtener todas las resoluciones distintas
+    $resolucionesDistintas = FacturasMasivas::select('resolucion')
+                          ->distinct()
+                          ->orderBy('resolucion')
+                          ->get()
+                          ->pluck('resolucion');
+
+    return response()->stream(function() use ($resolucionesDistintas, $configBasica, $tesoParametros) {
+        foreach ($resolucionesDistintas as $numeroResolucion) {
+            $resoluciones = FacturasMasivas::with(['predioInfo' => function($query) {
+                                $query->latest();
+                            }])
+                            ->where('resolucion', $numeroResolucion)
+                            ->orderBy('vigencia', 'desc')
+                            ->get();
+
+            $infoPredio = $resoluciones->pluck('predioInfo')->filter()->all();
+
+            $pdf = Pdf::loadView('pdf.factura_predial_masiva_todos', [
+                'resoluciones' => $resoluciones->toArray(),
+                'configBasica' => $configBasica,
+                'infoPredio' => $infoPredio,
+                'tesoParametros' => $tesoParametros,
+                'currentResolucion' => $numeroResolucion
+            ])
+            ->setPaper('letter', 'portrait')
+            ->setOption('isPhpEnabled', true);
+            
+            echo $pdf->output();
+            flush();
+            
+            // Agregar salto de página entre resoluciones
+            echo "<div style='page-break-after: always;'></div>";
+            
+            unset($pdf, $resoluciones, $infoPredio);
+            gc_collect_cycles();
+        }
+    }, 200, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'inline; filename="facturas_por_resolucion_'.now()->format('YmdHis').'.pdf"'
+    ]);
+}
 }
