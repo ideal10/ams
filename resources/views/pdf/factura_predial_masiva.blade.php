@@ -20,6 +20,7 @@ $months = [
     'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
 ];
 
+$date = $resolucion['fecha_factura'] ?? $date;
 // Formatear la fecha actual
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
@@ -249,7 +250,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                             <td class="text-center">A4CU-110</td>
                         </tr>
                         <tr>
-                            <td class="w-1/4 fs-2 text-center">ACTUALIZACIÓN:</td>
+                            <td class="w-1/4 fs-2 text-center">Actualización:</td>
                             <td class="text-center">27/03/2016</td>
                         </tr>
                         <tr>

@@ -29,7 +29,7 @@ $months = [
 
 // Configuración de fechas optimizada
 $date = now();
-$date = $resolucionesAgrupadas ? $resolucionesAgrupadas[0][0]['fecha_factura'] : now();
+$date = $resolucionesAgrupadas ? $resolucionesAgrupadas[0]['fecha_factura'] : now();
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
 
 // Liberar memoria inmediatamente
@@ -125,7 +125,7 @@ unset($resoluciones);
                         <td class="text-center">A4CU-110</td>
                     </tr>
                     <tr>
-                        <td class="w-1/4 fs-2 text-center">ACTUALIZACIÓN:</td>
+                        <td class="w-1/4 fs-2 text-center">Actualización:</td>
                         <td class="text-center">27/03/2016</td>
                     </tr>
                     <tr>
