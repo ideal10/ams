@@ -64,7 +64,7 @@ class NotificacionesController extends Controller
 
         $DB = tenant()->financieroDB();
 
-        $resolucion = FacturasMasivas::where('resolucion', '>', 320)->where('resolucion', '<=', 360)->get();
+        $resolucion = FacturasMasivas::where('resolucion', '>', 360)->where('resolucion', '<=', 400)->get();
         $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
 
         $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
