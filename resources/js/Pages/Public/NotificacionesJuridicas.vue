@@ -7,7 +7,7 @@
             <label class="text-base md:text-lg text-gray-700 dark:text-white mb-8 mt-5">Total de resoluciones: {{ totalResoluciones }}</label>
             <br>
             <label for="" class="text-base md:text-lg text-gray-700 dark:text-white mb-8 mt-5 mr-4">Imprimir por lotes:</label>
-            <select class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" v-model="loteSeleccionado">
+            <select class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 mx-auto p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" v-model="loteSeleccionado">
                 <opcion class="text-base md:text-lg" value="">Seleccione...</opcion>
                 <option class="text-base md:text-lg" v-for="lote in selectorLotes" :key="lote.index" :value="lote.value">
                     {{ lote.label }}
