@@ -64,7 +64,7 @@ class NotificacionesController extends Controller
     }
 
     public function pdfResMasiva( Request $request ) {
-        dd($request->all());
+        
         $DB = tenant()->financieroDB();
 
         $exploLotes= explode('-', $request->loteSeleccionado);
