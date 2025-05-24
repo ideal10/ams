@@ -15,9 +15,7 @@ class NotificacionesController extends Controller
 {
 
     public function index() {
-        $totalResoluciones = FacturasMasivas::select('resolucion')
-        ->distinct()
-        ->pluck('resolucion');
+        $totalResoluciones = FacturasMasivas::select('resolucion')->distinct()->count();
         dd($totalResoluciones);
         $resoluciones = FacturasMasivas::select('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->groupBy('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->take(100)->get();
 
