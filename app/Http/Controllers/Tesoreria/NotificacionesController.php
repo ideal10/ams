@@ -15,10 +15,12 @@ class NotificacionesController extends Controller
 {
 
     public function index() {
+        $totalResoluciones = FacturasMasivas::select('resolucion')->groupBy('resolucion')->count();
         $resoluciones = FacturasMasivas::select('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->groupBy('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->take(100)->get();
 
         return inertia('Public/NotificacionesJuridicas', [
-            'resolucionesIndex' => $resoluciones
+            'resolucionesIndex' => $resoluciones,
+            'totalResoluciones' => $totalResoluciones,
         ]);
         /* return inertia('NotificacionesJuridicas/Index'); */
     }
@@ -60,11 +62,19 @@ class NotificacionesController extends Controller
         //dd($request->resolucion);
     }
 
-    public function pdfResMasiva() {
+    public function pdfResMasiva( Request $request ) {
 
         $DB = tenant()->financieroDB();
 
-        $resolucion = FacturasMasivas::where('resolucion', '>', 760)->where('resolucion', '<=', 800)->get();
+        $ids = $request->input('resolucion', []); // Espera un array de IDs
+
+        if (empty($ids)) {
+            return response()->json(['error' => 'No se recibieron IDs de resolución'], 422);
+        }
+
+        $resolucion = FacturasMasivas::whereIn('resolucion', $ids)->orderBy('resolucion')->get();
+
+       //$resolucion = FacturasMasivas::where('resolucion', '>', 760)->where('resolucion', '<=', 800)->get();
         $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
 
         $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
