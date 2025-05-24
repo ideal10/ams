@@ -67,15 +67,9 @@ class NotificacionesController extends Controller
         dd($request->all());
         $DB = tenant()->financieroDB();
 
-        $ids = $request->input('resolucion', []); // Espera un array de IDs
+        $exploLotes= explode('-', $request->loteSeleccionado);
 
-        if (empty($ids)) {
-            return response()->json(['error' => 'No se recibieron IDs de resolución'], 422);
-        }
-
-        $resolucion = FacturasMasivas::whereIn('resolucion', $ids)->orderBy('resolucion')->get();
-
-       //$resolucion = FacturasMasivas::where('resolucion', '>', 760)->where('resolucion', '<=', 800)->get();
+       $resolucion = FacturasMasivas::where('resolucion', '>=', $exploLotes[0])->where('resolucion', '<=', $exploLotes[1])->get();
         $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
 
         $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
