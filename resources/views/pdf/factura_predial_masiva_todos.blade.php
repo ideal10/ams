@@ -83,7 +83,7 @@ unset($resoluciones);
             <tr>
                 {{-- <td colspan="12" class="border-none"></td> --}}
                 <td class="border-none">
-                    <p class="fs-s-1 text-right page-num"></p>
+                    {{-- <p class="fs-s-1 text-right page-num"></p> --}}
                 </td>
             </tr>
         </table>
