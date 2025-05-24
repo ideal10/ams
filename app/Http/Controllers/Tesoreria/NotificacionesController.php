@@ -17,7 +17,6 @@ class NotificacionesController extends Controller
     public function index() {
         $totalResoluciones = FacturasMasivas::select('resolucion')->orderBy('resolucion', 'desc')->first()->resolucion;
         
-        dd($totalResoluciones);
         $resoluciones = FacturasMasivas::select('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->groupBy('resolucion', 'direccion', 'documento', 'nombre_propietario', 'cedula_catastral', 'fecha_factura')->take(100)->get();
 
         return inertia('Public/NotificacionesJuridicas', [
@@ -65,7 +64,7 @@ class NotificacionesController extends Controller
     }
 
     public function pdfResMasiva( Request $request ) {
-
+        dd($request->all());
         $DB = tenant()->financieroDB();
 
         $ids = $request->input('resolucion', []); // Espera un array de IDs
