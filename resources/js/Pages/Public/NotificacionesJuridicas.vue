@@ -92,9 +92,9 @@ for (let i = 0; i < lotes.value; i++) {
     })
 }
 
-watch(loteSeleccionado, (nuevoLote) => {
+/* watch(loteSeleccionado, (nuevoLote) => {
     resoluciones.value = resolucionesPorLote.value[nuevoLote]?.resoluciones || []
-})
+}) */
 
 // Debounce fuera de la función
 const debouncedSearch = debounce((value) => {
@@ -109,13 +109,13 @@ const debouncedSearch = debounce((value) => {
 }, 400)
 
 const imprimirPdfMasivo = () => {
-    const loteActual = resolucionesPorLote.value[loteSeleccionado.value]
+    /* const loteActual = resolucionesPorLote.value[loteSeleccionado.value]
     if (!loteActual || !loteActual.resoluciones.length) {
         alert('No hay resoluciones en este lote.')
         return
     }
 
-    const ids = loteActual.resoluciones.map(r => r.id)
+    const ids = loteActual.resoluciones.map(r => r.id) */
 
     window.open(route('public.notificaciones.downloadMasiva', { loteSeleccionado: loteSeleccionado.value }), '_blank')
 }
