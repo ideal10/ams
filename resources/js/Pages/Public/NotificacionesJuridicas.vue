@@ -118,6 +118,11 @@ const imprimirPdfMasivo = () => {
 
     const ids = loteActual.resoluciones.map(r => r.id) */
 
+    if (!loteSeleccionado.value) {
+        alert('Por favor, seleccione un lote.')
+        return
+    }
+
     window.open(route('public.notificaciones.downloadMasiva', { loteSeleccionado: loteSeleccionado.value }), '_blank')
 }
 
