@@ -4,11 +4,12 @@
         <div class="xl:mt-24 xl:p-10 md:mt-48 mx-auto container">
             <h2 class="text-2xl md:text-5xl text-center font-medium text-gray-900 dark:text-white mb-8 mt-5">Notificaciones jurídicas</h2>
 
-            <label class="text-2xl md:text-4xl text-gray-900 dark:text-white mb-8 mt-5">Total de resoluciones: {{ totalResoluciones }}</label>
+            <label class="text-base md:text-lg text-gray-700 dark:text-white mb-8 mt-5">Total de resoluciones: {{ totalResoluciones }}</label>
             <br>
-            <label for="" class="text-2xl md:text-4xl text-gray-900 dark:text-white mb-8 mt-5">Imprimir por lotes</label>
-            <select v-model="loteSeleccionado">
-                <option v-for="lote in selectorLotes" :key="lote.index" :value="lote.value">
+            <label for="" class="text-base md:text-lg text-gray-700 dark:text-white mb-8 mt-5 mr-4">Imprimir por lotes:</label>
+            <select class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" v-model="loteSeleccionado">
+                <opcion class="text-base md:text-lg" value="">Seleccione...</opcion>
+                <option class="text-base md:text-lg" v-for="lote in selectorLotes" :key="lote.index" :value="lote.value">
                     {{ lote.label }}
                 </option>
             </select>
