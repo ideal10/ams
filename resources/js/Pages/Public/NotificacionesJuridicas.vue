@@ -8,7 +8,7 @@
             <br>
             <label for="" class="text-2xl md:text-4xl text-gray-900 dark:text-white mb-8 mt-5">Imprimir por lotes</label>
             <select v-model="loteSeleccionado">
-                <option v-for="lote in selectorLotes" :key="lote.index" :value="lote.index">
+                <option v-for="lote in selectorLotes" :key="lote.index" :value="lote.value">
                     {{ lote.label }}
                 </option>
             </select>
@@ -86,8 +86,9 @@ for (let i = 0; i < lotes.value; i++) {
     })
 
     selectorLotes.value.push({
-        label: `Lote ${i + 1}`,
-        index: i
+        label: `Lote ${i + 1} (${start + 1} - ${end})`,
+        index: i,
+        value: `${start + 1}-${end}`
     })
 }
 
@@ -116,7 +117,7 @@ const imprimirPdfMasivo = () => {
 
     const ids = loteActual.resoluciones.map(r => r.id)
 
-    window.open(route('public.notificaciones.downloadMasiva', { resolucion: ids }), '_blank')
+    window.open(route('public.notificaciones.downloadMasiva', { loteSeleccionado: loteSeleccionado.value }), '_blank')
 }
 
 function search(evt) {
