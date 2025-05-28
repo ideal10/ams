@@ -40,7 +40,7 @@ defineProps({ rawPlanillas: Array });
                     <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.operador }}</td>
                     <td class="border-e-4 border-white py-4 px-2">{{ rawPlanilla.aprobada ? 'Aprobada' : (rawPlanilla.is_trashed ? 'Anulada' : 'Activa') }}</td>
                     <td class="border-e-4 border-white py-4 px-2">
-                        <button @click="" class="bg-bs-primary text-white p-1 rounded-lg">Ver</button>
+                        <!-- <button @click="" class="bg-bs-primary text-white p-1 rounded-lg">Ver</button> -->
                         <button v-if="!(rawPlanilla.aprobada || rawPlanilla.is_trashed)" @click="router.delete(route('raw_planillas.destroy', rawPlanilla.id))" class="bg-bs-primary text-white p-1 rounded-lg">Anular</button>
                     </td>
                 </tr>
