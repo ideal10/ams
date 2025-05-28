@@ -28,7 +28,7 @@ class ParseAsopagosPlanilla extends ParsePlanilla
         $maxDataRow = $sheet->getHighestDataRow();
 
 
-        $rowGenerator = $sheet->rangeToArrayYieldRows('A4:DB' . $maxDataRow, calculateFormulas: true, formatData: false);
+        $rowGenerator = $sheet->rangeToArrayYieldRows('A4:CW' . $maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
             // Check for empty rows
@@ -47,25 +47,25 @@ class ParseAsopagosPlanilla extends ParsePlanilla
                 'documento' => preg_replace('/\D/', '', $row[1]),
                 'dia_inicio' => $novedades['dia_inicio'],
                 'dia_fin' => $novedades['dia_fin'],
-                'dias' => $row[74],
+                'dias' => $row[52],
                 'vacaciones' => $novedades['vacaciones'] ?? false,
                 'incapacidad' => $novedades['incapacidad'] ?? false,
-                'ibc' => str_replace(['$', '.'], '', $row[79]),
-                'arl' => str_replace(['$',  '.'], '', $row[93]),
-                'ibc_arl' => str_replace(['$','.'], '', $row[92]),
-                'pension_empleado' => str_replace(['$', '.'], '', $row[80]),
+                'ibc' => str_replace(['$', '.'], '', $row[60]),
+                'arl' => str_replace(['$',  '.'], '', $row[85]),
+                'ibc_arl' => str_replace(['$','.'], '', $row[62]),
+                'pension_empleado' => str_replace(['$', '.'], '', $row[68]),
                 'pension_empresa' => 0,
-                'pension_total' => str_replace(['$', '.'], '', $row[83]),
-                'fondo_solidaridad' => str_replace(['$', '.'], '', $row[84]),
-                'salud_empleado' => str_replace(['$', '.'], '', $row[88]),
+                'pension_total' => str_replace(['$', '.'], '', $row[68]),
+                'fondo_solidaridad' => str_replace(['$', '.'], '', ($row[79]*2)),
+                'salud_empleado' => str_replace(['$', '.'], '', $row[75]),
                 'salud_empresa' => 0,
-                'salud_total' => str_replace(['$', '.'], '', $row[88]),
-                'ibc_parafiscales' => str_replace(['$', '.'], '', $row[95]),
-                'cajacf' => str_replace(['$', '.'], '', $row[91]),
-                'sena' => str_replace(['$', '.'], '', $row[96]),
-                'icbf' => str_replace(['$', '.'], '', $row[97]),
-                'instecnicos' => str_replace(['$', '.'], '', $row[99]),
-                'esap' => str_replace(['$', '.'], '', $row[98]),
+                'salud_total' => str_replace(['$', '.'], '', $row[75]),
+                'ibc_parafiscales' => str_replace(['$', '.'], '', $row[64]),
+                'cajacf' => str_replace(['$', '.'], '', $row[93]),
+                'sena' => str_replace(['$', '.'], '', $row[87]),
+                'icbf' => str_replace(['$', '.'], '', $row[91]),
+                'instecnicos' => str_replace(['$', '.'], '', $row[95]),
+                'esap' => str_replace(['$', '.'], '', $row[89]),
             ]);
         }
 
@@ -75,26 +75,26 @@ class ParseAsopagosPlanilla extends ParsePlanilla
 
     private function novedades($row)
     {
-        if ($row[15] === 'X') { // INGRESO
+        if ($row[21] === 'X') { // INGRESO
             return [
-                'dia_inicio' => date('d', strtotime($row[16])),
+                'dia_inicio' => date('d', strtotime($row[22])),
                 'dia_fin' => null,
             ];
-        } else if ($row[19] === 'X') { // RETIRO
+        } else if ($row[23] === 'X') { // RETIRO
             return [
                 'dia_inicio' => null,
-                'dia_fin' => date('d', strtotime($row[22])),
+                'dia_fin' => date('d', strtotime($row[24])),
             ];
-        } else if ($row[47] === 'X') { // INCAPACIDAD
+        } else if ($row[36] === 'X') { // INCAPACIDAD
             return [
-                'dia_inicio' => date('d', strtotime($row[48])),
-                'dia_fin' => date('d', strtotime($row[51])),
+                'dia_inicio' => date('d', strtotime($row[37])),
+                'dia_fin' => date('d', strtotime($row[38])),
                 'incapacidad' => true
             ];
-        } else if ($row[61] === 'X') { // VACACIONES
+        } else if ($row[42] === 'X') { // VACACIONES
             return [
-                'dia_inicio' => $row[62],
-                'dia_fin' => $row[63],
+                'dia_inicio' => $row[43],
+                'dia_fin' => $row[44],
                 'vacaciones' => true
             ];
         } else {
