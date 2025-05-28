@@ -2,9 +2,8 @@
 import Layout from '~Layouts/PrivateMinimal.vue';
 import { router } from '@inertiajs/vue3';
 
-const { rawPlanilla } = defineProps({ rawPlanilla: Array });
+const { rawPlanilla } = defineProps({ rawPlanilla: Object });
 
-console.log('rawPlanilla', rawPlanilla);
 </script>
 
 <template>
