@@ -2,7 +2,7 @@
 import Layout from '~Layouts/PrivateMinimal.vue';
 import { router } from '@inertiajs/vue3';
 
-defineProps({ rawPlanilla: Object });
+defineProps({ rawPlanilla: Array });
 
 console.log('rawPlanilla', rawPlanilla);
 </script>
