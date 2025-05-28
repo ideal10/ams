@@ -12,7 +12,7 @@ class CarteraPredialController extends Controller
 {
     public function index()
     {
-        return inertia('Tesoreria/CarteraPredials/Index', ['carteraPredials' => CarteraPredial::orderBy('created_at', 'desc')->get()]);
+        return inertia('Tesoreria/CarteraPredials/Index', ['carteraPredials' => CarteraPredial::all()->toArray()]);
     }
 
     public function create()
@@ -45,17 +45,5 @@ class CarteraPredialController extends Controller
     public function csv(CarteraPredial $carteraPredial)
     {
         return Storage::download($carteraPredial->path);
-    }
-
-    public function excel(CarteraPredial $carteraPredial)
-    {
-        $filename = str_replace('.csv', '.xlsx', basename($carteraPredial->path));
-        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\CarteraPredialExport($carteraPredial), $filename);
-    }
-
-    public function excelResumen(CarteraPredial $carteraPredial)
-    {
-        $filename = str_replace('.csv', '_resumen.xlsx', basename($carteraPredial->path));
-        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\CarteraPredialResumenExport($carteraPredial), $filename);
     }
 }

@@ -16,14 +16,6 @@ if(isset($pazYSalvo->data['concepto'])){
     }
 }
 
-$imagePath = '';
-
-if(strstr(tenant()->imagen, 'tenants')){
-    $imagePath = url('storage/' . tenant()->imagen);
-} else {
-    $imagePath = 'data:image/png;base64,' . tenant()->imagen;
-}
-
 
 $propietarios = array_merge([[
     'nombre_propietario' => $pazYSalvo->data['nombre_propietario'],
@@ -235,7 +227,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                 <tr>
                     <td rowspan="4" class="w33">
                         <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                            <img src="{{ $imagePath }}"  height="120" width="120" alt="Escudo del municipio">
+                            <img src="data:image/png;base64,{{ tenant()->imagen }}"  height="120" width="120" alt="Escudo del municipio">
                         </div>
                     </td>
                     <td rowspan="2" class="w33 text-center">
@@ -267,7 +259,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                     <td class="border-none text-center">
                         <h2>
                             LA {{ mb_strtoupper(tenant()->entidad) }} DEL<br>
-                            {{ mb_strtoupper(tenant()->nombre) }} - {{ mb_strtoupper(tenant()->departamento ?? 'meta') }} <br> CERTIFICA
+                            {{ mb_strtoupper(tenant()->nombre) }} - {{ mb_strtoupper(tenant()->departamento ?? 'meta') }} CERTIFICA
                         </h2>
                     </td>
                 </tr>
@@ -285,7 +277,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                             ${{ number_format($pazYSalvo->data['valor_avaluo'], 0, '.') }} Se halla a PAZ Y SALVO con el
                             Tesoro Municipal, Por concepto de IMPUESTO PREDIAL hasta el
                             {{-- {{ NumberFormatter::create('es', NumberFormatter::SPELLOUT)->format($hasta->day) }} --}}
-                            {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. <br> No se genera cobro por
+                            {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. no se genera cobro por
                             valorizacion para la vigencia actual ni vigencias anteriores.
                         </p>
                         <br>
@@ -439,7 +431,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                     <tr>
                         <td rowspan="4" class="w33">
                             <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                <img src="{{ $imagePath }}"  height="120" width="120" alt="Escudo del municipio">
+                                <img src="data:image/png;base64,{{ tenant()->imagen }}"  height="120" width="120" alt="Escudo del municipio">
                             </div>
                         </td>
                         <td rowspan="2" class="w33 text-center">

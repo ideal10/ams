@@ -42,10 +42,8 @@ watch(selectedVigencias, selectedVigencias => {
 })
 
 const pdfUrl = ref(null)
-const message = ref(null)
 
 function create() {
-    message.value = null;
     props.predio.totales = {
         bomberil: selectedVigencias.value.reduce((a, v) => a + v.bomberil, 0),
         alumbrado: selectedVigencias.value.reduce((a, v) => a + v.alumbrado, 0),
@@ -65,14 +63,7 @@ function create() {
     let { factura_predials: _, ...clean_predio } = props.predio;
 
     axios.post(route('factura_predials.store'), { data: clean_predio })
-    .then(res => {
-        if(res.data.errorMessage){
-            message.value = res.data.errorMessage
-            return
-        }
-        pdfUrl.value = route('factura_predials.show', res.data.id);
-
-    })
+    .then(res => pdfUrl.value = route('factura_predials.show', res.data.id));
 }
 </script>
 
@@ -109,7 +100,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Descuento Incentivo<br>Vigente
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.descuento_vigente >= 0
                                         ? predio.descuento_vigente + '%'
                                         : 'MORA'
@@ -123,12 +114,6 @@ function create() {
                                 <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
                                     {{ predio.codigo_catastro }}
                                 </th>
-                                <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
-                                    Matrícula Inmobiliaria
-                                </th>
-                                <td class="px-6 py-4">
-                                    {{ predio.matricula_inmobiliaria }}
-                                </td>
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Total
                                 </th>
@@ -158,7 +143,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Dirección
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.direccion }}
                                 </td>
                             </tr>
@@ -178,7 +163,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Destino Económico
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.destino_economico }} (Código: {{ predio.codigo_destino_economico }})
                                 </td>
                             </tr>
@@ -190,11 +175,6 @@ function create() {
             <section class="border-t-2 mt-2 pt-6">
                 <div class="flex flex-row justify-between">
                     <h2 class="text-2xl text-left mb-5">Selección de vigencias</h2>
-
-                    <!-- <em v-if="message" class="text-red-500">{{ message }}</em> -->
-                    <div v-if="message" class="p-4 mb-5 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400" role="alert">
-                        <span class="font-medium">{{ message }}</span>
-                    </div>
 
                     <div v-if="pdfUrl" class="flex flex-row items-center">
                         <button @click="pdfUrl = ''" type="button" class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-5">Generar otro</button>

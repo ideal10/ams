@@ -6,69 +6,37 @@ use App\Helpers\Tesoreria\OldLiquidacion;
 use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\FacturaPredial;
 use App\Models\Tesoreria\Predio;
-use App\Exports\FacturasPredialesExport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\UnauthorizedException;
-use Maatwebsite\Excel\Facades\Excel;
 
 class FacturaPredialController extends Controller
 {
-    public function export()
-    {
-        return Excel::download(new FacturasPredialesExport, 'facturas_prediales.xlsx');
-    }
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request)
+    public function index()
     {
-        $search = $request->input('searchQuery') ?? $request->input('search');
-        $perPage = (int) $request->input('per_page', 10);
-        if ($perPage <= 0 || $perPage > 100) {
-            $perPage = 10;
-        }
-
-        $query = FacturaPredial::withTrashed()->orderByDesc('id');
-
-        if (!empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('id', 'like', "%{$search}%")
-                    ->orWhere('data->codigo_catastro', 'like', "%{$search}%")
-                    ->orWhere('data->documento', 'like', "%{$search}%")
-                    ->orWhere('data->nombre_propietario', 'like', "%{$search}%")
-                    ->orWhere('data->direccion', 'like', "%{$search}%");
-            });
-        }
-
-        $facturaPredials = $query->paginate($perPage)
-            ->withQueryString()
-            ->through(function ($facturaPredial) {
-                $total_liquidacion = array_reduce(array_values(array_filter($facturaPredial->data['liquidacion']['vigencias'] ?? [], function($v) {
+        return inertia('FacturaPredials/Index', [
+            'facturaPredials' => FacturaPredial::withTrashed()->orderByDesc('id')->get()->map(function ($facturaPredial) {
+                $total_liquidacion = array_reduce(array_values(array_filter($facturaPredial->data['liquidacion']['vigencias'], function($v) {
                     return $v['selected'] ?? $v['isSelected'] ?? false;
                 })), function($a, $v) {
-                    return $a + ($v['total_liquidacion'] ?? 0);
+                    return $a + $v['total_liquidacion'];
                 }, 0);
 
                 return [
                     'id' => $facturaPredial->id,
                     'created_at' => $facturaPredial->created_at,
-                    'codigo_catastro' => $facturaPredial->data['codigo_catastro'] ?? '',
-                    'contribuyente' => ($facturaPredial->data['documento'] ?? '') . ' - ' . ($facturaPredial->data['nombre_propietario'] ?? ''),
+                    'codigo_catastro' => $facturaPredial->data['codigo_catastro'],
+                    'contribuyente' => $facturaPredial->data['documento'] . ' - ' . $facturaPredial->data['nombre_propietario'],
                     'total_liquidacion' => $total_liquidacion,
-                    'pague_hasta' => $facturaPredial->data['pague_hasta'] ?? null,
-                    'factura_pagada' => $facturaPredial->data['factura_pagada'] ?? false,
+                    'pague_hasta' => $facturaPredial->data['pague_hasta'],
+                    'factura_pagada' => $facturaPredial->data['factura_pagada'],
                     'state' => ! $facturaPredial->trashed()
                 ];
-            });
-
-        return inertia('FacturaPredials/Index', [
-            'facturaPredials' => $facturaPredials,
-            'filters' => [
-                'searchQuery' => $search,
-                'per_page' => $perPage
-            ]
+            })
         ]);
     }
 
@@ -95,34 +63,6 @@ class FacturaPredialController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(['data' => 'required|array'])['data'];
-
-        //consultar si ya existe una factura predial no pagada para el mismo predio, si existe retornar un error
-        /* foreach ($data['liquidacion']['vigencias'] as $vigencia) {
-            if (($vigencia['selected'] ?? $vigencia['isSelected'] ?? false) && isset($vigencia['total_liquidacion']) && $vigencia['total_liquidacion'] > 0) {
-                $existingFacturaPredial = FacturaPredial::where('data->codigo_catastro', $data['codigo_catastro'])
-                    ->where('data->vigencias', $data['liquidacion']['vigencias'])
-                    ->where('data->factura_pagada', false)
-                    ->whereNull('deleted_at')
-                    ->first();
-
-                if ($existingFacturaPredial) {
-                    return response()->json([
-                        'message' => 'Ya existe una factura predial no pagada para el mismo predio'
-                    ]);
-                }
-            }
-        } */
-        $existingFacturaPredial = FacturaPredial::where('data->codigo_catastro', $data['codigo_catastro'])
-            /* ->where('data->vigencias', $data['liquidacion']['vigencias']) */
-            ->where('data->factura_pagada', false)
-            ->whereNull('deleted_at')
-            ->first();
-
-        if($existingFacturaPredial){
-            return response()->json([
-                'errorMessage' => 'Ya existe una factura predial no pagada para el mismo predio'
-            ]);
-        }
 
         $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
 
@@ -171,7 +111,6 @@ class FacturaPredialController extends Controller
     {
         if (! ($facturaPredial->data['factura_pagada'] || $facturaPredial->trashed())) {
             $facturaPredial->delete();
-            OldLiquidacion::updateStatusCancel($facturaPredial);
         }
 
         return back();

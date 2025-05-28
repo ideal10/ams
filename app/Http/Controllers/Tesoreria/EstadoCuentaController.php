@@ -19,44 +19,19 @@ class EstadoCuentaController extends Controller
      */
     public function index(Request $request)
     {
-        $search = $request->input('searchQuery') ?? $request->input('search');
-        $perPage = (int) $request->input('per_page', 10);
-        if ($perPage <= 0 || $perPage > 100) {
-            $perPage = 10;
-        }
-
-        $query = EstadoCuenta::orderByDesc('id');
-
-        if (!empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('id', 'like', "%{$search}%")
-                    ->orWhere('data->codigo_catastro', 'like', "%{$search}%")
-                    ->orWhere('data->documento', 'like', "%{$search}%")
-                    ->orWhere('data->nombre_propietario', 'like', "%{$search}%")
-                    ->orWhere('data->direccion', 'like', "%{$search}%");
-            });
-        }
-
-        $estadoCuentas = $query->paginate($perPage)
-            ->withQueryString()
-            ->through(function ($estadoCuenta) {
+        return inertia('EstadoCuentas/Index', [
+            'estadoCuentas' => EstadoCuenta::orderByDesc('id')->get()->map(function ($estadoCuenta) {
                 return [
                     'id' => $estadoCuenta->id,
                     'created_at' => $estadoCuenta->created_at,
-                    'codigo_catastro' => $estadoCuenta->data['codigo_catastro'] ?? '',
-                    'contribuyente' => ($estadoCuenta->data['documento'] ?? '') . ' - ' . ($estadoCuenta->data['nombre_propietario'] ?? ''),
-                    'direccion' => $estadoCuenta->data['direccion'] ?? '',
-                    'total' => $estadoCuenta->data['totales']['liquidacion'] ?? 0,
-                    'state' => true
+                    'codigo_catastro' => $estadoCuenta->data['codigo_catastro'],
+                    'contribuyente' => $estadoCuenta->data['documento'] . ' - ' . $estadoCuenta->data['nombre_propietario'],
+                    'direccion' => $estadoCuenta->data['direccion'],
+                    'total' => $estadoCuenta->data['totales']['liquidacion'],
+                    // 'canDelete' => ! $estadoCuenta->trashed(),
+                    'state' => true // ! $estadoCuenta->trashed()
                 ];
-            });
-
-        return inertia('EstadoCuentas/Index', [
-            'estadoCuentas' => $estadoCuentas,
-            'filters' => [
-                'searchQuery' => $search,
-                'per_page' => $perPage
-            ]
+            })
         ]);
     }
 
@@ -75,25 +50,8 @@ class EstadoCuentaController extends Controller
      */
     public function create(Request $request)
     {
-        $predio = Predio::find($request->input('predio'));
-        $predio_show = Predio::show($predio, false);
-
         return inertia('EstadoCuentas/Create', [
-            'predio' => $predio_show,
-            'propietarios' => $predio->propietarios()
-                ->select(['id', 'orden', 'documento', 'nombre_propietario'])
-                ->orderByDesc('created_at')
-                ->get()
-                ->unique('orden')
-                ->values()
-                ->map(function ($propietario) {
-                    return [
-                        'id' => $propietario->id,
-                        'orden' => $propietario->orden,
-                        'documento' => $propietario->documento,
-                        'nombre_propietario' => $propietario->nombre_propietario
-                    ];
-                })
+            'predio' => Predio::show($request->input('predio'), false)
         ]);
     }
 

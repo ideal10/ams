@@ -1,51 +1,15 @@
 <script setup>
 import Layout from '~Layouts/Private.vue'
-import { ref, computed, watch } from 'vue'
+import { ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import Table from '~Components/Table.vue'
-import Pagination from '~Components/Pagination.vue'
 import StateIndicator from '~Components/StateIndicator.vue'
 import { FwbButton, FwbModal } from 'flowbite-vue'
 
 const title = 'Facturas Prediales Liquidaciones'
 
-const props = defineProps({
-    facturaPredials: [Object, Array],
-    filters: Object
-})
-
-const elements = computed(() => {
-    if (Array.isArray(props.facturaPredials)) {
-        return props.facturaPredials
-    }
-    return props.facturaPredials?.data || []
-})
-
-const paginator = computed(() => {
-    if (props.facturaPredials && !Array.isArray(props.facturaPredials) && props.facturaPredials.data) {
-        return props.facturaPredials
-    }
-    return null
-})
-
-const searchQuery = ref(props.filters?.searchQuery || '')
-let searchTimeout = null
-
-watch(searchQuery, (newSearch) => {
-    clearTimeout(searchTimeout)
-    searchTimeout = setTimeout(() => {
-        router.get(route('factura_predials.index'), {
-            searchQuery: newSearch || undefined,
-            per_page: props.filters?.per_page || undefined,
-            page: 1
-        }, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true
-        })
-    }, 350)
-})
+defineProps({ facturaPredials: Array })
 
 const isShowModal = ref(false)
 const softDeleteId = ref(null)
@@ -53,8 +17,9 @@ const softDeleteId = ref(null)
 function closeModal (accept) {
     if (accept) {
         axios.delete(route('factura_predials.destroy', softDeleteId.value))
-        .then(() => {
-            router.reload({ preserveScroll: true, preserveState: true });
+        .then(() =>{
+            //router.reload()
+            router.reload({ only: ['facturaPredials'] });
         })
     }
 
@@ -67,13 +32,20 @@ function showModal (id) {
     isShowModal.value = true
 }
 
-async function softDelete(selectedElements) {
-    if (!selectedElements || selectedElements.length === 0) return
+/* function softDelete(selectedElements) {
+    selectedElements.forEach(async x =>
+        await axios.delete(route('factura_predials.destroy', x.id))
+    )
 
+    router.reload()
+} */
+
+async function softDelete(selectedElements) {
     await Promise.all(selectedElements.map(x => 
         axios.delete(route('factura_predials.destroy', x.id))
     ));
-    router.reload({ preserveScroll: true, preserveState: true });
+    router.reload({ only: ['facturaPredials'] });
+    //router.reload();
 }
 
 </script>
@@ -82,13 +54,6 @@ async function softDelete(selectedElements) {
     <Layout :title="title">
         <main class="p-4 pt-20 text-gray-900 dark:text-white">
             <h1 class="text-3xl text-left">{{ title }}</h1>
-
-            <div class="flex justify-end mt-2">
-                <a :href="route('factura_predials.export')" target="_blank" class="text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-green-600 dark:hover:bg-green-700 focus:outline-none dark:focus:ring-green-800 inline-flex items-center">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                    Exportar a Excel
-                </a>
-            </div>
 
             <section class="border-t-2 mt-2 pt-6">
                 <FwbModal v-if="isShowModal" persistent>
@@ -119,9 +84,7 @@ async function softDelete(selectedElements) {
                     empty-message="No hay facturas registradas."
                     soft-delete-text="Anular Selección"
                     :headers="['Id', 'Fecha de Elaboración', 'Código Catastro', 'Contribuyente', 'Total', 'Pague Hasta', 'Factura Pagada', 'Estado', 'Acción']"
-                    :elements="elements"
-                    enable-search
-                    v-model:searchQuery="searchQuery"
+                    :elements="facturaPredials"
                     allow-create allow-soft-delete
                     @create="router.get(route('factura_predials.search'))"
                     @soft-delete="softDelete"
@@ -174,8 +137,6 @@ async function softDelete(selectedElements) {
                         </td>
                     </template>
                 </Table>
-
-                <Pagination v-if="paginator" :paginator="paginator" />
             </section>
         </main>
     </Layout>

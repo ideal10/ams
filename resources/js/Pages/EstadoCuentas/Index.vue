@@ -1,51 +1,15 @@
 <script setup>
 import Layout from '~Layouts/Private.vue'
-import { ref, computed, watch } from 'vue'
+import { ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import Table from '~Components/Table.vue'
-import Pagination from '~Components/Pagination.vue'
 import StateIndicator from '~Components/StateIndicator.vue'
 import { FwbButton, FwbModal } from 'flowbite-vue'
 
 const title = 'Estado Cuentas'
 
-const props = defineProps({
-    estadoCuentas: [Object, Array],
-    filters: Object
-})
-
-const elements = computed(() => {
-    if (Array.isArray(props.estadoCuentas)) {
-        return props.estadoCuentas
-    }
-    return props.estadoCuentas?.data || []
-})
-
-const paginator = computed(() => {
-    if (props.estadoCuentas && !Array.isArray(props.estadoCuentas) && props.estadoCuentas.data) {
-        return props.estadoCuentas
-    }
-    return null
-})
-
-const searchQuery = ref(props.filters?.searchQuery || '')
-let searchTimeout = null
-
-watch(searchQuery, (newSearch) => {
-    clearTimeout(searchTimeout)
-    searchTimeout = setTimeout(() => {
-        router.get(route('estado_cuentas.index'), {
-            searchQuery: newSearch || undefined,
-            per_page: props.filters?.per_page || undefined,
-            page: 1
-        }, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true
-        })
-    }, 350)
-})
+defineProps({ estadoCuentas: Array })
 
 const isShowModal = ref(false)
 const softDeleteId = ref(null)
@@ -53,7 +17,7 @@ const softDeleteId = ref(null)
 function closeModal(accept) {
     if (accept) {
         axios.delete(route('estado_cuentas.destroy', softDeleteId.value))
-        .then(() => router.reload({ preserveScroll: true, preserveState: true }))
+        .then(router.reload)
     }
 
     isShowModal.value = false
@@ -65,14 +29,12 @@ function showModal(id) {
     isShowModal.value = true
 }
 
-async function softDelete(selectedElements) {
-    if (!selectedElements || selectedElements.length === 0) return
+function softDelete(selectedElements) {
+    selectedElements.forEach(async x =>
+        await axios.delete(route('estado_cuentas.destroy', x.id))
+    )
 
-    await Promise.all(selectedElements.map(x =>
-        axios.delete(route('estado_cuentas.destroy', x.id))
-    ))
-
-    router.reload({ preserveScroll: true, preserveState: true })
+    router.reload()
 }
 </script>
 
@@ -116,9 +78,7 @@ async function softDelete(selectedElements) {
                     empty-message="No hay estado cuentas."
                     soft-delete-text="Anular Selección"
                     :headers="['Id', 'Fecha de Elaboración', 'Código Catastro', 'Contribuyente', 'Dirección', 'Total', 'Acción']"
-                    :elements="elements"
-                    enable-search
-                    v-model:searchQuery="searchQuery"
+                    :elements="estadoCuentas"
                     allow-create allow-soft-delete
                     @create="router.get(route('estado_cuentas.search'))"
                     @soft-delete="softDelete"
@@ -155,8 +115,6 @@ async function softDelete(selectedElements) {
                         </td>
                     </template>
                 </Table>
-
-                <Pagination v-if="paginator" :paginator="paginator" />
             </section>
         </main>
     </Layout>

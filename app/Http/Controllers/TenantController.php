@@ -6,7 +6,6 @@ use App\Models\Tenant;
 use App\Http\Requests\StoreTenantRequest;
 use App\Http\Requests\UpdateTenantRequest;
 use Stancl\Tenancy\Database\Models\Domain;
-use Illuminate\Support\Facades\Storage;
 
 class TenantController extends Controller
 {
@@ -64,38 +63,27 @@ class TenantController extends Controller
 
     public function update(UpdateTenantRequest $request, Tenant $tenant)
     {
-        $data = $request->safe()->except(['app_key', 'domain', 'imagen']);
+        $data = array_merge($request->safe()->except(['app_key', 'domain', 'imagen']),
+            $request->hasFile('imagen')
+                ? ['imagen' => base64_encode($request->file('imagen')->get())]
+                : []
+        );
 
-        if ($request->hasFile('imagen')) {
-
-            // borrar imagen anterior si existe
-            if ($tenant->imagen && Storage::disk('public')->exists($tenant->imagen)) {
-                Storage::disk('public')->delete($tenant->imagen);
+        foreach ($data as $k => $v) {
+            if (empty($k)) {
+                unset($data[$v]);
             }
-
-            // guardar nueva imagen
-            $path = $request->file('imagen')->store('tenants', 'public');
-
-            $data['imagen'] = $path;
         }
 
         $tenant->update($data);
-
-        $tenant->domains()->upsert(
-            [['domain' => $request->validated('domain')]],
-            ['domain']
-        );
+        $tenant->domains()->upsert([['domain' => $request->validated('domain')]], ['domain']);
 
         return to_route('tenants.index', ['app_key' => $request->input('app_key')])
             ->with('success', [
                 'message' => 'Tenant actualizado exitosamente',
-                'tenant_url' => tenant_route(
-                    $tenant->domains->first()?->domain,
-                    'login'
-                ),
+                'tenant_url' => tenant_route($tenant->domains->first()?->domain, 'login'),
             ]);
     }
-
 
     public function destroy(Tenant $tenant)
     {

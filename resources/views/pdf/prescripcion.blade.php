@@ -20,14 +20,6 @@
         'descuento_incentivo' => false
     ];
 
-    $imagePath = '';
-
-    if(strstr(tenant()->imagen, 'tenants')){
-        $imagePath = url('storage/' . tenant()->imagen);
-    } else {
-        $imagePath = 'data:image/png;base64,' . tenant()->imagen;
-    }
-
     //dd($prescripcion->data);
 
     array_walk($periodosPrescripcion, function($vigencia) use (&$estatutoFlags) {
@@ -236,7 +228,7 @@
                         <tr>
                             <td rowspan="2" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    <img src="{{ $imagePath }}" width="80" height="80" alt="">
+                                    <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt="">
                                 </div>
                             </td>
                             <td rowspan="2" class="w33 text-center">

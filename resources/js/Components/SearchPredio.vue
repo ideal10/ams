@@ -18,8 +18,8 @@ watch(searchQuery, searchQuery => {
 
 <template>
     <Table
-        empty-message="Ingrese un término de búsqueda, se puede consultar por: Documento, Nombre propietario, Dirección, Matrícula inmobiliaria o Cédula catastral del predio."
-        :headers="['Id', 'Cédula Catastral', 'Matrícula Inmobiliaria', 'Total', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Acción']"
+        empty-message="Ingrese un término de búsqueda, se puede consultar por: Documento, Nombre propietario, Dirección o Cédula catastral del predio."
+        :headers="['Id', 'Cédula Catastral', 'Total', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Acción']"
         :elements="predios"
         enable-search
         v-model:searchQuery="searchQuery"
@@ -29,10 +29,6 @@ watch(searchQuery, searchQuery => {
         <template #row="{ element }">
             <td class="px-6 py-4">
                 {{ element.codigo_catastro }}
-            </td>
-
-            <td class="px-6 py-4">
-                {{ element.matricula_inmobiliaria }}
             </td>
 
             <td class="px-6 py-4">

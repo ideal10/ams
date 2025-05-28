@@ -1,6 +1,6 @@
 @php
-    $limite = 9;
-    $constante = 9;
+    $limite = 14;
+    $constante = 14;
     //$vigencias = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
     $vigencias = $estadoCuenta->data['liquidacion']['vigencias'];
     $longitud = count($vigencias);
@@ -12,28 +12,10 @@
         'ambiental' => false,
         'alumbrado' => false,
         'descuento_interes' => false,
-        'descuento_incentivo' => false,
-        'otros_cobros' => false
+        'descuento_incentivo' => false
     ];
 
     //dd($estadoCuenta->data);
-
-    $imagePath = '';
-
-    if(strstr(tenant()->imagen, 'tenants')){
-        $imagePath = url('storage/' . tenant()->imagen);
-    } else {
-        $imagePath = 'data:image/png;base64,' . tenant()->imagen;
-    }
-    /* dd([
-        'app_url' => config('app.url'),
-        'tenant_imagen' => tenant()->imagen,
-        'asset_storage' => asset('storage/'),
-        'asset_complete' => asset('storage/' . tenant()->imagen),
-        'url_storage' => url('storage/' . tenant()->imagen),
-        'expected' => config('app.url') . '/storage/' . tenant()->imagen,
-        'condicion' => strpos(tenant()->imagen, 'tenants'),
-    ]); */
 
     array_walk($vigencias, function($vigencia) use (&$estatutoFlags) {
         if ($vigencia['estatuto']['bomberil']) {
@@ -54,10 +36,6 @@
 
         if ($vigencia['predial_descuento'] > 0){
             $estatutoFlags['descuento_incentivo'] = true;
-        }
-
-        if (isset($vigencia['cobro_recibo_caja']) && $vigencia['cobro_recibo_caja'] > 0) {
-            $estatutoFlags['otros_cobros'] = true;
         }
     });
 @endphp
@@ -272,9 +250,7 @@
                         <tr>
                             <td rowspan="2" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    {{-- <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt=""> --}}
-                                    {{-- <img src="{{ asset('storage/' . tenant()->imagen) }}" width="60" height="60" alt=""> --}}
-                                    <img src="{{ $imagePath }}" width="80" height="80" alt="">
+                                    <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt="">
                                 </div>
                             </td>
                             <td rowspan="2" class="w33 text-center">
@@ -296,19 +272,13 @@
                     </table>
                     <table>
                         <tr class="bg-primary ">
-                            <td colspan="7" class="fw-bold">A. INFORMACIÓN DEL PREDIO</td>
+                            <td colspan="6" class="fw-bold">A. INFORMACIÓN DEL PREDIO</td>
                         </tr>
                         <tr>
                             <td colspan="">
                                 <p class="fs-1 vertical-top fw-bold">Referencia Catastral</p>
                                 <p>{{ $estadoCuenta->data['codigo_catastro'] }}</p>
                             </td>
-                            @if(isset($estadoCuenta->data['matricula_inmobiliaria']))
-                            <td colspan="">
-                                <p class="fs-1 vertical-top fw-bold">Matrícula Inmobiliaria</p>
-                                <p>{{ $estadoCuenta->data['matricula_inmobiliaria'] }}</p>
-                            </td>
-                            @endif
                             <td colspan="">
                                 <p class="fs-1 vertical-top fw-bold">Total</p>
                                 <p>{{ $estadoCuenta->data['total'] }}</p>
@@ -327,32 +297,20 @@
                             </td>
                         </tr>
                         <tr class="bg-primary">
-                            <td colspan="7" class="fw-bold">B. IDENTIFICACIÓN DEL SUJETO PASIVO DEL IMPUESTO PREDIAL UNIFICADO</td>
+                            <td colspan="6" class="fw-bold">B. IDENTIFICACIÓN DEL SUJETO PASIVO DEL IMPUESTO PREDIAL UNIFICADO</td>
                         </tr>
                         <tr>
-                            <td colspan="4">
+                            <td colspan="3">
                                 <p class="fs-1 vertical-top fw-bold">Nombres y apellidos</p>
-                                @if(isset($estadoCuenta->data['propietarios']) && count($estadoCuenta->data['propietarios']) > 1)
-                                    @foreach($estadoCuenta->data['propietarios'] as $propietario)
-                                        <p>{{ $propietario['nombre_propietario'] }}</p>
-                                    @endforeach
-                                @else
-                                    <p>{{ $estadoCuenta->data['nombre_propietario'] }}</p>
-                                @endif
+                                <p>{{ $estadoCuenta->data['nombre_propietario'] }}</p>
                             </td>
                             <td colspan="3">
                                 <p class="fs-1 vertical-top fw-bold">Identificación</p>
-                                @if(isset($estadoCuenta->data['propietarios']) && count($estadoCuenta->data['propietarios']) > 1)
-                                    @foreach($estadoCuenta->data['propietarios'] as $propietario)
-                                        <p>{{ $propietario['documento'] }}</p>
-                                    @endforeach
-                                @else
-                                    <p>{{ $estadoCuenta->data['documento'] }}</p>
-                                @endif
+                                <p>{{ $estadoCuenta->data['documento'] }}</p>
                             </td>
                         </tr>
                         <tr class="bg-primary">
-                            <td colspan="4" class="fw-bold">C. INFORMACIÓN SOBRE ÁREA DEL PREDIO</td>
+                            <td colspan="3" class="fw-bold">C. INFORMACIÓN SOBRE ÁREA DEL PREDIO</td>
                             <td colspan="3" class="fw-bold">D. CLASIFICACIÓN DEL PREDIO</td>
                         </tr>
                         <tr>
@@ -407,9 +365,6 @@
                             @if($estatutoFlags['alumbrado'])
                                 <th class="fs-0">Alumbrado</th>
                             @endif
-                            @if($estatutoFlags['otros_cobros'])
-                                <th class="fs-0">Otros<br>cobros</th>
-                            @endif
                             <th class="fs-0">Intereses<br>Sobretasas (Bom. + Amb.)</th>
                             <th class="fs-0">Total</th>
                         </tr>
@@ -446,9 +401,6 @@
                                     @if ($estatutoFlags['alumbrado'])
                                         <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['alumbrado'],0,',','.') }}</td>
                                     @endif
-                                    @if ($estatutoFlags['otros_cobros'])
-                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['cobro_recibo_caja'] ?? 0,0,',','.') }}</td>
-                                    @endif
 
                                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
 
@@ -473,13 +425,8 @@
                         @if($estatutoFlags['alumbrado'])
                             <th class="fs-0 fw-bold">Total alumbrado</th>
                         @endif
-                        @if($estatutoFlags['otros_cobros'])
-                            <th class="fs-0 fw-bold">Total otros cobros</th>
-                        @endif
-                        <th class="fs-0 fw-bold">Total int. predial</th>
-                        <th class="fs-0 fw-bold">Total descuento int. predial</th>
-                        <th class="fs-0 fw-bold">Total int. sobretasas (Bom. + Amb.)</th>
-
+                        <th class="fs-0 fw-bold">Total intereses</th>
+                        <th class="fs-0 fw-bold">Total descuento intereses</th>
                         <th class="fs-0 fw-bold">Total liquidacion</th>
                     </tr>
                     <tbody>
@@ -494,12 +441,8 @@
                             @if($estatutoFlags['alumbrado'])
                                 <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['alumbrado'], 0, ',', '.') }}</td>
                             @endif
-                            @if($estatutoFlags['otros_cobros'])
-                                <td class="fs-0" style="white-space: nowrap;">${{ number_format(array_reduce($vigencias, fn($a, $b) => $a + ($b['cobro_recibo_caja'] ?? 0), 0), 0, ',', '.') }}</td>
-                            @endif
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['liquidacion']['total_predial_intereses'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['intereses_totales_sin_descuento'], 0, ',', '.') }}</td>
                             <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['descuentos'], 0, ',', '.') }}</td>
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['liquidacion']['total_bomberil_intereses'] + $estadoCuenta->data['liquidacion']['total_ambiental_intereses'], 0, ',', '.') }}</td>
                             <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['liquidacion'], 0, ',', '.') }}</td>
                         </tr>
                     </tbody>

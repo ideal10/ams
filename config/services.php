@@ -37,8 +37,8 @@ return [
     ],
 
     'ecollect' => [
-        'endpoint' => env('ECOLLECT_ENDPOINT', 'https://www.e-collect.com'),
-        'endpoint_local' => env('ECOLLECT_ENDPOINT_LOCAL', 'https://test1.e-collect.com'),
+        'endpoint' => env('ECOLLECT_ENDPOINT'),
+        'endpoint_local' => env('ECOLLECT_ENDPOINT_LOCAL'),
     ],
 
     'nuvei' => [

@@ -6,7 +6,6 @@ use App\Models\Tesoreria\Descuento;
 use App\Models\Tesoreria\FacturaPredial;
 use App\Models\Tesoreria\Interes;
 use App\Models\Tesoreria\Predio;
-use PhpOffice\PhpSpreadsheet\Calculation\Statistical\Distributions\F;
 
 class OldLiquidacion
 {
@@ -128,27 +127,6 @@ class OldLiquidacion
                 ->update(['pago' => 'S']);
         }
 
-        tenant()->financieroDBClose();
-    }
-
-    public static function updateStatusCancel(FacturaPredial|int $facturaPredial){
-        if ($facturaPredial instanceof FacturaPredial) {
-            $facturaPredial = $facturaPredial->id;
-        }
-
-        $DB = tenant()->financieroDB();
-        $DB->table('tesoliquidapredial')
-            ->where('idpredial', $facturaPredial)
-            ->update(['estado' => 'N']);
-            
-        $DB->table('tesoliquidapredial_det')
-            ->where('idpredial', $facturaPredial)
-            ->update(['estado' => 'N']);
-            
-        $DB->table('tesoliquidapredial_desc')
-            ->where('id_predial', $facturaPredial)
-            ->update(['estado' => 'N']);
-            
         tenant()->financieroDBClose();
     }
 }

@@ -78,10 +78,10 @@ function showRecibo(id) {
     let vencimiento_date = new Date(factura.data.pague_hasta);
     let now = new Date();
 
-    let dateActual_time = vencimiento_date.setHours(23, 59, 0, 0);
-    let dateActual = now.setHours(now.getHours(), now.getMinutes(), 0, 0);
+    vencimiento_date.setHours(23, 59, 0, 0);
+    now.setHours(now.getHours(), now.getMinutes(), 0, 0);
 
-    if (dateActual > dateActual_time){
+    if (dateActual > vencimiento_date){
         hideAlert('La factura ya está vencida');
         return false;
     }
@@ -125,11 +125,7 @@ function createPazSalvo() {
     });
 }
 
-const message = ref(null)
-
 function createRecibo(pagoPse = false) {
-    message.value = null;
-
     let periodosFacturados = vigencias.value.filter(v => v.selected).reverse();
 
     props.predio.totales = total.value;
@@ -140,12 +136,6 @@ function createRecibo(pagoPse = false) {
 
     return axios.post(route('public.factura_predials.store'), { data: clean_predio })
     .then(res => {
-
-        if(res.data.errorMessage){
-            message.value = res.data.errorMessage
-            return
-        }
-
         if (pagoPse) {
             factura_id.value = res.data.id;
         } else {
@@ -323,7 +313,7 @@ async function showNuvei() {
                                             <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
                                         </svg>
                                     </div>
-                                    <input type="search" @input="search" id="default-search" class="block w-full p-4 ps-10 lg:text-sm md:text-3xl text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Buscar código, matrícula inmobiliaria o dirección" required>
+                                    <input type="search" @input="search" id="default-search" class="block w-full p-4 ps-10 lg:text-sm md:text-3xl text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Buscar código o dirección" required>
                                 </div>
                             </form>
 
@@ -339,9 +329,6 @@ async function showNuvei() {
                                             </th>
                                             <th scope="col" class="px-6 py-3 whitespace-nowrap">
                                                 Código catastral
-                                            </th>
-                                            <th scope="col" class="px-6 py-3 whitespace-nowrap">
-                                                Matrícula Inmobiliaria
                                             </th>
                                             <th scope="col" class="px-6 py-3 whitespace-nowrap">
                                                 Orden
@@ -370,9 +357,6 @@ async function showNuvei() {
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 {{ predio.codigo_catastro }}
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
-                                                {{ predio.matricula_inmobiliaria }}
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 {{ predio.total }}
@@ -418,10 +402,6 @@ async function showNuvei() {
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
                                 <p class="px-5 font-bold">Código catastral:</p>
                                 <p class="px-5 text-black dark:text-gray-400">{{ predio.codigo_catastro }}</p>
-                            </td>
-                            <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
-                                <p class="px-5 font-bold">Matrícula Inmobiliaria:</p>
-                                <p class="px-5 text-black dark:text-gray-400">{{ predio.matricula_inmobiliaria }}</p>
                             </td>
                             <td class="whitespace-nowrap border-b border-gray-300 text-bold text-black  bg-white dark:bg-gray-800 dark:border-gray-700 dark:text-white">
                                 <p class="px-5 font-bold">Total:</p>
@@ -515,23 +495,15 @@ async function showNuvei() {
                                     <span>Imprimir estado de cuenta</span>
                                     <svg class="fill-blue-600 group-hover:fill-white dark:fill-white lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M64 0C28.7 0 0 28.7 0 64V448c0 35.3 28.7 64 64 64H320c35.3 0 64-28.7 64-64V160H256c-17.7 0-32-14.3-32-32V0H64zM256 0V128H384L256 0zM80 64h64c8.8 0 16 7.2 16 16s-7.2 16-16 16H80c-8.8 0-16-7.2-16-16s7.2-16 16-16zm0 64h64c8.8 0 16 7.2 16 16s-7.2 16-16 16H80c-8.8 0-16-7.2-16-16s7.2-16 16-16zm16 96H288c17.7 0 32 14.3 32 32v64c0 17.7-14.3 32-32 32H96c-17.7 0-32-14.3-32-32V256c0-17.7 14.3-32 32-32zm0 32v64H288V256H96zM240 416h64c8.8 0 16 7.2 16 16s-7.2 16-16 16H240c-8.8 0-16-7.2-16-16s7.2-16 16-16z"/></svg>
                                 </button>
-                                <button type="button" :disabled="true" @click="" class="flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5
-" :class="{'cursor-not-allowed text-gray-300 bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600': true, 'group text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700': false}">
-                                    <span>Imprimir paz y salvo</span>
-                                    <svg class="fill-gray-300 dark:fill-gray-400 lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 512 512"><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zM432 248a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
-                                </button>
-                                <!--<button type="button" :disabled="vigencias.length > 0" @click="createPazSalvo" class="flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5
+                                <button type="button" :disabled="vigencias.length > 0" @click="createPazSalvo" class="flex lg:justify-between md:justify-center md:w-full lg:w-auto lg:space-x-3 md:space-x-6 items-center font-bold rounded-lg lg:text-sm md:text-4xl lg:px-2 lg:py-2.5 md:px-3 md:py-5
 " :class="{'cursor-not-allowed text-gray-300 bg-gray-100 dark:border dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600': vigencias.length > 0, 'group text-blue-600 bg-white border border-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700': vigencias.length <= 0}">
                                     <span>Imprimir paz y salvo</span>
                                     <svg class="fill-gray-300 dark:fill-gray-400 lg:w-5 lg:h-5 md:w-10 md:h-10" xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 512 512"><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zM432 248a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
-                                </button>-->
+                                </button>
                             </div>
                             <div class="lg:mt-0 md:mt-5 block max-w-sm p-3 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
                                 <p class="lg:text-sm md:text-4xl font-normal text-gray-700 dark:text-gray-400"><span class="font-bold">Total:</span> {{ $numbers.cop(total.liquidacion) }}</p>
                             </div>
-                        </div>
-                        <div v-if="message" class="p-4 mb-5 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400" role="alert">
-                            <span class="font-medium">{{ message }}</span>
                         </div>
                         <div v-if="vigencias.length > 0" class="mt-10 relative overflow-auto shadow-md sm:rounded-lg overflow-y-auto h-max-96">
                             <table class="w-full lg:text-xs md:text-3xl text-center  text-gray-500 dark:text-gray-400">

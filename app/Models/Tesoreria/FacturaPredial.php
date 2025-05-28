@@ -24,15 +24,8 @@ class FacturaPredial extends Model
     public static function getPagueHasta($vigencias, $now = null): \Illuminate\Support\Carbon
     {
         $now ??= now();
+
         $pague_hasta = $now;
-
-        $DB = tenant()->financieroDB();
-        $pague_hasta_config = $DB->table('configbasica')->where('estado', 'S')->first(['pague_hasta']);
-        $DB->disconnect();
-
-        if($pague_hasta_config->pague_hasta == 1){
-            return $pague_hasta;
-        }
 
         $deuda = $vigencias->filter(function ($v) {
             return $v['selected'] ?? $v['isSelected'] ?? false;
@@ -59,31 +52,26 @@ class FacturaPredial extends Model
 
         tenant()->financieroDBClose();
 
-        if($codigo_barras == null){
-            return [
-                'img' => '',
-                'human' => ''
-            ];
-        }
-        
         if($codigo_barras->tipo_barras == 1){
             $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
             sprintf('%07d', $id) . '111005001' .
             chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
             chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
-            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)1' .
+            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
             sprintf('%07d', $id) . '111005001' .
             '(3900)' . sprintf('%010d', $total_liquidacion) .
             '(96)' . (new Carbon($pague_hasta))->format('Ymd');
         }else{
-            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '80201' . 
-            sprintf('%07d', $id) .
+            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' . 
+            (new Carbon($pague_hasta))->format('Y') .
+            sprintf('%04d', $id) .
             chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
             chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
-            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)1' .
-            sprintf('%07d', $id) .
+            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
+            (new Carbon($pague_hasta))->format('Y') .
+            sprintf('%04d', $id) .
             '(3900)' . sprintf('%08d', $total_liquidacion) .
             '(96)' . (new Carbon($pague_hasta))->format('Ymd');
         }

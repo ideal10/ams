@@ -118,7 +118,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Descuento Incentivo<br>Vigente
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.descuento_vigente >= 0
                                         ? predio.descuento_vigente + '%'
                                         : 'MORA'
@@ -132,14 +132,6 @@ function create() {
                                 <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
                                     {{ predio.codigo_catastro }}
                                 </th>
-                                @if(predio.matricula_inmobiliaria)
-                                <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
-                                    Matrícula Inmobiliaria
-                                </th>
-                                <td class="px-6 py-4">
-                                    {{ predio.matricula_inmobiliaria }}
-                                </td>
-                                @endif
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Total
                                 </th>
@@ -169,7 +161,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Dirección
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.direccion }}
                                 </td>
                             </tr>
@@ -189,7 +181,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Destino Económico
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.destino_economico }} (Código: {{ predio.codigo_destino_economico }})
                                 </td>
                             </tr>

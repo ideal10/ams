@@ -25,11 +25,9 @@ class PredialTransactionContabilidad
                 ->where('idpredial', $facturaPredial->id)
                 ->get();
 
-            $tesoReciboCajaMaxId = $DB->table('tesoreciboscaja')->max('id_recibos') + 1;
-
             $DB->table('comprobante_cab')->insert([
-                'numerotipo' => $tesoReciboCajaMaxId,
-                'tipo_comp' => '5',
+                'numerotipo' => $predialTransaction->id,
+                'tipo_comp' => '90',
                 'fecha' => $now->format('Y-m-d'),
                 'concepto' => 'Pago Electrónico Factura Predial #'. $facturaPredial->id . ', Pasarela: ' . $predialTransaction->payment_provider,
                 'total' => $predialTransaction->amount,
@@ -41,21 +39,6 @@ class PredialTransactionContabilidad
 
             $strCuentaBanco = tenant('cuentaBanco');
 
-            $DB->table('tesoreciboscaja')->insert([
-                'id_recibos' => $tesoReciboCajaMaxId,
-                'fecha' => $now->format('Y-m-d'),
-                'vigencia' => $now->year,
-                'id_recaudo' => $facturaPredial->id,
-                'recaudado' => 'banco',
-                'cuentabanco' => $strCuentaBanco,
-                'valor' => $predialTransaction->amount,
-                'estado' => 'S',
-                'tipo' => 1,
-                'descripcion' => 'Pago Electrónico Factura Predial #'. $facturaPredial->id . ', Pasarela: ' . $predialTransaction->payment_provider,
-                'usuario' => 'Ecollect',
-                'tipo_mov' => '101'
-            ]);
-
             if (empty($strCuentaBanco)) {
                 throw new \Exception('No se ha configurado la cuenta bancaria para realizar la contabilidad');
             }
@@ -63,7 +46,6 @@ class PredialTransactionContabilidad
             $documento_propietario = $facturaPredial->data['documento'];
 
             foreach ($tesoliquidapredial_dets as $tesoliquidapredial_det) {
-
                 $estatutos = collect($facturaPredial->data['liquidacion']['vigencias'])
                     ->where('vigencia', $tesoliquidapredial_det->vigliquidada)
                     ->pluck('estatuto');
@@ -74,15 +56,6 @@ class PredialTransactionContabilidad
                 } else {
                     $codigo_ingreso = substr($tesoliquidapredial->codigocatastral, 0, 2) == '00' ? '04' : '02';
                 }
-
-                //insert tesorecibocaja_det
-
-                $DB->table('tesoreciboscaja_det')->insert([
-                    'id_recibos' => $tesoReciboCajaMaxId,
-                    'ingreso' => $codigo_ingreso,
-                    'valor' => $tesoliquidapredial_det->totaliquidavig,
-                    'estado' => 'S'
-                ]);
 
                 // buscar los descuentos a intereses y el cobro de alumbrado publico
                 $descuentoIntereses = $DB->table('tesoliquidapredial_desc')
@@ -106,21 +79,21 @@ class PredialTransactionContabilidad
                             $strDetalle = ($valueConceptos->concepto == '21' || $valueConceptos->concepto == '20') ? 'Ingreso Impuesto Predial Vigente ' : 'Ingreso Impuesto Predial Otras Vigencias ';
                             $strDetalle .= $tesoliquidapredial_det->vigliquidada;
 
-                            $valPpto = $estatuto['ambiental'] ? $valDebito - $tesoliquidapredial_det->medioambiente : $valDebito;
+                            $valPpto = $estatuto['ambiental'] ? $valCredito - $tesoliquidapredial_det->medioambiente : $valCredito;
 
                             $arrCuentasContables = $this->selectCuentasContables($DB, $valueConceptos->concepto);
 
                             foreach ($arrCuentasContables as $valueCuentasContables) {
                                 if ($valueCuentasContables->debito === 'S' && $valCredito > 0) {
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario, $strDetalle, 0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario, $strDetalle, 0, $valCredito);
                                     //Débito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario, $strDetalle, $valDebito, 0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario, $strDetalle, $valDebito, 0);
                                 }
                             }
 
                             if ($valPpto > 0 && $valueConceptos->cuentapres) {
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
 
                             break;
@@ -140,30 +113,30 @@ class PredialTransactionContabilidad
                                 if($inicioCuenta == '2'){
                                     if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
                                         //Débito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                     }
                                 }else{
                                     if( $valCredito > 0){
                                         if($valueCuentasContables->credito === 'S'){
                                             //Crédito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                         }else{
                                             //Debito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
                                             //Crédito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
 
                                             //Débito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                         }
                                     }
                                 }
                             }
 
                             if($valPpto > 0 && $valueConceptos->cuentapres){
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
 
                             break;
@@ -181,20 +154,20 @@ class PredialTransactionContabilidad
                             foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                                 if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                 }else{
                                     //Debito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
 
                                     //Débito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                 }
                             }
 
                             if($valPpto > 0 && $valueConceptos->cuentapres){
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
 
                             break;
@@ -208,7 +181,7 @@ class PredialTransactionContabilidad
 
                             foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                                 if($valueCuentasContables->credito === 'S' && $valDebito > 0){
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, $valDebito, 0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, $valDebito, 0);
                                 }
                             }
 
@@ -227,20 +200,20 @@ class PredialTransactionContabilidad
                             foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                                 if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                 }else{
                                     //Debito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
 
                                     //Débito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                 }
                             }
 
                             if($valPpto > 0 && $valueConceptos->cuentapres){
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
 
                             break;
@@ -258,20 +231,20 @@ class PredialTransactionContabilidad
                             foreach ($arrCuentasContables as $key => $valueCuentasContables) {
                                 if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                 }else{
                                     //Debito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
                                     //Crédito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
 
                                     //Débito
-                                    $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                    $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                 }
                             }
 
                             if($valPpto > 0 && $valueConceptos->cuentapres){
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
 
                             break;
@@ -291,29 +264,29 @@ class PredialTransactionContabilidad
                                 if($inicioCuenta == '2'){
                                     if($valueCuentasContables->credito === 'S' && $valCredito > 0){
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle,0, $valCredito);
                                         //Débito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                     }
                                 }else{
                                     if( $valCredito > 0){
                                         if($valueCuentasContables->credito === 'S'){
                                             //Crédito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                         }else{
                                             //Debito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
                                             //Crédito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
 
                                             //Débito
-                                            $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                            $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                         }
                                     }
                                 }
                             }
                             if($valPpto > 0 && $valueConceptos->cuentapres){
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
 
                             break;
@@ -332,20 +305,20 @@ class PredialTransactionContabilidad
                                 if ($valCredito > 0){
                                     if($valueCuentasContables->credito === 'S'){
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,0, $valCredito);
                                     }else{
                                         //Debito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalleRec,$valDebito, 0);
                                         //Crédito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $valueCuentasContables->cuenta, $documento_propietario,$strDetalle, 0, $valCredito);
 
                                         //Débito
-                                        $this->insertContabilidadCajaDet($DB, $tesoReciboCajaMaxId, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
+                                        $this->insertContabilidadCajaDet($DB, $predialTransaction->id, $strCuentaBanco, $documento_propietario,$strDetalle, $valDebito,0);
                                     }
                                 }
                             }
                             if($valPpto > 0 && $valueConceptos->cuentapres){
-                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $tesoReciboCajaMaxId, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
+                                $this->insertPresupuesto($DB, $valueConceptos->cuentapres, $predialTransaction->id, $valPpto, Carbon::now()->format('Y'), $codigo_ingreso, $valueConceptos->fuente);
                             }
                             break;
                     }
@@ -360,7 +333,7 @@ class PredialTransactionContabilidad
     }
 
     public function insertPresupuesto($DB, $cuenta, $idRecibo, $valor, $vigencia, $ingreso, $fuente) {
-        $DB->table('pptorecibocajappto')->insert([
+        $DB->table('pptopagoselectronicos')->insert([
             'cuenta' => $cuenta,
             'idrecibo' => $idRecibo,
             'valor' => $valor,
@@ -376,7 +349,7 @@ class PredialTransactionContabilidad
 
     public function insertContabilidadCajaDet($DB, $idRecibo, $cuenta, $tercero, $detalle, $debito, $credito) {
         $DB->table('comprobante_det')->insert([
-            'id_comp' => '5 '.$idRecibo,
+            'id_comp' => '90 '.$idRecibo,
             'cuenta' => $cuenta,
             'tercero' => $tercero,
             'centrocosto' => '01',

@@ -1,6 +1,15 @@
 # Changelog
 
-All notable changes per tag. Versions follow semver (0.1.x).
+All notable changes per tag. Versions follow semver (0.x.y).
+
+## [0.2.0] - 2025-05-28
+
+feat(facturas): v0.2 baseline from the financiero_ams fork, mass invoices and resolutions PDF
+
+- Baseline of the v0.2 line: this tree forks from the March 2025 state of v0.1, so it does not yet contain the later v0.1.x features (persuasive invoice, Docker build, barcode 8020, San Juan format), which v0.2 reimplements in the following tags.
+- Merge of the financiero_ams branches, FinancieroAuth middleware cleanup and cobro_papeleria saved on legacy liquidations.
+- Mass invoice creation with validation, error handling and bulk PDF generation; bulk resolutions PDF with limits and ordering.
+- Barcode type and styling on the predial invoice, planillas rawPlanilla fixes and tenant disk configuration removal.
 
 ## [0.1.17] - 2026-09-10
 

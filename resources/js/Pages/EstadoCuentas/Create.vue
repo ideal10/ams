@@ -3,7 +3,7 @@ import Layout from '~Layouts/Private.vue'
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 
-const props = defineProps({ predio: Object, propietarios: Array })
+const props = defineProps({ predio: Object })
 
 const title = 'Consultar Estado de Cuenta: Predio ' + props.predio.codigo_catastro + ' - ID ' + props.predio.id
 
@@ -55,8 +55,6 @@ function create() {
         intereses_totales_sin_descuento: props.predio.liquidacion.vigencias.reduce((a, v) => a + v.intereses_totales_sin_descuento, 0)
     }
 
-    props.predio.propietarios = props.propietarios
-
     props.predio.private = true
 
     let { factura_predials: _, ...clean_predio } = props.predio;
@@ -99,7 +97,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Descuento Incentivo<br>Vigente
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.descuento_vigente >= 0
                                         ? predio.descuento_vigente + '%'
                                         : 'MORA'
@@ -113,12 +111,6 @@ function create() {
                                 <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
                                     {{ predio.codigo_catastro }}
                                 </th>
-                                <th v-if="predio.matricula_inmobiliaria" scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
-                                    Matrícula Inmobiliaria
-                                </th>
-                                <td v-if="predio.matricula_inmobiliaria" class="px-6 py-4">
-                                    {{ predio.matricula_inmobiliaria }}
-                                </td>   
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Total
                                 </th>
@@ -148,7 +140,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Dirección
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.direccion }}
                                 </td>
                             </tr>
@@ -168,7 +160,7 @@ function create() {
                                 <th scope="row" class="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400 px-6 py-3">
                                     Destino Económico
                                 </th>
-                                <td class="px-6 py-4" colspan="3">
+                                <td class="px-6 py-4">
                                     {{ predio.destino_economico }} (Código: {{ predio.codigo_destino_economico }})
                                 </td>
                             </tr>
