@@ -76,5 +76,5 @@ Route::prefix('tesoreria')->name('tesoreria.')->group(function () {
     Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.pdf');
     Route::get('/factura_masivas/{factura_masiva}/{resolucion}/pdf', [FacturaMasivaController::class, 'show_one_pdf'])->name('factura_masivas.resolucion.pdf');
     Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
-    Route::resource('factura_masivas', FacturaMasivaController::class)->withTrashed();
+    Route::resource('factura_masivas', FacturaMasivaController::class)->except('edit', 'update', 'destroy');
 });

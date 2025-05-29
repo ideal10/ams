@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.12] - 2025-05-28
+
+feat(facturas): mass invoice generation and resolutions PDF
+
+- Mass invoice generation refactor with batching and error handling.
+- Bulk resolutions PDF and resolution grouping per notification.
+
 ## [0.1.11] - 2025-04-22
 
 feat: payment webhooks, Windows/Horizon fix and prescripciones PDF

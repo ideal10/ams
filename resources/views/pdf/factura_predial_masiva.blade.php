@@ -20,8 +20,12 @@ $months = [
     'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
 ];
 
+$date = $resolucion[0]['fecha_factura'] ?? $date;
+$date = \Illuminate\Support\Carbon::parse($date);
 // Formatear la fecha actual
 $formattedDate = 'a los ' . $days[$date->day] . ' (' . $date->day . ') días de ' . $months[$date->month] . ' del (' . $date->year . ')';
+
+$vigenciRes = $date->year;
 
 // Mostrar el resultado
 
@@ -174,7 +178,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                 margin-top:7rem;
             }
             .page-num::before{
-                content: 'Página ' counter(page)
+                /* content: "Página " counter(page); */
             }
             footer {
                 position: fixed;
@@ -223,7 +227,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                     </td>
                 </tr>
                 <tr>
-                    <td colspan="12" class="border-none"></td>
+                    {{-- <td colspan="10" class="border-none"></td> --}}
                     <td class="border-none">
                         <p class="fs-s-1 text-right page-num"></p>
                     </td>
@@ -246,29 +250,29 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                                 <p>{{ tenant()->entidad }}</p>
                             </td>
                             <td class="w-1/4 fs-2 text-center">Código</td>
-                            <td class="text-center">D.A 2000</td>
+                            <td class="text-center">A4CU-110</td>
                         </tr>
                         <tr>
-                            <td class="w-1/4 fs-2 text-center">TRD</td>
-                            <td class="text-center"></td>
+                            <td class="w-1/4 fs-2 text-center">Actualización:</td>
+                            <td class="text-center">27/03/2016</td>
                         </tr>
                         <tr>
                             <td class="w-1/4 fs-2 text-center">Versión</td>
-                            <td class="text-center">01</td>
+                            <td class="text-center">03</td>
                         </tr>
                     </table>
                     <table class="border-none">
                         <tr>
-                            <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $resolucion[0]['resolucion'] }} - {{ $resolucion[0]['vigencia'] }}</td>
+                            <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $resolucion[0]['resolucion'] }} - {{ $vigenciRes }}</td>
                         </tr>
                         <tr>
-                            <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ tenant()->entidad }}</td>
+                            <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN DEL IMPUESTO PREDIAL UNIFICADO - ACTO DE LIQUIDACIÓN OFICIAL SECRETARÍA DE HACIENDA {{ strtoupper(tenant()->nombre) }}</td>
                         </tr>
 
                         <tr>
                             <td colspan="10" class="border-none">
                                 <p>
-                                    La Secretaría de Hacienda del {{ tenant()->entidad }}, en uso de sus facultades legales y especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; {{ $configBasica->art_predial }} Estatuto Tributario Municipal profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cedula catastral No.{{ $resolucion[0]['cedula_catastral'] }} denominado y/o ubicado en {{ $resolucion[0]['direccion'] }} zona {{ subStr($resolucion[0]['cedula_catastral'], 0, 2) === '00' ? 'Rural' : 'Urbana' }}, del {{ tenant()->entidad }} , y con cargo al contribuyente {{ $resolucion[0]['nombre_propietario'] }} identificado con la C.C./Nit. No. {{ $resolucion[0]['documento'] }}, y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de  (${{ number_format($deudaTotal,2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                                    La Secretaría de Hacienda del {{ tenant()->nombre }}, en uso de sus facultades legales y especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; {{ $configBasica->art_predial }} Estatuto Tributario Municipal profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cedula catastral No.{{ $resolucion[0]['cedula_catastral'] }} denominado y/o ubicado en {{ $resolucion[0]['direccion'] }} zona {{ subStr($resolucion[0]['cedula_catastral'], 0, 2) === '00' ? 'Rural' : 'Urbana' }}, del {{ tenant()->nombre }} , y con cargo al contribuyente {{ $resolucion[0]['nombre_propietario'] }} identificado con la C.C./Nit. No. {{ $resolucion[0]['documento'] }}, y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de  (${{ number_format($deudaTotal,2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                                 </p>
                             </td>
 
@@ -385,7 +389,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                     <tr>
                         <td colspan="10" class="border-none">
                             <p>
-                                De conformidad con el decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
+                                De conformidad con el Decreto 2150 de 1995 y la Resolución No. 90 de mayo 9 de 2025, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
                             </p>
                         </td>
                     </tr>
