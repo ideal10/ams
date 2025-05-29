@@ -35,7 +35,7 @@ class UpdateIgacController extends Controller
     public function index() {
 
         return inertia('UpdateIgac/Index', [
-            'resoluciones' => ResolucionesIgac::all()->sortByDesc('created_at')->map(fn ($resolucion) => [
+            'resoluciones' => ResolucionesIgac::orderByDesc('created_at')->get()->map(fn ($resolucion) => [
                 'id' => $resolucion->id,
                 'filename' => $resolucion->data['originalName'] ?? null, // ' => $resolucion->processing,
                 'created_at' => $resolucion->created_at
