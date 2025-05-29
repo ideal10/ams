@@ -164,7 +164,7 @@ class UpdateIgacController extends Controller
 
         $predio_informacion = PredioInformacion::where('predio_id', $predio->id)
                                                     ->where('created_at', 'LIKE', '%'.$res_data->vigencia->year.'%')
-                                                    ->where('cancelado', '=', false)->first();
+                                                    ->whereNotNull('deleted_at')->first();
 
         if($predio_informacion !== null && $this->predioCancelado !== $res_data->codigo_catastro){
             try{
@@ -178,7 +178,7 @@ class UpdateIgacController extends Controller
         }
 
         $predio_propietario = PredioPropietario::where('predio_id', $predio->id)
-                                                    ->where('cancelado', '=', false)
+                                                    ->whereNotNull('deleted_at')
                                                     ->where('documento', $res_data->documento)
                                                     ->first();
         if($predio_propietario !== null){
@@ -247,7 +247,7 @@ class UpdateIgacController extends Controller
                 'documento' => isset($res_data->documento) ? $res_data->documento : ''
             ]);
 
-            if ($predio->informacions()->where('cancelado', '=', false)->firstWhere('created_at', $res_data->vigencia) === null) {
+            if ($predio->informacions()->whereNotNull('deleted_at')->firstWhere('created_at', $res_data->vigencia) === null) {
                 // Find or create CodigoDestinoEconomico
                 $codigo_destino_economico = CodigoDestinoEconomico::firstOrCreate([
                     'codigo' => $res_data->codigo_destino_economico
@@ -269,9 +269,9 @@ class UpdateIgacController extends Controller
                 ]);
             }
 
-            if ($predio->avaluos()->where('cancelado', '=', false)->firstWhere('vigencia', $res_data->vigencia->year) === null) {
+            if ($predio->avaluos()->whereNotNull('deleted_at')->firstWhere('vigencia', $res_data->vigencia->year) === null) {
                 // Create Predio Avaluo
-                $pago = $predio->avaluos()->where('cancelado', '=', true)->firstWhere('vigencia', $res_data->vigencia->year);
+                $pago = $predio->avaluos()->whereNull('deleted_at')->firstWhere('vigencia', $res_data->vigencia->year);
 
                 $pagado = $pago !== null ? $pago->pagado : 0;
                 $predio->avaluos()->create([
