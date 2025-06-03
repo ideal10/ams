@@ -155,7 +155,6 @@ class Liquidacion
 
         $codigo_destino_economico = $info->codigo_destino_economico ?? '';
         $predio_destino_economico = $codigo_destino_economico->codigo ?? '';
-        dd($predio_destino_economico);
         //$predio_destino_economico = '';
         $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma) && ($predio_destino_economico != 'R' || $predio_destino_economico != 'S')
             ? $predial_anterior_norma
