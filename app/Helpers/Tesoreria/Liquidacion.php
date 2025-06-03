@@ -153,7 +153,8 @@ class Liquidacion
             Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
             ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
-        $predio_destino_economico = $info->get_destino_economico();
+        //$predio_destino_economico = $info->get_destino_economico();
+        $predio_destino_economico = '';
         $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma) && ($predio_destino_economico != 'R' || $predio_destino_economico != 'S')
             ? $predial_anterior_norma
             : $liquidacion['predial'];
