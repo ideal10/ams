@@ -84,9 +84,11 @@ Route::name('public.')->group(function () {
     Route::get('/preguntas', fn () => inertia('Public/PreguntasFrecuentes'))->name('preguntas');
     Route::get('/manuales', fn () => inertia('Public/ManualSistema'))->name('manuales');
 
-    Route::get('/notificaciones', fn () => inertia('Public/NotificacionesJuridicas'))->name('notificaciones');
+    //Route::get('/notificaciones', fn () => inertia('Public/NotificacionesJuridicas'))->name('notificaciones');
+    Route::get('/notificaciones', [NotificacionesController::class, 'index'])->name('notificaciones');
     Route::get('/notificaciones/buscar', [NotificacionesController::class, 'buscar'])->name('notifiaciones.buscar');
     Route::get('/notificaciones/download', [NotificacionesController::class, 'pdfRes'])->name('notificaciones.download');
+    Route::get('/notificaciones/downloadMasiva', [NotificacionesController::class, 'pdfResMasiva'])->name('notificaciones.downloadMasiva');
 
     Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
 
@@ -95,7 +97,7 @@ Route::name('public.')->group(function () {
     Route::post('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
     Route::post('/wompi/sandbox_webhook', [WompiWebhookController::class, 'handleSandboxWebhook'])->name('wompi.sandbox_webhook');
 
-    Route::get('/ecollect/review/{predialTransaction}', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.review');
+    Route::get('/ecollect/review/{predialTransaction}', [EcollectController::class, 'reviewPayment'])->name('ecollect.review');
     Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
     Route::post('/ecollect/webhook', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.webhook');
     //Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');

@@ -36,6 +36,7 @@ class Liquidacion
     public float $total_ambiental_intereses = 0;
     public float $total_ambiental_descuento_intereses = 0;
     public float $total_alumbrado = 0;
+    public float $total_cobro_recibo_caja = 0;
     public float $total_intereses = 0;
     public float $intereses_totales_sin_descuento = 0;
 
@@ -64,6 +65,7 @@ class Liquidacion
         $this->total_ambiental_intereses = 0;
         $this->total_ambiental_descuento_intereses = 0;
         $this->total_alumbrado = 0;
+        $this->total_cobro_recibo_caja = 0;
         $this->total_intereses = 0;
         $this->intereses_totales_sin_descuento = 0;
 
@@ -113,6 +115,7 @@ class Liquidacion
             'total_ambiental_intereses' => $this->total_ambiental_intereses,
             'total_ambiental_descuento_intereses' => $this->total_ambiental_descuento_intereses,
             'total_alumbrado' => $this->total_alumbrado,
+            'total_cobro_recibo_caja' => $this->total_cobro_recibo_caja,
             'total_intereses' => $this->total_intereses,
             'intereses_totales_sin_descuento' => $this->intereses_totales_sin_descuento
         ];
@@ -140,43 +143,94 @@ class Liquidacion
         $info = $this->predio->informacion_on($avaluo->vigencia);
         $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
 
+        // Convert dates from UTC in database to local timezone
+        // TODO: This is a workaround, this is not good, this needs to be solved in another way later
+        $info_created_at = Carbon::create($info->created_at, timezone: 'America/Bogota');
+        $info_anterior_created_at = Carbon::create($info_anterior->created_at, timezone: 'America/Bogota');
+
         $has_changed = $info_anterior === null ||
-            Carbon::create($avaluo->vigencia)->year != $info->created_at->year ||
-            Carbon::create($liquidacion_anterior['vigencia'])->year != $info_anterior->created_at->year ||
+            Carbon::create($avaluo->vigencia, timezone: 'America/Bogota')->year != $info_created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
             ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
-        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
+        $codigo_destino_economico = $info->codigo_destino_economico ?? '';
+        $predio_destino_economico = $codigo_destino_economico->codigo ?? '';
+        //$predio_destino_economico = '';
+        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma) && $predio_destino_economico != 'R' && $predio_destino_economico != 'S'
             ? $predial_anterior_norma
             : $liquidacion['predial'];
 
         return $liquidacion;
     }
 
-    private function liquidacion_anterior($result, $current_avaluo): array|null
+    private function do_norma_ambiental($avaluo, $liquidacion, $liquidacion_anterior): array
+    {
+        $estatuto = $this->estatutos
+            ->where('vigencia_desde', '<=', $avaluo->vigencia)
+            ->where('vigencia_hasta', '>=', $avaluo->vigencia)
+            ->first();
+
+        // Si no hay tasa definida, se asume 100% (no hay límite)
+        $estatuto->norma_ambiental_tasa ??= 100;
+
+        // Calcula el valor máximo permitido (aplicando la tasa de aumento)
+        $ambiental_anterior = $liquidacion_anterior['ambiental'];
+        $ambiental_anterior_norma = $ambiental_anterior + $this->calculate_tarifa(
+            $ambiental_anterior,
+            $estatuto->norma_ambiental_tasa,
+            false
+        );
+
+        // Verifica si el impuesto ambiental actual supera el límite
+        $liquidacion['ambiental'] = $liquidacion['ambiental'] > $ambiental_anterior_norma
+            ? $ambiental_anterior_norma
+            : $liquidacion['ambiental'];
+
+        return $liquidacion;
+    }
+
+    private function liquidacion_anterior($result, $current_avaluo): ?array
     {
         $avaluo = $this->predio->avaluos()
             ->whereNot('tasa_por_mil', -1.0)
             ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
 
-        if ($avaluo !== null) {
-            $liquidacion = [
-                'vigencia' => $avaluo->vigencia,
-                'predial' => $this->calculate_tarifa(
-                    $avaluo->valor_avaluo,
-                    $avaluo->tasa_por_mil
-                )
-            ];
-
-            $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo);
-
-            if ($liquidacion_anterior !== null) {
-                $liquidacion = $this->do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior);
-            }
-
-            return $liquidacion;
-        } else {
+        if ($avaluo === null) {
             return null;
         }
+
+        // Inicializamos con valores por defecto
+        $liquidacion = [
+            'vigencia' => $avaluo->vigencia,
+            'predial' => $this->calculate_tarifa($avaluo->valor_avaluo, $avaluo->tasa_por_mil),
+            'ambiental' => 0 // Valor por defecto
+        ];
+
+        // Solo calcular ambiental si el estatuto existe y tiene los datos necesarios
+        if (isset($result['estatuto']) && 
+        isset($result['estatuto']->ambiental_predial) && 
+        isset($result['estatuto']->ambiental_tasa) && 
+        isset($result['estatuto']->ambiental_tarifa)) {
+            $base_calculo = $result['estatuto']->ambiental_predial ? $avaluo->valor_avaluo : $avaluo->valor_avaluo;
+            $liquidacion['ambiental'] = $this->calculate_tarifa(
+                $base_calculo,
+                $result['estatuto']->ambiental_tasa,
+                $result['estatuto']->ambiental_tarifa
+            );
+        }
+
+        $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo);
+
+        if ($liquidacion_anterior !== null) {
+            $liquidacion = $this->do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior);
+            
+            // Aplicar norma ambiental si está configurada
+            if (isset($result['estatuto']->norma_ambiental) && $result['estatuto']->norma_ambiental) {
+                $liquidacion = $this->do_norma_ambiental($avaluo, $liquidacion, $liquidacion_anterior);
+            }
+        }
+
+        return $liquidacion;
     }
 
     private function liquidar_avaluo(PredioAvaluo $avaluo, Collection $intereses, $now)
@@ -199,6 +253,7 @@ class Liquidacion
             'bomberil' => 0,
             'ambiental' => 0,
             'alumbrado' => 0,
+            'cobro_recibo_caja' => 0,
             'total_liquidacion' => 0,
             'dias_mora' => 0,
             'predial_intereses' => 0,
@@ -246,6 +301,7 @@ class Liquidacion
             ?? $this->liquidacion_anterior($result, $avaluo);
 
             if ($liquidacion_anterior !== null) {
+                $liquidacion_anterior['predial'] = $liquidacion_anterior['predial'] > $result['estatuto']->min_predial ? $liquidacion_anterior['predial'] : $result['estatuto']->min_predial;
                 $result = $this->do_norma_predial($avaluo, $result, $liquidacion_anterior);
             }
         }
@@ -271,12 +327,25 @@ class Liquidacion
                 ? $result['bomberil'] : $result['estatuto']->min_bomberil;
         }
 
+        
+
         if ($result['estatuto']->ambiental) {
             $result['ambiental'] = $this->calculate_tarifa(
                 $result['estatuto']->ambiental_predial ? $result['predial'] : $result['valor_avaluo'],
                 $result['estatuto']->ambiental_tasa,
                 $result['estatuto']->ambiental_tarifa
             );
+        }
+
+        if ($result['estatuto']->norma_ambiental) {
+            $liquidacion_anterior = $this->results
+                ->where('tasa_por_mil', '<>', -1.0)
+                ->firstWhere('vigencia', $avaluo->vigencia - 1)
+                ?? $this->liquidacion_anterior($result, $avaluo);
+        
+            if ($liquidacion_anterior !== null && isset($liquidacion_anterior['ambiental'])) {
+                $result = $this->do_norma_ambiental($avaluo, $result, $liquidacion_anterior);
+            }
         }
 
         if ($result['estatuto']->alumbrado) {
@@ -293,6 +362,10 @@ class Liquidacion
                     $result['estatuto']->alumbrado_tarifa
                 );
             }
+        }
+
+        if ($result['estatuto']->recibo_caja > 0) {
+            $result['cobro_recibo_caja'] = $result['estatuto']->recibo_caja;
         }
 
         $result['total_liquidacion'] = Round::pesos(
@@ -322,14 +395,14 @@ class Liquidacion
             );
 
             $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil === 1 ? $this->calculate_tarifa(
+            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil == 1 ? $this->calculate_tarifa(
                 $result['bomberil_intereses'],
                 $this->descuento_intereses,
                 false
             ) : 0;
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
-            $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental === 1 ? $this->calculate_tarifa(
+            $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental == 1 ? $this->calculate_tarifa(
                 $result['ambiental_intereses'],
                 $this->descuento_intereses,
                 false
@@ -373,6 +446,7 @@ class Liquidacion
         $this->total_ambiental_intereses += $result['ambiental_intereses'];
         $this->total_ambiental_descuento_intereses += $result['ambiental_descuento_intereses'];
         $this->total_alumbrado += $result['alumbrado'];
+        $this->total_cobro_recibo_caja += $result['cobro_recibo_caja'];
         $this->total_intereses += $result['total_intereses'];
         $this->intereses_totales_sin_descuento += $result['intereses_totales_sin_descuento'];
 

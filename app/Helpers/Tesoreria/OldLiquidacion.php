@@ -69,6 +69,7 @@ class OldLiquidacion
                 'descuentointbomberil' => $vigencia['bomberil_descuento_intereses'],
                 'descuentointambiental' => $vigencia['ambiental_descuento_intereses'],
                 'val_alumbrado' => $vigencia['alumbrado'],
+                'cobro_papeleria' => $vigencia['estatuto']['recibo_caja'],
                 'estado' => 'S',
                 'user' => substr($user_name, 0, 50)
             ]);
