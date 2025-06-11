@@ -1,0 +1,28 @@
+name: Deployment
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Deploy to VPS using SSH
+      uses: appleboy/ssh-action@master
+      with:
+        host: ${{ secrets.VPS_HOST }}
+        username: ${{ secrets.VPS_USER }}
+        key: ${{ secrets.SSH_PRIVATE_KEY }}
+        script: |
+          cd ${{ secrets.SERVER_DESTINATION }}
+          git pull origin main
+          echo "${{ secrets.DEPLOYMENT_ENV_FILE }}" | base64 --decode > .env.production
+          composer install --no-interaction
+          php artisan config:clear
+          php artisan cache:clear
+          npm install
+          npm run build
+          sudo systemctl restart nginx php-fpm
