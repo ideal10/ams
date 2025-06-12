@@ -2,6 +2,8 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Models\Tesoreria\Predio;
 use App\Http\Controllers\Tesoreria\EstadoCuentaController;
 use App\Http\Controllers\Tesoreria\FacturaPredialController;
@@ -15,18 +17,13 @@ use App\Http\Controllers\Tesoreria\EcollectWebhookController;
 use App\Http\Controllers\Tesoreria\NuveiController;
 use App\Http\Controllers\Tesoreria\NuveiWebhookController;
 
-/*
-|--------------------------------------------------------------------------
-| Public Tenant Routes
-|--------------------------------------------------------------------------
-|
-| Here you can register the public tenant routes for the application.
-|
-| Feel free to customize them however you want. Good luck!
-|
-*/
-
-Route::name('public.')->group(function () {
+Route::name('public.')
+->middleware([
+    'web',
+    PreventAccessFromCentralDomains::class,
+    InitializeTenancyBySubdomain::class,
+])
+->group(function () {
     Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
     Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
     Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);

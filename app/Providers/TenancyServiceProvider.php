@@ -124,9 +124,14 @@ class TenancyServiceProvider extends ServiceProvider
 
     protected function mapRoutes()
     {
-        if (file_exists(base_path('routes/tenant.php'))) {
+        if (file_exists(base_path('routes/organization/tenants.php'))) {
             Route::namespace(static::$controllerNamespace)
-                ->group(base_path('routes/tenant.php'));
+                ->group(base_path('routes/organization/tenants.php'));
+        }
+
+        if (file_exists(base_path('routes/public/tenants.php'))) {
+            Route::namespace(static::$controllerNamespace)
+                ->group(base_path('routes/public/tenants.php'));
         }
     }
 
