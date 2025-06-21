@@ -1,5 +1,5 @@
 services:
-    financiero_ams_app:
+    financiero_ams-app:
         build:
             context: './docker/8.4'
             dockerfile: Dockerfile
@@ -22,11 +22,11 @@ services:
             - '.:/var/www/html'
             - './storage/app/public:/var/www/html/public/storage'
         networks:
-            - financiero_ams_sail
+            - financiero_ams
         depends_on:
-            - financiero_ams_mariadb
-            - financiero_ams_redis
-    financiero_ams_mariadb:
+            - financiero_ams-mariadb
+            - financiero_ams-redis
+    financiero_ams-mariadb:
         image: 'mariadb:11'
         ports:
             - '${FORWARD_DB_PORT:-3306}:3306'
@@ -38,10 +38,10 @@ services:
             MYSQL_PASSWORD: '${DB_PASSWORD}'
             MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
         volumes:
-            - 'financiero_ams_sail-mariadb:/var/lib/mysql'
+            - 'financiero_ams-mariadb:/var/lib/mysql'
             - './vendor/laravel/sail/database/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
         networks:
-            - financiero_ams_sail
+            - financiero_ams
         healthcheck:
             test:
                 - CMD
@@ -50,14 +50,14 @@ services:
                 - '--innodb_initialized'
             retries: 3
             timeout: 5s
-    financiero_ams_redis:
+    financiero_ams-redis:
         image: 'redis:alpine'
         ports:
             - '${FORWARD_REDIS_PORT:-6379}:6379'
         volumes:
-            - 'financiero_ams_sail-redis:/data'
+            - 'financiero_ams-redis:/data'
         networks:
-            - financiero_ams_sail
+            - financiero_ams
         healthcheck:
             test:
                 - CMD
@@ -67,10 +67,10 @@ services:
             timeout: 5s
 
 networks:
-    financiero_ams_sail:
+    financiero_ams:
         driver: bridge
 volumes:
-    financiero_ams_sail-mariadb:
+    financiero_ams-mariadb:
         driver: local
-    financiero_ams_sail-redis:
+    financiero_ams-redis:
         driver: local

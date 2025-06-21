@@ -1,26 +1,26 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Jobs\Tesoreria\Tasificar;
-use App\Models\Tesoreria\PredioAvaluo;
-use App\Http\Controllers\Tesoreria\DescuentoController;
-use App\Http\Controllers\Tesoreria\DestinoEconomicoController;
-use App\Http\Controllers\Tesoreria\EstadoCuentaController;
-use App\Http\Controllers\Tesoreria\EstatutoController;
-use App\Http\Controllers\Tesoreria\EstratificacionController;
-use App\Http\Controllers\Tesoreria\FacturaMasivaController;
-use App\Http\Controllers\Tesoreria\InteresController;
-use App\Http\Controllers\Tesoreria\FacturaPredialController;
-use App\Http\Controllers\Tesoreria\PazYSalvoController;
-use App\Http\Controllers\Tesoreria\PredioEstratoController;
-use App\Http\Controllers\Tesoreria\UpdateIgacController;
-use App\Http\Controllers\Tesoreria\RangoAvaluoController;
-use App\Http\Controllers\Tesoreria\UnidadMonetariaController;
-use App\Http\Controllers\Tesoreria\VigenciaUnidadMonetariaController;
-use App\Http\Controllers\Tesoreria\PredioTipoController;
-use App\Http\Controllers\Tesoreria\PrescripcionController;
-use App\Http\Controllers\Tesoreria\PredialIgacUpdateController;
-use App\Http\Controllers\Tesoreria\CarteraPredialController;
+use App\Organization\Jobs\Tesoreria\Tasificar;
+use App\Organization\Models\Tesoreria\PredioAvaluo;
+use App\Organization\Http\Controllers\Tesoreria\DescuentoController;
+use App\Organization\Http\Controllers\Tesoreria\DestinoEconomicoController;
+use App\Organization\Http\Controllers\Tesoreria\EstadoCuentaController;
+use App\Organization\Http\Controllers\Tesoreria\EstatutoController;
+use App\Organization\Http\Controllers\Tesoreria\EstratificacionController;
+use App\Organization\Http\Controllers\Tesoreria\FacturaMasivaController;
+use App\Organization\Http\Controllers\Tesoreria\InteresController;
+use App\Organization\Http\Controllers\Tesoreria\FacturaPredialController;
+use App\Organization\Http\Controllers\Tesoreria\PazYSalvoController;
+use App\Organization\Http\Controllers\Tesoreria\PredioEstratoController;
+use App\Organization\Http\Controllers\Tesoreria\UpdateIgacController;
+use App\Organization\Http\Controllers\Tesoreria\RangoAvaluoController;
+use App\Organization\Http\Controllers\Tesoreria\UnidadMonetariaController;
+use App\Organization\Http\Controllers\Tesoreria\VigenciaUnidadMonetariaController;
+use App\Organization\Http\Controllers\Tesoreria\PredioTipoController;
+use App\Organization\Http\Controllers\Tesoreria\PrescripcionController;
+use App\Organization\Http\Controllers\Tesoreria\PredialIgacUpdateController;
+use App\Organization\Http\Controllers\Tesoreria\CarteraPredialController;
 
 Route::prefix('parametros')->group(function () {
     Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');

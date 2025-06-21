@@ -2,7 +2,7 @@
 
 namespace Tests;
 
-use App\Models\Tenant;
+use App\Admin\Models\Tenant;
 
 class TestTenantCase extends TestCase
 {

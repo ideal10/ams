@@ -2,7 +2,7 @@
 
 use App\Enums\GestionHumana\OperadorPlanilla;
 use App\Models\GestionHumana\Operador;
-use App\Models\User;
+use App\Models\OrganizationUser;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Models\Tenant;
-
 return [
-    'tenant_model' => Tenant::class,
+    'tenant_model' => App\Admin\Models\Tenant::class,
     'id_generator' => Stancl\Tenancy\UUIDGenerator::class,
 
     'domain_model' => Stancl\Tenancy\Database\Models\Domain::class,

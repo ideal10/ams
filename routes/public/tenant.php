@@ -4,18 +4,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
-use App\Models\Tesoreria\Predio;
-use App\Http\Controllers\Tesoreria\EstadoCuentaController;
-use App\Http\Controllers\Tesoreria\FacturaPredialController;
-use App\Http\Controllers\Tesoreria\PazYSalvoController;
-use App\Http\Controllers\Tesoreria\PrescripcionController;
-use App\Http\Controllers\Tesoreria\NotificacionesController;
-use App\Http\Controllers\Tesoreria\WompiController;
-use App\Http\Controllers\Tesoreria\WompiWebhookController;
-use App\Http\Controllers\Tesoreria\EcollectController;
-use App\Http\Controllers\Tesoreria\EcollectWebhookController;
-use App\Http\Controllers\Tesoreria\NuveiController;
-use App\Http\Controllers\Tesoreria\NuveiWebhookController;
+use App\Organization\Models\Tesoreria\Predio;
+use App\Organization\Http\Controllers\Tesoreria\EstadoCuentaController;
+use App\Organization\Http\Controllers\Tesoreria\FacturaPredialController;
+use App\Organization\Http\Controllers\Tesoreria\PazYSalvoController;
+use App\Organization\Http\Controllers\Tesoreria\PrescripcionController;
+use App\Organization\Http\Controllers\Tesoreria\NotificacionesController;
+use App\Organization\Http\Controllers\Tesoreria\WompiController;
+use App\Organization\Http\Controllers\Tesoreria\WompiWebhookController;
+use App\Organization\Http\Controllers\Tesoreria\EcollectController;
+use App\Organization\Http\Controllers\Tesoreria\EcollectWebhookController;
+use App\Organization\Http\Controllers\Tesoreria\NuveiController;
+use App\Organization\Http\Controllers\Tesoreria\NuveiWebhookController;
 
 Route::name('public.')
 ->middleware([

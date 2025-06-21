@@ -8,12 +8,10 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Stancl\JobPipeline\JobPipeline;
-use Stancl\Tenancy\Controllers\TenantAssetsController;
 use Stancl\Tenancy\Events;
 use Stancl\Tenancy\Jobs;
 use Stancl\Tenancy\Listeners;
 use Stancl\Tenancy\Middleware;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 
 class TenancyServiceProvider extends ServiceProvider
 {
@@ -102,11 +100,10 @@ class TenancyServiceProvider extends ServiceProvider
     public function boot()
     {
         $this->bootEvents();
-        $this->mapRoutes();
+        $this->mapOrganizationRoutes();
+        $this->mapPublicRoutes();
 
         $this->makeTenancyMiddlewareHighestPriority();
-
-        TenantAssetsController::$tenancyMiddleware = InitializeTenancyBySubdomain::class;
     }
 
     protected function bootEvents()
@@ -122,17 +119,16 @@ class TenancyServiceProvider extends ServiceProvider
         }
     }
 
-    protected function mapRoutes()
+    protected function mapOrganizationRoutes()
     {
-        if (file_exists(base_path('routes/organization/tenants.php'))) {
-            Route::namespace(static::$controllerNamespace)
-                ->group(base_path('routes/organization/tenants.php'));
-        }
+        Route::namespace(static::$controllerNamespace)
+            ->group(base_path('routes/organization/tenant.php'));
+    }
 
-        if (file_exists(base_path('routes/public/tenants.php'))) {
-            Route::namespace(static::$controllerNamespace)
-                ->group(base_path('routes/public/tenants.php'));
-        }
+    protected function mapPublicRoutes()
+    {
+        Route::namespace(static::$controllerNamespace)
+            ->group(base_path('routes/public/tenant.php'));
     }
 
     protected function makeTenancyMiddlewareHighestPriority()

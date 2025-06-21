@@ -6,7 +6,10 @@ import path from 'path';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: [
+                'resources/css/admin.scss',
+                'resources/js/admin/main.js',
+            ],
             refresh: true,
         }),
         vue(),
@@ -14,13 +17,20 @@ export default defineConfig({
     resolve: {
         alias: {
             'ziggy-js': path.resolve(__dirname, 'vendor/tightenco/ziggy'),
-            '~Layouts': path.resolve(__dirname, 'resources/js/Layouts'),
-            '~Pages': path.resolve(__dirname, 'resources/js/Pages'),
-            '~Components': path.resolve(__dirname, 'resources/js/Components'),
-            '~': path.resolve(__dirname, 'resources'),
+            '@': path.resolve(__dirname, 'resources/js'),
         },
     },
-    build: {
-        chunkSizeWarningLimit: 1000,
-    }
+    // Optional: Silence Sass deprecation warnings. See note below.
+    css: {
+        preprocessorOptions: {
+            scss: {
+                silenceDeprecations: [
+                    'import',
+                    'mixed-decls',
+                    'color-functions',
+                    'global-builtin',
+                ],
+            },
+        },
+    },
 });
