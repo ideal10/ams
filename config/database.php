@@ -56,7 +56,7 @@ return [
 
         'financiero' => [
             'driver' => env('FINANCIERO_DB_DRIVER', 'mysql'),
-            'url' => env('DATABASE_URL'),
+            'url' => env('FINANCIERO_DATABASE_URL'),
             'host' => env('FINANCIERO_DB_HOST', '127.0.0.1'),
             'port' => env('FINANCIERO_DB_PORT', '3306'),
             'database' => env('FINANCIERO_DB_DATABASE'),
