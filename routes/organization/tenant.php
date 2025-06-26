@@ -1,5 +1,5 @@
 <?php
-/*
+
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -19,9 +19,8 @@ Route::name('organization.')
 
     Route::get('/', fn () => Inertia::render('Index'))->name('index');
 
-    Route::resource('users', UserController::class)->only('update');
+    //Route::resource('users', UserController::class)->only('update');
 
     require __DIR__ . '/tesoreria.php';
     require __DIR__ . '/gestion_humana.php';
 });
-*/

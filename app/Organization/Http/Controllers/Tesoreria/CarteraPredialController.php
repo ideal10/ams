@@ -2,7 +2,7 @@
 
 namespace App\Organization\Http\Controllers\Tesoreria;
 
-use App\Organization\Http\Controllers\Controller;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use App\Organization\Models\Tesoreria\CarteraPredial;

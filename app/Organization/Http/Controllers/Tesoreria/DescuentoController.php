@@ -2,7 +2,7 @@
 
 namespace App\Organization\Http\Controllers\Tesoreria;
 
-use App\Organization\Http\Controllers\Controller;
+use App\Http\Controllers\Controller;
 use App\Organization\Http\Requests\Tesoreria\StoreDescuentoRequest;
 use App\Organization\Http\Requests\Tesoreria\UpdateDescuentoRequest;
 use App\Organization\Models\Tesoreria\Descuento;

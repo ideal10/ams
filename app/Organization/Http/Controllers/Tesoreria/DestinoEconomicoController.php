@@ -3,7 +3,7 @@
 namespace App\Organization\Http\Controllers\Tesoreria;
 
 use App\Organization\Models\Tesoreria\DestinoEconomico;
-use App\Organization\Http\Controllers\Controller;
+use App\Http\Controllers\Controller;
 use App\Organization\Http\Requests\Tesoreria\StoreDestinoEconomicoRequest;
 use App\Organization\Http\Requests\Tesoreria\UpdateDestinoEconomicoRequest;
 use App\Organization\Models\Tesoreria\CodigoDestinoEconomico;
