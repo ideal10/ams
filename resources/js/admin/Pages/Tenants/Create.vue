@@ -52,9 +52,9 @@ const form = useForm({
 
             <hr>
 
-            <NavButtons enable-save></NavButtons>
+            <NavButtons enable-save @save="form.post(route('admin.tenants.store', { app_key }))"></NavButtons>
 
-            <TenantForm :form @submit="form.post(route('tenants.store', { app_key }))" />
+            <TenantForm :form />
         </div>
     </Layout>
 </template>
