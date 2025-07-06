@@ -1,12 +1,12 @@
 services:
-    financiero_ams-app:
+    app:
         build:
             context: './docker/8.4'
             dockerfile: Dockerfile
             args:
                 WWWGROUP: '${WWWGROUP}'
                 MYSQL_CLIENT: mariadb-client
-        image: 'sail-8.4/app'
+        image: 'sail-8.4/financiero_ams'
         extra_hosts:
             - 'host.docker.internal:host-gateway'
         ports:
@@ -22,12 +22,14 @@ services:
             - '.:/var/www/html'
             - './storage/app/public:/var/www/html/public/storage'
         networks:
-            - financiero_ams
+            - sail
         depends_on:
-            - financiero_ams-mariadb
-            - financiero_ams-redis
-    financiero_ams-mariadb:
-        image: 'mariadb:11'
+            - mariadb
+            - redis
+            - soketi
+            - mailpit
+    mariadb:
+        image: 'mariadb:latest'
         ports:
             - '${FORWARD_DB_PORT:-3306}:3306'
         environment:
@@ -38,10 +40,10 @@ services:
             MYSQL_PASSWORD: '${DB_PASSWORD}'
             MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
         volumes:
-            - 'financiero_ams-mariadb:/var/lib/mysql'
+            - 'mariadb:/var/lib/mysql'
             - './vendor/laravel/sail/database/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
         networks:
-            - financiero_ams
+            - sail
         healthcheck:
             test:
                 - CMD
@@ -50,14 +52,14 @@ services:
                 - '--innodb_initialized'
             retries: 3
             timeout: 5s
-    financiero_ams-redis:
+    redis:
         image: 'redis:alpine'
         ports:
             - '${FORWARD_REDIS_PORT:-6379}:6379'
         volumes:
-            - 'financiero_ams-redis:/data'
+            - 'redis:/data'
         networks:
-            - financiero_ams
+            - sail
         healthcheck:
             test:
                 - CMD
@@ -65,12 +67,32 @@ services:
                 - ping
             retries: 3
             timeout: 5s
+    soketi:
+        image: 'quay.io/soketi/soketi:latest-16-alpine'
+        environment:
+            SOKETI_DEBUG: '${SOKETI_DEBUG:-1}'
+            SOKETI_METRICS_SERVER_PORT: '9601'
+            SOKETI_DEFAULT_APP_ID: '${PUSHER_APP_ID}'
+            SOKETI_DEFAULT_APP_KEY: '${PUSHER_APP_KEY}'
+            SOKETI_DEFAULT_APP_SECRET: '${PUSHER_APP_SECRET}'
+        ports:
+            - '${PUSHER_PORT:-6001}:6001'
+            - '${PUSHER_METRICS_PORT:-9601}:9601'
+        networks:
+            - sail
+    mailpit:
+        image: 'axllent/mailpit:latest'
+        ports:
+            - '${FORWARD_MAILPIT_PORT:-1025}:1025'
+            - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
+        networks:
+            - sail
 
 networks:
-    financiero_ams:
+    sail:
         driver: bridge
 volumes:
-    financiero_ams-mariadb:
+    mariadb:
         driver: local
-    financiero_ams-redis:
+    redis:
         driver: local
