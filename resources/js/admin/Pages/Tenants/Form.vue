@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import type { InertiaForm } from '@inertiajs/vue3';
-import type { Tenant } from '@/admin/Types/Tenancy';
+import type { Tenant } from '@/admin/Types/Tenant';
 import { processorDefaults, type PaymentProcessors } from '@/admin/Types/PaymentProcessors';
 
 const { form } = defineProps<{ form: InertiaForm<Tenant> }>();

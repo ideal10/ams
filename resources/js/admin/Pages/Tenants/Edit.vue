@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import Layout from '@/admin/Layouts/Default.vue';
 import ActionButtons from '@/shared/Components/ActionButtons.vue';
 import TenantForm from './Form.vue';
-import type { Tenant } from '@/admin/Types/Tenancy';
+import type { Tenant } from '@/admin/Types/Tenant';
 
 const { tenant } = defineProps<{ tenant: Tenant }>();
 const form = useForm<Tenant>(tenant);
