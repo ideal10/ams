@@ -2,8 +2,6 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
-use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Organization\Models\Tesoreria\Predio;
 use App\Organization\Http\Controllers\Tesoreria\EstadoCuentaController;
 use App\Organization\Http\Controllers\Tesoreria\FacturaPredialController;
@@ -18,11 +16,7 @@ use App\Organization\Http\Controllers\Tesoreria\NuveiController;
 use App\Organization\Http\Controllers\Tesoreria\NuveiWebhookController;
 
 Route::name('public.')
-->middleware([
-    'web',
-    PreventAccessFromCentralDomains::class,
-    InitializeTenancyBySubdomain::class,
-])
+->middleware(['web', 'tenancy', 'public'])
 ->group(function () {
     Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
     Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);

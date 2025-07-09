@@ -1,11 +1,5 @@
-<script setup>
-defineProps({
-    headers: {
-        type: Array,
-        required: false,
-        default: () => []
-    }
-});
+<script setup lang="ts">
+defineProps<{ headers?: string[] }>();
 </script>
 
 <template>
@@ -14,10 +8,11 @@ defineProps({
             <thead>
                 <tr>
                     <slot name="headers">
-                        <th v-for="header in headers" :key="header">{{ header }}</th>
+                        <th v-if="headers" v-for="header in headers">{{ header }}</th>
                     </slot>
                 </tr>
             </thead>
+
             <tbody>
                 <slot name="rows"></slot>
             </tbody>

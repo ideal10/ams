@@ -1,10 +1,10 @@
-import 'bootstrap';
 import { createApp, h } from 'vue';
-import type { DefineComponent } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { ZiggyVue } from 'ziggy-js';
 import { ActionsPlugin } from '../shared/actions_plugin';
 import { PrintPlugin } from '../shared/format_plugin';
+import 'bootstrap';
+import type { DefineComponent } from 'vue';
 
 createInertiaApp({
     resolve: name => {

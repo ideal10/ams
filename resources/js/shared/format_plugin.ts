@@ -90,6 +90,6 @@ export type Print = typeof Print;
  */
 export const PrintPlugin: Plugin = {
     install: (app: App) => {
-        app.provide('Print', Print);
+        app.provide('$print', Print);
     }
 };

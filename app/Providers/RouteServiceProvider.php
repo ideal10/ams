@@ -36,7 +36,7 @@ class RouteServiceProvider extends ServiceProvider
     protected function mapAdminRoutes()
     {
         foreach ($this->centralDomains() as $domain) {
-            Route::middleware('admin')
+            Route::middleware(['web', 'admin'])
                 ->domain($domain)
                 ->namespace($this->namespace)
                 ->group(base_path('routes/admin/web.php'));

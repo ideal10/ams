@@ -58,6 +58,6 @@ export type Actions = typeof Actions;
  */
 export const ActionsPlugin = {
     install: (app: App) => {
-        app.provide('Actions', Actions);
+        app.provide('$actions', Actions);
     }
 };

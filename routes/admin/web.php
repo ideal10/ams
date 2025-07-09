@@ -8,6 +8,6 @@ Route::name('admin.')->group(function () {
     //Route::middleware('auth:admin')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-        Route::resource('tenants', TenantController::class)->except(['show']);
+        Route::resource('tenants', TenantController::class);
     //});
 });

@@ -1,27 +1,18 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 
-const emit = defineEmits(['create', 'save', 'search', 'upload', 'exportPdf', 'exportExcel']);
-
-defineProps({
-    title: { type: String, default: 'Dashboard' },
-    enableCreate: { type: Boolean, default: true },
-    enableSave: { type: Boolean, default: false },
-    enableSearch: { type: Boolean, default: true },
-    enableUpload: { type: Boolean, default: false },
-    enableExportPdf: { type: Boolean, default: false },
-    enableExportExcel: { type: Boolean, default: false },
-    enableGoBack: { type: Boolean, default: false },
-});
+defineProps<{ title?: string }>();
 </script>
 
 <template>
-    <Head :title="title + ' - Admin FinancieroAMS'"></Head>
-
     <main class="d-flex flex-nowrap">
+        <Head :title="title ? `${title} - FinancieroAMS Admin` : 'FinancieroAMS Admin'">
+            <slot name="head"></slot>
+        </Head>
+
         <div class="d-flex flex-column flex-shrink-0 p-3 bg-body-tertiary" style="width: 280px;">
             <div class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-decoration-none">
-                <span class="fs-4">Admin<br>FinancieroAMS</span>
+                <span class="fs-4">FinancieroAMS<br>Admin</span>
             </div>
 
             <hr>
@@ -42,7 +33,13 @@ defineProps({
         </div>
 
         <section class="w-100">
-            <slot></slot>
+            <div class="p-4">
+                <h2 v-if="title">{{ title }}</h2>
+
+                <hr v-if="title">
+
+                <slot></slot>
+            </div>
         </section>
     </main>
 </template>

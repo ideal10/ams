@@ -14,17 +14,16 @@ class TenantController extends Controller
 {
     public function index(): Response
     {
-        $per_page = request()->query('per_page', 5);
         $filter_search = request()->query('search');
 
         $tenants = Tenant::query()
             ->when($filter_search, function ($q, $filter_search) {
                 $q->whereHas('domains', function ($q) use ($filter_search) {
                     $q->where('domain', 'like', '%' . $filter_search . '%');
-                });
+                })->orWhere('name', 'like', '%' . $filter_search . '%');
             })
-            ->with(['domains'])
-            ->paginate($per_page)
+            ->with('domains')
+            ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('Tenants/Index', [
@@ -54,7 +53,7 @@ class TenantController extends Controller
         $tenant = Tenant::create($data);
         $tenant->createDomain($request->validated('domain'));
 
-        return to_route('tenants.index', ['app_key' => $request->input('app_key')])
+        return to_route('admins.tenants.index', ['app_key' => $request->input('app_key')])
             ->with([
                 'success' => 'Tenant creado exitosamente',
                 'tenant_url' => tenant_route($tenant->domains->first()?->domain, 'login'),
@@ -85,7 +84,7 @@ class TenantController extends Controller
         $tenant->update($data);
         $tenant->domains()->upsert([['domain' => $request->validated('domain')]], ['domain']);
 
-        return to_route('admin.tenants.index', ['app_key' => $request->input('app_key')])
+        return to_route('admin.tenants.index')
             ->with([
                 'success' => 'Tenant actualizado exitosamente',
                 'tenant_url' => tenant_route($tenant->domains->first()?->domain, 'login'),
