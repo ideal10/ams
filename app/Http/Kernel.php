@@ -55,12 +55,12 @@ class Kernel extends HttpKernel
 
         'organization' => [
             \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
-            //\App\Organization\Http\Middleware\HandleInertiaRequests::class,
+            \App\Organization\Http\Middleware\HandleInertiaRequests::class,
         ],
 
         'public' => [
             \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
-            //\App\Organization\Http\Middleware\HandleInertiaRequests::class,
+            \App\Public\Http\Middleware\HandleInertiaRequests::class,
         ],
     ];
 

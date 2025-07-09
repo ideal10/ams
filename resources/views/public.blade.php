@@ -5,7 +5,7 @@
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 
         @routes
-        @vite(['resources/css/app.scss', 'resources/js/app.js'])
+        @vite(['resources/css/public.scss', 'resources/js/public/app.ts'])
         @inertiaHead
     </head>
 

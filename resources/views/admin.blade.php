@@ -6,7 +6,7 @@
 
         @routes
 
-        @vite(['resources/css/admin.scss', 'resources/js/admin/main.js'])
+        @vite(['resources/css/admin.scss', 'resources/js/admin/app.ts'])
 
         @inertiaHead
     </head>

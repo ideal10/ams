@@ -8,7 +8,9 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/admin.scss',
-                'resources/js/admin/main.ts',
+                'resources/js/admin/app.ts',
+                'resources/css/public.scss',
+                'resources/js/public/app.ts',
             ],
             refresh: true,
         }),

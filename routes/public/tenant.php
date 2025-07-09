@@ -22,7 +22,7 @@ Route::name('public.')
     Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
     Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
 
-    Route::get('/', fn () => inertia('Public/Index'))->name('index');
+    Route::get('/', fn () => inertia('Index'))->name('index');
 
     Route::get('/impuesto_predial_unificado', function (Request $request) {
         if ($request->has('search') && $request->input('search') !== null && $request->input('search') !== '') {
