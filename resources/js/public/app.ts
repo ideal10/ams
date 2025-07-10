@@ -7,6 +7,7 @@ import 'bootstrap';
 import type { DefineComponent } from 'vue';
 
 createInertiaApp({
+    id: 'public-app',
     resolve: name => {
         const pages: Record<string, DefineComponent> = import.meta.glob('./Pages/**/*.vue', { eager: true });
         return pages[`./Pages/${name}.vue`];
