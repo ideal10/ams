@@ -2,10 +2,10 @@
 
 namespace App\Organization\Console\Commands;
 
-use App\Organization\Helpers\Tesoreria\PredialTransactionContabilidad;
+use App\Organization\Helpers\Treasury\PredialTransactionContabilidad;
 use Illuminate\Console\Command;
-use App\Organization\Models\Tesoreria\PredialTransaction;
-use App\Organization\Models\Tesoreria\Predio;
+use App\Organization\Models\Treasury\PredialTransaction;
+use App\Organization\Models\Treasury\Predio;
 use Stancl\Tenancy\Concerns\TenantAwareCommand;
 use Stancl\Tenancy\Concerns\HasATenantsOption;
 

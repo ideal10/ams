@@ -3,7 +3,7 @@
 namespace App\Organization\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Organization\Jobs\Tesoreria\ImportPazYSalvos as ImportPazYSalvosJob;
+use App\Organization\Jobs\Treasury\ImportPazYSalvos as ImportPazYSalvosJob;
 
 class ImportPazYSalvos extends Command
 {

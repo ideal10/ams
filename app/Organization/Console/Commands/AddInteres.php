@@ -2,7 +2,7 @@
 
 namespace App\Organization\Console\Commands;
 
-use App\Organization\Models\Tesoreria\Interes;
+use App\Organization\Models\Treasury\Interes;
 use Illuminate\Console\Command;
 
 class AddInteres extends Command

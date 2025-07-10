@@ -18,6 +18,7 @@ class HandleInertiaRequests extends Middleware
     {
         return array_merge(parent::share($request), [
             // Add any additional shared data specific to the organization subapp here.
+            'isEmbedded' => $request->has('embedded'),
         ]);
     }
 }

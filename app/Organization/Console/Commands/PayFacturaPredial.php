@@ -3,8 +3,8 @@
 namespace App\Organization\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Organization\Models\Tesoreria\FacturaPredial;
-use App\Organization\Models\Tesoreria\Predio;
+use App\Organization\Models\Treasury\FacturaPredial;
+use App\Organization\Models\Treasury\Predio;
 use Stancl\Tenancy\Concerns\TenantAwareCommand;
 use Stancl\Tenancy\Concerns\HasATenantsOption;
 

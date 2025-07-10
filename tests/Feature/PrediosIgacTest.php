@@ -6,8 +6,8 @@ use Tests\TestTenantCase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
-use App\Organization\Jobs\Tesoreria\ParseIgac;
-use App\Organization\Jobs\Tesoreria\TransferPredios;
+use App\Organization\Jobs\Treasury\ParseIgac;
+use App\Organization\Jobs\Treasury\TransferPredios;
 use Illuminate\Database\Schema\Blueprint;
 
 class PrediosIgacTest extends TestTenantCase

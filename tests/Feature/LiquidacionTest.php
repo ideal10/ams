@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Organization\Helpers\Tesoreria\Liquidacion;
-use App\Organization\Models\Tesoreria\CodigoDestinoEconomico;
-use App\Organization\Models\Tesoreria\Descuento;
-use App\Organization\Models\Tesoreria\Estatuto;
-use App\Organization\Models\Tesoreria\Interes;
-use App\Organization\Models\Tesoreria\Predio;
+use App\Organization\Helpers\Treasury\Liquidacion;
+use App\Organization\Models\Treasury\CodigoDestinoEconomico;
+use App\Organization\Models\Treasury\Descuento;
+use App\Organization\Models\Treasury\Estatuto;
+use App\Organization\Models\Treasury\Interes;
+use App\Organization\Models\Treasury\Predio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Carbon;

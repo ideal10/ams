@@ -5,7 +5,7 @@ namespace Database\Factories;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Organization\Models\Tesoreria\Predio>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Organization\Models\Treasury\Predio>
  */
 class PredioFactory extends Factory
 {

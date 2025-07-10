@@ -11,6 +11,6 @@ Route::name('organization.')
 
     Route::get('/', fn () => Inertia::render('Index'))->name('index');
 
-    require __DIR__ . '/tesoreria.php';
+    require __DIR__ . '/treasury.php';
     require __DIR__ . '/gestion_humana.php';
 });

@@ -6,8 +6,8 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Stancl\Tenancy\Concerns\TenantAwareCommand;
 use Stancl\Tenancy\Concerns\HasATenantsOption;
-use App\Organization\Models\Tesoreria\CarteraPredial;
-use App\Organization\Jobs\Tesoreria\GenerateCarteraPredial;
+use App\Organization\Models\Treasury\CarteraPredial;
+use App\Organization\Jobs\Treasury\GenerateCarteraPredial;
 
 class QuickCarteraPredial extends Command
 {

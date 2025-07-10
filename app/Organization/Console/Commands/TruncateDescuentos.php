@@ -2,7 +2,7 @@
 
 namespace App\Organization\Console\Commands;
 
-use App\Organization\Models\Tesoreria\Descuento;
+use App\Organization\Models\Treasury\Descuento;
 use Illuminate\Console\Command;
 
 class TruncateDescuentos extends Command

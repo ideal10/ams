@@ -1,6 +1,6 @@
 <?php
 
-use App\Organization\Models\Tesoreria\PredialIgacUpdate;
+use App\Organization\Models\Treasury\PredialIgacUpdate;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

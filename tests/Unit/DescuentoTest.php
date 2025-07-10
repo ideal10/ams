@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Organization\Models\Tesoreria\Descuento;
+use App\Organization\Models\Treasury\Descuento;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestTenantCase;
 

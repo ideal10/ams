@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Organization\Models\Treasury;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class PredioTipo extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'nombre',
+        'codigo'
+    ];
+
+    public function estratificaciones(): HasMany
+    {
+        return $this->hasMany(Estratificacion::class);
+    }
+}

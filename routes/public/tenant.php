@@ -2,18 +2,18 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Organization\Models\Tesoreria\Predio;
-use App\Organization\Http\Controllers\Tesoreria\EstadoCuentaController;
-use App\Organization\Http\Controllers\Tesoreria\FacturaPredialController;
-use App\Organization\Http\Controllers\Tesoreria\PazYSalvoController;
-use App\Organization\Http\Controllers\Tesoreria\PrescripcionController;
-use App\Organization\Http\Controllers\Tesoreria\NotificacionesController;
-use App\Organization\Http\Controllers\Tesoreria\WompiController;
-use App\Organization\Http\Controllers\Tesoreria\WompiWebhookController;
-use App\Organization\Http\Controllers\Tesoreria\EcollectController;
-use App\Organization\Http\Controllers\Tesoreria\EcollectWebhookController;
-use App\Organization\Http\Controllers\Tesoreria\NuveiController;
-use App\Organization\Http\Controllers\Tesoreria\NuveiWebhookController;
+use App\Organization\Models\Treasury\Predio;
+use App\Organization\Http\Controllers\Treasury\EstadoCuentaController;
+use App\Organization\Http\Controllers\Treasury\FacturaPredialController;
+use App\Organization\Http\Controllers\Treasury\PazYSalvoController;
+use App\Organization\Http\Controllers\Treasury\PrescripcionController;
+use App\Organization\Http\Controllers\Treasury\NotificacionesController;
+use App\Organization\Http\Controllers\Treasury\WompiController;
+use App\Organization\Http\Controllers\Treasury\WompiWebhookController;
+use App\Organization\Http\Controllers\Treasury\EcollectController;
+use App\Organization\Http\Controllers\Treasury\EcollectWebhookController;
+use App\Organization\Http\Controllers\Treasury\NuveiController;
+use App\Organization\Http\Controllers\Treasury\NuveiWebhookController;
 
 Route::name('public.')
 ->middleware(['web', 'tenancy', 'public'])

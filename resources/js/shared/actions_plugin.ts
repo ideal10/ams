@@ -1,5 +1,7 @@
 import type { App } from 'vue';
 
+export type OpenPdfEvent = Event & { isOpenPdfFixed?: boolean };
+
 const Actions = {
     /**
      * Opens a PDF file.
@@ -9,15 +11,26 @@ const Actions = {
      *
      * @param event MouseEvent that will be used to open a PDF file.
      */
-    openPdf: (event: Event & { isOpenPdfFixed?: boolean }) => {
-        if (!event.isOpenPdfFixed) {
-            let newEvent: MouseEvent & { isOpenPdfFixed?: boolean }
-                = new MouseEvent('click', { ctrlKey: true, altKey: true });
-
-            newEvent.isOpenPdfFixed = true;
-
-            event.target?.dispatchEvent(newEvent);
+    openPdf: (event: OpenPdfEvent) => {
+        if (event.target === null) {
+            console.warn('Could not fix open PDF event: event target is null');
+            return;
         }
+
+        if (event.isOpenPdfFixed === true) {
+            // The event has already been fixed, no need to do anything
+            return;
+        }
+
+        // Create a new MouseEvent with ctrlKey and altKey pressed
+        // This is a workaround for platforms that do not support opening
+        // PDF files with a simple click
+        let newEvent: OpenPdfEvent
+            = new MouseEvent('click', { ctrlKey: true, altKey: true });
+
+        newEvent.isOpenPdfFixed = true;
+
+        event.target.dispatchEvent(newEvent);
     },
 
     /**
@@ -34,15 +47,27 @@ const Actions = {
      * Opens a new window or tab.
      */
     newWindow: () => {
-        window.top?.postMessage({ action: 'newWindow' }, '*');
+        Actions.topPostAction('newWindow');
     },
 
     /**
      * Duplicates the current window or tab.
      */
     duplicateWindow: () => {
-        window.top?.postMessage({ action: 'duplicateWindow' }, '*');
-    }
+        Actions.topPostAction('duplicateWindow');
+    },
+
+    /**
+     * Post action to top window.
+     */
+    topPostAction: (action: string, data?: any) => {
+        if (window.top === null) {
+            console.warn('Could not post message to top window: top window is null');
+            return;
+        }
+
+        window.top.postMessage({ action, ...data }, '*');
+    },
 };
 
 /**
@@ -58,6 +83,7 @@ export type Actions = typeof Actions;
  */
 export const ActionsPlugin = {
     install: (app: App) => {
+        app.config.globalProperties.$actions = Actions;
         app.provide('$actions', Actions);
     }
 };
