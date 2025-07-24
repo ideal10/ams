@@ -8,9 +8,9 @@ defineProps<{ paginator: CursorPaginator<any> }>();
 <template>
     <nav>
         <ul class="pagination justify-content-center">
-            <Link class="page-link" v-if="paginator.prev_cursor" :href="`?cursor=${paginator.prev_cursor}`">Previous</Link>
+            <Link class="page-link" v-if="paginator.prev_cursor" :href="`?cursor=${paginator.prev_cursor}`" preserve-state preserve-scroll>Previous</Link>
 
-            <Link class="page-link" v-if="paginator.next_cursor" :href="`?cursor=${paginator.next_cursor}`">Next</Link>
+            <Link class="page-link" v-if="paginator.next_cursor" :href="`?cursor=${paginator.next_cursor}`" preserve-state preserve-scroll>Next</Link>
         </ul>
     </nav>
 </template>

@@ -9,17 +9,27 @@ use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDomains;
 
+/**
+ *
+ */
 class Tenant extends BaseTenant implements TenantWithDatabase
 {
     use HasDatabase, HasDomains;
-
-    // protected $appends = ['wompi_webhook'];
 
     public static function getCustomColumns(): array
     {
         return [
             'id',
-            'imagen',
+            'name',
+            'entity',
+            'department',
+            'identification_number',
+            'slogan',
+            'address',
+            'email',
+            'website',
+            'phone_number',
+            'bank_account',
             'created_at',
             'updated_at',
         ];
@@ -27,12 +37,16 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     public function financieroDB(): ConnectionInterface
     {
-        return DB::connectUsing('tenant' . $this->id . '_financierodb', array_merge(config('database.connections.financiero'), $this->financiero_db), true);
+        return DB::connectUsing(
+            'tenant' . $this->id . '_connection_financierodb',
+            array_merge(config('database.connections.financiero'), $this->financiero_db),
+            force: true
+        );
     }
 
     public function financieroDBClose(): void
     {
-        DB::disconnect('tenant' . $this->id . '_financierodb');
+        DB::disconnect('tenant' . $this->id . '_connection_financierodb');
     }
 
     /**

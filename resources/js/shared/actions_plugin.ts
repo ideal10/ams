@@ -9,7 +9,7 @@ const Actions = {
      * This function simulates a mouse click event with the `ctrlKey` and `altKey` pressed.
      * For platforms that don't support opening PDF files with a simple click.
      *
-     * @param event MouseEvent that will be used to open a PDF file.
+     * @param event Event that will be used to open a PDF file.
      */
     openPdf: (event: OpenPdfEvent) => {
         if (event.target === null) {
@@ -44,16 +44,23 @@ const Actions = {
     forward: (_: Event) => window.history.forward(),
 
     /**
+     * Opens a URL in a new tab or window.
+     */
+    openUrl: (url: string, target?: string) => {
+        Actions.topPostAction('open', { url, target });
+    },
+
+    /**
      * Opens a new window or tab.
      */
-    newWindow: () => {
+    newWindow: (_: Event) => {
         Actions.topPostAction('newWindow');
     },
 
     /**
      * Duplicates the current window or tab.
      */
-    duplicateWindow: () => {
+    duplicateWindow: (_: Event) => {
         Actions.topPostAction('duplicateWindow');
     },
 

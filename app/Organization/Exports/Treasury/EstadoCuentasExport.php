@@ -1,5 +1,5 @@
 <?php
-
+/*
 namespace App\Organization\Exports\Treasury;
 
 use App\Organization\Models\Treasury\EstadoCuenta;
@@ -65,3 +65,4 @@ class EstadoCuentasExport implements FromQuery, WithColumnFormatting, WithMappin
         ];
     }
 }
+*/

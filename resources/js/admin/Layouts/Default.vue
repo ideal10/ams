@@ -5,14 +5,14 @@ defineProps<{ title?: string }>();
 </script>
 
 <template>
-    <main class="d-flex flex-nowrap">
-        <Head :title="title ? `${title} - FinancieroAMS Admin` : 'FinancieroAMS Admin'">
-            <slot name="head"></slot>
-        </Head>
+    <Head :title="title ? `${title} - FinancieroAMS Admin` : 'FinancieroAMS Admin'">
+        <slot name="head"></slot>
+    </Head>
 
-        <div class="d-flex flex-column flex-shrink-0 p-3 bg-body-tertiary" style="width: 280px;">
+    <main class="d-flex flex-nowrap w-100 h-100 overflow-hidden">
+        <section id="sidebar-nav" class="d-flex flex-column flex-shrink-0 p-3 bg-body-tertiary">
             <div class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-decoration-none">
-                <span class="fs-4">FinancieroAMS<br>Admin</span>
+                <span class="fs-4 text-center">FinancieroAMS<br>Admin</span>
             </div>
 
             <hr>
@@ -30,16 +30,21 @@ defineProps<{ title?: string }>();
                     </Link>
                 </li>
             </ul>
-        </div>
+        </section>
 
-        <section class="w-100">
-            <div class="p-4">
-                <h2 v-if="title">{{ title }}</h2>
+        <div class="flex-grow-1 d-flex flex-column p-4">
+            <section id="actions" class="mb-3">
+                <slot name="actions"></slot>
+            </section>
 
-                <hr v-if="title">
+            <section id="content" class="overflow-x-hidden overflow-y-auto" scroll-region="">
+                <div v-if="title">
+                    <h2>{{ title }}</h2>
+                    <hr>
+                </div>
 
                 <slot></slot>
-            </div>
-        </section>
+            </section>
+        </div>
     </main>
 </template>

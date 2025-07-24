@@ -2,7 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import Layout from '@/admin/Layouts/Default.vue';
 import ActionButtons from '@/shared/Components/ActionButtons.vue';
-import TenantForm from './Form.vue';
+import Form from './Form.vue';
 import type { Tenant } from '@/admin/Types/Tenant';
 
 const form = useForm<Tenant>({
@@ -25,8 +25,10 @@ const form = useForm<Tenant>({
 
 <template>
     <Layout title="Create Tenant">
-        <ActionButtons enable-save @save="form.post(route('admin.tenants.store'))"></ActionButtons>
+        <div class="mb-3">
+            <ActionButtons enable-save @save="form.post(route('admin.tenants.store'))"></ActionButtons>
+        </div>
 
-        <TenantForm :form></TenantForm>
+        <Form :form></Form>
     </Layout>
 </template>

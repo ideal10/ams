@@ -13,11 +13,23 @@ function goToModuleIndex() {
 </script>
 
 <template>
-    <main class="d-flex flex-nowrap">
-        <Head :title="title ? `${title} - AMS` : 'FinancieroAMS'">
-            <slot name="head"></slot>
-        </Head>
+    <Head :title="title ? `${title} - AMS` : 'FinancieroAMS'">
+        <slot name="head"></slot>
+    </Head>
 
-        <slot></slot>
+    <main class="d-flex flex-column w-100 h-100 overflow-hidden">
+        <section id="nav">
+            <slot name="nav"></slot>
+        </section>
+
+        <section id="actions" class="p-2">
+            <slot name="actions"></slot>
+        </section>
+
+        <section id="content" class="overflow-x-hidden overflow-y-auto" scroll-region="">
+            <h1 v-if="title" class="org-title">{{ title }}</h1>
+
+            <slot></slot>
+        </section>
     </main>
 </template>

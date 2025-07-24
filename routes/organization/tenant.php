@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::name('organization.')
+Route::name('org.')
 ->prefix('org')
 ->middleware(['web', 'tenancy', 'organization'])
 ->group(function () {
@@ -12,5 +12,5 @@ Route::name('organization.')
     Route::get('/', fn () => Inertia::render('Index'))->name('index');
 
     require __DIR__ . '/treasury.php';
-    require __DIR__ . '/gestion_humana.php';
+    // require __DIR__ . '/gestion_humana.php';
 });

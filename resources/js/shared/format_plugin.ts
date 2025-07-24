@@ -10,11 +10,89 @@ const Print = {
          * Formats a number as a decimal.
          *
          * @param value The number to format.
+         * @param useGrouping Whether to use grouping separators (e.g., thousands).
          * @param locales The locales to use for formatting.
          * @returns The formatted decimal string.
          */
-        decimal: (value: number | bigint | Intl.StringNumericLiteral, locales?: Intl.LocalesArgument): string => {
-            return new Intl.NumberFormat(locales || Print.getAppLocale(), { style: 'decimal' }).format(value);
+        decimal: (
+            value: undefined | null | number | bigint | Intl.StringNumericLiteral,
+            useGrouping: boolean = true,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (value === undefined || value === null) {
+                return 'N/A';
+            }
+
+            return new Intl.NumberFormat(locales || Print.getAppLocale(), {
+                style: 'decimal', useGrouping
+            }).format(value);
+        },
+
+        /**
+         * Formats a number as a float.
+         *
+         * @param value The number to format as a float.
+         * @param useGrouping Whether to use grouping separators (e.g., thousands).
+         * @param minimumFractionDigits The minimum number of fraction digits.
+         * @param maximumFractionDigits The maximum number of fraction digits.
+         * @param locales The locales to use for formatting.
+         * @returns The formatted float string.
+         */
+        float: (
+            value: undefined | null | number | bigint | Intl.StringNumericLiteral,
+            useGrouping: boolean = true,
+            minimumFractionDigits: number = 2,
+            maximumFractionDigits: number = 2,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (value === undefined || value === null) {
+                return 'N/A';
+            }
+
+            return new Intl.NumberFormat(locales || Print.getAppLocale(), {
+                style: 'decimal', useGrouping, minimumFractionDigits, maximumFractionDigits
+            }).format(value);
+        },
+
+        /**
+         * Formats a number as a unit.
+         */
+        unit: (
+            value: undefined | null | number | bigint | Intl.StringNumericLiteral,
+            unit: string,
+            unitDisplay?: 'short' | 'narrow' | 'long',
+            useGrouping: boolean = true,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (value === undefined || value === null) {
+                return 'N/A';
+            }
+
+            return new Intl.NumberFormat(locales || Print.getAppLocale(), {
+                style: 'unit', unit, unitDisplay, useGrouping
+            }).format(value);
+        },
+
+        /**
+         * Formats a number as a currency.
+         *
+         * @param value The number to format as a currency.
+         * @param locales The locales to use for formatting.
+         * @returns The formatted currency string.
+         */
+        currency: (
+            value: undefined | null | number | bigint | Intl.StringNumericLiteral,
+            currency: string = 'COP',
+            currencyDisplay?: keyof Intl.NumberFormatOptionsCurrencyDisplayRegistry,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (value === undefined || value === null) {
+                return 'N/A';
+            }
+
+            return new Intl.NumberFormat(locales || Print.getAppLocale(), {
+                style: 'currency', useGrouping: true, currencySign: 'accounting', currency, currencyDisplay
+            }).format(value);
         }
     },
 
@@ -25,7 +103,14 @@ const Print = {
          * @param locales The locales to use for formatting.
          * @returns The formatted date string.
          */
-        timestamp: (timestamp: string | number | Date, locales?: Intl.LocalesArgument): string => {
+        timestamp: (
+            timestamp: undefined | null | string | number | Date,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (timestamp === undefined || timestamp === null) {
+                return 'N/A';
+            }
+
             return new Intl.DateTimeFormat(locales || Print.getAppLocale(), {
                 day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             }).format(new Date(timestamp));
@@ -37,7 +122,14 @@ const Print = {
          * @param locales The locales to use for formatting.
          * @returns The formatted day string.
          */
-        day: (date: string | number | Date, locales?: Intl.LocalesArgument): string => {
+        day: (
+            date: undefined | null | string | number | Date,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (date === undefined || date === null) {
+                return 'N/A';
+            }
+
             return new Intl.DateTimeFormat(locales || Print.getAppLocale(), { day: '2-digit', month: 'long' }).format(new Date(date));
         },
 
@@ -47,7 +139,14 @@ const Print = {
          * @param locales The locales to use for formatting.
          * @returns The formatted date string.
          */
-        date: (date: string | number | Date, locales?: Intl.LocalesArgument): string => {
+        date: (
+            date: undefined | null | string | number | Date,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (date === undefined || date === null) {
+                return 'N/A';
+            }
+
             return new Intl.DateTimeFormat(locales || Print.getAppLocale(), {
                 day: '2-digit', month: 'long', year: 'numeric'
             }).format(new Date(date));
@@ -59,7 +158,14 @@ const Print = {
          * @param locales The locales to use for formatting.
          * @returns The formatted month string.
          */
-        month: (month: number, locales?: Intl.LocalesArgument): string => {
+        month: (
+            month: undefined | null | number,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (month === undefined || month === null) {
+                return 'N/A';
+            }
+
             return new Intl.DateTimeFormat(locales || Print.getAppLocale(), { month: 'long' }).format(new Date(new Date().getFullYear(), month - 1, 1));
         },
 
@@ -68,7 +174,7 @@ const Print = {
          * @param locales The locales to use for formatting.
          * @returns The list of month strings.
          */
-        months: (locales?: Intl.LocalesArgument): { value: number, name: string }[] => {
+        month_list: (locales?: Intl.LocalesArgument): { value: number, name: string }[] => {
             return Array.from({ length: 12 }, (_, i) => ({
                 value: i + 1,
                 name: new Intl.DateTimeFormat(locales || Print.getAppLocale(), { month: 'long' }).format(new Date(new Date().getFullYear(), i, 1))

@@ -14,21 +14,19 @@ class TenantController extends Controller
 {
     public function index(): Response
     {
-        $filter_search = request()->query('search');
+        $filterSearch = request()->query('search');
 
         $tenants = Tenant::query()
-            ->when($filter_search, function ($q, $filter_search) {
-                $q->whereHas('domains', function ($q) use ($filter_search) {
-                    $q->where('domain', 'like', '%' . $filter_search . '%');
-                })->orWhere('name', 'like', '%' . $filter_search . '%');
-            })
             ->with('domains')
-            ->paginate(15)
-            ->withQueryString();
+            ->when($filterSearch, fn ($q) =>
+                $q->where('name', 'like', '%' . $filterSearch . '%')
+                    ->orWhere('entity', 'like', '%' . $filterSearch . '%')
+                    ->orWhere('department', 'like', '%' . $filterSearch . '%')
+                    ->orWhereHas('domains', fn ($q) => $q->where('domain', 'like', '%' . $filterSearch . '%'))
+            )
+            ->paginate(15)->withQueryString();
 
-        return Inertia::render('Tenants/Index', [
-            'tenants' => $tenants,
-        ]);
+        return Inertia::render('Tenants/Index', ['tenants' => $tenants]);
     }
 
     public function create(): Response

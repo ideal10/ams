@@ -1,23 +1,18 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Organization\Models\Treasury\Predio;
-use App\Organization\Http\Controllers\Treasury\EstadoCuentaController;
-use App\Organization\Http\Controllers\Treasury\FacturaPredialController;
-use App\Organization\Http\Controllers\Treasury\PazYSalvoController;
-use App\Organization\Http\Controllers\Treasury\PrescripcionController;
-use App\Organization\Http\Controllers\Treasury\NotificacionesController;
-use App\Organization\Http\Controllers\Treasury\WompiController;
-use App\Organization\Http\Controllers\Treasury\WompiWebhookController;
-use App\Organization\Http\Controllers\Treasury\EcollectController;
-use App\Organization\Http\Controllers\Treasury\EcollectWebhookController;
-use App\Organization\Http\Controllers\Treasury\NuveiController;
-use App\Organization\Http\Controllers\Treasury\NuveiWebhookController;
+use App\Public\Http\Controllers\PageController;
 
 Route::name('public.')
 ->middleware(['web', 'tenancy', 'public'])
 ->group(function () {
+    Route::get('/', [PageController::class, 'home'])->name('home');
+    Route::get('/property_tax', [PageController::class, 'propertyTax'])->name('property_tax');
+    Route::get('/industry_tax', [PageController::class, 'industryTax'])->name('industry_tax');
+    Route::get('/utilities', [PageController::class, 'publicUtilities'])->name('utilities');
+});
+
+/*
     Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
     Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
     Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
@@ -82,18 +77,4 @@ Route::name('public.')
     Route::get('/notificaciones/downloadMasiva', [NotificacionesController::class, 'pdfResMasiva'])->name('notificaciones.downloadMasiva');
 
     Route::get('/prescripciones/importInfo', [PrescripcionController::class, 'importInfo'])->name('prescripciones.importInfo');
-
-    Route::get('/wompi/review/{predialTransaction}', [WompiController::class, 'reviewPayment'])->name('wompi.review');
-    Route::post('/wompi/transaction', [WompiController::class, 'createTransaction'])->name('wompi.transaction');
-    Route::post('/wompi/webhook', [WompiWebhookController::class, 'handleWebhook'])->name('wompi.webhook');
-    Route::post('/wompi/sandbox_webhook', [WompiWebhookController::class, 'handleSandboxWebhook'])->name('wompi.sandbox_webhook');
-
-    Route::get('/ecollect/review/{predialTransaction}', [EcollectController::class, 'reviewPayment'])->name('ecollect.review');
-    Route::post('/ecollect/transaction', [EcollectController::class, 'createTransaction'])->name('ecollect.transaction');
-    Route::post('/ecollect/webhook', [EcollectWebhookController::class, 'handleWebhook'])->name('ecollect.webhook');
-    //Route::post('/ecollect/session', [EcollectController::class, 'getSessionToken'])->name('ecollect.session');
-
-    Route::get('/nuvei/review/{predialTransaction}', [NuveiController::class, 'reviewPayment'])->name('nuvei.review');
-    Route::post('/nuvei/transaction', [NuveiController::class, 'createTransaction'])->name('nuvei.transaction');
-    Route::post('/pago_confirmado_nuvei', [NuveiWebhookController::class, 'handleWebhook'])->name('pago_confirmado_nuvei'); // No se puede cambiar esta url, //TODO: hay que cambiar esta url
-});
+*/

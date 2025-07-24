@@ -101,8 +101,8 @@ class TenancyServiceProvider extends ServiceProvider
     {
         $this->bootEvents();
 
-        $this->mapOrganizationRoutes();
-        $this->mapPublicRoutes();
+        $this->mapOrganizationTenantRoutes();
+        $this->mapPublicTenantRoutes();
 
         $this->makeTenancyMiddlewareHighestPriority();
     }
@@ -120,13 +120,13 @@ class TenancyServiceProvider extends ServiceProvider
         }
     }
 
-    protected function mapOrganizationRoutes()
+    protected function mapOrganizationTenantRoutes()
     {
         Route::namespace(static::$controllerNamespace)
             ->group(base_path('routes/organization/tenant.php'));
     }
 
-    protected function mapPublicRoutes()
+    protected function mapPublicTenantRoutes()
     {
         Route::namespace(static::$controllerNamespace)
             ->group(base_path('routes/public/tenant.php'));

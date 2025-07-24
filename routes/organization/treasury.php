@@ -1,6 +1,40 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Organization\Http\Controllers\Treasury;
+
+Route::name('treasury.')
+->prefix('treasury')
+->group(function () {
+    Route::trashedToggle('properties', Treasury\PropertyController::class);
+    Route::resource('properties', Treasury\PropertyController::class)
+        ->withTrashed();
+
+    Route::trashedToggle('assessments', Treasury\PropertyTaxAssessmentController::class);
+    Route::resource('properties.assessments', Treasury\PropertyTaxAssessmentController::class)
+        ->withTrashed()
+        ->shallow();
+
+    Route::resource('properties.invoices', Treasury\Property\PropertyTaxInvoiceController::class)
+        ->withTrashed()
+        ->shallow();
+
+    // Property Tax Settings
+    Route::name('property_tax_settings.')
+    ->prefix('property_tax_settings')
+    ->group(function () {
+        Route::resource('property_types', Treasury\PropertyTaxSettings\PropertyTypeController::class)
+            ->withTrashed();
+    });
+
+    Route::trashedToggle('interest_rates', Treasury\InterestRateController::class);
+    Route::resource('interest_rates', Treasury\InterestRateController::class)
+        ->withTrashed();
+
+    // Other routes can be added here as needed
+});
+
+/*
 use App\Organization\Jobs\Treasury\Tasificar;
 use App\Organization\Models\Treasury\PredioAvaluo;
 use App\Organization\Http\Controllers\Treasury\DescuentoController;
@@ -21,6 +55,7 @@ use App\Organization\Http\Controllers\Treasury\PredioTipoController;
 use App\Organization\Http\Controllers\Treasury\PrescripcionController;
 use App\Organization\Http\Controllers\Treasury\PredialIgacUpdateController;
 use App\Organization\Http\Controllers\Treasury\CarteraPredialController;
+
 
 Route::prefix('parametros')->group(function () {
     Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');
@@ -78,3 +113,4 @@ Route::prefix('tesoreria')->name('tesoreria.')->group(function () {
     Route::get('/factura_masivas/{factura_masiva}/csv', [FacturaMasivaController::class, 'download_csv'])->name('factura_masivas.download_csv');
     Route::resource('factura_masivas', FacturaMasivaController::class)->except('edit', 'update', 'destroy');
 });
+*/
