@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Organization\Filters;
+namespace App\Organization\Callables\Treasury;
 
 use App\Organization\Models\Treasury\CurrencyUnitRange;
 use App\Organization\Models\Treasury\PropertyRecord;
 
-class PropertyTaxRateFilter
+class PropertyTaxRateFilterCallables
 {
     public static function stratumMatches(array $values, PropertyRecord $record): bool
     {
@@ -40,7 +40,8 @@ class PropertyTaxRateFilter
         }
 
         /** @var float */
-        $currency_unit_value = $currency_unit_range->currency_unit?->value ?? 1.0;
+        $currency_unit_value =
+            $currency_unit_range->currency_unit?->latest_value?->value ?? 1.0;
 
         /** @var float */
         $appraisal_in_currency_unit = $record->appraisal_value / $currency_unit_value;

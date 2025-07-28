@@ -10,15 +10,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Property Tax Assessment Detail
  *
- * This model stores the detail values for a property tax assessment.
- *
  * @property int $id
- * @property string $type The type of tax (e.g., property, firebrigade, environmental, street_lightning).
- * @property float $value
- * @property float $interest
- * @property float $incentive_discount
- * @property float $interest_discount
+ * @property float $value The calculated value/cost for this assessment detail.
+ * @property float $interest The calculated interest for this assessment detail.
+ * @property float $incentive_discount The calculated incentive discount for this assessment detail.
+ * @property float $interest_discount The calculated interest discount for this assessment detail.
+ * @property float $total The total calculated amount for this assessment detail. (($value - $incentive_discount) + ($interest - $interest_discount))
+ * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting $rate The property tax rate used when calculating this assessment.
  * @property \App\Organization\Models\Treasury\PropertyTaxAssessment $assessment The property tax assessment this detail is associated with.
+ * @property int $property_tax_rate_setting_id The ID of the property tax rate setting used when calculating this assessment.
  * @property int $property_tax_assessment_id The ID of the property tax assessment this detail is associated with.
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property \Illuminate\Support\Carbon|null $created_at

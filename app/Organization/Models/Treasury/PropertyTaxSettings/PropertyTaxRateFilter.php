@@ -11,7 +11,8 @@ use App\Organization\Enums\Treasury\PropertyTaxRateFilterType;
  * Property Tax Rate Filter
  *
  * @property int $id
- * @property string $type
+ * @property string $name
+ * @property \App\Organization\Enums\Treasury\PropertyTaxRateFilterType $type
  * @property array $values
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property \Illuminate\Support\Carbon|null $created_at

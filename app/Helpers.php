@@ -1,6 +1,6 @@
 <?php
 
-if (!function_exists('str_censor')) {
+if (! function_exists('str_censor')) {
     /**
      * Censor a string by replacing characters with asterisks.
      *
@@ -33,7 +33,7 @@ if (!function_exists('str_censor')) {
     }
 }
 
-if (!function_exists('currency_round')) {
+if (! function_exists('currency_round')) {
     /**
      * Round a currency value to the nearest whole number using business
      * defined rules.

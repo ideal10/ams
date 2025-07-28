@@ -6,12 +6,24 @@ use App\Organization\Http\Controllers\Treasury;
 Route::name('treasury.')
 ->prefix('treasury')
 ->group(function () {
+    // Property Tax Settings
+    Route::name('property_tax_settings.')
+    ->prefix('property_tax_settings')
+    ->group(function () {
+        Route::resource('property_types', Treasury\PropertyTaxSettings\PropertyTypeController::class)
+            ->withTrashed();
+
+        Route::trashedToggle('interest_discounts', Treasury\PropertyTaxSettings\PropertyTaxInterestDiscountController::class);
+        Route::resource('interest_discounts', Treasury\PropertyTaxSettings\PropertyTaxInterestDiscountController::class)
+            ->withTrashed();
+    });
+
     Route::trashedToggle('properties', Treasury\PropertyController::class);
     Route::resource('properties', Treasury\PropertyController::class)
         ->withTrashed();
 
-    Route::trashedToggle('assessments', Treasury\PropertyTaxAssessmentController::class);
-    Route::resource('properties.assessments', Treasury\PropertyTaxAssessmentController::class)
+    Route::trashedToggle('assessments', Treasury\Property\PropertyTaxAssessmentController::class);
+    Route::resource('properties.assessments', Treasury\Property\PropertyTaxAssessmentController::class)
         ->withTrashed()
         ->shallow();
 
@@ -19,17 +31,18 @@ Route::name('treasury.')
         ->withTrashed()
         ->shallow();
 
-    // Property Tax Settings
-    Route::name('property_tax_settings.')
-    ->prefix('property_tax_settings')
-    ->group(function () {
-        Route::resource('property_types', Treasury\PropertyTaxSettings\PropertyTypeController::class)
-            ->withTrashed();
-    });
-
     Route::trashedToggle('interest_rates', Treasury\InterestRateController::class);
     Route::resource('interest_rates', Treasury\InterestRateController::class)
         ->withTrashed();
+
+    Route::trashedToggle('currency_units', Treasury\CurrencyUnitController::class);
+    Route::resource('currency_units', Treasury\CurrencyUnitController::class)
+        ->withTrashed();
+
+    Route::trashedToggle('currency_unit_values', Treasury\CurrencyUnit\CurrencyUnitValueController::class);
+    Route::resource('currency_units.currency_unit_values', Treasury\CurrencyUnit\CurrencyUnitValueController::class)
+        ->withTrashed()
+        ->shallow();
 
     // Other routes can be added here as needed
 });

@@ -27,10 +27,10 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
                     <td>{{ propertyType.name }}</td>
                     <td class="text-center">{{ propertyType.code }}</td>
 
-                    <TrashedToggle
+                    <InlineToggle
                         v-model="propertyType.is_trashed"
                         @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', propertyType.id))"
-                    ></TrashedToggle>
+                    ></InlineToggle>
                 </tr>
             </template>
         </Table>

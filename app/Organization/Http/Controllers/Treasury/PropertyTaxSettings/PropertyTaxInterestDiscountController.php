@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Organization\Http\Controllers\Treasury;
+namespace App\Organization\Http\Controllers\Treasury\PropertyTaxSettings;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -16,11 +16,17 @@ class PropertyTaxInterestDiscountController extends Controller
 
     public function index(): Response
     {
-        $interestDiscounts = PropertyTaxInterestDiscount::query()
-            ->orderBy('applies_from_year')
-            ->paginate(15);
+        $filter_applies_from_year = request('applies_from_year');
+        $filter_applies_to_year = request('applies_to_year');
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['interestDiscounts' => $interestDiscounts]);
+        $interest_discounts = PropertyTaxInterestDiscount::query()
+            ->orderByDesc('applies_from_year')
+            ->when($filter_applies_from_year, fn ($q) => $q->where('applies_from_year', $filter_applies_from_year))
+            ->when($filter_applies_to_year, fn ($q) => $q->where('applies_to_year', $filter_applies_to_year))
+            ->withTrashed()
+            ->paginate(15)->withQueryString();
+
+        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['interestDiscounts' => $interest_discounts]);
     }
 
     public function create()
@@ -41,12 +47,12 @@ class PropertyTaxInterestDiscountController extends Controller
         return to_route(static::ROUTE_PREFIX . '.index');
     }
 
-    public function edit(PropertyTaxInterestDiscount $interestDiscount): Response
+    public function edit(PropertyTaxInterestDiscount $interest_discount): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['interestDiscount' => $interestDiscount]);
+        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['interestDiscount' => $interest_discount]);
     }
 
-    public function update(Request $request, PropertyTaxInterestDiscount $interestDiscount): RedirectResponse
+    public function update(Request $request, PropertyTaxInterestDiscount $interest_discount): RedirectResponse
     {
         $validated = $request->validate([
             'value' => 'required|numeric|min:0|max:100',
@@ -54,14 +60,25 @@ class PropertyTaxInterestDiscountController extends Controller
             'applies_to_year' => 'nullable|date_format:Y|after_or_equal:applies_from_year'
         ]);
 
-        $interestDiscount->update($validated);
+        $interest_discount->update($validated);
 
         return to_route(static::ROUTE_PREFIX . '.index');
     }
 
-    public function destroy(PropertyTaxInterestDiscount $interestDiscount): RedirectResponse
+    public function trashedToggle(PropertyTaxInterestDiscount $interest_discount): RedirectResponse
     {
-        $interestDiscount->forceDelete();
+        if ($interest_discount->trashed()) {
+            $interest_discount->restore();
+        } else {
+            $interest_discount->delete();
+        }
+
+        return to_route(static::ROUTE_PREFIX . '.index');
+    }
+
+    public function destroy(PropertyTaxInterestDiscount $interest_discount): RedirectResponse
+    {
+        $interest_discount->forceDelete();
 
         return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Descuento interés eliminado correctamente.');
     }

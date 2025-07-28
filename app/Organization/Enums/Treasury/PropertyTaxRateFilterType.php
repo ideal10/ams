@@ -2,7 +2,7 @@
 
 namespace App\Organization\Enums\Treasury;
 
-use App\Organization\Filters\PropertyTaxRateFilter;
+use App\Organization\Callables\Treasury\PropertyTaxRateFilterCallables;
 
 enum PropertyTaxRateFilterType: string
 {
@@ -15,11 +15,11 @@ enum PropertyTaxRateFilterType: string
     public function callable(): callable
     {
         return match ($this) {
-            self::StratumMatches => [PropertyTaxRateFilter::class, 'stratumMatches'],
-            self::PropertyTypeMatches => [PropertyTaxRateFilter::class, 'propertyTypeMatches'],
-            self::EconomicDestinationMatches => [PropertyTaxRateFilter::class, 'economicDestinationMatches'],
-            self::EconomicDestinationCodeMatches => [PropertyTaxRateFilter::class, 'economicDestinationCodeMatches'],
-            self::AppraisalInCurrencyUnitRange => [PropertyTaxRateFilter::class, 'appraisalInCurrencyUnitRange'],
+            self::StratumMatches => [PropertyTaxRateFilterCallables::class, 'stratumMatches'],
+            self::PropertyTypeMatches => [PropertyTaxRateFilterCallables::class, 'propertyTypeMatches'],
+            self::EconomicDestinationMatches => [PropertyTaxRateFilterCallables::class, 'economicDestinationMatches'],
+            self::EconomicDestinationCodeMatches => [PropertyTaxRateFilterCallables::class, 'economicDestinationCodeMatches'],
+            self::AppraisalInCurrencyUnitRange => [PropertyTaxRateFilterCallables::class, 'appraisalInCurrencyUnitRange'],
         };
     }
 }

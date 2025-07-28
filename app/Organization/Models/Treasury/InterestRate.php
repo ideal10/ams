@@ -9,8 +9,8 @@ use App\Traits\HasIsTrashedAttribute;
 use App\Traits\InMonthScope;
 use App\Traits\InYearScope;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
-use App\Helpers\Round;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Interest Rate
@@ -35,55 +35,10 @@ class InterestRate extends Model
         'current_rate'
     ];
 
-    public function dailyMoratorioInteres(): float
+    #[Scope]
+    public function forDate(Builder $query, Carbon $date): void
     {
-        $is_leap = !($this->vigencia % 4) && ($this->vigencia % 100 || !($this->vigencia % 400));
-
-        $days = $is_leap ? 366.0 : 365.0;
-
-        return $this->moratorio / $days;
-    }
-
-    /**
-     * Get the days of mora between two dates as a floored value, returns an always positive float value, or zero
-     *
-     * Negative values become zero, meaning that if the `$from` date is greater than the `$to` date, the result will be zero.
-     */
-    public static function diasMora(Carbon $from, ?Carbon $to = null) : float
-    {
-        $diff = floor($from->diffInDays($to ?? now()));
-
-        return $diff > 0.0 ? $diff : 0.0;
-    }
-
-    public static function calculateMoratorio(float $deuda, Carbon $from, ?Carbon $to = null, ?Collection $intereses = null): float
-    {
-        $to ??= now();
-
-        return Round::pesos(
-            ($deuda * static::diasMora($from, $to) * static::getInteresVigente($to, $intereses)->dailyMoratorioInteres()) / 100
-        );
-
-        /* deprecated:
-        $intereses ??= self::whereBetween('vigencia', [$from->year, $to->year])->get();
-
-        $total = 0.0;
-
-        $period = CarbonPeriod::create($from, '1 month', $to->subDay());
-
-        foreach ($period as $d) {
-            $interes = self::getInteresVigente($d, $intereses);
-
-            if ($interes !== null) {
-                $days = $d->year == $to->year && $d->month == $to->month
-                    ? $to->day
-                    : $d->copy()->endOfMonth()->day;
-
-                $total += ($interes->dailyMoratorioInteres() * $days * $deuda) / 100;
-            }
-        }
-
-        return Round::pesos($total);
-        */
+        $query->where('applies_in_year', $date->year)
+            ->where('applies_in_month', $date->month);
     }
 }

@@ -23,9 +23,9 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  */
-class PublicUser extends Authenticatable
+class PublicUser extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable, MustVerifyEmail;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'email',

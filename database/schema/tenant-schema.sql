@@ -126,10 +126,13 @@ CREATE TABLE `property_tax_assessments` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `fiscal_year` year(4) NOT NULL,
   `state` varchar(255) NOT NULL DEFAULT 'pending',
-  `late_interest_days` int(11) DEFAULT NULL,
-  `total_amount` decimal(10,2) DEFAULT NULL,
+  `total_value` decimal(10,2) NOT NULL,
+  `total_interest` decimal(10,2) DEFAULT NULL,
+  `total_incentive_discount` decimal(10,2) DEFAULT NULL,
+  `total_interest_discount` decimal(10,2) DEFAULT NULL,
+  `total` decimal(10,2) NOT NULL,
+  `days_of_delay` decimal(8,2) DEFAULT NULL,
   `property_record_id` bigint(20) unsigned NOT NULL,
-  `property_tax_rate_setting_id` bigint(20) unsigned NOT NULL,
   `property_tax_statute_id` bigint(20) unsigned NOT NULL,
   `property_tax_incentive_discount_id` bigint(20) unsigned DEFAULT NULL,
   `property_tax_interest_discount_id` bigint(20) unsigned DEFAULT NULL,
@@ -139,11 +142,32 @@ CREATE TABLE `property_tax_assessments` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `property_tax_assessments_unique` (`fiscal_year`,`property_record_id`,`deleted_at`),
   KEY `property_tax_assessments_property_record_id_foreign` (`property_record_id`),
-  KEY `property_tax_assessments_property_tax_rate_setting_id_foreign` (`property_tax_rate_setting_id`),
   KEY `property_tax_assessments_property_tax_statute_id_foreign` (`property_tax_statute_id`),
   CONSTRAINT `property_tax_assessments_property_record_id_foreign` FOREIGN KEY (`property_record_id`) REFERENCES `property_records` (`id`),
-  CONSTRAINT `property_tax_assessments_property_tax_rate_setting_id_foreign` FOREIGN KEY (`property_tax_rate_setting_id`) REFERENCES `property_tax_rate_settings` (`id`),
-  CONSTRAINT `property_tax_assessments_property_tax_statute_id_foreign` FOREIGN KEY (`property_tax_statute_id`) REFERENCES `estatutos` (`id`),
+  CONSTRAINT `property_tax_assessments_property_tax_statute_id_foreign` FOREIGN KEY (`property_tax_statute_id`) REFERENCES `property_tax_statutes` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `property_tax_assessment_details`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `property_tax_assessment_details` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `value` decimal(10,2) NOT NULL,
+  `interest` decimal(10,2) DEFAULT NULL,
+  `incentive_discount` decimal(10,2) DEFAULT NULL,
+  `interest_discount` decimal(10,2) DEFAULT NULL,
+  `total` decimal(10,2) NOT NULL,
+  `property_tax_rate_setting_id` bigint(20) unsigned NOT NULL,
+  `property_tax_assessment_id` bigint(20) unsigned NOT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `property_tax_assessment_details_unique` (`property_tax_rate_setting_id`,`property_tax_assessment_id`,`deleted_at`),
+  KEY `property_tax_rate_setting_id_foreign` (`property_tax_rate_setting_id`),
+  KEY `property_tax_assessment_id_foreign` (`property_tax_assessment_id`),
+  CONSTRAINT `property_tax_rate_setting_id_foreign` FOREIGN KEY (`property_tax_rate_setting_id`) REFERENCES `property_tax_rate_settings` (`id`),
+  CONSTRAINT `property_tax_assessment_id_foreign` FOREIGN KEY (`property_tax_assessment_id`) REFERENCES `property_tax_assessments` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `estatutos`;
@@ -183,18 +207,35 @@ CREATE TABLE `estatutos` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `property_tax_rate_filters`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `property_tax_rate_filters` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `type` decimal(8,2) NOT NULL,
+  `values` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`values`)),
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_rate_settings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_rate_settings` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `type` varchar(255) NOT NULL,
   `value` decimal(8,2) NOT NULL,
+  `min_value` decimal(8,2) DEFAULT NULL,
+  `divisor` decimal(8,2) DEFAULT NULL,
   `applies_from_year` year(4) NOT NULL,
   `applies_to_year` year(4) DEFAULT NULL,
-  `property_type_id` bigint(20) unsigned NOT NULL,
-  `economic_destination_id` bigint(20) unsigned NOT NULL,
-  `rate_filter_type` varchar(255) NOT NULL,
-  `rate_filter_id` bigint(20) unsigned NOT NULL,
+  `applies_from_month` smallint(2) NOT NULL,
+  `applies_to_month` smallint(2) DEFAULT NULL,
+  `property_tax_statute_id` bigint(20) unsigned NOT NULL,
+  `property_tax_rate_filter_id` bigint(20) unsigned DEFAULT NULL,
+  `property_tax_rate_setting_id` bigint(20) unsigned DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,

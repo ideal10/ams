@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Organization\Http\Controllers\Treasury;
+namespace App\Organization\Http\Controllers\Treasury\Property;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -9,6 +9,11 @@ use Inertia\Inertia;
 use Inertia\Response;
 use App\Organization\Models\Treasury\Property;
 use App\Organization\Models\Treasury\PropertyTaxAssessment;
+use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateFilter;
+use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting;
+use App\Organization\Services\Treasury\PropertyTaxAssessmentCalculator;
+use App\Organization\Services\Treasury\PropertyTaxAssessmentCalculatorSettings;
+use Illuminate\Support\Carbon;
 
 class PropertyTaxAssessmentController extends Controller
 {
@@ -17,21 +22,27 @@ class PropertyTaxAssessmentController extends Controller
 
     public function index(Request $request, Property $property)
     {
-        $perPage = $request->input('perPage', 15);
-        $filterId = $request->input('id');
-        $filterYear = $request->input('year');
+        $filter_id = $request->input('id');
+        $filter_year = $request->input('year');
 
         $assessments = $property->assessments()->withTrashed()
-            ->when($filterId, fn ($q) => $q->where('id', $filterId))
-            ->when($filterYear, fn ($q) => $q->inYear($filterYear))
-            ->paginate($perPage)->withQueryString();
+            ->when($filter_id, fn ($q) => $q->where('id', $filter_id))
+            ->when($filter_year, fn ($q) => $q->inYear($filter_year))
+            ->paginate(15)->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX . '/Index', ['assessments' => $assessments]);
     }
 
-    public function create(): Response
+    public function create(Property $property): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create');
+        $record = $property->records()->inYear(now()->subYear()->year)->first();
+
+        $calculator = PropertyTaxAssessmentCalculator::fromRecord($record);
+        $calculator->initialize();
+
+        dd($calculator->calculate());
+
+        //return Inertia::render(static::INERTIA_PREFIX . '/Create');
     }
 
     public function show(PropertyTaxAssessment $assessment): Response

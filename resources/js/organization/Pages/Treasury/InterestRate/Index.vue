@@ -4,7 +4,7 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
 import ActionButtons from '@/shared/Components/ActionButtons.vue';
 import Table from '@/shared/Components/SimpleTable.vue';
-import TrashedToggle from '@/organization/Components/TrashedToggle.vue';
+import InlineToggle from '@/organization/Components/InlineToggle.vue';
 import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
 import type { InterestRate } from '@/organization/Types/Treasury/InterestRate';
@@ -49,10 +49,10 @@ const filters = ref({
                     <td class="text-end">{{ $print.numbers.float(interestRate.late_rate) }}%</td>
                     <td class="text-end">{{ $print.numbers.float(interestRate.current_rate) }}%</td>
 
-                    <TrashedToggle
+                    <InlineToggle
                         v-model="interestRate.is_trashed"
                         @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', interestRate.id))"
-                    ></TrashedToggle>
+                    ></InlineToggle>
                 </tr>
             </template>
         </Table>

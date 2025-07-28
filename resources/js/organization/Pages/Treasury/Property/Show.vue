@@ -9,6 +9,7 @@ import type { Property } from '@/organization/Types/Treasury/Property';
 import type { PropertyRecord } from '@/organization/Types/Treasury/PropertyRecord';
 import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
 import type { Print } from '@/shared/format_plugin';
+import InlineToggle from '@/organization/Components/InlineToggle.vue';
 
 const routePrefix = 'org.treasury.properties';
 
@@ -145,14 +146,14 @@ watch(filters, (filters) => {
         <Table :headers="['Id', 'Vigencia', 'Direccion', 'Avaluo', 'Tipo de predio', 'Destino económico', 'Área del terreno', 'Área construida']">
             <template #rows>
                 <tr v-for="record in records.data" :key="record.id">
-                    <td>{{ record.id }}</td>
-                    <td>{{ record.fiscal_year }}</td>
+                    <td class="text-center">{{ record.id }}</td>
+                    <td class="text-center">{{ record.fiscal_year }}</td>
                     <td>{{ record.address }}</td>
-                    <td>{{ $print.numbers.currency(record.appraisal_value) }}</td>
-                    <td>{{ record.property_type.name }}</td>
-                    <td>{{ record.economic_destination?.name ?? 'Sin asignar' }} ({{ record.economic_destination_code.code }})</td>
-                    <td>{{ printRecordArea(record) }}</td>
-                    <td>{{ record.built_area ? `${$print.numbers.float(record.built_area)} m²` : 'N/A' }}</td>
+                    <td class="text-end">{{ $print.numbers.currency(record.appraisal_value) }}</td>
+                    <td class="text-center">{{ record.property_type.name }}</td>
+                    <td class="text-center">{{ record.economic_destination?.name ?? 'Sin asignar' }} ({{ record.economic_destination_code.code }})</td>
+                    <td class="text-end">{{ printRecordArea(record) }}</td>
+                    <td class="text-end">{{ record.built_area ? `${$print.numbers.float(record.built_area)} m²` : 'N/A' }}</td>
                 </tr>
             </template>
         </Table>
@@ -182,19 +183,21 @@ watch(filters, (filters) => {
             </div>
         </div>
 
-        <Table :headers="['Id', 'Vigencia', 'Principal', 'Orden', 'Total', 'Nombre completo', 'Documento']">
+        <Table :headers="['Id', 'Vigencia', 'Orden', 'Documento', 'Nombre completo', 'Principal']">
             <template #rows>
                 <tr v-for="owner in owners.data" :key="owner.id">
-                    <td>{{ owner.id }}</td>
-                    <td>{{ owner.fiscal_year }}</td>
-                    <td>{{ owner.is_main ? 'Sí' : 'No' }}</td>
-                    <td>{{ owner.order }}</td>
-                    <td>1</td>
-                    <td>{{ owner.name }}</td>
+                    <td class="text-center">{{ owner.id }}</td>
+                    <td class="text-center">{{ owner.fiscal_year }}</td>
+                    <td class="text-center">{{ owner.order }}</td>
                     <td>{{ owner.document_type }} {{ owner.document_number }}</td>
+                    <td>{{ owner.name }}</td>
+                    <InlineToggle
+                        v-model="owner.is_main"
+                        @update:model-value="router.patch(route(routePrefix + '.main_toggle', owner.id))"
+                    ></InlineToggle>
                 </tr>
             </template>
         </Table>
         <PaginatorLinks :paginator="owners"></PaginatorLinks>
-</Layout>
+    </Layout>
 </template>

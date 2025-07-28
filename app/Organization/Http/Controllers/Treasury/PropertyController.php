@@ -16,52 +16,51 @@ class PropertyController extends Controller
 
     public function index(Request $request)
     {
-        $perPage = $request->input('perPage', 15);
-        $filterSearch = $request->input('search');
+        $filter_search = $request->input('search');
 
         $properties = Property::withTrashed()
-            ->when($filterSearch, fn ($q) =>
-                $q->where('id', $filterSearch)
-                    ->orWhere('registration_number', 'like', "%{$filterSearch}%")
-                    ->orWhere('cadastral_code', 'like', "%{$filterSearch}%")
-                    ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filterSearch}%"))
+            ->when($filter_search, fn ($q) =>
+                $q->where('id', $filter_search)
+                    ->orWhere('registration_number', 'like', "%{$filter_search}%")
+                    ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
+                    ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
                     ->orWhereHas('owners', fn ($q) =>
-                        $q->where('document_number', 'like', "%{$filterSearch}%")
-                            ->orWhere('name', 'like', "%{$filterSearch}%")
+                        $q->where('document_number', 'like', "%{$filter_search}%")
+                            ->orWhere('name', 'like', "%{$filter_search}%")
                     )
             )
-            ->paginate($perPage)->withQueryString();
+            ->paginate(15)->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX . '/Index', ['properties' => $properties]);
     }
 
-    public function create(): Response
+    public function create() //: Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create');
+        return back(); //Inertia::render(static::INERTIA_PREFIX . '/Create');
     }
 
     public function show(Request $request, Property $property): Response
     {
-        $filterRecordYear = $request->query('record_year');
+        $filter_record_year = $request->query('record_year');
 
         $records = $property->records()
-            ->orderByDesc('fiscal_year')
-            ->when($filterRecordYear, fn($query) => $query->inYear($filterRecordYear))
+            ->latest()
+            ->when($filter_record_year, fn($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')
             ->withQueryString();
 
-        $filterOwnerYear = $request->query('owner_year');
-        $filterOwnerOrder = $request->query('owner_order');
-        $filterOwnerName = $request->query('owner_name');
-        $filterOwnerDocument = $request->query('owner_document');
+        $filter_owner_year = $request->query('owner_year');
+        $filter_owner_order = $request->query('owner_order');
+        $filter_owner_name = $request->query('owner_name');
+        $filter_owner_document = $request->query('owner_document');
 
         $owners = $property->owners()
-            ->orderByDesc('fiscal_year')
-            ->orderBy('order')
-            ->when($filterOwnerYear, fn($query) => $query->inYear($filterOwnerYear))
-            ->when($filterOwnerOrder, fn($query) => $query->where('order', $filterOwnerOrder))
-            ->when($filterOwnerName, fn($query) => $query->where('name', 'like', "%{$filterOwnerName}%"))
-            ->when($filterOwnerDocument, fn($query) => $query->where('document_number', 'like', "%{$filterOwnerDocument}%"))
+            ->latest()
+            ->orderByDesc('order')
+            ->when($filter_owner_year, fn($q) => $q->inYear($filter_owner_year))
+            ->when($filter_owner_order, fn($q) => $q->where('order', $filter_owner_order))
+            ->when($filter_owner_name, fn($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
+            ->when($filter_owner_document, fn($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
@@ -86,12 +85,12 @@ class PropertyController extends Controller
         return to_route('org.treasury.interest_rates.index');
     }
 
-    public function edit(Property $Property): Response
+    public function edit(Property $property): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['Property' => $Property]);
+        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['Property' => $property]);
     }
 
-    public function update(Request $request, Property $Property): RedirectResponse
+    public function update(Request $request, Property $property): RedirectResponse
     {
         $validated = $request->validate([
             'applies_in_year' => 'required|date_format:Y',
@@ -100,23 +99,23 @@ class PropertyController extends Controller
             'current_rate' => 'required|numeric|min:0'
         ]);
 
-        $Property->update($validated);
+        $property->update($validated);
 
         return to_route(static::ROUTE_PREFIX . '.index');
     }
 
-    public function trashedToggle(Property $Property): RedirectResponse
+    public function trashedToggle(Property $property): RedirectResponse
     {
-        if ($Property->trashed()) {
-            $Property->restore();
+        if ($property->trashed()) {
+            $property->restore();
         } else {
-            $Property->delete();
+            $property->delete();
         }
 
         return back();
     }
 
-    public function destroy(Property $Property)
+    public function destroy(Property $property)
     {
         // TODO: forceDelete should go here if needed
     }

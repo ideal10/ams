@@ -4,7 +4,7 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
 import ActionButtons from '@/shared/Components/ActionButtons.vue';
 import Table from '@/shared/Components/SimpleTable.vue';
-import TrashedToggle from '@/organization/Components/TrashedToggle.vue';
+import InlineToggle from '@/organization/Components/InlineToggle.vue';
 import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
 import type { Property } from '@/organization/Types/Treasury/Property';
@@ -16,9 +16,10 @@ defineProps<{ properties: LengthAwarePaginator<Property> }>();
 const filters = ref({
     search: route().queryParams.search || null,
 });
-watch(() => filters.value.search, (search) => {
-    router.reload({ data: { ...filters.value, search: search, page: null } });
-});
+
+watch(filters, (filters) => {
+    router.reload({ data: { ...filters, page: null } });
+}, { deep: true });
 </script>
 
 <template>
@@ -40,18 +41,18 @@ watch(() => filters.value.search, (search) => {
             <template #rows>
                 <tr v-for="property in properties.data" :key="property.id" @dblclick="router.get(route(routePrefix + '.show', property.id))">
                     <td class="text-center">{{ property.id }}</td>
-                    <td class="text-center">{{ property.registration_number ?? 'N/A' }}</td>
-                    <td class="text-center">{{ property.cadastral_code }}</td>
+                    <td>{{ property.registration_number ?? 'N/A' }}</td>
+                    <td>{{ property.cadastral_code }}</td>
                     <td class="text-center">{{ property.latest_main_owner?.order }}</td>
                     <td>{{ property.latest_main_owner?.document_type }} {{ property.latest_main_owner?.document_number }}</td>
-                    <td class="text-center">{{ property.latest_main_owner?.name }}</td>
-                    <td class="text-center">{{ property.latest_record?.address }}</td>
+                    <td>{{ property.latest_main_owner?.name }}</td>
+                    <td>{{ property.latest_record?.address }}</td>
                     <td class="text-center">{{ property.latest_record?.property_type?.name }}</td>
 
-                    <TrashedToggle
+                    <InlineToggle invert readonly
                         v-model="property.is_trashed"
                         @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', property.id))"
-                    ></TrashedToggle>
+                    ></InlineToggle>
                 </tr>
             </template>
         </Table>

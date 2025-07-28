@@ -1,43 +1,56 @@
-<script setup>
-import Layout from '@/organization/Layouts/Default.vue'
-import Table from '@/shared/Components/SimpleTable.vue'
-//import StateIndicator from '@/Components/StateIndicator.vue'
-import { router } from '@inertiajs/vue3'
-import axios from 'axios'
+<script setup lang="ts">
+import { ref, watch } from 'vue';
+import { router } from '@inertiajs/vue3';
+import Layout from '@/organization/Layouts/Default.vue';
+import ActionButtons from '@/shared/Components/ActionButtons.vue';
+import Table from '@/shared/Components/SimpleTable.vue';
+import InlineToggle from '@/organization/Components/InlineToggle.vue';
+import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
+import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import type { CurrencyUnit } from '@/organization/Types/Treasury/CurrencyUnit';
 
-defineProps({ unidadMonetarias: Array })
+const routePrefix = 'org.treasury.currency_units';
 
-function softDelete(selectedElements) {
-    selectedElements.forEach(async x =>
-        await axios.put(route('unidad_monetarias.update', x.id), { 'toggle': true })
-    )
+defineProps<{ currencyUnits: LengthAwarePaginator<CurrencyUnit> }>();
 
-    router.reload()
-}
+const filters = ref({
+    search: route().queryParams.search || null,
+});
+
+watch(filters, (filters) => {
+    router.reload({ data: { ...filters, page: null } });
+}, { deep: true });
 </script>
 
 <template>
     <Layout title="Unidades Monetarias">
-        <Table
-            empty-message="No hay unidades registradas."
-            :headers="['Id', 'Nombre', 'Estado']"
-            :elements="unidadMonetarias"
-            :allow-create="true" :allow-edit="true" :allow-soft-delete="true" :allow-delete="false"
-            @create="router.get(route('unidad_monetarias.create'))"
-            @edit="x => router.get(route('unidad_monetarias.edit', x))"
-            @soft-delete="softDelete"
-        >
-            <template #id="{ element }">{{ element.id }}</template>
+        <template #actions>
+            <ActionButtons enable-create disable-go-back
+                @create="router.get(route(routePrefix + '.create'))"
+            ></ActionButtons>
+        </template>
 
-            <template #row="{ element }">
-                <td class="px-6 py-4">
-                    {{ element.nombre }}
-                </td>
+        <div id="filters" class="m-3 row w-25">
+            <div class="col">
+                <label class="col-form-label-sm" for="filter-search">Buscar</label>
+                <input class="form-control form-control-sm" type="text" id="filter-search" v-model="filters.search">
+            </div>
+        </div>
 
-                <td class="px-6 py-4">
-                    <StateIndicator :state="element.state" />
-                </td>
+        <Table :headers="['Id', 'Nombre', 'Valor Vigente', 'Estado']">
+            <template #rows>
+                <tr v-for="currencyUnit in currencyUnits.data" @dblclick="router.get(route(routePrefix + '.show', currencyUnit.id))" :key="currencyUnit.id">
+                    <td class="text-center">{{ currencyUnit.id }}</td>
+                    <td>{{ currencyUnit.name }}</td>
+                    <td class="text-end">{{ $print.numbers.currency(currencyUnit.latest_value?.value) }}</td>
+                    <InlineToggle invert
+                        v-model="currencyUnit.is_trashed"
+                        @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', currencyUnit.id))"
+                    ></InlineToggle>
+                </tr>
             </template>
         </Table>
+
+        <PaginatorLinks :paginator="currencyUnits"></PaginatorLinks>
     </Layout>
 </template>

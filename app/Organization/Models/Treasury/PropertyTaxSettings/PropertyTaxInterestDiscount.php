@@ -5,6 +5,7 @@ namespace App\Organization\Models\Treasury\PropertyTaxSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\HasIsTrashedAttribute;
 use App\Traits\InYearRangeScope;
 
 /**
@@ -20,7 +21,7 @@ use App\Traits\InYearRangeScope;
  */
 class PropertyTaxInterestDiscount extends Model
 {
-    use HasFactory, SoftDeletes, InYearRangeScope;
+    use HasFactory, SoftDeletes, HasIsTrashedAttribute, InYearRangeScope;
 
     protected $fillable = ['value', 'applies_from_year', 'applies_to_year'];
 }

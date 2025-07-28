@@ -23,18 +23,20 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * @property int $id
  * @property int $fiscal_year
  * @property string $state The state of the assessment, e.g., 'pending', 'paid', etc.
- * @property int|null $late_interest_days Amount of days of late interest applied.
- * @property float|null $total_amount The total amount of the assessment.
+ * @property float $total_value The total calculated value for the assessment.
+ * @property float $total_interest The total calculated interest for the assessment.
+ * @property float $total_incentive_discount The total calculated incentive discount for the assessment.
+ * @property float $total_interest_discount The total calculated interest discount for the assessment.
+ * @property float $total The total amount of the assessment. ($total_value + ($total_interest - $total_interest_discount) - $total_incentive_discount)
+ * @property float|null $days_of_delay Amount of days of late interest applied.
  * @property \Illuminate\Support\Collection|null $details The details of the assessment, including the amounts for each tax type.
  * @property \Illuminate\Support\Collection $invoices Property tax invoices associated with this assessment.
  * @property \Illuminate\Support\Collection $statements Property tax statements associated with this assessment.
  * @property \App\Organization\Models\Treasury\PropertyRecord $property_record The property record used when calculating this assessment.
- * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting $rate The property tax rate used when calculating this assessment.
  * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxStatute $statute The statute used when calculating this assessment.
  * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxIncentiveDiscount|null $incentive_discount The incentive discount used when calculating this assessment.
  * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxInterestDiscount|null $interest_discount The interest discount used when calculating this assessment.
  * @property int $property_record_id The ID of the property record used when calculating this assessment.
- * @property int $property_tax_rate_setting_id The ID of the property tax rate setting used when calculating this assessment.
  * @property int $property_tax_statute_id The ID of the property tax statute used when calculating this assessment.
  * @property int|null $property_tax_incentive_discount_id The ID of the incentive discount used when calculating this assessment.
  * @property int|null $property_tax_interest_discount_id The ID of the interest discount used when calculating this assessment.
