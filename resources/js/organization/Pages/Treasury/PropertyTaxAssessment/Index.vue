@@ -34,13 +34,19 @@ const filters = ref({
             </div>
         </div>
 
-        <Table :headers="['Id', 'Vigencia', 'Total Liquidación', 'Estado']">
+        <Table :headers="['Id', 'Vigencia', 'Total Liquidación', 'Total Intereses', 'Días de Mora', 'Total Descuento Incentivo', 'Total Descuento Intereses', 'Estado', 'Fecha Generación', 'Fecha Modificación']">
             <template #rows>
                 <tr v-for="assessment in assessments.data" :key="assessment.id" @dblclick="router.get(route(routePrefix + '.show', assessment.id))">
                     <td class="text-center">{{ assessment.id }}</td>
                     <td class="text-center">{{ assessment.fiscal_year }}</td>
-                    <td class="text-center">{{ $print.numbers.currency(assessment.total_amount) }}</td>
+                    <td class="text-center">{{ $print.numbers.currency(assessment.total) }}</td>
+                    <td class="text-center">{{ $print.numbers.currency(assessment.total_interest) }}</td>
+                    <td class="text-center">{{ $print.numbers.decimal(assessment.days_of_delay) }}</td>
+                    <td class="text-center">{{ $print.numbers.currency(assessment.total_incentive_discount) }}</td>
+                    <td class="text-center">{{ $print.numbers.currency(assessment.total_interest_discount) }}</td>
                     <td class="text-center">{{ assessment.state }}</td>
+                    <td class="text-center">{{ $print.dates.datetime(assessment.created_at) }}</td>
+                    <td class="text-center">{{ $print.dates.datetime(assessment.updated_at) }}</td>
                 </tr>
             </template>
         </Table>

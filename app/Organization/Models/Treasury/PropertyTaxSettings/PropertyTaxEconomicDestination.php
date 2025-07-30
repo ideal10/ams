@@ -25,6 +25,6 @@ class PropertyTaxEconomicDestination extends Model
 
     public function codes(): HasMany
     {
-        return $this->hasMany(PropertyTaxEconomicDestinationCode::class);
+        return $this->hasMany(PropertyTaxEconomicDestinationCode::class, 'destination_id');
     }
 }

@@ -24,7 +24,7 @@ const Print = {
             }
 
             return new Intl.NumberFormat(locales || Print.getAppLocale(), {
-                style: 'decimal', useGrouping
+                style: 'decimal', maximumFractionDigits: 0, useGrouping
             }).format(value);
         },
 
@@ -91,7 +91,7 @@ const Print = {
             }
 
             return new Intl.NumberFormat(locales || Print.getAppLocale(), {
-                style: 'currency', useGrouping: true, currencySign: 'accounting', currency, currencyDisplay
+                style: 'currency', maximumFractionDigits: 0, useGrouping: true, currencySign: 'accounting', currency, currencyDisplay
             }).format(value);
         }
     },
@@ -149,6 +149,44 @@ const Print = {
 
             return new Intl.DateTimeFormat(locales || Print.getAppLocale(), {
                 day: '2-digit', month: 'long', year: 'numeric'
+            }).format(new Date(date));
+        },
+
+        /**
+         * Formats a date as a time string.
+         * @param date The date to format.
+         * @param locales The locales to use for formatting.
+         * @returns The formatted date string.
+         */
+        time: (
+            date: undefined | null | string | number | Date,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (date === undefined || date === null) {
+                return 'N/A';
+            }
+
+            return new Intl.DateTimeFormat(locales || Print.getAppLocale(), {
+                hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: false
+            }).format(new Date(date));
+        },
+
+        /**
+         * Formats a date as a datetime string.
+         * @param date The date to format.
+         * @param locales The locales to use for formatting.
+         * @returns The formatted date string.
+         */
+        datetime: (
+            date: undefined | null | string | number | Date,
+            locales?: Intl.LocalesArgument
+        ): string => {
+            if (date === undefined || date === null) {
+                return 'N/A';
+            }
+
+            return new Intl.DateTimeFormat(locales || Print.getAppLocale(), {
+                day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             }).format(new Date(date));
         },
 

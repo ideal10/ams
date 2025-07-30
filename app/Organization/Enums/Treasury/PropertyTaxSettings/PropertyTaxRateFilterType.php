@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Organization\Enums\Treasury;
+namespace App\Organization\Enums\Treasury\PropertyTaxSettings;
 
 use App\Organization\Callables\Treasury\PropertyTaxRateFilterCallables;
 

@@ -16,8 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property string $code
- * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxEconomicDestination $economic_destination
- * @property int|null $economic_destination_id
+ * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxEconomicDestination $destination
+ * @property int|null $destination_id
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -26,7 +26,7 @@ class PropertyTaxEconomicDestinationCode extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['code', 'economic_destination_id'];
+    protected $fillable = ['code', 'destination_id'];
 
     #[Scope]
     protected function code(Builder $query, string $code): void
@@ -37,10 +37,10 @@ class PropertyTaxEconomicDestinationCode extends Model
     #[Scope]
     protected function available(Builder $query): void
     {
-        $query->whereNull('economic_destination_id');
+        $query->whereNull('destination_id');
     }
 
-    public function economic_destination(): BelongsTo
+    public function destination(): BelongsTo
     {
         return $this->belongsTo(PropertyTaxEconomicDestination::class);
     }

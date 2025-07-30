@@ -2,7 +2,7 @@
 
 namespace App\Organization\Enums\Treasury;
 
-enum PropertyTaxType: string
+enum PropertyTaxRateSettingType: string
 {
     case Property = 'property';
     case Firebrigade = 'firebrigade';

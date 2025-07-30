@@ -29,13 +29,11 @@ class PropertyTaxRateFilterCallables
 
     public static function appraisalInCurrencyUnitRange(array $values, PropertyRecord $record): bool
     {
-        /** @var int|null */
-        $currency_unit_range_id = $values[0] ?? null;
+        foreach ($values as $id) {
+            /** @var CurrencyUnitRange|null */
+        $currency_unit_range = CurrencyUnitRange::find($id);
 
-        /** @var CurrencyUnitRange|null */
-        $currency_unit_range = CurrencyUnitRange::find($currency_unit_range_id);
-
-        if (!$currency_unit_range) {
+        if ($currency_unit_range === null) {
             return false;
         }
 
@@ -48,5 +46,8 @@ class PropertyTaxRateFilterCallables
 
         return ($currency_unit_range->from_value === null || $appraisal_in_currency_unit >= $currency_unit_range->from_value) &&
                 ($currency_unit_range->to_value === null || $appraisal_in_currency_unit <= $currency_unit_range->to_value);
+        }
+
+        return false;
     }
 }

@@ -1,6 +1,7 @@
-import type { SoftDeletes } from "@/shared/Types/SoftDeletes";
-import type { Timestamps } from "@/shared/Types/Timestamps";
-import type { Property } from "./Property";
+import type { Timestamps } from '@/shared/Types/Timestamps';
+import type { SoftDeletes } from '@/shared/Types/SoftDeletes';
+import type { Property } from './Property';
+import type { PropertyType } from './PropertyTaxSettings/PropertyType';
 
 export type PropertyRecord = {
     id?: number;
@@ -12,10 +13,9 @@ export type PropertyRecord = {
     square_meters: number | null;
     built_area: number | null;
     property?: Property;
-    property_id?: number;
-    property_type?: any;
-    property_type_id?: number;
+    property_type?: PropertyType;
     economic_destination_code?: any | null;
+    property_id?: number;
+    property_type_id?: number;
     economic_destination_code_id?: number | null;
-    economic_destination?: any;
 } & Timestamps & SoftDeletes;

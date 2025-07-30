@@ -83,7 +83,7 @@ class LateInterestCalculator
 
     public function calculateDaysOfDelay(): void
     {
-        $this->days_of_delay = $this->from->diffInDays($this->to);
+        $this->days_of_delay = floor($this->from->diffInDays($this->to));
         $this->days_of_delay = $this->days_of_delay > 0.0 ? $this->days_of_delay : 0.0;
     }
 

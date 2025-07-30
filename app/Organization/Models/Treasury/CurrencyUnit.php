@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $id
  * @property string $name
- * @property \Illuminate\Database\Eloquent\Collection $values
  * @property \App\Organization\Models\Treasury\CurrencyUnitValue|null $latest_value
+ * @property \Illuminate\Database\Eloquent\Collection<\App\Organization\Models\Treasury\CurrencyUnitValue> $values
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at

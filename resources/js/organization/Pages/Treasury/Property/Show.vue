@@ -12,6 +12,7 @@ import type { Print } from '@/shared/format_plugin';
 import InlineToggle from '@/organization/Components/InlineToggle.vue';
 
 const routePrefix = 'org.treasury.properties';
+const routePrefixStatementsNested = routePrefix + '.account_statements';
 
 defineProps<{
     property: Property,
@@ -20,6 +21,10 @@ defineProps<{
 }>();
 
 const $print = inject<Print>('$print');
+
+function printRecordEconomicDestination(record: PropertyRecord) {
+    return `${record.economic_destination_code?.economic_destination?.name ?? 'Sin asignar'} (${record.economic_destination_code?.code})`;
+}
 
 function printRecordArea(record: PropertyRecord) {
     return `${$print?.numbers.unit(record.hectares, 'hectare')} - ${$print?.numbers.float(record.square_meters)} m²`;
@@ -43,7 +48,12 @@ watch(filters, (filters) => {
         <template #actions>
             <ActionButtons enable-search
                 @search="router.get(route(routePrefix + '.index'))"
-            ></ActionButtons>
+            >
+                <button class="btn btn-action" @click="router.get(route(routePrefixStatementsNested + '.create', property.id))">
+                    <span>Crear Estado de Cuenta</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"></path></svg>
+                </button>
+            </ActionButtons>
         </template>
 
         <div class="mb-3 px-3 row">
@@ -81,13 +91,13 @@ watch(filters, (filters) => {
                 <div class="col">
                     <label class="col-form-label">Tipo de predio</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="property.latest_record.property_type.name">
+                        :value="property.latest_record?.property_type?.name">
                 </div>
 
                 <div class="col">
                     <label class="col-form-label">Destino económico</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="`${property.latest_record.economic_destination?.name ?? 'Sin asignar'} (${property.latest_record.economic_destination_code.code})`">
+                        :value="printRecordEconomicDestination(property.latest_record)">
                 </div>
 
                 <div class="col">
@@ -99,7 +109,7 @@ watch(filters, (filters) => {
                 <div class="col">
                     <label class="col-form-label">Área construida</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="property.latest_record.built_area ? `${$print.numbers.float(property.latest_record.built_area)} m²` : 'N/A'">
+                        :value="$print.numbers.float(property.latest_record.built_area) + ' m²'">
                 </div>
             </div>
         </div>
@@ -150,8 +160,8 @@ watch(filters, (filters) => {
                     <td class="text-center">{{ record.fiscal_year }}</td>
                     <td>{{ record.address }}</td>
                     <td class="text-end">{{ $print.numbers.currency(record.appraisal_value) }}</td>
-                    <td class="text-center">{{ record.property_type.name }}</td>
-                    <td class="text-center">{{ record.economic_destination?.name ?? 'Sin asignar' }} ({{ record.economic_destination_code.code }})</td>
+                    <td class="text-center">{{ record.property_type?.name }}</td>
+                    <td class="text-center">{{ printRecordEconomicDestination(record) }}</td>
                     <td class="text-end">{{ printRecordArea(record) }}</td>
                     <td class="text-end">{{ record.built_area ? `${$print.numbers.float(record.built_area)} m²` : 'N/A' }}</td>
                 </tr>

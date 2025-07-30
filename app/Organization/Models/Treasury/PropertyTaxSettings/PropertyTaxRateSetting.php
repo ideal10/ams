@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Traits\InYearRangeScope;
 use App\Traits\InMonthRangeScope;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * Property Tax Rate Setting
@@ -21,12 +22,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $applies_to_year
  * @property int|null $applies_from_month
  * @property int|null $applies_to_month
+ * @property bool $has_incentive_discount
+ * @property bool $has_interest
+ * @property bool $has_interest_discount
  * @property \App\Organization\Models\Treasury\PropertyTaxStatute $statute
- * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateFilter|null $property_tax_rate_filter
+ * @property \Illuminate\Support\Collection<\App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateFilter> $filters
  * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting|null $parent Apply this rate to the result of this parent rate setting
- * @property int $property_tax_statute_id
- * @property int|null $property_tax_rate_filter_id
- * @property int|null $property_tax_rate_setting_id
+ * @property int $statute_id
+ * @property int|null $filter_id
+ * @property int|null $parent_id
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -54,13 +58,18 @@ class PropertyTaxRateSetting extends Model
         return $this->belongsTo(PropertyTaxStatute::class);
     }
 
-    public function rate_filter(): BelongsTo
+    public function filters(): BelongsToMany
     {
-        return $this->belongsTo(PropertyTaxRateFilter::class);
+        return $this->belongsToMany(
+            PropertyTaxRateFilter::class,
+            'property_tax_filter_rate',
+            'rate_id',
+            'filter_id'
+        );
     }
 
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(static::class);
+        return $this->belongsTo(static::class, 'parent_rate_id');
     }
 }

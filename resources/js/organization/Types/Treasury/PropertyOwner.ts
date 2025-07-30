@@ -1,6 +1,6 @@
-import type { SoftDeletes } from "@/shared/Types/SoftDeletes";
-import type { Timestamps } from "@/shared/Types/Timestamps";
-import type { Property } from "./Property";
+import type { Timestamps } from '@/shared/Types/Timestamps';
+import type { SoftDeletes } from '@/shared/Types/SoftDeletes';
+import type { Property } from './Property';
 
 export type PropertyOwner = {
     id?: number;

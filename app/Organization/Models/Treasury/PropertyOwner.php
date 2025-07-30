@@ -38,6 +38,11 @@ class PropertyOwner extends Model
         'is_main'
     ];
 
+    protected function casts(): array
+    {
+        return ['is_main' => 'boolean'];
+    }
+
     #[Scope]
     protected function inYear(Builder $query, int $year): void
     {

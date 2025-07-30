@@ -14,13 +14,13 @@ trait InMonthRangeScope
     protected function scopeInMonthRange(Builder $query, int $month): void
     {
         $query
-            ->where(function ($q) use ($month) {
+            ->where(fn ($q) =>
                 $q->whereNull('applies_from_month')
-                    ->orWhere('applies_from_month', '<=', $month);
-            })
-            ->where(function ($q) use ($month) {
+                    ->orWhere('applies_from_month', '<=', $month)
+            )
+            ->where(fn ($q) =>
                 $q->whereNull('applies_to_month')
-                    ->orWhere('applies_to_month', '>=', $month);
-            });
+                    ->orWhere('applies_to_month', '>=', $month)
+            );
     }
 }

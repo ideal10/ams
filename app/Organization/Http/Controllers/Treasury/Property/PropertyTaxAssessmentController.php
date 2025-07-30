@@ -9,11 +9,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 use App\Organization\Models\Treasury\Property;
 use App\Organization\Models\Treasury\PropertyTaxAssessment;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateFilter;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting;
 use App\Organization\Services\Treasury\PropertyTaxAssessmentCalculator;
-use App\Organization\Services\Treasury\PropertyTaxAssessmentCalculatorSettings;
-use Illuminate\Support\Carbon;
+use Illuminate\Http\JsonResponse;
 
 class PropertyTaxAssessmentController extends Controller
 {
@@ -26,6 +23,7 @@ class PropertyTaxAssessmentController extends Controller
         $filter_year = $request->input('year');
 
         $assessments = $property->assessments()->withTrashed()
+            ->orderByDesc('fiscal_year')
             ->when($filter_id, fn ($q) => $q->where('id', $filter_id))
             ->when($filter_year, fn ($q) => $q->inYear($filter_year))
             ->paginate(15)->withQueryString();
@@ -33,54 +31,30 @@ class PropertyTaxAssessmentController extends Controller
         return Inertia::render(static::INERTIA_PREFIX . '/Index', ['assessments' => $assessments]);
     }
 
-    public function create(Property $property): Response
+    public function create(Property $property): JsonResponse
     {
-        $record = $property->records()->inYear(now()->subYear()->year)->first();
+        $results = [];
 
-        $calculator = PropertyTaxAssessmentCalculator::fromRecord($record);
-        $calculator->initialize();
+        foreach ($property->records as $record) {
+            $calculator = PropertyTaxAssessmentCalculator::fromRecord($record);
+            $calculator->initialize();
+            $calculator->calculate();
+            $calculator->save();
+            $results[] = $calculator->getResult();
+        }
 
-        dd($calculator->calculate());
-
-        //return Inertia::render(static::INERTIA_PREFIX . '/Create');
+        return response()->json($results);
     }
 
     public function show(PropertyTaxAssessment $assessment): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Show', ['assessment' => $assessment]);
-    }
+        $details = $assessment->details()
+            ->paginate(15)->withQueryString();
 
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'applies_in_year' => 'required|date_format:Y',
-            'applies_in_month' => 'required|integer|min:1|max:12',
-            'late_rate' => 'required|numeric|min:0',
-            'current_rate' => 'required|numeric|min:0'
+        return Inertia::render(static::INERTIA_PREFIX . '/Show', [
+            'assessment' => $assessment,
+            'details' => $details
         ]);
-
-        Property::create($validated);
-
-        return to_route('org.treasury.interest_rates.index');
-    }
-
-    public function edit(Property $Property): Response
-    {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['Property' => $Property]);
-    }
-
-    public function update(Request $request, Property $Property): RedirectResponse
-    {
-        $validated = $request->validate([
-            'applies_in_year' => 'required|date_format:Y',
-            'applies_in_month' => 'required|integer|min:1|max:12',
-            'late_rate' => 'required|numeric|min:0',
-            'current_rate' => 'required|numeric|min:0'
-        ]);
-
-        $Property->update($validated);
-
-        return to_route(static::ROUTE_PREFIX . '.index');
     }
 
     public function trashedToggle(Property $Property): RedirectResponse

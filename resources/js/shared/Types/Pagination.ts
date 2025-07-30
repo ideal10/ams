@@ -1,5 +1,5 @@
 export interface AbstractPaginator<T> {
-    data: T[];
+    data: Array<T>;
     path: string;
     per_page: number;
     next_page_url: string | null;

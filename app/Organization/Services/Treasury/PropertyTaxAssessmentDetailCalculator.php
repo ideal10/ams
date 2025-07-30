@@ -2,11 +2,13 @@
 
 namespace App\Organization\Services\Treasury;
 
+use App\Organization\Models\Treasury\PropertyTaxAssessment;
 use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting;
 use App\Organization\Models\Treasury\PropertyTaxAssessmentDetail;
 
 class PropertyTaxAssessmentDetailCalculator
 {
+    protected bool $calculated = false;
     protected PropertyTaxAssessmentDetail $result;
 
     public function __construct(
@@ -14,15 +16,24 @@ class PropertyTaxAssessmentDetailCalculator
         protected PropertyTaxAssessmentCalculatorSettings $settings,
     ) {
         $this->result = new PropertyTaxAssessmentDetail;
+        $this->result->rate_id = $this->rate_setting->id;
+        $this->result->rate = $this->rate_setting;
+    }
+
+    public function getResult(): PropertyTaxAssessmentDetail
+    {
+        if (! $this->calculated) {
+            throw new \RuntimeException('Result not calculated. Call calculate() before getResult().');
+        }
+
+        return $this->result;
     }
 
     protected function calculateParent(PropertyTaxRateSetting $parent): float
     {
         $calculator = new self($parent, $this->settings);
 
-        $result = $calculator->calculate();
-
-        return $result->total;
+        return $calculator->calculateDiscounted();
     }
 
     protected function calculateIncentiveDiscount(): void
@@ -51,19 +62,26 @@ class PropertyTaxAssessmentDetailCalculator
         }
     }
 
-    public function calculate(): PropertyTaxAssessmentDetail
+    protected function getBaseAmount(): float
     {
-        $amount = $this->settings->getRecord()->appraisal_value;
-
         if ($this->rate_setting->parent !== null) {
-            $amount = $this->calculateParent($this->rate_setting->parent);
+            return $this->calculateParent($this->rate_setting->parent);
         }
+
+        return $this->settings->getRecord()->appraisal_value;
+    }
+
+    public function calculateDiscounted(): float
+    {
+        $amount = $this->getBaseAmount();
 
         /** @var float */
         $this->result->value = ($this->rate_setting->value * $amount)
             / ($this->rate_setting->divisor ?? 1.0);
 
-        $this->calculateIncentiveDiscount();
+        if ($this->rate_setting->has_incentive_discount) {
+            $this->calculateIncentiveDiscount();
+        }
 
         $discounted_value = $this->result->value - $this->result->incentive_discount;
 
@@ -73,13 +91,36 @@ class PropertyTaxAssessmentDetailCalculator
             ? $this->result->value
             : $this->rate_setting->min_value;
 
-        $this->calculateInterest();
-        $this->calculateInterestDiscount();
+        return $discounted_value;
+    }
+
+    public function calculate(): void
+    {
+        $discounted_value = $this->calculateDiscounted();
+
+        if ($this->rate_setting->has_interest) {
+            $this->calculateInterest();
+
+            if ($this->rate_setting->has_interest_discount) {
+                $this->calculateInterestDiscount();
+            }
+        }
 
         $discounted_interest = $this->result->interest - $this->result->interest_discount;
 
         $this->result->total = $discounted_value + $discounted_interest;
 
-        return $this->result;
+        $this->calculated = true;
+    }
+
+    public function save(PropertyTaxAssessment $assessment): void
+    {
+        if (! $this->calculated) {
+            throw new \RuntimeException('Result not calculated. Call calculate() before save().');
+        }
+
+        $this->result->assessment_id = $assessment->id;
+
+        $this->result->save();
     }
 }

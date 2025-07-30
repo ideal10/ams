@@ -8,6 +8,7 @@ use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxStatute;
 use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting;
 use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxIncentiveDiscount;
 use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxInterestDiscount;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Property Tax Assessment Calculator Settings
@@ -35,7 +36,7 @@ class PropertyTaxAssessmentCalculatorSettings
         protected bool $interest_discount_enabled = true,
         protected ?Carbon $to = null,
         protected ?Carbon $now = null
-    ) {}
+    ) { }
 
     public function getRecord(): PropertyRecord
     {
@@ -111,12 +112,61 @@ class PropertyTaxAssessmentCalculatorSettings
 
     public function resolveStatute(): void
     {
-        //
+        $is_current_fiscal_year = $this->now !== null &&
+            $this->now->year == $this->record->fiscal_year;
+
+        // Incentive discount is only enabled for the current fiscal year
+        $this->incentive_discount_enabled = $is_current_fiscal_year;
+
+        $this->statute = PropertyTaxStatute::query()
+            ->inYearRange($this->record->fiscal_year) // Ensure the statute applies to the fiscal year
+            ->when($is_current_fiscal_year, fn ($q) =>
+                $q->inMonthRange($this->now->month) // Ensure the statute is applicable for the current month
+            )
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($this->statute === null) {
+            throw new \RuntimeException('No applicable statute found for the fiscal year.');
+        }
+
+        // Set interest enabled using start year and month from the statute
+        if ($this->statute->interest_start_year !== null) {
+            $this->interest_enabled =
+                $this->record->fiscal_year >= $this->statute->interest_start_year;
+
+            if (
+                $this->interest_enabled &&
+                $this->statute->interest_start_month !== null &&
+                $is_current_fiscal_year
+            ) {
+                $this->interest_enabled =
+                    $this->now->month >= $this->statute->interest_start_month;
+            }
+        }
     }
 
     protected function resolveInterestStartDate(): Carbon
     {
-        return (new Carbon)->setYear((int) $this->record->fiscal_year)->startOfYear();
+        $date = (new Carbon)->setYear((int) $this->record->fiscal_year)->startOfYear();
+
+        if ($this->statute === null) {
+            Log::warning('Interest start date resolved without a statute set.');
+            return $date;
+        }
+
+        if ($this->statute->interest_start_month) {
+            $date
+                ->setMonth((int) $this->statute->interest_start_month)
+                ->endOfMonth();
+        }
+
+        return $date;
+    }
+
+    protected function resolveDueDate() //: Carbon
+    {
+        //
     }
 
     public function resolveInterestCalculator(): void
@@ -137,17 +187,28 @@ class PropertyTaxAssessmentCalculatorSettings
 
     /**
      * Apply the given rate setting to the assessment if applicable using its
-     * rate filter callable.
+     * rate filters callables.
      */
     protected function applyRateSettingIfApplicable(PropertyTaxRateSetting $rate_setting): void
     {
-        $rate_filter_callable = $rate_setting->rate_filter?->type?->callable();
+        /** @var \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateFilter $rate_filter */
+        foreach($rate_setting->filters as $rate_filter) {
+            $filter_callable = $rate_filter->type->callable();
 
-        if ($rate_filter_callable === null ||
-            $rate_filter_callable($this->record, $rate_setting->rate_filter->values)
-        ) {
-            $this->rate_settings[] = $rate_setting;
+            if (! $filter_callable($rate_filter->values, $this->record)) {
+                return;
+            }
         }
+
+        if (
+            collect($this->rate_settings)
+            ->where('type', $rate_setting->type)
+            ->count() > 0
+        ) {
+            throw new \RuntimeException('Rate setting already applied.');
+        }
+
+        $this->rate_settings[] = $rate_setting;
     }
 
     public function resolveRateSettings(): void
@@ -166,8 +227,14 @@ class PropertyTaxAssessmentCalculatorSettings
     {
         $this->incentive_discount = PropertyTaxIncentiveDiscount::query()
             ->inYearRange($this->record->fiscal_year)
-            ->inMonthRange($this->now->month)
+            ->inMonthRange(($this->now ?? now())->month)
             ->first();
+
+        if ($this->incentive_discount !== null) {
+            // We found an incentive discount, disable interest and interest discount
+            $this->interest_enabled = false;
+            $this->interest_discount_enabled = false;
+        }
     }
 
     public function resolveInterestDiscount(): void
@@ -180,10 +247,16 @@ class PropertyTaxAssessmentCalculatorSettings
     public function resolveSettings(): bool
     {
         $this->resolveStatute();
-        $this->resolveInterestCalculator();
         $this->resolveRateSettings();
-        //$this->resolveIncentiveDiscount();
-        //$this->resolveInterestDiscount();
+        if ($this->incentive_discount_enabled) {
+            $this->resolveIncentiveDiscount();
+        }
+        if ($this->interest_enabled) {
+            $this->resolveInterestCalculator();
+        }
+        if ($this->interest_discount_enabled) {
+            $this->resolveInterestDiscount();
+        }
 
         return true;
     }
