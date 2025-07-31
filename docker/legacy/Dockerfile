@@ -1,16 +1,34 @@
-FROM php:7.4-fpm
+FROM php:7.4-apache
 
-# Install required extensions
+# Install dependencies and PHP extensions
 RUN apt-get update && apt-get install -y \
-    libzip-dev unzip \
-    && docker-php-ext-install mysqli pdo pdo_mysql
+    libonig-dev \
+    libzip-dev \
+    libxml2-dev \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
+    unzip \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j$(nproc) \
+        mbstring \
+        xml \
+        xmlwriter \
+        zip \
+        gd \
+        mysqli \
+        pdo \
+        pdo_mysql
 
-# Install Xdebug
+# Clean up to reduce image size
+RUN apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Install Xdebug (compatible version)
 RUN pecl install xdebug-3.1.6 \
     && docker-php-ext-enable xdebug
 
-# Copy custom ini settings
-COPY php.ini /usr/local/etc/php/conf.d/custom-legacy.ini
+# Enable Apache modules
+RUN a2enmod rewrite
 
 # Initialization script
 COPY init-app.sh /usr/local/bin/init-app.sh
@@ -19,5 +37,12 @@ RUN chmod +x /usr/local/bin/init-app.sh
 # Set working directory
 WORKDIR /var/www/html
 
+# Ensure Apache has permissions
+RUN chown -R www-data:www-data /var/www/html
+
+# Allow .htaccess overrides (if needed, you can use your own vhost config)
+RUN sed -i 's|AllowOverride None|AllowOverride All|' /etc/apache2/apache2.conf
+
+# Start init script and Apache
 ENTRYPOINT ["/usr/local/bin/init-app.sh"]
-CMD ["php-fpm"]
+CMD ["apache2-foreground"]
