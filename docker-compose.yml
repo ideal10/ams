@@ -22,7 +22,7 @@ services:
             - '.:/var/www/html'
             - './storage/app/public:/var/www/html/public/storage'
         networks:
-            - sail
+            - default
         depends_on:
             - mariadb
             - redis
@@ -43,7 +43,7 @@ services:
             - 'mariadb:/var/lib/mysql'
             - './vendor/laravel/sail/database/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
         networks:
-            - sail
+            - default
         healthcheck:
             test:
                 - CMD
@@ -59,7 +59,7 @@ services:
         volumes:
             - 'redis:/data'
         networks:
-            - sail
+            - default
         healthcheck:
             test:
                 - CMD
@@ -79,17 +79,78 @@ services:
             - '${PUSHER_PORT:-6001}:6001'
             - '${PUSHER_METRICS_PORT:-9601}:9601'
         networks:
-            - sail
+            - default
     mailpit:
         image: 'axllent/mailpit:latest'
         ports:
             - '${FORWARD_MAILPIT_PORT:-1025}:1025'
             - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
         networks:
-            - sail
+            - default
+    legacy-app:
+        build: ./docker/legacy
+        profiles:
+            - legacy
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        expose:
+            - 9000
+        environment:
+            XDEBUG_MODE: '${LEGACY_APP_XDEBUG_MODE:-off}'
+            XDEBUG_CONFIG: '${LEGACY_APP_XDEBUG_CONFIG:-client_host=host.docker.internal}'
+            XDEBUG_CLIENT_PORT: '${LEGACY_APP_XDEBUG_CLIENT_PORT:-9004}'
+            MYSQL_DATABASE: ${LEGACY_DB_DATABASE}
+            MYSQL_HOST: legacy-mysql
+            MYSQL_USER: ${LEGACY_DB_USERNAME}
+            MYSQL_PASSWORD: ${LEGACY_DB_PASSWORD}
+        volumes:
+            - ./docker/legacy/src:/var/www/html
+        networks:
+            - default
+        depends_on:
+            - legacy-mysql
+    legacy-mysql:
+        image: mysql:latest
+        profiles:
+            - legacy
+        ports:
+            - '${LEGACY_DB_PORT:-3307}:3306'
+        environment:
+            MYSQL_ROOT_PASSWORD: ${LEGACY_DB_ROOT_PASSWORD}
+            MYSQL_ROOT_HOST: '%'
+            MYSQL_DATABASE: ${LEGACY_DB_DATABASE}
+            MYSQL_USER: ${LEGACY_DB_USERNAME}
+            MYSQL_PASSWORD: ${LEGACY_DB_PASSWORD}
+            MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        volumes:
+            - ./docker/legacy/mysql-data:/var/lib/mysql
+            - ./docker/legacy/init-mysql.sh:/docker-entrypoint-initdb.d/10-init.sh
+        networks:
+            - default
+        healthcheck:
+            test:
+                - CMD
+                - healthcheck.sh
+                - '--connect'
+                - '--innodb_initialized'
+            retries: 3
+            timeout: 5s
+    legacy-http:
+        image: nginx:latest
+        profiles:
+            - legacy
+        ports:
+            - '${LEGACY_APP_PORT:-8001}:80'
+        volumes:
+            - ./docker/legacy/src:/var/www/html
+            - ./docker/legacy/www.conf:/etc/nginx/conf.d/default.conf
+        networks:
+            - default
+        depends_on:
+            - legacy-app
 
 networks:
-    sail:
+    default:
         driver: bridge
 
 volumes:
