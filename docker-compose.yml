@@ -41,7 +41,7 @@ services:
             MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
         volumes:
             - 'mariadb:/var/lib/mysql'
-            - './vendor/laravel/sail/database/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
+            - './docker/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
         networks:
             - default
         healthcheck:
@@ -100,18 +100,18 @@ services:
             XDEBUG_CONFIG: '${LEGACY_APP_XDEBUG_CONFIG:-client_host=host.docker.internal}'
             XDEBUG_CLIENT_PORT: '${LEGACY_APP_XDEBUG_CLIENT_PORT:-9004}'
             MYSQL_DATABASE: ${LEGACY_DB_DATABASE}
-            MYSQL_HOST: legacy-mysql
+            MYSQL_HOST: legacy-mariadb
             MYSQL_USER: ${LEGACY_DB_USERNAME}
             MYSQL_PASSWORD: ${LEGACY_DB_PASSWORD}
         volumes:
-            - ./docker/legacy/src:/var/www/html
-            - ./docker/legacy/php.ini:/usr/local/etc/php/conf.d/99-legacy.ini
+            - './docker/legacy/src:/var/www/html'
+            - './docker/legacy/php.ini:/usr/local/etc/php/conf.d/99-legacy.ini'
         networks:
             - default
         depends_on:
-            - legacy-mysql
-    legacy-mysql:
-        image: mysql:latest
+            - legacy-mariadb
+    legacy-mariadb:
+        image: mariadb:latest
         profiles:
             - legacy
         ports:
@@ -124,8 +124,8 @@ services:
             MYSQL_PASSWORD: ${LEGACY_DB_PASSWORD}
             MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
         volumes:
-            - ./docker/legacy/mysql-data:/var/lib/mysql
-            - ./docker/legacy/init-mysql.sh:/docker-entrypoint-initdb.d/10-init.sh
+            - 'legacy-mariadb:/var/lib/mysql'
+            - './docker/legacy/init-db.sh:/docker-entrypoint-initdb.d/10-init.sh'
         networks:
             - default
         healthcheck:
@@ -145,4 +145,6 @@ volumes:
     mariadb:
         driver: local
     redis:
+        driver: local
+    legacy-mariadb:
         driver: local
