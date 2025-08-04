@@ -18,15 +18,16 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class PropertyTaxAccountStatementController extends Controller
 {
     protected const INERTIA_PREFIX = 'Treasury/PropertyTaxAccountStatement';
-    protected const ROUTE_PREFIX = 'org.treasury.properties.account_statements';
+    protected const ROUTE_PREFIX = 'org.treasury.account_statements';
 
-    public function index(Request $request): Response
+    public function index(Property $property): Response
     {
         $account_statements = PropertyTaxAccountStatement::query()->withTrashed()
             ->orderByDesc('valid_before')
             ->paginate(15)->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX . '/Index', [
+            'property' => $property,
             'account_statements' => $account_statements,
         ]);
     }
@@ -68,8 +69,35 @@ class PropertyTaxAccountStatementController extends Controller
             ]
         );
 
+        $filter_record_year = $request->query('record_year');
+
+        // Property Information
+
+        $records = $property->records()
+            ->latest()
+            ->when($filter_record_year, fn($q) => $q->inYear($filter_record_year))
+            ->paginate(5, pageName: 'records')
+            ->withQueryString();
+
+        $filter_owner_year = $request->query('owner_year');
+        $filter_owner_order = $request->query('owner_order');
+        $filter_owner_name = $request->query('owner_name');
+        $filter_owner_document = $request->query('owner_document');
+
+        $owners = $property->owners()
+            ->latest()
+            ->orderByDesc('order')
+            ->when($filter_owner_year, fn($q) => $q->inYear($filter_owner_year))
+            ->when($filter_owner_order, fn($q) => $q->where('order', $filter_owner_order))
+            ->when($filter_owner_name, fn($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
+            ->when($filter_owner_document, fn($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
+            ->paginate(5, pageName: 'owners')
+            ->withQueryString();
+
         return Inertia::render(static::INERTIA_PREFIX . '/Create', [
             'property' => $property,
+            'records' => $records,
+            'owners' => $owners,
             'assessments' => $assessment_paginator,
             'assessment_date' => now()
         ]);

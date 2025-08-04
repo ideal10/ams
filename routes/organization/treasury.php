@@ -27,6 +27,8 @@ Route::name('treasury.')
         ->withTrashed()
         ->shallow();
 
+    Route::resource('account_statements', Treasury\PropertyTaxAccountStatementController::class)
+        ->only('index');
     Route::resource('properties.account_statements', Treasury\Property\PropertyTaxAccountStatementController::class)
         ->withTrashed()
         ->shallow();

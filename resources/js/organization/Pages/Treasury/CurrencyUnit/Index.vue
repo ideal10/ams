@@ -14,11 +14,11 @@ const routePrefix = 'org.treasury.currency_units';
 defineProps<{ currencyUnits: LengthAwarePaginator<CurrencyUnit> }>();
 
 const filters = ref({
-    search: route().queryParams.search || null,
+    search: route().queryParams.search || undefined
 });
 
 watch(filters, (filters) => {
-    router.reload({ data: { ...filters, page: null } });
+    router.reload({ data: { ...filters, page: undefined } });
 }, { deep: true });
 </script>
 

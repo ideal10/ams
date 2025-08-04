@@ -14,12 +14,11 @@ const routePrefix = 'org.treasury.property_tax_settings.interest_discounts';
 defineProps<{ interestDiscounts: LengthAwarePaginator<PropertyTaxInterestDiscount> }>();
 
 const filters = ref({
-    applies_from_year: route().queryParams.applies_from_year || null,
-    applies_to_year: route().queryParams.applies_to_year || null,
+    applies_from_year: route().queryParams.applies_from_year || undefined,
+    applies_to_year: route().queryParams.applies_to_year || undefined,
 });
-
 watch(filters, (filters) => {
-    router.reload({ data: { ...filters, page: null } });
+    router.reload({ data: { ...filters, page: undefined } });
 }, { deep: true });
 </script>
 

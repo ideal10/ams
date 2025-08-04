@@ -14,7 +14,7 @@ const routePrefixNested = 'org.treasury.properties.assessments';
 defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment> }>();
 
 const filters = ref({
-    search: route().queryParams.search || null,
+    search: route().queryParams.search || undefined,
 });
 </script>
 
@@ -23,7 +23,7 @@ const filters = ref({
         <template #actions>
             <ActionButtons enable-create enable-search disable-go-back
                 @create="router.get(route(routePrefixNested + '.create'))"
-                @search="router.reload({ data: { ...filters, page: null } })"
+                @search="router.reload({ data: { ...filters, page: undefined } })"
             ></ActionButtons>
         </template>
 
@@ -34,7 +34,7 @@ const filters = ref({
             </div>
         </div>
 
-        <Table :headers="['Id', 'Vigencia', 'Total Liquidación', 'Total Intereses', 'Días de Mora', 'Total Descuento Incentivo', 'Total Descuento Intereses', 'Estado', 'Fecha Generación', 'Fecha Modificación']">
+        <Table :headers="['Id', 'Vigencia', 'Total Liquidación', 'Total Intereses', 'Días de Mora', 'Total Descuento Incentivo', 'Total Descuento Intereses', 'Fecha Generación', 'Fecha Modificación']">
             <template #rows>
                 <tr v-for="assessment in assessments.data" :key="assessment.id" @dblclick="router.get(route(routePrefix + '.show', assessment.id))">
                     <td class="text-center">{{ assessment.id }}</td>
@@ -44,7 +44,6 @@ const filters = ref({
                     <td class="text-center">{{ $print.numbers.decimal(assessment.days_of_delay) }}</td>
                     <td class="text-center">{{ $print.numbers.currency(assessment.total_incentive_discount) }}</td>
                     <td class="text-center">{{ $print.numbers.currency(assessment.total_interest_discount) }}</td>
-                    <td class="text-center">{{ assessment.state }}</td>
                     <td class="text-center">{{ $print.dates.datetime(assessment.created_at) }}</td>
                     <td class="text-center">{{ $print.dates.datetime(assessment.updated_at) }}</td>
                 </tr>

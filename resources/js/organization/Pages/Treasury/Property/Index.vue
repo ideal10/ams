@@ -11,7 +11,10 @@ import type { Property } from '@/organization/Types/Treasury/Property';
 
 const routePrefix = 'org.treasury.properties';
 
-defineProps<{ properties: LengthAwarePaginator<Property> }>();
+defineProps<{
+    properties: LengthAwarePaginator<Property>,
+    to_route?: string | null
+}>();
 
 const filters = ref({
     search: route().queryParams.search || null,
@@ -23,11 +26,9 @@ watch(filters, (filters) => {
 </script>
 
 <template>
-    <Layout title="Predios">
+    <Layout :title="to_route ? 'Seleccionar Predio' : 'Predios'">
         <template #actions>
-            <ActionButtons enable-create disable-go-back
-                @create="router.get(route(routePrefix + '.create'))"
-            ></ActionButtons>
+            <ActionButtons disable-go-back></ActionButtons>
         </template>
 
         <div id="filters" class="m-3 row">
@@ -39,7 +40,7 @@ watch(filters, (filters) => {
 
         <Table :headers="['Id', 'Matricula Inmobiliaria', 'Cédula Catastral', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Estado']">
             <template #rows>
-                <tr v-for="property in properties.data" :key="property.id" @dblclick="router.get(route(routePrefix + '.show', property.id))">
+                <tr v-for="property in properties.data" :key="property.id" @dblclick="router.get(route(to_route ?? (routePrefix + '.show'), property.id))">
                     <td class="text-center">{{ property.id }}</td>
                     <td>{{ property.registration_number ?? 'N/A' }}</td>
                     <td>{{ property.cadastral_code }}</td>

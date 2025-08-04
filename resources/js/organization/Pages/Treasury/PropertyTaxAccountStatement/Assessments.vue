@@ -24,7 +24,7 @@ rateTypes?.forEach(type => {
 </script>
 
 <template>
-    <h3 class="org-title-sm">Liquidaciones</h3>
+    <h3 class="org-title-sm">Vigencias</h3>
 
     <Table :headers="['Vigencia', 'Días de mora', 'Avalúo'].concat(additionalHeaders).concat(['Total Descuento', 'Total Interés', 'Total Descuento Interés', 'Total'])">
         <template #rows>

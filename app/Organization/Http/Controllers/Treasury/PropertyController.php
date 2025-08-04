@@ -16,6 +16,7 @@ class PropertyController extends Controller
 
     public function index(Request $request)
     {
+        $to_route = $request->input('to_route');
         $filter_search = $request->input('search');
 
         $properties = Property::withTrashed()
@@ -31,7 +32,7 @@ class PropertyController extends Controller
             )
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['properties' => $properties]);
+        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['properties' => $properties, 'to_route' => $to_route]);
     }
 
     public function create() //: Response

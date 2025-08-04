@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
 import ActionButtons from '@/shared/Components/ActionButtons.vue';
@@ -14,17 +14,19 @@ const routePrefix = 'org.treasury.interest_rates';
 defineProps<{ interestRates: LengthAwarePaginator<InterestRate> }>();
 
 const filters = ref({
-    year: route().queryParams.year || null,
-    month: route().queryParams.month || null
+    year: route().queryParams.year || undefined,
+    month: route().queryParams.month || undefined
 });
+watch(filters, (filters) => {
+    router.reload({ data: { ...filters, page: undefined } });
+}, { deep: true });
 </script>
 
 <template>
     <Layout title="Tasas de Interés">
         <template #actions>
-            <ActionButtons enable-create enable-search disable-go-back
+            <ActionButtons enable-create disable-go-back
                 @create="router.get(route(routePrefix + '.create'))"
-                @search="router.reload({ data: filters })"
             ></ActionButtons>
         </template>
 
