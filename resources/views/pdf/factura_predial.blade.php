@@ -259,7 +259,8 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 <p>NIT: {{ tenant()->nit }}</p>
                                 <p>{{ tenant()->entidad }}</p>
                             </td>
-                            <td class="bg-primary w-33 fs-2 fw-bold text-center">No. de liquidación</td>
+                            {{-- <td class="bg-primary w-33 fs-2 fw-bold text-center">No. de liquidación</td> --}}
+                            <td class="bg-primary w-33 fs-2 fw-bold text-center">No. de recibo</td>
                         </tr>
                         <tr>
                             <td class="text-center">{{ $facturaPredial->id }}</td>
@@ -441,11 +442,11 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                 </table>
                 @if($longitud-$index <= $limiteLastTable && $i == $tablas-1)
                     <table class="border-none" >
-                        <tr>
+                        {{-- <tr>
                             <td class="border-none text-center fs-s-1"  colspan="10">
                                 Contra la presente liquidacion procede el recurso de reconsideracion dentro de los dos (2) meses siguientes a su notificacion
                             </td>
-                        </tr>
+                        </tr> --}}
                         <tr><td class="border-none text-center fw-bold fs-0" colspan="10">Copia contribuyente</td></tr>
                         <tr><td class="border-dotted" colspan="10"></td></tr>
                         <tr>
@@ -555,11 +556,11 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
             @if($longitud-$index > $limiteLastTable )
                 <div style="page-break-after: always;"></div>
                 <table class="border-none" >
-                    <tr>
+                    {{-- <tr>
                         <td class="border-none text-center fs-0"  colspan="10">
                             Contra la presente liquidacion procede el recurso de reconsideracion dentro de los dos (2) meses siguientes a su notificacion
                         </td>
-                    </tr>
+                    </tr> --}}
                     <tr><td class="border-none text-center fw-bold fs-0" colspan="10">Copia contribuyente</td></tr>
                     <tr><td class="border-dotted" colspan="10"></td></tr>
                     <tr>

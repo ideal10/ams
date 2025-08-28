@@ -1,6 +1,6 @@
 @php
-    $limite = 14;
-    $constante = 14;
+    $limite = 12;
+    $constante = 12;
     //$vigencias = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
     $vigencias = $estadoCuenta->data['liquidacion']['vigencias'];
     $longitud = count($vigencias);
@@ -425,8 +425,10 @@
                         @if($estatutoFlags['alumbrado'])
                             <th class="fs-0 fw-bold">Total alumbrado</th>
                         @endif
-                        <th class="fs-0 fw-bold">Total intereses</th>
-                        <th class="fs-0 fw-bold">Total descuento intereses</th>
+                        <th class="fs-0 fw-bold">Total int. predial</th>
+                        <th class="fs-0 fw-bold">Total descuento int. predial</th>
+                        <th class="fs-0 fw-bold">Total int. sobretasas (Bom. + Amb.)</th>
+                        
                         <th class="fs-0 fw-bold">Total liquidacion</th>
                     </tr>
                     <tbody>
@@ -441,8 +443,9 @@
                             @if($estatutoFlags['alumbrado'])
                                 <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['alumbrado'], 0, ',', '.') }}</td>
                             @endif
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['intereses_totales_sin_descuento'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['liquidacion']['total_predial_intereses'], 0, ',', '.') }}</td>
                             <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['descuentos'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['liquidacion']['total_bomberil_intereses'] + $estadoCuenta->data['liquidacion']['total_ambiental_intereses'], 0, ',', '.') }}</td>
                             <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['liquidacion'], 0, ',', '.') }}</td>
                         </tr>
                     </tbody>

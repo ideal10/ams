@@ -48,7 +48,9 @@ class UpdateIgacController extends Controller
     }
 
     public function show(ResolucionesIgac $updateIgac) {
+        
         $data = $updateIgac->data;
+        //dd($updateIgac->id);
         return inertia('UpdateIgac/Show', [
             'resolucion' => $updateIgac->id,
             'data' => $data
@@ -64,7 +66,7 @@ class UpdateIgacController extends Controller
     public function store(UpdateIgacRequest $request) {
 
         $validated = $request->validated();
-
+        //dd($validated['igac_r1']);
         $originalName = $validated['igac_r1']->getClientOriginalName();
 
         $consecutivoOriginalName = explode(".", explode("_", $originalName)[2])[0];
@@ -77,6 +79,8 @@ class UpdateIgacController extends Controller
         if (!$validarResolucion) {
             return response()->json(['error' => 'Ya existe una resolución con ese consecutivo.']);
         }
+
+        
         // Store the files while we process them.
         $this -> path_r1 = $validated['igac_r1']->store('igac');
         /* dd($path_r1); */
@@ -162,30 +166,34 @@ class UpdateIgacController extends Controller
             return;
         }
 
-        $predio_informacion = PredioInformacion::where('predio_id', $predio->id)
-                                                    ->where('created_at', 'LIKE', '%'.$res_data->vigencia->year.'%')
-                                                    ->whereNotNull('deleted_at')->first();
+        $predio_informacion = PredioInformacion::withTrashed()
+            ->where('predio_id', $predio->id)
+            ->whereYear('created_at', $res_data->vigencia->year)
+            ->orderBy('id', 'asc')
+            ->first();
 
-        if($predio_informacion !== null && $this->predioCancelado !== $res_data->codigo_catastro){
-            try{
-            $predio_informacion->update([
-                'cancelado' => true
-            ]);
-            $this->predioCancelado = $res_data->codigo_catastro;
+        if ($predio_informacion !== null && $this->predioCancelado !== $res_data->codigo_catastro) {
+            try {
+                if (!$predio_informacion->trashed()) {
+                    $predio_informacion->delete();
+                }
+                $this->predioCancelado = $res_data->codigo_catastro;
             } catch (\Exception $e) {
                 Log::error($e->getMessage());
             }
         }
 
-        $predio_propietario = PredioPropietario::where('predio_id', $predio->id)
-                                                    ->whereNotNull('deleted_at')
+        $predio_propietario = PredioPropietario::withTrashed()->where('predio_id', $predio->id)
                                                     ->where('documento', $res_data->documento)
+                                                    ->orderBy('id', 'asc')
                                                     ->first();
         if($predio_propietario !== null){
             try{
-                $predio_propietario->update([
+                //soft delete the propietario
+                $predio_propietario->delete(); // ← Ahora se usa soft delete
+                /* $predio_propietario->update([
                     'cancelado' => true
-                ]);
+                ]); */
             } catch (\Exception $e) {
                 Log::error($e->getMessage());
             }
@@ -228,8 +236,7 @@ class UpdateIgacController extends Controller
             $predio = Predio::updateOrCreate([
                 'codigo_catastro' => $res_data->codigo_catastro
             ], [
-                'total' => $res_data->total,
-                'cancelado' => false
+                'total' => $res_data->total
             ]);
 
             if ($predio === false) {
@@ -238,8 +245,7 @@ class UpdateIgacController extends Controller
 
             $predio->propietarios()->updateOrCreate([
                 'orden' => $res_data->orden,
-                'created_at' => $res_data->vigencia,
-                'cancelado' => false
+                'created_at' => $res_data->vigencia
             ], [
                 'nombre_propietario' => isset($res_data->nombre_propietario) ? $res_data->nombre_propietario : '',
                 /* 'tipo_documento' => isset($res_data->tipo_standard) ? $res_data->tipo_documento : '', */
@@ -264,8 +270,7 @@ class UpdateIgacController extends Controller
                     'metros_cuadrados' => $res_data->metros_cuadrados,
                     'area_construida' => $res_data->area_construida,
                     'codigo_destino_economico_id' => $codigo_destino_economico->id,
-                    'predio_tipo_id' => $predio_tipo->id,
-                    'cancelado' => false
+                    'predio_tipo_id' => $predio_tipo->id
                 ]);
             }
 
@@ -277,8 +282,7 @@ class UpdateIgacController extends Controller
                 $predio->avaluos()->create([
                     'vigencia' => $res_data->vigencia->year,
                     'valor_avaluo' => $res_data->valor_avaluo,
-                    'pagado' => $pagado,
-                    'cancelado' => false
+                    'pagado' => $pagado
                 ]);
             }
         }

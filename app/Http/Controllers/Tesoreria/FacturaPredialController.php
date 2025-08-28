@@ -111,6 +111,7 @@ class FacturaPredialController extends Controller
     {
         if (! ($facturaPredial->data['factura_pagada'] || $facturaPredial->trashed())) {
             $facturaPredial->delete();
+            OldLiquidacion::updateStatusCancel($facturaPredial);
         }
 
         return back();

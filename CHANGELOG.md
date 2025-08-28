@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.13] - 2025-08-28
+
+feat(liquidation): bomberil and ambiental norma, IGAC soft delete
+
+- Bomberil and ambiental norma with an interest toggle.
+- Soft delete of predios and owners on IGAC update.
+- GitHub templates, utility payments test, invoice and statement PDF wording.
+
 ## [0.1.12] - 2025-05-28
 
 feat(facturas): mass invoice generation and resolutions PDF

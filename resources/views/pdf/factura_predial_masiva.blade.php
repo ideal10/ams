@@ -389,7 +389,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                     <tr>
                         <td colspan="10" class="border-none">
                             <p>
-                                De conformidad con el Decreto 2150 de 1995 y la Resolución No. 90 de mayo 9 de 2025, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
+                                De conformidad con el Decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
                             </p>
                         </td>
                     </tr>

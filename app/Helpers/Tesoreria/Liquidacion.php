@@ -51,7 +51,7 @@ class Liquidacion
         $this->descuento_intereses = Descuento::getDescuentoIntereses($now);
     }
 
-    public function liquidar(Predio $predio, array $vigencias = null, $now = null)
+    public function liquidar(Predio $predio, array|null $vigencias = null, $now = null)
     {
         $this->total_liquidacion = 0;
         $this->total_predial = 0;
@@ -128,8 +128,8 @@ class Liquidacion
             ->where('vigencia_hasta', '>=', $avaluo->vigencia)
             ->first();
 
+        // FIXME: Is this needed?
         $estatuto->norma_predial_tasa ??= 100;
-
         if (empty($estatuto->norma_predial_tasa)) {
             $estatuto->norma_predial_tasa = 100;
         }
@@ -153,7 +153,10 @@ class Liquidacion
             Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
             ($info_anterior->area_construida == 0 && $info->area_construida > 0);
 
-        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma)
+        $codigo_destino_economico = $info->codigo_destino_economico ?? '';
+        $predio_destino_economico = $codigo_destino_economico->codigo ?? '';
+        //$predio_destino_economico = '';
+        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma) && $predio_destino_economico != 'R' && $predio_destino_economico != 'S'
             ? $predial_anterior_norma
             : $liquidacion['predial'];
 
@@ -167,10 +170,8 @@ class Liquidacion
             ->where('vigencia_hasta', '>=', $avaluo->vigencia)
             ->first();
 
-        // Si no hay tasa definida, se asume 100% (no hay límite)
         $estatuto->norma_ambiental_tasa ??= 100;
 
-        // Calcula el valor máximo permitido (aplicando la tasa de aumento)
         $ambiental_anterior = $liquidacion_anterior['ambiental'];
         $ambiental_anterior_norma = $ambiental_anterior + $this->calculate_tarifa(
             $ambiental_anterior,
@@ -178,16 +179,74 @@ class Liquidacion
             false
         );
 
-        // Verifica si el impuesto ambiental actual supera el límite
-        $liquidacion['ambiental'] = $liquidacion['ambiental'] > $ambiental_anterior_norma
+        $info = $this->predio->informacion_on($avaluo->vigencia);
+        $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
+
+        // Convert dates from UTC in database to local timezone
+        // TODO: This is a workaround, this is not good, this needs to be solved in another way later
+        $info_created_at = Carbon::create($info->created_at, timezone: 'America/Bogota');
+        $info_anterior_created_at = Carbon::create($info_anterior->created_at, timezone: 'America/Bogota');
+
+        $has_changed = $info_anterior === null ||
+            Carbon::create($avaluo->vigencia, timezone: 'America/Bogota')->year != $info_created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
+            ($info_anterior->area_construida == 0 && $info->area_construida > 0);
+
+        $codigo_destino_economico = $info->codigo_destino_economico ?? '';
+        $predio_destino_economico = $codigo_destino_economico->codigo ?? '';
+        //$predio_destino_economico = '';
+        $liquidacion['ambiental'] = (! $has_changed) && ($liquidacion['ambiental'] > $ambiental_anterior_norma) && $predio_destino_economico != 'R' && $predio_destino_economico != 'S'
             ? $ambiental_anterior_norma
             : $liquidacion['ambiental'];
 
         return $liquidacion;
     }
 
-    private function liquidacion_anterior($result, $current_avaluo): ?array
+    private function do_norma_bomberil($avaluo, $liquidacion, $liquidacion_anterior): array
     {
+        $estatuto = $this->estatutos
+            ->where('vigencia_desde', '<=', $avaluo->vigencia)
+            ->where('vigencia_hasta', '>=', $avaluo->vigencia)
+            ->first();
+
+        $estatuto->norma_bomberil_tasa ??= 100;
+
+        $bomberil_anterior = $liquidacion_anterior['bomberil'];
+        $bomberil_anterior_norma = $bomberil_anterior + $this->calculate_tarifa(
+            $bomberil_anterior,
+            $estatuto->norma_bomberil_tasa,
+            false
+        );
+
+        $info = $this->predio->informacion_on($avaluo->vigencia);
+        $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
+
+        // Convert dates from UTC in database to local timezone
+        // TODO: This is a workaround, this is not good, this needs to be solved in another way later
+        $info_created_at = Carbon::create($info->created_at, timezone: 'America/Bogota');
+        $info_anterior_created_at = Carbon::create($info_anterior->created_at, timezone: 'America/Bogota');
+
+        $has_changed = $info_anterior === null ||
+            Carbon::create($avaluo->vigencia, timezone: 'America/Bogota')->year != $info_created_at->year ||
+            Carbon::create($liquidacion_anterior['vigencia'], timezone: 'America/Bogota')->year != $info_anterior_created_at->year ||
+            ($info_anterior->area_construida == 0 && $info->area_construida > 0);
+
+        $codigo_destino_economico = $info->codigo_destino_economico ?? '';
+        $predio_destino_economico = $codigo_destino_economico->codigo ?? '';
+        //$predio_destino_economico = '';
+        $liquidacion['bomberil'] = (! $has_changed) && ($liquidacion['bomberil'] > $bomberil_anterior_norma) && $predio_destino_economico != 'R' && $predio_destino_economico != 'S'
+            ? $bomberil_anterior_norma
+            : $liquidacion['bomberil'];
+
+        return $liquidacion;
+    }
+
+    private function liquidacion_anterior($result, $current_avaluo, $recursion_level = 0): ?array
+    {
+        if ($recursion_level > 30) {
+            return null;
+        }
+
         $avaluo = $this->predio->avaluos()
             ->whereNot('tasa_por_mil', -1.0)
             ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
@@ -196,34 +255,36 @@ class Liquidacion
             return null;
         }
 
-        // Inicializamos con valores por defecto
         $liquidacion = [
             'vigencia' => $avaluo->vigencia,
             'predial' => $this->calculate_tarifa($avaluo->valor_avaluo, $avaluo->tasa_por_mil),
-            'ambiental' => 0 // Valor por defecto
+            'ambiental' => 0,
+            'bomberil' => 0,
         ];
 
-        // Solo calcular ambiental si el estatuto existe y tiene los datos necesarios
-        if (isset($result['estatuto']) && 
-        isset($result['estatuto']->ambiental_predial) && 
-        isset($result['estatuto']->ambiental_tasa) && 
-        isset($result['estatuto']->ambiental_tarifa)) {
-            $base_calculo = $result['estatuto']->ambiental_predial ? $avaluo->valor_avaluo : $avaluo->valor_avaluo;
-            $liquidacion['ambiental'] = $this->calculate_tarifa(
-                $base_calculo,
-                $result['estatuto']->ambiental_tasa,
-                $result['estatuto']->ambiental_tarifa
-            );
-        }
+        $liquidacion['ambiental'] = $this->calculate_tarifa(
+            $result['estatuto']->ambiental_predial ? $liquidacion['predial'] : $avaluo->valor_avaluo,
+            $result['estatuto']->ambiental_tasa,
+            $result['estatuto']->ambiental_tarifa
+        );
 
-        $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo);
+        $liquidacion['bomberil'] = $this->calculate_tarifa(
+            $result['estatuto']->bomberil_predial ? $liquidacion['predial'] : $avaluo->valor_avaluo,
+            $result['estatuto']->bomberil_tasa,
+            $result['estatuto']->bomberil_tarifa
+        );
+
+        $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo, $recursion_level + 1);
 
         if ($liquidacion_anterior !== null) {
             $liquidacion = $this->do_norma_predial($avaluo, $liquidacion, $liquidacion_anterior);
-            
-            // Aplicar norma ambiental si está configurada
-            if (isset($result['estatuto']->norma_ambiental) && $result['estatuto']->norma_ambiental) {
+
+            if ($result['estatuto']->norma_ambiental) {
                 $liquidacion = $this->do_norma_ambiental($avaluo, $liquidacion, $liquidacion_anterior);
+            }
+
+            if ($result['estatuto']->norma_bomberil) {
+                $liquidacion = $this->do_norma_bomberil($avaluo, $liquidacion, $liquidacion_anterior);
             }
         }
 
@@ -317,14 +378,23 @@ class Liquidacion
                 $result['estatuto']->bomberil_tasa,
                 $result['estatuto']->bomberil_tarifa
             );
-        }
 
-        if ($result['estatuto']->min_bomberil > 0) {
-            $result['bomberil'] = $result['bomberil'] > $result['estatuto']->min_bomberil
-                ? $result['bomberil'] : $result['estatuto']->min_bomberil;
-        }
+            if ($result['estatuto']->norma_bomberil) {
+                $liquidacion_anterior = $this->results
+                    ->where('tasa_por_mil', '<>', -1.0)
+                    ->firstWhere('vigencia', $avaluo->vigencia - 1)
+                    ?? $this->liquidacion_anterior($result, $avaluo);
 
-        
+                if ($liquidacion_anterior !== null && isset($liquidacion_anterior['bomberil'])) {
+                    $result = $this->do_norma_bomberil($avaluo, $result, $liquidacion_anterior);
+                }
+            }
+
+            if ($result['estatuto']->min_bomberil > 0) {
+                $result['bomberil'] = $result['bomberil'] > $result['estatuto']->min_bomberil
+                    ? $result['bomberil'] : $result['estatuto']->min_bomberil;
+            }
+        }
 
         if ($result['estatuto']->ambiental) {
             $result['ambiental'] = $this->calculate_tarifa(
@@ -332,16 +402,16 @@ class Liquidacion
                 $result['estatuto']->ambiental_tasa,
                 $result['estatuto']->ambiental_tarifa
             );
-        }
 
-        if ($result['estatuto']->norma_ambiental) {
-            $liquidacion_anterior = $this->results
-                ->where('tasa_por_mil', '<>', -1.0)
-                ->firstWhere('vigencia', $avaluo->vigencia - 1)
-                ?? $this->liquidacion_anterior($result, $avaluo);
-        
-            if ($liquidacion_anterior !== null && isset($liquidacion_anterior['ambiental'])) {
-                $result = $this->do_norma_ambiental($avaluo, $result, $liquidacion_anterior);
+            if ($result['estatuto']->norma_ambiental) {
+                $liquidacion_anterior = $this->results
+                    ->where('tasa_por_mil', '<>', -1.0)
+                    ->firstWhere('vigencia', $avaluo->vigencia - 1)
+                    ?? $this->liquidacion_anterior($result, $avaluo);
+
+                if ($liquidacion_anterior !== null && isset($liquidacion_anterior['ambiental'])) {
+                    $result = $this->do_norma_ambiental($avaluo, $result, $liquidacion_anterior);
+                }
             }
         }
 
@@ -391,14 +461,18 @@ class Liquidacion
                 false
             );
 
-            $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
-            $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil == 1 ? $this->calculate_tarifa(
-                $result['bomberil_intereses'],
-                $this->descuento_intereses,
-                false
-            ) : 0;
+            if ($result['estatuto']->intereses_bomberil) {
+                $result['bomberil_intereses'] = Interes::calculateMoratorio($result['bomberil'], $from, $now, $intereses);
+                // FIXME: Incorrect type boolean check for descuento_intereses_bomberil
+                $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil == 1 ? $this->calculate_tarifa(
+                    $result['bomberil_intereses'],
+                    $this->descuento_intereses,
+                    false
+                ) : 0;
+            }
 
             $result['ambiental_intereses'] = Interes::calculateMoratorio($result['ambiental'], $from, $now, $intereses);
+            // FIXME: Incorrect type boolean check for descuento_intereses_ambiental
             $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental == 1 ? $this->calculate_tarifa(
                 $result['ambiental_intereses'],
                 $this->descuento_intereses,
