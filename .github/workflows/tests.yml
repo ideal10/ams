@@ -46,7 +46,7 @@ jobs:
           ./vendor/bin/sail up -d
 
       - name: Wait for services to be ready
-        run: sleep 60
+        run: sleep 120
 
       - name: Run database migrations
         run: ./vendor/bin/sail artisan migrate --seed
