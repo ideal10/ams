@@ -18,7 +18,9 @@ RUN apt-get update && apt-get install -y \
         gd \
         mysqli \
         pdo \
-        pdo_mysql
+        pdo_mysql \
+    && curl -sLS https://getcomposer.org/installer | php -- --install-dir=/usr/bin/ --filename=composer && composer install -d /var/www/html/ \
+    && curl -sLS https://github.com/PHPOffice/PHPExcel/archive/refs/tags/1.8.2.zip -o /tmp/PHPExcel-1.8.2.zip && unzip /tmp/PHPExcel-1.8.2.zip /var/www/html && mv /var/www/html/PHPExcel-1.8.2 /var/www/html/PHPExcel
 
 # Clean up to reduce image size
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
@@ -39,6 +41,7 @@ WORKDIR /var/www/html
 
 # Ensure Apache has permissions
 RUN chown -R www-data:www-data /var/www/html
+RUN chmod -R 775 /var/www/html
 
 # Allow .htaccess overrides (if needed, you can use your own vhost config)
 RUN sed -i 's|AllowOverride None|AllowOverride All|' /etc/apache2/apache2.conf
