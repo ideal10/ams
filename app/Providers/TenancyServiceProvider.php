@@ -8,12 +8,10 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Stancl\JobPipeline\JobPipeline;
-use Stancl\Tenancy\Controllers\TenantAssetsController;
 use Stancl\Tenancy\Events;
 use Stancl\Tenancy\Jobs;
 use Stancl\Tenancy\Listeners;
 use Stancl\Tenancy\Middleware;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 
 class TenancyServiceProvider extends ServiceProvider
 {
@@ -36,7 +34,7 @@ class TenancyServiceProvider extends ServiceProvider
 
                 ])->send(function (Events\TenantCreated $event) {
                     return $event->tenant;
-                })->shouldBeQueued(false), // `false` by default, but you probably want to make this `true` for production.
+                })->shouldBeQueued(app()->isProduction()), // `false` by default, but you probably want to make this `true` for production.
             ],
             Events\SavingTenant::class => [],
             Events\TenantSaved::class => [],
@@ -45,10 +43,10 @@ class TenancyServiceProvider extends ServiceProvider
             Events\DeletingTenant::class => [],
             Events\TenantDeleted::class => [
                 JobPipeline::make([
-                    //Jobs\DeleteDatabase::class,
+                    Jobs\DeleteDatabase::class,
                 ])->send(function (Events\TenantDeleted $event) {
                     return $event->tenant;
-                })->shouldBeQueued(false), // `false` by default, but you probably want to make this `true` for production.
+                })->shouldBeQueued(app()->isProduction()), // `false` by default, but you probably want to make this `true` for production.
             ],
 
             // Domain events
@@ -102,11 +100,11 @@ class TenancyServiceProvider extends ServiceProvider
     public function boot()
     {
         $this->bootEvents();
-        $this->mapRoutes();
+
+        $this->mapOrganizationTenantRoutes();
+        $this->mapPublicTenantRoutes();
 
         $this->makeTenancyMiddlewareHighestPriority();
-
-        TenantAssetsController::$tenancyMiddleware = InitializeTenancyBySubdomain::class;
     }
 
     protected function bootEvents()
@@ -122,12 +120,16 @@ class TenancyServiceProvider extends ServiceProvider
         }
     }
 
-    protected function mapRoutes()
+    protected function mapOrganizationTenantRoutes()
     {
-        if (file_exists(base_path('routes/tenant.php'))) {
-            Route::namespace(static::$controllerNamespace)
-                ->group(base_path('routes/tenant.php'));
-        }
+        Route::namespace(static::$controllerNamespace)
+            ->group(base_path('routes/organization/tenant.php'));
+    }
+
+    protected function mapPublicTenantRoutes()
+    {
+        Route::namespace(static::$controllerNamespace)
+            ->group(base_path('routes/public/tenant.php'));
     }
 
     protected function makeTenancyMiddlewareHighestPriority()

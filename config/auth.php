@@ -14,8 +14,8 @@ return [
     */
 
     'defaults' => [
-        'guard' => 'web',
-        'passwords' => 'users',
+        'guard' => 'admin',
+        'passwords' => 'admin_users',
     ],
 
     /*
@@ -36,9 +36,19 @@ return [
     */
 
     'guards' => [
-        'web' => [
+        'admin' => [
             'driver' => 'session',
-            'provider' => 'users',
+            'provider' => 'admin_users',
+        ],
+
+        'organization' => [
+            'driver' => 'session',
+            'provider' => 'organization_users',
+        ],
+
+        'public' => [
+            'driver' => 'session',
+            'provider' => 'public_users',
         ],
     ],
 
@@ -60,15 +70,20 @@ return [
     */
 
     'providers' => [
-        'users' => [
+        'admin_users' => [
             'driver' => 'eloquent',
-            'model' => App\Models\User::class,
+            'model' => App\Admin\Models\AdminUser::class,
         ],
 
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
+        'organization_users' => [
+            'driver' => 'eloquent',
+            'model' => App\Organization\Models\OrganizationUser::class,
+        ],
+
+        'public_users' => [
+            'driver' => 'eloquent',
+            'model' => App\Public\Models\PublicUser::class,
+        ],
     ],
 
     /*
@@ -91,8 +106,22 @@ return [
     */
 
     'passwords' => [
-        'users' => [
-            'provider' => 'users',
+        'admin_users' => [
+            'provider' => 'admin_users',
+            'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'organization_users' => [
+            'provider' => 'organization_users',
+            'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'public_users' => [
+            'provider' => 'public_users',
             'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,

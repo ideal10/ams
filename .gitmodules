@@ -1,0 +1,3 @@
+[submodule "docker/legacy/src"]
+	path = docker/legacy/src
+	url = https://bitbucket.org/soportespid/financiero.git

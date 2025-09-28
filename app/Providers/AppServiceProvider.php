@@ -4,7 +4,8 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Route;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,10 +22,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Model::preventSilentlyDiscardingAttributes($this->app->isLocal());
+        Model::preventSilentlyDiscardingAttributes(app()->isLocal());
 
-        Gate::define('viewPulse', function ($user) {
-            return true;
+        Route::macro('trashedToggle', function ($prefix, $controller) {
+            $resourceRegistrar = app(\Illuminate\Routing\ResourceRegistrar::class);
+            $parameterName = $resourceRegistrar->getResourceWildcard($prefix);
+
+            Route::patch("{$prefix}/{{$parameterName}}/trashed", [$controller, 'trashedToggle'])
+                ->name("{$prefix}.trashed_toggle")
+                ->withTrashed();
         });
+
+        Relation::enforceMorphMap([
+            'property_tax_invoice' => \App\Organization\Models\Treasury\PropertyTaxInvoice::class,
+            'property_tax_account_statement' => \App\Organization\Models\Treasury\PropertyTaxAccountStatement::class,
+        ]);
     }
 }

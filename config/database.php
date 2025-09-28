@@ -15,7 +15,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'central'),
+    'default' => env('DB_CONNECTION', 'mysql'),
 
     /*
     |--------------------------------------------------------------------------
@@ -34,14 +34,14 @@ return [
     */
 
     'connections' => [
-        'central' => [
-            'driver' => 'mariadb',
+        'mysql' => [ // Default connection
+            'driver' => env('DB_DRIVER', 'mariadb'),
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'ams'),
-            'username' => env('DB_USERNAME', 'ams'),
-            'password' => env('DB_PASSWORD', 'localamssecret'),
+            'username' => env('DB_USERNAME', ''),
+            'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
@@ -55,11 +55,11 @@ return [
         ],
 
         'financiero' => [
-            'driver' => 'mysql',
-            'url' => env('DATABASE_URL'),
+            'driver' => env('FINANCIERO_DB_DRIVER', 'mysql'),
+            'url' => env('FINANCIERO_DATABASE_URL'),
             'host' => env('FINANCIERO_DB_HOST', '127.0.0.1'),
             'port' => env('FINANCIERO_DB_PORT', '3306'),
-            //'database' => env('FINANCIERO_DB_DATABASE'),
+            'database' => env('FINANCIERO_DB_DATABASE'),
             //'username' => env('FINANCIERO_DB_USERNAME'),
             //'password' => env('FINANCIERO_DB_PASSWORD', ''),
             'unix_socket' => env('FINANCIERO_DB_SOCKET', ''),

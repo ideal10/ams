@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.1] - 2025-09-27
+
+refactor: project structure, Sail, TypeScript frontend and Treasury rename
+
+- Laravel Sail setup, folder structure documentation and restructured route files and namespaces.
+- Frontend rewritten in TypeScript and Bootstrap in place of Flowbite; cross-domain tenancy redirect disabled.
+- Tesoreria module renamed Treasury and organization frontend moved; unused blade templates removed.
+- Property tax assessment work in progress.
+
 ## [0.2.0] - 2025-05-28
 
 feat(facturas): v0.2 baseline from the financiero_ams fork, mass invoices and resolutions PDF

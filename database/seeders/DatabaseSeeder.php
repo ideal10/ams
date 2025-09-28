@@ -13,45 +13,45 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        \App\Models\Tesoreria\UnidadMonetaria::create([
+        \App\Organization\Models\Treasury\UnidadMonetaria::create([
             'nombre' => 'UVT'
         ]);
 
-        \App\Models\Tesoreria\UnidadMonetaria::create([
+        \App\Organization\Models\Treasury\UnidadMonetaria::create([
             'nombre' => 'SMMLV'
         ]);
 
-        $unidad = \App\Models\Tesoreria\UnidadMonetaria::create([
+        $unidad = \App\Organization\Models\Treasury\UnidadMonetaria::create([
             'nombre' => 'Unidad'
         ]);
 
         for ($i = 1970; $i <= now()->year; $i++) {
-            \App\Models\Tesoreria\VigenciaUnidadMonetaria::create([
+            \App\Organization\Models\Treasury\VigenciaUnidadMonetaria::create([
                 'vigencia' => $i,
                 'unidad_monetaria_id' => $unidad->id,
                 'valor' => 1
             ]);
         }
 
-        \App\Models\Tesoreria\PredioTipo::create([
+        \App\Organization\Models\Treasury\PredioTipo::create([
             'nombre' => 'Rural',
             'codigo' => '00'
         ]);
 
-        \App\Models\Tesoreria\PredioTipo::create([
+        \App\Organization\Models\Treasury\PredioTipo::create([
             'nombre' => 'Urbano',
             'codigo' => '01'
         ]);
 
         for ($i = 1; $i <= 6; $i++) {
-            \App\Models\Tesoreria\PredioEstrato::create([
+            \App\Organization\Models\Treasury\PredioEstrato::create([
                 'estrato' => $i
             ]);
         }
 
         if (Storage::disk('data')->exists('interes.json')) {
             foreach(json_decode(Storage::disk('data')->get('interes.json'))->interes as $interes) {
-                \App\Models\Tesoreria\Interes::create([
+                \App\Organization\Models\Treasury\Interes::create([
                     'vigencia' => $interes->vigencia,
                     'mes' => $interes->mes,
                     'moratorio' => $interes->moratorio,

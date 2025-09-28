@@ -5,11 +5,13 @@
          colors="true"
 >
     <testsuites>
-        <testsuite name="Unit">
-            <directory>tests/Unit</directory>
-        </testsuite>
-        <testsuite name="Feature">
-            <directory>tests/Feature</directory>
+        <testsuite name="Organization">
+            <testsuite name="Unit">
+                <directory>tests/Organization/Unit</directory>
+            </testsuite>
+            <testsuite name="Feature">
+                <directory>tests/Organization/Feature</directory>
+            </testsuite>
         </testsuite>
     </testsuites>
     <source>
@@ -19,7 +21,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BCRYPT_ROUNDS" value="10"/>
         <env name="CACHE_DRIVER" value="array"/>
         <env name="DB_DATABASE" value="testing"/>
         <env name="MAIL_MAILER" value="array"/>

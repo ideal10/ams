@@ -17,7 +17,7 @@ class RouteServiceProvider extends ServiceProvider
      *
      * @var string
      */
-    public const HOME = '/home';
+    public const HOME = '/';
 
     /**
      * Define your route model bindings, pattern filters, and other route configuration.
@@ -29,29 +29,17 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         $this->routes(function () {
-            $this->mapApiRoutes();
-            $this->mapWebRoutes();
+            $this->mapAdminRoutes();
         });
     }
 
-    protected function mapWebRoutes()
+    protected function mapAdminRoutes()
     {
         foreach ($this->centralDomains() as $domain) {
-            Route::middleware('web')
+            Route::middleware(['web', 'admin'])
                 ->domain($domain)
                 ->namespace($this->namespace)
-                ->group(base_path('routes/web.php'));
-        }
-    }
-
-    protected function mapApiRoutes()
-    {
-        foreach ($this->centralDomains() as $domain) {
-            Route::prefix('api')
-                ->domain($domain)
-                ->middleware('api')
-                ->namespace($this->namespace)
-                ->group(base_path('routes/api.php'));
+                ->group(base_path('routes/admin/web.php'));
         }
     }
 
