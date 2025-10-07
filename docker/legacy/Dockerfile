@@ -1,14 +1,29 @@
 FROM php:7.4-apache
 
-# Install dependencies and PHP extensions
-RUN apt-get update && apt-get install -y \
-    libonig-dev \
-    libzip-dev \
-    libxml2-dev \
-    libpng-dev \
-    libjpeg-dev \
-    libfreetype6-dev \
-    unzip \
+LABEL maintainer="Joseph Diaz"
+
+ARG NODE_VERSION=22
+
+WORKDIR /var/www/html
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=UTC
+
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+RUN echo "Acquire::http::Pipeline-Depth 0;" > /etc/apt/apt.conf.d/99custom && \
+    echo "Acquire::http::No-Cache true;" >> /etc/apt/apt.conf.d/99custom && \
+    echo "Acquire::BrokenProxy    true;" >> /etc/apt/apt.conf.d/99custom
+
+RUN apt-get update && apt-get upgrade -y \
+    && mkdir -p /etc/apt/trusted.gpg.d \
+    && apt-get install -y gnupg curl ca-certificates zip unzip libonig-dev libzip-dev libxml2-dev libpng-dev libjpeg-dev libfreetype6-dev \
+    && curl -sLS https://getcomposer.org/installer | php -- --install-dir=/usr/bin/ --filename=composer \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/trusted.gpg.d/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/trusted.gpg.d/nodesource.gpg] https://deb.nodesource.com/node_$NODE_VERSION.x nodistro main" > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update \
+    && apt-get install -y nodejs \
+    && npm install -g npm \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) \
         mbstring \
@@ -18,34 +33,24 @@ RUN apt-get update && apt-get install -y \
         gd \
         mysqli \
         pdo \
-        pdo_mysql \
-    && curl -sLS https://getcomposer.org/installer | php -- --install-dir=/usr/bin/ --filename=composer && composer install -d /var/www/html/ \
-    && curl -sLS https://github.com/PHPOffice/PHPExcel/archive/refs/tags/1.8.2.zip -o /tmp/PHPExcel-1.8.2.zip && unzip /tmp/PHPExcel-1.8.2.zip /var/www/html && mv /var/www/html/PHPExcel-1.8.2 /var/www/html/PHPExcel
+        pdo_mysql
 
-# Clean up to reduce image size
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Install Xdebug (compatible version)
 RUN pecl install xdebug-3.1.6 \
     && docker-php-ext-enable xdebug
 
-# Enable Apache modules
 RUN a2enmod rewrite
 
-# Initialization script
 COPY init-app.sh /usr/local/bin/init-app.sh
 RUN chmod +x /usr/local/bin/init-app.sh
 
-# Set working directory
-WORKDIR /var/www/html
-
-# Ensure Apache has permissions
 RUN chown -R www-data:www-data /var/www/html
 RUN chmod -R 775 /var/www/html
 
-# Allow .htaccess overrides (if needed, you can use your own vhost config)
 RUN sed -i 's|AllowOverride None|AllowOverride All|' /etc/apache2/apache2.conf
 
-# Start init script and Apache
+EXPOSE 80/tcp
+
 ENTRYPOINT ["/usr/local/bin/init-app.sh"]
 CMD ["apache2-foreground"]
