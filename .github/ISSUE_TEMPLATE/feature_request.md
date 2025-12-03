@@ -1,32 +1,32 @@
 ---
 name: Feature Request
-about: Propose a new feature or enhancement for Financiero AMS
+about: Propose a new feature or enhancement for FinancieroAMS
 title: "[FEATURE] "
 labels: enhancement
 assignees: ''
 
 ---
 
-## ✨ Feature Summary
+## Feature Summary
 
 _A concise overview of the proposed feature or improvement._
 
-## 📋 Description
+## Description
 
 _Describe the functionality and what it should do. Include business or technical context if applicable._
 
-## 📐 Acceptance Criteria
+## Acceptance Criteria
 
 - [ ] Clear criteria or conditions that define when the feature is considered complete.
 
-## 🤝 Stakeholders or Users
+## Stakeholders or Users
 
 _Who requested or benefits from this feature? (e.g. user type, admin, public user)_
 
-## 📎 Related Modules or Screens
+## Related Modules or Screens
 
 _If this touches specific areas (e.g. predios, carteras, acuerdos), list them._
 
-## 💡 Additional Notes
+## Additional Notes
 
 _Other ideas, alternatives considered, or related tickets._

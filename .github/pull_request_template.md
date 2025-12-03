@@ -1,25 +1,28 @@
-# 📦 Pull Request Summary
+# Pull Request Summary
 
 <!-- Provide a short summary of your changes. What does this PR do? -->
 
-## 🧾 Related Issue(s)
+## Related Issue(s)
 
 Closes #ISSUE_ID
 Related to #ISSUE_ID
 
-## 🔍 Description
+## Description
 
-### ✨ Features / Fixes
+### Features / Fixes
+
 <!-- Bullet list of features added or bugs fixed -->
+
 - Added/Fixed: ...
 - Refactored: ...
 - Updated: ...
 
-### 📸 Screenshots (if UI changed)
+### Screenshots (if UI changed)
+
 <!-- If frontend was changed, include before/after screenshots -->
 <!-- You can also link to Figma or design references if applicable -->
 
-## ✅ Checklist
+## Checklist
 
 - [ ] Code compiles and runs correctly
 - [ ] Unit and/or feature tests added or updated
@@ -29,10 +32,10 @@ Related to #ISSUE_ID
 - [ ] Frontend changes reviewed on all screen sizes
 - [ ] Backend changes follow existing conventions and structure
 
-## 🧪 How to Test
+## How to Test
 
 <!-- Describe how reviewers can test this PR locally. Include any steps, routes, credentials, etc. -->
 
-## 🧠 Notes for Reviewers
+## Notes for Reviewers
 
 <!-- Anything you want reviewers to keep in mind or specific feedback you're looking for -->

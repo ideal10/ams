@@ -1,0 +1,31 @@
+import type { Timestamps } from '@/shared/Types/Timestamps';
+import type { SoftDeletes } from '@/shared/Types/SoftDeletes';
+import type { PropertyTaxAssessmentDetail } from './PropertyTaxAssessmentDetail';
+import type { PropertyRecord } from './PropertyRecord';
+import type { PropertyTaxStatute } from './property-tax-settings/PropertyTaxStatute';
+import type { PropertyTaxIncentiveDiscount } from './property-tax-settings/PropertyTaxIncentiveDiscount';
+import type { PropertyTaxInterestDiscount } from './property-tax-settings/PropertyTaxInterestDiscount';
+import type { PropertyTaxAccountStatement } from './PropertyTaxAccountStatement';
+
+export type PropertyTaxAssessment = {
+    id?: number;
+    fiscal_year: number;
+    total_value: number;
+    total_interest: number;
+    total_incentive_discount: number;
+    total_interest_discount: number;
+    total: number;
+    days_of_delay: number | null;
+    details?: Array<PropertyTaxAssessmentDetail>;
+    record?: PropertyRecord;
+    statute?: PropertyTaxStatute;
+    incentive_discount?: PropertyTaxIncentiveDiscount | null;
+    interest_discount?: PropertyTaxInterestDiscount | null;
+    assessable?: PropertyTaxAccountStatement | any | null;
+    record_id?: number;
+    statute_id?: number;
+    incentive_discount_id?: number | null;
+    interest_discount_id?: number | null;
+    assessable_type?: string | null;
+    assessable_id?: number | null;
+} & Timestamps & SoftDeletes;

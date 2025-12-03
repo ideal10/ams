@@ -1,6 +1,5 @@
 <?php
 
-use App\Organization\Models\OrganizationUser;
 use Illuminate\Support\Facades\Broadcast;
 
 /*

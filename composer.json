@@ -6,30 +6,32 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "barryvdh/laravel-dompdf": "^3.1",
-        "doctrine/dbal": "^4.2",
-        "guzzlehttp/guzzle": "^7.9",
+        "doctrine/dbal": "^4.4",
+        "guzzlehttp/guzzle": "^7.10",
         "inertiajs/inertia-laravel": "^2.0",
-        "laravel/framework": "^12.19",
-        "laravel/pennant": "^1.17",
+        "laravel/framework": "^12.40",
+        "laravel/pennant": "^1.18",
         "laravel/pulse": "^1.4",
-        "laravel/sanctum": "^4.1",
-        "laravel/telescope": "^5.9",
+        "laravel/sanctum": "^4.2",
+        "laravel/telescope": "^5.15",
         "laravel/tinker": "^2.10",
         "milon/barcode": "^12.0",
-        "phpoffice/phpspreadsheet": "^4.4",
+        "phpoffice/phpspreadsheet": "^5.3",
         "pusher/pusher-php-server": "^7.2",
-        "stancl/tenancy": "^3.9",
-        "tightenco/ziggy": "^2.5"
+        "spatie/laravel-activitylog": "^4.10",
+        "spatie/laravel-pdf": "^1.8",
+        "spatie/laravel-permission": "^6.23",
+        "stancl/tenancy": "^3.9.1",
+        "tightenco/ziggy": "^2.6",
+        "fakerphp/faker": "^1.24",
+        "mockery/mockery": "^1.6"
     },
     "require-dev": {
-        "barryvdh/laravel-ide-helper": "^3.5",
-        "fakerphp/faker": "^1.24",
-        "laravel/pint": "^1.23",
-        "laravel/sail": "^1.43",
-        "mockery/mockery": "^1.6",
+        "barryvdh/laravel-ide-helper": "^3.6",
+        "laravel/pint": "^1.26",
+        "laravel/sail": "^1.48",
         "nunomaduro/collision": "^8.8",
-        "phpunit/phpunit": "^12.2",
+        "phpunit/phpunit": "^12.4",
         "spatie/laravel-ignition": "^2.9"
     },
     "autoload": {
@@ -54,15 +56,17 @@
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
-            "Illuminate\\Foundation\\ComposerScripts::postUpdate",
-            "@php artisan ide-helper:generate",
-            "@php artisan ide-helper:models --nowrite --write-eloquent-helper"
+            "Illuminate\\Foundation\\ComposerScripts::postUpdate"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
+        ],
+        "ide-helper": [
+            "@php artisan ide-helper:generate",
+            "@php artisan ide-helper:models --nowrite --write-eloquent-helper"
         ]
     },
     "extra": {

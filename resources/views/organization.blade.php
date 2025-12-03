@@ -9,7 +9,7 @@
         @inertiaHead
     </head>
 
-    <body class="dark">
+    <body>
         @inertia('organization-app')
     </body>
 </html>

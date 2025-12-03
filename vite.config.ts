@@ -9,6 +9,8 @@ export default defineConfig({
             input: [
                 'resources/css/admin.scss',
                 'resources/js/admin/app.ts',
+                'resources/css/organization.scss',
+                'resources/js/organization/app.ts',
                 'resources/css/public.scss',
                 'resources/js/public/app.ts',
             ],
