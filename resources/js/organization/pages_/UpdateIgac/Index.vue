@@ -1,6 +1,6 @@
 <script setup>
 import Layout from '@/organization/Layouts/Default.vue'
-import Table from '@/shared/Components/SimpleTable.vue'
+import Table from '@/shared/components/SimpleTable.vue'
 import { ref } from 'vue'
 import { router, Link } from '@inertiajs/vue3'
 import { FwbButton, FwbModal } from 'flowbite-vue'

@@ -2,10 +2,10 @@
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
-import Table from '@/shared/Components/SimpleTable.vue';
-import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/SimpleTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/organization/types/treasury/PropertyTaxAssessment';
 
 const routePrefix = 'org.treasury.assessments';

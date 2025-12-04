@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './Form.vue';
 import type { Tenant } from '@/admin/types/Tenant';
+
+const routePrefix = 'admin.tenants';
 
 const form = useForm<Tenant>({
     name: '',
@@ -27,8 +29,7 @@ const form = useForm<Tenant>({
     <Layout title="Create Tenant">
         <template #actions>
             <ActionButtons
-                enable-submit
-                @submit="form.post(route('admin.tenants.store'))"
+                enable-submit @submit="form.post(route(routePrefix + '.store'))"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

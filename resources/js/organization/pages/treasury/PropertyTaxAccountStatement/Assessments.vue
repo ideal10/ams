@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import { inject } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Table from '@/shared/Components/SimpleTable.vue';
+import Table from '@/shared/components/SimpleTable.vue';
 import type { Ref } from 'vue';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/organization/types/treasury/PropertyTaxAssessment';
 
 const i18Key = 'treasury.property_tax_settings.property_tax_rate_setting_type';

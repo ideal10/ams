@@ -2,12 +2,12 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/organization/Layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
-import LengthAwarePaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import PropertyComponent from '@/organization/Pages/Treasury/Property/Property.vue';
 import Assessments from './Assessments.vue';
 import AssessmentDetail from './AssessmentDetail.vue';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/organization/types/treasury/PropertyTaxAssessment';
 import type { Property } from '@/organization/types/treasury/Property';
 import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';

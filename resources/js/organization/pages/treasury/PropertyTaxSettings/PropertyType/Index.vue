@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
-import Table from '@/shared/Components/SimpleTable.vue';
-import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/SimpleTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { PropertyType } from '@/organization/types/treasury/property-tax-settings/PropertyType';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 const routePrefix = 'org.treasury.property_tax_settings.property_types';
 

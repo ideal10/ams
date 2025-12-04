@@ -1,5 +1,5 @@
 <script setup>
-import Table from '@/shared/Components/SimpleTable.vue';
+import Table from '@/shared/components/SimpleTable.vue';
 
 defineProps({ predialIgacUpdate: Object });
 </script>

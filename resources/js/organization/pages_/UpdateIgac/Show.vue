@@ -1,6 +1,6 @@
 <script setup>
 import Layout from '@/organization/Layouts/Default.vue'
-import Table from '@/shared/Components/SimpleTable.vue'
+import Table from '@/shared/components/SimpleTable.vue'
 import { router, Link } from '@inertiajs/vue3'
 
 const props = defineProps({ errors: Object, resolucion: Number, data: Array || [] })

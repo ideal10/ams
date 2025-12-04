@@ -2,11 +2,11 @@
 import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
-import Table from '@/shared/Components/SimpleTable.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/SimpleTable.vue';
 import InlineToggle from '@/organization/Components/InlineToggle.vue';
-import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInterestDiscount } from '@/organization/types/treasury/property-tax-settings/PropertyTaxInterestDiscount';
 
 const routePrefix = 'org.treasury.property_tax_settings.interest_discounts';

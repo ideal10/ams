@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import Layout from '@/organization/Layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 
 const routePrefix = 'org.treasury';
 </script>

@@ -3,8 +3,12 @@ import { ref, computed } from 'vue';
 import type { InertiaForm } from '@inertiajs/vue3';
 import type { Tenant } from '@/admin/types/Tenant';
 import { processorDefaults, type PaymentProcessors } from '@/admin/types/PaymentProcessors';
+import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
 
-const { form } = defineProps<{ form: InertiaForm<Tenant> }>();
+const { form, databaseCredentials } = defineProps<{
+    form: InertiaForm<Tenant>,
+    databaseCredentials?: DatabaseCredentials
+}>();
 
 const imagePreview = computed(() => {
     return form.image_file ? URL.createObjectURL(form.image_file) : null
@@ -69,6 +73,22 @@ function removeImage() {
                 </div>
 
                 <button type="button" class="btn btn-primary" @click="addEmptyDomain" :disabled="!canAddEmptyDomain">Add Empty Domain</button>
+            </div>
+        </div>
+
+        <div v-if="databaseCredentials" class="mb-5">
+            <h3 class="mb-4">Database Credentials</h3>
+
+            <div class="mb-3 row">
+                <div class="col">
+                    <label for="database_credentials_database" class="form-label">Database</label>
+                    <input type="text" id="database_credentials_database" class="form-control" disabled v-model="databaseCredentials.database">
+                </div>
+
+                <div class="col">
+                    <label for="database_credentials_username" class="form-label">Username</label>
+                    <input type="text" id="database_credentials_username" class="form-control" disabled v-model="databaseCredentials.username">
+                </div>
             </div>
         </div>
 

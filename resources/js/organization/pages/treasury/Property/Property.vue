@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { inject, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Table from '@/shared/Components/SimpleTable.vue';
-import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
+import Table from '@/shared/components/SimpleTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { Property } from '@/organization/types/treasury/Property';
 import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Print } from '@/shared/format_plugin';
 import InlineToggle from '@/organization/Components/InlineToggle.vue';
 

@@ -12,6 +12,9 @@ use Inertia\Response;
 
 class TenantController extends Controller
 {
+    protected const INERTIA_PREFIX = 'tenants';
+    protected const ROUTE_PREFIX = 'admin.tenants';
+
     public function index(): Response
     {
         $filterSearch = request()->query('search');
@@ -26,12 +29,12 @@ class TenantController extends Controller
             )
             ->paginate(15)->withQueryString();
 
-        return Inertia::render('Tenant/Index', ['tenants' => $tenants]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['tenants' => $tenants]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('Tenant/Create');
+        return Inertia::render(static::INERTIA_PREFIX.'/Create');
     }
 
     public function store(StoreTenantRequest $request): RedirectResponse
@@ -58,12 +61,20 @@ class TenantController extends Controller
             $tenant->createDomain($domain);
         }
 
-        return to_route('admin.tenants.index')->with(['success' => 'Tenant creado exitosamente']);
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant creado exitosamente']);
     }
 
     public function edit(Tenant $tenant): Response
     {
-        return Inertia::render('Tenant/Edit', ['tenant' => $tenant->load('domains')]);
+        $database_credentials = [
+            'database' => $tenant->tenancy_db_name,
+            'username' => $tenant->tenancy_db_username,
+        ];
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
+            'tenant' => $tenant->load('domains'),
+            'databaseCredentials' => $database_credentials
+        ]);
     }
 
     public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
@@ -90,7 +101,7 @@ class TenantController extends Controller
 
         $tenant->domains()->upsert($domains, ['domain']);
 
-        return to_route('admin.tenants.index')->with(['success' => 'Tenant actualizado exitosamente']);
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant actualizado exitosamente']);
     }
 
     public function destroy(Tenant $tenant): RedirectResponse

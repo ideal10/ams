@@ -20,19 +20,21 @@ defineProps<{ title?: string }>();
 
             <hr>
 
+            <!--
             <ul class="nav nav-pills flex-column mb-auto">
                 <li>
-                    <Link :href="route('admin.dashboard')" class="nav-link" :class="[$page.component === 'AdminDashboard' ? 'active' : 'link-body-emphasis']">
+                    <Link :href="route('admin.dashboard')" class="nav-link" :class="[$page.component === 'Dashboard' ? 'active' : 'link-body-emphasis']">
                         Dashboard
                     </Link>
                 </li>
 
                 <li>
-                    <Link :href="route('admin.tenants.index')" class="nav-link" :class="[$page.component.startsWith('Tenant/') ? 'active' : 'link-body-emphasis']">
+                    <Link :href="route('admin.tenants.index')" class="nav-link link-body-emphasis">
                         Tenants
                     </Link>
                 </li>
             </ul>
+            -->
         </section>
 
         <div class="flex-grow-1 d-flex flex-column">
@@ -43,6 +45,7 @@ defineProps<{ title?: string }>();
             <section id="content" class="overflow-y-scroll p-4 pt-0" scroll-region="">
                 <div v-if="title">
                     <h2>{{ title }}</h2>
+
                     <hr>
                 </div>
 

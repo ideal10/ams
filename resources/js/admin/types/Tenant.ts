@@ -1,6 +1,6 @@
-import type { PaymentProcessors } from "./PaymentProcessors";
-import type { LegacyDatabaseCredentials } from "./LegacyDatabaseCredentials";
-import type { Domain } from "./Domain";
+import type { PaymentProcessors } from "@/admin/types/PaymentProcessors";
+import type { DatabaseCredentials } from "@/shared/types/DatabaseCredentials";
+import type { Domain } from "@/admin/types/Domain";
 
 export type Tenant = {
     id?: string;
@@ -18,7 +18,7 @@ export type Tenant = {
     bank_account: string | null;
     payment_processors: PaymentProcessors;
     test_payment_processors: PaymentProcessors;
-    legacy_database_credentials: LegacyDatabaseCredentials;
+    legacy_database_credentials: DatabaseCredentials;
     domains: Domain[];
     created_at?: string | null;
     updated_at?: string | null;

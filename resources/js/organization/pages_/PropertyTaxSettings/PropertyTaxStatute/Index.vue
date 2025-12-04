@@ -1,6 +1,6 @@
 <script setup>
 import Layout from '@/organization/Layouts/Default.vue'
-import Table from '@/shared/Components/SimpleTable.vue'
+import Table from '@/shared/components/SimpleTable.vue'
 //import StateIndicator from '@/Components/StateIndicator.vue'
 import { router } from '@inertiajs/vue3'
 import axios from 'axios'

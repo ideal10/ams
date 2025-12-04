@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
-import ActionButtons from '@/shared/Components/ActionButtons.vue';
-import Table from '@/shared/Components/SimpleTable.vue';
-import PaginatorLinks from '@/shared/Components/Pagination/LengthAwarePaginatorLinks.vue';
-import type { SharedPageProps } from '@/shared/Types/SharedPageProps';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/SimpleTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Tenant } from '@/admin/types/Tenant';
 import { watch } from 'vue';
 
+const routePrefix = 'admin.tenants';
+
 defineProps<{ tenants: LengthAwarePaginator<Tenant> }>();
 
-const { props: { flash: { success } } } = usePage<SharedPageProps>();
-
 const filters = ref({
-    search: route().queryParams.search || null,
+    search: route().queryParams?.search ?? null,
 });
 watch(filters, (filters) => {
     router.reload({ data: { ...filters, page: null } });
@@ -26,7 +25,7 @@ watch(filters, (filters) => {
     <Layout title="Tenants">
         <template #actions>
             <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
-                @create="router.get(route('admin.tenants.create'))"
+                @create="router.get(route(routePrefix + '.create'))"
             ></ActionButtons>
         </template>
 
@@ -39,7 +38,7 @@ watch(filters, (filters) => {
 
         <Table :headers="['Id', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
             <template #rows>
-                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(route('admin.tenants.edit', tenant.id))">
+                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(route(routePrefix + '.edit', tenant.id))">
                     <td class="text-center">{{ tenant.id }}</td>
                     <td class="text-center">{{ tenant.name }}</td>
                     <td class="text-center">{{ tenant.entity }}</td>

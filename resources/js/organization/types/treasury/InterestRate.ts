@@ -1,5 +1,5 @@
-import type { Timestamps } from '@/shared/Types/Timestamps';
-import type { SoftDeletes } from '@/shared/Types/SoftDeletes';
+import type { Timestamps } from '@/shared/types/Timestamps';
+import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 
 export type InterestRate = {
     id?: number;

@@ -1,6 +1,6 @@
 <script setup>
 import Layout from '@/organization/Layouts/Default.vue'
-import Table from '@/shared/Components/SimpleTable.vue'
+import Table from '@/shared/components/SimpleTable.vue'
 
 const props = defineProps({ errors: Object, facturaMasiva: Object, resolucions: Array || [] })
 const title = 'Factura Masiva Consulta #' + props.facturaMasiva.id

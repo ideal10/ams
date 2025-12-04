@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import type { LengthAwarePaginator } from '@/shared/Types/Pagination';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 defineProps<{ paginator: LengthAwarePaginator<any> }>();
 </script>

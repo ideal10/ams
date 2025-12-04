@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import type { CursorPaginator } from '@/shared/Types/Pagination';
+import type { CursorPaginator } from '@/shared/types/Pagination';
 
 defineProps<{ paginator: CursorPaginator<any> }>();
 </script>
