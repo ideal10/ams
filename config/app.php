@@ -70,7 +70,8 @@ return [
     |
     */
 
-    'timezone' => 'America/Bogota', // TODO: Revert to UTC
+    'timezone' => 'UTC',
+    'user_timezone' => 'America/Bogota',
 
     /*
     |--------------------------------------------------------------------------

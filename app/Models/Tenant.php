@@ -12,6 +12,20 @@ use Stancl\Tenancy\Database\Models\Domain;
 
 /**
  * Tenant
+ *
+ * @property string $id
+ * @property string $name
+ * @property string $entity
+ * @property string $department
+ * @property string $identification_number
+ * @property string $slogan
+ * @property string $address
+ * @property string $email
+ * @property string $website
+ * @property string $phone_number
+ * @property string $bank_account
+ * @property string $created_at
+ * @property string $updated_at
  */
 class Tenant extends BaseTenant implements TenantWithDatabase
 {

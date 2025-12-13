@@ -21,7 +21,11 @@ return [
 
     'allowed_origins' => ['*'],
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '^https?://.*\.laravel$',
+        '^https?://.*\.127\.0\.0\.1$',
+        '^https?://.*\.ams.ideal-10\.com$'
+    ],
 
     'allowed_headers' => ['*'],
 

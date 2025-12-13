@@ -1,15 +1,14 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::name('org.')
 ->prefix('org')
 ->middleware(['web', 'tenancy', 'organization'])
 ->group(function () {
-    Route::get('/login', fn () => Inertia::render('Login'))->name('login');
+    require __DIR__.'/auth.php';
 
-    Route::get('/', fn () => Inertia::render('Index'))->name('index');
+    Route::get('/', fn () => to_route('org.treasury.account_statements.index'))->name('index');
 
     require __DIR__ . '/treasury.php';
     // require __DIR__ . '/gestion_humana.php';

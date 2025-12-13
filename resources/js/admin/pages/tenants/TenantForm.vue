@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import type { InertiaForm } from '@inertiajs/vue3';
-import type { Tenant } from '@/admin/types/Tenant';
-import { processorDefaults, type PaymentProcessors } from '@/admin/types/PaymentProcessors';
+import type { Tenant } from '@/shared/types/models/Tenant';
+import { processorDefaults, type PaymentProcessors } from '@/shared/types/PaymentProcessors';
 import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
 
 const { form, databaseCredentials } = defineProps<{

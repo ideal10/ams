@@ -2,29 +2,40 @@
 
 namespace App\Admin\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * AdminUser
+ *
+ * @property int $id
+ * @property string $name
+ * @property string $username
+ * @property string $password
+ * @property \Illuminate\Support\Carbon|null $last_login_at
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ */
 class AdminUser extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    protected $table = 'admin_users';
+
     protected $fillable = [
         'name',
         'username',
-        'password',
-        'theme',
-        'last_login_at'
+        'password'
     ];
 
     protected $hidden = [
         'password'
     ];
 
-    protected $casts = [
-        'password' => 'hashed',
-    ];
+    protected function casts(): array
+    {
+        return ['password' => 'hashed'];
+    }
 }

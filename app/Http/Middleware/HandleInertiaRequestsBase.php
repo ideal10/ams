@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -33,24 +34,16 @@ class HandleInertiaRequestsBase extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'warning' => fn () => $request->session()->get('warning'),
             ],
-            /*
-            'tenant' => fn () => tenant() ? tenant()->only(
-                'nombre',
-                'departamento',
-                'nit',
-                'lema',
-                'imagen',
-                'direccion',
-                'entidad',
-                'correo',
-                'pagina',
-                'pasarela_pago'
-            ) : null,
 
-            'user' => fn () => tenant() && $request->user()
-                ? $request->user()->only('id', 'name', 'username', 'theme')
-                : null,
-            */
+            'tenant' => function () {
+                $tenant = tenant();
+
+                if ($tenant instanceof Tenant) {
+                    return $tenant->except(['id']);
+                }
+
+                return null;
+            }
         ]);
     }
 }

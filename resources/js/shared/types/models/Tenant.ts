@@ -1,6 +1,7 @@
-import type { PaymentProcessors } from "@/admin/types/PaymentProcessors";
+import type { PaymentProcessors } from "@/shared/types/PaymentProcessors";
 import type { DatabaseCredentials } from "@/shared/types/DatabaseCredentials";
-import type { Domain } from "@/admin/types/Domain";
+import type { Domain } from "@/shared/types/models/Domain";
+import type { Timestamps } from "@/shared/types/Timestamps";
 
 export type Tenant = {
     id?: string;
@@ -20,6 +21,4 @@ export type Tenant = {
     test_payment_processors: PaymentProcessors;
     legacy_database_credentials: DatabaseCredentials;
     domains: Domain[];
-    created_at?: string | null;
-    updated_at?: string | null;
-}
+} & Timestamps;

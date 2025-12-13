@@ -13,9 +13,6 @@ class VerifyCsrfToken extends Middleware
      */
     protected $except = [
         'api/*',
-        'wompi/webhook',
-        'wompi/sandbox_webhook',
-        'local/ecollect/transaction',
-        '*/pago_confirmado_nuvei',
+        '*'
     ];
 }

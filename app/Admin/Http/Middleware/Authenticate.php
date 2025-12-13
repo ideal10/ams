@@ -9,8 +9,7 @@ class Authenticate extends Middleware
 {
     protected function authenticate($request, array $guards)
     {
-        $this->auth->shouldUse('admin');
-        parent::authenticate($request, ['admin']);
+        parent::authenticate($request, array_merge($guards, ['admin']));
     }
 
     protected function redirectTo(Request $request): ?string

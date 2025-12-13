@@ -97,9 +97,7 @@ class TenantController extends Controller
 
         $tenant->update($data);
 
-        $domains = array_map(fn ($d) => ['domain' => $d], $request->validated('domains'));
-
-        $tenant->domains()->upsert($domains, ['domain']);
+        $tenant->domains()->upsert($request->validated('domains'), ['domain']);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant actualizado exitosamente']);
     }

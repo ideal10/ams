@@ -2,8 +2,8 @@
 import { useForm } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Form from './Form.vue';
-import type { Tenant } from '@/admin/types/Tenant';
+import Form from './TenantForm.vue';
+import type { Tenant } from '@/shared/types/models/Tenant';
 
 const routePrefix = 'admin.tenants';
 

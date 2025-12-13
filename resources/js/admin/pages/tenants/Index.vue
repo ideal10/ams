@@ -3,10 +3,10 @@ import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Table from '@/shared/components/SimpleTable.vue';
+import Table from '@/shared/components/Table.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import type { Tenant } from '@/admin/types/Tenant';
+import type { Tenant } from '@/shared/types/models/Tenant';
 import { watch } from 'vue';
 
 const routePrefix = 'admin.tenants';
