@@ -30,9 +30,9 @@ RUN npm run build
 FROM php:8.4-fpm AS app
 
 RUN apt-get update && apt-get install -y \
-    unzip libpng-dev libjpeg-dev libfreetype6-dev libzip-dev libicu-dev libonig-dev \
+    mariadb-client libmariadb-dev unzip libpng-dev libjpeg-dev libfreetype6-dev libzip-dev libicu-dev libonig-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install gd zip intl opcache pdo pdo_mysql \
+    && docker-php-ext-install gd zip intl opcache pdo pdo_mysql mysqli \
     && rm -rf /var/lib/apt/lists/*
 
 COPY docker/staging/php.ini /usr/local/etc/php/php.ini
