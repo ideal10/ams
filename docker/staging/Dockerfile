@@ -25,7 +25,11 @@ RUN npm ci
 
 COPY resources ./resources
 COPY vite.config.* ./
-RUN npm run build
+
+RUN --mount=type=secret,id=env \
+    cp /run/secrets/env .env && \
+    npm run build && \
+    rm -f .env
 
 FROM php:8.4-fpm AS app
 
