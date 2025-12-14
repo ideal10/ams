@@ -7,7 +7,7 @@
             },
             "property_tax_rate_setting_type": {
                 "property": "Predial",
-                "firebrigade": "Bomberil",
+                "fire_department": "Bomberil",
                 "environmental": "Ambiental",
                 "street_lighting": "Alumbrado"
             },

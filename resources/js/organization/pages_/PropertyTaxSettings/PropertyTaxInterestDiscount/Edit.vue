@@ -1,5 +1,5 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue'
+import Layout from '@/organization/layouts/Default.vue'
 import { useForm } from '@inertiajs/vue3'
 //import { FwbSelect } from 'flowbite-vue'
 

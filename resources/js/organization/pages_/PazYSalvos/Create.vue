@@ -1,5 +1,5 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue'
+import Layout from '@/organization/layouts/Default.vue'
 import { computed, ref } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { FwbButton, FwbModal } from 'flowbite-vue'

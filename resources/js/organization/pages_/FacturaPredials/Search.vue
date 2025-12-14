@@ -1,5 +1,5 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue'
+import Layout from '@/organization/layouts/Default.vue'
 import SearchPredio from '@/Components/SearchPredio.vue'
 import { router, Link } from '@inertiajs/vue3'
 

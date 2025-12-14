@@ -1,5 +1,5 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue';
+import Layout from '@/organization/layouts/Default.vue';
 import TimeElapsed from '@/Components/TimeElapsed.vue';
 import ResultsR1 from './ResultsR1.vue';
 import { Link, router } from '@inertiajs/vue3';

@@ -1,5 +1,5 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue'
+import Layout from '@/organization/layouts/Default.vue'
 import Form from '@/Pages/UpdateIgac/Form.vue'
 import Results from '@/Pages/UpdateIgac/Results.vue'
 import { router, Link } from '@inertiajs/vue3'

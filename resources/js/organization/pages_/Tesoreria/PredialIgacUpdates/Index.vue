@@ -1,6 +1,6 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue';
-import Table from '@/shared/components/SimpleTable.vue';
+import Layout from '@/organization/layouts/Default.vue';
+import Table from '@/shared/components/Table.vue';
 import { Link, router } from '@inertiajs/vue3';
 
 const title = 'Actualizaciones IGAC';

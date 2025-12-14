@@ -1,5 +1,5 @@
 <script setup>
-import Layout from '@/organization/Layouts/Default.vue';
+import Layout from '@/organization/layouts/Default.vue';
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3'
 import axios from 'axios';
