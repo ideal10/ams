@@ -37,7 +37,7 @@ services:
       - appnet
 
   scheduler:
-    image: ghcr.io/ideal10/financiero_ams:prod
+    image: ghcr.io/ideal10/financiero_ams:staging-latest
     command: /bin/sh -c "while true; do /usr/bin/php -d variables_order=EGPCS /var/www/html/artisan schedule:run; sleep 60; done"
     env_file:
       - .env.staging
