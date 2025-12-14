@@ -17,6 +17,7 @@ services:
     volumes:
       - app-public:/var/www/html/public
       - app-storage:/var/www/html/storage
+      - .env:/var/www/html/.env
     networks:
       - internal
     depends_on:
@@ -27,7 +28,9 @@ services:
     image: ghcr.io/ideal10/financiero_ams:staging-latest
     command: "/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan queue:work --sleep=3 --tries=3"
     volumes:
+      - app-public:/var/www/html/public
       - app-storage:/var/www/html/storage
+      - .env:/var/www/html/.env
     depends_on:
       - app
       - valkey
@@ -38,7 +41,9 @@ services:
     image: ghcr.io/ideal10/financiero_ams:staging-latest
     command: /bin/sh -c "while true; do /usr/bin/php -d variables_order=EGPCS /var/www/html/artisan schedule:run; sleep 60; done"
     volumes:
+      - app-public:/var/www/html/public
       - app-storage:/var/www/html/storage
+      - .env:/var/www/html/.env
     depends_on:
       - app
     networks:
