@@ -8,11 +8,11 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/admin.scss',
-                'resources/js/admin/app.ts',
+                'resources/js/admin.ts',
                 'resources/css/organization.scss',
-                'resources/js/organization/app.ts',
+                'resources/js/organization.ts',
                 'resources/css/public.scss',
-                'resources/js/public/app.ts',
+                'resources/js/public.ts',
             ],
             refresh: true,
         }),
@@ -28,7 +28,6 @@ export default defineConfig({
             scss: {
                 silenceDeprecations: [
                     'import',
-                    'mixed-decls',
                     'color-functions',
                     'global-builtin',
                 ],
