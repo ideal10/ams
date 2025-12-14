@@ -50,7 +50,5 @@ jobs:
             docker compose -f docker-compose.staging.yml pull
             docker compose --env-file .env -f docker-compose.staging.yml up -d --remove-orphans
 
-            sleep 90
-
             docker compose -f docker-compose.staging.yml exec -T app php artisan optimize:clear
             docker compose -f docker-compose.staging.yml exec -T app php artisan migrate:fresh --force --seed
