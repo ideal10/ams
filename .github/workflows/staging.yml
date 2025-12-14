@@ -52,6 +52,5 @@ jobs:
 
             sleep 90
 
-            docker compose -f docker-compose.staging.yml exec -T app php artisan key:generate --force
-            docker compose -f docker-compose.staging.yml exec -T app php artisan migrate:fresh --force --seed
             docker compose -f docker-compose.staging.yml exec -T app php artisan optimize:clear
+            docker compose -f docker-compose.staging.yml exec -T app php artisan migrate:fresh --force --seed
