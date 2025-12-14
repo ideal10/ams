@@ -9,6 +9,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     environment: staging
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +49,8 @@ jobs:
 
             docker compose -f docker-compose.staging.yml pull
             docker compose -f docker-compose.staging.yml up -d --remove-orphans
+
+            sleep 90
 
             docker compose -f docker-compose.staging.yml exec -T app php artisan key:generate --force
             docker compose -f docker-compose.staging.yml exec -T app php artisan migrate:fresh --force --seed
