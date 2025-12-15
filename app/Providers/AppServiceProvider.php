@@ -24,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventSilentlyDiscardingAttributes(app()->isLocal());
 
+        \Stancl\Tenancy\Middleware\InitializeTenancyByDomain::$onFail = function ($exception, $request, $next) {
+            return to_route('admin.welcome');
+        };
+
         Route::macro('trashedToggle', function ($prefix, $controller) {
             $resourceRegistrar = app(\Illuminate\Routing\ResourceRegistrar::class);
             $parameterName = $resourceRegistrar->getResourceWildcard($prefix);

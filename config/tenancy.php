@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Arr;
+
 return [
     'tenant_model' => App\Models\Tenant::class,
     'id_generator' => App\UlidGenerator::class,
@@ -13,11 +15,7 @@ return [
      *
      * Only relevant if you're using the domain or subdomain identification middleware.
      */
-    'central_domains' => [
-        '127.0.0.1',
-        'localhost',
-        env('APP_DOMAIN')
-    ],
+    'central_domains' => Arr::wrap(env('APP_DOMAIN', ['127.0.0.1', 'localhost'])),
 
     /**
      * Tenancy bootstrappers are executed when tenancy is initialized.
