@@ -3,11 +3,10 @@ set -e
 
 cat <<EOF > /var/www/html/zxy.inc.php
 <?php function funcion_empalme(){return [
-base64_encode("${MYSQL_DATABASE:-}"),
-base64_encode("${MYSQL_HOST:-}"),
-base64_encode("${MYSQL_USER:-}"),
-base64_encode("${MYSQL_PASSWORD:-}")
-];}
+base64_encode("${DB_DATABASE:-}"),
+base64_encode("${DB_HOST:-}"),
+base64_encode("${DB_USERNAME:-}"),
+base64_encode("${DB_PASSWORD:-}")];}
 EOF
 
 if [ ! -d /var/www/html/PHPExcel ]; then

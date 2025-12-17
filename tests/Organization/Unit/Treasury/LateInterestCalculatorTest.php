@@ -22,13 +22,12 @@ class LateInterestCalculatorTest extends TestTenantCase
             'applies_in_month' => $date->month,
         ]);
 
-        $calculator = new LateInterestCalculator($interest_rate, $date);
-
         $from = $date->copy()->subDays(15); // 15 days late
         $to = $date; // today
         $value = 100_000.0; // principal amount
 
-        $late_interest = $calculator->calculate($value, $from, $to);
+        $calculator = new LateInterestCalculator($from, $to, $interest_rate);
+        $late_interest = $calculator->calculate($value);
 
         $this->assertEquals(494.0, $late_interest);
     }
