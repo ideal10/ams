@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import Copyright from '@/shared/components/Copyright.vue';
 import type { LoginForm } from '@/admin/types/models/AdminUser';
 
 const form = useForm<LoginForm>({
@@ -52,7 +53,7 @@ const form = useForm<LoginForm>({
                     Sign in
                 </button>
 
-                <p class="mt-5 mb-3 text-muted">© {{ new Date().getFullYear() }}</p>
+                <p class="mt-5 mb-3 text-muted"><Copyright></Copyright></p>
             </form>
         </main>
     </div>

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import Layout from '@/public/Layouts/Default.vue';
+import Layout from '@/public/layouts/Default.vue';
 </script>
 
 <template>
