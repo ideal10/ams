@@ -2,7 +2,7 @@ services:
   web:
     image: nginx:alpine
     ports:
-      - "127.0.0.1:6502:80"
+      - "127.0.0.1:8081:80"
     volumes:
       - "app-public:/var/www/html/public"
       - "./docker/staging/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
