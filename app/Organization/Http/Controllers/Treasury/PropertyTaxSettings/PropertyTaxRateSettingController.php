@@ -14,7 +14,7 @@ use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyType;
 
 class PropertyTaxRateSettingController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxSettings/RateSetting';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-settings/RateSetting';
     protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.rate_settings';
 
     public function index(): Response

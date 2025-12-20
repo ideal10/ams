@@ -2,7 +2,7 @@
 
 namespace App\Organization\Models\Treasury\PropertyTaxSettings;
 
-use App\Traits\HasIsTrashedAttribute;
+use App\Traits\TrashedAttribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Traits\InMonthRangeScope;
@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  */
 class PropertyTaxIncentiveDiscount extends Model
 {
-    use HasFactory, SoftDeletes, HasIsTrashedAttribute, InMonthRangeScope, InYearRangeScope;
+    use HasFactory, SoftDeletes, TrashedAttribute, InMonthRangeScope, InYearRangeScope;
 
     protected $fillable = [
         'value',

@@ -23,7 +23,7 @@ class CurrencyUnitController extends Controller
             ->withTrashed()
             ->paginate(10)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['currencyUnits' => $currency_units]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['currencyUnits' => $currency_units]);
     }
 
     public function show(CurrencyUnit $currency_unit): Response
@@ -33,7 +33,7 @@ class CurrencyUnitController extends Controller
             ->withTrashed()
             ->paginate(10, pageName: 'values');
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Show', [
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'currencyUnit' => $currency_unit,
             'values' => $values,
         ]);
@@ -45,12 +45,12 @@ class CurrencyUnitController extends Controller
 
         CurrencyUnit::create($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function edit(CurrencyUnit $currency_unit): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['currencyUnit' => $currency_unit]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['currencyUnit' => $currency_unit]);
     }
 
     public function update(Request $request, CurrencyUnit $currency_unit): RedirectResponse
@@ -59,7 +59,7 @@ class CurrencyUnitController extends Controller
 
         $currency_unit->update($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function trashedToggle(CurrencyUnit $currency_unit): RedirectResponse
@@ -70,13 +70,13 @@ class CurrencyUnitController extends Controller
             $currency_unit->delete();
         }
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function destroy(CurrencyUnit $currency_unit): RedirectResponse
     {
         $currency_unit->forceDelete();
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 }

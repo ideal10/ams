@@ -16,12 +16,12 @@ class PropertyTypeController extends Controller
         $propertyTypes = PropertyType::withTrashed()
             ->paginate(15);
 
-        return Inertia::render('Treasury/PropertyTaxSettings/PropertyType/Index', ['propertyTypes' => $propertyTypes]);
+        return Inertia::render('treasury/property-tax-settings/PropertyType/Index', ['propertyTypes' => $propertyTypes]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('Treasury/PropertyTaxSettings/PropertyType/Create');
+        return Inertia::render('treasury/property-tax-settings/PropertyType/Create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -38,7 +38,7 @@ class PropertyTypeController extends Controller
 
     public function edit(PropertyType $propertyType): Response
     {
-        return Inertia::render('Treasury/PropertyTaxSettings/PropertyType/Edit', ['propertyType' => $propertyType]);
+        return Inertia::render('treasury/property-tax-settings/PropertyType/Edit', ['propertyType' => $propertyType]);
     }
 
     public function update(Request $request, PropertyType $propertyType)

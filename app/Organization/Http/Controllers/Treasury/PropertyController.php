@@ -3,6 +3,7 @@
 namespace App\Organization\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
+use App\Traits\HandlesTrashedToggle;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -11,7 +12,9 @@ use App\Organization\Models\Treasury\Property;
 
 class PropertyController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/Property';
+    use HandlesTrashedToggle;
+
+    protected const INERTIA_PREFIX = 'treasury/properties';
     protected const ROUTE_PREFIX = 'org.treasury.properties';
 
     public function index(Request $request)
@@ -32,12 +35,12 @@ class PropertyController extends Controller
             )
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['properties' => $properties, 'to_route' => $to_route]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['properties' => $properties, 'to_route' => $to_route]);
     }
 
-    public function create() //: Response
+    public function create()
     {
-        return back(); //Inertia::render(static::INERTIA_PREFIX . '/Create');
+        return back();
     }
 
     public function show(Request $request, Property $property): Response
@@ -65,44 +68,26 @@ class PropertyController extends Controller
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Show', [
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'records' => $records,
             'owners' => $owners
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $validated = $request->validate([
-            'applies_in_year' => 'required|date_format:Y',
-            'applies_in_month' => 'required|integer|min:1|max:12',
-            'late_rate' => 'required|numeric|min:0',
-            'current_rate' => 'required|numeric|min:0'
-        ]);
-
-        Property::create($validated);
-
-        return to_route('org.treasury.interest_rates.index');
+        return back();
     }
 
     public function edit(Property $property): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['Property' => $property]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['Property' => $property]);
     }
 
-    public function update(Request $request, Property $property): RedirectResponse
+    public function update(Request $request, Property $property)
     {
-        $validated = $request->validate([
-            'applies_in_year' => 'required|date_format:Y',
-            'applies_in_month' => 'required|integer|min:1|max:12',
-            'late_rate' => 'required|numeric|min:0',
-            'current_rate' => 'required|numeric|min:0'
-        ]);
-
-        $property->update($validated);
-
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return back();
     }
 
     public function trashedToggle(Property $property): RedirectResponse

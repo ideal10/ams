@@ -12,7 +12,7 @@ use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxEconomicDest
 
 class PropertyTaxEconomicDestinationController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxSettings/PropertyTaxEconomicDestination';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-settings/PropertyTaxEconomicDestination';
     protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.economic_destinations';
 
     public function index(): Response

@@ -9,7 +9,7 @@ use App\Organization\Models\Treasury\PropertyTaxAccountStatement;
 
 class PropertyTaxAccountStatementController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxAccountStatement';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-account-statements';
     protected const ROUTE_PREFIX = 'org.treasury.account_statements';
 
     public function index(): Response
@@ -18,7 +18,7 @@ class PropertyTaxAccountStatementController extends Controller
         //    ->orderByDesc('valid_before')
         //    ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', [
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
             //'account_statements' => $account_statements,
         ]);
     }

@@ -17,7 +17,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class PropertyTaxAccountStatementController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxAccountStatement';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-account-statements';
     protected const ROUTE_PREFIX = 'org.treasury.account_statements';
 
     public function index(Property $property): Response

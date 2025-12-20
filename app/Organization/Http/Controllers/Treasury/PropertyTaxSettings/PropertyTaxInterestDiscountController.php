@@ -11,7 +11,7 @@ use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxInterestDisc
 
 class PropertyTaxInterestDiscountController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxSettings/InterestDiscount';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-settings/InterestDiscount';
     protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.interest_discounts';
 
     public function index(): Response

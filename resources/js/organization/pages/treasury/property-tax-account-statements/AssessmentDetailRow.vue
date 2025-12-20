@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+<script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import type { PropertyTaxAssessment } from '@/organization/types/treasury/PropertyTaxAssessment';
 

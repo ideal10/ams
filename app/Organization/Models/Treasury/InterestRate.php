@@ -5,7 +5,7 @@ namespace App\Organization\Models\Treasury;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\HasIsTrashedAttribute;
+use App\Traits\TrashedAttribute;
 use App\Traits\InMonthScope;
 use App\Traits\InYearScope;
 use Illuminate\Support\Carbon;
@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class InterestRate extends Model
 {
-    use HasFactory, SoftDeletes, HasIsTrashedAttribute, InYearScope, InMonthScope;
+    use HasFactory, SoftDeletes, TrashedAttribute, InYearScope, InMonthScope;
 
     protected $fillable = [
         'applies_in_year',

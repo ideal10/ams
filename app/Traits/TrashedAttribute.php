@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  *
  * @property bool $is_trashed
  */
-trait HasIsTrashedAttribute
+trait TrashedAttribute
 {
-    protected function initializeHasIsTrashedAttribute()
+    protected function initializeTrashedAttribute()
     {
         $this->appends[] = 'is_trashed';
     }

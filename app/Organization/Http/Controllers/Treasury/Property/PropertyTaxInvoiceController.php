@@ -12,7 +12,7 @@ use App\Organization\Models\Treasury\Property;
 
 class PropertyTaxInvoiceController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxInvoice';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-invoices';
 
     public function index(): Response
     {

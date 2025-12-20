@@ -11,7 +11,7 @@ use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxIncentiveDis
 
 class PropertyTaxIncentiveDiscountController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/PropertyTaxSettings/IncentiveDiscount';
+    protected const INERTIA_PREFIX = 'treasury/property-tax-settings/IncentiveDiscount';
     protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.incentive_discounts';
 
     public function index(): Response

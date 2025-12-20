@@ -1,7 +1,7 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { PropertyTaxRateSetting } from './property-tax-settings/PropertyTaxRateSetting';
-import type { PropertyTaxAssessment } from './PropertyTaxAssessment';
+import type { PropertyTaxRateSetting } from '@/organization/types/treasury/property-tax-settings/PropertyTaxRateSetting';
+import type { PropertyTaxAssessment } from '@/organization/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxAssessmentDetail = {
     id?: number;

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * Property Tax Rate Setting
  *
  * @property int $id
- * @property string $type The type of tax (e.g., property, firebrigade, environmental, street_lightning).
+ * @property string $type The type of tax (e.g., property, fire_department, environmental, street_lightning).
  * @property float $value The tax rate value.
  * @property float|null $min_value The minimum result value for the rate.
  * @property float $divisor A divisor for the rate, e.g., 100 for percentage rates

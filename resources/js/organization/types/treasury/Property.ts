@@ -1,7 +1,7 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { PropertyRecord } from './PropertyRecord';
-import type { PropertyOwner } from './PropertyOwner';
+import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';
+import type { PropertyOwner } from '@/organization/types/treasury/PropertyOwner';
 
 export type Property = {
     id?: number;

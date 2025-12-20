@@ -32,7 +32,7 @@ class AuthenticatedSessionController extends Controller
             'remember' => 'nullable|boolean'
         ]);
 
-        if (!Auth::guard('admin')->attempt([
+        if (! Auth::guard('admin')->attempt([
             'username' => $validated['username'],
             'password' => $validated['password']
         ], $validated['remember'])) {

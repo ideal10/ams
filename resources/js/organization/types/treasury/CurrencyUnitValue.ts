@@ -1,6 +1,6 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { CurrencyUnit } from './CurrencyUnit';
+import type { CurrencyUnit } from '@/organization/types/treasury/CurrencyUnit';
 
 export type CurrencyUnitValue = {
     id?: number;

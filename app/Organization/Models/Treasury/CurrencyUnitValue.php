@@ -5,7 +5,7 @@ namespace App\Organization\Models\Treasury;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\HasIsTrashedAttribute;
+use App\Traits\TrashedAttribute;
 use App\Traits\InYearScope;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CurrencyUnitValue extends Model
 {
-    use HasFactory, SoftDeletes, HasIsTrashedAttribute, InYearScope;
+    use HasFactory, SoftDeletes, TrashedAttribute, InYearScope;
 
     protected $fillable = ['value', 'applies_in_year', 'currency_unit_id'];
 
