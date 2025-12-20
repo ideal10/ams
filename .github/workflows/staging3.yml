@@ -1,4 +1,4 @@
-name: Build and Deploy Staging Docker Image
+name: Deploy `staging3`
 
 on:
   push:
