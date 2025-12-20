@@ -2,7 +2,7 @@ name: Build and Deploy Staging Docker Image
 
 on:
   push:
-    branches: ["staging"]
+    branches: ["staging1"]
   workflow_dispatch:
 
 jobs:
@@ -22,13 +22,13 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
       - name: Retrieve .env file
-        run: echo "${{ secrets.STAGING_ENV_FILE }}" | base64 --decode > .env
+        run: echo "${{ secrets.STAGING1_ENV_FILE }}" | base64 --decode > .env
 
       - name: Build Image
-        run: docker build --no-cache --secret id=env,src=.env -t ghcr.io/ideal10/financiero_ams:staging-latest -f docker/staging/Dockerfile .
+        run: docker build --no-cache --secret id=env,src=.env -t ghcr.io/ideal10/financiero_ams:staging1 -f docker/staging/Dockerfile .
 
       - name: Push image
-        run: docker push ghcr.io/ideal10/financiero_ams:staging-latest
+        run: docker push ghcr.io/ideal10/financiero_ams:staging1
 
   deploy:
     runs-on: ubuntu-latest
@@ -44,13 +44,13 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_PRIVATE_KEY }}
           script: |
-            cd /opt/ams/staging
+            cd /opt/ams/staging1
 
             git fetch origin
-            git checkout staging
-            git pull origin staging
+            git checkout staging1
+            git pull origin staging1
 
-            echo "${{ secrets.STAGING_ENV_FILE }}" | base64 --decode > .env
+            echo "${{ secrets.STAGING1_ENV_FILE }}" | base64 --decode > .env
 
             docker compose -f docker-compose.staging.yml pull
             docker compose --env-file .env -f docker-compose.staging.yml up -d --remove-orphans
