@@ -8,7 +8,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * AdminUser
+ * Admin User
  *
  * @property int $id
  * @property string $name

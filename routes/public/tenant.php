@@ -1,15 +1,20 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Public\Http\Controllers\PageController;
+use App\Public\Http\Controllers\Page\HomeController;
+use App\Public\Http\Controllers\Page\PropertyTaxController;
 
 Route::name('public.')
 ->middleware(['web', 'tenancy', 'public'])
 ->group(function () {
-    Route::get('/', [PageController::class, 'home'])->name('home');
-    Route::get('/property_tax', [PageController::class, 'propertyTax'])->name('property_tax');
-    Route::get('/industry_tax', [PageController::class, 'industryTax'])->name('industry_tax');
-    Route::get('/utilities', [PageController::class, 'publicUtilities'])->name('utilities');
+    Route::get('/', [HomeController::class, 'index'])->name('home');
+
+    Route::get('/predial', [PropertyTaxController::class, 'index'])->name('property-tax.index');
+    Route::get('/predial/buscar', [PropertyTaxController::class, 'search'])->name('property-tax.search');
+    Route::get('/predial/{property}', [PropertyTaxController::class, 'show'])->name('property-tax.show');
+
+    // Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
+    // Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');
 });
 
 /*
