@@ -103,12 +103,11 @@ services:
 
 networks:
   edge:
-    driver: bridge
-    name: app_edge
+    external: true
+    name: prod-edge
   internal:
-    driver: bridge
     internal: true
-    name: app_internal
+    name: prod-internal
 
 volumes:
   app-public:
