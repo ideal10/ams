@@ -57,4 +57,4 @@ jobs:
 
             docker compose -f docker-compose.staging2.yml exec -T app php artisan optimize:clear
             sleep 30
-            docker compose -f docker-compose.staging.yml exec -T app php artisan migrate:fresh --force --seed
+            docker compose -f docker-compose.staging2.yml exec -T app php artisan migrate:fresh --force --seed

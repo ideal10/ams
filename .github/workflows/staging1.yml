@@ -52,7 +52,7 @@ jobs:
 
             echo "${{ secrets.STAGING1_ENV_FILE }}" | base64 --decode > .env
 
-            docker compose -f docker-compose.staging.yml pull
+            docker compose -f docker-compose.staging1.yml pull
             docker compose --env-file .env -f docker-compose.staging1.yml up -d --remove-orphans
 
             docker compose -f docker-compose.staging1.yml exec -T app php artisan optimize:clear
