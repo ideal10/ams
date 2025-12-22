@@ -9,7 +9,6 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDomains;
-use Stancl\Tenancy\Database\Models\Domain;
 
 /**
  * Tenant
@@ -25,18 +24,19 @@ use Stancl\Tenancy\Database\Models\Domain;
  * @property string $website
  * @property string $phone_number
  * @property string $bank_account
+ * @property array $payment_processors
+ * @property array $test_payment_processors
+ * @property array $legacy_database_credentials
  * @property string $created_at
  * @property string $updated_at
  */
 class Tenant extends BaseTenant implements TenantWithDatabase
 {
-
     use HasDatabase, HasDomains, HasFactory;
 
     public static function getCustomColumns(): array
     {
-        return [
-            'id',
+        return array_merge(parent::getCustomColumns(), [
             'name',
             'entity',
             'department',
@@ -49,30 +49,30 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'bank_account',
             'created_at',
             'updated_at',
-        ];
+        ]);
     }
 
-    public function financieroDB(): ConnectionInterface
+    public function legacyDatabase(): ConnectionInterface
     {
         return DB::connectUsing(
-            'tenant' . $this->id . '_connection_financierodb',
-            array_merge(config('database.connections.financiero'), $this->financiero_db),
+            'tenant_' . $this->id . '_legacy_connection',
+            array_merge(config('database.connections.legacy'), $this->legacy_database_credentials),
             force: true
         );
     }
 
-    public function financieroDBClose(): void
+    public function legacyDatabaseClose(): void
     {
-        DB::disconnect('tenant' . $this->id . '_connection_financierodb');
+        DB::disconnect('tenant_' . $this->id . '_legacy_connection');
     }
 
     /**
      * @param callable $callback
      */
-    public function usingFinancieroDB(callable $callback): void
+    public function usingLegacyDB(callable $callback): void
     {
-        $db = $this->financieroDB();
+        $db = $this->legacyDatabase();
         $callback($db);
-        $this->financieroDBClose();
+        $this->legacyDatabaseClose();
     }
 }

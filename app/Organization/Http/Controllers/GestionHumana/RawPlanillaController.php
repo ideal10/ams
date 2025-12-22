@@ -32,14 +32,14 @@ class RawPlanillaController extends Controller
 
     public function create()
     {
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $vigencias = $DB->table('admbloqueoanio')
             ->where('bloqueado', 'N')
             ->pluck('anio')
             ->map(fn ($x) => ['value' => $x, 'name' => $x]);
 
-        tenant()->financieroDBClose();
+        tenant()->legacyDatabaseClose();
 
         $operador = OperadorPlanilla::tryFrom(tenant('operador_planilla')) ?? OperadorPlanilla::SOI;
 

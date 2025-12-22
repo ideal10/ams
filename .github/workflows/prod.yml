@@ -1,4 +1,4 @@
-name: Deploy Prod (`main`)
+name: Deploy Prod
 
 on:
   push:
@@ -24,10 +24,14 @@ jobs:
         run: echo "${{ secrets.PROD_ENV_FILE }}" | base64 --decode > .env
 
       - name: Build Image
-        run: docker build --no-cache --secret id=env,src=.env -t ghcr.io/ideal10/financiero_ams:latest -f docker/staging/Dockerfile .
+        run: docker build
+          --no-cache --secret id=env,src=.env
+          -t ghcr.io/ideal10/financiero_ams:prod-${{ github.sha }}
+          -t ghcr.io/ideal10/financiero_ams:prod-latest
+          -f docker/staging/Dockerfile .
 
       - name: Push image
-        run: docker push ghcr.io/ideal10/financiero_ams:latest
+        run: docker push ghcr.io/ideal10/financiero_ams:prod-latest
 
   deploy:
     runs-on: ubuntu-latest
@@ -59,4 +63,3 @@ jobs:
 
             docker compose -f docker-compose.prod.yml exec -T app php artisan optimize:clear
             docker compose -f docker-compose.prod.yml exec -T app php artisan up
-

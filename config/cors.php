@@ -16,23 +16,16 @@ return [
     */
 
     'paths' => ['*'],
-
     'allowed_methods' => ['*'],
-
     'allowed_origins' => ['*'],
-
     'allowed_origins_patterns' => [
         '^https?://.*\.laravel$',
+        '^https?://.*\.localhost$',
         '^https?://.*\.127\.0\.0\.1$',
         '^https?://.*\.ams.ideal-10\.com$'
     ],
-
     'allowed_headers' => ['*'],
-
     'exposed_headers' => ['x-inertia'],
-
     'max_age' => 0,
-
     'supports_credentials' => false,
-
 ];

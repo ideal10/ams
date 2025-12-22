@@ -20,7 +20,7 @@ class LegacyAudit
     }
 
     public function insert(Request $request, string $strAccion, string $strConsecutivo, string $nombreFuncion) {
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         try {
             //$strAccion = strClean(ucwords(strtolower($strAccion)));
@@ -51,7 +51,7 @@ class LegacyAudit
         } catch (\Exception $e) {
             Log::error('LegacyAudit insert exception: ' . $e->getMessage());
         } finally {
-            tenant()->financieroDBClose();
+            tenant()->legacyDatabaseClose();
         }
     }
 }

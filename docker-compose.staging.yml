@@ -2,7 +2,7 @@ services:
   web:
     image: nginx:alpine
     ports:
-      - "127.0.0.1:8082:80"
+      - "127.0.0.1:8081:80"
     volumes:
       - "app-public:/var/www/html/public"
       - "./docker/staging/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
@@ -12,8 +12,6 @@ services:
 
   app:
     image: "ghcr.io/ideal10/financiero_ams:staging-latest"
-    ports:
-      - "9000:9000"
     volumes:
       - "app-public:/var/www/html/public"
       - "app-storage:/var/www/html/storage"
@@ -106,8 +104,9 @@ networks:
     external: true
     name: staging-edge
   internal:
+    driver: bridge
     internal: true
-    name: staging2-internal
+    name: staging-internal
 
 volumes:
   app-public:
