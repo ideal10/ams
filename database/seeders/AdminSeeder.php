@@ -18,15 +18,13 @@ class AdminSeeder extends Seeder
             'username' => 'admin'
         ]);
 
-        $test_tenant = Tenant::factory()->create();
-        $test_tenant->domains()->create([
-            'domain' => 'test'
+        $test_tenant = Tenant::factory()->create([
+            'name' => 'Municipio de Demostración',
+            'entity' => 'Secretaria de Hacienda',
+            'department' => 'Departamento del Meta',
         ]);
-
-        Tenant::factory(5)
-            ->afterCreating(function ($tenant) {
-                $tenant->createDomain(strtolower(explode(' ', $tenant->name)[0]));
-            })
-            ->create();
+        $test_tenant->domains()->create([
+            'domain' => 'demo'
+        ]);
     }
 }

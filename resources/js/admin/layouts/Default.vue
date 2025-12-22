@@ -37,6 +37,18 @@ defineProps<{ title?: string }>();
                 -->
 
                 <li>
+                    <a href="/telescope" target="_blank" class="nav-link">
+                        Laravel Telescope
+                    </a>
+                </li>
+
+                <li>
+                    <a href="/pulse" target="_blank" class="nav-link">
+                        Laravel Pulse
+                    </a>
+                </li>
+
+                <li>
                     <Link method="post" :href="route('admin.logout')" class="nav-link link-body-emphasis">
                         Log out
                     </Link>

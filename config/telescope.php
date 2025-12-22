@@ -1,7 +1,5 @@
 <?php
 
-use App\Http\Middleware\CentralAuth;
-use Laravel\Telescope\Http\Middleware\Authorize;
 use Laravel\Telescope\Watchers;
 
 return [
@@ -78,8 +76,7 @@ return [
 
     'middleware' => [
         'web',
-        //CentralAuth::class,
-        //Authorize::class
+        'auth.admin',
     ],
 
     /*
