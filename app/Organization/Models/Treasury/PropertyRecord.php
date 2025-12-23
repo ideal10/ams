@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyType;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxEconomicDestinationCode;
+use App\Organization\Models\Treasury\Settings\PropertyType;
+use App\Organization\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**

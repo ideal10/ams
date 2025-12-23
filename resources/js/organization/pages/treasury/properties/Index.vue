@@ -38,7 +38,7 @@ watch(filters, (filters) => {
             </div>
         </div>
 
-        <Table :headers="['Id', 'Matricula Inmobiliaria', 'Cédula Catastral', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Estado']">
+        <Table :headers="['Id', 'Matrícula Inmobiliaria', 'Cédula Catastral', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Estado']">
             <template #rows>
                 <tr v-for="property in properties.data" :key="property.id" @dblclick="router.get(route(to_route ?? (routePrefix + '.show'), property.id))">
                     <td class="text-center">{{ property.id }}</td>

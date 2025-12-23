@@ -2,6 +2,7 @@
 
 namespace App\Organization\Models\Treasury;
 
+use App\Enums\IdentificationType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -15,8 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $fiscal_year
  * @property string $name
- * @property string $document_type
- * @property string $document_number
+ * @property string|null $identification_type
+ * @property string $identification_number
  * @property string $order
  * @property bool $is_main Indicates if this owner is the main owner of the property.
  * @property \App\Organization\Models\Treasury\Property $property The property associated with this owner.
@@ -32,15 +33,18 @@ class PropertyOwner extends Model
     protected $fillable = [
         'fiscal_year',
         'name',
-        'document_type',
-        'document_number',
+        'identification_type',
+        'identification_number',
         'order',
         'is_main'
     ];
 
     protected function casts(): array
     {
-        return ['is_main' => 'boolean'];
+        return [
+            'identification_type' => IdentificationType::class,
+            'is_main' => 'boolean'
+        ];
     }
 
     #[Scope]

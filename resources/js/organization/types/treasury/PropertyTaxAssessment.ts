@@ -2,9 +2,9 @@ import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 import type { PropertyTaxAssessmentDetail } from '@/organization/types/treasury/PropertyTaxAssessmentDetail';
 import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';
-import type { PropertyTaxStatute } from '@/organization/types/treasury/property-tax-settings/PropertyTaxStatute';
-import type { PropertyTaxIncentiveDiscount } from '@/organization/types/treasury/property-tax-settings/PropertyTaxIncentiveDiscount';
-import type { PropertyTaxInterestDiscount } from '@/organization/types/treasury/property-tax-settings/PropertyTaxInterestDiscount';
+import type { PropertyTaxStatute } from '@/organization/types/treasury/settings/PropertyTaxStatute';
+import type { PropertyTaxIncentiveDiscount } from '@/organization/types/treasury/settings/PropertyTaxIncentiveDiscount';
+import type { PropertyTaxInterestDiscount } from '@/organization/types/treasury/settings/PropertyTaxInterestDiscount';
 import type { PropertyTaxAccountStatement } from '@/organization/types/treasury/PropertyTaxAccountStatement';
 
 export type PropertyTaxAssessment = {

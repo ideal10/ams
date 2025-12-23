@@ -80,9 +80,9 @@ class PazYSalvoController extends Controller
     public function store(Request $request)
     {
         if ($request->data['tesorecibocaja_id'] != 0) {
-            $DB = tenant()->financieroDB();
+            $DB = tenant()->legacyDatabase();
             $exists = $DB->table('tesoreciboscaja')->whereNot('estado', 'N')->where('id_recibos', $request->data['tesorecibocaja_id'])->exists();
-            tenant()->financieroDBClose();
+            tenant()->legacyDatabaseClose();
 
             if (! $exists) {
                 return response()->json(['error' => 'El recibo de caja no existe o se encuentra anulado.']);
@@ -108,7 +108,7 @@ class PazYSalvoController extends Controller
             }
         }
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $firma = $DB->table('firmaspdf_det')
             ->where('estado', 'S')
@@ -116,7 +116,7 @@ class PazYSalvoController extends Controller
             ->orderBy('orden')
             ->first(['funcionario', 'titulo']);
 
-        tenant()->financieroDBClose();
+        tenant()->legacyDatabaseClose();
 
         return Pdf::loadView('pdf.paz_y_salvo', [
             'pazYSalvo' => (object) [

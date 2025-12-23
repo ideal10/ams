@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxStatute;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxIncentiveDiscount;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxInterestDiscount;
+use App\Organization\Models\Treasury\Settings\PropertyTaxStatute;
+use App\Organization\Models\Treasury\Settings\PropertyTaxIncentiveDiscount;
+use App\Organization\Models\Treasury\Settings\PropertyTaxInterestDiscount;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -29,9 +29,9 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property float|null $days_of_delay Amount of days of late interest applied.
  * @property \Illuminate\Support\Collection<\App\Organization\Models\Treasury\PropertyTaxAssessmentDetail>|null $details The details of the assessment, including the amounts for each tax type.
  * @property \App\Organization\Models\Treasury\PropertyRecord $record The property record used when calculating this assessment.
- * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxStatute $statute The statute used when calculating this assessment.
- * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxIncentiveDiscount|null $incentive_discount The incentive discount used when calculating this assessment.
- * @property \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxInterestDiscount|null $interest_discount The interest discount used when calculating this assessment.
+ * @property \App\Organization\Models\Treasury\Settings\PropertyTaxStatute $statute The statute used when calculating this assessment.
+ * @property \App\Organization\Models\Treasury\Settings\PropertyTaxIncentiveDiscount|null $incentive_discount The incentive discount used when calculating this assessment.
+ * @property \App\Organization\Models\Treasury\Settings\PropertyTaxInterestDiscount|null $interest_discount The interest discount used when calculating this assessment.
  * @property \App\Organization\Models\Treasury\PropertyTaxInvoice|\App\Organization\Models\Treasury\PropertyTaxAccountStatement|null $assessable Invoices or statements associated with this assessment.
  * @property int $record_id The ID of the property record used when calculating this assessment.
  * @property int $statute_id The ID of the property tax statute used when calculating this assessment.
@@ -54,6 +54,24 @@ class PropertyTaxAssessment extends Model
         'incentive_discount',
         'interest_discount'
     ];
+
+    /**
+     * Get the previous assessment by fiscal year for the same property record.
+     */
+    public function getPreviousAssessment(bool $strict = true): ?self
+    {
+        return self::query()
+            ->where('record_id', $this->record_id)
+            ->where(function (Builder $q) use ($strict) {
+                if ($strict) {
+                    $q->where('fiscal_year', '<', $this->fiscal_year);
+                } else {
+                    $q->where('fiscal_year', $this->fiscal_year - 1);
+                }
+            })
+            ->orderBy('fiscal_year', 'desc')
+            ->first();
+    }
 
     #[Scope]
     protected function inYear(Builder $query, int $year): void

@@ -10,7 +10,7 @@ class PredialTransactionContabilidad
     public function transferenciaAprovada(PredialTransaction $predialTransaction, $now = null) {
         $now ??= now();
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $DB->beginTransaction();
 

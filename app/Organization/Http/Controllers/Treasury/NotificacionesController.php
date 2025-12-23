@@ -38,7 +38,7 @@ class NotificacionesController extends Controller
 
     public function pdfRes(Request $request ) {
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $resolucion = FacturasMasivas::where('resolucion', $request->resolucion)->get();
         $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
@@ -65,7 +65,7 @@ class NotificacionesController extends Controller
 
     public function pdfResMasiva( Request $request ) {
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $exploLotes= explode('-', $request->loteSeleccionado);
 
@@ -98,7 +98,7 @@ class NotificacionesController extends Controller
     }
     /* public function pdfResMasiva()
 {
-    $DB = tenant()->financieroDB();
+    $DB = tenant()->legacyDatabase();
     $configBasica = $DB->table('configbasica')->where('estado', 'S')->first();
     $tesoParametros = $DB->table('tesoparametros')->where('estado', 'S')->first();
 

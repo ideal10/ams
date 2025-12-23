@@ -61,14 +61,14 @@ class PropertyTaxInvoice extends Model
 
     public static function generateBarcode($id, $total_liquidacion, $pague_hasta)
     {
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $codigo_barras = $DB->table('codigosbarras')
             ->where('estado', 'S')
             ->where('tipo', '01')
             ->first(['codigo', 'codini', 'tipo_barras']);
 
-        tenant()->financieroDBClose();
+        tenant()->legacyDatabaseClose();
 
         if($codigo_barras->tipo_barras == 1){
             $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .

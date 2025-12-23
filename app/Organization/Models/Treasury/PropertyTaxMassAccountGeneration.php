@@ -5,10 +5,9 @@ namespace App\Organization\Models\Treasury;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Attributes\Scope;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyType;
+use App\Organization\Models\Treasury\Settings\PropertyType;
+use App\Traits\InYearRangeScope;
 
 /**
  * Property Tax Mass Account Generation
@@ -31,7 +30,7 @@ use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyType;
  */
 class PropertyTaxMassAccountGeneration extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, InYearRangeScope;
 
     protected $fillable = [
         'name',
@@ -42,23 +41,12 @@ class PropertyTaxMassAccountGeneration extends Model
         'property_type_ids'
     ];
 
+    protected $applies_from_year_column = 'from_year';
+    protected $applies_to_year_column = 'to_year';
+
     protected function casts(): array
     {
         return ['property_type_ids' => 'array'];
-    }
-
-    #[Scope]
-    protected function inYearRange(Builder $query, int $year): void
-    {
-        $query
-            ->where(function ($q) use ($year) {
-                $q->whereNull('from_year')
-                    ->orWhere('from_year', '<=', $year);
-            })
-            ->where(function ($q) use ($year) {
-                $q->whereNull('to_year')
-                    ->orWhere('to_year', '>=', $year);
-            });
     }
 
     protected function propertyTypes(): Attribute

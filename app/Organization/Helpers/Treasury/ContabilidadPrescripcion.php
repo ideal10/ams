@@ -15,14 +15,14 @@ class ContabilidadPrescripcion
     public function __construct()
     {
         if ($this->DB === null) {
-            $this->DB = tenant()->financieroDB();
+            $this->DB = tenant()->legacyDatabase();
         }
     }
 
     public function __destruct()
     {
         if ($this->DB !== null) {
-            tenant()->financieroDBClose();
+            tenant()->legacyDatabaseClose();
             $DB = null;
         }
     }

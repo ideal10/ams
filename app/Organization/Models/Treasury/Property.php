@@ -5,6 +5,7 @@ namespace App\Organization\Models\Treasury;
 use App\Organization\Helpers\Treasury\Liquidacion;
 use App\Helpers\Censor;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Property extends Model
 {
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [];
     protected $appends = ['latest_record', 'latest_main_owner'];

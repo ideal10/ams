@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { inject } from 'vue';
 import { Head } from '@inertiajs/vue3';
+import { useAppName } from '@/shared/composables/useAppName';
+import { useIsEmbedded } from '@/organization/composables/useIsEmbedded';
 import type { Actions } from '@/shared/actions_plugin';
+
+const appName = useAppName();
+const isEmbedded = useIsEmbedded();
 
 defineProps<{ title?: string }>();
 
@@ -13,7 +18,7 @@ function goToModuleIndex() {
 </script>
 
 <template>
-    <Head :title="title ? `${title} - AMS` : 'FinancieroAMS'">
+    <Head :title="title ? `${title} - ${appName}` : appName">
         <slot name="head"></slot>
     </Head>
 

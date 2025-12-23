@@ -6,8 +6,8 @@ export type PropertyOwner = {
     id?: number;
     fiscal_year: string;
     name: string;
-    document_type: string;
-    document_number: string;
+    identification_type: string;
+    identification_number: string;
     order: number;
     is_main: boolean;
     property?: Property;

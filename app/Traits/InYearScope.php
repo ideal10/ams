@@ -10,8 +10,16 @@ use Illuminate\Database\Eloquent\Builder;
  */
 trait InYearScope
 {
-    protected function scopeInYear(Builder $query, int $year): void
+    protected $applies_in_year_column = 'applies_in_year';
+    protected $applies_in_year_nullable = true;
+
+    protected function scopeInYear(Builder $q, int $year): void
     {
-        $query->where('applies_in_year', $year);
+        $q
+            ->where($this->applies_in_year_column, $year)
+            ->when(
+                $this->applies_in_year_nullable,
+                fn ($q) => $q->orWhereNull($this->applies_in_year_column)
+            );
     }
 }

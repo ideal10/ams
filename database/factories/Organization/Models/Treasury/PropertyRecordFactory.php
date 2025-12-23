@@ -1,0 +1,34 @@
+<?php
+
+namespace Database\Factories\Organization\Models\Treasury;
+
+use App\Organization\Models\Treasury\PropertyRecord;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<PropertyRecord>
+ */
+class PropertyRecordFactory extends Factory
+{
+    protected $model = PropertyRecord::class;
+
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        $square_meters = $this->faker->randomNumber(3);
+
+        return [
+            'fiscal_year' => $this->faker->numberBetween(2000, now()->year),
+            'address' => $this->faker->address,
+            'appraisal_value' => $this->faker->randomFloat(2, max: 999_999_999),
+            'stratum' => $this->faker->numberBetween(1, 6),
+            'hectares' => $this->faker->randomNumber(3),
+            'square_meters' => $square_meters,
+            'built_area' => $this->faker->numberBetween(0, $square_meters)
+        ];
+    }
+}

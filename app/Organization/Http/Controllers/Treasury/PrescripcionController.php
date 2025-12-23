@@ -96,7 +96,7 @@ class PrescripcionController extends Controller
             'user_id' => Auth::user()->id
         ]);
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $DB->table('comprobante_cab')->insert([
             'numerotipo' => $prescripcion->id,
@@ -130,7 +130,7 @@ class PrescripcionController extends Controller
                 ]);
             }
 
-            $DB = tenant()->financieroDB();
+            $DB = tenant()->legacyDatabase();
 
             foreach ($arrConceptosPredial as $concepto) {
 
@@ -268,7 +268,7 @@ class PrescripcionController extends Controller
 
     public function selectCuentasContables($concepto){
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $cuentasContables = $DB->table('conceptoscontables_det')
                                 ->where('codigo', $concepto)
