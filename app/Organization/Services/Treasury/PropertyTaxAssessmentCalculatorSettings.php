@@ -2,12 +2,13 @@
 
 namespace App\Organization\Services\Treasury;
 
+use App\Exceptions\FlashableRuntimeException;
 use Illuminate\Support\Carbon;
 use App\Organization\Models\Treasury\PropertyRecord;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxStatute;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxIncentiveDiscount;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxInterestDiscount;
+use App\Organization\Models\Treasury\Settings\PropertyTaxStatute;
+use App\Organization\Models\Treasury\Settings\PropertyTaxRateSetting;
+use App\Organization\Models\Treasury\Settings\PropertyTaxIncentiveDiscount;
+use App\Organization\Models\Treasury\Settings\PropertyTaxInterestDiscount;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -24,7 +25,7 @@ class PropertyTaxAssessmentCalculatorSettings
 {
     protected ?PropertyTaxStatute $statute = null;
     protected ?LateInterestCalculator $interest_calculator = null;
-    /** @var array<\App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting> */
+    /** @var array<\App\Organization\Models\Treasury\Settings\PropertyTaxRateSetting> */
     protected array $rate_settings = [];
     protected ?PropertyTaxIncentiveDiscount $incentive_discount = null;
     protected ?PropertyTaxInterestDiscount $interest_discount = null;
@@ -69,7 +70,7 @@ class PropertyTaxAssessmentCalculatorSettings
     }
 
     /**
-     * @return array<\App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting>
+     * @return array<\App\Organization\Models\Treasury\Settings\PropertyTaxRateSetting>
      */
     public function getRateSettings(): array
     {
@@ -127,7 +128,7 @@ class PropertyTaxAssessmentCalculatorSettings
             ->first();
 
         if ($this->statute === null) {
-            throw new \RuntimeException('No applicable statute found for the fiscal year.');
+            throw new FlashableRuntimeException('No applicable statute found for the specified fiscal year.', 'exceptions.org.treasury.no_applicable_statute');
         }
 
         // Set interest enabled using start year and month from the statute
@@ -151,7 +152,7 @@ class PropertyTaxAssessmentCalculatorSettings
         $date = (new Carbon)->setYear((int) $this->record->fiscal_year)->startOfYear();
 
         if ($this->statute === null) {
-            Log::warning('Interest start date resolved without a statute set.');
+            Log::warning('BUG! Interest start date resolved without a statute set.');
             return $date;
         }
 
@@ -180,7 +181,7 @@ class PropertyTaxAssessmentCalculatorSettings
         } catch (\Exception $e) {
             // Handle exception if needed
             // An exception here usually means a suitable interest rate could
-            // not be found
+            // not be found, so we set the calculator to null and continue
             $this->interest_calculator = null;
         }
     }
@@ -191,7 +192,7 @@ class PropertyTaxAssessmentCalculatorSettings
      */
     protected function applyRateSettingIfApplicable(PropertyTaxRateSetting $rate_setting): void
     {
-        /** @var \App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateFilter $rate_filter */
+        /** @var \App\Organization\Models\Treasury\Settings\PropertyTaxRateFilter $rate_filter */
         foreach($rate_setting->filters as $rate_filter) {
             $filter_callable = $rate_filter->type->callable();
 

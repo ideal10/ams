@@ -3,7 +3,7 @@
 namespace App\Organization\Services\Treasury;
 
 use App\Organization\Models\Treasury\PropertyTaxAssessment;
-use App\Organization\Models\Treasury\PropertyTaxSettings\PropertyTaxRateSetting;
+use App\Organization\Models\Treasury\Settings\PropertyTaxRateSetting;
 use App\Organization\Models\Treasury\PropertyTaxAssessmentDetail;
 
 class PropertyTaxAssessmentDetailCalculator
@@ -13,17 +13,19 @@ class PropertyTaxAssessmentDetailCalculator
 
     public function __construct(
         protected PropertyTaxRateSetting $rate_setting,
-        protected PropertyTaxAssessmentCalculatorSettings $settings,
+        protected PropertyTaxAssessment $assessment,
+        protected PropertyTaxAssessmentCalculatorSettings $settings
     ) {
         $this->result = new PropertyTaxAssessmentDetail;
         $this->result->rate_id = $this->rate_setting->id;
         $this->result->rate = $this->rate_setting;
+        $this->result->assessment = $this->assessment;
     }
 
     public function getResult(): PropertyTaxAssessmentDetail
     {
         if (! $this->calculated) {
-            throw new \RuntimeException('Result not calculated. Call calculate() before getResult().');
+            throw new \RuntimeException('Calculator result not calculated yet. Make sure to call calculate() before getResult().');
         }
 
         return $this->result;
@@ -31,7 +33,8 @@ class PropertyTaxAssessmentDetailCalculator
 
     protected function calculateParent(PropertyTaxRateSetting $parent): float
     {
-        $calculator = new self($parent, $this->settings);
+        $settings = clone $this->settings;
+        $calculator = new self($parent, $this->assessment, $settings);
 
         return $calculator->calculateDiscounted();
     }
@@ -94,6 +97,11 @@ class PropertyTaxAssessmentDetailCalculator
         return $discounted_value;
     }
 
+    public function applyCap(float $value): float
+    {
+        return $value;
+    }
+
     public function calculate(): void
     {
         $discounted_value = $this->calculateDiscounted();
@@ -116,7 +124,7 @@ class PropertyTaxAssessmentDetailCalculator
     public function save(PropertyTaxAssessment $assessment): void
     {
         if (! $this->calculated) {
-            throw new \RuntimeException('Result not calculated. Call calculate() before save().');
+            throw new \RuntimeException('Calculator result not calculated yet. Make sure to call calculate() before before save().');
         }
 
         $this->result->assessment_id = $assessment->id;

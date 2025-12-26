@@ -51,10 +51,10 @@ CREATE TABLE `currency_unit_values` (
   CONSTRAINT `currency_unit_values_unit_id_foreign` FOREIGN KEY (`unit_id`) REFERENCES `currency_units` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `economic_destinations`;
+DROP TABLE IF EXISTS `property_tax_economic_destinations`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `economic_destinations` (
+CREATE TABLE `property_tax_economic_destinations` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -63,17 +63,18 @@ CREATE TABLE `economic_destinations` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `economic_destination_codes`;
+DROP TABLE IF EXISTS `property_tax_economic_destination_codes`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `economic_destination_codes` (
+CREATE TABLE `property_tax_economic_destination_codes` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `code` varchar(255) NOT NULL,
   `destination_id` bigint(20) unsigned DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `economic_destination_codes_unique` (`code`)
+  UNIQUE KEY `property_tax_economic_destination_codes_unique` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_incentive_discounts`;
@@ -369,8 +370,8 @@ CREATE TABLE `property_owners` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `fiscal_year` year(4) NOT NULL,
   `name` tinytext NOT NULL,
-  `document_type` varchar(2) NOT NULL,
-  `document_number` varchar(30) NOT NULL,
+  `identification_type` varchar(255) NOT NULL,
+  `identification_number` varchar(255) NOT NULL,
   `order` smallint NOT NULL,
   `total` smallint DEFAULT NULL,
   `is_main` tinyint(1) NOT NULL DEFAULT 0,
@@ -402,7 +403,7 @@ DROP TABLE IF EXISTS `properties`;
 CREATE TABLE `properties` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `registration_number` varchar(255) DEFAULT NULL,
-  `cadastral_code` varchar(30) NOT NULL,
+  `cadastral_code` varchar(255) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -459,12 +460,39 @@ CREATE TABLE `organization_users` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `username` varchar(255) NOT NULL,
   `name` varchar(255) NOT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `phone_number` varchar(255) DEFAULT NULL,
+  `address` varchar(255) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
+  `remember_token` varchar(100) DEFAULT NULL,
   `last_login_at` timestamp NULL DEFAULT NULL,
+  `email_verified_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `organization_users_username_unique` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `public_users`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `public_users` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `username` varchar(255) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `phone_number` varchar(255) DEFAULT NULL,
+  `address` varchar(255) DEFAULT NULL,
+  `identification_type` varchar(255) DEFAULT NULL,
+  `identification_number` varchar(255) DEFAULT NULL,
+  `password` varchar(255) NOT NULL,
+  `remember_token` varchar(100) DEFAULT NULL,
+  `last_login_at` timestamp NULL DEFAULT NULL,
+  `email_verified_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `public_users_email_unique` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -475,4 +503,4 @@ CREATE TABLE `organization_users` (
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
 /*M!999999\- enable the sandbox mode */
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2025_07_08_223040_master_migration_tenant',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2025_12_23_180000_tenant_schema',1);

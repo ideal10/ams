@@ -38,7 +38,7 @@ class Property extends Model
 
     public function assessments(): HasManyThrough
     {
-        return $this->hasManyThrough(PropertyTaxAssessment::class, PropertyRecord::class);
+        return $this->hasManyThrough(PropertyTaxAssessment::class, PropertyRecord::class, secondKey: 'record_id');
     }
 
     public function owners(): HasMany

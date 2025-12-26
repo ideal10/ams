@@ -14,7 +14,7 @@ use Illuminate\Http\JsonResponse;
 
 class PropertyTaxAssessmentController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/property-tax-assessments';
+    protected const INERTIA_PREFIX = 'treasury/assessments';
     protected const ROUTE_PREFIX = 'org.treasury.properties.assessments';
 
     public function index(Request $request, Property $property)

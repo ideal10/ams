@@ -11,5 +11,8 @@ class PropertyTaxSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call([
+            PropertySeeder::class,
+        ]);
     }
 }

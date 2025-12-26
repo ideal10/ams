@@ -1,14 +1,31 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import type { TenantPage } from '@/admin/types/TenantPage';
 import { useAppName } from '@/shared/composables/useAppName';
+import Copyright from '@/shared/components/Copyright.vue';
+import type { TenantPage } from '@/admin/types/TenantPage';
 
 const appName = useAppName();
 
-defineProps<{ pages: TenantPage[] }>();
+const { pages } = defineProps<{ pages: TenantPage[] }>();
+
+function chunkArray<T>(array: T[], size: number): T[][] {
+    const chunkedArray = [];
+    for (let i = 0; i < array.length; i += size) {
+        // slice() extracts elements from index i up to (but not including) i + size
+        const chunk = array.slice(i, i + size);
+        chunkedArray.push(chunk);
+    }
+    return chunkedArray;
+}
+
+const pagesColumns = chunkArray(pages, 4);
 </script>
 
-<style>
+<style scoped>
+.admin-link:hover {
+    text-decoration: underline;
+    color: rgb(var(--bs-danger-rgb)) !important;
+}
 </style>
 
 <template>
@@ -17,14 +34,16 @@ defineProps<{ pages: TenantPage[] }>();
     <main class="w-100 h-100 overflow-y-auto">
         <div class="px-4 py-5 my-5 text-center">
             <!-- <img class="d-block mx-auto mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="57"> -->
+            <i class="d-block mx-auto mb-4 text-primary bi bi-book" style="font-size: 4.5rem;"></i>
 
-            <h1 class="display-5 fw-bold text-body-emphasis">{{ appName }}</h1>
+            <h1 class="fw-semibold text-body-emphasis">{{ appName }}</h1>
 
-            <div class="d-flex flex-column flex-md-row p-4 gap-4 py-md-5 text-start align-items-center justify-content-center">
-                <div class="list-group">
+            <div class="d-flex flex-column flex-md-row p-4 gap-4 py-md-5 text-start align-items-start justify-content-center">
+                <div v-for="pages in pagesColumns" class="list-group">
                     <template v-for="page in pages">
                         <a :href="page.href" class="list-group-item list-group-item-action d-flex gap-3 py-3">
-                            <img src="https://github.com/twbs.png" alt="" width="32" height="32" class="rounded-circle flex-shrink-0">
+                            <!-- <img src="https://github.com/twbs.png" alt="" width="32" height="32" class="rounded-circle flex-shrink-0"> -->
+                            <i class="text-primary bi bi-bookmark" style="font-size: 1.5rem;"></i>
 
                             <div class="d-flex gap-2 w-100 justify-content-between">
                                 <div>
@@ -102,7 +121,7 @@ defineProps<{ pages: TenantPage[] }>();
 
         <div class="container">
             <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top">
-                <p class="col-md-4 mb-0 text-body-secondary">© {{ new Date().getFullYear() }} IDEAL 10 S.A.S, Todos los derechos reservados.</p>
+                <p class="col-md-4 mb-0 text-body-secondary"><Copyright></Copyright></p>
 
                 <!-- Logo
                 <a href="/" class="col-md-4 d-flex align-items-center justify-content-center mb-3 mb-md-0 me-md-auto link-body-emphasis text-decoration-none" aria-label="Bootstrap">
@@ -112,7 +131,7 @@ defineProps<{ pages: TenantPage[] }>();
 
                 <ul class="nav col-md-4 justify-content-end">
                     <li class="nav-item">
-                        <Link :href="route('admin.dashboard')" class="nav-link px-2 text-body-secondary">Administrador</Link>
+                        <Link :href="route('admin.dashboard')" class="px-2 nav-link text-body-secondary admin-link">Administrador</Link>
                     </li>
                 </ul>
             </footer>

@@ -30,9 +30,11 @@ class HandleInertiaRequestsBase extends Middleware
     {
         return array_merge(parent::share($request), [
             'flash' => [
-                'info'    => fn () => $request->session()->get('info'),
-                'success' => fn () => $request->session()->get('success'),
-                'warning' => fn () => $request->session()->get('warning'),
+                'error'     => fn () => $request->session()->get('error'),
+                'raw_error' => fn () => $request->session()->get('raw_error'),
+                'warning'   => fn () => $request->session()->get('warning'),
+                'success'   => fn () => $request->session()->get('success'),
+                'info'      => fn () => $request->session()->get('info'),
             ],
 
             'tenant' => function () {

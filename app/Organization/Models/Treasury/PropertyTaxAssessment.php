@@ -90,27 +90,27 @@ class PropertyTaxAssessment extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(PropertyTaxAssessmentDetail::class);
+        return $this->hasMany(PropertyTaxAssessmentDetail::class, 'assessment_id');
     }
 
     public function record(): BelongsTo
     {
-        return $this->belongsTo(PropertyRecord::class);
+        return $this->belongsTo(PropertyRecord::class, 'record_id');
     }
 
     public function statute(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxStatute::class);
+        return $this->belongsTo(PropertyTaxStatute::class, 'statute_id');
     }
 
     public function incentive_discount(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxIncentiveDiscount::class);
+        return $this->belongsTo(PropertyTaxIncentiveDiscount::class, 'incentive_discount_id');
     }
 
     public function interest_discount(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxInterestDiscount::class);
+        return $this->belongsTo(PropertyTaxInterestDiscount::class, 'interest_discount_id');
     }
 
     public function assessable(): MorphTo

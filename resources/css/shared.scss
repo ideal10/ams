@@ -7,6 +7,12 @@ $bootstrap-icons-font-dir: 'bootstrap-icons/font/fonts';
 // Import the Sass files as usual
 @import 'bootstrap-icons/font/bootstrap-icons';
 
+:root {
+    --org-bg-blue: #90d0f0;
+    --org-bg-dark-blue: #40b3ff;
+    --org-title-blue: #3090c0;
+}
+
 html, body, .app {
     margin: 0;
     padding: 0;
@@ -44,4 +50,12 @@ html, body, .app {
     margin-left: 0.3rem;
     margin-right: 0.3rem;
     fill: #000 !important;
+}
+
+.table-blue {
+    --bs-table-hover-bg: var(--org-bg-dark-blue) !important;
+}
+
+.table-blue thead {
+    --bs-table-bg: var(--org-bg-blue) !important;
 }

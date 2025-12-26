@@ -29,7 +29,7 @@ class PropertyTaxAssessmentCalculator
     public function getResult(): PropertyTaxAssessment
     {
         if (! $this->calculated) {
-            throw new \RuntimeException('Calculator not calculated. Call calculate() before getResult().');
+            throw new \RuntimeException('Calculator result not calculated yet. Make sure to call calculate() before getResult().');
         }
 
         return $this->result;
@@ -55,6 +55,7 @@ class PropertyTaxAssessmentCalculator
         foreach ($this->settings->getRateSettings() as $rate_setting) {
             $detail_calculator = new PropertyTaxAssessmentDetailCalculator(
                 $rate_setting,
+                $this->result,
                 $this->settings
             );
 
@@ -138,8 +139,8 @@ class PropertyTaxAssessmentCalculator
 
     public function save(): void
     {
-        if (!$this->calculated) {
-            throw new \RuntimeException('Result not calculated. Call calculate() before save().');
+        if (! $this->calculated) {
+            throw new \RuntimeException('Calculator result not calculated yet. Make sure to call calculate() before save().');
         }
 
         $this->result->save();

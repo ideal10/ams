@@ -7,6 +7,8 @@ use App\Public\Http\Controllers\Page\PropertyTaxController;
 Route::name('public.')
 ->middleware(['web', 'tenancy', 'public'])
 ->group(function () {
+    require __DIR__.'/auth.php';
+
     Route::get('/', [HomeController::class, 'index'])->name('home');
 
     Route::get('/predial', [PropertyTaxController::class, 'index'])->name('property-tax.index');

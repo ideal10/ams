@@ -17,8 +17,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class PropertyTaxAccountStatementController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/property-tax-account-statements';
-    protected const ROUTE_PREFIX = 'org.treasury.account_statements';
+    protected const INERTIA_PREFIX = 'treasury/properties/account-statements';
+    protected const ROUTE_PREFIX = 'org.treasury.properties.account_statements';
 
     public function index(Property $property): Response
     {
@@ -26,7 +26,7 @@ class PropertyTaxAccountStatementController extends Controller
             ->orderByDesc('valid_before')
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', [
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
             'property' => $property,
             'account_statements' => $account_statements,
         ]);
@@ -112,7 +112,7 @@ class PropertyTaxAccountStatementController extends Controller
 
         $account_statement = PropertyTaxAccountStatement::create($validated);
 
-        return redirect()->route(static::ROUTE_PREFIX . '.show', $account_statement);
+        return redirect()->route(static::ROUTE_PREFIX.'.show', $account_statement);
     }
 
     public function show(PropertyTaxAccountStatement $account_statement)

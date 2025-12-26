@@ -8,7 +8,7 @@ use App\Organization\Models\Treasury\PropertyOwner;
 /**
  * @extends \Illuminate\Database\Eloquent\Factories\Factory<PropertyOwner>
  */
-class PredioPropietarioFactory extends Factory
+class PropertyOwnerFactory extends Factory
 {
     protected $model = PropertyOwner::class;
 
@@ -20,10 +20,10 @@ class PredioPropietarioFactory extends Factory
     public function definition(): array
     {
         return [
-            'fiscal_year' => $this->faker->unique()->numberBetween(2000, now()->year),
+            'fiscal_year' => $this->faker->numberBetween(2000, now()->year),
             'name' => $this->faker->name(),
             'identification_type' => $this->faker->randomElement(['cc', 'ce', 'nit']),
-            'identification_number' => $this->faker->randomNumber(10, strict: true),
+            'identification_number' => $this->faker->numerify('##########'),
             'order' => $this->faker->numberBetween(1, 999),
             'is_main' => $this->faker->boolean(),
         ];

@@ -3,7 +3,6 @@
 namespace App\Organization\Models\Treasury;
 
 use App\Organization\Models\Treasury\Settings\PropertyTaxRateSetting;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -54,11 +53,11 @@ class PropertyTaxAssessmentDetail extends Model
 
     public function rate(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxRateSetting::class);
+        return $this->belongsTo(PropertyTaxRateSetting::class, 'rate_id');
     }
 
     public function assessment(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxAssessment::class);
+        return $this->belongsTo(PropertyTaxAssessment::class, 'assessment_id');
     }
 }

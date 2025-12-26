@@ -19,7 +19,7 @@
                 "appraisal_in_currency_unit_range": "Valor de avalúo en rango de unidad monetaria"
             },
             "property_tax_rate_cap_type": {
-                "last_amount_percentage": "Porcentaje del monto anterior"
+                "prev_amount_percentage": "Porcentaje del monto vigencia anterior"
             }
         }
     }

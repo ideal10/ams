@@ -3,6 +3,7 @@ import { inject } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { useAppName } from '@/shared/composables/useAppName';
 import { useIsEmbedded } from '@/organization/composables/useIsEmbedded';
+import Alerts from '@/shared/components/Alerts.vue';
 import type { Actions } from '@/shared/actions_plugin';
 
 const appName = useAppName();
@@ -29,6 +30,10 @@ function goToModuleIndex() {
 
         <section id="actions" class="p-2">
             <slot name="actions"></slot>
+        </section>
+
+        <section id="alerts" class="px-2">
+            <Alerts></Alerts>
         </section>
 
         <section id="content" class="overflow-x-hidden overflow-y-auto" scroll-region="">

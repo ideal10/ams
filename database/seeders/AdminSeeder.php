@@ -13,18 +13,22 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        AdminUser::factory()->create([
-            'name' => 'Admin',
-            'username' => 'admin'
-        ]);
+        if (! AdminUser::query()->where('username', 'admin')->exists()) {
+            AdminUser::factory()->create([
+                'name' => 'Admin',
+                'username' => 'admin'
+            ]);
+        }
 
-        $test_tenant = Tenant::factory()->create([
-            'name' => 'Municipio de Demostración',
-            'entity' => 'Secretaria de Hacienda',
-            'department' => 'Departamento del Meta',
-        ]);
-        $test_tenant->domains()->create([
-            'domain' => 'demo'
-        ]);
+        if (! Tenant::query()->where('name', 'Municipio de Demostración')->exists()) {
+            $test_tenant = Tenant::factory()->create([
+                'name' => 'Municipio de Demostración',
+                'entity' => 'Secretaria de Hacienda',
+                'department' => 'Departamento del Meta',
+            ]);
+            $test_tenant->domains()->create([
+                'domain' => 'demo'
+            ]);
+        }
     }
 }

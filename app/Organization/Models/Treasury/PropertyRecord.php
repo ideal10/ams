@@ -84,11 +84,11 @@ class PropertyRecord extends Model
 
     public function economic_destination_code(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxEconomicDestinationCode::class);
+        return $this->belongsTo(PropertyTaxEconomicDestinationCode::class, 'economic_destination_code_id');
     }
 
     public function assessments(): HasMany
     {
-        return $this->hasMany(PropertyTaxAssessment::class);
+        return $this->hasMany(PropertyTaxAssessment::class, 'record_id');
     }
 }

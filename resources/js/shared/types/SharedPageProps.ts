@@ -3,10 +3,11 @@ import type { Tenant } from '@/shared/types/models/Tenant';
 
 export interface SharedPageProps extends PageProps {
     flash: {
-        info?: string,
-        success?: string,
-        warning?: string,
         error?: string,
+        raw_error?: string,
+        warning?: string,
+        success?: string,
+        info?: string,
     },
     tenant?: Tenant | null
 };

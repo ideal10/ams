@@ -4,25 +4,29 @@ import { computed } from 'vue';
 const { type, dismissable } = defineProps<{ message: string, type: string, dismissable?: boolean }>();
 
 const alertClass = computed(() => {
-    let alertClass = 'alert fade show ';
+    let alertClass = 'alert ';
 
     switch (type) {
         case 'success':
-            alertClass += 'alert-success';
+            alertClass += 'alert-success ';
+            break;
         case 'warning':
-            alertClass += 'alert-warning';
+            alertClass += 'alert-warning ';
+            break;
         case 'danger':
-            alertClass += 'alert-danger';
+            alertClass += 'alert-danger ';
+            break;
         default:
         case 'info':
-            alertClass += 'alert-info';
+            alertClass += 'alert-info ';
+            break;
     }
 
     if (dismissable) {
-        alertClass += ' alert-dismissible';
+        alertClass += 'alert-dismissible ';
     }
 
-    return alertClass;
+    return alertClass + 'fade show';
 });
 </script>
 
@@ -30,8 +34,6 @@ const alertClass = computed(() => {
     <div role="alert" :class="alertClass">
         {{ message }}
 
-        <button v-if="dismissable" type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
-            <span aria-hidden="true">&times;</span>
-        </button>
+        <button v-if="dismissable" type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 </template>

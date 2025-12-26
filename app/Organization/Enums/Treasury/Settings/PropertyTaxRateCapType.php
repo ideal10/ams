@@ -11,16 +11,16 @@ enum PropertyTaxRateCapType: string
 
     protected const LABEL_PREFIX = 'org.treasury.property_tax_rate_cap_type';
 
-    case LAST_AMOUNT_PERCENTAGE = 'last_amount_percentage';
+    case PREV_AMOUNT_PERCENTAGE = 'prev_amount_percentage';
 
     protected function maps(): array
     {
         return [
             'labels' => [
-                self::LAST_AMOUNT_PERCENTAGE => self::LABEL_PREFIX.'.last_amount_percentage',
+                self::PREV_AMOUNT_PERCENTAGE => self::LABEL_PREFIX.'.prev_amount_percentage',
             ],
             'callables' => [
-                self::LAST_AMOUNT_PERCENTAGE => [PropertyTaxRateCapCallables::class, 'lastAmountPercentage'],
+                self::PREV_AMOUNT_PERCENTAGE => [PropertyTaxRateCapCallables::class, 'prevAmountPercentage'],
             ],
         ];
     }

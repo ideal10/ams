@@ -26,7 +26,11 @@ watch(filters, (filters) => {
 <template>
     <Layout :title>
         <div class="container px-4 py-5">
-            <div id="filters" class="m-3 row">
+            <h2 class="mb-4">
+                Selección de Predio
+            </h2>
+
+            <div id="filters" class="my-3 row">
                 <div class="col">
                     <label class="col-form-label-sm" for="filter-search">Buscar Predio:</label>
                     <input class="form-control form-control-sm" type="text" id="filter-search" v-model="filters.search">

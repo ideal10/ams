@@ -28,7 +28,7 @@ class PropertyRecordFactory extends Factory
             'stratum' => $this->faker->numberBetween(1, 6),
             'hectares' => $this->faker->randomNumber(3),
             'square_meters' => $square_meters,
-            'built_area' => $this->faker->numberBetween(0, $square_meters)
+            'built_area' => $this->faker->numberBetween(0, $square_meters),
         ];
     }
 }

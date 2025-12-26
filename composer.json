@@ -7,6 +7,7 @@
     "require": {
         "php": "^8.2",
         "doctrine/dbal": "^4.4",
+        "fakerphp/faker": "^1.24",
         "guzzlehttp/guzzle": "^7.10",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^12.40",
@@ -16,15 +17,15 @@
         "laravel/telescope": "^5.15",
         "laravel/tinker": "^2.10",
         "milon/barcode": "^12.0",
+        "mockery/mockery": "^1.6",
         "phpoffice/phpspreadsheet": "^5.3",
         "pusher/pusher-php-server": "^7.2",
         "spatie/laravel-activitylog": "^4.10",
         "spatie/laravel-pdf": "^1.8",
         "spatie/laravel-permission": "^6.23",
+        "spatie/laravel-typescript-transformer": "^2.5",
         "stancl/tenancy": "^3.9.1",
-        "tightenco/ziggy": "^2.6",
-        "fakerphp/faker": "^1.24",
-        "mockery/mockery": "^1.6"
+        "tightenco/ziggy": "^2.6"
     },
     "require-dev": {
         "barryvdh/laravel-ide-helper": "^3.6",

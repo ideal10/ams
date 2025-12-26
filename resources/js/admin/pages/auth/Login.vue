@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
 import type { LoginForm } from '@/admin/types/models/AdminUser';
+import { useAppName } from '@/shared/composables/useAppName';
+
+const appName = useAppName();
+const title = `Sign in - ${appName} Admin`;
 
 const form = useForm<LoginForm>({
     username: '',
@@ -21,14 +25,20 @@ const form = useForm<LoginForm>({
     padding-bottom: 40px;
     background-color: #f5f5f5;
 }
+
+.form-check-input-danger:checked {
+    background-color: rgb(var(--bs-danger-rgb));
+    border-color: rgb(var(--bs-danger-rgb));
+}
 </style>
 
 <template>
+    <Head :title></Head>
+
     <div class="login">
         <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(route('admin.login'))" class="text-center">
-
-                <!-- <img class="mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="72"> -->
+            <form @submit.prevent="form.post(route('admin.login.store'))" class="text-center">
+                <i class="mb-4 text-danger bi bi-person-vcard-fill" style="font-size: 4.5rem;"></i>
 
                 <h1 class="h3 mb-3 fw-normal">Please sign in</h1>
 
@@ -43,13 +53,13 @@ const form = useForm<LoginForm>({
                 </div>
 
                 <div class="form-check mb-3 text-start">
-                    <input type="checkbox" id="rememberMe" v-model="form.remember" class="form-check-input">
+                    <input type="checkbox" id="rememberMe" v-model="form.remember" class="form-check-input form-check-input-danger">
                     <label class="form-check-label" for="rememberMe">
                         Remember me
                     </label>
                 </div>
 
-                <button class="btn btn-primary w-100 btn-lg" type="submit">
+                <button class="btn btn-danger w-100 btn-lg" type="submit">
                     Sign in
                 </button>
 
