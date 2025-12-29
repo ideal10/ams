@@ -1,7 +1,5 @@
 FROM php:7.4-apache
 
-LABEL maintainer="Joseph Diaz"
-
 ARG NODE_VERSION=22
 
 WORKDIR /var/www/html
@@ -49,6 +47,7 @@ RUN chown -R www-data:www-data /var/www/html
 RUN chmod -R 775 /var/www/html
 
 RUN sed -i 's|AllowOverride None|AllowOverride All|' /etc/apache2/apache2.conf
+COPY php.ini /usr/local/etc/php/conf.d/99-legacy.ini
 
 EXPOSE 80/tcp
 
