@@ -16,6 +16,13 @@ cmd = '/assets/start.sh'
 [staticAssets]
 "start.sh" = '''
 #!/bin/bash
+set -e
+
+# Ensure Laravel writable directories
+mkdir -p /app/storage /app/bootstrap/cache
+
+chown -R www-data:www-data /app/
+chmod -R ug+rwX /app/storage /app/bootstrap/cache
 
 # Transform the nginx configuration
 node /assets/scripts/prestart.mjs /assets/nginx.template.conf /etc/nginx.conf
