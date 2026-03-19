@@ -22,4 +22,10 @@ class Round
         }
         */
     }
+    public static function miles(int|float $value)
+    {
+        $value = round($value / 1000) * 1000;
+
+        return $value;
+    }
 }

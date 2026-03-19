@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount  } from 'vue';
 import { usePage, Link } from '@inertiajs/vue3';
 import { Modal } from 'flowbite';
 import ModalRegistro from './Components/ModalRegistro.vue';
@@ -12,7 +12,9 @@ const activeTab = ref('')
 const login = ref(true)
 const mobileNav = ref(false)
 const navBarScrollActive = ref(false)
-const img = computed(() => 'data:image/png;base64,' + tenant.value.imagen)
+//const img = computed(() => 'data:image/png;base64,' + tenant.value.imagen)
+
+const img = '/storage/' + tenant.value.imagen
 
 function showModal(id) {
     new Modal(document.getElementById(id), {
@@ -40,6 +42,25 @@ window.document.onscroll = () => {
         navBarScrollActive.value = false;
     }
 }
+
+onMounted(() => {
+    window.scrollTo(0, 0);
+})
+/* const handleScroll = () => {
+    const navBar = document.getElementById('main-nav')
+    if (!navBar) return
+
+    navBarScrollActive.value = window.scrollY > navBar.offsetTop
+}
+
+onMounted(() => {
+    window.addEventListener('scroll', handleScroll)
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', handleScroll)
+}) */
+
 </script>
 
 <style>

@@ -20,6 +20,14 @@ $months = [
     'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
 ];
 
+$imagePath = '';
+
+if(strstr(tenant()->imagen, 'tenants')){
+    $imagePath = url('storage/' . tenant()->imagen);
+} else {
+    $imagePath = 'data:image/png;base64,' . tenant()->imagen;
+}
+
 $date = $resolucion[0]['fecha_factura'] ?? $date;
 $date = \Illuminate\Support\Carbon::parse($date);
 // Formatear la fecha actual
@@ -241,7 +249,7 @@ $deudaTotal = array_reduce($resolucion, function ($carry, $item) {
                         <tr>
                             <td rowspan="3" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    <img src="data:image/png;base64,{{ tenant()->imagen }}"  height="60" width="60"alt="">
+                                    <img src="{{ $imagePath }}"  height="80" width="80"alt="">
                                 </div>
                             </td>
                             <td rowspan="3" class="w33 text-center">

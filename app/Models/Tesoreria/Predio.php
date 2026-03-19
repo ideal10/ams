@@ -140,7 +140,8 @@ class Predio extends Model
         $prediosQuery = Predio::select(DB::raw('distinct predios.*'))
             ->join('predio_informacions', 'predios.id', '=', 'predio_informacions.predio_id')
             ->where('codigo_catastro', 'like', '%' . $query . '%')
-            ->orWhere('direccion', 'like', '%' . $query . '%');
+            ->orWhere('direccion', 'like', '%' . $query . '%')
+            ->orWhere('matricula_inmobiliaria', 'like', '%' . $query . '%');
 
         if (! $sensible) {
             $prediosQuery = $prediosQuery
@@ -169,6 +170,7 @@ class Predio extends Model
                     ? Censor::str($predio->main_propietario()->nombre_propietario)
                     : $predio->main_propietario()->nombre_propietario,
                 'predio_tipo' => $predio->latest_informacion()->predio_tipo->nombre ?? '',
+                'matricula_inmobiliaria' => $predio->latest_informacion()->matricula_inmobiliaria ?? '',
             ]);
         }
 
@@ -221,7 +223,8 @@ class Predio extends Model
             'interes_vigente' => $interes_vigente?->moratorio ?? 0,
             'descuento_vigente' => $liquidacion->descuento_incentivo,
             'liquidacion' => $liquidacion->toArray(),
-            'factura_predials' => $predio->factura_predials()
+            'factura_predials' => $predio->factura_predials(),
+            'matricula_inmobiliaria' => $latest_info->matricula_inmobiliaria ?? '',
         ];
     }
 

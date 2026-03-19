@@ -138,7 +138,8 @@ class Liquidacion
         $predial_anterior_norma = $predial_anterior + $this->calculate_tarifa(
             $predial_anterior,
             $estatuto->norma_predial_tasa,
-            false
+            false,
+            $estatuto->redondeo_miles
         );
         $info = $this->predio->informacion_on($avaluo->vigencia);
         $info_anterior = $this->predio->informacion_on($liquidacion_anterior['vigencia']);
@@ -156,7 +157,7 @@ class Liquidacion
         $codigo_destino_economico = $info->codigo_destino_economico ?? '';
         $predio_destino_economico = $codigo_destino_economico->codigo ?? '';
         //$predio_destino_economico = '';
-        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma) && $predio_destino_economico != 'R' && $predio_destino_economico != 'S'
+        $liquidacion['predial'] = (! $has_changed) && ($liquidacion['predial'] > $predial_anterior_norma) && $predial_anterior_norma > 0 && $predio_destino_economico != 'R' && $predio_destino_economico != 'S'
             ? $predial_anterior_norma
             : $liquidacion['predial'];
 
@@ -176,7 +177,8 @@ class Liquidacion
         $ambiental_anterior_norma = $ambiental_anterior + $this->calculate_tarifa(
             $ambiental_anterior,
             $estatuto->norma_ambiental_tasa,
-            false
+            false,
+            $estatuto->redondeo_miles
         );
 
         $info = $this->predio->informacion_on($avaluo->vigencia);
@@ -215,7 +217,8 @@ class Liquidacion
         $bomberil_anterior_norma = $bomberil_anterior + $this->calculate_tarifa(
             $bomberil_anterior,
             $estatuto->norma_bomberil_tasa,
-            false
+            false,
+            $estatuto->redondeo_miles
         );
 
         $info = $this->predio->informacion_on($avaluo->vigencia);
@@ -255,9 +258,20 @@ class Liquidacion
             return null;
         }
 
+        $resultEstatutoAnterior = [
+            'estatuto' => $this->estatutos
+                ->where('vigencia_desde', '<=', $avaluo->vigencia)
+                ->where('vigencia_hasta', '>=', $avaluo->vigencia)
+                ->first(),
+        ];
+
+        $predial_anterior = $this->calculate_tarifa($avaluo->valor_avaluo, $avaluo->tasa_por_mil, true, $resultEstatutoAnterior['estatuto']->redondeo_miles);
+
         $liquidacion = [
             'vigencia' => $avaluo->vigencia,
-            'predial' => $this->calculate_tarifa($avaluo->valor_avaluo, $avaluo->tasa_por_mil),
+            'predial' => $resultEstatutoAnterior['estatuto']->min_predial > $predial_anterior
+                ? $resultEstatutoAnterior['estatuto']->min_predial
+                : $predial_anterior,
             'ambiental' => 0,
             'bomberil' => 0,
         ];
@@ -265,13 +279,15 @@ class Liquidacion
         $liquidacion['ambiental'] = $this->calculate_tarifa(
             $result['estatuto']->ambiental_predial ? $liquidacion['predial'] : $avaluo->valor_avaluo,
             $result['estatuto']->ambiental_tasa,
-            $result['estatuto']->ambiental_tarifa
+            $result['estatuto']->ambiental_tarifa,
+            $resultEstatutoAnterior['estatuto']->redondeo_miles
         );
 
         $liquidacion['bomberil'] = $this->calculate_tarifa(
             $result['estatuto']->bomberil_predial ? $liquidacion['predial'] : $avaluo->valor_avaluo,
             $result['estatuto']->bomberil_tasa,
-            $result['estatuto']->bomberil_tarifa
+            $result['estatuto']->bomberil_tarifa,
+            $resultEstatutoAnterior['estatuto']->redondeo_miles
         );
 
         $liquidacion_anterior = $this->liquidacion_anterior($result, $avaluo, $recursion_level + 1);
@@ -348,7 +364,7 @@ class Liquidacion
             $apply_mora = $this->force_intereses;
         }
 
-        $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil']);
+        $result['predial'] = $this->calculate_tarifa($result['valor_avaluo'], $result['tasa_por_mil'], true, $result['estatuto']->redondeo_miles);
 
         $info = $this->predio->informacion_on($avaluo->vigencia);
 
@@ -365,7 +381,7 @@ class Liquidacion
         }
 
         if ($apply_descuento) {
-            $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false);
+            $result['predial_descuento'] = $this->calculate_tarifa($result['predial'], $this->descuento_incentivo, false, $result['estatuto']->redondeo_miles);
             $result['predial'] -= $result['predial_descuento'];
         }
 
@@ -376,7 +392,8 @@ class Liquidacion
             $result['bomberil'] = $this->calculate_tarifa(
                 $result['estatuto']->bomberil_predial ? $result['predial'] : $result['valor_avaluo'],
                 $result['estatuto']->bomberil_tasa,
-                $result['estatuto']->bomberil_tarifa
+                $result['estatuto']->bomberil_tarifa,
+                $result['estatuto']->redondeo_miles
             );
 
             if ($result['estatuto']->norma_bomberil) {
@@ -400,7 +417,8 @@ class Liquidacion
             $result['ambiental'] = $this->calculate_tarifa(
                 $result['estatuto']->ambiental_predial ? $result['predial'] : $result['valor_avaluo'],
                 $result['estatuto']->ambiental_tasa,
-                $result['estatuto']->ambiental_tarifa
+                $result['estatuto']->ambiental_tarifa,
+                $result['estatuto']->redondeo_miles
             );
 
             if ($result['estatuto']->norma_ambiental) {
@@ -420,13 +438,15 @@ class Liquidacion
                 $result['alumbrado'] = $this->calculate_tarifa(
                     $result['valor_avaluo'],
                     $result['estatuto']->alumbrado_tasa,
-                    $result['estatuto']->alumbrado_tarifa
+                    $result['estatuto']->alumbrado_tarifa,
+                    $result['estatuto']->redondeo_miles
                 );
             } else if ($result['estatuto']->alumbrado_urbano && $info->get_predio_tipo() === 2) {
                 $result['alumbrado'] = $this->calculate_tarifa(
                     $result['valor_avaluo'],
                     $result['estatuto']->alumbrado_tasa,
-                    $result['estatuto']->alumbrado_tarifa
+                    $result['estatuto']->alumbrado_tarifa,
+                    $result['estatuto']->redondeo_miles
                 );
             }
         }
@@ -458,7 +478,8 @@ class Liquidacion
             $result['predial_descuento_intereses'] = $this->calculate_tarifa(
                 $result['predial_intereses'],
                 $this->descuento_intereses,
-                false
+                false,
+                $result['estatuto']->redondeo_miles
             );
 
             if ($result['estatuto']->intereses_bomberil) {
@@ -467,7 +488,8 @@ class Liquidacion
                 $result['bomberil_descuento_intereses'] = $result['estatuto']->desc_intereses_bomberil == 1 ? $this->calculate_tarifa(
                     $result['bomberil_intereses'],
                     $this->descuento_intereses,
-                    false
+                    false,
+                    $result['estatuto']->redondeo_miles
                 ) : 0;
             }
 
@@ -476,7 +498,8 @@ class Liquidacion
             $result['ambiental_descuento_intereses'] = $result['estatuto']->desc_intereses_ambiental == 1 ? $this->calculate_tarifa(
                 $result['ambiental_intereses'],
                 $this->descuento_intereses,
-                false
+                false,
+                $result['estatuto']->redondeo_miles
             ) : 0;
 
             $result['descuento_intereses'] = Round::pesos(
@@ -524,8 +547,8 @@ class Liquidacion
         return $result;
     }
 
-    private static function calculate_tarifa(float $value, float $tarifa, bool $is_tasa_por_mil = true): float
+    private static function calculate_tarifa(float $value, float $tarifa, bool $is_tasa_por_mil = true, bool $redondeo_miles = false): float
     {
-        return Round::pesos($value * $tarifa * ($is_tasa_por_mil ? 0.001 : 0.01));
+        return $redondeo_miles ? Round::miles($value * $tarifa * ($is_tasa_por_mil ? 0.001 : 0.01)) : Round::pesos($value * $tarifa * ($is_tasa_por_mil ? 0.001 : 0.01));
     }
 }

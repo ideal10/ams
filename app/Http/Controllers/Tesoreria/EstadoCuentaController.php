@@ -50,8 +50,26 @@ class EstadoCuentaController extends Controller
      */
     public function create(Request $request)
     {
+        $predio = Predio::find($request->input('predio'));
+        $predio_show = Predio::show($predio, false);
+
         return inertia('EstadoCuentas/Create', [
-            'predio' => Predio::show($request->input('predio'), false)
+            'predio' => $predio_show,
+            'propietarios' => $predio->propietarios()
+                ->select(['id', 'orden', 'documento', 'nombre_propietario'])
+                ->whereNot('orden', $predio_show['orden'])
+                ->orderByDesc('created_at')
+                ->get()
+                ->unique('orden')
+                ->values()
+                ->map(function ($propietario) {
+                    return [
+                        'id' => $propietario->id,
+                        'orden' => $propietario->orden,
+                        'documento' => $propietario->documento,
+                        'nombre_propietario' => $propietario->nombre_propietario
+                    ];
+                })
         ]);
     }
 

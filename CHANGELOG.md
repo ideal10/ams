@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.14] - 2026-03-19
+
+feat: tenant images and CSP, central auth, financial liquidation
+
+- Tenant image handling and Content-Security-Policy middleware.
+- Central authentication and multi-tenancy routes.
+- Financial liquidation with rounding utilities; matricula inmobiliaria; duplicate-invoice guard.
+
 ## [0.1.13] - 2025-08-28
 
 feat(liquidation): bomberil and ambiental norma, IGAC soft delete

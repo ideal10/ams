@@ -1,6 +1,6 @@
 @php
-    $limite = 12;
-    $constante = 12;
+    $limite = 9;
+    $constante = 9;
     //$vigencias = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
     $vigencias = $estadoCuenta->data['liquidacion']['vigencias'];
     $longitud = count($vigencias);
@@ -16,6 +16,23 @@
     ];
 
     //dd($estadoCuenta->data);
+
+    $imagePath = '';
+
+    if(strstr(tenant()->imagen, 'tenants')){
+        $imagePath = url('storage/' . tenant()->imagen);
+    } else {
+        $imagePath = 'data:image/png;base64,' . tenant()->imagen;
+    }
+    /* dd([
+        'app_url' => config('app.url'),
+        'tenant_imagen' => tenant()->imagen,
+        'asset_storage' => asset('storage/'),
+        'asset_complete' => asset('storage/' . tenant()->imagen),
+        'url_storage' => url('storage/' . tenant()->imagen),
+        'expected' => config('app.url') . '/storage/' . tenant()->imagen,
+        'condicion' => strpos(tenant()->imagen, 'tenants'),
+    ]); */
 
     array_walk($vigencias, function($vigencia) use (&$estatutoFlags) {
         if ($vigencia['estatuto']['bomberil']) {
@@ -250,7 +267,9 @@
                         <tr>
                             <td rowspan="2" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt="">
+                                    {{-- <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt=""> --}}
+                                    {{-- <img src="{{ asset('storage/' . tenant()->imagen) }}" width="60" height="60" alt=""> --}}
+                                    <img src="{{ $imagePath }}" width="80" height="80" alt="">
                                 </div>
                             </td>
                             <td rowspan="2" class="w33 text-center">
@@ -272,13 +291,19 @@
                     </table>
                     <table>
                         <tr class="bg-primary ">
-                            <td colspan="6" class="fw-bold">A. INFORMACIÓN DEL PREDIO</td>
+                            <td colspan="7" class="fw-bold">A. INFORMACIÓN DEL PREDIO</td>
                         </tr>
                         <tr>
                             <td colspan="">
                                 <p class="fs-1 vertical-top fw-bold">Referencia Catastral</p>
                                 <p>{{ $estadoCuenta->data['codigo_catastro'] }}</p>
                             </td>
+                            @if(isset($estadoCuenta->data['matricula_inmobiliaria']))
+                            <td colspan="">
+                                <p class="fs-1 vertical-top fw-bold">Matrícula Inmobiliaria</p>
+                                <p>{{ $estadoCuenta->data['matricula_inmobiliaria'] }}</p>
+                            </td>
+                            @endif
                             <td colspan="">
                                 <p class="fs-1 vertical-top fw-bold">Total</p>
                                 <p>{{ $estadoCuenta->data['total'] }}</p>
@@ -297,20 +322,32 @@
                             </td>
                         </tr>
                         <tr class="bg-primary">
-                            <td colspan="6" class="fw-bold">B. IDENTIFICACIÓN DEL SUJETO PASIVO DEL IMPUESTO PREDIAL UNIFICADO</td>
+                            <td colspan="7" class="fw-bold">B. IDENTIFICACIÓN DEL SUJETO PASIVO DEL IMPUESTO PREDIAL UNIFICADO</td>
                         </tr>
                         <tr>
-                            <td colspan="3">
+                            <td colspan="4">
                                 <p class="fs-1 vertical-top fw-bold">Nombres y apellidos</p>
-                                <p>{{ $estadoCuenta->data['nombre_propietario'] }}</p>
+                                @if(isset($estadoCuenta->data['propietarios']) && count($estadoCuenta->data['propietarios']) > 1)
+                                    @foreach($estadoCuenta->data['propietarios'] as $propietario)
+                                        <p>{{ $propietario['nombre_propietario'] }}</p>
+                                    @endforeach
+                                @else
+                                    <p>{{ $estadoCuenta->data['nombre_propietario'] }}</p>
+                                @endif
                             </td>
                             <td colspan="3">
                                 <p class="fs-1 vertical-top fw-bold">Identificación</p>
-                                <p>{{ $estadoCuenta->data['documento'] }}</p>
+                                @if(isset($estadoCuenta->data['propietarios']) && count($estadoCuenta->data['propietarios']) > 1)
+                                    @foreach($estadoCuenta->data['propietarios'] as $propietario)
+                                        <p>{{ $propietario['documento'] }}</p>
+                                    @endforeach
+                                @else
+                                    <p>{{ $estadoCuenta->data['documento'] }}</p>
+                                @endif
                             </td>
                         </tr>
                         <tr class="bg-primary">
-                            <td colspan="3" class="fw-bold">C. INFORMACIÓN SOBRE ÁREA DEL PREDIO</td>
+                            <td colspan="4" class="fw-bold">C. INFORMACIÓN SOBRE ÁREA DEL PREDIO</td>
                             <td colspan="3" class="fw-bold">D. CLASIFICACIÓN DEL PREDIO</td>
                         </tr>
                         <tr>
@@ -428,7 +465,7 @@
                         <th class="fs-0 fw-bold">Total int. predial</th>
                         <th class="fs-0 fw-bold">Total descuento int. predial</th>
                         <th class="fs-0 fw-bold">Total int. sobretasas (Bom. + Amb.)</th>
-                        
+
                         <th class="fs-0 fw-bold">Total liquidacion</th>
                     </tr>
                     <tbody>

@@ -15,8 +15,18 @@ const numbers = {
     cop: value => `$${numbers.decimal(value)}`,
 };
 const month = month => new Date(new Date().getFullYear(), month - 1, 1).toLocaleString('es-CO', { month: 'long' });
-const date = date => new Date(date).toLocaleString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
-const timestamp = timestamp => new Date(timestamp).toLocaleString('es-CO', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: 'numeric', second: 'numeric' });
+const date = val => {
+    if (!val) return '';
+    const dateStr = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val) ? val.replace(/-/g, '/') : val;
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? 'Fecha inválida' : d.toLocaleString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+const timestamp = val => {
+    if (!val) return '';
+    const dateStr = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val) ? val.replace(/-/g, '/') : val;
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? 'Fecha inválida' : d.toLocaleString('es-CO', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: 'numeric', second: 'numeric' });
+};
 
 const openPdf = evt => {
     if (!evt.openPdfFixed) {

@@ -1,6 +1,6 @@
 @php
-$limite = 25;
-$constante = 25;
+$limite = 26;
+$constante = 26;
 $limiteLastTable = 7;
 $periodosFacturados = array_values(array_filter($facturaPredial->data['liquidacion']['vigencias'], function($filter) {
     return $filter['isSelected'] ?? $filter['selected'] ?? false;
@@ -8,7 +8,7 @@ $periodosFacturados = array_values(array_filter($facturaPredial->data['liquidaci
 $longitud = count($periodosFacturados);
 $tablas = ceil($longitud/$limite) > 0 ? ceil($longitud/$limite) : 1;
 $index = 0;
-$total = 0;
+$total = array_reduce($periodosFacturados, fn($a, $b) => $a + $b['total_liquidacion'], 0);
 $periodoFacturado = $periodosFacturados[count($periodosFacturados) - 1]['vigencia'] . ' - ' . $periodosFacturados[0]['vigencia'];
 $estatutoFlags = [
     'bomberil' => false,
@@ -17,6 +17,14 @@ $estatutoFlags = [
     'descuento_interes' => false,
     'descuento_incentivo' => false
 ];
+
+$imagePath = '';
+
+if(strstr(tenant()->imagen, 'tenants')){
+    $imagePath = url('storage/' . tenant()->imagen);
+} else {
+    $imagePath = 'data:image/png;base64,' . tenant()->imagen;
+}
 
 array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
     if ($vigencia['estatuto']['bomberil']) {
@@ -251,7 +259,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         <tr>
                             <td rowspan="4" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    <img src="data:image/png;base64,{{ tenant()->imagen }}" height="60" width="60" alt="">
+                                    <img src="{{ $imagePath }}" height="80" width="80" alt="">
                                 </div>
                             </td>
                             <td rowspan="4" class="w33 text-center">
@@ -279,11 +287,17 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                     </table>
                     <table>
                         <tr>
-                            <td colspan="3" >
+                            <td colspan="2" >
                                 <p class="fs-1 vertical-top fw-bold">Referencia Catastral</p>
                                 <p class="fs-1">{{ $facturaPredial->data['codigo_catastro']}}</p>
                             </td>
-                            <td colspan="3" >
+                            @if(isset($facturaPredial->data['matricula_inmobiliaria']))
+                            <td>
+                                <p class="fs-1 vertical-top fw-bold">Matrícula Inmobiliaria</p>
+                                <p class="fs-1">{{ $facturaPredial->data['matricula_inmobiliaria']}}</p>
+                            </td>
+                            @endif
+                            <td colspan="2">
                                 <p class="fs-1 vertical-top fw-bold">Dirección</p>
                                 <p class="fs-1">{{ $facturaPredial->data['direccion']}}</p>
                             </td>
@@ -301,7 +315,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 <p class="fs-1 vertical-top fw-bold fw-bold">Área del terreno </p>
                                 <p class="fs-1">{{ $facturaPredial->data['hectareas']}} Ha - {{ $facturaPredial->data['metros_cuadrados']}} m2</p>
                             </td>
-                            <td colspan="2">
+                            <td>
                                 <p class="fs-1 vertical-top fw-bold">Área construida</p>
                                 <p class="fs-1">{{ $facturaPredial->data['area_construida']}} m2</p>
                             </td>
@@ -338,7 +352,7 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                     <tbody>
                         @for ($j =  $index; $j < $longitud; $j++)
                             @php
-                                $total += $periodosFacturados[$j]['total_liquidacion'];
+                                // $total is now calculated at the beginning to avoid duplication on page breaks
                             @endphp
                             @if ($j > $limite)
                                 @php
@@ -439,6 +453,13 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                             <p class="fs-0">${{ number_format($total,0,',','.') }}</p>
                         </td>
                     </tr>
+                    @if($facturaPredial->data['factura_pagada'])
+                        <tr>
+                            <td class="fs-2 bg-green-400 fw-bold text-center" colspan="3">
+                                Factura Pagada
+                            </td>
+                        </tr>
+                    @endif
                 </table>
                 @if($longitud-$index <= $limiteLastTable && $i == $tablas-1)
                     <table class="border-none" >

@@ -64,6 +64,34 @@ class FacturaPredialController extends Controller
     {
         $data = $request->validate(['data' => 'required|array'])['data'];
 
+        //consultar si ya existe una factura predial no pagada para el mismo predio, si existe retornar un error
+        /* foreach ($data['liquidacion']['vigencias'] as $vigencia) {
+            if (($vigencia['selected'] ?? $vigencia['isSelected'] ?? false) && isset($vigencia['total_liquidacion']) && $vigencia['total_liquidacion'] > 0) {
+                $existingFacturaPredial = FacturaPredial::where('data->codigo_catastro', $data['codigo_catastro'])
+                    ->where('data->vigencias', $data['liquidacion']['vigencias'])
+                    ->where('data->factura_pagada', false)
+                    ->whereNull('deleted_at')
+                    ->first();
+
+                if ($existingFacturaPredial) {
+                    return response()->json([
+                        'message' => 'Ya existe una factura predial no pagada para el mismo predio'
+                    ]);
+                }
+            }
+        } */
+        $existingFacturaPredial = FacturaPredial::where('data->codigo_catastro', $data['codigo_catastro'])
+            /* ->where('data->vigencias', $data['liquidacion']['vigencias']) */
+            ->where('data->factura_pagada', false)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if($existingFacturaPredial){
+            return response()->json([
+                'errorMessage' => 'Ya existe una factura predial no pagada para el mismo predio'
+            ]);
+        }
+
         $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
 
         $old_liquidacion_id = OldLiquidacion::save($data['liquidacion'], $request->user()?->name ?? 'Usuario Publico');
