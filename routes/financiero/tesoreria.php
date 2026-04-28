@@ -21,6 +21,7 @@ use App\Http\Controllers\Tesoreria\PredioTipoController;
 use App\Http\Controllers\Tesoreria\PrescripcionController;
 use App\Http\Controllers\Tesoreria\PredialIgacUpdateController;
 use App\Http\Controllers\Tesoreria\CarteraPredialController;
+use App\Http\Controllers\Tesoreria\FacturaPersuasivaController;
 
 Route::prefix('parametros')->group(function () {
     Route::get('/', fn () => inertia('Parametros/Index'))->name('parametros.index');
@@ -54,7 +55,12 @@ Route::resource('estatutos', EstatutoController::class)->withTrashed();
 Route::resource('update_igac', UpdateIgacController::class);
 
 Route::get('/factura_predials/search', [FacturaPredialController::class, 'search'])->name('factura_predials.search');
+Route::get('/factura_predials/export', [FacturaPredialController::class, 'export'])->name('factura_predials.export');
 Route::resource('factura_predials', FacturaPredialController::class)->withTrashed()->except(['edit', 'update']);
+
+Route::get('/facturas_persuasivas/search', [FacturaPersuasivaController::class, 'search'])->name('facturas_persuasivas.search');
+Route::get('/facturas_persuasivas/{facturas_persuasiva}/word', [FacturaPersuasivaController::class, 'word'])->name('facturas_persuasivas.word');
+Route::resource('facturas_persuasivas', FacturaPersuasivaController::class)->withTrashed()->except(['edit', 'update']);
 
 Route::get('/estado_cuentas/search', [EstadoCuentaController::class, 'search'])->name('estado_cuentas.search');
 Route::get('/estado_cuentas/export', [EstadoCuentaController::class, 'export'])->name('estado_cuentas.export');
@@ -71,6 +77,8 @@ Route::prefix('tesoreria')->name('tesoreria.')->group(function () {
     Route::resource('predial_igac_updates', PredialIgacUpdateController::class)->except(['edit', 'update', 'destroy']);
 
     Route::get('/cartera_predials/{cartera_predial}/csv', [CarteraPredialController::class, 'csv'])->name('cartera_predials.csv');
+    Route::get('/cartera_predials/{cartera_predial}/excel', [CarteraPredialController::class, 'excel'])->name('cartera_predials.excel');
+    Route::get('/cartera_predials/{cartera_predial}/excel_resumen', [CarteraPredialController::class, 'excelResumen'])->name('cartera_predials.excel_resumen');
     Route::resource('cartera_predials', CarteraPredialController::class)->except('edit', 'update', 'destroy');
 
     Route::get('/factura_masivas/{factura_masiva}/pdf', [FacturaMasivaController::class, 'show_pdf'])->name('factura_masivas.pdf');

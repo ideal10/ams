@@ -132,10 +132,23 @@ class OldLiquidacion
     }
 
     public static function updateStatusCancel(FacturaPredial|int $facturaPredial){
+        if ($facturaPredial instanceof FacturaPredial) {
+            $facturaPredial = $facturaPredial->id;
+        }
+
         $DB = tenant()->financieroDB();
         $DB->table('tesoliquidapredial')
             ->where('idpredial', $facturaPredial)
             ->update(['estado' => 'N']);
+            
+        $DB->table('tesoliquidapredial_det')
+            ->where('idpredial', $facturaPredial)
+            ->update(['estado' => 'N']);
+            
+        $DB->table('tesoliquidapredial_desc')
+            ->where('id_predial', $facturaPredial)
+            ->update(['estado' => 'N']);
+            
         tenant()->financieroDBClose();
     }
 }

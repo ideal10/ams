@@ -57,7 +57,6 @@ class EstadoCuentaController extends Controller
             'predio' => $predio_show,
             'propietarios' => $predio->propietarios()
                 ->select(['id', 'orden', 'documento', 'nombre_propietario'])
-                ->whereNot('orden', $predio_show['orden'])
                 ->orderByDesc('created_at')
                 ->get()
                 ->unique('orden')

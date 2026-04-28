@@ -31,7 +31,7 @@ class GenerateCarteraPredial implements ShouldQueue
         if (! $csv) return false;
 
         fputcsv($csv, [
-            'predio_id', 'codigo_catastro', 'direccion', 'documento',
+            'predio_id', 'codigo_catastro', 'matricula_inmobiliaria', 'direccion', 'documento',
             'nombre_propietario', 'vigencia', 'valor_avaluo', 'tasa_por_mil',
             'predial', 'predial_descuento', 'bomberil', 'ambiental',
             'alumbrado', 'total_liquidacion', 'dias_mora', 'predial_intereses',
@@ -55,6 +55,7 @@ class GenerateCarteraPredial implements ShouldQueue
             fputcsv($csv, [
                 $liquidacion['predio_id'],
                 $predio->codigo_catastro,
+                $informacion->matricula_inmobiliaria,
                 $informacion->direccion,
                 $propietarioDocumento,
                 $propietarioNombre,
@@ -96,7 +97,7 @@ class GenerateCarteraPredial implements ShouldQueue
 
         if (! $csv) throw new ErrorException('No se pudo crear archivo CSV.');
 
-        $this->predios ??= Predio::lazy();
+        $this->predios ??= Predio::with(['informacions.predio_tipo', 'informacions.codigo_destino_economico.destino_economico', 'propietarios', 'avaluos'])->lazyById(500);
 
         $liquidador = new Liquidacion(force_descuento: false, force_intereses: true, now: $this->now);
 

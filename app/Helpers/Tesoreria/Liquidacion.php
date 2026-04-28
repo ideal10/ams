@@ -73,15 +73,26 @@ class Liquidacion
 
         $now ??= now();
 
-        $vigencias ??= $this->predio->avaluos()->where('vigencia', '<=', $now->year)->pluck('vigencia');
+        if ($this->predio->relationLoaded('avaluos')) {
+            $vigencias ??= $this->predio->avaluos->filter(fn($a) => $a->vigencia <= $now->year)->pluck('vigencia');
+        } else {
+            $vigencias ??= $this->predio->avaluos()->where('vigencia', '<=', $now->year)->pluck('vigencia');
+        }
 
         // $intereses = $this->intereses->whereIn('vigencia', $vigencias);
         $intereses = $this->intereses->where('vigencia', $now->year);
 
-        $this->avaluos = $this->predio->avaluos()
-            ->whereIn('vigencia', $vigencias)
-            ->orderBy('vigencia')
-            ->get();
+        if ($this->predio->relationLoaded('avaluos')) {
+            $this->avaluos = $this->predio->avaluos
+                ->whereIn('vigencia', $vigencias)
+                ->sortBy('vigencia')
+                ->values();
+        } else {
+            $this->avaluos = $this->predio->avaluos()
+                ->whereIn('vigencia', $vigencias)
+                ->orderBy('vigencia')
+                ->get();
+        }
 
         $this->has_deuda = $this->avaluos
             ->where('vigencia', '<>', $now->year)
@@ -130,7 +141,7 @@ class Liquidacion
 
         // FIXME: Is this needed?
         $estatuto->norma_predial_tasa ??= 100;
-        if (empty($estatuto->norma_predial_tasa)) {
+        if (empty($estatuto->norma_predial_tasa) || $this->predio->informacion_on($avaluo->vigencia)->hectareas > 100) {
             $estatuto->norma_predial_tasa = 100;
         }
 
@@ -250,9 +261,15 @@ class Liquidacion
             return null;
         }
 
-        $avaluo = $this->predio->avaluos()
-            ->whereNot('tasa_por_mil', -1.0)
-            ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
+        if ($this->predio->relationLoaded('avaluos')) {
+            $avaluo = $this->predio->avaluos
+                ->where('tasa_por_mil', '!=', -1.0)
+                ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
+        } else {
+            $avaluo = $this->predio->avaluos()
+                ->whereNot('tasa_por_mil', -1.0)
+                ->firstWhere('vigencia', $current_avaluo->vigencia - 1);
+        }
 
         if ($avaluo === null) {
             return null;

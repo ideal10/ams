@@ -15,7 +15,8 @@ $estatutoFlags = [
     'ambiental' => false,
     'alumbrado' => false,
     'descuento_interes' => false,
-    'descuento_incentivo' => false
+    'descuento_incentivo' => false,
+    'otros_cobros' => false
 ];
 
 $imagePath = '';
@@ -45,6 +46,10 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
 
     if ($vigencia['predial_descuento'] > 0){
         $estatutoFlags['descuento_incentivo'] = true;
+    }
+
+    if (isset($vigencia['cobro_recibo_caja']) && $vigencia['cobro_recibo_caja'] > 0) {
+        $estatutoFlags['otros_cobros'] = true;
     }
 });
 @endphp
@@ -345,6 +350,9 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                         @if($estatutoFlags['alumbrado'])
                             <th class="fs-0">Alumbrado</th>
                         @endif
+                        @if($estatutoFlags['otros_cobros'])
+                            <th class="fs-0">Otros<br>cobros</th>
+                        @endif
                         <th class="fs-0">Intereses<br>Sobretasas (Bom. + Amb.)</th>
 
                         <th class="fs-0">Total</th>
@@ -382,6 +390,9 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 @endif
                                 @if ($estatutoFlags['alumbrado'])
                                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($periodosFacturados[$j]['alumbrado'],0,',','.') }}</td>
+                                @endif
+                                @if ($estatutoFlags['otros_cobros'])
+                                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($periodosFacturados[$j]['cobro_recibo_caja'] ?? 0,0,',','.') }}</td>
                                 @endif
 
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($periodosFacturados[$j]['bomberil_intereses'] + $periodosFacturados[$j]['ambiental_intereses'],0,',','.') }}</td>
@@ -427,6 +438,11 @@ array_walk($periodosFacturados, function($vigencia) use (&$estatutoFlags) {
                                 @if ($estatutoFlags['alumbrado'])
                                     <td class="fs-0">
                                         ${{ number_format(array_reduce($periodosFacturados, fn ($a, $b) => $a + $b['alumbrado'], 0),0,',','.') }}
+                                    </td>
+                                @endif
+                                @if ($estatutoFlags['otros_cobros'])
+                                    <td class="fs-0">
+                                        ${{ number_format(array_reduce($periodosFacturados, fn ($a, $b) => $a + ($b['cobro_recibo_caja'] ?? 0), 0),0,',','.') }}
                                     </td>
                                 @endif
                                 <td class="fs-0">

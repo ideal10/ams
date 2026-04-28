@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.15] - 2026-04-28
+
+feat(persuasive-invoice): persuasive invoice module, Excel reports and cartera
+
+- Persuasive invoice module and PDFs.
+- Excel reports for facturas and cartera predial; Word download.
+
 ## [0.1.14] - 2026-03-19
 
 feat: tenant images and CSP, central auth, financial liquidation

@@ -24,8 +24,15 @@ class FacturaPredial extends Model
     public static function getPagueHasta($vigencias, $now = null): \Illuminate\Support\Carbon
     {
         $now ??= now();
-
         $pague_hasta = $now;
+
+        $DB = tenant()->financieroDB();
+        $pague_hasta_config = $DB->table('configbasica')->where('estado', 'S')->first(['pague_hasta']);
+        $DB->disconnect();
+
+        if($pague_hasta_config->pague_hasta == 1){
+            return $pague_hasta;
+        }
 
         $deuda = $vigencias->filter(function ($v) {
             return $v['selected'] ?? $v['isSelected'] ?? false;
@@ -52,6 +59,13 @@ class FacturaPredial extends Model
 
         tenant()->financieroDBClose();
 
+        if($codigo_barras == null){
+            return [
+                'img' => '',
+                'human' => ''
+            ];
+        }
+        
         if($codigo_barras->tipo_barras == 1){
             $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
             sprintf('%07d', $id) . '111005001' .

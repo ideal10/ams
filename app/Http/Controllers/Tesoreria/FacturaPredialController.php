@@ -6,13 +6,19 @@ use App\Helpers\Tesoreria\OldLiquidacion;
 use App\Http\Controllers\Controller;
 use App\Models\Tesoreria\FacturaPredial;
 use App\Models\Tesoreria\Predio;
+use App\Exports\FacturasPredialesExport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\UnauthorizedException;
+use Maatwebsite\Excel\Facades\Excel;
 
 class FacturaPredialController extends Controller
 {
+    public function export()
+    {
+        return Excel::download(new FacturasPredialesExport, 'facturas_prediales.xlsx');
+    }
     /**
      * Display a listing of the resource.
      */

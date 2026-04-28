@@ -12,7 +12,8 @@
         'ambiental' => false,
         'alumbrado' => false,
         'descuento_interes' => false,
-        'descuento_incentivo' => false
+        'descuento_incentivo' => false,
+        'otros_cobros' => false
     ];
 
     //dd($estadoCuenta->data);
@@ -53,6 +54,10 @@
 
         if ($vigencia['predial_descuento'] > 0){
             $estatutoFlags['descuento_incentivo'] = true;
+        }
+
+        if (isset($vigencia['cobro_recibo_caja']) && $vigencia['cobro_recibo_caja'] > 0) {
+            $estatutoFlags['otros_cobros'] = true;
         }
     });
 @endphp
@@ -402,6 +407,9 @@
                             @if($estatutoFlags['alumbrado'])
                                 <th class="fs-0">Alumbrado</th>
                             @endif
+                            @if($estatutoFlags['otros_cobros'])
+                                <th class="fs-0">Otros<br>cobros</th>
+                            @endif
                             <th class="fs-0">Intereses<br>Sobretasas (Bom. + Amb.)</th>
                             <th class="fs-0">Total</th>
                         </tr>
@@ -438,6 +446,9 @@
                                     @if ($estatutoFlags['alumbrado'])
                                         <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['alumbrado'],0,',','.') }}</td>
                                     @endif
+                                    @if ($estatutoFlags['otros_cobros'])
+                                        <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['cobro_recibo_caja'] ?? 0,0,',','.') }}</td>
+                                    @endif
 
                                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($vigencias[$j]['bomberil_intereses'] + $vigencias[$j]['ambiental_intereses'],0,',','.') }}</td>
 
@@ -462,6 +473,9 @@
                         @if($estatutoFlags['alumbrado'])
                             <th class="fs-0 fw-bold">Total alumbrado</th>
                         @endif
+                        @if($estatutoFlags['otros_cobros'])
+                            <th class="fs-0 fw-bold">Total otros cobros</th>
+                        @endif
                         <th class="fs-0 fw-bold">Total int. predial</th>
                         <th class="fs-0 fw-bold">Total descuento int. predial</th>
                         <th class="fs-0 fw-bold">Total int. sobretasas (Bom. + Amb.)</th>
@@ -479,6 +493,9 @@
                             @endif
                             @if($estatutoFlags['alumbrado'])
                                 <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['alumbrado'], 0, ',', '.') }}</td>
+                            @endif
+                            @if($estatutoFlags['otros_cobros'])
+                                <td class="fs-0" style="white-space: nowrap;">${{ number_format(array_reduce($vigencias, fn($a, $b) => $a + ($b['cobro_recibo_caja'] ?? 0), 0), 0, ',', '.') }}</td>
                             @endif
                             <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['liquidacion']['total_predial_intereses'], 0, ',', '.') }}</td>
                             <td class="fs-0" style="white-space: nowrap;">${{ number_format($estadoCuenta->data['totales']['descuentos'], 0, ',', '.') }}</td>

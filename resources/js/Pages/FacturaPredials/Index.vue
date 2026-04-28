@@ -55,6 +55,13 @@ async function softDelete(selectedElements) {
         <main class="p-4 pt-20 text-gray-900 dark:text-white">
             <h1 class="text-3xl text-left">{{ title }}</h1>
 
+            <div class="flex justify-end mt-2">
+                <a :href="route('factura_predials.export')" target="_blank" class="text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-green-600 dark:hover:bg-green-700 focus:outline-none dark:focus:ring-green-800 inline-flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Exportar a Excel
+                </a>
+            </div>
+
             <section class="border-t-2 mt-2 pt-6">
                 <FwbModal v-if="isShowModal" persistent>
                     <template #header>

@@ -46,6 +46,10 @@ class Predio extends Model
      */
     public function latest_avaluo(): PredioAvaluo|null
     {
+        if ($this->relationLoaded('avaluos')) {
+            return $this->avaluos->sortByDesc('vigencia')->first();
+        }
+
         return $this->avaluos()
             ->orderByDesc('vigencia')
             ->first();
@@ -56,6 +60,10 @@ class Predio extends Model
      */
     public function latest_informacion($withTrashed = false): PredioInformacion|null
     {
+        if ($this->relationLoaded('informacions')) {
+            return $this->informacions->sortByDesc('created_at')->first();
+        }
+
         return $this->informacions()
             ->withTrashed($withTrashed)
             ->orderByDesc('created_at')
@@ -67,8 +75,16 @@ class Predio extends Model
      */
     public function avaluo_on($vigencia): PredioAvaluo|null
     {
+        $vigenciaYear = Carbon::create($vigencia)->year;
+        if ($this->relationLoaded('avaluos')) {
+            return $this->avaluos
+                ->where('vigencia', '<=', $vigenciaYear)
+                ->sortByDesc('vigencia')
+                ->first() ?? $this->latest_avaluo();
+        }
+
         return $this->avaluos()
-                ->where('vigencia', '<=', Carbon::create($vigencia)->year)
+                ->where('vigencia', '<=', $vigenciaYear)
                 ->orderByDesc('vigencia')
                 ->first()
             ?? $this->latest_avaluo();
@@ -79,8 +95,16 @@ class Predio extends Model
      */
     public function informacion_on($vigencia): PredioInformacion|null
     {
+        $vigenciaDate = Carbon::create($vigencia)->endOfYear();
+        if ($this->relationLoaded('informacions')) {
+            return $this->informacions
+                ->filter(fn($info) => $info->created_at <= $vigenciaDate)
+                ->sortByDesc('created_at')
+                ->first() ?? $this->latest_informacion();
+        }
+
         return $this->informacions()
-                ->where('created_at', '<=', Carbon::create($vigencia)->endOfYear())
+                ->where('created_at', '<=', $vigenciaDate)
                 ->orderByDesc('created_at')
                 ->first()
             ?? $this->latest_informacion();
@@ -91,15 +115,22 @@ class Predio extends Model
      */
     public function main_propietario_on($vigencia): PredioPropietario|null
     {
-        $vigencia = Carbon::create($vigencia)->endOfYear();
+        $vigenciaDate = Carbon::create($vigencia)->endOfYear();
+
+        if ($this->relationLoaded('propietarios')) {
+            $propietariosOnDate = $this->propietarios->filter(fn($prop) => $prop->created_at <= $vigenciaDate);
+            return $propietariosOnDate->where('orden', $this->main_propietario)->sortByDesc('created_at')->first()
+            ?? $propietariosOnDate->sortByDesc('created_at')->sortBy('orden')->first()
+            ?? $this->main_propietario();
+        }
 
         return $this->propietarios()
-                ->where('created_at', '<=', $vigencia)
+                ->where('created_at', '<=', $vigenciaDate)
                 ->where('orden', $this->main_propietario)
                 ->orderByDesc('created_at')
                 ->first()
             ?? $this->propietarios()
-                ->where('created_at', '<=', $vigencia)
+                ->where('created_at', '<=', $vigenciaDate)
                 ->orderByDesc('created_at')
                 ->orderBy('orden')
                 ->first()
@@ -111,6 +142,11 @@ class Predio extends Model
      */
     public function main_propietario($withTrashed = false): PredioPropietario|null
     {
+        if ($this->relationLoaded('propietarios')) {
+            return $this->propietarios->where('orden', $this->main_propietario)->sortByDesc('created_at')->first()
+            ?? $this->propietarios->sortByDesc('created_at')->sortBy('orden')->first();
+        }
+
         return $this->propietarios()
             ->withTrashed($withTrashed)
             ->where('orden', $this->main_propietario)
