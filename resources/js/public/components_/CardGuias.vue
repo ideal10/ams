@@ -16,7 +16,7 @@
     </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     defineProps({ showModal: Function})
 </script>
 

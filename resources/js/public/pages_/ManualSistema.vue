@@ -4,7 +4,7 @@
     </Layout>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import Layout from './Layout.vue'
     import { ref,reactive } from 'vue'
     defineProps({ tenant: Object })

@@ -4,7 +4,7 @@
     </Layout>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import Layout from './Layout.vue';
     import FormContacto from './Components/FormContacto.vue';
     defineProps({ tenant: Object });

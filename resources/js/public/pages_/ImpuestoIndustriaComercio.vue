@@ -928,7 +928,7 @@
     </Layout>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import {Ref,ref,ComputedRef,computed,reactive, onMounted} from 'vue';
     import {
         FwbAccordion,

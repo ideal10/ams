@@ -63,7 +63,7 @@
     </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import ListRedesSociales from './ListRedesSociales.vue';
     defineProps({ tenant: Object });
 </script>

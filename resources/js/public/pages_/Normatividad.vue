@@ -16,7 +16,7 @@
     </Layout>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import Layout from './Layout.vue'
     import CardNormatividad from './Components/CardNormatividad.vue'
     import { ref,reactive } from 'vue'
