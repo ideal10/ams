@@ -5,21 +5,25 @@
          colors="true"
 >
     <testsuites>
-        <testsuite name="Admin">
-            <testsuite name="Unit">
-                <directory>tests/Admin/Unit</directory>
-            </testsuite>
-            <testsuite name="Feature">
-                <directory>tests/Admin/Feature</directory>
-            </testsuite>
+        <testsuite name="Admin-Unit">
+            <directory>tests/Admin/Unit</directory>
         </testsuite>
-        <testsuite name="Private">
-            <testsuite name="Unit">
-                <directory>tests/Private/Unit</directory>
-            </testsuite>
-            <testsuite name="Feature">
-                <directory>tests/Private/Feature</directory>
-            </testsuite>
+        <testsuite name="Admin-Feature">
+            <directory>tests/Admin/Feature</directory>
+        </testsuite>
+
+        <testsuite name="Private-Unit">
+            <directory>tests/Private/Unit</directory>
+        </testsuite>
+        <testsuite name="Private-Feature">
+            <directory>tests/Private/Feature</directory>
+        </testsuite>
+
+        <testsuite name="Public-Unit">
+            <directory>tests/Public/Unit</directory>
+        </testsuite>
+        <testsuite name="Public-Feature">
+            <directory>tests/Public/Feature</directory>
         </testsuite>
     </testsuites>
     <source>
