@@ -17,7 +17,7 @@ This structure promotes **separation of concerns**, **scalability**, and **indep
 ```text
 app/
 ├── Admin/           # Internal logic for platform maintainers
-├── Private/    # Logic and services for tenant dashboards
+├── Private/         # Logic and services for tenant dashboards
 ├── Public/          # Controllers and services for public-facing content
 ├── Helpers/         # Global helpers and utility classes
 ├── Services/        # Cross-cutting service classes
@@ -52,7 +52,7 @@ Houses controllers and services for general users who interact with public-facin
 resources/
 ├── js/
 │   ├── admin/          # Vue SPA for Admin subapp
-│   ├── private/   # Vue SPA for Private subapp
+│   ├── private/        # Vue SPA for Private subapp
 │   ├── public/         # Vue SPA for Public subapp
 │   └── shared/         # Shared components, mixins, composables, etc
 ├── views/
@@ -100,7 +100,7 @@ Blade templates serve as **entry points** for Vue SPAs. Each template should loa
 
 Example:
 
-```blade
+```html
 <!-- resources/views/admin.blade.php -->
 <!DOCTYPE html>
 <html lang="en">
@@ -120,19 +120,10 @@ Example:
 Each subapp's backend and frontend logic can be independently tested and deployed.
 
 - Backend unit/feature tests can be organized under:
-  - `tests/Feature/Admin/`
-  - `tests/Feature/Private/`
-  - `tests/Feature/Public/`
+  - `tests/Admin/`
+  - `tests/Private/`
+  - `tests/Public/`
 
 - Vue components can be tested with Vitest or Jest under each subapp.
-
----
-
-## Benefits of This Structure
-
-- **Modularity**: Each subapp is isolated in logic, assets, and views.
-- **Scalability**: Easy to grow independently (e.g., split into microservices if needed).
-- **Maintainability**: Clear responsibilities per folder.
-- **Team Collaboration**: Teams can work in parallel on Admin, Private, or Public subapps.
 
 ---
