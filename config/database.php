@@ -54,15 +54,13 @@ return [
             ]) : [],
         ],
 
-        'legacy' => [
-            'driver' => env('LEGACY_DB_DRIVER', 'mysql'),
-            'url' => env('LEGACY_DATABASE_URL'),
-            'host' => env('LEGACY_DB_HOST', '127.0.0.1'),
-            'port' => env('LEGACY_DB_PORT', '3306'),
-            'database' => env('LEGACY_DB_DATABASE'),
-            //'username' => env('LEGACY_DB_USERNAME'),
-            //'password' => env('LEGACY_DB_PASSWORD', ''),
-            'unix_socket' => env('LEGACY_DB_SOCKET', ''),
+        'financiero' => [ // Connection for financiero database
+            'driver' => env('DB_DRIVER', 'mariadb'),
+            'url' => env('FINANCIERO_DATABASE_URL'),
+            'host' => env('FINANCIERO_DB_HOST', '127.0.0.1'),
+            'port' => env('FINANCIERO_DB_PORT', '3306'),
+            'database' => env('FINANCIERO_DB_DATABASE', 'financiero'),
+            'unix_socket' => env('FINANCIERO_DB_SOCKET', ''),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',

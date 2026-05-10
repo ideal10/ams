@@ -1,7 +1,7 @@
 FROM ubuntu:24.04
 
 ARG WWWGROUP
-ARG NODE_VERSION=20
+ARG NODE_VERSION=22
 ARG MYSQL_CLIENT="mysql-client"
 
 WORKDIR /var/www/html
@@ -22,13 +22,10 @@ RUN echo "Acquire::http::Pipeline-Depth 0;" > /etc/apt/apt.conf.d/99custom && \
 # Base dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gnupg gosu lsb-release curl ca-certificates zip unzip git supervisor sqlite3 \
-    libcap2-bin libpng-dev python3 dnsutils librsvg2-bin fswatch ffmpeg nano
+    libcap2-bin libpng-dev python3 dnsutils librsvg2-bin fswatch ffmpeg nano software-properties-common
 
 # PHP (Ondrej PPA)
-RUN mkdir -p /etc/apt/trusted.gpg.d \
-    && sudo curl -sSLo /etc/apt/trusted.gpg.d/deb.sury.org-php.gpg https://sury.org \
-    && echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://sury.org $(lsb_release -sc) main" \
-    > /etc/apt/sources.list.d/php.list \
+RUN LC_ALL=C.UTF-8 add-apt-repository ppa:ondrej/php \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
         php8.4-cli php8.4-dev \
