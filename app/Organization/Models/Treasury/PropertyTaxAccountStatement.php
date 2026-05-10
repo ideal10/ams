@@ -2,6 +2,7 @@
 
 namespace App\Organization\Models\Treasury;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 /**
  * Property Tax Account Statement
  *
- * @property int $id
+ * @property string $id
  * @property array<int> $years Years for which the statement was generated.
  * @property \Illuminate\Support\Carbon $valid_before Valid before date for the statement.
  * @property string $ip The IP address from which the statement was generated.
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 class PropertyTaxAccountStatement extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasUlids, HasFactory, SoftDeletes;
 
     protected function casts(): array
     {

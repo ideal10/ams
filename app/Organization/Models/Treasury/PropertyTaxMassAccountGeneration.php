@@ -8,13 +8,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use App\Organization\Models\Treasury\Settings\PropertyType;
 use App\Traits\InYearRangeScope;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 
 /**
  * Property Tax Mass Account Generation
  *
  * This model stores metadata for the mass generation of property tax accounts.
  *
- * @property int $id
+ * @property string $id
  * @property string|null $name The name of the mass account generation.
  * @property string $state The state of the mass account generation, e.g., 'pending
  * @property float $minimum_debt Minimum debt required to generate accounts.
@@ -30,7 +31,7 @@ use App\Traits\InYearRangeScope;
  */
 class PropertyTaxMassAccountGeneration extends Model
 {
-    use HasFactory, SoftDeletes, InYearRangeScope;
+    use HasUlids, HasFactory, SoftDeletes, InYearRangeScope;
 
     protected $fillable = [
         'name',

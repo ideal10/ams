@@ -5,6 +5,7 @@ namespace App\Organization\Models\Treasury;
 use App\Organization\Helpers\Treasury\Liquidacion;
 use App\Helpers\Censor;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * Property
  *
- * @property int $id
+ * @property string $id
  * @property string|null $registration_number
  * @property string $cadastral_code
  * @property \Illuminate\Support\Collection $records The records associated with this property.
@@ -26,7 +27,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Property extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasUlids, HasFactory, SoftDeletes;
 
     protected $fillable = [];
     protected $appends = ['latest_record', 'latest_main_owner'];

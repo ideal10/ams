@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Organization\Models\Treasury\Settings\PropertyTaxStatute;
 use App\Organization\Models\Treasury\Settings\PropertyTaxIncentiveDiscount;
 use App\Organization\Models\Treasury\Settings\PropertyTaxInterestDiscount;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  *
  * This model stores the result of a yearly property tax assessment as a payable.
  *
- * @property int $id
+ * @property string $id
  * @property int $fiscal_year
  * @property float $total_value The total calculated value for the assessment.
  * @property float $total_interest The total calculated interest for the assessment.
@@ -45,7 +46,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class PropertyTaxAssessment extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasUlids, HasFactory, SoftDeletes;
 
     protected $with = [
         'details',

@@ -7,11 +7,12 @@ use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 
 /**
  * Public User
  *
- * @property int $id
+ * @property string $id
  * @property string|null $username
  * @property string $name
  * @property string $email
@@ -28,7 +29,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
  */
 class PublicUser extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasUlids, HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'username',

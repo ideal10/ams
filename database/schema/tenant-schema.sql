@@ -111,7 +111,7 @@ DROP TABLE IF EXISTS `property_tax_account_statements`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_account_statements` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `years` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`years`)),
   `valid_before` timestamp NOT NULL,
   `ip` varchar(255) DEFAULT NULL,
@@ -125,7 +125,7 @@ DROP TABLE IF EXISTS `property_tax_assessments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_assessments` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `fiscal_year` year(4) NOT NULL,
   `total_value` decimal(10,2) NOT NULL,
   `total_interest` decimal(10,2) DEFAULT NULL,
@@ -153,14 +153,14 @@ DROP TABLE IF EXISTS `property_tax_assessment_details`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_assessment_details` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `value` decimal(10,2) NOT NULL,
   `interest` decimal(10,2) DEFAULT NULL,
   `incentive_discount` decimal(10,2) DEFAULT NULL,
   `interest_discount` decimal(10,2) DEFAULT NULL,
   `total` decimal(10,2) NOT NULL,
   `rate_id` bigint(20) unsigned NOT NULL,
-  `assessment_id` bigint(20) unsigned NOT NULL,
+  `assessment_id` char(26) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -252,7 +252,7 @@ DROP TABLE IF EXISTS `property_tax_mass_account_generations`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_mass_account_generations` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `name` varchar(255) DEFAULT NULL,
   `state` varchar(255) NOT NULL DEFAULT 'pending',
   `minimum_debt` numeric(29,2) NOT NULL DEFAULT 0,
@@ -271,7 +271,7 @@ DROP TABLE IF EXISTS `property_tax_invoices`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_invoices` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `years` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`years`)),
   `barcode_string` varchar(255) NOT NULL,
   `barcode_bytes` tinyblob NOT NULL,
@@ -340,7 +340,7 @@ DROP TABLE IF EXISTS `property_records`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_records` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `fiscal_year` year(4) NOT NULL,
   `address` text NOT NULL,
   `appraisal_value` numeric(29,2) NOT NULL,
@@ -348,7 +348,7 @@ CREATE TABLE `property_records` (
   `hectares` numeric(11,2) NOT NULL,
   `square_meters` numeric(11,2) NOT NULL,
   `built_area` numeric(11,2) NOT NULL,
-  `property_id` bigint(20) unsigned NOT NULL,
+  `property_id` char(26) NOT NULL,
   `property_type_id` bigint(20) unsigned NOT NULL,
   `economic_destination_code_id` bigint(20) unsigned NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -367,7 +367,7 @@ DROP TABLE IF EXISTS `property_owners`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_owners` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `fiscal_year` year(4) NOT NULL,
   `name` tinytext NOT NULL,
   `identification_type` varchar(255) NOT NULL,
@@ -375,7 +375,7 @@ CREATE TABLE `property_owners` (
   `order` smallint NOT NULL,
   `total` smallint DEFAULT NULL,
   `is_main` tinyint(1) NOT NULL DEFAULT 0,
-  `property_id` bigint(20) unsigned NOT NULL,
+  `property_id` char(26) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -401,7 +401,7 @@ DROP TABLE IF EXISTS `properties`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `properties` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `registration_number` varchar(255) DEFAULT NULL,
   `cadastral_code` varchar(255) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -457,7 +457,7 @@ DROP TABLE IF EXISTS `organization_users`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `organization_users` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `username` varchar(255) NOT NULL,
   `name` varchar(255) NOT NULL,
   `email` varchar(255) DEFAULT NULL,
@@ -477,7 +477,7 @@ DROP TABLE IF EXISTS `public_users`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `public_users` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `username` varchar(255) DEFAULT NULL,
   `name` varchar(255) NOT NULL,
   `email` varchar(255) NOT NULL,
@@ -503,4 +503,4 @@ CREATE TABLE `public_users` (
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
 /*M!999999\- enable the sandbox mode */
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2025_12_23_180000_tenant_schema',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2025_12_29_000000_tenant_schema',1);

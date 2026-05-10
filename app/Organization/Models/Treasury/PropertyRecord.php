@@ -10,12 +10,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Organization\Models\Treasury\Settings\PropertyType;
 use App\Organization\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Property Record
  *
- * @property int $id
+ * @property string $id
  * @property int $fiscal_year
  * @property string $address
  * @property float $appraisal_value
@@ -35,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PropertyRecord extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasUlids, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'fiscal_year',

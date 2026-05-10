@@ -15,15 +15,16 @@ use Stancl\Tenancy\Database\Concerns\HasDomains;
  *
  * @property string $id
  * @property string $name
- * @property string $entity
  * @property string $department
- * @property string $identification_number
- * @property string $slogan
- * @property string $address
- * @property string $email
- * @property string $website
- * @property string $phone_number
- * @property string $bank_account
+ * @property string|null $entity
+ * @property string|null $identification_number
+ * @property string|null $identification_type
+ * @property string|null $slogan
+ * @property string|null $address
+ * @property string|null $email
+ * @property string|null $website
+ * @property string|null $phone_number
+ * @property string|null $bank_account
  * @property array $payment_processors
  * @property array $test_payment_processors
  * @property array $legacy_database_credentials
@@ -38,9 +39,10 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     {
         return array_merge(parent::getCustomColumns(), [
             'name',
-            'entity',
             'department',
+            'entity',
             'identification_number',
+            'identification_type',
             'slogan',
             'address',
             'email',
@@ -55,7 +57,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function legacyDatabase(): ConnectionInterface
     {
         return DB::connectUsing(
-            'tenant_' . $this->id . '_legacy_connection',
+            config('tenancy.database.prefix', 'tenant_') . $this->id . '_legacy_connection' . config('tenancy.database.suffix'),
             array_merge(config('database.connections.legacy'), $this->legacy_database_credentials),
             force: true
         );
@@ -63,7 +65,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     public function legacyDatabaseClose(): void
     {
-        DB::disconnect('tenant_' . $this->id . '_legacy_connection');
+        DB::disconnect(config('tenancy.database.prefix', 'tenant_') . $this->id . '_legacy_connection' . config('tenancy.database.suffix'));
     }
 
     /**

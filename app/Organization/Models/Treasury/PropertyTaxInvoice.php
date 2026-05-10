@@ -2,6 +2,7 @@
 
 namespace App\Organization\Models\Treasury;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * Property Tax Invoice
  *
- * @property int $id
+ * @property string $id
  * @property array $years Years for which the invoice was generated.
  * @property \Illuminate\Support\Carbon $due_date Due date for the invoice.
  * @property string $barcode_string
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class PropertyTaxInvoice extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasUlids, HasFactory, SoftDeletes;
 
     protected function casts(): array
     {

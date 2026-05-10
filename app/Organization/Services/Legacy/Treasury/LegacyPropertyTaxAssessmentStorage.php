@@ -2,14 +2,11 @@
 
 namespace App\Organization\Helpers\Treasury;
 
-use App\Organization\Models\Treasury\Descuento;
-use App\Organization\Models\Treasury\FacturaPredial;
-use App\Organization\Models\Treasury\Interes;
-use App\Organization\Models\Treasury\Predio;
+use App\Organization\Models\Treasury\PropertyTaxAccountStatement;
 
-class OldLiquidacion
+class LegacyPropertyTaxAssessmentStorage
 {
-    public static function save(array $liquidacion_array, string $user_name, $now = null): int
+    public static function save(PropertyTaxAccountStatement $liquidacion_array, string $user_name, $now = null): int
     {
         $now ??= now();
 
@@ -32,7 +29,7 @@ class OldLiquidacion
         $total_bomberil_descuento_intereses = array_reduce($selected_vigencias, fn ($a, $v) => $a + $v['bomberil_descuento_intereses'], 0);
         $total_ambiental_descuento_intereses = array_reduce($selected_vigencias, fn ($a, $v) => $a + $v['ambiental_descuento_intereses'], 0);
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $tesoliquidapredial = $DB->table('tesoliquidapredial')->insertGetId([
             'codigocatastral' => substr($predio->codigo_catastro, 0, 30),
@@ -91,7 +88,7 @@ class OldLiquidacion
             ]);
         }
 
-        tenant()->financieroDBClose();
+        tenant()->legacyDatabaseClose();
 
         return $tesoliquidapredial;
     }
@@ -106,7 +103,7 @@ class OldLiquidacion
             $facturaPredial = $facturaPredial->id;
         }
 
-        $DB = tenant()->financieroDB();
+        $DB = tenant()->legacyDatabase();
 
         $DB->table('tesoliquidapredial')
             ->where('idpredial', $facturaPredial)
@@ -127,6 +124,6 @@ class OldLiquidacion
                 ->update(['pago' => 'S']);
         }
 
-        tenant()->financieroDBClose();
+        tenant()->legacyDatabaseClose();
     }
 }
