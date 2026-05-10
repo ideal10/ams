@@ -12,7 +12,7 @@ class TenantSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            Organization\Treasury\PropertyTaxSeeder::class
+            Private\Treasury\PropertyTaxSeeder::class
         ]);
     }
 }

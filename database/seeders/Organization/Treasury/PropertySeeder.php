@@ -1,11 +1,11 @@
 <?php
 
-namespace Database\Seeders\Organization\Treasury;
+namespace Database\Seeders\Private\Treasury;
 
-use App\Organization\Models\Treasury\Property;
-use App\Organization\Models\Treasury\Settings\PropertyTaxEconomicDestination;
-use App\Organization\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
-use App\Organization\Models\Treasury\Settings\PropertyType;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\Settings\PropertyTaxEconomicDestination;
+use App\Private\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
+use App\Private\Models\Treasury\Settings\PropertyType;
 use Illuminate\Database\Seeder;
 
 class PropertySeeder extends Seeder

@@ -1,4 +1,4 @@
-import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';
+import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { Plugin, App } from 'vue';
 
 const Print = {

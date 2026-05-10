@@ -17,7 +17,7 @@ class TenantsTest extends TestCase
      * - The tenant is created in the central database
      * - The tenant's database is created and its migrations are run
      * - The tenant's public routes work
-     * - The tenant's organization routes work
+     * - The tenant's private routes work
      *
      * @return void
      */

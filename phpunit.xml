@@ -13,12 +13,12 @@
                 <directory>tests/Admin/Feature</directory>
             </testsuite>
         </testsuite>
-        <testsuite name="Organization">
+        <testsuite name="Private">
             <testsuite name="Unit">
-                <directory>tests/Organization/Unit</directory>
+                <directory>tests/Private/Unit</directory>
             </testsuite>
             <testsuite name="Feature">
-                <directory>tests/Organization/Feature</directory>
+                <directory>tests/Private/Feature</directory>
             </testsuite>
         </testsuite>
     </testsuites>

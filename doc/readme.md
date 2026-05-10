@@ -14,5 +14,5 @@ This documentation is organized into several key sections to provide a comprehen
 ## Subapp Documentation
 
 1. [Admin Subapp Documentation](admin/readme.md)
-1. [Organization Subapp Documentation](organization/readme.md)
+1. [Private Subapp Documentation](private/readme.md)
 1. [Public Subapp Documentation](public/readme.md)

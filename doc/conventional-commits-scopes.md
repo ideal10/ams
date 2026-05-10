@@ -7,8 +7,8 @@ This document outlines the scopes used in conventional commits for the Financier
 - `app/backend`: Changes related to the backend of the main application.
 - `admin/backend`: Changes related to the backend of the admin subapp.
 - `admin/frontend`: Changes related to the frontend of the admin subapp.
-- `organization/backend`: Changes related to the backend of the organization subapp.
-- `organization/treasury`: Changes related to the treasury module within the organization subapp.
-- `organization/frontend`: Changes related to the frontend of the organization subapp.
+- `private/backend`: Changes related to the backend of the private subapp.
+- `private/treasury`: Changes related to the treasury module within the private subapp.
+- `private/frontend`: Changes related to the frontend of the private subapp.
 - `public/backend`: Changes related to the backend of the public subapp.
 - `public/frontend`: Changes related to the frontend of the public subapp.

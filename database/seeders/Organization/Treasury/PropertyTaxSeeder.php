@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders\Organization\Treasury;
+namespace Database\Seeders\Private\Treasury;
 
 use Illuminate\Database\Seeder;
 

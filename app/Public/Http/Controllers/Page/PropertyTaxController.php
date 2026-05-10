@@ -3,7 +3,7 @@
 namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
-use App\Organization\Models\Treasury\Property;
+use App\Private\Models\Treasury\Property;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;

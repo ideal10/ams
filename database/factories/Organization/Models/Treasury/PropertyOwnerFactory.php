@@ -1,9 +1,9 @@
 <?php
 
-namespace Database\Factories\Organization\Models\Treasury;
+namespace Database\Factories\Private\Models\Treasury;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use App\Organization\Models\Treasury\PropertyOwner;
+use App\Private\Models\Treasury\PropertyOwner;
 
 /**
  * @extends \Illuminate\Database\Eloquent\Factories\Factory<PropertyOwner>

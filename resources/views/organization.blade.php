@@ -5,11 +5,11 @@
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
         @routes
-        @vite(['resources/css/organization.scss', 'resources/js/organization.ts'])
+        @vite(['resources/css/private.scss', 'resources/js/private.ts'])
         @inertiaHead
     </head>
 
     <body>
-        @inertia('organization-app')
+        @inertia('private-app')
     </body>
 </html>

@@ -1,8 +1,8 @@
 <?php
 
-namespace Database\Factories\Organization\Models\Treasury\Settings;
+namespace Database\Factories\Private\Models\Treasury\Settings;
 
-use App\Organization\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
+use App\Private\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

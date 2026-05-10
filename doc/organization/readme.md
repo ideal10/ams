@@ -1,1 +1,1 @@
-# Organization Subapp Documentation
+# Private Subapp Documentation

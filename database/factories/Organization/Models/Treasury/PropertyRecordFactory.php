@@ -1,8 +1,8 @@
 <?php
 
-namespace Database\Factories\Organization\Models\Treasury;
+namespace Database\Factories\Private\Models\Treasury;
 
-use App\Organization\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyRecord;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

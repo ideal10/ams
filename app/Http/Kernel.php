@@ -53,9 +53,9 @@ class Kernel extends HttpKernel
             \App\Admin\Http\Middleware\HandleInertiaRequests::class,
         ],
 
-        'organization' => [
+        'private' => [
             \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
-            \App\Organization\Http\Middleware\HandleInertiaRequests::class,
+            \App\Private\Http\Middleware\HandleInertiaRequests::class,
         ],
 
         'public' => [
@@ -73,7 +73,7 @@ class Kernel extends HttpKernel
      */
     protected $middlewareAliases = [
         'auth.admin' => \App\Admin\Http\Middleware\Authenticate::class,
-        'auth.organization' => \App\Organization\Http\Middleware\Authenticate::class,
+        'auth.private' => \App\Private\Http\Middleware\Authenticate::class,
         'auth.public' => \App\Public\Http\Middleware\Authenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,

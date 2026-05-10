@@ -1,5 +1,5 @@
-import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';
-import type { PropertyOwner } from '@/organization/types/treasury/PropertyOwner';
+import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
+import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
 export type PublicProperty = {
     id?: string;

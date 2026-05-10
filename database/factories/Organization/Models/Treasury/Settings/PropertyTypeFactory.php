@@ -1,8 +1,8 @@
 <?php
 
-namespace Database\Factories\Organization\Models\Treasury\Settings;
+namespace Database\Factories\Private\Models\Treasury\Settings;
 
-use App\Organization\Models\Treasury\Settings\PropertyType;
+use App\Private\Models\Treasury\Settings\PropertyType;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

@@ -38,8 +38,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Relation::enforceMorphMap([
-            'property_tax_invoice' => \App\Organization\Models\Treasury\PropertyTaxInvoice::class,
-            'property_tax_account_statement' => \App\Organization\Models\Treasury\PropertyTaxAccountStatement::class,
+            'property_tax_invoice' => \App\Private\Models\Treasury\PropertyTaxInvoice::class,
+            'property_tax_account_statement' => \App\Private\Models\Treasury\PropertyTaxAccountStatement::class,
         ]);
     }
 }

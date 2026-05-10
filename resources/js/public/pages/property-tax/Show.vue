@@ -4,9 +4,9 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
 import Table from '@/shared/components/Table.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
-import type { Property } from '@/organization/types/treasury/Property';
-import type { PropertyRecord } from '@/organization/types/treasury/PropertyRecord';
-import type { PropertyOwner } from '@/organization/types/treasury/PropertyOwner';
+import type { Property } from '@/private/types/treasury/Property';
+import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
+import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 defineProps<{

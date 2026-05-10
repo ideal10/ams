@@ -5,7 +5,7 @@
 The Financiero AMS project follows a **modular architecture** that separates responsibilities and frontends into three distinct subapps:
 
 1. **Admin**: Internal tools for platform providers and developers.
-2. **Organization**: Tenant-specific dashboards and interfaces, as well as business logic.
+2. **Private**: Tenant-specific dashboards and interfaces, as well as business logic.
 3. **Public**: End-user-facing interfaces for general access.
 
 This structure promotes **separation of concerns**, **scalability**, and **independent development** of each module and interface.
@@ -17,7 +17,7 @@ This structure promotes **separation of concerns**, **scalability**, and **indep
 ```text
 app/
 ├── Admin/           # Internal logic for platform maintainers
-├── Organization/    # Logic and services for tenant dashboards
+├── Private/    # Logic and services for tenant dashboards
 ├── Public/          # Controllers and services for public-facing content
 ├── Helpers/         # Global helpers and utility classes
 ├── Services/        # Cross-cutting service classes
@@ -32,7 +32,7 @@ Used for managing tenants, system settings, and platform diagnostics. This folde
 - Middleware for admin-only access
 - Service classes for system-level features
 
-### Organization/
+### Private/
 
 Contains business logic, models, controllers, and services tied to each tenant's dashboard and operations.
 
@@ -52,16 +52,16 @@ Houses controllers and services for general users who interact with public-facin
 resources/
 ├── js/
 │   ├── admin/          # Vue SPA for Admin subapp
-│   ├── organization/   # Vue SPA for Organization subapp
+│   ├── private/   # Vue SPA for Private subapp
 │   ├── public/         # Vue SPA for Public subapp
 │   └── shared/         # Shared components, mixins, composables, etc
 ├── views/
 │   ├── admin.blade.php
-│   ├── organization.blade.php
+│   ├── private.blade.php
 │   └── public.blade.php
 ├── css/
 │   ├── admin.scss
-│   ├── organization.scss
+│   ├── private.scss
 │   └── public.scss
 │   └── shared.scss
 └── vite.config.ts       # Vite config for multiple entrypoints
@@ -76,13 +76,13 @@ SPA for system administrators and developers. Contains:
 - `components/`: Reusable UI elements
 - `app.ts`: Vite entrypoint for the Admin subapp
 
-### `js/organization/`
+### `js/private/`
 
 SPA for tenant clients to manage internal operations (e.g., tax records, documents). Mirrors structure of `admin/`.
 
 ### `js/public/`
 
-SPA or multipage frontend for end-users to check their data. May re-use organization views via `@shared`.
+SPA or multipage frontend for end-users to check their data. May re-use private views via `@shared`.
 
 ### `js/shared/`
 
@@ -95,7 +95,7 @@ Components, utilities, and composables shared across SPAs.
 Blade templates serve as **entry points** for Vue SPAs. Each template should load a specific Vite JS + CSS entry:
 
 - `admin.blade.php`: mounts `#admin-app`
-- `organization.blade.php`: mounts `#organization-app`
+- `private.blade.php`: mounts `#private-app`
 - `public.blade.php`: mounts `#public-app`
 
 Example:
@@ -121,7 +121,7 @@ Each subapp's backend and frontend logic can be independently tested and deploye
 
 - Backend unit/feature tests can be organized under:
   - `tests/Feature/Admin/`
-  - `tests/Feature/Organization/`
+  - `tests/Feature/Private/`
   - `tests/Feature/Public/`
 
 - Vue components can be tested with Vitest or Jest under each subapp.
@@ -133,6 +133,6 @@ Each subapp's backend and frontend logic can be independently tested and deploye
 - **Modularity**: Each subapp is isolated in logic, assets, and views.
 - **Scalability**: Easy to grow independently (e.g., split into microservices if needed).
 - **Maintainability**: Clear responsibilities per folder.
-- **Team Collaboration**: Teams can work in parallel on Admin, Organization, or Public subapps.
+- **Team Collaboration**: Teams can work in parallel on Admin, Private, or Public subapps.
 
 ---

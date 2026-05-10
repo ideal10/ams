@@ -1,11 +1,11 @@
 <?php
 
-namespace Database\Factories\Organization\Models\Treasury;
+namespace Database\Factories\Private\Models\Treasury;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Organization\Models\Treasury\InterestRate>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Private\Models\Treasury\InterestRate>
  */
 class InterestRateFactory extends Factory
 {

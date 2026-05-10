@@ -23,7 +23,7 @@ class Kernel extends ConsoleKernel
     {
         $this->load(__DIR__.'/Commands');
 
-        $this->load(base_path('app/Organization/Console/Commands'));
+        $this->load(base_path('app/Private/Console/Commands'));
 
         // require base_path('routes/console.php');
     }

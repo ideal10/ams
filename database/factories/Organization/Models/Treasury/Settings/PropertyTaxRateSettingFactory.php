@@ -1,11 +1,11 @@
 <?php
 
-namespace Database\Factories\Organization\Models\Treasury\Settings;
+namespace Database\Factories\Private\Models\Treasury\Settings;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Organization\Models\Treasury\Settings\PropertyTaxRateSetting>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Private\Models\Treasury\Settings\PropertyTaxRateSetting>
  */
 class PropertyTaxRateSettingFactory extends Factory
 {
