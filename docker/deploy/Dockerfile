@@ -70,8 +70,7 @@ COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
 COPY docker/deploy/Caddyfile /etc/frankenphp/Caddyfile
 RUN php artisan optimize:clear && \
     php artisan view:cache
-COPY docker/deploy/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY docker/deploy/entrypoints/ /entrypoints/
+RUN chmod +x /entrypoints/*.sh
 
-ENTRYPOINT ["/entrypoint.sh"]
-CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+ENTRYPOINT ["/entrypoints/app.sh"]
