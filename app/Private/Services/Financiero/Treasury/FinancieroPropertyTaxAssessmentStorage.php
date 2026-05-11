@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Private\Helpers\Treasury;
+namespace App\Private\Services\Financiero\Treasury;
 
 use App\Private\Models\Treasury\PropertyTaxAccountStatement;
 
-class LegacyPropertyTaxAssessmentStorage
+class FinancieroPropertyTaxAssessmentStorage
 {
     public static function save(PropertyTaxAccountStatement $liquidacion_array, string $user_name, $now = null): int
     {

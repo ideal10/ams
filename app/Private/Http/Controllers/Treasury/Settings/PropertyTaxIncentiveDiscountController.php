@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Private\Http\Controllers\Treasury;
+namespace App\Private\Http\Controllers\Treasury\Settings;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;

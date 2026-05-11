@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Private\Services\Legacy;
+namespace App\Private\Services\Financiero;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
-class LegacyAudit
+class FinancieroAudit
 {
     protected string $table;
     protected string $function_table;
