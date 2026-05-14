@@ -1,3 +1,3 @@
 #!/bin/sh
 
-/entrypoints/base.sh "php artisan schedule:run"
+/entrypoints/base.sh php artisan schedule:run
