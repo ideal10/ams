@@ -13,25 +13,25 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      DOCKER_BUILDKIT: 1
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Get Image Tag
+      - name: Make Image Tag
         run: echo "IMAGE_TAG=$(sed 's/\//-/g' <<< $GITHUB_REF_NAME)" >> $GITHUB_ENV
 
       - name: Set up build environment
-        run: |
-          cp ./docker/deploy/environments/$IMAGE_TAG.env .env.build
-          sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env.build
+        run: cp ./docker/deploy/environments/$IMAGE_TAG.env .env.build
 
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
       - name: Build Image
-        run: docker build --no-cache -t ghcr.io/ideal10/financiero_ams:$IMAGE_TAG -f ./docker/deploy/Dockerfile .
+        run: docker build --no-cache -t ghcr.io/ideal10/ams:$IMAGE_TAG -f ./docker/deploy/Dockerfile .
 
       - name: Push Image
-        run: docker push ghcr.io/ideal10/financiero_ams:$IMAGE_TAG
+        run: docker push ghcr.io/ideal10/ams:$IMAGE_TAG
+
+      - name: Notify Deployment Webhook
+        run: |
+          curl "${{ secrets.DEPLOY_WEBHOOK_URL }}?tag=$IMAGE_TAG" --header "Authorization: ${{ secrets.DEPLOY_WEBHOOK_TOKEN }}"
