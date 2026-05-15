@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 
 class Authenticate extends Middleware
 {
+    public const GUARD = 'private';
 
     protected function createUser(string $username, string $password): ?PrivateUser
     {
@@ -61,8 +62,12 @@ class Authenticate extends Middleware
         return true;
     }
 
-    protected function authenticateEmbedded(Request $request, string $username, string $password): bool
+    protected function authenticateEmbedded(Request $request): bool
     {
+        if (! $request->has(['username', 'password'])) {
+            $this->unauthenticated($request, [self::GUARD]);
+        }
+
         /** @var ?PrivateUser */
         $user = PrivateUser::where('username', $username)->first();
 
@@ -70,8 +75,7 @@ class Authenticate extends Middleware
             $user = $this->createUser($username, $password);
 
             if ($user === null) {
-                $request->session()->flash('error', 'Error al iniciar sesión: Usuario no encontrado');
-                return false;
+                $this->unauthenticated($request, [self::GUARD]);
             }
         }
 
@@ -94,13 +98,11 @@ class Authenticate extends Middleware
      */
     protected function authenticate($request, array $guards)
     {
-        if ($request->has(['embedded', 'username', 'password'])) {
-            if ($this->authenticateEmbedded($request, $request->input('username'), $request->input('password'))) {
-                return;
-            }
+        if ($request->has('embedded')) {
+            $this->authenticateEmbedded($request);
+        } else {
+            parent::authenticate($request, array_merge([self::GUARD], $guards));
         }
-
-        parent::authenticate($request, array_merge($guards, ['private']));
     }
 
     protected function redirectTo(Request $request): ?string
