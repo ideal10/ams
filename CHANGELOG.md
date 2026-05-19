@@ -2,6 +2,13 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.16] - 2026-05-19
+
+build: Docker build and deployment
+
+- Docker build files, deployment webhook and Caddy/CORS/proxy configuration.
+- PreventRequests middleware for service unavailability.
+
 ## [0.1.15] - 2026-04-28
 
 feat(persuasive-invoice): persuasive invoice module, Excel reports and cartera

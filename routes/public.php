@@ -26,7 +26,9 @@ use App\Http\Controllers\Tesoreria\NuveiWebhookController;
 |
 */
 
-Route::name('public.')->group(function () {
+Route::name('public.')
+->middleware(\App\Http\Middleware\PreventRequests::class)
+->group(function () {
     Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
     Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
     Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
