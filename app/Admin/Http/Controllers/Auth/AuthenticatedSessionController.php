@@ -57,6 +57,6 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('admin.welcome');
+        return to_route('admin.welcome')->with('success', 'Logged out');
     }
 }

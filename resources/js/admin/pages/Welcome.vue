@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { useAppName } from '@/shared/composables/useAppName';
+import FlashMessages from '@/shared/components/FlashMessages.vue';
 import Copyright from '@/shared/components/Copyright.vue';
 import type { TenantPage } from '@/admin/types/TenantPage';
 
@@ -32,6 +33,8 @@ const pagesColumns = chunkArray(pages, 4);
     <Head :title="appName"></Head>
 
     <main class="w-100 h-100 overflow-y-auto">
+        <FlashMessages></FlashMessages>
+
         <div class="px-4 py-5 my-5 text-center">
             <!-- <img class="d-block mx-auto mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="57"> -->
             <i class="d-block mx-auto mb-4 text-primary bi bi-book" style="font-size: 4.5rem;"></i>
@@ -56,8 +59,6 @@ const pagesColumns = chunkArray(pages, 4);
                     </template>
                 </div>
             </div>
-
-            <!--
 
             <div class="col-lg-6 mx-auto">
                 <p class="lead mb-4">
@@ -113,8 +114,6 @@ const pagesColumns = chunkArray(pages, 4);
                     </div>
                 </div>
             </div>
-
-            -->
         </div>
 
         <!-- Footer -->
