@@ -41,9 +41,9 @@ return [
             'provider' => 'admin_users',
         ],
 
-        'organization' => [
+        'private' => [
             'driver' => 'session',
-            'provider' => 'organization_users',
+            'provider' => 'private_users',
         ],
 
         'public' => [
@@ -75,9 +75,9 @@ return [
             'model' => App\Admin\Models\AdminUser::class,
         ],
 
-        'organization_users' => [
+        'private_users' => [
             'driver' => 'eloquent',
-            'model' => App\Organization\Models\OrganizationUser::class,
+            'model' => App\Private\Models\PrivateUser::class,
         ],
 
         'public_users' => [
@@ -113,8 +113,8 @@ return [
             'throttle' => 60,
         ],
 
-        'organization_users' => [
-            'provider' => 'organization_users',
+        'private_users' => [
+            'provider' => 'private_users',
             'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,

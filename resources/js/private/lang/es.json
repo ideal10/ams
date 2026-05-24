@@ -1,0 +1,26 @@
+{
+    "treasury": {
+        "property_tax_settings": {
+            "property_tax_rate_setting_divisor": {
+                "100_00": "%",
+                "1000_00": "por mil"
+            },
+            "property_tax_rate_setting_type": {
+                "property": "Predial",
+                "fire_department": "Bomberil",
+                "environmental": "Ambiental",
+                "street_lighting": "Alumbrado"
+            },
+            "property_tax_rate_filter_type": {
+                "stratum_matches": "Coincide con el estrato",
+                "property_type_matches": "Coincide con el tipo de propiedad",
+                "economic_destination_matches": "Coincide con el destino económico",
+                "economic_destination_code_matches": "Coincide con el código del destino económico",
+                "appraisal_in_currency_unit_range": "Valor de avalúo en rango de unidad monetaria"
+            },
+            "property_tax_rate_cap_type": {
+                "prev_amount_percentage": "Porcentaje del monto vigencia anterior"
+            }
+        }
+    }
+}

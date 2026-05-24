@@ -26,7 +26,7 @@
     </Layout>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import Layout from './Layout.vue'
     import CardReglamento from './Components/CardReglamento.vue'
     import CardGuias from './Components/CardGuias.vue'

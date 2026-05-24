@@ -3,7 +3,7 @@
 namespace App\Admin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Admin\Models\Tenant;
+use App\Models\Tenant;
 use App\Admin\Http\Requests\StoreTenantRequest;
 use App\Admin\Http\Requests\UpdateTenantRequest;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +12,9 @@ use Inertia\Response;
 
 class TenantController extends Controller
 {
+    protected const INERTIA_PREFIX = 'tenants';
+    protected const ROUTE_PREFIX = 'admin.tenants';
+
     public function index(): Response
     {
         $filterSearch = request()->query('search');
@@ -26,21 +29,25 @@ class TenantController extends Controller
             )
             ->paginate(15)->withQueryString();
 
-        return Inertia::render('Tenants/Index', ['tenants' => $tenants]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['tenants' => $tenants]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('Tenants/Create');
+        return Inertia::render(static::INERTIA_PREFIX.'/Create');
     }
 
     public function store(StoreTenantRequest $request): RedirectResponse
     {
-        $data = array_merge($request->safe()->except(['domain', 'imagen']),
-            $request->hasFile('imagen')
-                ? ['imagen' => base64_encode($request->file('imagen')->get())]
+        /*
+        $data = array_merge($request->safe()->except(['image_file', 'domains']),
+            $request->hasFile('image_file')
+                ? ['image_url' => base64_encode($request->file('image_file')->get())]
                 : []
         );
+        */
+
+        $data = $request->safe()->except(['domains', 'image_file']);
 
         foreach ($data as $k => $v) {
             if (empty($k)) {
@@ -49,29 +56,38 @@ class TenantController extends Controller
         }
 
         $tenant = Tenant::create($data);
-        $tenant->createDomain($request->validated('domain'));
 
-        return to_route('admins.tenants.index', ['app_key' => $request->input('app_key')])
-            ->with([
-                'success' => 'Tenant creado exitosamente',
-                'tenant_url' => tenant_route($tenant->domains->first()?->domain, 'login'),
-            ]);
+        foreach ($request->validated('domains') as $domain) {
+            $tenant->createDomain($domain);
+        }
+
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant creado exitosamente']);
     }
 
     public function edit(Tenant $tenant): Response
     {
-        return Inertia::render('Admin/Tenants/Edit', [
-            'tenant' => $tenant->load('domains')->toArray(),
+        $database_credentials = [
+            'database' => $tenant->tenancy_db_name,
+            'username' => $tenant->tenancy_db_username,
+        ];
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
+            'tenant' => $tenant->load('domains'),
+            'databaseCredentials' => $database_credentials
         ]);
     }
 
     public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
     {
-        $data = array_merge($request->safe()->except(['app_key', 'domain', 'imagen']),
-            $request->hasFile('imagen')
-                ? ['imagen' => base64_encode($request->file('imagen')->get())]
+        /*
+        $data = array_merge($request->safe()->except(['image_file', 'domains']),
+            $request->hasFile('image_file')
+                ? ['image_url' => base64_encode($request->file('image_file')->get())]
                 : []
         );
+        */
+
+        $data = $request->safe()->except(['domains', 'image_file']);
 
         foreach ($data as $k => $v) {
             if (empty($k)) {
@@ -80,13 +96,10 @@ class TenantController extends Controller
         }
 
         $tenant->update($data);
-        $tenant->domains()->upsert([['domain' => $request->validated('domain')]], ['domain']);
 
-        return to_route('admin.tenants.index')
-            ->with([
-                'success' => 'Tenant actualizado exitosamente',
-                'tenant_url' => tenant_route($tenant->domains->first()?->domain, 'login'),
-            ]);
+        $tenant->domains()->upsert($request->validated('domains'), ['domain']);
+
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant actualizado exitosamente']);
     }
 
     public function destroy(Tenant $tenant): RedirectResponse

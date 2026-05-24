@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.2] - 2026-05-24
+
+build: staging CI, Docker rewrite and treasury settings
+
+- Property Tax Assessment and Account Statement management.
+- Treasury settings for interest rates and property types.
+- Staging deployment workflows (Docker Compose, .env.staging build secret, nixpacks) and a Laravel Sail Docker rewrite with Nginx and PHP configuration.
+- Telescope and Pulse links in the admin layout.
+
 ## [0.2.1] - 2025-09-27
 
 refactor: project structure, Sail, TypeScript frontend and Treasury rename

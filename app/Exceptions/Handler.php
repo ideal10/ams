@@ -27,4 +27,21 @@ class Handler extends ExceptionHandler
             //
         });
     }
+
+    public function render($request, Throwable $e)
+    {
+        if ($e instanceof FlashableRuntimeException) {
+            return back()
+                ->withInput()
+                ->with('error', $e->getLabel())
+                ->with('raw_error', $e->getMessage());
+        } else if ($e instanceof FlashableRuntimeWarning) {
+            return back()
+                ->withInput()
+                ->with('warning', $e->getLabel())
+                ->with('raw_warning', $e->getMessage());
+        }
+
+        return parent::render($request, $e);
+    }
 }

@@ -1,7 +1,5 @@
 <?php
 
-use App\Http\Middleware\CentralAuth;
-use Laravel\Pulse\Http\Middleware\Authorize;
 use Laravel\Pulse\Pulse;
 use Laravel\Pulse\Recorders;
 
@@ -119,8 +117,7 @@ return [
 
     'middleware' => [
         'web',
-        //CentralAuth::class,
-        //Authorize::class,
+        'admin.auth',
     ],
 
     /*

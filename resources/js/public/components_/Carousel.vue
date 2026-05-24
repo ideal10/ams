@@ -94,7 +94,7 @@
     </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     import CardImpuestos from './CardImpuestos.vue';
     import banner from '@/../img/public/banner2.jpg'
     defineProps({ tenant: Object,showModal:Function,hideModal:Function, login:Boolean })

@@ -1,0 +1,12 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Tighten\Ziggy\Ziggy;
+
+Route::name('v1.')->prefix('v1')->group(function () {
+    Route::get('ziggy', fn () => response()->json(new Ziggy))->name('ziggy');
+
+    Route::middleware('private.auth:api')->group(function () {
+        //
+    });
+});

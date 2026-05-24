@@ -1,3 +1,4 @@
+import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { Plugin, App } from 'vue';
 
 const Print = {
@@ -217,6 +218,20 @@ const Print = {
                 value: i + 1,
                 name: new Intl.DateTimeFormat(locales || Print.getAppLocale(), { month: 'long' }).format(new Date(new Date().getFullYear(), i, 1))
             }));
+        }
+    },
+
+    properties: {
+        recordEconomicDestination: (
+            record: PropertyRecord
+        ): string => {
+            return `${record.economic_destination_code?.economic_destination?.name ?? 'Sin asignar'} (${record.economic_destination_code?.code})`;
+        },
+
+        recordArea: (
+            record: PropertyRecord
+        ): string => {
+            return `${Print.numbers.unit(record.hectares, 'hectare')} - ${Print.numbers.float(record.square_meters)} m²`;
         }
     }
 };

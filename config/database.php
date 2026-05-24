@@ -36,7 +36,7 @@ return [
     'connections' => [
         'mysql' => [ // Default connection
             'driver' => env('DB_DRIVER', 'mariadb'),
-            'url' => env('DATABASE_URL'),
+            'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'ams'),
@@ -47,21 +47,19 @@ return [
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',
             'prefix_indexes' => true,
-            'strict' => true,
+            'strict' => false,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
-        'financiero' => [
-            'driver' => env('FINANCIERO_DB_DRIVER', 'mysql'),
-            'url' => env('FINANCIERO_DATABASE_URL'),
+        'financiero' => [ // Connection for financiero database
+            'driver' => env('DB_DRIVER', 'mariadb'),
+            'url' => env('FINANCIERO_DB_URL'),
             'host' => env('FINANCIERO_DB_HOST', '127.0.0.1'),
             'port' => env('FINANCIERO_DB_PORT', '3306'),
-            'database' => env('FINANCIERO_DB_DATABASE'),
-            //'username' => env('FINANCIERO_DB_USERNAME'),
-            //'password' => env('FINANCIERO_DB_PASSWORD', ''),
+            'database' => env('FINANCIERO_DB_DATABASE', 'financiero'),
             'unix_socket' => env('FINANCIERO_DB_SOCKET', ''),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
@@ -105,7 +103,7 @@ return [
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_database_'),
+            'prefix' => env('REDIS_PREFIX', Str::slug(strtolower(env('APP_NAME', 'AMS')), '_').'_database_'),
         ],
 
         'default' => [

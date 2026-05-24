@@ -11,16 +11,27 @@ use Illuminate\Database\Eloquent\Builder;
  */
 trait InMonthRangeScope
 {
-    protected function scopeInMonthRange(Builder $query, int $month): void
+    protected $applies_from_month_column = 'applies_from_month';
+    protected $applies_to_month_column = 'applies_to_month';
+    protected $applies_from_month_nullable = true;
+    protected $applies_to_month_nullable = true;
+
+    protected function scopeInMonthRange(Builder $q, int $month): void
     {
-        $query
-            ->where(fn ($q) =>
-                $q->whereNull('applies_from_month')
-                    ->orWhere('applies_from_month', '<=', $month)
+        $q
+            ->where(fn ($q) => $q
+                ->where($this->applies_from_month_column, '<=', $month)
+                ->when(
+                    $this->applies_from_month_nullable,
+                    fn ($q) => $q->orWhereNull($this->applies_from_month_column)
+                )
             )
-            ->where(fn ($q) =>
-                $q->whereNull('applies_to_month')
-                    ->orWhere('applies_to_month', '>=', $month)
+            ->where(fn ($q) => $q
+                ->where($this->applies_to_month_column, '>=', $month)
+                ->when(
+                    $this->applies_to_month_nullable,
+                    fn ($q) => $q->orWhereNull($this->applies_to_month_column)
+                )
             );
     }
 }

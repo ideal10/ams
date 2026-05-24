@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import Layout from '@/admin/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/Table.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { Tenant } from '@/shared/types/models/Tenant';
+import { watch } from 'vue';
+
+const routePrefix = 'admin.tenants';
+
+defineProps<{ tenants: LengthAwarePaginator<Tenant> }>();
+
+const filters = ref({
+    search: route().queryParams?.search ?? null,
+});
+watch(filters, (filters) => {
+    router.reload({ data: { ...filters, page: null } });
+}, { deep: true });
+</script>
+
+<template>
+    <Layout title="Tenants">
+        <template #actions>
+            <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
+                @create="router.get(route(routePrefix + '.create'))"
+            ></ActionButtons>
+        </template>
+
+        <div id="filters" class="mb-3 row p-1">
+            <div class="col">
+                <label class="col-form-label-sm" for="filter-search">Buscar</label>
+                <input class="form-control form-control-sm" type="text" id="filter-search" v-model="filters.search">
+            </div>
+        </div>
+
+        <Table :headers="['Id', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
+            <template #rows>
+                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(route(routePrefix + '.edit', tenant.id))">
+                    <td class="text-center">{{ tenant.id }}</td>
+                    <td class="text-center">{{ tenant.name }}</td>
+                    <td class="text-center">{{ tenant.entity }}</td>
+                    <td class="text-center">{{ tenant.department }}</td>
+                    <td class="text-center">{{ tenant.domains[0]?.domain || 'No domains' }}</td>
+                    <td class="text-center">{{ $print.dates.timestamp(tenant.created_at) }}</td>
+                    <td class="text-center">{{ $print.dates.timestamp(tenant.updated_at) }}</td>
+                </tr>
+            </template>
+        </Table>
+
+        <PaginatorLinks :paginator="tenants"></PaginatorLinks>
+    </Layout>
+</template>

@@ -2,19 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequestsBase extends Middleware
 {
-    /**
-     * The root template that's loaded on the first page visit.
-     *
-     * @see https://inertiajs.com/server-side-setup#root-template
-     * @var string
-     */
-    protected $rootView = 'app';
-
     /**
      * Determines the current asset version.
      *
@@ -37,28 +30,22 @@ class HandleInertiaRequestsBase extends Middleware
     {
         return array_merge(parent::share($request), [
             'flash' => [
-                'info'    => fn () => $request->session()->get('info'),
-                'success' => fn () => $request->session()->get('success'),
-                'warning' => fn () => $request->session()->get('warning'),
+                'error'     => fn () => $request->session()->get('error'),
+                'raw_error' => fn () => $request->session()->get('raw_error'),
+                'warning'   => fn () => $request->session()->get('warning'),
+                'success'   => fn () => $request->session()->get('success'),
+                'info'      => fn () => $request->session()->get('info'),
             ],
-            /*
-            'tenant' => fn () => tenant() ? tenant()->only(
-                'nombre',
-                'departamento',
-                'nit',
-                'lema',
-                'imagen',
-                'direccion',
-                'entidad',
-                'correo',
-                'pagina',
-                'pasarela_pago'
-            ) : null,
 
-            'user' => fn () => tenant() && $request->user()
-                ? $request->user()->only('id', 'name', 'username', 'theme')
-                : null,
-            */
+            'tenant' => function () {
+                $tenant = tenant();
+
+                if ($tenant instanceof Tenant) {
+                    return $tenant->except(['id']);
+                }
+
+                return null;
+            }
         ]);
     }
 }

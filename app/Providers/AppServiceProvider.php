@@ -4,8 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,18 +23,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventSilentlyDiscardingAttributes(app()->isLocal());
 
-        Route::macro('trashedToggle', function ($prefix, $controller) {
-            $resourceRegistrar = app(\Illuminate\Routing\ResourceRegistrar::class);
-            $parameterName = $resourceRegistrar->getResourceWildcard($prefix);
-
-            Route::patch("{$prefix}/{{$parameterName}}/trashed", [$controller, 'trashedToggle'])
-                ->name("{$prefix}.trashed_toggle")
-                ->withTrashed();
-        });
-
-        Relation::enforceMorphMap([
-            'property_tax_invoice' => \App\Organization\Models\Treasury\PropertyTaxInvoice::class,
-            'property_tax_account_statement' => \App\Organization\Models\Treasury\PropertyTaxAccountStatement::class,
-        ]);
+        InitializeTenancyByDomain::$onFail = function (\Exception $e) {
+            return to_route('admin.welcome')->with('error', 'No tenant identified for the current domain, ' . $e->getMessage());
+        };
     }
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Stancl\JobPipeline\JobPipeline;
 use Stancl\Tenancy\Events;
@@ -15,9 +14,6 @@ use Stancl\Tenancy\Middleware;
 
 class TenancyServiceProvider extends ServiceProvider
 {
-    // By default, no namespace is used to support the callable array syntax.
-    public static string $controllerNamespace = '';
-
     public function events()
     {
         return [
@@ -92,18 +88,9 @@ class TenancyServiceProvider extends ServiceProvider
         ];
     }
 
-    public function register()
-    {
-        //
-    }
-
     public function boot()
     {
         $this->bootEvents();
-
-        $this->mapOrganizationTenantRoutes();
-        $this->mapPublicTenantRoutes();
-
         $this->makeTenancyMiddlewareHighestPriority();
     }
 
@@ -118,18 +105,6 @@ class TenancyServiceProvider extends ServiceProvider
                 Event::listen($event, $listener);
             }
         }
-    }
-
-    protected function mapOrganizationTenantRoutes()
-    {
-        Route::namespace(static::$controllerNamespace)
-            ->group(base_path('routes/organization/tenant.php'));
-    }
-
-    protected function mapPublicTenantRoutes()
-    {
-        Route::namespace(static::$controllerNamespace)
-            ->group(base_path('routes/public/tenant.php'));
     }
 
     protected function makeTenancyMiddlewareHighestPriority()

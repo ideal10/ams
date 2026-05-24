@@ -5,7 +5,7 @@ namespace Database\Factories;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Organization\Models\Treasury\Estatuto>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Private\Models\Treasury\Estatuto>
  */
 class EstatutoFactory extends Factory
 {

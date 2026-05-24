@@ -1,40 +1,61 @@
 @import 'bootstrap/scss/bootstrap';
+@import './animations.css';
 
-html {
-    height: -webkit-fill-available;
+// Update the import directory to point to it‘s location within node_modules
+$bootstrap-icons-font-dir: 'bootstrap-icons/font/fonts';
+
+// Import the Sass files as usual
+@import 'bootstrap-icons/font/bootstrap-icons';
+
+:root {
+    --org-bg-blue: #90d0f0;
+    --org-bg-dark-blue: #40b3ff;
+    --org-title-blue: #3090c0;
 }
 
-body {
-    min-height: 100vh;
-    min-height: -webkit-fill-available;
+html, body, .app {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
 }
 
-main {
-    height: 100vh;
-    height: -webkit-fill-available;
-    max-height: 100vh;
+.app {
+    overflow: hidden;
 }
 
-.fade-enter-active,
-.fade-leave-active {
-    transition: opacity 0.4s ease;
+.btn-action {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    --bs-btn-color: #000;
+    --bs-btn-border-color: #ccc;
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #ccc;
+    --bs-btn-hover-border-color: #ccc;
+    --bs-btn-focus-shadow-rgb: 33, 37, 41;
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #ccc;
+    --bs-btn-active-border-color: #ccc;
+    --bs-btn-active-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+    --bs-btn-disabled-color: #212529;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #212529;
+    --bs-gradient: none;
 }
 
-.fade-enter-from,
-.fade-leave-to {
-    opacity: 0;
+.btn-action svg {
+    height: 1.2rem;
+    width: 1.2rem;
+    margin-left: 0.3rem;
+    margin-right: 0.3rem;
+    fill: #000 !important;
 }
 
-.slide-fade-enter-active {
-    transition: all 0.3s ease-out;
+.table-blue {
+    --bs-table-hover-bg: var(--org-bg-dark-blue) !important;
 }
 
-.slide-fade-leave-active {
-    transition: all 0.3s cubic-bezier(1, 0.5, 0.8, 1);
-}
-
-.slide-fade-enter-from,
-.slide-fade-leave-to {
-    transform: translateX(20px);
-    opacity: 0;
+.table-blue thead {
+    --bs-table-bg: var(--org-bg-blue) !important;
 }

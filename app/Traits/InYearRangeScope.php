@@ -11,16 +11,27 @@ use Illuminate\Database\Eloquent\Builder;
  */
 trait InYearRangeScope
 {
-    protected function scopeInYearRange(Builder $query, int $year): void
+    protected $applies_from_year_column = 'applies_from_year';
+    protected $applies_to_year_column = 'applies_to_year';
+    protected $applies_from_year_nullable = true;
+    protected $applies_to_year_nullable = true;
+
+    protected function scopeInYearRange(Builder $q, int $year): void
     {
-        $query
-            ->where(function ($q) use ($year) {
-                $q->whereNull('applies_from_year')
-                    ->orWhere('applies_from_year', '<=', $year);
-            })
-            ->where(function ($q) use ($year) {
-                $q->whereNull('applies_to_year')
-                    ->orWhere('applies_to_year', '>=', $year);
-            });
+        $q
+            ->where(fn ($q) => $q
+                ->where($this->applies_from_year_column, '<=', $year)
+                ->when(
+                    $this->applies_from_year_nullable,
+                    fn ($q) => $q->orWhereNull($this->applies_from_year_column)
+                )
+            )
+            ->where(fn ($q) => $q
+                ->where($this->applies_to_year_column, '>=', $year)
+                ->when(
+                    $this->applies_to_year_nullable,
+                    fn ($q) => $q->orWhereNull($this->applies_to_year_column)
+                )
+            );
     }
 }

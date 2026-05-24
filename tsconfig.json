@@ -2,9 +2,8 @@
     "extends": "@vue/tsconfig/tsconfig.json",
     "compilerOptions": {
         "types": ["vite/client"],
-        "baseUrl": ".",
         "paths": {
-            "@/*": ["resources/js/*"]
+            "@/*": ["./resources/js/*"]
         },
     },
     "include": [

@@ -32,7 +32,7 @@ CREATE TABLE `currency_unit_ranges` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `currency_unit_ranges_unit_id_foreign` (`unit_id`),
-  CONSTRAINT `currency_unit_ranges_unit_id_foreign` FOREIGN KEY (`unit_id`) REFERENCES `currency_units` (`id`)
+  CONSTRAINT `currency_unit_ranges_unit_id_foreign` FOREIGN KEY (`unit_id`) REFERENCES `currency_units` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `currency_unit_values`;
@@ -48,13 +48,13 @@ CREATE TABLE `currency_unit_values` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `currency_unit_values_unit_id_foreign` (`unit_id`),
-  CONSTRAINT `currency_unit_values_unit_id_foreign` FOREIGN KEY (`unit_id`) REFERENCES `currency_units` (`id`)
+  CONSTRAINT `currency_unit_values_unit_id_foreign` FOREIGN KEY (`unit_id`) REFERENCES `currency_units` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `economic_destinations`;
+DROP TABLE IF EXISTS `property_tax_economic_destinations`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `economic_destinations` (
+CREATE TABLE `property_tax_economic_destinations` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -63,17 +63,18 @@ CREATE TABLE `economic_destinations` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `economic_destination_codes`;
+DROP TABLE IF EXISTS `property_tax_economic_destination_codes`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `economic_destination_codes` (
+CREATE TABLE `property_tax_economic_destination_codes` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `code` varchar(255) NOT NULL,
   `destination_id` bigint(20) unsigned DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `economic_destination_codes_unique` (`code`)
+  UNIQUE KEY `property_tax_economic_destination_codes_unique` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_incentive_discounts`;
@@ -110,7 +111,7 @@ DROP TABLE IF EXISTS `property_tax_account_statements`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_account_statements` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `years` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`years`)),
   `valid_before` timestamp NOT NULL,
   `ip` varchar(255) DEFAULT NULL,
@@ -124,7 +125,7 @@ DROP TABLE IF EXISTS `property_tax_assessments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_assessments` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `fiscal_year` year(4) NOT NULL,
   `total_value` decimal(10,2) NOT NULL,
   `total_interest` decimal(10,2) DEFAULT NULL,
@@ -144,30 +145,30 @@ CREATE TABLE `property_tax_assessments` (
   PRIMARY KEY (`id`),
   KEY `property_tax_assessments_record_id_foreign` (`record_id`),
   KEY `property_tax_assessments_statute_id_foreign` (`statute_id`),
-  CONSTRAINT `property_tax_assessments_record_id_foreign` FOREIGN KEY (`record_id`) REFERENCES `property_records` (`id`),
-  CONSTRAINT `property_tax_assessments_statute_id_foreign` FOREIGN KEY (`statute_id`) REFERENCES `property_tax_statutes` (`id`)
+  CONSTRAINT `property_tax_assessments_record_id_foreign` FOREIGN KEY (`record_id`) REFERENCES `property_records` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `property_tax_assessments_statute_id_foreign` FOREIGN KEY (`statute_id`) REFERENCES `property_tax_statutes` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_assessment_details`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_assessment_details` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `value` decimal(10,2) NOT NULL,
   `interest` decimal(10,2) DEFAULT NULL,
   `incentive_discount` decimal(10,2) DEFAULT NULL,
   `interest_discount` decimal(10,2) DEFAULT NULL,
   `total` decimal(10,2) NOT NULL,
   `rate_id` bigint(20) unsigned NOT NULL,
-  `assessment_id` bigint(20) unsigned NOT NULL,
+  `assessment_id` char(26) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `property_tax_assessment_details_rate_id_foreign` (`rate_id`),
   KEY `property_tax_assessment_details_assessment_id_foreign` (`assessment_id`),
-  CONSTRAINT `property_tax_assessment_details_rate_id_foreign` FOREIGN KEY (`rate_id`) REFERENCES `property_tax_rate_settings` (`id`),
-  CONSTRAINT `property_tax_assessment_details_assessment_id_foreign` FOREIGN KEY (`assessment_id`) REFERENCES `property_tax_assessments` (`id`)
+  CONSTRAINT `property_tax_assessment_details_rate_id_foreign` FOREIGN KEY (`rate_id`) REFERENCES `property_tax_rate_settings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `property_tax_assessment_details_assessment_id_foreign` FOREIGN KEY (`assessment_id`) REFERENCES `property_tax_assessments` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_statutes`;
@@ -215,8 +216,8 @@ CREATE TABLE `property_tax_filter_rate` (
   PRIMARY KEY (`id`),
   KEY `property_tax_filter_rate_filter_id_foreign` (`filter_id`),
   KEY `property_tax_filter_rate_rate_id_foreign` (`rate_id`),
-  CONSTRAINT `property_tax_filter_rate_filter_id_foreign` FOREIGN KEY (`filter_id`) REFERENCES `property_tax_rate_filters` (`id`),
-  CONSTRAINT `property_tax_filter_rate_rate_id_foreign` FOREIGN KEY (`rate_id`) REFERENCES `property_tax_rate_settings` (`id`)
+  CONSTRAINT `property_tax_filter_rate_filter_id_foreign` FOREIGN KEY (`filter_id`) REFERENCES `property_tax_rate_filters` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `property_tax_filter_rate_rate_id_foreign` FOREIGN KEY (`rate_id`) REFERENCES `property_tax_rate_settings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_rate_settings`;
@@ -244,14 +245,14 @@ CREATE TABLE `property_tax_rate_settings` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `property_tax_rate_settings_statute_id_foreign` (`statute_id`),
-  CONSTRAINT `property_tax_rate_settings_statute_id_foreign` FOREIGN KEY (`statute_id`) REFERENCES `property_tax_statutes` (`id`)
+  CONSTRAINT `property_tax_rate_settings_statute_id_foreign` FOREIGN KEY (`statute_id`) REFERENCES `property_tax_statutes` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_tax_mass_account_generations`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_mass_account_generations` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `name` varchar(255) DEFAULT NULL,
   `state` varchar(255) NOT NULL DEFAULT 'pending',
   `minimum_debt` numeric(29,2) NOT NULL DEFAULT 0,
@@ -270,7 +271,7 @@ DROP TABLE IF EXISTS `property_tax_invoices`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_tax_invoices` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `years` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`years`)),
   `barcode_string` varchar(255) NOT NULL,
   `barcode_bytes` tinyblob NOT NULL,
@@ -335,28 +336,11 @@ CREATE TABLE `personal_access_tokens` (
   KEY `personal_access_tokens_tokenable_type_tokenable_id_index` (`tokenable_type`,`tokenable_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `predial_transactions`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `predial_transactions` (
-  `id` char(26) NOT NULL,
-  `amount` numeric(29,2) NOT NULL DEFAULT 0,
-  `payment_provider` varchar(255) DEFAULT NULL,
-  `status` varchar(255) NOT NULL,
-  `data_transaction` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`data_transaction`)),
-  `data_webhook` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`data_webhook`)),
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`uuid`),
-  KEY `predial_transactions_factura_predial_id_foreign` (`factura_predial_id`),
-  CONSTRAINT `predial_transactions_factura_predial_id_foreign` FOREIGN KEY (`factura_predial_id`) REFERENCES `factura_predials` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_records`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_records` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `fiscal_year` year(4) NOT NULL,
   `address` text NOT NULL,
   `appraisal_value` numeric(29,2) NOT NULL,
@@ -364,7 +348,7 @@ CREATE TABLE `property_records` (
   `hectares` numeric(11,2) NOT NULL,
   `square_meters` numeric(11,2) NOT NULL,
   `built_area` numeric(11,2) NOT NULL,
-  `property_id` bigint(20) unsigned NOT NULL,
+  `property_id` char(26) NOT NULL,
   `property_type_id` bigint(20) unsigned NOT NULL,
   `economic_destination_code_id` bigint(20) unsigned NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -374,29 +358,29 @@ CREATE TABLE `property_records` (
   KEY `property_records_property_id_foreign` (`property_id`),
   KEY `property_records_property_type_id_foreign` (`property_type_id`),
   KEY `property_records_economic_destination_code_id_foreign` (`economic_destination_code_id`),
-  CONSTRAINT `property_records_property_id_foreign` FOREIGN KEY (`property_id`) REFERENCES `properties` (`id`),
-  CONSTRAINT `property_records_property_type_id_foreign` FOREIGN KEY (`property_type_id`) REFERENCES `property_types` (`id`)
-  CONSTRAINT `property_records_economic_destination_code_id_foreign` FOREIGN KEY (`economic_destination_code_id`) REFERENCES `property_tax_economic_destination_codes` (`id`),
+  CONSTRAINT `property_records_property_id_foreign` FOREIGN KEY (`property_id`) REFERENCES `properties` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `property_records_property_type_id_foreign` FOREIGN KEY (`property_type_id`) REFERENCES `property_types` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `property_records_economic_destination_code_id_foreign` FOREIGN KEY (`economic_destination_code_id`) REFERENCES `property_tax_economic_destination_codes` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_owners`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `property_owners` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `fiscal_year` year(4) NOT NULL,
   `name` tinytext NOT NULL,
-  `document_type` varchar(2) NOT NULL,
-  `document_number` varchar(30) NOT NULL,
+  `identification_type` varchar(255) NOT NULL,
+  `identification_number` varchar(255) NOT NULL,
   `order` smallint NOT NULL,
   `total` smallint DEFAULT NULL,
   `is_main` tinyint(1) NOT NULL DEFAULT 0,
-  `property_id` bigint(20) unsigned NOT NULL,
+  `property_id` char(26) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  CONSTRAINT `property_owners_property_id_foreign` FOREIGN KEY (`property_id`) REFERENCES `properties` (`id`)
+  CONSTRAINT `property_owners_property_id_foreign` FOREIGN KEY (`property_id`) REFERENCES `properties` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `property_types`;
@@ -417,9 +401,9 @@ DROP TABLE IF EXISTS `properties`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `properties` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id` char(26) NOT NULL,
   `registration_number` varchar(255) DEFAULT NULL,
-  `cadastral_code` varchar(30) NOT NULL,
+  `cadastral_code` varchar(255) NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -469,19 +453,46 @@ CREATE TABLE `property_data_import_result_details` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `organization_users`;
+DROP TABLE IF EXISTS `private_users`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `organization_users` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+CREATE TABLE `private_users` (
+  `id` char(26) NOT NULL,
   `username` varchar(255) NOT NULL,
   `name` varchar(255) NOT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `phone_number` varchar(255) DEFAULT NULL,
+  `address` varchar(255) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
+  `remember_token` varchar(100) DEFAULT NULL,
   `last_login_at` timestamp NULL DEFAULT NULL,
+  `email_verified_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `organization_users_username_unique` (`username`)
+  UNIQUE KEY `private_users_username_unique` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `public_users`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `public_users` (
+  `id` char(26) NOT NULL,
+  `username` varchar(255) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `phone_number` varchar(255) DEFAULT NULL,
+  `address` varchar(255) DEFAULT NULL,
+  `identification_type` varchar(255) DEFAULT NULL,
+  `identification_number` varchar(255) DEFAULT NULL,
+  `password` varchar(255) NOT NULL,
+  `remember_token` varchar(100) DEFAULT NULL,
+  `last_login_at` timestamp NULL DEFAULT NULL,
+  `email_verified_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `public_users_email_unique` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -492,4 +503,4 @@ CREATE TABLE `organization_users` (
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
 /*M!999999\- enable the sandbox mode */
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2025_07_08_223040_master_migration_tenant',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (1,'2025_12_29_000000_tenant_schema',1);

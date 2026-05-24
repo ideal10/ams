@@ -39,7 +39,7 @@
     </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
     defineProps({ tenant: Object,showModal:Function,hideModal:Function, login:Boolean })
 </script>
 

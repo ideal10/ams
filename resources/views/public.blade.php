@@ -5,11 +5,11 @@
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
         @routes
-        @vite(['resources/css/public.scss', 'resources/js/public/app.ts'])
-        @inertiaHead
+        @vite(['resources/css/public.scss', 'resources/js/public.ts'])
+        <x-inertia::head />
     </head>
 
     <body>
-        @inertia('public-app')
+        <x-inertia::app id="public-app" />
     </body>
 </html>
