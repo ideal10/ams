@@ -36,7 +36,7 @@ return [
     'connections' => [
         'mysql' => [ // Default connection
             'driver' => env('DB_DRIVER', 'mariadb'),
-            'url' => env('DATABASE_URL'),
+            'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'ams'),
@@ -56,7 +56,7 @@ return [
 
         'financiero' => [ // Connection for financiero database
             'driver' => env('DB_DRIVER', 'mariadb'),
-            'url' => env('FINANCIERO_DATABASE_URL'),
+            'url' => env('FINANCIERO_DB_URL'),
             'host' => env('FINANCIERO_DB_HOST', '127.0.0.1'),
             'port' => env('FINANCIERO_DB_PORT', '3306'),
             'database' => env('FINANCIERO_DB_DATABASE', 'financiero'),
@@ -103,7 +103,7 @@ return [
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_database_'),
+            'prefix' => env('REDIS_PREFIX', Str::slug(strtolower(env('APP_NAME', 'AMS')), '_').'_database_'),
         ],
 
         'default' => [

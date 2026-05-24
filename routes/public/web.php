@@ -4,20 +4,16 @@ use Illuminate\Support\Facades\Route;
 use App\Public\Http\Controllers\Page\HomeController;
 use App\Public\Http\Controllers\Page\PropertyTaxController;
 
-Route::name('public.')
-->middleware(['web', 'tenancy', 'public'])
-->group(function () {
-    require __DIR__.'/auth.php';
+Route::get('/', [HomeController::class, 'index'])->name('home');
 
-    Route::get('/', [HomeController::class, 'index'])->name('home');
+require __DIR__.'/auth.php';
 
-    Route::get('/predial', [PropertyTaxController::class, 'index'])->name('property-tax.index');
-    Route::get('/predial/buscar', [PropertyTaxController::class, 'search'])->name('property-tax.search');
-    Route::get('/predial/{property}', [PropertyTaxController::class, 'show'])->name('property-tax.show');
+Route::get('/predial', [PropertyTaxController::class, 'index'])->name('property-tax.index');
+Route::get('/predial/buscar', [PropertyTaxController::class, 'search'])->name('property-tax.search');
+Route::get('/predial/{property}', [PropertyTaxController::class, 'show'])->name('property-tax.show');
 
-    // Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
-    // Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');
-});
+// Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
+// Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');
 
 /*
     Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);

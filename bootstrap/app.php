@@ -1,55 +1,125 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Create The Application
-|--------------------------------------------------------------------------
-|
-| The first thing we will do is create a new Laravel application instance
-| which serves as the "glue" for all the components of Laravel, and is
-| the IoC container for the system binding all of the various parts.
-|
-*/
+use App\Http\Middleware\PreventRequestsDuringMaintenance;
+use App\Admin\Http\Middleware\Authenticate as AdminAuthenticate;
+use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
+use App\Private\Http\Middleware\Authenticate as PrivateAuthenticate;
+use App\Private\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
+use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
+use App\Public\Http\Middleware\Authenticate as PublicAuthenticate;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 
-$app = new Illuminate\Foundation\Application(
-    $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
-);
+return Application::configure(basePath: dirname(__DIR__))
+    ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [
+            AddLinkHeadersForPreloadedAssets::class,
+        ], remove: [
+            PreventRequestsDuringMaintenance::class,
+        ]);
 
-/*
-|--------------------------------------------------------------------------
-| Bind Important Interfaces
-|--------------------------------------------------------------------------
-|
-| Next, we need to bind some important interfaces into the container so
-| we will be able to resolve them when needed. The kernels serve the
-| incoming requests to this application from both the web and CLI.
-|
-*/
+        $middleware->appendToGroup('tenancy', [
+            PreventAccessFromCentralDomains::class,
+            InitializeTenancyBySubdomain::class,
+        ]);
 
-$app->singleton(
-    Illuminate\Contracts\Http\Kernel::class,
-    App\Http\Kernel::class
-);
+        // Admin
 
-$app->singleton(
-    Illuminate\Contracts\Console\Kernel::class,
-    App\Console\Kernel::class
-);
+        $middleware->appendToGroup('admin.api', [
+            'api',
+        ]);
 
-$app->singleton(
-    Illuminate\Contracts\Debug\ExceptionHandler::class,
-    App\Exceptions\Handler::class
-);
+        $middleware->appendToGroup('admin.web', [
+            'web',
+            AdminHandleInertiaRequests::class,
+        ]);
 
-/*
-|--------------------------------------------------------------------------
-| Return The Application
-|--------------------------------------------------------------------------
-|
-| This script returns the application instance. The instance is given to
-| the calling script so we can separate the building of the instances
-| from the actual running of the application and sending responses.
-|
-*/
+        // Private
 
-return $app;
+        $middleware->appendToGroup('private.api', [
+            'api',
+            'tenancy',
+            PreventRequestsDuringMaintenance::class,
+        ]);
+
+        $middleware->appendToGroup('private.web', [
+            'web',
+            'tenancy',
+            PreventRequestsDuringMaintenance::class,
+            PrivateHandleInertiaRequests::class,
+        ]);
+
+        // Public
+
+        $middleware->appendToGroup('public.api', [
+            'api',
+            'tenancy',
+            PreventRequestsDuringMaintenance::class,
+        ]);
+
+        $middleware->appendToGroup('public.web', [
+            'web',
+            'tenancy',
+            PreventRequestsDuringMaintenance::class,
+            PublicHandleInertiaRequests::class,
+        ]);
+
+        $middleware->alias([
+            'admin.auth' => AdminAuthenticate::class,
+            'private.auth' => PrivateAuthenticate::class,
+            'public.auth' => PublicAuthenticate::class,
+        ]);
+    })
+    ->withRouting(
+        // commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+        using: function () {
+            $centralDomains = config('tenancy.central_domains');
+
+            // Admin
+
+            foreach ($centralDomains as $domain) {
+                /*
+                Route::middleware('admin.api')
+                    ->domain($domain)
+                    ->name('admin.')
+                    ->group(__DIR__.'/../routes/admin/api.php');
+                */
+
+                Route::middleware('admin.web')
+                    ->domain($domain)
+                    ->name('admin.')
+                    ->group(__DIR__.'/../routes/admin/web.php');
+            }
+
+            // Private
+
+            Route::middleware('private.api')
+                ->name('private.api.')->prefix('private/api')
+                ->group(__DIR__.'/../routes/private/api.php');
+
+            Route::middleware('private.web')
+                ->name('private.')->prefix('private')
+                ->group(__DIR__.'/../routes/private/web.php');
+
+            // Public
+
+            /*
+            Route::middleware('public.api')
+                ->name('public.api.')->prefix('api')
+                ->group(__DIR__.'/../routes/public/api.php');
+            */
+
+            Route::middleware('public.web')
+                ->name('public.')
+                ->group(__DIR__.'/../routes/public/web.php');
+        }
+    )
+    ->withExceptions(function (Exceptions $exceptions) {
+        //
+    })
+    ->create();

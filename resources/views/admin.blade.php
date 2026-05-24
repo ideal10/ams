@@ -6,10 +6,10 @@
 
         @routes
         @vite(['resources/css/admin.scss', 'resources/js/admin.ts'])
-        @inertiaHead
+        <x-inertia::head />
     </head>
 
     <body>
-        @inertia('admin-app')
+        <x-inertia::app id="admin-app" />
     </body>
 </html>

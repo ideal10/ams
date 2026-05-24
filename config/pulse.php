@@ -117,7 +117,7 @@ return [
 
     'middleware' => [
         'web',
-        'auth.admin',
+        'admin.auth',
     ],
 
     /*

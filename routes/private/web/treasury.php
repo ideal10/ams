@@ -2,55 +2,26 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Private\Http\Controllers\Treasury;
+use App\Private\Http\Controllers\Treasury\PropertyTax;
+use Inertia\Inertia;
 
-Route::name('treasury.')
-->prefix('treasury')
+Route::name('treasury.')->prefix('treasury')
 ->group(function () {
-    // Settings
-    Route::name('settings.')
-    ->prefix('settings')
-    ->group(function () {
-        Route::resource('property_types', Treasury\Settings\PropertyTypeController::class)
-            ->withTrashed();
 
-        Route::trashedToggle('interest_discounts', Treasury\Settings\PropertyTaxInterestDiscountController::class);
-        Route::resource('interest_discounts', Treasury\Settings\PropertyTaxInterestDiscountController::class)
-            ->withTrashed();
+    /* - Treasury - */
 
-        Route::trashedToggle('interest_rates', Treasury\Settings\InterestRateController::class);
-        Route::resource('interest_rates', Treasury\Settings\InterestRateController::class)
-            ->withTrashed();
+    Route::get('/', fn () => Inertia::render('Treasury/Index'))->name('index');
 
-        Route::trashedToggle('currency_units', Treasury\Settings\CurrencyUnitController::class);
-        Route::resource('currency_units', Treasury\Settings\CurrencyUnitController::class)
-            ->withTrashed();
+    // Route::resource('currency_units', Treasury\CurrencyUnitController::class)->withTrashed();
+    // Route::resource('interest_rates', Treasury\InterestRateController::class)->withTrashed();
 
-        Route::trashedToggle('currency_unit_values', Treasury\Settings\CurrencyUnit\CurrencyUnitValueController::class);
-        Route::resource('currency_units.currency_unit_values', Treasury\Settings\CurrencyUnit\CurrencyUnitValueController::class)
-            ->withTrashed()
-            ->shallow();
+    /* - Property Tax - */
+
+    Route::name('property_tax.')->prefix('property_tax')->group(function () {
+        Route::get('/', fn () => Inertia::render('Treasury/PropertyTax/Index'))->name('index');
+
+        // Route::resource('interest_discounts', PropertyTax\InterestDiscountController::class)->withTrashed();
     });
-
-    Route::trashedToggle('properties', Treasury\PropertyController::class);
-    Route::resource('properties', Treasury\PropertyController::class)
-        ->withTrashed();
-
-    Route::trashedToggle('assessments', Treasury\Property\PropertyTaxAssessmentController::class);
-    Route::resource('properties.assessments', Treasury\Property\PropertyTaxAssessmentController::class)
-        ->withTrashed()
-        ->shallow();
-
-    Route::resource('account_statements', Treasury\PropertyTaxAccountStatementController::class)
-        ->only('index');
-    Route::resource('properties.account_statements', Treasury\Property\PropertyTaxAccountStatementController::class)
-        ->withTrashed()
-        ->shallow();
-
-    Route::resource('properties.invoices', Treasury\Property\PropertyTaxInvoiceController::class)
-        ->withTrashed()
-        ->shallow();
-
-    // Other routes can be added here as needed
 });
 
 /*
