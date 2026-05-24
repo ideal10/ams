@@ -25,6 +25,7 @@
         "ziggy-js": "2.6.2"
     },
     "devDependencies": {
+        "@laravel/vite-plugin-wayfinder": "^0.1.7",
         "@prettier/plugin-php": "0.25.0",
         "@types/node": "25.9.1",
         "@vue/tsconfig": "0.9.1",
