@@ -22,7 +22,7 @@ The 0.2 branch is already significantly different from `main`. It introduces:
 - new property-tax domain models;
 - new Treasury calculation services;
 - Docker/Sail development setup changes;
-- schema snapshot changes;
+- schema migration changes;
 - test directory separation.
 
 ## Working Tree Caveat

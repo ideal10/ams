@@ -106,7 +106,7 @@ Use services for those.
 
 ## Schema Column Types
 
-When adding new migrations or reviewing schema snapshot changes, prefer
+When adding new migrations or reviewing schema migration changes, prefer
 consistent column types for recurring data shapes:
 
 | Data shape | Recommended type |

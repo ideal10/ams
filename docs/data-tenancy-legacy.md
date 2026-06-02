@@ -43,9 +43,9 @@ Central examples:
 - admin users;
 - central auth/session/support tables as configured.
 
-Central schema snapshot:
+Central schema migration:
 
-- `database/schema/mysql-schema.sql`.
+- `database/migrations/2026_06_02_000000_create_central_schema_tables.php`.
 
 Admin routes operate on central data by default.
 
@@ -67,9 +67,9 @@ Tenant examples:
 - payment transactions;
 - raw payroll sheets.
 
-Tenant schema snapshot:
+Tenant schema migration:
 
-- `database/schema/tenant-schema.sql`.
+- `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
 
 Private and Public routes are tenant-aware through the `tenancy` middleware
 group.
@@ -152,23 +152,25 @@ Rules:
 - do not pass legacy database rows directly to Vue pages;
 - do not mix old table names into new service APIs.
 
-## Schema Snapshots
+## Schema Migrations
 
-The project currently uses schema snapshots rather than a fully visible set of
-tenant migrations in the 0.2 tree.
+The 0.2 schema is represented by migrations instead of SQL snapshot dumps.
 
-Use schema snapshots to understand table shape:
+Use these migrations to understand and modify table shape:
 
-- central: `database/schema/mysql-schema.sql`;
-- tenant: `database/schema/tenant-schema.sql`.
+- central: `database/migrations/2026_06_02_000000_create_central_schema_tables.php`;
+- tenant: `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
 
-When adding new persistent behavior, coordinate whether the team wants:
+The previous dump files included Laravel's own `migrations` table and
+migration-history rows. Those are intentionally omitted from application
+migrations because Laravel creates and manages that table.
 
-- a new migration file;
-- a schema snapshot update;
-- both.
+During conversion, `property_tax_assessments.record_id` was normalized to
+`char(26)` because it references `property_records.id`, which is ULID-backed in
+the current schema and models.
 
-Do not silently update the schema snapshot without a clear migration strategy.
+When adding new persistent behavior, use a new migration file rather than
+reintroducing schema snapshots.
 
 ## Seeders and Factories
 
@@ -237,7 +239,7 @@ Current target models:
 Before changing database shape:
 
 1. Is this central or tenant data?
-2. Does the table already exist in the schema snapshot?
+2. Does the table already exist in the schema migrations?
 3. Is the primary key integer or ULID?
 4. Is soft delete behavior required?
 5. Do factories need updates?

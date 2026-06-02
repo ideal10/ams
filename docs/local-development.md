@@ -143,21 +143,22 @@ part of the behavior.
 
 ## Database Notes
 
-Central schema snapshot:
+Central schema migration:
 
-- `database/schema/mysql-schema.sql`.
+- `database/migrations/2026_06_02_000000_create_central_schema_tables.php`.
 
-Tenant schema snapshot:
+Tenant schema migration:
 
-- `database/schema/tenant-schema.sql`.
+- `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
 
 Tenant migrations are configured through:
 
 - `config/tenancy.php`;
 - `database/migrations/tenant`.
 
-Current 0.2 visible migration files are limited. Confirm the team's migration
-strategy before adding schema changes.
+The old SQL schema snapshots were removed after being converted back into
+migrations. Laravel owns the `migrations` table, so dumped migration-history
+tables and rows are not represented as application migrations.
 
 ## Testing Notes
 
@@ -214,4 +215,3 @@ If calculator behavior changes unexpectedly:
 - confirm incentive discount behavior;
 - confirm interest-rate availability;
 - inspect assessment details, not only the total.
-

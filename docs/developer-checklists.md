@@ -149,5 +149,5 @@ Investigate these immediately:
 - direct provider credentials in frontend code;
 - route names hard-coded as strings in many places without a prefix constant;
 - old commented routes re-enabled without migration;
-- silent schema snapshot changes;
+- silent schema migration changes;
 - no test or manual verification for property tax calculation changes.

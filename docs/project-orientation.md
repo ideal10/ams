@@ -90,8 +90,10 @@ High-value paths:
   and shared types.
 - `resources/views/admin.blade.php`, `private.blade.php`, `public.blade.php`:
   separate Inertia root views.
-- `database/schema/mysql-schema.sql`: central database schema snapshot.
-- `database/schema/tenant-schema.sql`: tenant database schema snapshot.
+- `database/migrations/2026_06_02_000000_create_central_schema_tables.php`:
+  central database schema migration.
+- `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`:
+  tenant database schema migration.
 - `database/seeders`: central and tenant seed data.
 - `tests/Admin`, `tests/Private`, `tests/Public`: target test separation.
 
