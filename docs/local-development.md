@@ -1,0 +1,217 @@
+# Local Development
+
+This document describes the local development shape visible in the 0.2 branch.
+It is not a deployment guide.
+
+## Stack
+
+Backend:
+
+- PHP 8.2 or compatible with `composer.json`;
+- Laravel 13;
+- MySQL/MariaDB as the primary configured database;
+- Stancl Tenancy;
+- Valkey/Redis-compatible cache service;
+- Soketi/Pusher-compatible broadcasting service;
+- Mailpit for local mail;
+- optional PostgreSQL service in compose.
+
+Frontend:
+
+- Node/npm;
+- Vite;
+- Vue 3;
+- Inertia;
+- Bootstrap 5;
+- TypeScript.
+
+## Environment File
+
+Start from:
+
+- `.env.example`.
+
+Important local variables:
+
+- `APP_NAME=AMS`;
+- `APP_DOMAIN=localhost`;
+- `DB_CONNECTION=mysql`;
+- `DB_DATABASE=ams`;
+- `FINANCIERO_APP_PORT=8000`;
+- `FINANCIERO_DB_DATABASE=financiero`;
+- `TELESCOPE_ENABLED=false`;
+- `PULSE_ENABLED=false`;
+- `QUEUE_CONNECTION=sync`;
+- `SESSION_DRIVER=file`.
+
+The `FINANCIERO_*` variables are for the legacy/parallel Financiero service
+used during refactor and migration work. Do not use those names for new AMS
+domain code unless configuring that compatibility service.
+
+## Docker/Sail Services
+
+`compose.yaml` defines:
+
+- `laravel.test`: main AMS app container;
+- `financiero`: legacy/parallel app container for migration context;
+- `mariadb`: primary database service;
+- `valkey`: cache/Redis-compatible service;
+- `soketi`: local broadcasting service;
+- `mailpit`: local mail service;
+- `pgsql`: PostgreSQL service, available but not the primary default.
+
+The main app maps:
+
+- `${APP_PORT:-80}:80`;
+- `${VITE_PORT:-5173}:${VITE_PORT:-5173}`.
+
+The legacy/parallel service maps:
+
+- `${FINANCIERO_APP_PORT:-8000}:80`.
+
+## Common Commands
+
+Install PHP dependencies:
+
+```bash
+composer install
+```
+
+Install frontend dependencies:
+
+```bash
+npm install
+```
+
+Generate app key if needed:
+
+```bash
+php artisan key:generate
+```
+
+Run tests:
+
+```bash
+php artisan test
+```
+
+Format PHP:
+
+```bash
+./vendor/bin/pint
+```
+
+Run frontend dev server:
+
+```bash
+npm run dev
+```
+
+Build frontend assets:
+
+```bash
+npm run build
+```
+
+Create an admin user:
+
+```bash
+php artisan app:create-admin-user
+```
+
+If using Sail, prefix commands with the project Sail command or container
+execution pattern used by the team.
+
+## Local Tenant Setup
+
+Admin tenant management exists under Admin routes. Tenant creation should:
+
+- create central tenant record;
+- create tenant domains;
+- trigger tenant database creation and migration through tenancy events.
+
+For manual testing:
+
+1. create or seed an admin user;
+2. sign into Admin on the central domain;
+3. create a tenant and domain/subdomain;
+4. access Public or Private routes through the tenant domain/subdomain;
+5. seed tenant data if needed.
+
+Do not test tenant routes only on the central domain. The tenancy middleware is
+part of the behavior.
+
+## Database Notes
+
+Central schema snapshot:
+
+- `database/schema/mysql-schema.sql`.
+
+Tenant schema snapshot:
+
+- `database/schema/tenant-schema.sql`.
+
+Tenant migrations are configured through:
+
+- `config/tenancy.php`;
+- `database/migrations/tenant`.
+
+Current 0.2 visible migration files are limited. Confirm the team's migration
+strategy before adding schema changes.
+
+## Testing Notes
+
+Test folders are split by subapp:
+
+- `tests/Admin`;
+- `tests/Private`;
+- `tests/Public`.
+
+`tests/TestTenantCase.php` can initialize tenancy for tests by setting:
+
+```php
+protected $tenancy = true;
+```
+
+Because tenancy tests create and delete tenants, be careful with database state
+and cleanup.
+
+## Troubleshooting
+
+If Vite assets do not load:
+
+- verify `npm run dev` is running;
+- verify `VITE_PORT`;
+- verify the correct subapp entry is included in the root Blade view.
+
+If tenant routes fail:
+
+- verify the request host/subdomain matches a tenant domain;
+- verify the host is not listed as a central domain;
+- verify tenant database exists;
+- verify tenant migrations ran.
+
+If Admin routes unexpectedly initialize tenancy:
+
+- check route registration in `bootstrap/app.php`;
+- check middleware groups;
+- confirm the route is registered under `admin.web`, not `private.web` or
+  `public.web`.
+
+If Public pages show too much data:
+
+- check controller props;
+- check model `$with` eager-loaded relations;
+- check appended attributes;
+- add a Public transformer/resource.
+
+If calculator behavior changes unexpectedly:
+
+- confirm the selected statute;
+- confirm date/month ranges;
+- confirm the fiscal year;
+- confirm rate filters;
+- confirm incentive discount behavior;
+- confirm interest-rate availability;
+- inspect assessment details, not only the total.
+

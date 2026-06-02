@@ -1,0 +1,163 @@
+# Testing and Verification
+
+The 0.2 branch currently has test directories for Admin, Private, and Public,
+but test coverage is incomplete because the refactor is in progress. New work
+should improve coverage around the changed behavior instead of waiting for a
+full testing overhaul.
+
+## Test Structure
+
+Target test placement:
+
+- `tests/Admin/Feature`;
+- `tests/Admin/Unit`;
+- `tests/Private/Feature`;
+- `tests/Private/Unit`;
+- `tests/Public/Feature`;
+- `tests/Public/Unit`.
+
+Use `tests/TestTenantCase.php` when a test needs tenant context.
+
+## What to Test First
+
+Prioritize tests around:
+
+- property tax calculation;
+- date and month applicability rules;
+- interest and discount interactions;
+- public data exposure;
+- tenant route access;
+- payment webhook idempotency and signature validation;
+- import/migration mapping;
+- tenant provisioning and domain behavior.
+
+Lower priority:
+
+- simple Vue display-only pages;
+- pure Bootstrap layout;
+- trivial CRUD index pages with no business logic.
+
+## Calculator Tests
+
+`PropertyTaxAssessmentCalculator` and related services should have direct unit
+or integration tests.
+
+Test cases should cover:
+
+- no applicable statute;
+- one applicable statute;
+- current fiscal year incentive discount;
+- previous fiscal year no incentive discount;
+- interest start year and month;
+- missing interest rate;
+- applicable and non-applicable rate filters;
+- duplicate rate setting type;
+- parent rate settings;
+- minimum value behavior;
+- interest discount behavior;
+- persistence of assessment and details.
+
+Do not rely only on controller tests for calculation correctness.
+
+## Tenant Tests
+
+Tenant tests must verify that the tenant database is active before querying
+tenant models.
+
+For route tests:
+
+- use a tenant domain/subdomain that triggers tenancy middleware;
+- create tenant data in the tenant context;
+- avoid accidentally using central connection factories for tenant models.
+
+For Admin tests:
+
+- assert central routes do not require tenant initialization;
+- assert tenant management changes central data and domains correctly.
+
+## Public Data Tests
+
+Public tests should check both behavior and absence of sensitive data.
+
+Examples:
+
+- property search returns expected public fields;
+- property detail does not expose tenant credentials;
+- owner data is censored or limited as intended;
+- soft-deleted/internal records are not exposed unless explicitly required.
+
+## Payment Tests
+
+Payment provider tests should cover:
+
+- transaction creation;
+- expected amount calculation;
+- provider payload shape;
+- redirect route;
+- webhook signature verification;
+- idempotent repeated webhooks;
+- failed/declined states;
+- tenant-specific provider configuration.
+
+Provider tests should not require live network calls. Use fake payloads and
+mock provider clients when needed.
+
+## Import Tests
+
+Import tests should cover:
+
+- valid row mapping;
+- invalid row reporting;
+- duplicate handling;
+- rollback or partial failure behavior;
+- legacy field conversion to new names;
+- import result summaries.
+
+## Frontend Verification
+
+For frontend changes:
+
+- run `npm run build` before merging when assets or types change;
+- manually check the relevant Inertia page in the correct subapp;
+- verify route names resolve through Ziggy;
+- verify text and table columns fit expected Spanish UI;
+- verify Public pages do not show staff/admin controls.
+
+## Backend Verification Commands
+
+Useful commands:
+
+```bash
+php artisan test
+```
+
+```bash
+./vendor/bin/pint
+```
+
+```bash
+composer dump-autoload
+```
+
+```bash
+npm run build
+```
+
+Run the smallest meaningful set locally. If a command cannot run because the
+local environment lacks a service, document that in the PR or final handoff.
+
+## Manual Verification Checklist
+
+For a migrated feature:
+
+1. Visit the correct subapp URL.
+2. Confirm the route uses the correct middleware group.
+3. Confirm the page uses the correct layout.
+4. Confirm route helpers resolve.
+5. Confirm data comes from the correct database connection.
+6. Confirm create/update/delete flows flash messages correctly.
+7. Confirm Public pages do not expose private-only fields.
+8. Confirm soft-deleted state behaves as expected.
+9. Confirm no old `pages_` page is still referenced accidentally.
+10. Confirm tests or manual notes cover the risky behavior.
+

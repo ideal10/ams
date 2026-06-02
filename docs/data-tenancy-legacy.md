@@ -1,0 +1,248 @@
+# Data, Tenancy, and Legacy Systems
+
+AMS is multi-tenant. Data placement is one of the easiest places to create a
+serious bug, so new developers should understand central data, tenant data, and
+legacy data before implementing features.
+
+## Tenancy Model
+
+Tenant model:
+
+- `app/Models/Tenant.php`.
+
+The tenant model extends Stancl Tenancy's base model and implements
+`TenantWithDatabase`.
+
+Current tenant fields include:
+
+- `name`;
+- `department`;
+- `entity`;
+- `identification_number`;
+- `identification_type`;
+- `slogan`;
+- `address`;
+- `email`;
+- `website`;
+- `phone_number`;
+- `bank_account`;
+- payment processor config arrays;
+- test payment processor config arrays;
+- legacy database credentials.
+
+Tenants have domains through Stancl Tenancy's `HasDomains`.
+
+## Central Database
+
+Central data belongs to the platform, not to a specific tenant database.
+
+Central examples:
+
+- tenants;
+- tenant domains;
+- admin users;
+- central auth/session/support tables as configured.
+
+Central schema snapshot:
+
+- `database/schema/mysql-schema.sql`.
+
+Admin routes operate on central data by default.
+
+## Tenant Databases
+
+Tenant data belongs to a specific municipality/organization.
+
+Tenant examples:
+
+- private users;
+- public users;
+- properties;
+- property records;
+- property owners;
+- property tax settings;
+- assessments;
+- invoices;
+- account statements;
+- payment transactions;
+- raw payroll sheets.
+
+Tenant schema snapshot:
+
+- `database/schema/tenant-schema.sql`.
+
+Private and Public routes are tenant-aware through the `tenancy` middleware
+group.
+
+## Tenant Initialization
+
+The `tenancy` middleware group:
+
+- prevents access from central domains;
+- initializes tenancy by subdomain.
+
+Tenancy bootstrappers make these tenant-aware:
+
+- database;
+- cache;
+- filesystem;
+- queue.
+
+Do not query tenant models from central/admin routes unless the feature
+explicitly initializes tenancy or performs a cross-tenant operation.
+
+## Tenant Lifecycle
+
+`TenancyServiceProvider` wires tenant lifecycle events.
+
+On tenant creation:
+
+- create tenant database;
+- migrate tenant database;
+- seeding is currently commented out.
+
+On tenant deletion:
+
+- delete tenant database.
+
+In production, these pipelines should be queued.
+
+When changing tenant provisioning, verify:
+
+- tenant database naming;
+- migration paths;
+- whether tenant seeders should run;
+- domain creation;
+- cleanup on delete.
+
+## Database Naming
+
+Tenant database names use:
+
+- prefix: `tenant_`;
+- tenant id;
+- suffix: empty by default.
+
+The tenant ID generator is `App\UlidGenerator`.
+
+ULIDs are used in new tenant-domain models where appropriate. Do not assume all
+IDs are integers.
+
+## Legacy Database Access
+
+`Tenant::legacyDatabase()` creates a connection using:
+
+- base `database.connections.legacy` config;
+- tenant-specific `legacy_database_credentials`;
+- a dynamically generated connection name.
+
+Use:
+
+```php
+$tenant->usingLegacyDB(function ($db) {
+    // read from legacy database
+});
+```
+
+Rules:
+
+- use legacy connections only in migration/import/adapters;
+- close legacy connections after use;
+- convert legacy records into 0.2 models as early as possible;
+- do not pass legacy database rows directly to Vue pages;
+- do not mix old table names into new service APIs.
+
+## Schema Snapshots
+
+The project currently uses schema snapshots rather than a fully visible set of
+tenant migrations in the 0.2 tree.
+
+Use schema snapshots to understand table shape:
+
+- central: `database/schema/mysql-schema.sql`;
+- tenant: `database/schema/tenant-schema.sql`.
+
+When adding new persistent behavior, coordinate whether the team wants:
+
+- a new migration file;
+- a schema snapshot update;
+- both.
+
+Do not silently update the schema snapshot without a clear migration strategy.
+
+## Seeders and Factories
+
+Current seeders:
+
+- `AdminSeeder`;
+- `TenantSeeder`;
+- `DatabaseSeeder`;
+- `Private/Treasury/PropertySeeder`;
+- `Private/Treasury/PropertyTaxSeeder`.
+
+Current factory direction:
+
+- separate Admin, Private, Public, Tenant factories;
+- Private Treasury factories for property and settings models.
+
+Use factories in tests instead of hand-building arrays in every test.
+
+## Public Data Exposure
+
+Public routes run under tenancy, but they are not staff routes. They should
+expose only public-safe fields.
+
+Be careful with:
+
+- owner identification numbers;
+- owner full names;
+- soft-deleted records;
+- internal notes;
+- payment processor metadata;
+- tenant credentials;
+- legacy raw data.
+
+If a Public page needs property data, prefer a public DTO/resource/transformer
+over direct model serialization.
+
+## Imports and DFU Migration
+
+DFU migration work may exist under:
+
+- `ams-dfu/`.
+
+Use it as a source for migration behavior, not as a permanent application
+layer.
+
+Expected import architecture:
+
+1. Read legacy source.
+2. Validate source structure.
+3. Map source fields to new domain concepts.
+4. Write new tenant models.
+5. Store import result and per-row details.
+6. Report failures without leaving partial silent state.
+
+Current target models:
+
+- `PropertyDataImportResult`;
+- `PropertyDataImportResultDetail`;
+- `Property`;
+- `PropertyRecord`;
+- `PropertyOwner`;
+- settings models as needed.
+
+## Data Change Checklist
+
+Before changing database shape:
+
+1. Is this central or tenant data?
+2. Does the table already exist in the schema snapshot?
+3. Is the primary key integer or ULID?
+4. Is soft delete behavior required?
+5. Do factories need updates?
+6. Do seeders need updates?
+7. Do TypeScript types need updates?
+8. Does Public receive this model anywhere?
+9. Does legacy import mapping need updates?
+10. Is there a migration path for existing tenant databases?

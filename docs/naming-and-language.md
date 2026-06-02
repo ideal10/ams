@@ -1,0 +1,261 @@
+# Naming and Language
+
+AMS 0.2 uses naming as an architectural tool. The 0.1 codebase mixed Spanish
+business terms, English framework conventions, and generic Laravel placement.
+The refactor intentionally moves new code toward English domain names and
+subapp-specific namespaces.
+
+## Project Name
+
+Use `AMS` as the product name.
+
+Expanded form:
+
+- Accounting Management System.
+
+Historical name:
+
+- Financiero AMS.
+
+Use the historical name only when referring to old code, legacy config, old
+service names, or old deployment/database artifacts that still contain that
+word. New product documentation and new code should use AMS unless a file is
+explicitly preserving compatibility.
+
+## Subapp Names
+
+Use these names exactly:
+
+- `Admin`;
+- `Private`;
+- `Public`;
+- `Shared` for frontend shared code only.
+
+Do not use:
+
+- Central as the code namespace for new Admin work;
+- Organization as the primary name for new Private work;
+- Financiero as the tenant staff namespace;
+- Tenant as a user-facing subapp name.
+
+`Tenant` remains a domain/infrastructure concept for organizations managed by
+the central system.
+
+## Module Names
+
+Use `Treasury` for the treasury module.
+
+The old module name was `Tesoreria`. New classes, paths, routes, and components
+should use `Treasury`.
+
+Use `HumanResources` for the refactored human resources module. The old
+`GestionHumana` name can remain in unmigrated code, but do not use it for new
+0.2 placement unless the surrounding module has not been migrated yet.
+
+## Domain Names
+
+New domain names should be explicit and boring.
+
+Preferred property-tax names:
+
+- `Property`;
+- `PropertyRecord`;
+- `PropertyOwner`;
+- `PropertyType`;
+- `PropertyTaxStatute`;
+- `PropertyTaxRateSetting`;
+- `PropertyTaxRateFilter`;
+- `PropertyTaxRateCap`;
+- `PropertyTaxEconomicDestination`;
+- `PropertyTaxEconomicDestinationCode`;
+- `PropertyTaxIncentiveDiscount`;
+- `PropertyTaxInterestDiscount`;
+- `InterestRate`;
+- `CurrencyUnit`;
+- `CurrencyUnitRange`;
+- `CurrencyUnitValue`;
+- `PropertyTaxAssessment`;
+- `PropertyTaxAssessmentDetail`;
+- `PropertyTaxInvoice`;
+- `PropertyTaxAccountStatement`;
+- `PropertyTaxClearanceCertificate`;
+- `PropertyTaxForgiveness`;
+- `PropertyTaxPaymentTransaction`;
+- `PropertyDataImportResult`;
+- `PropertyDataImportResultDetail`.
+
+Avoid overloaded generic names:
+
+- `Record` without context;
+- `Detail` without parent context;
+- `Document` when the document has a known domain type;
+- `Process` as a model name;
+- `Data` as a model suffix unless it really stores imported/raw data.
+
+## Class Naming
+
+Use Laravel conventions:
+
+- models are singular nouns: `PropertyTaxAssessment`;
+- controllers end in `Controller`: `PropertyController`;
+- jobs use imperative or event/process names: `GenerateFacturaMasiva` currently
+  exists, but new jobs should prefer English domain names where practical;
+- services use the workflow or calculation name:
+  `PropertyTaxAssessmentCalculator`;
+- policies end in `Policy`;
+- form requests describe the action:
+  `StoreTenantRequest`, `UpdateTenantRequest`;
+- enums describe the value set:
+  `PropertyTaxRateSettingType`.
+
+For new code, keep namespaces aligned with the path.
+
+Good:
+
+```php
+namespace App\Private\Services\Treasury;
+```
+
+Bad:
+
+```php
+namespace App\Http\Controllers\Tesoreria;
+```
+
+## Route Naming
+
+Route names should indicate subapp, module, and resource.
+
+Preferred patterns:
+
+- `admin.tenants.index`;
+- `private.treasury.properties.index`;
+- `private.treasury.properties.show`;
+- `private.treasury.property_tax_settings.interest_rates.index`;
+- `public.property-tax.index`;
+- `public.property-tax.show`.
+
+Use plural resource names where Laravel resource routing expects them.
+
+Use kebab case in public URL segments when the URL is user-facing and English:
+
+- `/predial` is currently public product language and acceptable;
+- `/property-tax` may be used later if product language changes;
+- internal route names can still use `property-tax` where already established.
+
+Use snake case for route groups where existing internal code expects it:
+
+- `property_tax`;
+- `account_statements`;
+- `interest_rates`.
+
+Do not mix Spanish and English in the same new route name unless it is
+intentionally preserving a public URL.
+
+## Database Naming
+
+Current schemas contain both old and new names. For new 0.2 tables, prefer
+English plural table names:
+
+- `properties`;
+- `property_records`;
+- `property_owners`;
+- `property_tax_assessments`;
+- `property_tax_assessment_details`;
+- `property_tax_rate_settings`.
+
+Columns should be explicit:
+
+- `fiscal_year`;
+- `appraisal_value`;
+- `registration_number`;
+- `cadastral_code`;
+- `economic_destination_code_id`;
+- `incentive_discount_id`;
+- `interest_discount_id`;
+- `days_of_delay`.
+
+Use `_id` suffixes for foreign keys and keep the referenced concept visible.
+
+Avoid ambiguous old names in new tables:
+
+- `valor`;
+- `vigencia`;
+- `codigo`;
+- `documento`;
+- `nombre`.
+
+Use those only when the legal or source-data name is necessary, and consider a
+clearer translated column or transformer.
+
+## Frontend Naming
+
+Vue page files follow Inertia resource conventions:
+
+- `Index.vue`;
+- `Create.vue`;
+- `Edit.vue`;
+- `Show.vue`.
+
+Reusable components should be named after their UI role or domain role:
+
+- `Table.vue`;
+- `ActionButtons.vue`;
+- `PropertyComponent.vue`;
+- `AssessmentDetail.vue`.
+
+Types should mirror backend domain names:
+
+- `Property.ts`;
+- `PropertyRecord.ts`;
+- `PropertyTaxAssessment.ts`;
+- `Tenant.ts`.
+
+Avoid importing from another subapp:
+
+- Public should not import from Private;
+- Private should not import from Public;
+- Admin should not import from Public or Private;
+- all three can import from Shared when the shared code is neutral.
+
+## Legacy Naming Rule
+
+When touching old code, do not rename everything just because a file is open.
+Rename as part of an intentional migration boundary.
+
+Acceptable:
+
+- keep `PrescripcionController` temporarily if the route/page is still legacy;
+- add a new `PropertyTaxForgiveness` service when migrating the behavior.
+
+Not acceptable:
+
+- create a new 0.2 feature under `Prescripcions` because that folder already
+  exists;
+- add a new English service that returns arrays shaped like old
+  `Liquidacion::toArray()` unless compatibility requires it.
+
+## User-Facing Spanish
+
+The codebase can use English internally while the UI remains Spanish. Many
+public and staff-facing labels are naturally Spanish because the users and
+legal domain are Spanish-speaking.
+
+Internal code:
+
+- `PropertyTaxClearanceCertificate`.
+
+UI text:
+
+- `Paz y Salvo`.
+
+Internal code:
+
+- `PropertyTaxAssessment`.
+
+UI text:
+
+- `Liquidacion`, if that is what users expect.
+
+Do not force literal English into user-facing Spanish UI.
+

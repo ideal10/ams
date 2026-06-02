@@ -1,0 +1,260 @@
+# Frontend Guide
+
+AMS frontend code is Vue 3 with Inertia, Vite, Bootstrap 5, Bootstrap Icons,
+TypeScript, and shared helper plugins.
+
+The 0.2 frontend refactor separates Admin, Private, Public, and Shared code.
+Do not add new pages to the old 0.1 `resources/js/Pages` tree.
+
+## Entrypoints
+
+Vite builds separate bundles:
+
+- Admin: `resources/js/admin.ts` and `resources/css/admin.scss`;
+- Private: `resources/js/private.ts` and `resources/css/private.scss`;
+- Public: `resources/js/public.ts` and `resources/css/public.scss`.
+
+Each entry mounts through a separate Blade root:
+
+- `resources/views/admin.blade.php`;
+- `resources/views/private.blade.php`;
+- `resources/views/public.blade.php`.
+
+This separation is intentional. Do not make a Public page rely on Private's
+entrypoint or global state.
+
+## Folder Rules
+
+Use these paths:
+
+| Concern | Path |
+| --- | --- |
+| Admin pages | `resources/js/admin/pages` |
+| Admin layout | `resources/js/admin/layouts` |
+| Admin composables | `resources/js/admin/composables` |
+| Admin types | `resources/js/admin/types` |
+| Private pages | `resources/js/private/pages` |
+| Private layout | `resources/js/private/layouts` |
+| Private components | `resources/js/private/components` |
+| Private composables | `resources/js/private/composables` |
+| Private types | `resources/js/private/types` |
+| Public pages | `resources/js/public/pages` |
+| Public layout | `resources/js/public/layouts` |
+| Public components | `resources/js/public/components` |
+| Public composables | `resources/js/public/composables` |
+| Public types | `resources/js/public/types` |
+| Shared components | `resources/js/shared/components` |
+| Shared composables | `resources/js/shared/composables` |
+| Shared types | `resources/js/shared/types` |
+| Shared plugins/utilities | `resources/js/shared` |
+
+Directories named `pages_` or `components_` are migration holding areas. Do not
+add new 0.2 work there.
+
+## Imports
+
+The `@` alias points to `resources/js`.
+
+Allowed import patterns:
+
+```ts
+import Layout from '@/private/layouts/Default.vue';
+import Table from '@/shared/components/Table.vue';
+import type { Property } from '@/private/types/treasury/Property';
+```
+
+Avoid:
+
+```ts
+import Something from '@/private/...'; // inside Public or Admin
+import Something from '@/public/...';  // inside Private or Admin
+```
+
+Move truly reusable code to `shared`. Keep subapp-specific code inside the
+owning subapp.
+
+## Pages
+
+Inertia pages should map clearly to backend controller responses.
+
+Use the standard page names:
+
+- `Index.vue`;
+- `Show.vue`;
+- `Create.vue`;
+- `Edit.vue`.
+
+Keep page folders aligned with route/resource structure.
+
+Examples:
+
+- `resources/js/private/pages/treasury/properties/Index.vue`;
+- `resources/js/private/pages/treasury/assessments/Show.vue`;
+- `resources/js/private/pages/treasury/settings/interest-rates/Create.vue`;
+- `resources/js/public/pages/property-tax/Index.vue`.
+
+Pages may compose forms, tables, filters, and actions. They should not contain
+business calculations that must also be correct on the server.
+
+## Layouts
+
+Each subapp owns a default layout:
+
+- Admin: `resources/js/admin/layouts/Default.vue`;
+- Private: `resources/js/private/layouts/Default.vue`;
+- Public: `resources/js/public/layouts/Default.vue`.
+
+Use the correct layout for the subapp. Do not import Private layout into Public
+or Admin.
+
+Private layout has embedded-mode support through `useIsEmbedded()`. Preserve
+this when building screens that may be loaded inside another frame or host
+system.
+
+## Shared Components
+
+Shared components should have neutral contracts.
+
+Currently useful shared components include:
+
+- `ActionButtons.vue`;
+- `Alert.vue`;
+- `Alerts.vue`;
+- `Copyright.vue`;
+- `Filters.vue`;
+- `FlashMessages.vue`;
+- `Table.vue`;
+- `TimeElapsed.vue`;
+- paginator components.
+
+When adding to shared, ask:
+
+1. Can Admin, Private, and Public all use this without importing subapp types?
+2. Is the component generic enough to keep stable?
+3. Does it avoid hidden dependencies on a specific route prefix or domain model?
+
+If not, keep it in the subapp.
+
+## Types
+
+Use TypeScript types to mirror backend payloads.
+
+Shared model types:
+
+- `resources/js/shared/types/models/Tenant.ts`;
+- `resources/js/shared/types/models/Domain.ts`;
+- pagination, timestamps, soft deletes, database credentials, payment
+  processors.
+
+Private Treasury types:
+
+- `Property.ts`;
+- `PropertyRecord.ts`;
+- `PropertyOwner.ts`;
+- `PropertyTaxAssessment.ts`;
+- settings types.
+
+Public types:
+
+- `PublicPageProps.ts`;
+- `PublicProperty.ts`;
+- public user types.
+
+Do not import Private types into Public pages if the public payload is censored
+or structurally different. Create a Public type.
+
+## Routes From Vue
+
+The project uses Ziggy/Wayfinder-style route helpers.
+
+Rules:
+
+- route names in Vue must match backend route registration;
+- do not hard-code URLs if a named route exists;
+- update route prefixes when migrating controllers/routes;
+- watch for transitional `org.*` route names and avoid spreading them into new
+  isolated areas.
+
+Example:
+
+```ts
+router.get(route(routePrefix + '.show', property.id));
+```
+
+This is acceptable when the file defines `routePrefix` near the top.
+
+## Filters and Reloads
+
+Current pages often use reactive filter objects and `router.reload`.
+
+Keep this pattern for simple index filtering:
+
+```ts
+const filters = ref({
+    search: route().queryParams.search || null,
+});
+
+watch(filters, (filters) => {
+    router.reload({ data: { ...filters, page: null } });
+}, { deep: true });
+```
+
+For more complex filters, consider a shared `Filters` component or a local
+composition function, but do not over-abstract a single page.
+
+## Forms and Actions
+
+Use Inertia forms or existing local patterns for write screens.
+
+Rules:
+
+- keep validation on the backend;
+- show backend flash messages through shared alert/flash components;
+- avoid duplicating backend enum labels manually when the backend can provide
+  maps;
+- disable or indicate long-running actions when appropriate;
+- keep route names centralized in a `routePrefix` constant.
+
+## Styling
+
+Bootstrap 5 is the current base. Bootstrap Icons are available.
+
+Use SCSS entry files by subapp:
+
+- `admin.scss`;
+- `private.scss`;
+- `public.scss`;
+- shared styles imported where appropriate.
+
+Do not reintroduce Tailwind in new 0.2 code unless the project explicitly
+decides to change design systems.
+
+## Public Data Discipline
+
+Public pages must be designed around safe payloads.
+
+Do not assume a Private model serialized to JSON is safe for Public. Public
+types and pages should receive only the fields users are allowed to see.
+
+Examples of sensitive areas:
+
+- owner identification numbers;
+- owner names;
+- tenant payment credentials;
+- internal transaction state;
+- deleted/soft-deleted records;
+- admin-only tenant fields.
+
+## Migrating a Frontend Page
+
+1. Locate the old page on `main` or in `pages_`.
+2. Identify the owning subapp.
+3. Create the page under the correct `pages` tree.
+4. Replace old layout imports.
+5. Replace old component imports with subapp/shared imports.
+6. Create or update TypeScript types.
+7. Update controller `Inertia::render()` path.
+8. Update route names used in Vue.
+9. Remove old page only when no route/controller references it.
+10. Run `npm run build` or the relevant frontend check.
+
