@@ -5,7 +5,7 @@ namespace Tests\Private\Unit;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyOwner;
 use App\Private\Models\Treasury\PropertyRecord;
-use App\Private\Models\Treasury\PropertyTaxAssessment;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Tests\TestCase;
 
@@ -17,7 +17,7 @@ class PropertyModelContractTest extends TestCase
 
         $this->assertInstanceOf(PropertyRecord::class, $property->records()->getRelated());
         $this->assertInstanceOf(PropertyOwner::class, $property->owners()->getRelated());
-        $this->assertInstanceOf(PropertyTaxAssessment::class, $property->assessments()->getRelated());
+        $this->assertInstanceOf(Assessment::class, $property->assessments()->getRelated());
     }
 
     public function test_property_factory_makes_current_model(): void

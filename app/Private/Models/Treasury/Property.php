@@ -4,6 +4,7 @@ namespace App\Private\Models\Treasury;
 
 use App\Private\Helpers\Treasury\Liquidacion;
 use App\Helpers\Censor;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -39,7 +40,7 @@ class Property extends Model
 
     public function assessments(): HasManyThrough
     {
-        return $this->hasManyThrough(PropertyTaxAssessment::class, PropertyRecord::class, secondKey: 'record_id');
+        return $this->hasManyThrough(Assessment::class, PropertyRecord::class, secondKey: 'record_id');
     }
 
     public function owners(): HasMany

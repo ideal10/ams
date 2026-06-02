@@ -2,8 +2,8 @@
 
 namespace App\Private\Services\Treasury;
 
-use App\Exceptions\FlashableRuntimeException;
-use App\Private\Models\Treasury\Settings\InterestRate;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\InterestRate;
 use Illuminate\Support\Carbon;
 
 class LateInterestCalculator
@@ -33,7 +33,10 @@ class LateInterestCalculator
             ->first();
 
         if ($interest_rate === null) {
-            throw new FlashableRuntimeException('No applicable interest rate found for the given date.', 'exceptions.org.treasury.no_applicable_interest_rate');
+            throw new PropertyTaxCalculationException(
+                'No applicable interest rate found for the given date.',
+                'exceptions.org.treasury.no_applicable_interest_rate'
+            );
         }
 
         return new self(

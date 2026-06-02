@@ -2,11 +2,11 @@
 
 namespace App\Private\Services\Financiero\Treasury;
 
-use App\Private\Models\Treasury\PropertyTaxAccountStatement;
+use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 
-class FinancieroPropertyTaxAssessmentStorage
+class FinancieroAssessmentStorage
 {
-    public static function save(PropertyTaxAccountStatement $liquidacion_array, string $user_name, $now = null): int
+    public static function save(AccountStatement $liquidacion_array, string $user_name, $now = null): int
     {
         $now ??= now();
 

@@ -3,7 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
-use App\Traits\HandlesTrashedToggle;
+use App\Traits\HandlesSoftDeletes;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -12,7 +12,7 @@ use App\Private\Models\Treasury\Property;
 
 class PropertyController extends Controller
 {
-    use HandlesTrashedToggle;
+    use HandlesSoftDeletes;
 
     protected const INERTIA_PREFIX = 'treasury/properties';
     protected const ROUTE_PREFIX = 'org.treasury.properties';

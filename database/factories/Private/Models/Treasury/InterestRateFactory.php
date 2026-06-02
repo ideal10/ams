@@ -2,13 +2,16 @@
 
 namespace Database\Factories\Private\Models\Treasury;
 
+use App\Private\Models\Treasury\InterestRate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Private\Models\Treasury\InterestRate>
+ * @extends Factory<InterestRate>
  */
 class InterestRateFactory extends Factory
 {
+    protected $model = InterestRate::class;
+
     /**
      * Define the model's default state.
      *
@@ -19,8 +22,8 @@ class InterestRateFactory extends Factory
         return [
             'applies_in_year' => now()->year,
             'applies_in_month' => now()->month,
-            'late_rate' => $this->faker->randomFloat(2, 0, 25), // Random late rate between 0% and 25%
-            'current_rate' => $this->faker->randomFloat(2, 0, 25), // Random current rate between 0% and 25%
+            'late_rate' => $this->faker->randomFloat(2, 0, 25),
+            'current_rate' => $this->faker->randomFloat(2, 0, 25),
         ];
     }
 }

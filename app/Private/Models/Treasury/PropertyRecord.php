@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Private\Models\Treasury\Settings\PropertyType;
-use App\Private\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
+use App\Private\Models\Treasury\PropertyType;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestinationCode;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $property_id
  * @property \App\Private\Models\Treasury\PropertyType $property_type The type of property.
  * @property int $property_type_id
- * @property \App\Private\Models\Treasury\PropertyTaxEconomicDestinationCode|null $economic_destination_code The economic destination code.
+ * @property \App\Private\Models\Treasury\EconomicDestinationCode|null $economic_destination_code The economic destination code.
  * @property int|null $economic_destination_code_id
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property \Illuminate\Support\Carbon|null $created_at
@@ -85,11 +86,11 @@ class PropertyRecord extends Model
 
     public function economic_destination_code(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxEconomicDestinationCode::class, 'economic_destination_code_id');
+        return $this->belongsTo(EconomicDestinationCode::class, 'economic_destination_code_id');
     }
 
     public function assessments(): HasMany
     {
-        return $this->hasMany(PropertyTaxAssessment::class, 'record_id');
+        return $this->hasMany(Assessment::class, 'record_id');
     }
 }
