@@ -1,5 +1,12 @@
 <?php
 
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Admin\Http\Middleware\Authenticate as AdminAuthenticate;
 use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
@@ -7,12 +14,6 @@ use App\Private\Http\Middleware\Authenticate as PrivateAuthenticate;
 use App\Private\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
 use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use App\Public\Http\Middleware\Authenticate as PublicAuthenticate;
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Exceptions;
-use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
-use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
@@ -75,10 +76,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withRouting(
-        // commands: __DIR__.'/../routes/console.php',
+        commands: __DIR__.'/../routes/console.php',
         health: '/up',
         using: function () {
-            $centralDomains = config('tenancy.central_domains');
+            $centralDomains = config('tenancy.central_domains', []);
 
             // Admin
 
