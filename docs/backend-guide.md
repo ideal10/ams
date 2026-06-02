@@ -213,12 +213,8 @@ authorize write actions server-side.
 
 ## Exceptions and Flash Messages
 
-Some current services throw `FlashableRuntimeException`; comments indicate this
-should be replaced with more specific exceptions over time.
-
-Until then:
-
-- use flashable exceptions when the failure is expected and user-actionable;
+- use redirects with explicit flash payloads when the failure is expected and
+  user-actionable;
 - use specific domain exceptions for new service logic where possible;
 - avoid throwing generic `RuntimeException` for user-facing validation failures;
 - keep raw exception details out of Public responses.

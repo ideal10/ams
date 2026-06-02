@@ -319,7 +319,8 @@ Call `run()` before `save()`.
 
 Do not ignore these when touching calculator code:
 
-- replace `FlashableRuntimeException` with specific domain exceptions;
+- use specific domain exceptions or explicit redirect flash payloads instead of
+  generic runtime exceptions;
 - reimplement `getDueDate()`;
 - implement rate caps in `PropertyTaxAssessmentDetailCalculator::applyCap()`;
 - review whether `resolveInterestCalculator()` should swallow all exceptions;
