@@ -1,33 +1,33 @@
 <?php
 
-namespace App\Private\Helpers\GestionHumana;
+namespace App\Private\Helpers\HumanResources;
 
-use App\Private\Models\GestionHumana\RawPlanilla;
+use App\Private\Models\HumanResources\PayrollSheet;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
-class ParseAsopagosPlanilla extends ParsePlanilla
+class AsopagosPayrollSheetParser extends PayrollSheetFileParser
 {
     protected Spreadsheet $spreadsheet;
 
-    public function __construct(string $path, RawPlanilla $rawPlanilla)
+    public function __construct(string $path, PayrollSheet $payrollSheet)
     {
         $this->path = $path;
-        $this->rawPlanilla = $rawPlanilla;
+        $this->payrollSheet = $payrollSheet;
 
         // Open file
         $this->spreadsheet = IOFactory::load(Storage::path($path));
     }
 
-    public function parse()
+    public function parse(): void
     {
         // Parse the file.
         $sheet = $this->spreadsheet->getSheetByNameOrThrow('Detalle Planilla Excel');
 
         $maxDataRow = $sheet->getHighestDataRow();
 
-        $rowGenerator = $sheet->rangeToArrayYieldRows('A4:CW' . $maxDataRow, calculateFormulas: true, formatData: false);
+        $rowGenerator = $sheet->rangeToArrayYieldRows('A4:CW'.$maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
             // Check for empty rows
@@ -51,11 +51,11 @@ class ParseAsopagosPlanilla extends ParsePlanilla
                 'incapacidad' => $novedades['incapacidad'] ?? false,
                 'ibc' => str_replace(['$', '.'], '', $row[60]),
                 'arl' => str_replace(['$',  '.'], '', $row[85]),
-                'ibc_arl' => str_replace(['$','.'], '', $row[62]),
+                'ibc_arl' => str_replace(['$', '.'], '', $row[62]),
                 'pension_empleado' => str_replace(['$', '.'], '', $row[70]),
                 'pension_empresa' => 0,
                 'pension_total' => str_replace(['$', '.'], '', $row[70]),
-                'fondo_solidaridad' => str_replace(['$', '.'], '', ($row[71]*2)),
+                'fondo_solidaridad' => str_replace(['$', '.'], '', ($row[71] * 2)),
                 'salud_empleado' => str_replace(['$', '.'], '', $row[75]),
                 'salud_empresa' => 0,
                 'salud_total' => str_replace(['$', '.'], '', $row[75]),
@@ -79,22 +79,22 @@ class ParseAsopagosPlanilla extends ParsePlanilla
                 'dia_inicio' => date('d', strtotime($row[22])),
                 'dia_fin' => null,
             ];
-        } else if ($row[23] === 'X') { // RETIRO
+        } elseif ($row[23] === 'X') { // RETIRO
             return [
                 'dia_inicio' => null,
                 'dia_fin' => date('d', strtotime($row[24])),
             ];
-        } else if ($row[36] === 'X') { // INCAPACIDAD
+        } elseif ($row[36] === 'X') { // INCAPACIDAD
             return [
                 'dia_inicio' => date('d', strtotime($row[37])),
                 'dia_fin' => date('d', strtotime($row[38])),
-                'incapacidad' => true
+                'incapacidad' => true,
             ];
-        } else if ($row[42] === 'X') { // VACACIONES
+        } elseif ($row[42] === 'X') { // VACACIONES
             return [
                 'dia_inicio' => $row[43],
                 'dia_fin' => $row[44],
-                'vacaciones' => true
+                'vacaciones' => true,
             ];
         } else {
             return [

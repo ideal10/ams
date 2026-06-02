@@ -1,26 +1,26 @@
 <?php
 
-namespace App\Private\Helpers\GestionHumana;
+namespace App\Private\Helpers\HumanResources;
 
-use App\Private\Models\GestionHumana\RawPlanilla;
+use App\Private\Models\HumanResources\PayrollSheet;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
-class ParseSOIPlanilla extends ParsePlanilla
+class SoiPayrollSheetParser extends PayrollSheetFileParser
 {
     protected Spreadsheet $spreadsheet;
 
-    public function __construct(string $path, RawPlanilla $rawPlanilla)
+    public function __construct(string $path, PayrollSheet $payrollSheet)
     {
         $this->path = $path;
-        $this->rawPlanilla = $rawPlanilla;
+        $this->payrollSheet = $payrollSheet;
 
         // Open file
         $this->spreadsheet = IOFactory::load(Storage::path($path));
     }
 
-    public function parse()
+    public function parse(): void
     {
         // Parse the file.
         $sheet = $this->spreadsheet->getSheetByNameOrThrow('COTIZANTES');
@@ -33,7 +33,7 @@ class ParseSOIPlanilla extends ParsePlanilla
 
         $maxDataRow = $sheet->getHighestDataRow();
 
-        $rowGenerator = $sheet->rangeToArrayYieldRows('A10:DD' . $maxDataRow, calculateFormulas: true, formatData: false);
+        $rowGenerator = $sheet->rangeToArrayYieldRows('A10:DD'.$maxDataRow, calculateFormulas: true, formatData: false);
 
         foreach ($rowGenerator as $row) {
             // Check for empty rows
@@ -52,7 +52,7 @@ class ParseSOIPlanilla extends ParsePlanilla
                 'incapacidad' => $novedades['incapacidad'] ?? false,
                 'ibc' => str_replace(['$', '.'], '', $row[49]),
                 'arl' => str_replace(['$',  '.'], '', $row[83]),
-                'ibc_arl' => str_replace(['$','.'], '', $row[81]),
+                'ibc_arl' => str_replace(['$', '.'], '', $row[81]),
                 'pension_empleado' => str_replace(['$', '.'], '', $row[52]),
                 'pension_empresa' => 0,
                 'pension_total' => str_replace(['$', '.'], '', $row[52]),
@@ -80,22 +80,22 @@ class ParseSOIPlanilla extends ParsePlanilla
                 'dia_inicio' => $row[15],
                 'dia_fin' => null,
             ];
-        } else if ($row[16] === 'X') { // RETIRO
+        } elseif ($row[16] === 'X') { // RETIRO
             return [
                 'dia_inicio' => null,
                 'dia_fin' => $row[17],
             ];
-        } else if ($row[31] === 'X') { // INCAPACIDAD
+        } elseif ($row[31] === 'X') { // INCAPACIDAD
             return [
                 'dia_inicio' => $row[32],
                 'dia_fin' => $row[33],
-                'incapacidad' => true
+                'incapacidad' => true,
             ];
-        } else if ($row[37] === 'X') { // VACACIONES
+        } elseif ($row[37] === 'X') { // VACACIONES
             return [
                 'dia_inicio' => $row[38],
                 'dia_fin' => $row[39],
-                'vacaciones' => true
+                'vacaciones' => true,
             ];
         } else {
             return [

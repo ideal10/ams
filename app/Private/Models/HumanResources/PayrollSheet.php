@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Private\Models\GestionHumana;
+namespace App\Private\Models\HumanResources;
 
-use App\Private\Enums\GestionHumana\OperadorPlanilla;
+use App\Private\Enums\HumanResources\PayrollSheetFormat;
 use App\Private\Models\PrivateUser;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasTimestamps;
@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class RawPlanilla extends Model
+class PayrollSheet extends Model
 {
     use HasTimestamps, SoftDeletes;
+
+    protected $table = 'raw_planillas';
 
     protected $fillable = [
         'filename',
@@ -23,23 +25,24 @@ class RawPlanilla extends Model
         'operador',
         'user_id',
     ];
+
     protected $appends = ['is_trashed'];
 
     protected function casts(): array
     {
-        return ['operador' => OperadorPlanilla::class];
+        return ['operador' => PayrollSheetFormat::class];
     }
 
-    public function IsTrashed(): Attribute
+    public function isTrashed(): Attribute
     {
         return new Attribute(
             get: fn () => $this->trashed(),
         );
     }
 
-    public function hum_operadores_planillas_dets(): HasMany
+    public function entries(): HasMany
     {
-        return $this->hasMany(HumOperadoresPlanillasDet::class);
+        return $this->hasMany(PayrollSheetEntry::class, 'raw_planilla_id');
     }
 
     public function user(): BelongsTo

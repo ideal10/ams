@@ -184,7 +184,7 @@ Current Private backend contains:
 
 - tenant users;
 - Treasury models, controllers, jobs, helpers, services, policies;
-- Human Resources parsing and raw planilla models/controllers;
+- Human Resources payroll sheet parsing models/controllers;
 - payment processing controllers;
 - Treasury calculation services.
 
