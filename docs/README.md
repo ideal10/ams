@@ -26,6 +26,7 @@ Read these files in order when joining the project:
 1. [Data, Tenancy, and Legacy Systems](./data-tenancy-legacy.md)
 1. [Testing and Verification](./testing-and-verification.md)
 1. [Local Development](./local-development.md)
+1. [AI Agent Integration](./ai-agent-integration.md)
 1. [Developer Checklists](./developer-checklists.md)
 
 ## Current Documentation Boundary

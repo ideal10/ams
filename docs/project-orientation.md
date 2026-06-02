@@ -96,6 +96,10 @@ High-value paths:
   tenant database schema migration.
 - `database/seeders`: central and tenant seed data.
 - `tests/Admin`, `tests/Private`, `tests/Public`: target test separation.
+- `.ai/guidelines/ams-internal-docs.md`: AMS-specific Laravel Boost context
+  that is injected into generated agent guidance.
+- `AGENTS.md`, `CLAUDE.md`, `.codex/config.toml`: generated Laravel Boost
+  agent and MCP integration files for Codex and Claude Code.
 
 ## Main Branch Context
 

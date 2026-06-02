@@ -122,6 +122,19 @@ php artisan app:create-admin-user
 If using Sail, prefix commands with the project Sail command or container
 execution pattern used by the team.
 
+## Laravel Boost
+
+Laravel Boost is available for local AI-assisted development:
+
+```bash
+php artisan boost:mcp
+```
+
+Boost-generated agent guidance and MCP configuration are checked in so agents
+can discover Laravel-aware tools and AMS internal documentation context. See
+`docs/ai-agent-integration.md` before changing `.ai/guidelines`, generated
+agent files, or MCP configuration.
+
 ## Local Tenant Setup
 
 Admin tenant management exists under Admin routes. Tenant creation should:

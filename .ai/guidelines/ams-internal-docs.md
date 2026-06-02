@@ -1,0 +1,55 @@
+# AMS Internal Context
+
+This repository is AMS, a proprietary Laravel and Vue application for municipal
+and organizational financial administration. The active branch is the 0.2
+refactor. Treat `docs/` as the internal project guide for architecture,
+language, and migration direction.
+
+## Read Internal Docs Before Changing Code
+
+Before making code changes, read the most relevant internal documentation:
+
+- Start with `docs/README.md` and `docs/project-orientation.md` for product
+  scope, repository boundaries, and current branch state.
+- Use `docs/architecture.md` for Admin, Private, Public, tenancy, and frontend
+  ownership boundaries.
+- Use `docs/refactor-playbook.md` and `docs/naming-and-language.md` before
+  renaming, moving, or translating legacy concepts.
+- Use `docs/backend-guide.md`, `docs/frontend-guide.md`, and
+  `docs/testing-and-verification.md` for implementation and verification
+  conventions.
+- Use `docs/treasury-property-tax.md` before changing Treasury or PropertyTax
+  behavior.
+- Use `docs/data-tenancy-legacy.md` before changing tenant schema, legacy data
+  access, migrations, imports, or DFU-related integration.
+- Use `docs/ai-agent-integration.md` before changing Laravel Boost, MCP
+  configuration, `.ai/guidelines`, or generated agent files.
+
+When code and docs disagree, prefer current code for runtime truth, prefer
+`docs/` for intended 0.2 direction, and update docs when a new implementation
+pattern becomes authoritative.
+
+## Project Direction
+
+- New 0.2 code should use English domain names.
+- Keep legacy Spanish terms only in explicit compatibility adapters, importers,
+  or unmigrated legacy areas.
+- Respect subapp boundaries: Admin for central platform behavior, Private for
+  tenant staff behavior, Public for citizen-facing behavior, and Shared for
+  cross-subapp frontend utilities.
+- Do not use `ams-dfu/` as an application source tree; treat it as migration
+  context unless the task explicitly says to work there.
+- Prefer focused, atomic commits when asked to commit changes.
+
+## Schema Direction
+
+The database schema is represented by migrations, not SQL snapshot dumps:
+
+- central schema:
+  `database/migrations/2026_06_02_000000_create_central_schema_tables.php`;
+- tenant schema:
+  `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
+
+Use `database-schema` when the Laravel Boost MCP server is available. Otherwise
+read the migration files directly before changing models, factories, seeders, or
+tenant data flows.
