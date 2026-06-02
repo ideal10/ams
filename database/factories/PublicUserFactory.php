@@ -2,14 +2,17 @@
 
 namespace Database\Factories;
 
+use App\Public\Models\PublicUser;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\PublicUser>
+ * @extends Factory<PublicUser>
  */
 class PublicUserFactory extends Factory
 {
+    protected $model = PublicUser::class;
+
     /**
      * Define the model's default state.
      *
@@ -18,6 +21,7 @@ class PublicUserFactory extends Factory
     public function definition(): array
     {
         return [
+            'username' => fake()->unique()->userName(),
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
