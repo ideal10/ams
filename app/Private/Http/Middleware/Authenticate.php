@@ -2,6 +2,7 @@
 
 namespace App\Private\Http\Middleware;
 
+use App\Private\Models\FinancieroUser;
 use App\Private\Models\PrivateUser;
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
 use Illuminate\Http\Request;
@@ -16,14 +17,10 @@ class Authenticate extends Middleware
     {
         try {
             $DB = tenant()->legacyDatabase();
-            $financieroUser = $DB->table('usuarios')
-                ->select(['nom_usu', 'pass_usu'])
-                ->where('usu_usu', $username)
-                ->where('pass_usu', $password)
-                ->first();
+            $financieroUser = FinancieroUser::findForCredentials($DB, $username, $password);
         } catch (\Throwable) {
             return null;
-        }  finally {
+        } finally {
             tenant()->legacyDatabaseClose();
         }
 
@@ -42,11 +39,7 @@ class Authenticate extends Middleware
     {
         try {
             $DB = tenant()->legacyDatabase();
-            $financieroUser = $DB->table('usuarios')
-                ->select(['nom_usu', 'pass_usu'])
-                ->where('usu_usu', $user->username)
-                ->where('pass_usu', $password)
-                ->first();
+            $financieroUser = FinancieroUser::findForCredentials($DB, $user->username, $password);
         } catch (\Throwable $e) {
             return false;
         } finally {
@@ -68,6 +61,9 @@ class Authenticate extends Middleware
             $this->unauthenticated($request, [self::GUARD]);
         }
 
+        $username = $request->string('username')->trim()->toString();
+        $password = $request->string('password')->toString();
+
         /** @var ?PrivateUser */
         $user = PrivateUser::where('username', $username)->first();
 
@@ -82,19 +78,20 @@ class Authenticate extends Middleware
         if (! Hash::check($password, $user->password)) {
             if (! $this->updatePassword($user, $password)) {
                 $request->session()->flash('error', 'Error al iniciar sesión: Contraseña incorrecta');
+
                 return false;
             }
         }
 
         $user->update(['last_login_at' => now()]);
-        Auth::login($user);
+        Auth::guard(self::GUARD)->login($user);
         $request->session()->regenerate();
 
         return true;
     }
 
     /**
-     * @param Request $request
+     * @param  Request  $request
      */
     protected function authenticate($request, array $guards)
     {
@@ -107,6 +104,6 @@ class Authenticate extends Middleware
 
     protected function redirectTo(Request $request): ?string
     {
-        return $request->expectsJson() ? null : route('org.login');
+        return $request->expectsJson() ? null : route('private.login');
     }
 }
