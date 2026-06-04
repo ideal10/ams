@@ -3,14 +3,14 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\Property;
 
-class PropertyInvoiceController extends Controller
+class InvoiceController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/property-tax-invoices';
 
@@ -21,14 +21,14 @@ class PropertyInvoiceController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', [
-            'invoices' => $invoices
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+            'invoices' => $invoices,
         ]);
     }
 
     public function create(Property $property): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create', ['property' => $property]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', ['property' => $property]);
     }
 
     public function store(Request $request)
@@ -59,7 +59,7 @@ class PropertyInvoiceController extends Controller
 
     public function show(Invoice $invoice): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Show', ['invoice' => $invoice]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', ['invoice' => $invoice]);
 
         /*
         if (($facturaPredial->data['private'] ?? false) && ! Auth::check()) {

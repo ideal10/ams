@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Private\Http\Controllers\Treasury\CurrencyUnit;
+namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;

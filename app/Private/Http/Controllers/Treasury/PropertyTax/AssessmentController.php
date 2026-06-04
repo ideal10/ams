@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class PropertyAssessmentController extends Controller
+class AssessmentController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/assessments';
 
