@@ -3,16 +3,17 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 
 class InterestDiscountController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/settings/InterestDiscount';
-    protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.interest_discounts';
+    protected const INERTIA_PREFIX = 'treasury/settings/interest-discounts';
+
+    protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.interest_discounts';
 
     public function index(): Response
     {
@@ -26,12 +27,12 @@ class InterestDiscountController extends Controller
             ->withTrashed()
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['interestDiscounts' => $interest_discounts]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['interestDiscounts' => $interest_discounts]);
     }
 
     public function create()
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create');
+        return Inertia::render(static::INERTIA_PREFIX.'/Create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -39,17 +40,17 @@ class InterestDiscountController extends Controller
         $validated = $request->validate([
             'value' => 'required|numeric|min:0|max:100',
             'applies_from_year' => 'required|date_format:Y',
-            'applies_to_year' => 'nullable|date_format:Y|after_or_equal:applies_from_year'
+            'applies_to_year' => 'nullable|date_format:Y|after_or_equal:applies_from_year',
         ]);
 
         InterestDiscount::create($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function edit(InterestDiscount $interest_discount): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['interestDiscount' => $interest_discount]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['interestDiscount' => $interest_discount]);
     }
 
     public function update(Request $request, InterestDiscount $interest_discount): RedirectResponse
@@ -57,12 +58,12 @@ class InterestDiscountController extends Controller
         $validated = $request->validate([
             'value' => 'required|numeric|min:0|max:100',
             'applies_from_year' => 'required|date_format:Y',
-            'applies_to_year' => 'nullable|date_format:Y|after_or_equal:applies_from_year'
+            'applies_to_year' => 'nullable|date_format:Y|after_or_equal:applies_from_year',
         ]);
 
         $interest_discount->update($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function trashedToggle(InterestDiscount $interest_discount): RedirectResponse
@@ -73,13 +74,13 @@ class InterestDiscountController extends Controller
             $interest_discount->delete();
         }
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function destroy(InterestDiscount $interest_discount): RedirectResponse
     {
         $interest_discount->forceDelete();
 
-        return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Descuento interés eliminado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento interés eliminado correctamente.');
     }
 }

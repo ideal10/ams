@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,7 +15,7 @@ class AssessmentController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/assessments';
 
-    protected const ROUTE_PREFIX = 'org.treasury.properties.assessments';
+    protected const ROUTE_PREFIX = 'private.treasury.properties.assessments';
 
     public function index(Request $request, Property $property)
     {
@@ -32,9 +31,11 @@ class AssessmentController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['assessments' => $assessments]);
     }
 
-    public function create(PropertyTaxCalculationService $calculation_service, Property $property): JsonResponse
+    public function create(PropertyTaxCalculationService $calculation_service, Property $property): RedirectResponse
     {
-        return response()->json($calculation_service->calculateAndPersist($property));
+        $calculation_service->calculateAndPersist($property);
+
+        return to_route(static::ROUTE_PREFIX.'.index', $property);
     }
 
     public function show(Assessment $assessment): Response
