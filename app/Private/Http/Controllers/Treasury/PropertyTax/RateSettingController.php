@@ -3,98 +3,123 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use App\Private\Models\Treasury\CurrencyUnitRange;
-use Illuminate\Http\Request;
+use App\Private\Models\Treasury\PropertyTax\RateFilter;
+use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use App\Private\Models\Treasury\PropertyTax\Statute;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Private\Models\Treasury\PropertyType;
 
 class RateSettingController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/settings/RateSetting';
-    protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.rate_settings';
+    protected const INERTIA_PREFIX = 'treasury/settings/rate-settings';
+
+    protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.rate_settings';
 
     public function index(): Response
     {
-        $rateSettings = RateSetting::query()
-            ->with(['property_type', 'economic_destination', 'rate_filter'])
-            ->orderBy('applies_from_year')
-            ->orderBy('applies_to_year')
-            ->paginate(15);
+        $filter_year = request('year');
+        $filter_statute_id = request('statute_id');
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['rateSettings' => $rateSettings]);
+        $rateSettings = RateSetting::query()
+            ->withTrashed()
+            ->with(['statute'])
+            ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
+            ->when($filter_statute_id, fn ($q) => $q->where('statute_id', $filter_statute_id))
+            ->orderBy('statute_id')
+            ->orderBy('applies_from_year')
+            ->paginate(15)
+            ->withQueryString();
+
+        $statutes = Statute::orderBy('name')->get(['id', 'name']);
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+            'rateSettings' => $rateSettings,
+            'statutes' => $statutes,
+        ]);
     }
 
     public function create(): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create', [
-            'propertyTypes' => PropertyType::all(),
-            'economicDestinations' => EconomicDestination::all(),
-            'currencyUnitRanges' => CurrencyUnitRange::all()
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'statutes' => Statute::orderBy('name')->get(['id', 'name']),
+            'rateFilters' => RateFilter::orderBy('type')->get(['id', 'type']),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'value' => 'required|numeric',
+            'type' => 'required|string|in:property,fire_department,environmental,street_lighting',
+            'value' => 'required|numeric|min:0',
+            'min_value' => 'nullable|numeric|min:0',
+            'divisor' => 'nullable|numeric|min:0',
             'applies_from_year' => 'required|integer|min:2000|max:2100',
-            'applies_to_year' => 'required|integer|min:2000|max:2100',
-            'property_type_id' => 'required|exists:property_types,id',
-            'property_tax_economic_destination_id' => 'required|exists:property_tax_economic_destinations,id',
-            'rate_filter' => 'required|array',
-            'rate_filter.id' => 'required|integer',
-            'rate_filter.type' => 'required|string'
+            'applies_to_year' => 'nullable|integer|min:2000|max:2100|gte:applies_from_year',
+            'applies_from_month' => 'required|integer|min:1|max:12',
+            'applies_to_month' => 'nullable|integer|min:1|max:12',
+            'has_incentive_discount' => 'boolean',
+            'has_interest' => 'boolean',
+            'has_interest_discount' => 'boolean',
+            'statute_id' => 'required|exists:property_tax_statutes,id',
+            'filter_id' => 'nullable|exists:property_tax_rate_filters,id',
+            'parent_rate_id' => 'nullable|exists:property_tax_rate_settings,id',
         ]);
 
         RateSetting::create($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa creada correctamente.');
     }
 
-    public function edit(RateSetting $rateSetting): Response
+    public function edit(RateSetting $rate_setting): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', [
-            'rateSetting' => $rateSetting->load(['property_type', 'economic_destination', 'rate_filter'])
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
+            'rateSetting' => $rate_setting->load(['statute', 'filters']),
+            'statutes' => Statute::orderBy('name')->get(['id', 'name']),
+            'rateFilters' => RateFilter::orderBy('type')->get(['id', 'type']),
         ]);
     }
 
-    public function update(Request $request, RateSetting $rateSetting): RedirectResponse
+    public function update(Request $request, RateSetting $rate_setting): RedirectResponse
     {
         $validated = $request->validate([
-            'value' => 'required|numeric',
+            'type' => 'required|string|in:property,fire_department,environmental,street_lighting',
+            'value' => 'required|numeric|min:0',
+            'min_value' => 'nullable|numeric|min:0',
+            'divisor' => 'nullable|numeric|min:0',
             'applies_from_year' => 'required|integer|min:2000|max:2100',
-            'applies_to_year' => 'required|integer|min:2000|max:2100',
-            'property_type_id' => 'required|exists:property_types,id',
-            'property_tax_economic_destination_id' => 'required|exists:property_tax_economic_destinations,id',
-            'rate_filter' => 'required|array',
-            'rate_filter.id' => 'required|integer',
-            'rate_filter.type' => 'required|string'
+            'applies_to_year' => 'nullable|integer|min:2000|max:2100|gte:applies_from_year',
+            'applies_from_month' => 'required|integer|min:1|max:12',
+            'applies_to_month' => 'nullable|integer|min:1|max:12',
+            'has_incentive_discount' => 'boolean',
+            'has_interest' => 'boolean',
+            'has_interest_discount' => 'boolean',
+            'statute_id' => 'required|exists:property_tax_statutes,id',
+            'filter_id' => 'nullable|exists:property_tax_rate_filters,id',
+            'parent_rate_id' => 'nullable|exists:property_tax_rate_settings,id',
         ]);
 
-        $rateSetting->update($validated);
+        $rate_setting->update($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Actualizado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa actualizada correctamente.');
     }
 
-    public function trashedToggle(RateSetting $rateSetting): RedirectResponse
+    public function trashedToggle(RateSetting $rate_setting): RedirectResponse
     {
-        if ($rateSetting->trashed()) {
-            $rateSetting->restore();
+        if ($rate_setting->trashed()) {
+            $rate_setting->restore();
         } else {
-            $rateSetting->delete();
+            $rate_setting->delete();
         }
 
         return back();
     }
 
-    public function destroy(RateSetting $rateSetting)
+    public function destroy(RateSetting $rate_setting): RedirectResponse
     {
-        $rateSetting->forceDelete();
+        $rate_setting->forceDelete();
 
-        return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Eliminado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa eliminada correctamente.');
     }
 }

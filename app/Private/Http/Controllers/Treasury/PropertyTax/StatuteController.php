@@ -3,60 +3,95 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Private\Models\Treasury\PropertyTax\Statute;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\PropertyTax\Statute;
 
 class StatuteController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/settings/Statute';
-    protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.property_tax_statutes';
+    protected const INERTIA_PREFIX = 'treasury/settings/statutes';
+
+    protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.statutes';
 
     public function index(): Response
     {
-        $statutes = Statute::query()
-            ->orderByDesc('applies_from_year')
-            ->paginate(15);
+        $filter_year = request('year');
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['statutes' => $statutes]);
+        $statutes = Statute::query()
+            ->withTrashed()
+            ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
+            ->orderByDesc('applies_from_year')
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['statutes' => $statutes]);
     }
 
     public function create(): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create');
+        return Inertia::render(static::INERTIA_PREFIX.'/Create');
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'applies_from_year' => 'nullable|integer|min:2000|max:2100',
+            'applies_to_year' => 'nullable|integer|min:2000|max:2100|gte:applies_from_year',
+            'applies_from_month' => 'nullable|integer|min:1|max:12',
+            'applies_to_month' => 'nullable|integer|min:1|max:12',
+            'administrative_charge' => 'nullable|numeric|min:0',
+            'has_incentive_discount_on_debt' => 'boolean',
+            'interest_start_year' => 'nullable|integer|min:2000|max:2100',
+            'interest_start_month' => 'nullable|integer|min:1|max:12',
         ]);
 
         Statute::create($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Statute created successfully.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto creado correctamente.');
     }
 
     public function edit(Statute $statute): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', ['statute' => $statute]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['statute' => $statute]);
     }
 
     public function update(Request $request, Statute $statute): RedirectResponse
     {
         $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'applies_from_year' => 'nullable|integer|min:2000|max:2100',
+            'applies_to_year' => 'nullable|integer|min:2000|max:2100|gte:applies_from_year',
+            'applies_from_month' => 'nullable|integer|min:1|max:12',
+            'applies_to_month' => 'nullable|integer|min:1|max:12',
+            'administrative_charge' => 'nullable|numeric|min:0',
+            'has_incentive_discount_on_debt' => 'boolean',
+            'interest_start_year' => 'nullable|integer|min:2000|max:2100',
+            'interest_start_month' => 'nullable|integer|min:1|max:12',
         ]);
 
         $statute->update($validated);
 
-        return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Statute updated successfully.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto actualizado correctamente.');
     }
 
-    public function destroy(Statute $statute)
+    public function trashedToggle(Statute $statute): RedirectResponse
+    {
+        if ($statute->trashed()) {
+            $statute->restore();
+        } else {
+            $statute->delete();
+        }
+
+        return back();
+    }
+
+    public function destroy(Statute $statute): RedirectResponse
     {
         $statute->forceDelete();
 
-        return to_route(static::ROUTE_PREFIX . '.index')->with('success', 'Statute deleted successfully.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto eliminado correctamente.');
     }
 }
