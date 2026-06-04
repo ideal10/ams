@@ -153,10 +153,8 @@ Services are the preferred location for reusable business workflows.
 
 Current examples:
 
-- `PropertyTaxAssessmentCalculator`;
-- `PropertyTaxAssessmentCalculatorSettings`;
-- `PropertyTaxAssessmentDetailCalculator`;
-- `LateInterestCalculator`;
+- `PropertyTaxCalculationService`;
+- `PropertyTaxCalculationContextResolver`;
 - `FinancieroAudit`;
 - `FinancieroPropertyTaxAssessmentStorage`.
 
@@ -170,19 +168,20 @@ Use a service when:
 
 Service style:
 
-- inject required domain objects in the constructor;
-- expose a small workflow API such as `run()`, `save()`, `getResult()`;
-- validate call order defensively;
+- inject collaborators in the constructor;
+- expose a small workflow API such as `calculate()` or `calculateAndPersist()`;
 - keep persistence explicit;
 - avoid reading request input directly.
 
 Example pattern:
 
 ```php
-$calculator = PropertyTaxAssessmentCalculator::fromRecord($record);
-$calculator->run()->save();
-$assessment = $calculator->getResult();
+$assessments = $propertyTaxCalculationService->calculateAndPersist($property);
 ```
+
+Calculation-only objects belong outside `Services`. Property tax calculators
+live under `app/Private/Calculators/Treasury/PropertyTax` and receive explicit
+context objects instead of loading models or storing workflow state.
 
 ## Jobs
 

@@ -100,8 +100,10 @@ Use Laravel conventions:
 - controllers end in `Controller`: `PropertyController`;
 - jobs use imperative or event/process names: `GenerateFacturaMasiva` currently
   exists, but new jobs should prefer English domain names where practical;
-- services use the workflow or calculation name:
-  `PropertyTaxAssessmentCalculator`;
+- services use the workflow name: `PropertyTaxCalculationService`;
+- calculators use the domain level they calculate:
+  `PropertyTaxCalculator`, `FiscalYearAssessmentCalculator`,
+  `AssessmentDetailCalculator`;
 - policies end in `Policy`;
 - form requests describe the action:
   `StoreTenantRequest`, `UpdateTenantRequest`;
@@ -258,4 +260,3 @@ UI text:
 - `Liquidacion`, if that is what users expect.
 
 Do not force literal English into user-facing Spanish UI.
-

@@ -234,11 +234,14 @@ assuming a page is reachable. Normalize route names deliberately.
 Public property routes currently work with Private Treasury models. Any change
 that adds fields to serialized models can affect public exposure.
 
-### Calculator Visibility and Call Order
+### Property Tax Calculation Boundaries
 
-`PropertyTaxAssessmentCalculator` is designed around `run()`, `save()`, and
-`getResult()`. Do not call internal lifecycle methods from controllers. If a
-controller currently does so, fix it as part of that feature migration.
+Property tax calculation is split between orchestration services and pure
+calculators. Controllers should call `PropertyTaxCalculationService`; they
+should not instantiate calculators directly or persist assessment details by
+hand. Calculators under `app/Private/Calculators/Treasury/PropertyTax` should
+receive explicit context/result objects and must not load models or keep
+per-calculation mutable state.
 
 ### Tenant Context
 

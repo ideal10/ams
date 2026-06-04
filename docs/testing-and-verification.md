@@ -39,7 +39,7 @@ Lower priority:
 
 ## Calculator Tests
 
-`PropertyTaxAssessmentCalculator` and related services should have direct unit
+Property tax calculators and calculation orchestration should have direct unit
 or integration tests.
 
 Test cases should cover:
@@ -55,6 +55,7 @@ Test cases should cover:
 - parent rate settings;
 - minimum value behavior;
 - interest discount behavior;
+- deterministic calculation from explicit `CalculationContext` objects;
 - persistence of assessment and details.
 
 Do not rely only on controller tests for calculation correctness.
@@ -160,4 +161,3 @@ For a migrated feature:
 8. Confirm soft-deleted state behaves as expected.
 9. Confirm no old `pages_` page is still referenced accidentally.
 10. Confirm tests or manual notes cover the risky behavior.
-

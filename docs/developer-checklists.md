@@ -15,8 +15,9 @@ Use these checklists when implementing or reviewing AMS work.
 9. Inspect `routes/public/web.php`.
 10. Inspect `vite.config.ts`.
 11. Inspect `resources/js/admin.ts`, `private.ts`, and `public.ts`.
-12. Inspect `app/Private/Services/Treasury/PropertyTaxAssessmentCalculator.php`.
-13. Compare with `main` only after understanding the 0.2 direction.
+12. Inspect `app/Private/Services/Treasury/PropertyTaxCalculationService.php`.
+13. Inspect `app/Private/Calculators/Treasury/PropertyTax`.
+14. Compare with `main` only after understanding the 0.2 direction.
 
 ## Before Starting a Task
 
