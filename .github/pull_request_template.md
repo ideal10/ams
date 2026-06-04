@@ -1,41 +1,41 @@
-# Pull Request Summary
+# Summary
 
-<!-- Provide a short summary of your changes. What does this PR do? -->
+<!-- What changed, and why? Keep this specific. -->
 
-## Related Issue(s)
+## Owning Surface
 
-Closes #ISSUE_ID
-Related to #ISSUE_ID
+<!-- Check every surface touched. -->
 
-## Description
+- [ ] Admin
+- [ ] Private
+- [ ] Public
+- [ ] Shared frontend
+- [ ] Infrastructure
+- [ ] Import or legacy compatibility
+- [ ] Documentation
 
-### Features / Fixes
+## Related Work
 
-<!-- Bullet list of features added or bugs fixed -->
+<!-- Link issue(s), task(s), or migration notes. -->
 
-- Added/Fixed: ...
-- Refactored: ...
-- Updated: ...
+## Implementation Notes
 
-### Screenshots (if UI changed)
+<!-- Call out architecture decisions, tenancy assumptions, public data exposure, schema changes, or legacy compatibility concerns. -->
 
-<!-- If frontend was changed, include before/after screenshots -->
-<!-- You can also link to Figma or design references if applicable -->
+## UI Evidence
 
-## Checklist
+<!-- Add screenshots or screen recordings for UI changes. Include desktop and mobile when layout changes. -->
 
-- [ ] Code compiles and runs correctly
-- [ ] Unit and/or feature tests added or updated
-- [ ] All existing tests pass
-- [ ] Documentation updated if needed
-- [ ] I linked the related issue(s)
-- [ ] Frontend changes reviewed on all screen sizes
-- [ ] Backend changes follow existing conventions and structure
+## Verification
 
-## How to Test
+<!-- Paste exact commands and results. If a relevant check was not run, explain why. -->
 
-<!-- Describe how reviewers can test this PR locally. Include any steps, routes, credentials, etc. -->
+- [ ] `php artisan test --compact`
+- [ ] Focused PHPUnit test:
+- [ ] `vendor/bin/pint --dirty --format agent`
+- [ ] `npm run build`
+- [ ] Manual tenant-domain verification:
 
-## Notes for Reviewers
+## Review Notes
 
-<!-- Anything you want reviewers to keep in mind or specific feedback you're looking for -->
+<!-- Specific files, behavior, or tradeoffs reviewers should inspect. -->
