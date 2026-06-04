@@ -4,12 +4,15 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
+import EmptyState from '@/private/components/EmptyState.vue';
+import FilterField from '@/private/components/FilterField.vue';
 import InlineToggle from '@/private/components/InlineToggle.vue';
+import PageToolbar from '@/private/components/PageToolbar.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInterestDiscount } from '@/private/types/treasury/settings/PropertyTaxInterestDiscount';
 
-const routePrefix = 'org.treasury.property_tax_settings.interest_discounts';
+const routePrefix = 'private.treasury.property_tax_settings.interest_discounts';
 
 defineProps<{ interestDiscounts: LengthAwarePaginator<PropertyTaxInterestDiscount> }>();
 
@@ -30,18 +33,18 @@ watch(filters, (filters) => {
             ></ActionButtons>
         </template>
 
-        <div id="filters" class="m-3 row w-25">
-            <div class="col">
-                <label class="col-form-label-sm" for="filter-applies-from-year">Vigencia inicial</label>
-                <input class="form-control form-control-sm" type="number" id="filter-applies-from-year" v-model="filters.applies_from_year">
-            </div>
-            <div class="col">
-                <label class="col-form-label-sm" for="filter-applies-to-year">Vigencia final</label>
-                <input class="form-control form-control-sm" type="number" id="filter-applies-to-year" v-model="filters.applies_to_year">
-            </div>
-        </div>
+        <PageToolbar id="filters">
+            <FilterField id="filter-applies-from-year" v-model="filters.applies_from_year" label="Vigencia inicial" type="number"></FilterField>
+            <FilterField id="filter-applies-to-year" v-model="filters.applies_to_year" label="Vigencia final" type="number"></FilterField>
+        </PageToolbar>
 
-        <Table :headers="['Id', 'Vigencia Inicial', 'Vigencia Final', 'Valor', 'Estado']">
+        <EmptyState
+            v-if="interestDiscounts.data.length === 0"
+            title="No hay descuentos de intereses para los filtros actuales."
+            message="Ajusta los filtros o crea un nuevo descuento."
+        ></EmptyState>
+
+        <Table v-else :headers="['Id', 'Vigencia Inicial', 'Vigencia Final', 'Valor', 'Estado']">
             <template #rows>
                 <tr v-for="interestDiscount in interestDiscounts.data" :key="interestDiscount.id">
                     <td class="text-center">{{ interestDiscount.id }}</td>
@@ -56,6 +59,6 @@ watch(filters, (filters) => {
             </template>
         </Table>
 
-        <PaginatorLinks :paginator="interestDiscounts"></PaginatorLinks>
+        <PaginatorLinks v-if="interestDiscounts.data.length > 0" :paginator="interestDiscounts"></PaginatorLinks>
     </Layout>
 </template>

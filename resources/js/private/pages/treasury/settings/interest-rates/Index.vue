@@ -4,12 +4,15 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
+import EmptyState from '@/private/components/EmptyState.vue';
+import FilterField from '@/private/components/FilterField.vue';
 import InlineToggle from '@/private/components/InlineToggle.vue';
+import PageToolbar from '@/private/components/PageToolbar.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { InterestRate } from '@/private/types/treasury/settings/InterestRate';
 
-const routePrefix = 'org.treasury.interest_rates';
+const routePrefix = 'private.treasury.interest_rates';
 
 defineProps<{ interestRates: LengthAwarePaginator<InterestRate> }>();
 
@@ -30,19 +33,18 @@ watch(filters, (filters) => {
             ></ActionButtons>
         </template>
 
-        <div id="filters" class="m-3 row w-25">
-            <div class="col">
-                <label class="col-form-label-sm" for="filter-year">Año</label>
-                <input class="form-control form-control-sm" type="number" id="filter-year" v-model="filters.year">
-            </div>
+        <PageToolbar id="filters">
+            <FilterField id="filter-year" v-model="filters.year" label="Año" type="number"></FilterField>
+            <FilterField id="filter-month" v-model="filters.month" label="Mes" type="number"></FilterField>
+        </PageToolbar>
 
-            <div class="col">
-                <label class="col-form-label-sm" for="filter-month">Mes</label>
-                <input class="form-control form-control-sm" type="number" id="filter-month" v-model="filters.month">
-            </div>
-        </div>
+        <EmptyState
+            v-if="interestRates.data.length === 0"
+            title="No hay tasas de interés para los filtros actuales."
+            message="Ajusta los filtros o crea una nueva tasa de interés."
+        ></EmptyState>
 
-        <Table :headers="['Id', 'Año', 'Mes', 'Porcentaje Moratorio', 'Porcentaje Corriente', 'Estado']">
+        <Table v-else :headers="['Id', 'Año', 'Mes', 'Porcentaje Moratorio', 'Porcentaje Corriente', 'Estado']">
             <template #rows>
                 <tr v-for="interestRate in interestRates.data" :key="interestRate.id">
                     <td class="text-center">{{ interestRate.id }}</td>
@@ -59,6 +61,6 @@ watch(filters, (filters) => {
             </template>
         </Table>
 
-        <PaginatorLinks :paginator="interestRates"></PaginatorLinks>
+        <PaginatorLinks v-if="interestRates.data.length > 0" :paginator="interestRates"></PaginatorLinks>
     </Layout>
 </template>

@@ -8,8 +8,9 @@ import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorL
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
-const routePrefix = 'org.treasury.assessments';
-const routePrefixNested = 'org.treasury.properties.assessments';
+const routePrefix = 'private.treasury.assessments';
+const routePrefixNested = 'private.treasury.properties.assessments';
+const propertiesRoutePrefix = 'private.treasury.properties';
 
 defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment> }>();
 
@@ -22,7 +23,7 @@ const filters = ref({
     <Layout title="Liquidaciones Predial">
         <template #actions>
             <ActionButtons enable-create enable-search disable-go-back
-                @create="router.get(route(routePrefixNested + '.create'))"
+                @create="router.get(route(propertiesRoutePrefix + '.index', { to_route: routePrefixNested + '.create' }))"
                 @search="router.reload({ data: { ...filters, page: undefined } })"
             ></ActionButtons>
         </template>

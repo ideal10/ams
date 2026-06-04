@@ -3,11 +3,13 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
+import EmptyState from '@/private/components/EmptyState.vue';
+import InlineToggle from '@/private/components/InlineToggle.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'org.treasury.property_tax_settings.property_types';
+const routePrefix = 'private.treasury.property_tax_settings.property_types';
 
 defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
 </script>
@@ -20,7 +22,13 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
             ></ActionButtons>
         </template>
 
-        <Table :headers="['Id', 'Nombre', 'Código']">
+        <EmptyState
+            v-if="propertyTypes.data.length === 0"
+            title="No hay tipos de predio registrados."
+            message="Crea un tipo de predio para clasificar los registros prediales."
+        ></EmptyState>
+
+        <Table v-else :headers="['Id', 'Nombre', 'Código']">
             <template #rows>
                 <tr v-for="propertyType in propertyTypes.data" :key="propertyType.id">
                     <td class="text-center">{{ propertyType.id }}</td>
@@ -35,6 +43,6 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
             </template>
         </Table>
 
-        <PaginatorLinks :paginator="propertyTypes"></PaginatorLinks>
+        <PaginatorLinks v-if="propertyTypes.data.length > 0" :paginator="propertyTypes"></PaginatorLinks>
     </Layout>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -13,7 +14,7 @@ import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
-const routePrefix = 'org.treasury.';
+const routePrefix = 'private.treasury.properties.account_statements';
 const i18Key = 'treasury.property_tax_settings.property_tax_rate_setting_type';
 
 const { t } = useI18n();
@@ -43,7 +44,8 @@ const subtab = ref<string>('assessments');
 <template>
     <Layout :title="`Crear Estado de Cuenta Predial`">
         <template #actions>
-            <ActionButtons
+            <ActionButtons enable-submit
+                @submit="router.post(route(routePrefix + '.store', property.id))"
             ></ActionButtons>
         </template>
 
