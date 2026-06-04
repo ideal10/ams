@@ -7,7 +7,7 @@ use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 
 readonly class CalculationContext
 {
@@ -24,8 +24,8 @@ readonly class CalculationContext
         public ?IncentiveDiscount $incentiveDiscount,
         public ?InterestDiscount $interestDiscount,
         public ?LateInterestCalculator $interestCalculator,
-        public Carbon $now,
-        public ?Carbon $to,
+        public CarbonInterface $now,
+        public ?CarbonInterface $to,
     ) {}
 
     public function daysOfDelay(): ?float

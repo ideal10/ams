@@ -4,12 +4,12 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -33,13 +33,15 @@ use Illuminate\Support\Collection;
  * @property int $statute_id
  * @property int|null $filter_id
  * @property int|null $parent_id
- * @property Carbon|null $deleted_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class RateSetting extends Model
 {
     use HasFactory, InMonthRangeScope, InYearRangeScope, SoftDeletes;
+
+    protected $table = 'property_tax_rate_settings';
 
     protected $fillable = [
         'type',

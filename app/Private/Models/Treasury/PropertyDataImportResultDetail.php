@@ -2,8 +2,9 @@
 
 namespace App\Private\Models\Treasury;
 
-use Illuminate\Database\Eloquent\Model;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -12,11 +13,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * This model stores the data of the import result line by line.
  *
  * @property int $id
- * @property \App\Private\Models\Treasury\PropertyDataImportResult $import_result The associated property data import result.
+ * @property PropertyDataImportResult $import_result The associated property data import result.
  * @property int $property_data_import_result_id ID of the associated property data import result.
  * @property int $line Line number in the file.
  * @property string|null $exception Error message if any.
- * @property \Illuminate\Support\Carbon|null $date Specified date of the line.
+ * @property CarbonInterface|null $date Specified date of the line.
  * @property string|null $cadastral_code Cadastral code of the property.
  * @property string|null $property_type Type of property.
  * @property string|null $owner_order Order of the property owner.
@@ -31,8 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float|null $square_meters Square meters of the property.
  * @property float|null $constructed_area Constructed area of the property.
  * @property float|null $appraisal_value Appraisal value of the property.
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class PropertyDataImportResultDetail extends Model
 {

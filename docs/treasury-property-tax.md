@@ -195,6 +195,13 @@ Important settings:
 Settings are time-bound. Use `InYearRangeScope` and `InMonthRangeScope` where
 available instead of reimplementing date filtering.
 
+Property tax models live under the `PropertyTax` namespace while their tenant
+tables use the `property_tax_` prefix. Laravel's default table inference does
+not include namespaces, so these models must declare their table name
+explicitly. Keep `tests/Private/Unit/PropertyModelContractTest.php` updated
+when adding or renaming a Property Tax model so table-name regressions are
+caught before runtime.
+
 ## Assessment Calculation Flow
 
 Primary orchestration services:

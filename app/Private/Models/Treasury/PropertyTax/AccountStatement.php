@@ -2,27 +2,31 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 /**
  * Property Tax Account Statement
  *
  * @property string $id
  * @property array<int> $years Years for which the statement was generated.
- * @property \Illuminate\Support\Carbon $valid_before Valid before date for the statement.
+ * @property CarbonInterface $valid_before Valid before date for the statement.
  * @property string $ip The IP address from which the statement was generated.
- * @property \Illuminate\Support\Collection<\App\Private\Models\Treasury\PropertyTax\Assessment> $assessments Property tax assessments associated with this statement.
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Collection<Assessment> $assessments Property tax assessments associated with this statement.
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class AccountStatement extends Model
 {
-    use HasUlids, HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
+
+    protected $table = 'property_tax_account_statements';
 
     protected function casts(): array
     {

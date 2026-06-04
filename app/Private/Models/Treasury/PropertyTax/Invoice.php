@@ -2,27 +2,31 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 /**
  * Property Tax Invoice
  *
  * @property string $id
  * @property array $years Years for which the invoice was generated.
- * @property \Illuminate\Support\Carbon $due_date Due date for the invoice.
+ * @property CarbonInterface $due_date Due date for the invoice.
  * @property string $barcode_string
  * @property string $barcode_bytes
- * @property \Illuminate\Support\Collection $assessments Property tax assessments associated with this invoice.
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Collection $assessments Property tax assessments associated with this invoice.
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class Invoice extends Model
 {
-    use HasUlids, HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
+
+    protected $table = 'property_tax_invoices';
 
     protected function casts(): array
     {
@@ -34,114 +38,114 @@ class Invoice extends Model
         return $this->morphToMany(Assessment::class, 'property_tax_assessable');
     }
 
-/*
-    protected function casts(): array
-    {
-        return ['data' => 'array'];
-    }
-
-    public static function getPagueHasta($vigencias, $now = null): \Illuminate\Support\Carbon
-    {
-        $now ??= now();
-
-        $pague_hasta = $now;
-
-        $deuda = $vigencias->filter(function ($v) {
-            return $v['selected'] ?? $v['isSelected'] ?? false;
-        })
-        ->contains(function ($vigencia) use ($now) {
-            return $vigencia['total_intereses'] > 0 || $vigencia['vigencia'] < $now->year;
-        });
-
-        if (! $deuda) {
-            $pague_hasta = Descuento::lastDay($now);
+    /*
+        protected function casts(): array
+        {
+            return ['data' => 'array'];
         }
 
-        return $pague_hasta;
-    }
+        public static function getPagueHasta($vigencias, $now = null): \Carbon\CarbonInterface
+        {
+            $now ??= now();
 
-    public static function generateBarcode($id, $total_liquidacion, $pague_hasta)
-    {
-        $DB = tenant()->legacyDatabase();
+            $pague_hasta = $now;
 
-        $codigo_barras = $DB->table('codigosbarras')
-            ->where('estado', 'S')
-            ->where('tipo', '01')
-            ->first(['codigo', 'codini', 'tipo_barras']);
+            $deuda = $vigencias->filter(function ($v) {
+                return $v['selected'] ?? $v['isSelected'] ?? false;
+            })
+            ->contains(function ($vigencia) use ($now) {
+                return $vigencia['total_intereses'] > 0 || $vigencia['vigencia'] < $now->year;
+            });
 
-        tenant()->legacyDatabaseClose();
+            if (! $deuda) {
+                $pague_hasta = Descuento::lastDay($now);
+            }
 
-        if($codigo_barras->tipo_barras == 1){
-            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
-            sprintf('%07d', $id) . '111005001' .
-            chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
-            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+            return $pague_hasta;
+        }
+
+        public static function generateBarcode($id, $total_liquidacion, $pague_hasta)
+        {
+            $DB = tenant()->legacyDatabase();
+
+            $codigo_barras = $DB->table('codigosbarras')
+                ->where('estado', 'S')
+                ->where('tipo', '01')
+                ->first(['codigo', 'codini', 'tipo_barras']);
+
+            tenant()->legacyDatabaseClose();
+
+            if($codigo_barras->tipo_barras == 1){
+                $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
+                sprintf('%07d', $id) . '111005001' .
+                chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
+                chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+
+                $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
+                sprintf('%07d', $id) . '111005001' .
+                '(3900)' . sprintf('%010d', $total_liquidacion) .
+                '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+            }else{
+                $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' .
+                (new Carbon($pague_hasta))->format('Y') .
+                sprintf('%04d', $id) .
+                chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
+                chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+
+                $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
+                (new Carbon($pague_hasta))->format('Y') .
+                sprintf('%04d', $id) .
+                '(3900)' . sprintf('%08d', $total_liquidacion) .
+                '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+            }
+
+            /* $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
+                sprintf('%07d', $id) . '111005001' .
+                chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
+                chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
             $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
-            sprintf('%07d', $id) . '111005001' .
-            '(3900)' . sprintf('%010d', $total_liquidacion) .
-            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
-        }else{
-            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' .
-            (new Carbon($pague_hasta))->format('Y') .
-            sprintf('%04d', $id) .
-            chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
-            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+                sprintf('%07d', $id) . '111005001' .
+                '(3900)' . sprintf('%010d', $total_liquidacion) .
+                '(96)' . (new Carbon($pague_hasta))->format('Ymd');
 
-            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
-            (new Carbon($pague_hasta))->format('Y') .
-            sprintf('%04d', $id) .
-            '(3900)' . sprintf('%08d', $total_liquidacion) .
-            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+
+
+
+            return [
+                //'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
+                'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128', 2, 80, [0, 0, 0], false),
+                'human' => $barcode_human
+            ];
         }
 
-        /* $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '802001' .
-            sprintf('%07d', $id) . '111005001' .
-            chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
-            chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
+        public function pay(): bool
+        {
+            try {
+                OldLiquidacion::set_paid($this);
+            } catch (\Exception $e) {
+                Log::warning('An exception was raised while trying to pay OldLiquidacion for FacturaPredial(' . $this->id . '): ' . $e->getMessage());
+            }
 
-        $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
-            sprintf('%07d', $id) . '111005001' .
-            '(3900)' . sprintf('%010d', $total_liquidacion) .
-            '(96)' . (new Carbon($pague_hasta))->format('Ymd');
+            try {
+                DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$this->id, $this->id]);
 
+                //Log::warning('Factura data: ' . print_r($facturaPredial->data, true));
 
+                $vigencias = collect($this->data['liquidacion']['vigencias'])->pluck('vigencia');
 
+                $predio = Predio::find($this->data['id']);
 
-        return [
-            //'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),
-            'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128', 2, 80, [0, 0, 0], false),
-            'human' => $barcode_human
-        ];
-    }
+                $predio
+                    ->avaluos()
+                    ->whereIn('vigencia', $vigencias)
+                    ->update(['pagado' => true]);
+            } catch (\Exception $e) {
+                Log::error('An exception was raised while trying to pay FacturaPredial(' . $this->id . '): ' . $e->getMessage());
+                return false;
+            }
 
-    public function pay(): bool
-    {
-        try {
-            OldLiquidacion::set_paid($this);
-        } catch (\Exception $e) {
-            Log::warning('An exception was raised while trying to pay OldLiquidacion for FacturaPredial(' . $this->id . '): ' . $e->getMessage());
+            return true;
         }
-
-        try {
-            DB::update("UPDATE factura_predials SET data = (SELECT JSON_REPLACE(data, '$.factura_pagada', true) FROM factura_predials WHERE id = ?) WHERE id = ?", [$this->id, $this->id]);
-
-            //Log::warning('Factura data: ' . print_r($facturaPredial->data, true));
-
-            $vigencias = collect($this->data['liquidacion']['vigencias'])->pluck('vigencia');
-
-            $predio = Predio::find($this->data['id']);
-
-            $predio
-                ->avaluos()
-                ->whereIn('vigencia', $vigencias)
-                ->update(['pagado' => true]);
-        } catch (\Exception $e) {
-            Log::error('An exception was raised while trying to pay FacturaPredial(' . $this->id . '): ' . $e->getMessage());
-            return false;
-        }
-
-        return true;
-    }
-*/
+    */
 }

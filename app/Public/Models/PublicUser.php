@@ -2,12 +2,13 @@
 
 namespace App\Public\Models;
 
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Laravel\Sanctum\HasApiTokens;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Notifications\Notifiable;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * Public User
@@ -22,14 +23,14 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
  * @property string|null $identification_number
  * @property string $password
  * @property string|null $remember_token
- * @property \Illuminate\Support\Carbon|null $last_login_at
- * @property \Illuminate\Support\Carbon|null $email_verified_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $last_login_at
+ * @property CarbonInterface|null $email_verified_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class PublicUser extends Authenticatable implements MustVerifyEmail
 {
-    use HasUlids, HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasUlids, Notifiable;
 
     protected $fillable = [
         'username',
@@ -39,7 +40,7 @@ class PublicUser extends Authenticatable implements MustVerifyEmail
         'address',
         'identification_type',
         'identification_number',
-        'password'
+        'password',
     ];
 
     protected $hidden = [
@@ -52,7 +53,7 @@ class PublicUser extends Authenticatable implements MustVerifyEmail
         return [
             'password' => 'hashed',
             'last_login_at' => 'datetime',
-            'email_verified_at' => 'datetime'
+            'email_verified_at' => 'datetime',
         ];
     }
 }

@@ -2,24 +2,28 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
-use Illuminate\Database\Eloquent\Model;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Economic Destination
  *
  * @property int $id
  * @property string $name
- * @property \Illuminate\Database\Eloquent\Collection $codes
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Collection $codes
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class EconomicDestination extends Model
 {
     use HasFactory, SoftDeletes;
+
+    protected $table = 'property_tax_economic_destinations';
 
     protected $fillable = ['name'];
 

@@ -2,17 +2,17 @@
 
 namespace App\Private\Models\Treasury;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestinationCode;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Private\Models\Treasury\PropertyType;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestinationCode;
-use App\Private\Models\Treasury\PropertyTax\Assessment;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Record
@@ -25,19 +25,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float|null $hectares
  * @property float|null $square_meters
  * @property float|null $built_area
- * @property \App\Private\Models\Treasury\Property $property The property associated with this record.
+ * @property Property $property The property associated with this record.
  * @property int $property_id
- * @property \App\Private\Models\Treasury\PropertyType $property_type The type of property.
+ * @property PropertyType $property_type The type of property.
  * @property int $property_type_id
  * @property \App\Private\Models\Treasury\EconomicDestinationCode|null $economic_destination_code The economic destination code.
  * @property int|null $economic_destination_code_id
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class PropertyRecord extends Model
 {
-    use HasUlids, HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected $fillable = [
         'fiscal_year',
@@ -50,6 +50,7 @@ class PropertyRecord extends Model
         'property_type_id',
         'economic_destination_code_id',
     ];
+
     protected $with = ['property_type', 'economic_destination_code'];
 
     #[Scope]
@@ -59,7 +60,7 @@ class PropertyRecord extends Model
     }
 
     /**
-     * @param array<int> $years
+     * @param  array<int>  $years
      */
     #[Scope]
     protected function years(Builder $query, array $years): void

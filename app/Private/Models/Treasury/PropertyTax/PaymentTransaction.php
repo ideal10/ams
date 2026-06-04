@@ -2,9 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
-use App\Private\Models\Treasury\FacturaPredial;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Property Tax Payment Transaction
@@ -15,13 +13,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PaymentTransaction extends Model
 {
+    protected $table = 'property_tax_payment_transactions';
+
     protected $fillable = ['factura_predial_id'];
 
     protected function casts(): array
     {
         return [
             'data_transaction' => 'array',
-            'data_webhook' => 'array'
+            'data_webhook' => 'array',
         ];
     }
 }

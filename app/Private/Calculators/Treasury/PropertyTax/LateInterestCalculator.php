@@ -4,26 +4,26 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\InterestRate;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 
 class LateInterestCalculator
 {
     public function __construct(
-        protected Carbon $from,
-        protected Carbon $to,
+        protected CarbonInterface $from,
+        protected CarbonInterface $to,
         protected InterestRate $interest_rate,
     ) {}
 
     /**
      * Create a LateInterestCalculator instance from specific dates.
      *
-     * @param  Carbon  $from  The start date for the interest calculation.
-     * @param  Carbon|null  $to  The end date for the interest calculation,
-     *                           defaults to the result of calling `now()`.
-     * @param  Carbon|null  $now  The current date, used to determine the
-     *                            applicable interest rate, defaults to the result of calling `now()`.
+     * @param  CarbonInterface  $from  The start date for the interest calculation.
+     * @param  CarbonInterface|null  $to  The end date for the interest calculation,
+     *                                    defaults to the result of calling `now()`.
+     * @param  CarbonInterface|null  $now  The current date, used to determine the
+     *                                     applicable interest rate, defaults to the result of calling `now()`.
      */
-    public static function fromDates(Carbon $from, ?Carbon $to = null, ?Carbon $now = null): self
+    public static function fromDates(CarbonInterface $from, ?CarbonInterface $to = null, ?CarbonInterface $now = null): self
     {
         $interest_rate = InterestRate::query()
             ->forDate($now ?? now())

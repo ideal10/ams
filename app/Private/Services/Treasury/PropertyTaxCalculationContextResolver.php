@@ -10,6 +10,7 @@ use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 // TODO: Reimplement `getDueDate()`
@@ -21,8 +22,8 @@ class PropertyTaxCalculationContextResolver
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
-        ?Carbon $to = null,
-        ?Carbon $now = null,
+        ?CarbonInterface $to = null,
+        ?CarbonInterface $now = null,
     ): CalculationContext {
         $now ??= now();
         $incentive_discount_enabled = $incentive_discount_enabled && $this->isCurrentFiscalYear($record, $now);
@@ -77,7 +78,7 @@ class PropertyTaxCalculationContextResolver
         );
     }
 
-    public function resolveStatute(PropertyRecord $record, Carbon $now): Statute
+    public function resolveStatute(PropertyRecord $record, CarbonInterface $now): Statute
     {
         $statute = Statute::query()
             ->inYearRange($record->fiscal_year)
@@ -121,7 +122,7 @@ class PropertyTaxCalculationContextResolver
         return $applicable_rate_settings;
     }
 
-    public function resolveIncentiveDiscount(PropertyRecord $record, Carbon $now): ?IncentiveDiscount
+    public function resolveIncentiveDiscount(PropertyRecord $record, CarbonInterface $now): ?IncentiveDiscount
     {
         return IncentiveDiscount::query()
             ->inYearRange($record->fiscal_year)
@@ -132,8 +133,8 @@ class PropertyTaxCalculationContextResolver
     public function resolveInterestCalculator(
         PropertyRecord $record,
         Statute $statute,
-        ?Carbon $to,
-        Carbon $now,
+        ?CarbonInterface $to,
+        CarbonInterface $now,
     ): ?LateInterestCalculator {
         try {
             return LateInterestCalculator::fromDates(
@@ -153,12 +154,12 @@ class PropertyTaxCalculationContextResolver
             ->first();
     }
 
-    protected function isCurrentFiscalYear(PropertyRecord $record, Carbon $now): bool
+    protected function isCurrentFiscalYear(PropertyRecord $record, CarbonInterface $now): bool
     {
         return $now->year == $record->fiscal_year;
     }
 
-    protected function getInterestStartDate(PropertyRecord $record, Statute $statute): Carbon
+    protected function getInterestStartDate(PropertyRecord $record, Statute $statute): CarbonInterface
     {
         $date = (new Carbon)->setYear((int) $record->fiscal_year)->startOfYear();
 

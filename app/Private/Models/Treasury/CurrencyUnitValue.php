@@ -2,14 +2,15 @@
 
 namespace App\Private\Models\Treasury;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\TrashedAttribute;
 use App\Traits\InYearScope;
+use App\Traits\TrashedAttribute;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Currency Unit Value
@@ -17,15 +18,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property float $value
  * @property int $applies_in_year
- * @property \App\Private\Models\Treasury\CurrencyUnit $currency_unit
+ * @property CurrencyUnit $currency_unit
  * @property int $currency_unit_id
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class CurrencyUnitValue extends Model
 {
-    use HasFactory, SoftDeletes, TrashedAttribute, InYearScope;
+    use HasFactory, InYearScope, SoftDeletes, TrashedAttribute;
 
     protected $fillable = ['value', 'applies_in_year', 'currency_unit_id'];
 

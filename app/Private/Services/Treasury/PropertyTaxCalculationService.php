@@ -8,7 +8,7 @@ use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 class PropertyTaxCalculationService
@@ -26,8 +26,8 @@ class PropertyTaxCalculationService
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
-        ?Carbon $to = null,
-        ?Carbon $now = null,
+        ?CarbonInterface $to = null,
+        ?CarbonInterface $now = null,
     ): array {
         return array_map(
             fn (AssessmentCalculationResult $result): Assessment => $result->toModel(),
@@ -50,8 +50,8 @@ class PropertyTaxCalculationService
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
-        ?Carbon $to = null,
-        ?Carbon $now = null,
+        ?CarbonInterface $to = null,
+        ?CarbonInterface $now = null,
     ): array {
         return DB::transaction(function () use (
             $property,
@@ -83,8 +83,8 @@ class PropertyTaxCalculationService
         bool $interest_enabled,
         bool $incentive_discount_enabled,
         bool $interest_discount_enabled,
-        ?Carbon $to,
-        ?Carbon $now,
+        ?CarbonInterface $to,
+        ?CarbonInterface $now,
     ): array {
         return $property->records()
             ->orderBy('fiscal_year')

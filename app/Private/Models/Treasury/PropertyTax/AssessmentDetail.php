@@ -2,11 +2,11 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
-use Illuminate\Database\Eloquent\Model;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Assessment Detail
@@ -18,25 +18,28 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float|null $incentive_discount The calculated incentive discount for this assessment detail.
  * @property float|null $interest_discount The calculated interest discount for this assessment detail.
  * @property float $total The total calculated amount for this assessment detail. (($value - $incentive_discount) + ($interest - $interest_discount))
- * @property \App\Private\Models\Treasury\PropertyTax\RateSetting $rate The property tax rate used when calculating this assessment.
- * @property \App\Private\Models\Treasury\PropertyTax\Assessment $assessment The property tax assessment this detail is associated with.
+ * @property RateSetting $rate The property tax rate used when calculating this assessment.
+ * @property Assessment $assessment The property tax assessment this detail is associated with.
  * @property int $rate_id The ID of the property tax rate setting used when calculating this assessment.
  * @property int $assessment_id The ID of the property tax assessment this detail is associated with.
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class AssessmentDetail extends Model
 {
     use HasFactory, SoftDeletes;
+
+    protected $table = 'property_tax_assessment_details';
 
     protected $fillable = [
         'type',
         'value',
         'interest',
         'incentive_discount',
-        'interest_discount'
+        'interest_discount',
     ];
+
     protected $with = ['rate', 'assessment'];
 
     /**

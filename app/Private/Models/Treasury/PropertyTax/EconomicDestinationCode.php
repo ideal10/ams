@@ -2,12 +2,13 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Economic Destination Code
@@ -16,15 +17,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property string $code
- * @property \App\Private\Models\Treasury\PropertyTax\EconomicDestination $destination
+ * @property EconomicDestination $destination
  * @property int|null $destination_id
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class EconomicDestinationCode extends Model
 {
     use HasFactory, SoftDeletes;
+
+    protected $table = 'property_tax_economic_destination_codes';
 
     protected $fillable = ['code', 'destination_id'];
 
