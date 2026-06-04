@@ -19,6 +19,72 @@ class PrivateRoutingTest extends TestCase
         $this->assertSame('private/api/v1/ziggy', $this->routeByName('private.api.v1.ziggy')->uri());
     }
 
+    public function test_private_treasury_ui_route_names_are_registered(): void
+    {
+        $routeNames = [
+            'private.treasury.account_statements.index',
+            'private.treasury.assessments.show',
+            'private.treasury.currency_unit_values.store',
+            'private.treasury.currency_unit_values.trashed_toggle',
+            'private.treasury.currency_units.index',
+            'private.treasury.currency_units.show',
+            'private.treasury.currency_units.trashed_toggle',
+            'private.treasury.interest_rates.create',
+            'private.treasury.interest_rates.edit',
+            'private.treasury.interest_rates.index',
+            'private.treasury.interest_rates.store',
+            'private.treasury.interest_rates.trashed_toggle',
+            'private.treasury.interest_rates.update',
+            'private.treasury.properties.account_statements.create',
+            'private.treasury.properties.account_statements.index',
+            'private.treasury.properties.assessments.create',
+            'private.treasury.properties.assessments.index',
+            'private.treasury.properties.index',
+            'private.treasury.properties.owners.main_toggle',
+            'private.treasury.properties.show',
+            'private.treasury.properties.trashed_toggle',
+            'private.treasury.property_tax_settings.interest_discounts.create',
+            'private.treasury.property_tax_settings.interest_discounts.edit',
+            'private.treasury.property_tax_settings.interest_discounts.index',
+            'private.treasury.property_tax_settings.interest_discounts.store',
+            'private.treasury.property_tax_settings.interest_discounts.trashed_toggle',
+            'private.treasury.property_tax_settings.interest_discounts.update',
+            'private.treasury.property_tax_settings.property_types.create',
+            'private.treasury.property_tax_settings.property_types.edit',
+            'private.treasury.property_tax_settings.property_types.index',
+            'private.treasury.property_tax_settings.property_types.store',
+            'private.treasury.property_tax_settings.property_types.trashed_toggle',
+            'private.treasury.property_tax_settings.property_types.update',
+        ];
+
+        foreach ($routeNames as $routeName) {
+            $this->routeByName($routeName);
+        }
+    }
+
+    public function test_private_treasury_inertia_pages_exist(): void
+    {
+        $pages = [
+            'treasury/Index',
+            'treasury/property-tax/Index',
+            'treasury/properties/Index',
+            'treasury/properties/Show',
+            'treasury/settings/property-types/Index',
+            'treasury/settings/interest-rates/Index',
+            'treasury/settings/currency-units/Index',
+            'treasury/settings/interest-discounts/Index',
+            'treasury/settings/interest-discounts/Create',
+            'treasury/settings/interest-discounts/Edit',
+            'treasury/account-statements/Index',
+            'treasury/assessments/Index',
+            'treasury/assessments/Show',
+        ];
+
+        foreach ($pages as $page) {
+            $this->assertFileExists(resource_path("js/private/pages/{$page}.vue"));
+        }
+    }
+
     public function test_private_web_routes_are_tenant_aware(): void
     {
         $treasuryMiddleware = $this->routeByName('private.treasury.index')->gatherMiddleware();
