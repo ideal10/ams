@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Private\Services\Treasury;
+namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\InterestRate;
@@ -8,9 +8,6 @@ use Illuminate\Support\Carbon;
 
 class LateInterestCalculator
 {
-    protected ?float $daily_rate = null;
-    protected ?float $days_of_delay = null;
-
     public function __construct(
         protected Carbon $from,
         protected Carbon $to,
@@ -20,11 +17,11 @@ class LateInterestCalculator
     /**
      * Create a LateInterestCalculator instance from specific dates.
      *
-     * @param Carbon $from The start date for the interest calculation.
-     * @param Carbon|null $to The end date for the interest calculation,
-     * defaults to the result of calling `now()`.
-     * @param Carbon|null $now The current date, used to determine the
-     * applicable interest rate, defaults to the result of calling `now()`.
+     * @param  Carbon  $from  The start date for the interest calculation.
+     * @param  Carbon|null  $to  The end date for the interest calculation,
+     *                           defaults to the result of calling `now()`.
+     * @param  Carbon|null  $now  The current date, used to determine the
+     *                            applicable interest rate, defaults to the result of calling `now()`.
      */
     public static function fromDates(Carbon $from, ?Carbon $to = null, ?Carbon $now = null): self
     {
@@ -51,11 +48,7 @@ class LateInterestCalculator
      */
     public function getDailyRate(): float
     {
-        if ($this->daily_rate === null) {
-            $this->daily_rate = $this->calculateDailyRate();
-        }
-
-        return $this->daily_rate;
+        return $this->calculateDailyRate();
     }
 
     /**
@@ -63,11 +56,7 @@ class LateInterestCalculator
      */
     public function getDaysOfDelay(): float
     {
-        if ($this->days_of_delay === null) {
-            $this->calculateDaysOfDelay();
-        }
-
-        return $this->days_of_delay;
+        return $this->calculateDaysOfDelay();
     }
 
     /**
@@ -76,25 +65,26 @@ class LateInterestCalculator
      */
     public function calculateDailyRate(): float
     {
-        $is_leap_year = !($this->interest_rate->applies_in_year % 4) && (
+        $is_leap_year = ! ($this->interest_rate->applies_in_year % 4) && (
             $this->interest_rate->applies_in_year % 100 ||
-            !($this->interest_rate->applies_in_year % 400)
+            ! ($this->interest_rate->applies_in_year % 400)
         );
         $days_in_year = $is_leap_year ? 366.0 : 365.0;
 
         return $this->interest_rate->late_rate / $days_in_year;
     }
 
-    public function calculateDaysOfDelay(): void
+    public function calculateDaysOfDelay(): float
     {
-        $this->days_of_delay = floor($this->from->diffInDays($this->to));
-        $this->days_of_delay = $this->days_of_delay > 0.0 ? $this->days_of_delay : 0.0;
+        $days_of_delay = floor($this->from->diffInDays($this->to));
+
+        return max(0.0, $days_of_delay);
     }
 
     /**
      * Calculate the late interest for a given value, using the specified dates.
      *
-     * @param float $value The amount to calculate interest for.
+     * @param  float  $value  The amount to calculate interest for.
      * @return float The calculated late interest.
      */
     public function calculate(float $value): float

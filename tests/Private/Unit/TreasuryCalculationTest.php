@@ -2,16 +2,17 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Calculators\Treasury\PropertyTax\AssessmentDetailCalculator;
+use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
+use App\Private\Calculators\Treasury\PropertyTax\LateInterestCalculator;
+use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
+use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
-use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
-use App\Private\Services\Treasury\LateInterestCalculator;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculator;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculatorSettings;
-use App\Private\Services\Treasury\PropertyTaxAssessmentDetailCalculator;
+use App\Private\Models\Treasury\PropertyTax\Statute;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -44,14 +45,6 @@ class TreasuryCalculationTest extends TestCase
             'appraisal_value' => 200000,
         ]);
 
-        $settings = new PropertyTaxAssessmentCalculatorSettings(
-            record: $record,
-            interest_enabled: false,
-            incentive_discount_enabled: false,
-            interest_discount_enabled: false,
-            now: Carbon::parse('2026-02-01'),
-        );
-
         $rate = new RateSetting([
             'type' => 'property',
             'value' => 10,
@@ -61,13 +54,14 @@ class TreasuryCalculationTest extends TestCase
             'has_interest_discount' => false,
         ]);
 
-        $calculator = new PropertyTaxAssessmentDetailCalculator(
-            $rate,
-            new Assessment,
-            $settings,
-        );
+        $calculator = new AssessmentDetailCalculator;
 
-        $detail = $calculator->calculate()->getResult();
+        $detail = $calculator->calculate($rate, $this->context(
+            record: $record,
+            interest_enabled: false,
+            incentive_discount_enabled: false,
+            interest_discount_enabled: false,
+        ))->toModel(new Assessment);
 
         $this->assertSame('property', $detail->type);
         $this->assertSame(2000.0, $detail->value);
@@ -86,27 +80,6 @@ class TreasuryCalculationTest extends TestCase
             'appraisal_value' => 100000,
         ]);
 
-        $settings = new PropertyTaxAssessmentCalculatorSettings(
-            record: $record,
-            interest_enabled: true,
-            incentive_discount_enabled: true,
-            interest_discount_enabled: true,
-            now: Carbon::parse('2026-02-01'),
-        );
-
-        $settings->setIncentiveDiscount(new IncentiveDiscount(['value' => 10]));
-        $settings->setInterestDiscount(new InterestDiscount(['value' => 50]));
-        $settings->setInterestCalculator(new LateInterestCalculator(
-            Carbon::parse('2024-01-01'),
-            Carbon::parse('2024-01-31'),
-            new InterestRate([
-                'applies_in_year' => 2024,
-                'applies_in_month' => 1,
-                'late_rate' => 36.6,
-                'current_rate' => 0,
-            ]),
-        ));
-
         $rate = new RateSetting([
             'type' => 'property',
             'value' => 10,
@@ -116,13 +89,26 @@ class TreasuryCalculationTest extends TestCase
             'has_interest_discount' => true,
         ]);
 
-        $calculator = new PropertyTaxAssessmentDetailCalculator(
-            $rate,
-            new Assessment,
-            $settings,
-        );
+        $calculator = new AssessmentDetailCalculator;
 
-        $detail = $calculator->calculate()->getResult();
+        $detail = $calculator->calculate($rate, $this->context(
+            record: $record,
+            interest_enabled: true,
+            incentive_discount_enabled: true,
+            interest_discount_enabled: true,
+            incentive_discount: new IncentiveDiscount(['value' => 10]),
+            interest_discount: new InterestDiscount(['value' => 50]),
+            interest_calculator: new LateInterestCalculator(
+                Carbon::parse('2024-01-01'),
+                Carbon::parse('2024-01-31'),
+                new InterestRate([
+                    'applies_in_year' => 2024,
+                    'applies_in_month' => 1,
+                    'late_rate' => 36.6,
+                    'current_rate' => 0,
+                ]),
+            ),
+        ))->toModel(new Assessment);
 
         $this->assertSame(1000.0, $detail->value);
         $this->assertSame(100.0, $detail->incentive_discount);
@@ -138,16 +124,6 @@ class TreasuryCalculationTest extends TestCase
             'appraisal_value' => 100000,
         ]);
 
-        $settings = new PropertyTaxAssessmentCalculatorSettings(
-            record: $record,
-            interest_enabled: false,
-            incentive_discount_enabled: true,
-            interest_discount_enabled: false,
-            now: Carbon::parse('2026-02-01'),
-        );
-
-        $settings->setIncentiveDiscount(new IncentiveDiscount(['value' => 20]));
-
         $rate = new RateSetting([
             'type' => 'property',
             'value' => 1,
@@ -158,11 +134,13 @@ class TreasuryCalculationTest extends TestCase
             'has_interest_discount' => false,
         ]);
 
-        $detail = (new PropertyTaxAssessmentDetailCalculator(
-            $rate,
-            new Assessment,
-            $settings,
-        ))->calculate()->getResult();
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $this->context(
+            record: $record,
+            interest_enabled: false,
+            incentive_discount_enabled: true,
+            interest_discount_enabled: false,
+            incentive_discount: new IncentiveDiscount(['value' => 20]),
+        ))->toModel(new Assessment);
 
         $this->assertSame(20.0, $detail->incentive_discount);
         $this->assertSame(110.0, $detail->value);
@@ -176,16 +154,6 @@ class TreasuryCalculationTest extends TestCase
             'appraisal_value' => 100000,
         ]);
 
-        $settings = new PropertyTaxAssessmentCalculatorSettings(
-            record: $record,
-            interest_enabled: false,
-            incentive_discount_enabled: false,
-            interest_discount_enabled: true,
-            now: Carbon::parse('2026-02-01'),
-        );
-
-        $settings->setInterestDiscount(new InterestDiscount(['value' => 50]));
-
         $rate = new RateSetting([
             'type' => 'property',
             'value' => 10,
@@ -195,11 +163,13 @@ class TreasuryCalculationTest extends TestCase
             'has_interest_discount' => true,
         ]);
 
-        $detail = (new PropertyTaxAssessmentDetailCalculator(
-            $rate,
-            new Assessment,
-            $settings,
-        ))->calculate()->getResult();
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $this->context(
+            record: $record,
+            interest_enabled: false,
+            incentive_discount_enabled: false,
+            interest_discount_enabled: true,
+            interest_discount: new InterestDiscount(['value' => 50]),
+        ))->toModel(new Assessment);
 
         $this->assertSame(1000.0, $detail->value);
         $this->assertNull($detail->interest);
@@ -207,13 +177,69 @@ class TreasuryCalculationTest extends TestCase
         $this->assertSame(1000.0, $detail->total);
     }
 
-    public function test_assessment_calculator_requires_run_before_result_access(): void
+    public function test_property_tax_calculator_calculates_contexts_without_shared_state(): void
     {
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Call run() before getResult().');
+        $first_record = new PropertyRecord([
+            'fiscal_year' => 2026,
+            'appraisal_value' => 100000,
+        ]);
+        $second_record = new PropertyRecord([
+            'fiscal_year' => 2025,
+            'appraisal_value' => 200000,
+        ]);
+        $rate = new RateSetting([
+            'type' => 'property',
+            'value' => 10,
+            'divisor' => 1000,
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]);
 
-        $calculator = PropertyTaxAssessmentCalculator::fromRecord(new PropertyRecord);
+        $first_context = $this->context(
+            record: $first_record,
+            interest_enabled: false,
+            incentive_discount_enabled: false,
+            interest_discount_enabled: false,
+            rate_settings: [$rate],
+        );
+        $second_context = $this->context(
+            record: $second_record,
+            interest_enabled: false,
+            incentive_discount_enabled: false,
+            interest_discount_enabled: false,
+            rate_settings: [$rate],
+        );
 
-        $calculator->getResult();
+        $results = (new PropertyTaxCalculator)->calculate([$first_context, $second_context]);
+
+        $this->assertCount(2, $results);
+        $this->assertSame(1000.0, $results[0]->total);
+        $this->assertSame(2000.0, $results[1]->total);
+    }
+
+    protected function context(
+        PropertyRecord $record,
+        bool $interest_enabled,
+        bool $incentive_discount_enabled,
+        bool $interest_discount_enabled,
+        ?IncentiveDiscount $incentive_discount = null,
+        ?InterestDiscount $interest_discount = null,
+        ?LateInterestCalculator $interest_calculator = null,
+        array $rate_settings = [],
+    ): CalculationContext {
+        return new CalculationContext(
+            record: $record,
+            statute: new Statute(['name' => 'Test statute']),
+            rateSettings: $rate_settings,
+            interestEnabled: $interest_enabled,
+            incentiveDiscountEnabled: $incentive_discount_enabled,
+            interestDiscountEnabled: $interest_discount_enabled,
+            incentiveDiscount: $incentive_discount,
+            interestDiscount: $interest_discount,
+            interestCalculator: $interest_calculator,
+            now: Carbon::parse('2026-02-01'),
+            to: null,
+        );
     }
 }

@@ -3,21 +3,14 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\AccountStatement;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculator;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculatorSettings;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class PropertyAccountStatementController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/account-statements';
+
     protected const ROUTE_PREFIX = 'org.treasury.account_statements';
 
     public function index(): Response
@@ -30,8 +23,6 @@ class PropertyAccountStatementController extends Controller
             'account_statements' => $account_statements,
         ]);
     }
-    public function show(AccountStatement $account_statement)
-    {
 
-    }
+    public function show(AccountStatement $account_statement) {}
 }

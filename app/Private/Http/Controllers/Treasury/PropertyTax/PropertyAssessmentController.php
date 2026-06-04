@@ -3,18 +3,19 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
-use Inertia\Inertia;
-use Inertia\Response;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculator;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PropertyAssessmentController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/assessments';
+
     protected const ROUTE_PREFIX = 'org.treasury.properties.assessments';
 
     public function index(Request $request, Property $property)
@@ -28,20 +29,12 @@ class PropertyAssessmentController extends Controller
             ->when($filter_year, fn ($q) => $q->inYear($filter_year))
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', ['assessments' => $assessments]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['assessments' => $assessments]);
     }
 
-    public function create(Property $property): JsonResponse
+    public function create(PropertyTaxCalculationService $calculation_service, Property $property): JsonResponse
     {
-        $results = [];
-
-        foreach ($property->records as $record) {
-            $calculator = PropertyTaxAssessmentCalculator::fromRecord($record);
-            $calculator->run()->save();
-            $results[] = $calculator->getResult();
-        }
-
-        return response()->json($results);
+        return response()->json($calculation_service->calculateAndPersist($property));
     }
 
     public function show(Assessment $assessment): Response
@@ -49,9 +42,9 @@ class PropertyAssessmentController extends Controller
         $details = $assessment->details()
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Show', [
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'assessment' => $assessment,
-            'details' => $details
+            'details' => $details,
         ]);
     }
 

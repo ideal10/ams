@@ -3,21 +3,18 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Inertia\Inertia;
-use Inertia\Response;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculator;
-use App\Private\Services\Treasury\PropertyTaxAssessmentCalculatorSettings;
-use Illuminate\Http\JsonResponse;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PropertyAccountStatementController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/properties/account-statements';
+
     protected const ROUTE_PREFIX = 'org.treasury.properties.account_statements';
 
     public function index(Property $property): Response
@@ -32,27 +29,14 @@ class PropertyAccountStatementController extends Controller
         ]);
     }
 
-    public function create(Request $request, Property $property): Response
+    public function create(PropertyTaxCalculationService $calculation_service, Request $request, Property $property): Response
     {
-        $assessments = [];
-
-        $records = $property->records()
-            ->orderByDesc('fiscal_year')
-            ->get();
-
-        foreach ($records as $record) {
-            $settings = new PropertyTaxAssessmentCalculatorSettings($record,
-                true, // interest enabled
-                true, // incentive discount enabled
-                true, // interest discount enabled
-                now()->setMonth(2), // current date
-                now()->setMonth(2) // current date
-            );
-            $calculator = (new PropertyTaxAssessmentCalculator($settings))->run();
-            $assessments[] = $calculator->getResult();
-        }
-
-        $assessments = collect($assessments);
+        $calculation_date = now()->setMonth(2);
+        $assessments = collect($calculation_service->calculate(
+            property: $property,
+            to: $calculation_date,
+            now: $calculation_date,
+        ));
         $page = LengthAwarePaginator::resolveCurrentPage('page');
 
         $assessment_paginator = new LengthAwarePaginator(
@@ -72,7 +56,7 @@ class PropertyAccountStatementController extends Controller
 
         $records = $property->records()
             ->latest()
-            ->when($filter_record_year, fn($q) => $q->inYear($filter_record_year))
+            ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')
             ->withQueryString();
 
@@ -84,19 +68,19 @@ class PropertyAccountStatementController extends Controller
         $owners = $property->owners()
             ->latest()
             ->orderByDesc('order')
-            ->when($filter_owner_year, fn($q) => $q->inYear($filter_owner_year))
-            ->when($filter_owner_order, fn($q) => $q->where('order', $filter_owner_order))
-            ->when($filter_owner_name, fn($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
-            ->when($filter_owner_document, fn($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
+            ->when($filter_owner_year, fn ($q) => $q->inYear($filter_owner_year))
+            ->when($filter_owner_order, fn ($q) => $q->where('order', $filter_owner_order))
+            ->when($filter_owner_name, fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
+            ->when($filter_owner_document, fn ($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Create', [
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'property' => $property,
             'records' => $records,
             'owners' => $owners,
             'assessments' => $assessment_paginator,
-            'assessment_date' => now()
+            'assessment_date' => now(),
         ]);
     }
 
@@ -112,8 +96,5 @@ class PropertyAccountStatementController extends Controller
         return redirect()->route(static::ROUTE_PREFIX.'.show', $account_statement);
     }
 
-    public function show(AccountStatement $account_statement)
-    {
-
-    }
+    public function show(AccountStatement $account_statement) {}
 }
