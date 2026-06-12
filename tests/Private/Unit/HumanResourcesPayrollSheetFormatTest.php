@@ -6,9 +6,9 @@ use App\Private\Enums\HumanResources\PayrollSheetFormat;
 use App\Private\Helpers\HumanResources\AportesEnLineaPayrollSheetParser;
 use App\Private\Helpers\HumanResources\AsopagosPayrollSheetParser;
 use App\Private\Helpers\HumanResources\SoiPayrollSheetParser;
-use Tests\TestCase;
+use Tests\TenantTestCase;
 
-class HumanResourcesPayrollSheetFormatTest extends TestCase
+class HumanResourcesPayrollSheetFormatTest extends TenantTestCase
 {
     public function test_payroll_sheet_formats_keep_legacy_stored_values(): void
     {

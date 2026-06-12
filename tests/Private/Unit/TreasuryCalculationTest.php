@@ -14,9 +14,9 @@ use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Illuminate\Support\Carbon;
-use Tests\TestCase;
+use Tests\TenantTestCase;
 
-class TreasuryCalculationTest extends TestCase
+class TreasuryCalculationTest extends TenantTestCase
 {
     public function test_late_interest_calculator_uses_daily_rate_and_delay_days(): void
     {
