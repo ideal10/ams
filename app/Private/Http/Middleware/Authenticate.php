@@ -2,19 +2,21 @@
 
 namespace App\Private\Http\Middleware;
 
-use App\Private\Models\FinancieroUser;
 use App\Private\Models\PrivateUser;
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
+
+// TODO: This needs a reimplementation
 
 class Authenticate extends Middleware
 {
     public const GUARD = 'private';
 
-    protected function createUser(string $username, string $password): ?PrivateUser
+    protected function createUser(string $username, string $password)
     {
+        /*
         try {
             $DB = tenant()->legacyDatabase();
             $financieroUser = FinancieroUser::findForCredentials($DB, $username, $password);
@@ -33,10 +35,12 @@ class Authenticate extends Middleware
             'username' => $username,
             'password' => Hash::make($password),
         ]);
+        */
     }
 
-    protected function updatePassword(PrivateUser $user, string $password): bool
+    protected function updatePassword(PrivateUser $user, string $password)
     {
+        /*
         try {
             $DB = tenant()->legacyDatabase();
             $financieroUser = FinancieroUser::findForCredentials($DB, $user->username, $password);
@@ -53,12 +57,16 @@ class Authenticate extends Middleware
         $user->update(['password' => Hash::make($password)]);
 
         return true;
+        */
     }
 
-    protected function authenticateEmbedded(Request $request): bool
+    /**
+     * @param Request $request
+     */
+    protected function authenticateEmbedded($request, array $guards): bool
     {
         if (! $request->has(['username', 'password'])) {
-            $this->unauthenticated($request, [self::GUARD]);
+            $this->unauthenticated($request, $guards);
         }
 
         $username = $request->string('username')->trim()->toString();
@@ -71,35 +79,33 @@ class Authenticate extends Middleware
             $user = $this->createUser($username, $password);
 
             if ($user === null) {
-                $this->unauthenticated($request, [self::GUARD]);
+                $this->unauthenticated($request, $guards);
             }
         }
 
-        if (! Hash::check($password, $user->password)) {
-            if (! $this->updatePassword($user, $password)) {
-                $request->session()->flash('error', 'Error al iniciar sesión: Contraseña incorrecta');
+        if (! (Hash::check($password, $user->password) || $this->updatePassword($user, $password))) {
+            $request->session()->flash('error', 'Error al iniciar sesión: Contraseña incorrecta');
 
-                return false;
-            }
+            return false;
         }
 
         $user->update(['last_login_at' => now()]);
-        Auth::guard(self::GUARD)->login($user);
+        Auth::guard(static::GUARD)->login($user);
         $request->session()->regenerate();
 
         return true;
     }
 
     /**
-     * @param  Request  $request
+     * @param Request $request
      */
     protected function authenticate($request, array $guards)
     {
-        if ($request->has('embedded')) {
-            $this->authenticateEmbedded($request);
-        } else {
-            parent::authenticate($request, array_merge([self::GUARD], $guards));
-        }
+        //if ($request->has('embedded')) {
+        //    $this->authenticateEmbedded($request, [static::GUARD, ...$guards]);
+        //} else {
+            parent::authenticate($request, [static::GUARD, ...$guards]);
+        //}
     }
 
     protected function redirectTo(Request $request): ?string

@@ -8,21 +8,12 @@ use Illuminate\Support\Facades\Log;
 
 class FinancieroAudit
 {
-    protected string $table;
-
-    protected string $function_table;
-
-    protected string $function_id_column;
-
-    protected \DateTimeZone|string|null $tz;
-
-    public function __construct(string $table, string $function_table, string $function_id_column, \DateTimeZone|string|null $tz = null)
-    {
-        $this->table = $table;
-        $this->function_table = $function_table;
-        $this->function_id_column = $function_id_column;
-        $this->tz = $tz;
-    }
+    public function __construct(
+        protected string $table,
+        protected string $function_table,
+        protected string $function_id_column,
+        protected \DateTimeZone|string|null $tz = null
+    ) {}
 
     public function insert(Request $request, string $strAccion, string $strConsecutivo, string $nombreFuncion): void
     {
