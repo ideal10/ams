@@ -6,7 +6,7 @@ use App\Private\Models\Treasury\Property;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<Property>
+ * @extends Factory<Property>
  */
 class PropertyFactory extends Factory
 {

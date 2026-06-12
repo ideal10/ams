@@ -3,13 +3,14 @@
 namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Stancl\Tenancy\Database\Models\Domain;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\Stancl\Tenancy\Database\Models\Domain
+ * @extends Factory<Domain>
  */
 class DomainFactory extends Factory
 {
-    protected $model = \Stancl\Tenancy\Database\Models\Domain::class;
+    protected $model = Domain::class;
 
     /**
      * Define the model's default state.

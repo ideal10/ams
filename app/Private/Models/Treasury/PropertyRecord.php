@@ -2,21 +2,23 @@
 
 namespace App\Private\Models\Treasury;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Private\Models\Treasury\Settings\PropertyType;
-use App\Private\Models\Treasury\Settings\PropertyTaxEconomicDestinationCode;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Carbon\CarbonInterface;
 
 /**
  * Property Record
  *
  * @property string $id
+ * @property int|null $legacy_avaluo_id
  * @property int $fiscal_year
  * @property string $address
  * @property float $appraisal_value
@@ -24,19 +26,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float|null $hectares
  * @property float|null $square_meters
  * @property float|null $built_area
- * @property \App\Private\Models\Treasury\Property $property The property associated with this record.
+ * @property Property $property The property associated with this record.
  * @property int $property_id
- * @property \App\Private\Models\Treasury\PropertyType $property_type The type of property.
- * @property int $property_type_id
- * @property \App\Private\Models\Treasury\PropertyTaxEconomicDestinationCode|null $economic_destination_code The economic destination code.
- * @property int|null $economic_destination_code_id
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property PropertyType|null $property_type The currently assigned type of property.
+ * @property int|null $property_type_id
+ * @property string $economic_destination_code The economic destination code received from IGAC.
+ * @property EconomicDestination|null $economic_destination The currently assigned economic destination.
+ * @property int|null $economic_destination_id
+ * @property CarbonInterface|null $paid_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class PropertyRecord extends Model
 {
-    use HasUlids, HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected $fillable = [
         'fiscal_year',
@@ -47,9 +51,18 @@ class PropertyRecord extends Model
         'square_meters',
         'built_area',
         'property_type_id',
-        'economic_destination_code_id',
+        'economic_destination_code',
+        'economic_destination_id',
+        'paid_at',
     ];
-    protected $with = ['property_type', 'economic_destination_code'];
+
+    protected function casts(): array
+    {
+        return [
+            'fiscal_year' => 'integer',
+            'paid_at' => 'datetime',
+        ];
+    }
 
     #[Scope]
     protected function inYear(Builder $query, int $year): void
@@ -58,7 +71,7 @@ class PropertyRecord extends Model
     }
 
     /**
-     * @param array<int> $years
+     * @param  array<int>  $years
      */
     #[Scope]
     protected function years(Builder $query, array $years): void
@@ -75,21 +88,21 @@ class PropertyRecord extends Model
 
     public function property(): BelongsTo
     {
-        return $this->belongsTo(Property::class);
+        return $this->belongsTo(Property::class, 'property_id');
     }
 
     public function property_type(): BelongsTo
     {
-        return $this->belongsTo(PropertyType::class);
+        return $this->belongsTo(PropertyType::class, 'property_type_id');
     }
 
-    public function economic_destination_code(): BelongsTo
+    public function economic_destination(): BelongsTo
     {
-        return $this->belongsTo(PropertyTaxEconomicDestinationCode::class, 'economic_destination_code_id');
+        return $this->belongsTo(EconomicDestination::class, 'economic_destination_id');
     }
 
     public function assessments(): HasMany
     {
-        return $this->hasMany(PropertyTaxAssessment::class, 'record_id');
+        return $this->hasMany(Assessment::class, 'record_id');
     }
 }

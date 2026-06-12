@@ -6,7 +6,7 @@ use App\Private\Models\Treasury\PropertyRecord;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<PropertyRecord>
+ * @extends Factory<PropertyRecord>
  */
 class PropertyRecordFactory extends Factory
 {
@@ -29,6 +29,7 @@ class PropertyRecordFactory extends Factory
             'hectares' => $this->faker->randomNumber(3),
             'square_meters' => $square_meters,
             'built_area' => $this->faker->numberBetween(0, $square_meters),
+            'economic_destination_code' => strtoupper($this->faker->randomLetter()),
         ];
     }
 }

@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.3] - 2026-06-12
+
+refactor(treasury): property tax domain, tenant tests and financiero user adapter
+
+- Treasury property tax domain reorganised, with the calculation flow separated and Private controller names aligned.
+- Financiero user adapter replaces the FinancieroUser model; payroll sheets renamed.
+- Telescope and Pulse migrations, updated Spanish localisation, TenantTestCase for unit tests and a streamlined test workflow.
+- Factories and migrations for the property tax models.
+
 ## [0.2.2] - 2026-05-24
 
 build: staging CI, Docker rewrite and treasury settings

@@ -2,8 +2,10 @@
 
 namespace App\Private\Models\Treasury;
 
-use App\Private\Helpers\Treasury\Liquidacion;
 use App\Helpers\Censor;
+use App\Private\Helpers\Treasury\Liquidacion;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 /**
  * Property
@@ -18,18 +21,19 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $id
  * @property string|null $registration_number
  * @property string $cadastral_code
- * @property \Illuminate\Support\Collection $records The records associated with this property.
- * @property \Illuminate\Support\Collection $owners The owners associated with this property.
- * @property \Illuminate\Support\Collection $assessments The assessments associated with this property.
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Collection $records The records associated with this property.
+ * @property Collection $owners The owners associated with this property.
+ * @property Collection $assessments The assessments associated with this property.
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class Property extends Model
 {
-    use HasUlids, HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected $fillable = [];
+
     protected $appends = ['latest_record', 'latest_main_owner'];
 
     public function records(): HasMany
@@ -39,7 +43,7 @@ class Property extends Model
 
     public function assessments(): HasManyThrough
     {
-        return $this->hasManyThrough(PropertyTaxAssessment::class, PropertyRecord::class, secondKey: 'record_id');
+        return $this->hasManyThrough(Assessment::class, PropertyRecord::class, secondKey: 'record_id');
     }
 
     public function owners(): HasMany
@@ -76,10 +80,10 @@ class Property extends Model
         $latest_info = $predio->latest_informacion();
 
         $codigo_destino_economico = $latest_info->codigo_destino_economico ?? '';
-        if($codigo_destino_economico !== '') {
+        if ($codigo_destino_economico !== '') {
             $destino_economico = $codigo_destino_economico->destino_economico?->nombre ??
-            'Destino ' . $codigo_destino_economico->codigo ?? '';
-        }else{
+            'Destino '.$codigo_destino_economico->codigo ?? '';
+        } else {
             $destino_economico = '';
         }
 
@@ -107,7 +111,7 @@ class Property extends Model
             'interes_vigente' => $interes_vigente?->moratorio ?? 0,
             'descuento_vigente' => $liquidacion->descuento_incentivo,
             'liquidacion' => $liquidacion->toArray(),
-            'factura_predials' => $predio->factura_predials()
+            'factura_predials' => $predio->factura_predials(),
         ];
     }
 }

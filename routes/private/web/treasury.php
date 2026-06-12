@@ -1,28 +1,28 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Private\Http\Controllers\Treasury;
 use App\Private\Http\Controllers\Treasury\PropertyTax;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::name('treasury.')->prefix('treasury')
-->group(function () {
+    ->group(function () {
 
-    /* - Treasury - */
+        /* - Treasury - */
 
-    Route::get('/', fn () => Inertia::render('Treasury/Index'))->name('index');
+        Route::get('/', fn () => Inertia::render('Treasury/Index'))->name('index');
 
-    // Route::resource('currency_units', Treasury\CurrencyUnitController::class)->withTrashed();
-    // Route::resource('interest_rates', Treasury\InterestRateController::class)->withTrashed();
+        // Route::resource('currency_units', Treasury\CurrencyUnitController::class)->withTrashed();
+        // Route::resource('interest_rates', Treasury\InterestRateController::class)->withTrashed();
 
-    /* - Property Tax - */
+        /* - Property Tax - */
 
-    Route::name('property_tax.')->prefix('property_tax')->group(function () {
-        Route::get('/', fn () => Inertia::render('Treasury/PropertyTax/Index'))->name('index');
+        Route::name('property_tax.')->prefix('property_tax')->group(function () {
+            Route::get('/', fn () => Inertia::render('Treasury/PropertyTax/Index'))->name('index');
 
-        // Route::resource('interest_discounts', PropertyTax\InterestDiscountController::class)->withTrashed();
+            // Route::resource('interest_discounts', PropertyTax\InterestDiscountController::class)->withTrashed();
+        });
     });
-});
 
 /*
 use App\Private\Jobs\Treasury\Tasificar;
@@ -38,7 +38,6 @@ use App\Private\Http\Controllers\Treasury\FacturaPredialController;
 use App\Private\Http\Controllers\Treasury\PazYSalvoController;
 use App\Private\Http\Controllers\Treasury\PredioEstratoController;
 use App\Private\Http\Controllers\Treasury\UpdateIgacController;
-use App\Private\Http\Controllers\Treasury\RangoAvaluoController;
 use App\Private\Http\Controllers\Treasury\UnidadMonetariaController;
 use App\Private\Http\Controllers\Treasury\VigenciaUnidadMonetariaController;
 use App\Private\Http\Controllers\Treasury\PredioTipoController;
@@ -70,7 +69,6 @@ Route::prefix('tasificar')->group(function () {
 
     Route::get('/process', fn () => inertia('Tasificar/Process'))->name('tasificar.process');
 
-    Route::resource('rango_avaluos', RangoAvaluoController::class)->withTrashed();
     Route::resource('estratificacions', EstratificacionController::class)->withTrashed();
 });
 

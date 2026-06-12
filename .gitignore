@@ -5,6 +5,7 @@
 /public/storage
 /storage/*.key
 /vendor
+docker/dev/financiero/src/
 .env
 .env.*
 !.env.example

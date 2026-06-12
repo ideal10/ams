@@ -2,11 +2,11 @@
 
 namespace App\Private\Models\Treasury;
 
-use App\Models\PrivateUser;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * Property Data Import Result
@@ -20,15 +20,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $filename Name of the file associated with the data import.
  * @property string $file Stored file associated with the data import.
  * @property string|null $exception Exception message if any error occurred during processing.
- * @property \Illuminate\Support\Collection $details Collection of details related to the data import.
- * @property \Illuminate\Support\Carbon|null $finished_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Collection $details Collection of details related to the data import.
+ * @property CarbonInterface|null $finished_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class PropertyDataImportResult extends Model
 {
     protected $fillable = ['type', 'file'];
+
     protected $appends = ['readable_type'];
+
     protected $hidden = ['file'];
 
     protected function casts(): array
@@ -49,6 +51,6 @@ class PropertyDataImportResult extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(PropertyDataImportResultDetail::class);
+        return $this->hasMany(PropertyDataImportResultDetail::class, 'import_result_id');
     }
 }

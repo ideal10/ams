@@ -2,15 +2,16 @@
 
 namespace Database\Factories\Admin\Models;
 
+use App\Admin\Models\AdminUser;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Admin\Models\AdminUser>
+ * @extends Factory<AdminUser>
  */
 class AdminUserFactory extends Factory
 {
-    protected $model = \App\Admin\Models\AdminUser::class;
+    protected $model = AdminUser::class;
 
     /**
      * Define the model's default state.
@@ -20,8 +21,8 @@ class AdminUserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
             'username' => fake()->unique()->userName(),
+            'name' => fake()->name(),
             'password' => Hash::make('password'),
         ];
     }

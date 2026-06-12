@@ -4,13 +4,19 @@ namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PropertyTaxController extends Controller
 {
     protected const INERTIA_PREFIX = 'property-tax';
+
+    public function __construct(
+        protected PropertyTaxCalculationService $taxService
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -55,10 +61,22 @@ class PropertyTaxController extends Controller
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
+        $assessmentsPage = LengthAwarePaginator::resolveCurrentPage('assessments');
+        $assessmentsCollection = collect($this->taxService->calculate($property))
+            ->sortByDesc('fiscal_year')
+            ->values();
+        $assessments = new LengthAwarePaginator(
+            $assessmentsCollection->forPage($assessmentsPage, 5),
+            $assessmentsCollection->count(),
+            5,
+            $assessmentsPage
+        );
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'records' => $records,
-            'owners' => $owners
+            'owners' => $owners,
+            'assessments' => $assessments,
         ]);
     }
 }

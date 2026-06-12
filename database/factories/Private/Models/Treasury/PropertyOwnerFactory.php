@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use App\Private\Models\Treasury\PropertyOwner;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<PropertyOwner>
+ * @extends Factory<PropertyOwner>
  */
 class PropertyOwnerFactory extends Factory
 {

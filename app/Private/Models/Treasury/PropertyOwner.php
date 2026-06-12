@@ -2,14 +2,15 @@
 
 namespace App\Private\Models\Treasury;
 
-use App\Enums\IdentificationType;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Enums\IdType;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Owner
@@ -21,15 +22,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $identification_number
  * @property string $order
  * @property bool $is_main Indicates if this owner is the main owner of the property.
- * @property \App\Private\Models\Treasury\Property $property The property associated with this owner.
+ * @property Property $property The property associated with this owner.
  * @property int $property_id The ID of the property associated with this owner.
- * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class PropertyOwner extends Model
 {
-    use HasUlids, HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected $fillable = [
         'fiscal_year',
@@ -37,14 +38,14 @@ class PropertyOwner extends Model
         'identification_type',
         'identification_number',
         'order',
-        'is_main'
+        'is_main',
     ];
 
     protected function casts(): array
     {
         return [
-            'identification_type' => IdentificationType::class,
-            'is_main' => 'boolean'
+            'identification_type' => IdType::class,
+            'is_main' => 'boolean',
         ];
     }
 
@@ -55,7 +56,7 @@ class PropertyOwner extends Model
     }
 
     /**
-     * @param array<int> $years
+     * @param  array<int>  $years
      */
     #[Scope]
     protected function years(Builder $query, array $years): void

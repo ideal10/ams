@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Private\Services\Treasury;
+
+use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
+use App\Private\Calculators\Treasury\PropertyTax\LateInterestCalculator;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
+use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
+use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use App\Private\Models\Treasury\PropertyTax\Statute;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+
+// TODO: Reimplement `getDueDate()`
+
+class PropertyTaxCalculationContextResolver
+{
+    public function resolve(
+        PropertyRecord $record,
+        bool $interest_enabled = true,
+        bool $incentive_discount_enabled = true,
+        bool $interest_discount_enabled = true,
+        ?CarbonInterface $to = null,
+        ?CarbonInterface $now = null,
+    ): CalculationContext {
+        $now ??= now();
+        $incentive_discount_enabled = $incentive_discount_enabled && $this->isCurrentFiscalYear($record, $now);
+        $statute = $this->resolveStatute($record, $now);
+        $incentive_discount_enabled = $incentive_discount_enabled &&
+            ! $this->hasPriorDebtBlockingIncentiveDiscount($record, $statute);
+
+        if ($statute->interest_start_year !== null) {
+            $interest_enabled = $record->fiscal_year >= $statute->interest_start_year;
+
+            if (
+                $interest_enabled &&
+                $statute->interest_start_month !== null &&
+                $this->isCurrentFiscalYear($record, $now)
+            ) {
+                $interest_enabled = $now->month >= $statute->interest_start_month;
+            }
+        }
+
+        $rate_settings = $this->resolveRateSettings($record);
+        $incentive_discount = null;
+        $interest_calculator = null;
+        $interest_discount = null;
+
+        if ($incentive_discount_enabled) {
+            $incentive_discount = $this->resolveIncentiveDiscount($record, $now);
+        }
+
+        if ($incentive_discount !== null) {
+            $interest_enabled = false;
+            $interest_discount_enabled = false;
+        }
+
+        if ($interest_enabled) {
+            $interest_calculator = $this->resolveInterestCalculator($record, $statute, $to, $now);
+        }
+
+        if ($interest_discount_enabled) {
+            $interest_discount = $this->resolveInterestDiscount($record);
+        }
+
+        return new CalculationContext(
+            record: $record,
+            statute: $statute,
+            rateSettings: $rate_settings,
+            interestEnabled: $interest_enabled,
+            incentiveDiscountEnabled: $incentive_discount_enabled,
+            interestDiscountEnabled: $interest_discount_enabled,
+            incentiveDiscount: $incentive_discount,
+            interestDiscount: $interest_discount,
+            interestCalculator: $interest_calculator,
+            now: $now,
+            to: $to,
+        );
+    }
+
+    public function resolveStatute(PropertyRecord $record, CarbonInterface $now): Statute
+    {
+        $statute = Statute::query()
+            ->inYearRange($record->fiscal_year)
+            ->when($this->isCurrentFiscalYear($record, $now), fn ($q) => $q->inMonthRange($now->month))
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($statute === null) {
+            throw new PropertyTaxCalculationException(
+                'No applicable statute found for the specified fiscal year.',
+                'exceptions.org.treasury.no_applicable_statute'
+            );
+        }
+
+        return $statute;
+    }
+
+    /**
+     * @return array<int, RateSetting>
+     */
+    public function resolveRateSettings(PropertyRecord $record): array
+    {
+        $rate_settings = RateSetting::query()
+            ->inYearRange($record->fiscal_year)
+            ->orderBy('created_at')
+            ->get();
+
+        $applicable_rate_settings = [];
+
+        foreach ($rate_settings as $rate_setting) {
+            if ($this->rateSettingApplies($rate_setting, $record)) {
+                if (collect($applicable_rate_settings)->contains('type', $rate_setting->type)) {
+                    throw new \RuntimeException("Rate setting of type '{$rate_setting->type}' already applied.");
+                }
+
+                $applicable_rate_settings[] = $rate_setting;
+            }
+        }
+
+        return $applicable_rate_settings;
+    }
+
+    public function resolveIncentiveDiscount(PropertyRecord $record, CarbonInterface $now): ?IncentiveDiscount
+    {
+        return IncentiveDiscount::query()
+            ->inYearRange($record->fiscal_year)
+            ->inMonthRange($now->month)
+            ->first();
+    }
+
+    public function resolveInterestCalculator(
+        PropertyRecord $record,
+        Statute $statute,
+        ?CarbonInterface $to,
+        CarbonInterface $now,
+    ): ?LateInterestCalculator {
+        try {
+            return LateInterestCalculator::fromDates(
+                $this->getInterestStartDate($record, $statute),
+                $to,
+                $now,
+            );
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
+    public function resolveInterestDiscount(PropertyRecord $record): ?InterestDiscount
+    {
+        return InterestDiscount::query()
+            ->inYearRange($record->fiscal_year)
+            ->first();
+    }
+
+    protected function isCurrentFiscalYear(PropertyRecord $record, CarbonInterface $now): bool
+    {
+        return $now->year == $record->fiscal_year;
+    }
+
+    protected function hasPriorDebtBlockingIncentiveDiscount(PropertyRecord $record, Statute $statute): bool
+    {
+        if ($statute->has_incentive_discount_on_debt) {
+            return false;
+        }
+
+        return $record->property()
+            ->whereHas('records', fn ($query) => $query
+                ->where('fiscal_year', '<', $record->fiscal_year)
+                ->whereNull('paid_at')
+            )
+            ->exists();
+    }
+
+    protected function getInterestStartDate(PropertyRecord $record, Statute $statute): CarbonInterface
+    {
+        $date = (new Carbon)->setYear((int) $record->fiscal_year)->startOfYear();
+
+        if ($statute->interest_start_month) {
+            $date->setMonth((int) $statute->interest_start_month)->endOfMonth();
+        }
+
+        return $date;
+    }
+
+    protected function rateSettingApplies(RateSetting $rate_setting, PropertyRecord $record): bool
+    {
+        foreach ($rate_setting->filters as $rate_filter) {
+            $callable = $rate_filter->type->callable();
+            if (! $callable($rate_filter->values, $record)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

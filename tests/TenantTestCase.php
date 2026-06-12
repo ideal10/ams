@@ -1,0 +1,46 @@
+<?php
+
+namespace Tests;
+
+use App\Models\Tenant;
+use Database\Factories\TenantFactory;
+
+class TenantTestCase extends TestCase
+{
+    protected ?Tenant $tenant = null;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        $this->initializeTenancy();
+    }
+
+    public function tearDown(): void
+    {
+        config([
+            'tenancy.queue_database_deletion' => null,
+        ]);
+
+        $this->tenant?->delete();
+
+        parent::tearDown();
+    }
+
+    public function initializeTenancy()
+    {
+        $this->artisan('migrate:fresh');
+
+        config([
+            'tenancy.queue_database_creation' => false,
+        ]);
+
+        $this->tenant = TenantFactory::new()->create();
+
+        $this->tenant->domains()->create([
+            'domain' => 'testing',
+        ]);
+
+        tenancy()->initialize($this->tenant);
+    }
+}

@@ -2,28 +2,25 @@
 
 namespace App\Private\Services\Financiero;
 
+use App\Private\Models\FinancieroUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class FinancieroAudit
 {
-    protected string $table;
-    protected string $function_table;
-    protected string $function_id_column;
-    protected \DateTimeZone|string|null $tz;
+    public function __construct(
+        protected string $table,
+        protected string $function_table,
+        protected string $function_id_column,
+        protected \DateTimeZone|string|null $tz = null
+    ) {}
 
-    public function __construct(string $table, string $function_table, string $function_id_column, \DateTimeZone|string|null $tz = null) {
-        $this->table = $table;
-        $this->function_table = $function_table;
-        $this->function_id_column = $function_id_column;
-        $this->tz = $tz;
-    }
-
-    public function insert(Request $request, string $strAccion, string $strConsecutivo, string $nombreFuncion) {
+    public function insert(Request $request, string $strAccion, string $strConsecutivo, string $nombreFuncion): void
+    {
         $DB = tenant()->legacyDatabase();
 
         try {
-            //$strAccion = strClean(ucwords(strtolower($strAccion)));
+            // $strAccion = strClean(ucwords(strtolower($strAccion)));
             $strAccion = ucwords(strtolower($strAccion));
             $nombreFuncion = ucwords(strtolower($nombreFuncion));
 
@@ -34,7 +31,7 @@ class FinancieroAudit
                 $DB->table($this->function_table)->insert(['id' => $intFuncion, 'nombre' => $nombreFuncion]);
             }
 
-            $usuario = $DB->table('usuarios')->where('usu_usu', $request->user()?->username)->first();
+            $usuario = FinancieroUser::findByUsername($DB, $request->user()?->username);
 
             $maxId = $DB->table($this->table)->max('id') ?? 0;
 
@@ -46,10 +43,10 @@ class FinancieroAudit
                 'usuario' => $usuario?->usu_usu,
                 'ip' => $request->ip(),
                 'fecha_hora' => now($this->tz)->format('Y-m-d H:i:s.v'),
-                'consecutivo' => $strConsecutivo
+                'consecutivo' => $strConsecutivo,
             ]);
         } catch (\Exception $e) {
-            Log::error('LegacyAudit insert exception: ' . $e->getMessage());
+            Log::error('LegacyAudit insert exception: '.$e->getMessage());
         } finally {
             tenant()->legacyDatabaseClose();
         }
