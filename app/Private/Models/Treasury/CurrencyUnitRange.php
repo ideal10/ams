@@ -17,12 +17,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property int $id
  * @property string $name
- * @property float|null $from_value
- * @property float|null $to_value
- * @property bool $is_from_infinity Indicates if the range starts from infinity (null from_value).
- * @property bool $is_to_infinity Indicates if the range ends at infinity (null to_value).
+ * @property float|null $start
+ * @property float|null $end
+ * @property bool $is_from_infinity Indicates if the range starts from infinity (`start` is null).
+ * @property bool $is_to_infinity Indicates if the range ends at infinity (`end` is null).
  * @property CurrencyUnit|null $currency_unit The currency unit associated with this range, if null it means the range is expressed in decimal units.
- * @property int|null $currency_unit_id
+ * @property int|null $unit_id
  * @property bool $is_decimal_unit Indicates if the range is expressed in decimal units (no currency unit).
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -32,21 +32,29 @@ class CurrencyUnitRange extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['name', 'from_value', 'to_value', 'currency_unit_id'];
+    protected $fillable = ['name', 'start', 'end', 'unit_id'];
 
     protected $appends = ['is_from_infinity', 'is_to_infinity'];
+
+    public function isInRange(float $value): bool
+    {
+        $value = $this->currency_unit ? $this->currency_unit->exchangeFrom($value) : $value;
+
+        return ($this->start === null || $value >= $this->start) &&
+                ($this->end === null || $value <= $this->end);
+    }
 
     protected function isFromInfinity(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->from_value === null,
+            get: fn () => $this->start === null,
         );
     }
 
     protected function isToInfinity(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->to_value === null,
+            get: fn () => $this->end === null,
         );
     }
 
@@ -59,6 +67,6 @@ class CurrencyUnitRange extends Model
 
     public function currency_unit(): BelongsTo
     {
-        return $this->belongsTo(CurrencyUnit::class);
+        return $this->belongsTo(CurrencyUnit::class, 'unit_id');
     }
 }

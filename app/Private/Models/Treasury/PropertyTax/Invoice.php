@@ -3,21 +3,24 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
  * Property Tax Invoice
  *
  * @property string $id
- * @property array $years Years for which the invoice was generated.
- * @property CarbonInterface $due_date Due date for the invoice.
+ * @property int $consecutive The consecutive number of the invoice
+ * @property int $amount The total amount of the invoice
+ * @property array<int> $years Years for which the invoice was generated
+ * @property CarbonInterface $due_date Due date for the invoice
  * @property string $barcode_string
  * @property string $barcode_bytes
- * @property Collection $assessments Property tax assessments associated with this invoice.
+ * @property Collection $assessments Property tax assessments associated with this invoice
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -28,42 +31,30 @@ class Invoice extends Model
 
     protected $table = 'property_tax_invoices';
 
+    protected $appends = ['amount'];
+
+    protected $guarded = [];
+
     protected function casts(): array
     {
         return ['years' => 'array'];
     }
 
-    public function assessments()
+    public function getAmountAttribute(): int
     {
-        return $this->morphToMany(Assessment::class, 'property_tax_assessable');
+        return $this->assessments()->sum('total');
+    }
+
+    public function assessments(): MorphToMany
+    {
+        return $this->morphToMany(
+            Assessment::class,
+            'document',
+            'property_tax_assessments_documents',
+        );
     }
 
     /*
-        protected function casts(): array
-        {
-            return ['data' => 'array'];
-        }
-
-        public static function getPagueHasta($vigencias, $now = null): \Carbon\CarbonInterface
-        {
-            $now ??= now();
-
-            $pague_hasta = $now;
-
-            $deuda = $vigencias->filter(function ($v) {
-                return $v['selected'] ?? $v['isSelected'] ?? false;
-            })
-            ->contains(function ($vigencia) use ($now) {
-                return $vigencia['total_intereses'] > 0 || $vigencia['vigencia'] < $now->year;
-            });
-
-            if (! $deuda) {
-                $pague_hasta = Descuento::lastDay($now);
-            }
-
-            return $pague_hasta;
-        }
-
         public static function generateBarcode($id, $total_liquidacion, $pague_hasta)
         {
             $DB = tenant()->legacyDatabase();
@@ -108,9 +99,6 @@ class Invoice extends Model
                 sprintf('%07d', $id) . '111005001' .
                 '(3900)' . sprintf('%010d', $total_liquidacion) .
                 '(96)' . (new Carbon($pague_hasta))->format('Ymd');
-
-
-
 
             return [
                 //'img' => DNS1DFacade::getBarcodePNG($barcode, 'C128'),

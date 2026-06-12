@@ -30,6 +30,17 @@ class CurrencyUnit extends Model
 
     protected $appends = ['latest_value'];
 
+    public function exchangeFrom(float $value): float
+    {
+        $latestValue = $this->latest_value;
+
+        if ($latestValue === null) {
+            return $value;
+        }
+
+        return $value / $latestValue->value;
+    }
+
     protected function latestValue(): Attribute
     {
         return Attribute::make(
@@ -39,6 +50,6 @@ class CurrencyUnit extends Model
 
     public function values(): HasMany
     {
-        return $this->hasMany(CurrencyUnitValue::class);
+        return $this->hasMany(CurrencyUnitValue::class, 'unit_id');
     }
 }

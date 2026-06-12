@@ -42,18 +42,6 @@ class AssessmentDetail extends Model
 
     protected $with = ['rate', 'assessment'];
 
-    /**
-     * Get the previous assessment detail, with the same type, from the previous assessment by fiscal year.
-     */
-    public function getPreviousDetail(bool $strict = true): ?self
-    {
-        return $this->assessment
-            ->getPreviousAssessment($strict)
-            ->details()
-            ->where('type', $this->type)
-            ->first();
-    }
-
     public function rate(): BelongsTo
     {
         return $this->belongsTo(RateSetting::class, 'rate_id');

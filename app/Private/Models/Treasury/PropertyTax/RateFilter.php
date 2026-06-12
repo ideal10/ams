@@ -3,11 +3,11 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Enums\Treasury\PropertyTax\RateFilterType;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Carbon\CarbonInterface;
 
 /**
  * Property Tax Rate Filter
@@ -36,12 +36,13 @@ class RateFilter extends Model
         ];
     }
 
-    public function rates(): BelongsToMany
+    public function rates(): MorphToMany
     {
-        return $this->belongsToMany(
+        return $this->morphToMany(
             RateSetting::class,
-            'property_tax_filter_rate',
-            'filter_id',
+            'modifier',
+            'property_tax_rate_modifiers',
+            'modifier_id',
             'rate_id'
         );
     }

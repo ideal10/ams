@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property PropertyDataImportResult $import_result The associated property data import result.
- * @property int $property_data_import_result_id ID of the associated property data import result.
+ * @property int $import_result_id ID of the associated property data import result.
  * @property int $line Line number in the file.
  * @property string|null $exception Error message if any.
  * @property CarbonInterface|null $date Specified date of the line.
@@ -39,10 +39,10 @@ class PropertyDataImportResultDetail extends Model
 {
     use HasFactory;
 
-    protected $guarded = ['id', 'property_data_import_result_id'];
+    protected $guarded = ['id', 'import_result_id'];
 
     public function import_result(): BelongsTo
     {
-        return $this->belongsTo(PropertyDataImportResult::class);
+        return $this->belongsTo(PropertyDataImportResult::class, 'import_result_id');
     }
 }

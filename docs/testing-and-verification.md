@@ -16,7 +16,7 @@ Target test placement:
 - `tests/Public/Feature`;
 - `tests/Public/Unit`.
 
-Use `tests/TestTenantCase.php` when a test needs tenant context.
+Use `tests/TenantTestCase.php` when a test needs tenant context.
 
 ## What to Test First
 

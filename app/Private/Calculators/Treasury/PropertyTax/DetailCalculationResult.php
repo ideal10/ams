@@ -22,18 +22,16 @@ readonly class DetailCalculationResult
     {
         $detail = new AssessmentDetail;
         $detail->type = $this->type;
-        $detail->rate_id = $this->rateSetting->id;
         $detail->value = $this->value;
         $detail->incentive_discount = $this->incentiveDiscount;
         $detail->interest = $this->interest;
         $detail->interest_discount = $this->interestDiscount;
         $detail->total = $this->total;
 
-        $detail->setRelation('rate', $this->rateSetting);
+        $detail->rate()->associate($this->rateSetting);
 
         if ($assessment !== null) {
-            $detail->assessment_id = $assessment->id;
-            $detail->setRelation('assessment', $assessment);
+            $detail->assessment()->associate($assessment);
         }
 
         return $detail;

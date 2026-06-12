@@ -19,7 +19,7 @@ class PropertyTaxCalculationService
     ) {}
 
     /**
-     * @return array<int, Assessment>
+     * @return array<Assessment>
      */
     public function calculate(
         Property $property,
@@ -87,6 +87,7 @@ class PropertyTaxCalculationService
         ?CarbonInterface $now,
     ): array {
         return $property->records()
+            ->whereNull('paid_at')
             ->orderBy('fiscal_year')
             ->get()
             ->map(fn (PropertyRecord $record) => $this->context_resolver->resolve(

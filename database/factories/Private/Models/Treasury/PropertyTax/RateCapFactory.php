@@ -1,14 +1,17 @@
 <?php
 
-namespace Database\Factories;
+namespace Database\Factories\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Models\Treasury\PropertyTax\RateCap;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Private\Models\Treasury\Descuento>
+ * @extends Factory<RateCap>
  */
-class DescuentoFactory extends Factory
+class RateCapFactory extends Factory
 {
+    protected $model = RateCap::class;
+
     /**
      * Define the model's default state.
      *
@@ -17,7 +20,6 @@ class DescuentoFactory extends Factory
     public function definition(): array
     {
         return [
-            'porcentaje' => $this->faker->numberBetween(1, 100)
         ];
     }
 }

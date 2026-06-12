@@ -5,7 +5,7 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 class FiscalYearAssessmentCalculator
 {
     public function __construct(
-        protected AssessmentDetailCalculator $detail_calculator = new AssessmentDetailCalculator,
+        protected AssessmentDetailCalculator $detail_calculator,
     ) {}
 
     public function calculate(CalculationContext $context): AssessmentCalculationResult

@@ -2,7 +2,10 @@
 
 namespace App\Private\Callables\Treasury\PropertyTax;
 
-use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
+use App\Private\Calculators\Treasury\PropertyTax\DetailCalculationResult;
+use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\RateSetting;
 
 class RateCapCallables
 {
@@ -11,9 +14,15 @@ class RateCapCallables
      *
      * @param array<float> $values The percentage of the amount of the previous detail to use as the cap amount (in $values[0]).
      */
-    public static function prevAmountPercentage(float $value, array $values, AssessmentDetail $detail): float
+    public static function prevAmountPercentage(float $value, array $values, PropertyRecord $record, RateSetting $rateSetting, CalculationContext $context): float
     {
-        $prevDetail = $detail->getPreviousDetail();
+        if ($context->previousResult === null) {
+            return $value;
+        }
+
+        $prevDetail = collect($context->previousResult->details)
+            ->first(fn (DetailCalculationResult $d): bool => $d->type === $rateSetting->type);
+
 
         if ($prevDetail === null) {
             return $value;

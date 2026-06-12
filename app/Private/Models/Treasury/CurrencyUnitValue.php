@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float $value
  * @property int $applies_in_year
  * @property CurrencyUnit $currency_unit
- * @property int $currency_unit_id
+ * @property int $unit_id
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -28,7 +28,7 @@ class CurrencyUnitValue extends Model
 {
     use HasFactory, InYearScope, SoftDeletes, TrashedAttribute;
 
-    protected $fillable = ['value', 'applies_in_year', 'currency_unit_id'];
+    protected $fillable = ['value', 'applies_in_year', 'unit_id'];
 
     #[Scope]
     public function latest(Builder $query): void
@@ -38,6 +38,6 @@ class CurrencyUnitValue extends Model
 
     public function currency_unit(): BelongsTo
     {
-        return $this->belongsTo(CurrencyUnit::class);
+        return $this->belongsTo(CurrencyUnit::class, 'unit_id');
     }
 }

@@ -55,6 +55,22 @@ return [
             ]) : [],
         ],
 
+        'pgsql' => [ // Connection for PostgreSQL database
+            'driver' => env('DB_DRIVER', 'pgsql'),
+            'url' => env('DB_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'ams'),
+            'username' => env('DB_USERNAME', ''),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'collation' => 'utf8_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => false,
+            'engine' => null,
+        ],
+
         'financiero' => [ // Connection for financiero database
             'driver' => env('DB_DRIVER', 'mariadb'),
             'url' => env('FINANCIERO_DB_URL'),

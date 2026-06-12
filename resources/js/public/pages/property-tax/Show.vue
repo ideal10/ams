@@ -8,12 +8,14 @@ import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
 defineProps<{
-    property: Property
-    records: LengthAwarePaginator<PropertyRecord>
-    owners: LengthAwarePaginator<PropertyOwner>
-    title?: string
+    property: Property,
+    records: LengthAwarePaginator<PropertyRecord>,
+    owners: LengthAwarePaginator<PropertyOwner>,
+    assessments: LengthAwarePaginator<PropertyTaxAssessment>,
+    title?: string,
 }>();
 
 const infoTab = ref<'general' | 'records' | 'owners'>('general');
@@ -51,12 +53,12 @@ watch(filters, (filters) => {
                         Información general
                     </button>
                 </li>
-                <!--
                 <li class="nav-item">
                     <button class="nav-link" :class="{ active: infoTab === 'records' }" @click="infoTab = 'records'">
                         Avalúos
                     </button>
                 </li>
+                <!--
                 <li class="nav-item">
                     <button class="nav-link" :class="{ active: infoTab === 'owners' }" @click="infoTab = 'owners'">
                         Propietarios
@@ -248,7 +250,35 @@ watch(filters, (filters) => {
             </ul>
 
             <section v-if="taxTab === 'general'">
+                <button type="button" class="mb-4 btn btn-outline-success">Pagar</button>
 
+                <Table :headers="['Vigencia', 'Avalúo', 'Tasa', 'Interes', 'Desc. Interes', 'Desc. Incentivo', 'Total']">
+                    <template #rows>
+                        <template v-for="assessment in assessments.data" :key="assessment.id">
+                            <tr>
+                                <td>{{ assessment.fiscal_year }}</td>
+                                <td align="right">{{ $print.numbers.currency(assessment.record?.appraisal_value) }}</td>
+                                <td></td>
+                                <td align="right">{{ $print.numbers.currency(assessment.total_interest) }}</td>
+                                <td align="right">{{ $print.numbers.currency(assessment.total_interest_discount) }}</td>
+                                <td align="right">{{ $print.numbers.currency(assessment.total_incentive_discount) }}</td>
+                                <td align="right">{{ $print.numbers.currency(assessment.total) }}</td>
+                            </tr>
+
+                            <tr v-for="detail in assessment.details">
+                                <td></td>
+                                <td>{{ detail.rate.type }}</td>
+                                <td align="right">{{ $print.numbers.decimal(detail.rate.value) }} x {{ $print.numbers.decimal(detail.rate.divisor) }}</td>
+                                <td align="right">{{ $print.numbers.currency(detail.interest) }}</td>
+                                <td align="right">{{ $print.numbers.currency(detail.interest_discount) }}</td>
+                                <td align="right">{{ $print.numbers.currency(detail.incentive_discount) }}</td>
+                                <td align="right">{{ $print.numbers.currency(detail.total) }}</td>
+                            </tr>
+                        </template>
+                    </template>
+                </Table>
+
+                <PaginatorLinks :paginator="assessments" />
             </section>
 
             <section v-if="taxTab === 'history'">

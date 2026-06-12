@@ -16,8 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property int $id
  * @property string $reason The reason for the tax forgiveness.
- * @property int $invoice The property tax invoice associated with this forgiveness.
- * @property int $property_tax_invoice_id The ID of the property tax invoice associated with this forgiveness.
+ * @property int $invoice_id The property tax invoice associated with this forgiveness.
  * @property string|null $ip The IP address from which the forgiveness was requested.
  * @property CarbonInterface|null $forgiven_at
  * @property CarbonInterface|null $deleted_at
@@ -30,12 +29,12 @@ class Forgiveness extends Model
 
     protected $table = 'property_tax_forgiveness';
 
-    protected $fillable = ['reason', 'property_tax_invoice_id'];
+    protected $guarded = ['ip'];
 
     protected $casts = ['forgiven_at' => 'datetime'];
 
     public function invoice(): BelongsTo
     {
-        return $this->belongsTo(Invoice::class);
+        return $this->belongsTo(Invoice::class, 'invoice_id');
     }
 }

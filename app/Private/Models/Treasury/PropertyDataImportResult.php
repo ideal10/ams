@@ -51,6 +51,6 @@ class PropertyDataImportResult extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(PropertyDataImportResultDetail::class);
+        return $this->hasMany(PropertyDataImportResultDetail::class, 'import_result_id');
     }
 }

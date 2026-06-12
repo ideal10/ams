@@ -3,16 +3,16 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestinationCode;
 
 class EconomicDestinationController extends Controller
 {
     protected const INERTIA_PREFIX = 'treasury/settings/EconomicDestination';
+
     protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.economic_destinations';
 
     public function index(): Response
@@ -21,16 +21,14 @@ class EconomicDestinationController extends Controller
             ->withTrashed()
             ->paginate(15);
 
-        return Inertia::render(static::INERTIA_PREFIX . '/Index', [
-            'destinoEconomicos' => $economicDestinations
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+            'destinoEconomicos' => $economicDestinations,
         ]);
     }
 
     public function create()
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Create', [
-            'availableCodes' => EconomicDestinationCode::available()
-        ]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Create');
     }
 
     public function store(Request $request)
@@ -38,23 +36,18 @@ class EconomicDestinationController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'codes' => 'required|array',
-            'codes.*.id' => 'required|exists:property_tax_economic_destination_codes,id'
+            'codes.*.id' => 'required|exists:property_tax_economic_destination_codes,id',
         ]);
 
         $economicDestination = EconomicDestination::create(['name' => $validated['name']]);
 
-        // Assign all the selected codes to the economic destination.
-        EconomicDestinationCode::whereIn('id', array_column($validated['codes'], 'id'))
-            ->update(['property_tax_economic_destination_id' => $economicDestination->id]);
-
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function edit(EconomicDestination $economicDestination)
     {
-        return Inertia::render(static::INERTIA_PREFIX . '/Edit', [
-            'economicDestination' => $economicDestination,
-            'codes' => EconomicDestinationCode::all()
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
+            'economicDestination' => $economicDestination
         ]);
     }
 
@@ -62,23 +55,11 @@ class EconomicDestinationController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'codes' => 'required|array',
-            'codes.*.id' => 'required|exists:property_tax_economic_destination_codes,id',
-            'codes.*.is_selected' => 'required|boolean',
         ]);
 
         $economicDestination->update(['name' => $validated['name']]);
 
-        // Assign all the newly selected codes to the economic destination.
-        // And remove the ones that were deselected.
-        foreach ($validated['codes'] as $code) {
-            EconomicDestinationCode::find($code['id'])?->update([
-                'property_tax_economic_destination_id' =>
-                    $code['is_selected'] ? $economicDestination->id : null
-            ]);
-        }
-
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function trashedToggle(EconomicDestination $economicDestination): RedirectResponse
@@ -94,9 +75,9 @@ class EconomicDestinationController extends Controller
 
     public function destroy(EconomicDestination $economicDestination)
     {
-        $economicDestination->codes()->update(['property_tax_economic_destination_id' => null]);
+        $economicDestination->codes()->update(['destination_id' => null]);
         $economicDestination->forceDelete();
 
-        return to_route(static::ROUTE_PREFIX . '.index');
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 }

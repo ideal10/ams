@@ -1,5 +1,8 @@
 <?php
 
+use App\Private\Models\Treasury\CurrencyUnit;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
+use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -9,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('private_users', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('username')->unique();
             $table->string('name');
             $table->string('email')->nullable();
@@ -23,7 +26,7 @@ return new class extends Migration
         });
 
         Schema::create('public_users', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('username')->nullable();
             $table->string('name');
             $table->string('email')->unique();
@@ -70,7 +73,7 @@ return new class extends Migration
             $table->string('name')->nullable();
             $table->decimal('start', 29, 2)->nullable();
             $table->decimal('end', 29, 2)->nullable();
-            $table->foreignId('unit_id')->constrained('currency_units')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->foreignIdFor(CurrencyUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
             $table->softDeletes();
             $table->timestamps();
         });
@@ -79,7 +82,7 @@ return new class extends Migration
             $table->id();
             $table->decimal('value', 29, 2);
             $table->year('applies_in_year');
-            $table->foreignId('unit_id')->constrained('currency_units')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->foreignIdFor(CurrencyUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
             $table->softDeletes();
             $table->timestamps();
         });
@@ -103,7 +106,7 @@ return new class extends Migration
         });
 
         Schema::create('properties', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('registration_number')->nullable();
             $table->string('cadastral_code')->unique('properties_unique');
             $table->softDeletes();
@@ -117,16 +120,8 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('property_tax_economic_destination_codes', function (Blueprint $table) {
-            $table->id();
-            $table->string('code')->unique('property_tax_economic_destination_codes_unique');
-            $table->unsignedBigInteger('destination_id')->nullable();
-            $table->softDeletes();
-            $table->timestamps();
-        });
-
         Schema::create('property_records', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->year('fiscal_year');
             $table->text('address');
             $table->decimal('appraisal_value', 29, 2);
@@ -135,11 +130,17 @@ return new class extends Migration
             $table->decimal('square_meters', 11, 2);
             $table->decimal('built_area', 11, 2);
             $table->char('property_id', 26);
-            $table->foreignId('property_type_id')->constrained('property_types')->cascadeOnUpdate()->cascadeOnDelete();
-            $table->foreignId('economic_destination_code_id')
-                ->constrained('property_tax_economic_destination_codes')
+            $table->foreignIdFor(PropertyType::class, 'property_type_id')
+                ->nullable()
                 ->cascadeOnUpdate()
                 ->cascadeOnDelete();
+            $table->string('economic_destination_code')->nullable();
+            $table->foreignIdFor(EconomicDestination::class, 'economic_destination_id')
+                ->nullable()
+                ->constrained('property_tax_economic_destinations')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+            $table->timestamp('paid_at')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
@@ -147,7 +148,7 @@ return new class extends Migration
         });
 
         Schema::create('property_owners', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->year('fiscal_year');
             $table->tinyText('name');
             $table->string('identification_type');
@@ -193,11 +194,20 @@ return new class extends Migration
             $table->boolean('has_incentive_discount_on_debt')->default(true);
             $table->year('interest_start_year')->nullable();
             $table->smallInteger('interest_start_month')->nullable();
+            $table->boolean('round_to_thousands')->default(false);
             $table->softDeletes();
             $table->timestamps();
         });
 
         Schema::create('property_tax_rate_filters', function (Blueprint $table) {
+            $table->id();
+            $table->string('type');
+            $table->json('values');
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('property_tax_rate_caps', function (Blueprint $table) {
             $table->id();
             $table->string('type');
             $table->json('values');
@@ -219,22 +229,21 @@ return new class extends Migration
             $table->boolean('has_interest')->default(true);
             $table->boolean('has_interest_discount')->default(true);
             $table->foreignId('statute_id')->constrained('property_tax_statutes')->cascadeOnUpdate()->cascadeOnDelete();
-            $table->unsignedBigInteger('filter_id')->nullable();
-            $table->unsignedBigInteger('cap_id')->nullable();
             $table->unsignedBigInteger('parent_rate_id')->nullable();
+            $table->string('parent_rate_type')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });
 
-        Schema::create('property_tax_filter_rate', function (Blueprint $table) {
+        Schema::create('property_tax_rate_modifiers', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('filter_id')->constrained('property_tax_rate_filters')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->morphs('modifier');
             $table->foreignId('rate_id')->constrained('property_tax_rate_settings')->cascadeOnUpdate()->cascadeOnDelete();
             $table->timestamps();
         });
 
         Schema::create('property_tax_account_statements', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->json('years');
             $table->timestamp('valid_before');
             $table->string('ip')->nullable();
@@ -243,17 +252,43 @@ return new class extends Migration
         });
 
         Schema::create('property_tax_invoices', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
+            $table->integer('consecutive');
+            $table->decimal('amount', 29, 2);
             $table->json('years');
+            $table->timestamp('due_date');
             $table->string('barcode_string');
-            $table->binary('barcode_bytes');
+            $table->binary('barcode_bytes')->nullable();
             $table->string('ip');
+            $table->timestamp('paid_at')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });
 
+        Schema::create('property_tax_clearance_certificates', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->string('ip')->nullable();
+            $table->ulid('private_user_id')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+
+            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
+        });
+
+        Schema::create('electronic_payments', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->decimal('amount', 29, 2);
+            $table->string('currency')->nullable();
+            $table->string('service_currency')->nullable();
+            $table->decimal('service_currency_rate', 8, 2)->nullable();
+            $table->ulidMorphs('payable');
+            $table->json('service_data')->nullable();
+            $table->timestamp('processed_at')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('property_tax_mass_account_generations', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('name')->nullable();
             $table->string('state')->default('pending');
             $table->decimal('minimum_debt', 29, 2)->default(0);
@@ -267,20 +302,19 @@ return new class extends Migration
         });
 
         Schema::create('property_tax_assessments', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->year('fiscal_year');
-            $table->decimal('total_value', 10, 2);
-            $table->decimal('total_interest', 10, 2)->nullable();
-            $table->decimal('total_incentive_discount', 10, 2)->nullable();
-            $table->decimal('total_interest_discount', 10, 2)->nullable();
-            $table->decimal('total', 10, 2);
+            $table->decimal('total_value', 29, 2);
+            $table->decimal('total_interest', 29, 2)->nullable();
+            $table->decimal('total_incentive_discount', 29, 2)->nullable();
+            $table->decimal('total_interest_discount', 29, 2)->nullable();
+            $table->decimal('total', 29, 2);
             $table->decimal('days_of_delay', 8, 2)->nullable();
-            $table->char('record_id', 26);
+            $table->ulid('record_id');
             $table->foreignId('statute_id')->constrained('property_tax_statutes')->cascadeOnUpdate()->cascadeOnDelete();
             $table->unsignedBigInteger('incentive_discount_id')->nullable();
             $table->unsignedBigInteger('interest_discount_id')->nullable();
-            $table->string('assessable_type')->nullable();
-            $table->char('assessable_id', 26)->nullable();
+            $table->ulidMorphs('assessable');
             $table->softDeletes();
             $table->timestamps();
 
@@ -288,14 +322,15 @@ return new class extends Migration
         });
 
         Schema::create('property_tax_assessment_details', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
-            $table->decimal('value', 10, 2);
-            $table->decimal('interest', 10, 2)->nullable();
-            $table->decimal('incentive_discount', 10, 2)->nullable();
-            $table->decimal('interest_discount', 10, 2)->nullable();
-            $table->decimal('total', 10, 2);
+            $table->ulid('id')->primary();
+            $table->string('type');
+            $table->decimal('value', 29, 2);
+            $table->decimal('interest', 29, 2)->nullable();
+            $table->decimal('incentive_discount', 29, 2)->nullable();
+            $table->decimal('interest_discount', 29, 2)->nullable();
+            $table->decimal('total', 29, 2);
             $table->foreignId('rate_id')->constrained('property_tax_rate_settings')->cascadeOnUpdate()->cascadeOnDelete();
-            $table->char('assessment_id', 26);
+            $table->ulid('assessment_id');
             $table->softDeletes();
             $table->timestamps();
 
@@ -303,8 +338,9 @@ return new class extends Migration
         });
 
         Schema::create('property_tax_forgiveness', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('reason');
+            //...
             $table->string('ip')->nullable();
             $table->timestamp('forgiven_at')->nullable();
             $table->softDeletes();
@@ -325,30 +361,67 @@ return new class extends Migration
 
         Schema::create('property_data_import_result_details', function (Blueprint $table) {
             $table->id();
-            $table->json('data');
+            $table->foreignId('import_result_id')
+                ->constrained('property_data_import_results')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+            $table->unsignedInteger('line')->nullable();
+            $table->text('exception')->nullable();
+            $table->date('date')->nullable();
+            $table->string('cadastral_code')->nullable();
+            $table->string('property_type')->nullable();
+            $table->string('owner_order')->nullable();
+            $table->string('owner_total')->nullable();
+            $table->string('stratum')->nullable();
+            $table->string('owner_name')->nullable();
+            $table->string('document_type')->nullable();
+            $table->string('document')->nullable();
+            $table->text('address')->nullable();
+            $table->string('economic_destination')->nullable();
+            $table->decimal('hectares', 11, 2)->nullable();
+            $table->decimal('square_meters', 11, 2)->nullable();
+            $table->decimal('constructed_area', 11, 2)->nullable();
+            $table->decimal('appraisal_value', 29, 2)->nullable();
             $table->timestamps();
+        });
+
+        Schema::create('property_tax_assessments_documents', function (Blueprint $table) {
+            $table->id();
+            $table->ulid('assessment_id');
+            $table->string('document_type');
+            $table->ulid('document_id');
+            $table->index(
+                ['document_type', 'document_id'],
+                'pta_docs_morph_idx'
+            );
+            $table->timestamps();
+
+            $table->foreign('assessment_id')->references('id')->on('property_tax_assessments')->cascadeOnUpdate()->cascadeOnDelete();
         });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('property_tax_assessments_documents');
         Schema::dropIfExists('property_data_import_result_details');
         Schema::dropIfExists('property_data_import_results');
         Schema::dropIfExists('property_tax_forgiveness');
         Schema::dropIfExists('property_tax_assessment_details');
         Schema::dropIfExists('property_tax_assessments');
         Schema::dropIfExists('property_tax_mass_account_generations');
+        Schema::dropIfExists('electronic_payments');
+        Schema::dropIfExists('property_tax_clearance_certificates');
         Schema::dropIfExists('property_tax_invoices');
         Schema::dropIfExists('property_tax_account_statements');
-        Schema::dropIfExists('property_tax_filter_rate');
+        Schema::dropIfExists('property_tax_rate_modifiers');
         Schema::dropIfExists('property_tax_rate_settings');
+        Schema::dropIfExists('property_tax_rate_caps');
         Schema::dropIfExists('property_tax_rate_filters');
         Schema::dropIfExists('property_tax_statutes');
         Schema::dropIfExists('property_tax_interest_discounts');
         Schema::dropIfExists('property_tax_incentive_discounts');
         Schema::dropIfExists('property_owners');
         Schema::dropIfExists('property_records');
-        Schema::dropIfExists('property_tax_economic_destination_codes');
         Schema::dropIfExists('property_tax_economic_destinations');
         Schema::dropIfExists('properties');
         Schema::dropIfExists('property_types');

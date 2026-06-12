@@ -3,21 +3,22 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
  * Property Tax Account Statement
  *
  * @property string $id
- * @property array<int> $years Years for which the statement was generated.
- * @property CarbonInterface $valid_before Valid before date for the statement.
- * @property string $ip The IP address from which the statement was generated.
- * @property Collection<Assessment> $assessments Property tax assessments associated with this statement.
+ * @property int $consecutive The consecutive number of the account statement
+ * @property array<int> $years Years for which the statement was generated
+ * @property CarbonInterface $valid_before Valid before date for the statement
+ * @property string $ip The IP address from which the statement was generated
+ * @property Collection $assessments Property tax assessments associated with this statement
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -28,13 +29,19 @@ class AccountStatement extends Model
 
     protected $table = 'property_tax_account_statements';
 
+    protected $guarded = ['ip'];
+
     protected function casts(): array
     {
         return ['years' => 'array', 'valid_before' => 'datetime'];
     }
 
-    public function assessments(): MorphMany
+    public function assessments(): MorphToMany
     {
-        return $this->morphMany(Assessment::class, 'assessable');
+        return $this->morphToMany(
+            Assessment::class,
+            'document',
+            'property_tax_assessments_documents',
+        );
     }
 }

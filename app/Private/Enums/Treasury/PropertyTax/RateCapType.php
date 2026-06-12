@@ -13,14 +13,14 @@ enum RateCapType: string
 
     case PREV_AMOUNT_PERCENTAGE = 'prev_amount_percentage';
 
-    protected function maps(): array
+    protected static function maps(): array
     {
         return [
             'labels' => [
-                self::PREV_AMOUNT_PERCENTAGE => self::LABEL_PREFIX.'.prev_amount_percentage',
+                self::PREV_AMOUNT_PERCENTAGE->value => self::LABEL_PREFIX.'.prev_amount_percentage',
             ],
             'callables' => [
-                self::PREV_AMOUNT_PERCENTAGE => [RateCapCallables::class, 'prevAmountPercentage'],
+                self::PREV_AMOUNT_PERCENTAGE->value => [RateCapCallables::class, 'prevAmountPercentage'],
             ],
         ];
     }

@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * Property Tax Clearance Certificate
  *
- * This model represents a property tax clearance certificate.
- * It is used to manage and track the issuance of tax clearance certificates for properties.
+ * This model represents a property tax clearance certificate
+ * It is used to manage and track the issuance of tax clearance certificates for properties
  *
  * @property int $id
  * @property CarbonInterface|null $deleted_at

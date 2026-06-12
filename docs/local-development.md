@@ -181,7 +181,7 @@ Test folders are split by subapp:
 - `tests/Private`;
 - `tests/Public`.
 
-`tests/TestTenantCase.php` can initialize tenancy for tests by setting:
+`tests/TenantTestCase.php` can initialize tenancy for tests by setting:
 
 ```php
 protected $tenancy = true;

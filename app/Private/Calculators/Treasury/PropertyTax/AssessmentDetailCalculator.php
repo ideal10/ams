@@ -11,15 +11,23 @@ class AssessmentDetailCalculator
         $value = $this->calculateValue($rate_setting, $context);
         $incentive_discount = $this->calculateIncentiveDiscount($rate_setting, $context, $value);
         $discounted_value = $this->applyMinValue($rate_setting, $value, $incentive_discount);
+        // Restore the gross value so interest is always calculated on the pre-discount base.
         $value = $discounted_value + ($incentive_discount ?? 0.0);
         $interest = $this->calculateInterest($rate_setting, $context, $value);
         $interest_discount = $this->calculateInterestDiscount($rate_setting, $context, $interest);
         $discounted_interest = ($interest ?? 0.0) - ($interest_discount ?? 0.0);
 
+        // Apply rate caps to the discounted_value. Caps receive the full $context so that
+        // callables such as prevAmountPercentage can access context->previousAssessment.
+        foreach ($rate_setting->caps as $cap) {
+            $callable = $cap->type->callable();
+            $discounted_value = $callable($discounted_value, $cap->values, $context->record, $rate_setting, $context);
+        }
+
         return new DetailCalculationResult(
             rateSetting: $rate_setting,
             type: $rate_setting->type,
-            value: $value,
+            value: $discounted_value + ($incentive_discount ?? 0.0),
             incentiveDiscount: $incentive_discount,
             interest: $interest,
             interestDiscount: $interest_discount,
@@ -46,6 +54,15 @@ class AssessmentDetailCalculator
     {
         if ($rate_setting->parent !== null) {
             return $this->calculateDiscounted($rate_setting->parent, $context);
+        }
+
+        if ($rate_setting->parent_rate_type !== null) {
+            $parent_rate_setting = collect($context->rateSettings)
+                ->firstWhere('type', $rate_setting->parent_rate_type);
+
+            if ($parent_rate_setting instanceof RateSetting) {
+                return $this->calculateDiscounted($parent_rate_setting, $context);
+            }
         }
 
         return $context->record->appraisal_value;

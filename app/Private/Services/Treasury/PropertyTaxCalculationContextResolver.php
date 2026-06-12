@@ -28,6 +28,8 @@ class PropertyTaxCalculationContextResolver
         $now ??= now();
         $incentive_discount_enabled = $incentive_discount_enabled && $this->isCurrentFiscalYear($record, $now);
         $statute = $this->resolveStatute($record, $now);
+        $incentive_discount_enabled = $incentive_discount_enabled &&
+            ! $this->hasPriorDebtBlockingIncentiveDiscount($record, $statute);
 
         if ($statute->interest_start_year !== null) {
             $interest_enabled = $record->fiscal_year >= $statute->interest_start_year;
@@ -82,8 +84,7 @@ class PropertyTaxCalculationContextResolver
     {
         $statute = Statute::query()
             ->inYearRange($record->fiscal_year)
-            ->when($this->isCurrentFiscalYear($record, $now), fn ($q) => $q->inMonthRange($now->month)
-            )
+            ->when($this->isCurrentFiscalYear($record, $now), fn ($q) => $q->inMonthRange($now->month))
             ->orderByDesc('created_at')
             ->first();
 
@@ -157,6 +158,20 @@ class PropertyTaxCalculationContextResolver
     protected function isCurrentFiscalYear(PropertyRecord $record, CarbonInterface $now): bool
     {
         return $now->year == $record->fiscal_year;
+    }
+
+    protected function hasPriorDebtBlockingIncentiveDiscount(PropertyRecord $record, Statute $statute): bool
+    {
+        if ($statute->has_incentive_discount_on_debt) {
+            return false;
+        }
+
+        return $record->property()
+            ->whereHas('records', fn ($query) => $query
+                ->where('fiscal_year', '<', $record->fiscal_year)
+                ->whereNull('paid_at')
+            )
+            ->exists();
     }
 
     protected function getInterestStartDate(PropertyRecord $record, Statute $statute): CarbonInterface
