@@ -84,7 +84,7 @@ const Print = {
         currency: (
             value: undefined | null | number | bigint | Intl.StringNumericLiteral,
             currency: string = 'COP',
-            currencyDisplay?: keyof Intl.NumberFormatOptionsCurrencyDisplayRegistry,
+            currencyDisplay: keyof Intl.NumberFormatOptionsCurrencyDisplayRegistry = 'symbol',
             locales?: Intl.LocalesArgument
         ): string => {
             if (value === undefined || value === null) {
@@ -92,7 +92,7 @@ const Print = {
             }
 
             return new Intl.NumberFormat(locales || Print.getAppLocale(), {
-                style: 'currency', maximumFractionDigits: 0, useGrouping: true, currencySign: 'accounting', currency, currencyDisplay
+                style: 'currency', maximumFractionDigits: 0, useGrouping: true, currency, currencyDisplay
             }).format(value);
         }
     },
