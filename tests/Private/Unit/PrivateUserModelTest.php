@@ -3,10 +3,9 @@
 namespace Tests\Private\Unit;
 
 use App\Private\Models\PrivateUser;
-use Database\Factories\PrivateUserFactory;
-use Tests\TenantTestCase;
+use Tests\TestCase;
 
-class PrivateUserModelTest extends TenantTestCase
+class PrivateUserModelTest extends TestCase
 {
     public function test_private_user_model_contract_matches_auth_configuration(): void
     {
@@ -21,7 +20,7 @@ class PrivateUserModelTest extends TenantTestCase
 
     public function test_private_user_factory_makes_current_model(): void
     {
-        $user = PrivateUserFactory::new()->make();
+        $user = PrivateUser::factory()->make();
 
         $this->assertInstanceOf(PrivateUser::class, $user);
         $this->assertNotEmpty($user->username);

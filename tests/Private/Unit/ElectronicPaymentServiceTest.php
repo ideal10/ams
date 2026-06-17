@@ -4,10 +4,11 @@ namespace Tests\Private\Unit;
 
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Models\Treasury\ElectronicPayment;
-use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Services\Treasury\WompiElectronicPaymentService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Tests\TenantTestCase;
@@ -33,7 +34,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'has_incentive_discount' => false,
             'has_interest' => false,
             'has_interest_discount' => false,
-            'statute_id' => $statute->id
+            'statute_id' => $statute->id,
         ]);
 
         $invoice_service = app(PropertyTaxDocumentGenerationService::class);
@@ -52,7 +53,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'test_mode' => true,
             'entity_code' => '1076175',
             'api_key' => '484E347A41427768324B7676656F396867596276636B50514C79586547504450',
-            'service_code' => '1001'
+            'service_code' => '1001',
         ]);
 
         $ecollect_service = app(EcollectElectronicPaymentService::class, ['settings' => $settings]);
@@ -62,5 +63,21 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $this->assertArrayHasKey('ReturnCode', $payment->service_data);
         $this->assertSame('SUCCESS', $payment->service_data['ReturnCode']);
         $this->assertArrayHasKey('TicketId', $payment->service_data);
+    }
+
+    public function test_ecollect_service_throws_on_wrong_settings_type(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $settings = new ElectronicPaymentSetting(['type' => 'wompi', 'test_mode' => true]);
+        app(EcollectElectronicPaymentService::class, ['settings' => $settings]);
+    }
+
+    public function test_wompi_service_throws_on_wrong_settings_type(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $settings = new ElectronicPaymentSetting(['type' => 'ecollect', 'test_mode' => true]);
+        app(WompiElectronicPaymentService::class, ['settings' => $settings]);
     }
 }

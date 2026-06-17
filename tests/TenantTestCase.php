@@ -9,14 +9,14 @@ class TenantTestCase extends TestCase
 {
     protected ?Tenant $tenant = null;
 
-    public function setUp(): void
+    protected function setUp(): void
     {
         parent::setUp();
 
         $this->initializeTenancy();
     }
 
-    public function tearDown(): void
+    protected function tearDown(): void
     {
         config([
             'tenancy.queue_database_deletion' => null,

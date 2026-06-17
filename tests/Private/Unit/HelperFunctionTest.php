@@ -2,9 +2,9 @@
 
 namespace Tests\Private\Unit;
 
-use Tests\TenantTestCase;
+use Tests\TestCase;
 
-class HelperFunctionTest extends TenantTestCase
+class HelperFunctionTest extends TestCase
 {
     public function test_str_censor_censors_each_word_by_default(): void
     {
