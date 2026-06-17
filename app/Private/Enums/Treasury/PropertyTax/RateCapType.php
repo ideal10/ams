@@ -12,15 +12,24 @@ enum RateCapType: string
     protected const LABEL_PREFIX = 'org.treasury.property_tax_rate_cap_type';
 
     case PREV_AMOUNT_PERCENTAGE = 'prev_amount_percentage';
+    case PREV_AMOUNT_PERCENTAGE_INCREASE = 'prev_amount_percentage_increase';
+    case LAW44_OF_1990 = 'law44_of_1990';
+    case LAW1995_OF_2019 = 'law1995_of_2019';
 
     protected static function maps(): array
     {
         return [
             'labels' => [
                 self::PREV_AMOUNT_PERCENTAGE->value => self::LABEL_PREFIX.'.prev_amount_percentage',
+                self::PREV_AMOUNT_PERCENTAGE_INCREASE->value => self::LABEL_PREFIX.'.prev_amount_percentage_increase',
+                self::LAW44_OF_1990->value => self::LABEL_PREFIX.'.law44_of_1990',
+                self::LAW1995_OF_2019->value => self::LABEL_PREFIX.'.law1995_of_2019',
             ],
             'callables' => [
                 self::PREV_AMOUNT_PERCENTAGE->value => [RateCapCallables::class, 'prevAmountPercentage'],
+                self::PREV_AMOUNT_PERCENTAGE_INCREASE->value => [RateCapCallables::class, 'prevAmountPercentageIncrease'],
+                self::LAW44_OF_1990->value => [RateCapCallables::class, 'law44of1990'],
+                self::LAW1995_OF_2019->value => [RateCapCallables::class, 'law1995of2019'],
             ],
         ];
     }

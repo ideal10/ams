@@ -2,18 +2,30 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Calculators\Treasury\PropertyTax\AssessmentCalculationResult;
 use App\Private\Calculators\Treasury\PropertyTax\AssessmentDetailCalculator;
 use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
+use App\Private\Calculators\Treasury\PropertyTax\DetailCalculationResult;
+use App\Private\Calculators\Treasury\PropertyTax\FiscalYearAssessmentCalculator;
 use App\Private\Calculators\Treasury\PropertyTax\LateInterestCalculator;
 use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
+use App\Private\Callables\Treasury\PropertyTax\RateCapCallables;
+use App\Private\Callables\Treasury\PropertyTax\RateFilterCallables;
+use App\Private\Enums\Treasury\PropertyTax\RateCapType;
 use App\Private\Models\Treasury\InterestRate;
+use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TenantTestCase;
 
 class TreasuryCalculationTest extends TenantTestCase
@@ -177,45 +189,695 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(1000.0, $detail->total);
     }
 
-    public function test_property_tax_calculator_calculates_contexts_without_shared_state(): void
+    public function test_property_tax_calculator_delegates_to_fiscal_year_calculator_and_threads_results(): void
     {
-        $first_record = new PropertyRecord([
-            'fiscal_year' => 2026,
-            'appraisal_value' => 100000,
+        // Two consecutive fiscal years — the earlier must flow into the later as previousAssessment.
+        // This is the mechanism that allows rate-cap callables to reference prior-year totals
+        // without requiring those assessments to be persisted first.
+        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]);
+        $record_2026 = new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 200_000]);
+
+        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+        $context_2026 = $this->context(record: $record_2026, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], 1000.0, 0.0, 0.0, 0.0, 1000.0);
+        $result_2026 = new AssessmentCalculationResult($context_2026, [], 2000.0, 0.0, 0.0, 0.0, 2000.0);
+
+        /** @var array<CalculationContext> $received */
+        $received = [];
+
+        $this->mock(FiscalYearAssessmentCalculator::class)
+            ->shouldReceive('calculate')
+            ->twice()
+            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2025, $result_2026): AssessmentCalculationResult {
+                $received[] = $ctx;
+
+                return (int) $ctx->record->fiscal_year === 2025 ? $result_2025 : $result_2026;
+            });
+
+        $results = app(PropertyTaxCalculator::class)->calculate([$context_2025, $context_2026]);
+
+        // Both results returned in input order
+        $this->assertCount(2, $results);
+        $this->assertSame($result_2025, $results[0]);
+        $this->assertSame($result_2026, $results[1]);
+
+        // DB had no prior assessments (fresh tenant DB) → first context gets null
+        $this->assertNull($received[0]->previousAssessment);
+
+        // Second context receives the first result as previousAssessment — this is the threading contract
+        $this->assertSame($result_2025, $received[1]->previousAssessment);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MULTI-YEAR DEBT — DB PREVIOUS ASSESSMENT RETRIEVAL
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * When the previous fiscal year's record is paid, only the current year's
+     * context is passed to the calculator. The calculator must still look up the
+     * paid year's persisted assessment from the DB and thread it as previousAssessment
+     * — this ensures rate-cap callables can reference the prior year even when it is
+     * no longer part of the active debt.
+     */
+    public function test_paid_prior_year_persisted_assessment_is_loaded_from_db_and_threaded(): void
+    {
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2023, 'applies_to_year' => 2026]);
+        $property = PropertyFactory::new()->create();
+
+        $record_2024 = $property->records()->create([
+            'fiscal_year' => 2024,
+            'paid_at' => now(), // paid — excluded from new calculation contexts
+            'address' => 'Calle 1', 'appraisal_value' => 100_000,
+            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
         ]);
-        $second_record = new PropertyRecord([
-            'fiscal_year' => 2025,
-            'appraisal_value' => 200000,
+        $persisted_2024 = $this->persistAssessment($record_2024, $statute, total: 1_000.0);
+
+        // Only 2025 context flows in (2024 is paid, service wouldn't include it)
+        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
+        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+
+        /** @var CalculationContext|null $received */
+        $received = null;
+        $this->mock(FiscalYearAssessmentCalculator::class)
+            ->shouldReceive('calculate')->once()
+            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2025) {
+                $received = $ctx;
+
+                return $result_2025;
+            });
+
+        app(PropertyTaxCalculator::class)->calculate([$context_2025]);
+
+        $this->assertNotNull($received);
+        $this->assertInstanceOf(Assessment::class, $received->previousAssessment);
+        $this->assertSame($persisted_2024->id, $received->previousAssessment->id);
+    }
+
+    /**
+     * When a prior fiscal year has an unpaid debt with a persisted assessment
+     * (e.g., from a draft invoice run), and only the next year is being recalculated,
+     * that prior assessment must still be fetched and threaded — the query is purely
+     * fiscal-year based, not payment-status based.
+     */
+    public function test_unpaid_prior_year_persisted_assessment_is_loaded_from_db_and_threaded(): void
+    {
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2023, 'applies_to_year' => 2026]);
+        $property = PropertyFactory::new()->create();
+
+        $record_2024 = $property->records()->create([
+            'fiscal_year' => 2024,
+            'paid_at' => null, // still unpaid — but we are selectively recalculating 2025 only
+            'address' => 'Calle 1', 'appraisal_value' => 100_000,
+            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
         ]);
-        $rate = new RateSetting([
+        $persisted_2024 = $this->persistAssessment($record_2024, $statute, total: 1_000.0);
+
+        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
+        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+
+        /** @var CalculationContext|null $received */
+        $received = null;
+        $this->mock(FiscalYearAssessmentCalculator::class)
+            ->shouldReceive('calculate')->once()
+            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2025) {
+                $received = $ctx;
+
+                return $result_2025;
+            });
+
+        app(PropertyTaxCalculator::class)->calculate([$context_2025]);
+
+        $this->assertNotNull($received);
+        $this->assertInstanceOf(Assessment::class, $received->previousAssessment);
+        $this->assertSame($persisted_2024->id, $received->previousAssessment->id);
+    }
+
+    /**
+     * Mixed scenario: the year before the unpaid debt period is paid (assessment
+     * in DB); the current run covers two consecutive unpaid years. The DB assessment
+     * threads into the first context; the in-memory result of the first year threads
+     * into the second — exactly what rate-cap callables (e.g., norma predial) rely on.
+     */
+    public function test_mixed_paid_and_unpaid_years_threads_db_then_in_memory(): void
+    {
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2022, 'applies_to_year' => 2026]);
+        $property = PropertyFactory::new()->create();
+
+        $record_2023 = $property->records()->create([
+            'fiscal_year' => 2023,
+            'paid_at' => now(), // paid — has a persisted assessment, but excluded from contexts
+            'address' => 'Calle 1', 'appraisal_value' => 80_000,
+            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
+        ]);
+        $persisted_2023 = $this->persistAssessment($record_2023, $statute, total: 800.0);
+
+        // Two unpaid years come in as contexts
+        $record_2024 = new PropertyRecord(['fiscal_year' => 2024, 'appraisal_value' => 100_000]);
+        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
+        $context_2024 = $this->context(record: $record_2024, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+
+        $result_2024 = new AssessmentCalculationResult($context_2024, [], 1_000.0, 0.0, 0.0, 0.0, 1_000.0);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+
+        $received = [];
+        $this->mock(FiscalYearAssessmentCalculator::class)
+            ->shouldReceive('calculate')->twice()
+            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2024, $result_2025) {
+                $received[] = $ctx;
+
+                return (int) $ctx->record->fiscal_year === 2024 ? $result_2024 : $result_2025;
+            });
+
+        $results = app(PropertyTaxCalculator::class)->calculate([$context_2024, $context_2025]);
+
+        $this->assertCount(2, $results);
+
+        // 2024 context receives the paid-year DB assessment as its previousAssessment
+        $this->assertInstanceOf(Assessment::class, $received[0]->previousAssessment);
+        $this->assertSame($persisted_2023->id, $received[0]->previousAssessment->id);
+
+        // 2025 context receives the in-memory 2024 result — NOT the DB assessment
+        $this->assertSame($result_2024, $received[1]->previousAssessment);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // RATE FILTER CALLABLES
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_rate_filter_callable_stratum_matches_when_in_list(): void
+    {
+        $record = new PropertyRecord(['stratum' => 3]);
+        $this->assertTrue(RateFilterCallables::stratumMatches([1, 2, 3], $record));
+        $this->assertFalse(RateFilterCallables::stratumMatches([4, 5], $record));
+    }
+
+    public function test_rate_filter_callable_property_type_matches(): void
+    {
+        $record = new PropertyRecord(['property_type_id' => 'abc-001']);
+        $this->assertTrue(RateFilterCallables::propertyTypeMatches(['abc-001', 'abc-002'], $record));
+        $this->assertFalse(RateFilterCallables::propertyTypeMatches(['xyz-999'], $record));
+    }
+
+    public function test_rate_filter_callable_economic_destination_matches(): void
+    {
+        $record = new PropertyRecord(['economic_destination_id' => 'dest-7']);
+        $this->assertTrue(RateFilterCallables::economicDestinationMatches(['dest-7'], $record));
+        $this->assertFalse(RateFilterCallables::economicDestinationMatches(['dest-1', 'dest-2'], $record));
+    }
+
+    public function test_rate_filter_callable_economic_destination_code_matches(): void
+    {
+        $record = new PropertyRecord(['economic_destination_code' => 'R']);
+        $this->assertTrue(RateFilterCallables::economicDestinationCodeMatches(['R', 'S'], $record));
+        $this->assertFalse(RateFilterCallables::economicDestinationCodeMatches(['U'], $record));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // RATE CAP CALLABLES
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_rate_cap_prev_amount_percentage_applies_cap_and_mutates_value(): void
+    {
+        // Previous year: property rate total = 1000. Cap at 120% → cap amount = 1200.
+        // Current value 1500 must be capped to 1200.
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = $this->context(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000]),
+            interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false,
+        );
+        $context = new CalculationContext(
+            record: $context->record, statute: $context->statute, rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: $context->now, to: null, previousAssessment: $prevResult,
+        );
+
+        $value = 1500.0;
+        $capped = RateCapCallables::prevAmountPercentage($value, [120], $rate, $context);
+
+        $this->assertTrue($capped);
+        $this->assertSame(1200.0, $value);
+    }
+
+    public function test_rate_cap_prev_amount_percentage_does_not_cap_when_below_limit(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 110_000]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        $value = 1100.0; // under 120% cap of 1200
+        $capped = RateCapCallables::prevAmountPercentage($value, [120], $rate, $context);
+
+        $this->assertFalse($capped);
+        $this->assertSame(1100.0, $value); // unchanged
+    }
+
+    public function test_rate_cap_prev_amount_percentage_increase_applies_cap(): void
+    {
+        // prevAmountPercentageIncrease: cap = prevTotal + (prevTotal * pct/100)
+        // prevTotal=1000, pct=20 → cap=1200. value=1500 → capped to 1200.
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        $value = 1500.0;
+        $capped = RateCapCallables::prevAmountPercentageIncrease($value, [20], $rate, $context);
+
+        $this->assertTrue($capped);
+        $this->assertSame(1200.0, $value);
+    }
+
+    public function test_rate_cap_does_not_apply_without_previous_assessment(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: null,
+        );
+
+        $value = 1500.0;
+        // No previousAssessment → callable returns early (falsy), value unchanged
+        $result = RateCapCallables::prevAmountPercentage($value, [120], $rate, $context);
+
+        $this->assertFalse((bool) $result);
+        $this->assertSame(1500.0, $value);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // LAW 44 OF 1990 CAP
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_law44_returns_false_when_no_previous_assessment(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $context = $this->context(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
+            interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false,
+        );
+
+        $value = 2000.0;
+        $result = RateCapCallables::law44of1990($value, [80], $rate, $context);
+
+        $this->assertFalse($result);
+        $this->assertSame(2000.0, $value);
+    }
+
+    public function test_law44_returns_false_when_new_construction(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 80.0]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        $value = 2000.0;
+        $result = RateCapCallables::law44of1990($value, [80], $rate, $context);
+
+        $this->assertFalse($result);
+        $this->assertSame(2000.0, $value);
+    }
+
+    public function test_law44_applies_cap_when_guards_pass(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 55.0]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
+        $value = 2000.0;
+        $result = RateCapCallables::law44of1990($value, [80], $rate, $context);
+
+        $this->assertTrue($result);
+        $this->assertSame(1800.0, $value);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // LAW 1995 OF 2019 CAP
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_law1995_returns_false_when_no_previous_assessment(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $context = $this->context(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 100_000, 'economic_destination_code' => 'U']),
+            interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false,
+        );
+
+        $value = 2000.0;
+        $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
+
+        $this->assertFalse($result);
+        $this->assertSame(2000.0, $value);
+    }
+
+    /**
+     * @dataProvider residentialDestinationCodes
+     */
+    public function test_law1995_returns_false_for_residential_destination_code(string $code): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 50.0, 'economic_destination_code' => $code]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        $value = 2000.0;
+        $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
+
+        $this->assertFalse($result);
+        $this->assertSame(2000.0, $value);
+    }
+
+    public static function residentialDestinationCodes(): array
+    {
+        return [['R'], ['S']];
+    }
+
+    public function test_law1995_returns_false_when_new_construction(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 80.0, 'economic_destination_code' => 'U']),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        $value = 2000.0;
+        $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
+
+        $this->assertFalse($result);
+        $this->assertSame(2000.0, $value);
+    }
+
+    public function test_law1995_applies_cap_when_guards_pass(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 55.0, 'economic_destination_code' => 'U']),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
+        $value = 2000.0;
+        $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
+
+        $this->assertTrue($result);
+        $this->assertSame(1800.0, $value);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // RATE CAP TYPE ENUM
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_rate_cap_type_enum_resolves_all_cases_to_callable(): void
+    {
+        $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
+        $context = $this->context(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 100_000]),
+            interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false,
+        );
+
+        foreach (RateCapType::cases() as $case) {
+            $callable = $case->callable();
+            $this->assertIsCallable($callable);
+
+            $value = 1000.0;
+            ($callable)($value, [0], $rate, $context);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PROPERTY TAX CALCULATION SERVICE
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_calculation_service_calculate_returns_unsaved_assessment_models(): void
+    {
+        $property = $this->createPropertyWithStatuteAndRate();
+
+        $service = app(PropertyTaxCalculationService::class);
+        $assessments = $service->calculate($property, now: Carbon::parse('2026-02-01'));
+
+        $this->assertCount(1, $assessments);
+        $this->assertNull($assessments[0]->id); // not persisted
+        $this->assertSame(100.0, $assessments[0]->total_value); // 10000 * 10 / 1000
+    }
+
+    public function test_calculation_service_calculate_and_persist_saves_to_database(): void
+    {
+        $property = $this->createPropertyWithStatuteAndRate();
+
+        $service = app(PropertyTaxCalculationService::class);
+        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01'));
+
+        $this->assertCount(1, $assessments);
+        $this->assertNotNull($assessments[0]->id);
+        $this->assertDatabaseHas('property_tax_assessments', ['id' => $assessments[0]->id]);
+        $this->assertDatabaseHas('property_tax_assessment_details', ['assessment_id' => $assessments[0]->id]);
+    }
+
+    private function createPropertyWithStatuteAndRate(): Property
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10_000])
+            ->create();
+
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2026, 'applies_to_year' => 2026]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        return $property;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // FISCAL YEAR ASSESSMENT CALCULATOR
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * With two rate settings, FiscalYearAssessmentCalculator must call
+     * AssessmentDetailCalculator for each and sum all five total fields.
+     */
+    public function test_fiscal_year_assessment_calculator_aggregates_details_from_all_rate_settings(): void
+    {
+        $record = new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 100_000]);
+
+        $rate_a = new RateSetting([
             'type' => 'property',
             'value' => 10,
             'divisor' => 1000,
-            'has_incentive_discount' => false,
-            'has_interest' => false,
-            'has_interest_discount' => false,
+            'has_incentive_discount' => true,
+            'has_interest' => true,
+            'has_interest_discount' => true,
+        ]);
+        $rate_b = new RateSetting([
+            'type' => 'fire_department',
+            'value' => 5,
+            'divisor' => 1000,
+            'has_incentive_discount' => true,
+            'has_interest' => true,
+            'has_interest_discount' => true,
         ]);
 
-        $first_context = $this->context(
-            record: $first_record,
+        $incentive = new IncentiveDiscount(['value' => 10]);
+        $interest_discount = new InterestDiscount(['value' => 50]);
+        $interest_calculator = new LateInterestCalculator(
+            Carbon::parse('2026-01-01'),
+            Carbon::parse('2026-01-31'),
+            new InterestRate(['applies_in_year' => 2026, 'applies_in_month' => 1, 'late_rate' => 36.6, 'current_rate' => 0]),
+        );
+
+        $context = $this->context(
+            record: $record,
+            interest_enabled: true,
+            incentive_discount_enabled: true,
+            interest_discount_enabled: true,
+            incentive_discount: $incentive,
+            interest_discount: $interest_discount,
+            interest_calculator: $interest_calculator,
+            rate_settings: [$rate_a, $rate_b],
+        );
+
+        $result = (new FiscalYearAssessmentCalculator(new AssessmentDetailCalculator))->calculate($context);
+
+        // rate_a: 100_000 * 10 / 1000 = 1000 value; rate_b: 100_000 * 5 / 1000 = 500
+        $this->assertSame(1500.0, $result->totalValue);
+        $this->assertCount(2, $result->details);
+
+        // Both detail totals must add up to the result total
+        $detail_sum = array_sum(array_map(fn ($d) => $d->total, $result->details));
+        $this->assertSame($result->total, $detail_sum);
+
+        // Incentive discounts accumulated (10% of 1000 + 10% of 500)
+        $this->assertSame(150.0, $result->totalIncentiveDiscount);
+
+        // Interest uses pre-discount value and currency_round (ceil): ceil(1000*36.6/365*30/100)=31, ceil(500*…)=16
+        $this->assertSame(47.0, $result->totalInterest);
+    }
+
+    /**
+     * An empty rate-settings list must produce a zero-value result, not an error.
+     */
+    public function test_fiscal_year_assessment_calculator_with_no_rate_settings_returns_zero_totals(): void
+    {
+        $record = new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 100_000]);
+
+        $context = $this->context(
+            record: $record,
             interest_enabled: false,
             incentive_discount_enabled: false,
             interest_discount_enabled: false,
-            rate_settings: [$rate],
-        );
-        $second_context = $this->context(
-            record: $second_record,
-            interest_enabled: false,
-            incentive_discount_enabled: false,
-            interest_discount_enabled: false,
-            rate_settings: [$rate],
+            rate_settings: [],
         );
 
-        $results = (new PropertyTaxCalculator)->calculate([$first_context, $second_context]);
+        $result = (new FiscalYearAssessmentCalculator(new AssessmentDetailCalculator))->calculate($context);
 
-        $this->assertCount(2, $results);
-        $this->assertSame(1000.0, $results[0]->total);
-        $this->assertSame(2000.0, $results[1]->total);
+        $this->assertSame(0.0, $result->totalValue);
+        $this->assertSame(0.0, $result->totalIncentiveDiscount);
+        $this->assertSame(0.0, $result->totalInterest);
+        $this->assertSame(0.0, $result->totalInterestDiscount);
+        $this->assertSame(0.0, $result->total);
+        $this->assertCount(0, $result->details);
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+
+    /**
+     * Insert a minimal assessment into the DB and return it as an Eloquent model.
+     * Uses DB::table() directly to avoid assessable morph validation.
+     */
+    private function persistAssessment(PropertyRecord $record, Statute $statute, float $total): Assessment
+    {
+        $id = (string) Str::ulid();
+
+        DB::table('property_tax_assessments')->insert([
+            'id' => $id,
+            'fiscal_year' => $record->fiscal_year,
+            'total_value' => $total,
+            'total_interest' => null,
+            'total_incentive_discount' => null,
+            'total_interest_discount' => null,
+            'total' => $total,
+            'days_of_delay' => null,
+            'record_id' => $record->id,
+            'statute_id' => $statute->id,
+            'incentive_discount_id' => null,
+            'interest_discount_id' => null,
+            'assessable_type' => 'stub',
+            'assessable_id' => $id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return Assessment::findOrFail($id);
     }
 
     protected function context(
