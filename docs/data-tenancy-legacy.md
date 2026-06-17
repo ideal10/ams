@@ -64,8 +64,12 @@ Tenant examples:
 - assessments;
 - invoices;
 - account statements;
-- payment transactions;
+- electronic payments (`electronic_payments` table, backed by the
+  `ElectronicPayment` model);
 - raw payroll sheets.
+
+The central database additionally holds `electronic_payment_settings`, which
+stores provider configuration for the electronic payment services.
 
 Tenant schema migration:
 
@@ -125,8 +129,10 @@ Tenant database names use:
 
 The tenant ID generator is `App\UlidGenerator`.
 
-ULIDs are used in new tenant-domain models where appropriate. Do not assume all
-IDs are integers.
+ULIDs (`char(26)`) are used in tenant primary keys for tenants, properties,
+property records, property owners, statutes, and other property-tax domain
+models. Do not assume all IDs are integers — check the migration before adding
+a foreign key or join condition.
 
 ## Legacy Database Access
 
@@ -184,10 +190,19 @@ Current seeders:
 
 Current factory direction:
 
-- separate Admin, Private, Public, Tenant factories;
-- Private Treasury factories for property and settings models.
+- Admin factories under `database/factories/Admin/Models`;
+- Private factories under `database/factories/Private/Models`
+  (including `PrivateUserFactory` and the Treasury subtree);
+- Public factories under `database/factories/Public/Models`
+  (including `PublicUserFactory`);
+- Tenant and Domain factories at the root of `database/factories`;
+- Private Treasury factories for property and settings models, including
+  `StatuteFactory` (the legacy `EstatutoFactory` and
+  `EconomicDestinationCodeFactory` were removed).
 
-Use factories in tests instead of hand-building arrays in every test.
+Use factories in tests instead of hand-building arrays in every test. When
+adding a new factory, mirror the model's namespace under
+`database/factories/<Subapp>/Models/...`.
 
 ## Public Data Exposure
 

@@ -21,9 +21,19 @@ The 0.2 branch is already significantly different from `main`. It introduces:
 - separate Inertia roots and Vite entries;
 - new property-tax domain models;
 - new Treasury calculation services;
+- electronic payment services (`ElectronicPaymentService`,
+  `WompiElectronicPaymentService`, `EcollectElectronicPaymentService`) and
+  the central `ElectronicPaymentSetting` model;
+- Telescope and Pulse tables as first-class application migrations;
 - Docker/Sail development setup changes;
-- schema migration changes;
-- test directory separation.
+- schema migration changes (ULID PKs across Treasury domain);
+- test directory separation, with `tests/TenantTestCase.php` as the
+  tenant-context base class (the earlier `TestTenantCase` was renamed and
+  removed);
+- consolidated authentication (`FinancieroUser` has been removed; tenant staff
+  use `PrivateUser`);
+- default app locale set to `es_CO` (Colombian Spanish), with `lang/es_CO/`
+  as the active translation directory.
 
 ## Working Tree Caveat
 
@@ -198,6 +208,8 @@ Current Public backend contains:
 - public auth controllers;
 - home controller;
 - property tax page controller;
+- electronic payment page controller (placeholder, being wired alongside the
+  new electronic payment services);
 - public Inertia middleware;
 - sensitive data transformer.
 

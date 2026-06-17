@@ -149,7 +149,8 @@ Current models:
 - `PropertyTaxClearanceCertificate`;
 - `PropertyTaxForgiveness`;
 - `PropertyTaxMassAccountGeneration`;
-- `PropertyTaxPaymentTransaction`.
+- `ElectronicPayment` (replaces the earlier `PropertyTaxPaymentTransaction`
+  during the electronic-payment refactor).
 
 These represent distinct business outcomes. Do not collapse them into a generic
 document model unless the product explicitly chooses that abstraction.
@@ -177,13 +178,14 @@ Settings live under:
 
 Important settings:
 
-- `PropertyTaxStatute`: legal/rule period and interest start behavior.
+- `PropertyTaxStatute`: legal/rule period and interest start behavior. The
+  factory is `database/factories/.../PropertyTax/StatuteFactory.php`; the
+  legacy `EstatutoFactory` has been removed.
 - `PropertyTaxRateSetting`: one configured rate to apply.
 - `PropertyTaxRateFilter`: conditions deciding if a rate applies.
 - `PropertyTaxRateCap`: cap configuration, currently still TODO in detail
   calculation.
 - `PropertyTaxEconomicDestination`;
-- `PropertyTaxEconomicDestinationCode`;
 - `PropertyTaxIncentiveDiscount`;
 - `PropertyTaxInterestDiscount`;
 - `InterestRate`;
@@ -191,6 +193,16 @@ Important settings:
 - `CurrencyUnitRange`;
 - `CurrencyUnitValue`;
 - `PropertyType`.
+
+Note: the earlier `EconomicDestinationCode` model and its factory have been
+removed during the property tax refactor. Economic destination codes are now
+folded into `PropertyTaxEconomicDestination`. Do not reintroduce a separate
+code model in new code.
+
+Electronic payment settings live in the Admin namespace because they configure
+provider credentials shared across the platform:
+
+- `App\Admin\Models\ElectronicPaymentSetting`.
 
 Settings are time-bound. Use `InYearRangeScope` and `InMonthRangeScope` where
 available instead of reimplementing date filtering.
@@ -378,6 +390,30 @@ Do not reintroduce those rules as ad hoc calculator state. Port them by adding
 explicit settings, context fields, result fields, migrations, and tests when the
 0.2 product decision is clear.
 
+## Property Tax Document Generation
+
+Generating account statements, invoices, and clearance certificates is centralized
+in `App\Private\Services\Treasury\PropertyTaxDocumentGenerationService`. Use this
+service from controllers and jobs instead of composing PDFs/payload arrays inline.
+
+Test coverage lives at `tests/Private/Unit/PropertyTaxDocumentGenerationTest.php`.
+Add cases there when introducing a new tax document type or changing payload
+shape.
+
+## Electronic Payment Services
+
+Provider integration code lives under `app/Private/Services/Treasury`:
+
+- `ElectronicPaymentService` (shared abstraction);
+- `WompiElectronicPaymentService`;
+- `EcollectElectronicPaymentService`.
+
+These services own provider protocol details (signatures, payloads, redirects).
+Controllers and jobs orchestrate flow and persistence via the shared abstraction.
+The persisted state lives in the `ElectronicPayment` model.
+
+Unit tests live at `tests/Private/Unit/ElectronicPaymentServiceTest.php`.
+
 ## Public Property Tax Flow
 
 Public routes:
@@ -387,9 +423,11 @@ Public routes:
 - `/predial/buscar`;
 - `/predial/{property}`.
 
-Controller:
+Public controllers:
 
-- `App\Public\Http\Controllers\Page\PropertyTaxController`.
+- `App\Public\Http\Controllers\Page\PropertyTaxController`;
+- `App\Public\Http\Controllers\Page\ElectronicPaymentController` (currently a
+  placeholder being wired up alongside the electronic-payment services).
 
 Current public behavior:
 

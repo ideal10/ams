@@ -155,8 +155,11 @@ Current examples:
 
 - `PropertyTaxCalculationService`;
 - `PropertyTaxCalculationContextResolver`;
-- `FinancieroAudit`;
-- `FinancieroPropertyTaxAssessmentStorage`.
+- `PropertyTaxDocumentGenerationService`;
+- `ElectronicPaymentService` (with `WompiElectronicPaymentService` and
+  `EcollectElectronicPaymentService` provider implementations);
+- `FinancieroAudit` (legacy bridge, kept during the auth refactor);
+- `FinancieroPropertyTaxAssessmentStorage` (legacy bridge).
 
 Use a service when:
 
@@ -204,8 +207,11 @@ tenancy, it must explicitly initialize the tenant or accept tenant context.
 Policies live near the models they protect, especially inside tenant module
 paths.
 
-Current Treasury policies still include old names in places. When migrating a
-model, migrate or replace the policy intentionally.
+The legacy Spanish-named Treasury policies (`DescuentoPolicy`,
+`EstatutoPolicy`, `PredioEstratoPolicy`, etc.) have been removed during the
+property-tax refactor. Treasury currently has no active policy classes; add
+English-named policies next to the relevant `PropertyTax\*` model when access
+control is reintroduced.
 
 Do not rely only on frontend visibility for permissions. Staff routes should
 authorize write actions server-side.
@@ -228,21 +234,31 @@ Shared Inertia flash props:
 
 ## Payment Processing
 
-Payment processing exists around Wompi, Nuvei, and Ecollect. Treat provider
-code as integration-boundary code.
+Payment processing is being consolidated under explicit electronic-payment
+services. Treat provider code as integration-boundary code.
+
+Domain entry points:
+
+- `ElectronicPayment` (tenant-side persisted transaction);
+- `App\Admin\Models\ElectronicPaymentSetting` (central per-provider config);
+- `App\Private\Services\Treasury\ElectronicPaymentService` (shared workflow);
+- `WompiElectronicPaymentService` and `EcollectElectronicPaymentService`
+  (provider-specific implementations).
 
 Provider-specific rules:
 
-- isolate provider signatures, webhook payload shapes, and redirect data;
-- persist transaction state in explicit payment transaction models;
+- isolate provider signatures, webhook payload shapes, and redirect data inside
+  the provider service;
+- persist transaction state through the `ElectronicPayment` model;
 - validate webhook authenticity before mutating paid state;
 - make idempotency explicit;
-- keep provider credentials on tenant configuration or environment-specific
+- keep provider credentials on `ElectronicPaymentSetting` (Admin) and tenant
   configuration, never in Vue pages.
 
-The current Wompi controller still references old classes in places. When
-continuing the refactor, migrate payment transactions to
-`PropertyTaxPaymentTransaction` and keep old references only as adapters.
+Older payment classes such as `PropertyTaxPaymentTransaction` have been removed.
+Do not reintroduce them in new code. Nuvei is no longer wired through the new
+services; if it returns, it should ship as another `ElectronicPaymentService`
+implementation.
 
 ## PDF Generation
 

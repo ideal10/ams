@@ -16,7 +16,10 @@ Target test placement:
 - `tests/Public/Feature`;
 - `tests/Public/Unit`.
 
-Use `tests/TenantTestCase.php` when a test needs tenant context.
+Use `tests/TenantTestCase.php` when a test needs tenant context. This is the
+single tenant-aware base class; the earlier `TestTenantCase` has been removed
+and all Private unit tests now extend `TenantTestCase` instead of the plain
+`TestCase`.
 
 ## What to Test First
 
@@ -103,6 +106,18 @@ Payment provider tests should cover:
 Provider tests should not require live network calls. Use fake payloads and
 mock provider clients when needed.
 
+The current entry point for electronic-payment tests is
+`tests/Private/Unit/ElectronicPaymentServiceTest.php`. Add new provider
+behaviors there or in a sibling file under `tests/Private/Unit` rather than
+in a controller test.
+
+## Document Generation Tests
+
+Property tax document generation has dedicated coverage at
+`tests/Private/Unit/PropertyTaxDocumentGenerationTest.php`. Update or extend it
+when changing `PropertyTaxDocumentGenerationService` or adding a new tax
+document type.
+
 ## Import Tests
 
 Import tests should cover:
@@ -129,7 +144,15 @@ For frontend changes:
 Useful commands:
 
 ```bash
-php artisan test
+php artisan test --compact
+```
+
+```bash
+php artisan test --compact tests/Private/Unit/ElectronicPaymentServiceTest.php
+```
+
+```bash
+php artisan test --compact --filter=PropertyTaxDocumentGenerationTest
 ```
 
 ```bash

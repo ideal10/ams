@@ -67,7 +67,6 @@ Preferred property-tax names:
 - `PropertyTaxRateFilter`;
 - `PropertyTaxRateCap`;
 - `PropertyTaxEconomicDestination`;
-- `PropertyTaxEconomicDestinationCode`;
 - `PropertyTaxIncentiveDiscount`;
 - `PropertyTaxInterestDiscount`;
 - `InterestRate`;
@@ -80,9 +79,15 @@ Preferred property-tax names:
 - `PropertyTaxAccountStatement`;
 - `PropertyTaxClearanceCertificate`;
 - `PropertyTaxForgiveness`;
-- `PropertyTaxPaymentTransaction`;
+- `ElectronicPayment`;
+- `ElectronicPaymentSetting`;
 - `PropertyDataImportResult`;
 - `PropertyDataImportResultDetail`.
+
+`PropertyTaxPaymentTransaction` and `PropertyTaxEconomicDestinationCode` have
+been retired during the property-tax refactor. Use `ElectronicPayment` for
+new payment transactions and fold economic-destination code data into
+`PropertyTaxEconomicDestination`.
 
 Avoid overloaded generic names:
 

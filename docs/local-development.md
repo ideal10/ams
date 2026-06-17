@@ -34,6 +34,7 @@ Start from:
 Important local variables:
 
 - `APP_NAME=AMS`;
+- `APP_LOCALE=es_CO` (Colombian Spanish; falls back to `es`);
 - `APP_DOMAIN=localhost`;
 - `DB_CONNECTION=mysql`;
 - `DB_DATABASE=ams`;
@@ -43,6 +44,11 @@ Important local variables:
 - `PULSE_ENABLED=false`;
 - `QUEUE_CONNECTION=sync`;
 - `SESSION_DRIVER=file`.
+
+Telescope and Pulse tables are created by application migrations
+(`2018_08_08_100000_create_telescope_entries_table` and
+`2023_06_07_000001_create_pulse_tables`), so the schema exists even when the
+runtime flags above stay disabled.
 
 The `FINANCIERO_*` variables are for the legacy/parallel Financiero service
 used during refactor and migration work. Do not use those names for new AMS
