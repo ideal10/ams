@@ -4,12 +4,12 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
-use Carbon\CarbonInterface;
 
 /**
  * Property Tax Statute
@@ -24,6 +24,7 @@ use Carbon\CarbonInterface;
  * @property bool $has_incentive_discount_on_debt
  * @property int|null $interest_start_year
  * @property int|null $interest_start_month
+ * @property int|null $due_date_offset
  * @property bool $round_to_thousands
  * @property Collection<RateSetting> $rates
  * @property CarbonInterface|null $deleted_at
@@ -43,6 +44,7 @@ class Statute extends Model
         return [
             'has_incentive_discount_on_debt' => 'boolean',
             'round_to_thousands' => 'boolean',
+            'due_date_offset' => 'integer',
         ];
     }
 
