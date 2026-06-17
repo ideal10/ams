@@ -1,0 +1,795 @@
+<?php
+
+namespace Tests\Private\Feature;
+
+use Illuminate\Database\Connection;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TenantTestCase;
+
+/**
+ * Integration test for the migrate:dfu Artisan command.
+ *
+ * Source DB: SQLite in-memory (pre-cached under the 'dfu_source' connection key before
+ * the command runs — Laravel's DatabaseManager returns the cached connection object
+ * rather than rebuilding it when config() is called, so the command's own
+ * configureSourceConnection() writes to the config array while our SQLite mock keeps
+ * serving all source queries).
+ *
+ * Target DB: real tenant PostgreSQL database initialised by TenantTestCase with the
+ * v0.2 schema, giving a true end-to-end dual-DB migration test without any external
+ * MySQL dependency.
+ */
+class MigrateDFUCommandTest extends TenantTestCase
+{
+    // ── Setup / teardown ────────────────────────────────────────────────────
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Pre-configure and force-cache the SQLite in-memory source connection so
+        // the command's configureSourceConnection() reuses it instead of connecting
+        // to a real MySQL host.
+        config(['database.connections.dfu_source' => [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+        ]]);
+        DB::connection('dfu_source')->getPdo();
+
+        $this->createSourceSchema();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::purge('dfu_source');
+        parent::tearDown();
+    }
+
+    // ── Command option helper ────────────────────────────────────────────────
+
+    private function commandOptions(array $overrides = []): array
+    {
+        return array_merge([
+            '--source-db' => ':memory:',
+            '--source-driver' => 'sqlite',
+        ], $overrides);
+    }
+
+    private function src(): Connection
+    {
+        return DB::connection('dfu_source');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // HAPPY PATH — FULL MIGRATION
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_full_migration_populates_all_target_tables(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        // Reference data
+        $this->assertSame(1, DB::table('property_types')->count());
+        $this->assertSame('Urbano', DB::table('property_types')->first()->name);
+        $this->assertSame('URB', DB::table('property_types')->first()->code);
+
+        $this->assertSame(1, DB::table('property_tax_economic_destinations')->count());
+        $this->assertSame(1, DB::table('currency_units')->count());
+        $this->assertSame(1, DB::table('currency_unit_values')->count());
+        $this->assertSame(1, DB::table('currency_unit_ranges')->count());
+        $this->assertSame(1, DB::table('interest_rates')->count());
+
+        $interestRate = DB::table('interest_rates')->first();
+        $this->assertSame(2026, (int) $interestRate->applies_in_year);
+        $this->assertSame(1, (int) $interestRate->applies_in_month);
+        $this->assertSame('36.60', $interestRate->late_rate);
+
+        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
+
+        // Statutes and rate settings
+        $this->assertSame(1, DB::table('property_tax_statutes')->count());
+        $statute = DB::table('property_tax_statutes')->first();
+        $this->assertSame('Estatuto 2026', $statute->name);
+        $this->assertSame(2026, (int) $statute->applies_from_year);
+        $this->assertSame('5000.00', $statute->administrative_charge);
+
+        // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
+        $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
+
+        // norma_bomberil + norma_ambiental + norma_predial (from estratificacion)
+        $this->assertSame(3, DB::table('property_tax_rate_caps')->count());
+
+        // 3 cap modifiers + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
+        $this->assertSame(6, DB::table('property_tax_rate_modifiers')->count());
+
+        // 1 filter per estratificacion dimension
+        $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
+
+        // 1 interest discount from desc_intereses_bomberil
+        $this->assertSame(1, DB::table('property_tax_interest_discounts')->count());
+
+        // Users
+        $this->assertSame(1, DB::table('private_users')->count());
+        $this->assertSame('admin', DB::table('private_users')->first()->username);
+
+        // Properties
+        $this->assertSame(1, DB::table('properties')->count());
+        $this->assertSame(1, DB::table('property_records')->count());
+        $this->assertSame(1, DB::table('property_owners')->count());
+
+        // Documents
+        $this->assertSame(1, DB::table('property_tax_invoices')->count());
+        $this->assertSame(1, DB::table('property_tax_account_statements')->count());
+        $this->assertSame(1, DB::table('property_tax_clearance_certificates')->count());
+        $this->assertSame(1, DB::table('property_tax_forgiveness')->count());
+
+        // Import results
+        $this->assertSame(1, DB::table('property_data_import_results')->count());
+        $this->assertSame(1, DB::table('property_data_import_result_details')->count());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DATA INTEGRITY
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_property_record_preserves_igac_economic_destination_code(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $record = DB::table('property_records')->first();
+        $this->assertSame('0102', $record->economic_destination_code);
+        $this->assertNull($record->economic_destination_id);
+    }
+
+    public function test_property_record_maps_stratum_from_source_lookup(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $record = DB::table('property_records')->first();
+        $this->assertSame(3, (int) $record->stratum);
+    }
+
+    public function test_property_record_maps_registration_number_from_predio_informacion(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $property = DB::table('properties')->first();
+        $this->assertSame('001-001', $property->registration_number);
+    }
+
+    public function test_property_owner_is_main_flag_derived_from_predio_main_propietario(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $owner = DB::table('property_owners')->first();
+        $this->assertTrue((bool) $owner->is_main);
+        $this->assertSame('cc', $owner->identification_type);
+        $this->assertSame('12345678', $owner->identification_number);
+    }
+
+    public function test_invoice_maps_consecutive_and_barcode_from_source(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $invoice = DB::table('property_tax_invoices')->first();
+        $this->assertSame(1, (int) $invoice->consecutive);
+        $this->assertSame('TEST-BAR-001', $invoice->barcode_string);
+        $this->assertSame(500000.0, (float) $invoice->amount);
+    }
+
+    public function test_rate_caps_linked_to_rates_via_rate_modifiers(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $capModifiers = DB::table('property_tax_rate_modifiers')
+            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
+            ->get();
+
+        $this->assertCount(3, $capModifiers);
+
+        // Each modifier points to a real rate_cap row
+        foreach ($capModifiers as $modifier) {
+            $this->assertNotNull(
+                DB::table('property_tax_rate_caps')->find($modifier->modifier_id),
+                "rate_cap id={$modifier->modifier_id} referenced by rate_modifier is missing"
+            );
+            $this->assertNotNull(
+                DB::table('property_tax_rate_settings')->find($modifier->rate_id),
+                "rate_setting id={$modifier->rate_id} referenced by rate_modifier is missing"
+            );
+        }
+    }
+
+    public function test_estratificacion_filter_linked_to_rate_via_rate_modifiers(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $filterModifiers = DB::table('property_tax_rate_modifiers')
+            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter')
+            ->get();
+
+        $this->assertCount(3, $filterModifiers);
+
+        $filterTypes = DB::table('property_tax_rate_filters')
+            ->whereIn('id', $filterModifiers->pluck('modifier_id'))
+            ->pluck('type')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame(
+            ['economic_destination_matches', 'property_type_matches', 'stratum_matches'],
+            $filterTypes
+        );
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DRY RUN
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_dry_run_writes_nothing_to_target_tables(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--dry-run' => true]));
+
+        $this->assertSame(0, DB::table('property_types')->count());
+        $this->assertSame(0, DB::table('properties')->count());
+        $this->assertSame(0, DB::table('property_tax_statutes')->count());
+        $this->assertSame(0, DB::table('property_tax_rate_settings')->count());
+        $this->assertSame(0, DB::table('property_tax_invoices')->count());
+        $this->assertSame(0, DB::table('property_records')->count());
+        $this->assertFalse(Schema::hasTable('dfu_migration_log'));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // IDEMPOTENCY
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_migration_is_idempotent_for_update_or_insert_tables(): void
+    {
+        $this->seedFullSourceData();
+        $options = $this->commandOptions();
+
+        $this->artisan('migrate:dfu', $options)->assertExitCode(0);
+        $this->artisan('migrate:dfu', $options)->assertExitCode(0);
+
+        // Tables using updateOrInsert / updateOrInsert-by-key must not duplicate
+        $this->assertSame(1, DB::table('property_types')->count());
+        $this->assertSame(1, DB::table('property_tax_economic_destinations')->count());
+        $this->assertSame(1, DB::table('currency_units')->count());
+        $this->assertSame(1, DB::table('currency_unit_values')->count());
+        $this->assertSame(1, DB::table('currency_unit_ranges')->count());
+        $this->assertSame(1, DB::table('interest_rates')->count());
+        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
+        $this->assertSame(1, DB::table('property_tax_statutes')->count());
+        $this->assertSame(1, DB::table('properties')->count());
+        $this->assertSame(1, DB::table('property_tax_invoices')->count());
+        $this->assertSame(1, DB::table('property_data_import_results')->count());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // EDGE CASES AND WARNINGS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_cancelado_predio_without_deleted_at_receives_deleted_at(): void
+    {
+        $this->seedReferenceData();
+
+        $this->src()->table('predios')->insert([
+            'id' => 1,
+            'codigo_catastro' => 'CANCEL-001',
+            'cancelado' => 1,
+            'main_propietario' => 1,
+            'deleted_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $property = DB::table('properties')->where('cadastral_code', 'CANCEL-001')->first();
+        $this->assertNotNull($property);
+        $this->assertNotNull($property->deleted_at, 'cancelado predio should have deleted_at set');
+    }
+
+    public function test_duplicate_active_cadastral_code_is_skipped_with_warning(): void
+    {
+        $this->seedReferenceData();
+
+        $this->src()->table('predios')->insert([
+            ['id' => 1, 'codigo_catastro' => 'DUP-001', 'cancelado' => 0, 'main_propietario' => 1, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 2, 'codigo_catastro' => 'DUP-001', 'cancelado' => 0, 'main_propietario' => 1, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        // Duplicate cadastral code emits a warning → command exits with FAILURE
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+
+        // Only the first predio should be migrated
+        $this->assertSame(1, DB::table('properties')->where('cadastral_code', 'DUP-001')->count());
+    }
+
+    public function test_unknown_tipo_documento_defaults_to_cc_and_emits_warning(): void
+    {
+        $this->seedReferenceData();
+        $this->seedOnePredioBase();
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'pagado' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_propietarios')->insert([
+            'id' => 1,
+            'predio_id' => 1,
+            'nombre_propietario' => 'Desconocido',
+            'tipo_documento' => 'XX',   // unknown type — no valid propietario inserted beforehand
+            'documento' => '999',
+            'orden' => 1,
+            'vigencia_anio' => 2026,
+            'cancelado' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Warning emitted → FAILURE exit code
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+
+        $owner = DB::table('property_owners')->first();
+        $this->assertNotNull($owner);
+        $this->assertSame('cc', $owner->identification_type);
+    }
+
+    public function test_avaluo_with_sentinel_tasa_por_mil_triggers_warning(): void
+    {
+        $this->seedReferenceData();
+        $this->seedOnePredioBase();
+
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 50000000, 'pagado' => 0, 'tasa_por_mil' => -1, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+
+        // Record still migrated despite warning
+        $this->assertSame(1, DB::table('property_records')->count());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DIAGNOSTIC (temporary — helps surface warning causes during development)
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_migration_log_contains_no_unexpected_warnings(): void
+    {
+        $this->seedFullSourceData();
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $warnings = DB::table('dfu_migration_log')
+            ->where('status', 'warning')
+            ->get(['section', 'entity', 'v1_id', 'message'])
+            ->toArray();
+
+        $this->assertEmpty($warnings, 'Unexpected warnings: '.json_encode($warnings, JSON_PRETTY_PRINT));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SOURCE SCHEMA SETUP
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private function createSourceSchema(): void
+    {
+        $s = Schema::connection('dfu_source');
+
+        $s->create('predio_tipos', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre');
+            $table->string('codigo');
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('destino_economicos', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre');
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('unidad_monetarias', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre');
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('vigencia_unidad_monetarias', function (Blueprint $table) {
+            $table->id();
+            $table->decimal('valor', 29, 2);
+            $table->integer('vigencia');
+            $table->foreignId('unidad_monetaria_id');
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('rango_avaluos', function (Blueprint $table) {
+            $table->id();
+            $table->decimal('desde', 29, 2)->nullable();
+            $table->decimal('hasta', 29, 2)->nullable();
+            $table->foreignId('unidad_monetaria_id');
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('interes', function (Blueprint $table) {
+            $table->id();
+            $table->integer('vigencia');
+            $table->integer('mes');
+            $table->decimal('moratorio', 8, 2);
+            $table->decimal('corriente', 8, 2);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('descuentos', function (Blueprint $table) {
+            $table->id();
+            $table->decimal('porcentaje', 8, 2);
+            $table->integer('hasta');
+            $table->boolean('es_nacional')->default(true);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('estatutos', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre');
+            $table->integer('vigencia_desde');
+            $table->integer('vigencia_hasta');
+            $table->decimal('recibo_caja', 10, 2)->default(0);
+            $table->boolean('descuento_incentivo_deuda')->default(true);
+            $table->integer('inicio_anio')->nullable();
+            $table->boolean('redondeo_miles')->default(false);
+            // bomberil
+            $table->boolean('bomberil')->default(false);
+            $table->decimal('bomberil_tasa', 8, 2)->nullable();
+            $table->boolean('bomberil_tarifa')->default(false);
+            $table->decimal('min_bomberil', 10, 2)->nullable();
+            $table->boolean('intereses_bomberil')->default(true);
+            $table->decimal('desc_intereses_bomberil', 8, 2)->nullable();
+            $table->boolean('bomberil_predial')->default(false);
+            $table->boolean('norma_bomberil')->default(false);
+            $table->decimal('norma_bomberil_tasa', 8, 2)->nullable();
+            // ambiental
+            $table->boolean('ambiental')->default(false);
+            $table->decimal('ambiental_tasa', 8, 2)->nullable();
+            $table->boolean('ambiental_tarifa')->default(false);
+            $table->boolean('ambiental_predial')->default(false);
+            $table->decimal('desc_intereses_ambiental', 8, 2)->nullable();
+            $table->boolean('norma_ambiental')->default(false);
+            $table->decimal('norma_ambiental_tasa', 8, 2)->nullable();
+            // alumbrado
+            $table->boolean('alumbrado')->default(false);
+            $table->decimal('alumbrado_tasa', 8, 2)->nullable();
+            $table->boolean('alumbrado_tarifa')->default(false);
+            // norma predial
+            $table->boolean('norma_predial')->default(false);
+            $table->decimal('norma_predial_tasa', 8, 2)->nullable();
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predio_estratos', function (Blueprint $table) {
+            $table->id();
+            $table->integer('estrato');
+            $table->timestamps();
+        });
+
+        $s->create('codigo_destino_economicos', function (Blueprint $table) {
+            $table->id();
+            $table->string('codigo');
+            $table->timestamps();
+        });
+
+        $s->create('estratificacions', function (Blueprint $table) {
+            $table->id();
+            $table->integer('vigencia');
+            $table->foreignId('predio_tipo_id');
+            $table->foreignId('destino_economico_id');
+            $table->string('tarifa_type');
+            $table->foreignId('tarifa_id');
+            $table->decimal('tasa', 8, 2);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('username')->unique();
+            $table->string('name');
+            $table->string('password');
+            $table->timestamp('last_login_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predios', function (Blueprint $table) {
+            $table->id();
+            $table->string('codigo_catastro');
+            $table->boolean('cancelado')->default(false);
+            $table->integer('main_propietario')->default(1);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predio_informacions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('predio_id');
+            $table->foreignId('predio_tipo_id');
+            $table->foreignId('predio_estrato_id')->nullable();
+            $table->foreignId('codigo_destino_economico_id')->nullable();
+            $table->string('matricula_inmobiliaria')->nullable(); // optional cap detected
+            $table->text('direccion');
+            $table->decimal('hectareas', 11, 2)->default(0);
+            $table->decimal('metros_cuadrados', 11, 2)->default(0);
+            $table->decimal('area_construida', 11, 2)->default(0);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predio_avaluos', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('predio_id');
+            $table->integer('vigencia');
+            $table->decimal('valor_avaluo', 29, 2);
+            $table->boolean('pagado')->default(false);
+            $table->decimal('tasa_por_mil', 8, 2)->nullable();
+            $table->boolean('cancelado')->default(false);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predio_propietarios', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('predio_id');
+            $table->string('nombre_propietario');
+            $table->string('tipo_documento');
+            $table->string('documento');
+            $table->integer('orden');
+            $table->integer('vigencia_anio')->nullable();
+            $table->boolean('cancelado')->default(false);
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('factura_predials', function (Blueprint $table) {
+            $table->id();
+            $table->json('data');
+            $table->string('ip')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('estado_cuentas', function (Blueprint $table) {
+            $table->id();
+            $table->json('data');
+            $table->string('ip')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('paz_y_salvos', function (Blueprint $table) {
+            $table->id();
+            $table->string('ip')->nullable();
+            $table->foreignId('user_id')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('prescripcions', function (Blueprint $table) {
+            $table->id();
+            $table->string('resolucion');
+            $table->string('ip')->nullable();
+            $table->date('fecha')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predial_igac_updates', function (Blueprint $table) {
+            $table->id();
+            $table->string('type');
+            $table->string('status')->nullable();
+            $table->string('filename');
+            $table->string('file');
+            $table->text('exception')->nullable();
+            $table->timestamp('finished_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('predial_igac_update_details', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('predial_igac_update_id');
+            $table->string('codigo_catastro')->nullable();
+            $table->string('nombre_propietario')->nullable();
+            $table->string('tipo_documento')->nullable();
+            $table->string('documento')->nullable();
+            $table->text('direccion')->nullable();
+            $table->decimal('hectareas', 11, 2)->nullable();
+            $table->decimal('metros_cuadrados', 11, 2)->nullable();
+            $table->decimal('area_construida', 11, 2)->nullable();
+            $table->decimal('avaluo', 29, 2)->nullable();
+            $table->timestamps();
+        });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SEED HELPERS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /** Seed every v0.1 section with one representative row each. */
+    private function seedFullSourceData(): void
+    {
+        $this->seedReferenceData();
+        $this->seedOnePredioWithAvaluo();
+        $this->seedDocuments();
+        $this->seedImportResult();
+    }
+
+    private function seedReferenceData(): void
+    {
+        $this->src()->table('predio_tipos')->insert(['id' => 1, 'nombre' => 'Urbano', 'codigo' => 'URB', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 1, 'nombre' => 'Residencial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('unidad_monetarias')->insert(['id' => 1, 'nombre' => 'UVT', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('vigencia_unidad_monetarias')->insert(['id' => 1, 'valor' => 47065, 'vigencia' => 2026, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('rango_avaluos')->insert(['id' => 1, 'desde' => 0, 'hasta' => 1_000_000_000, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('interes')->insert(['id' => 1, 'vigencia' => 2026, 'mes' => 1, 'moratorio' => 36.6, 'corriente' => 20.0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('descuentos')->insert(['id' => 1, 'porcentaje' => 10, 'hasta' => 3, 'es_nacional' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estatutos')->insert([
+            'id' => 1, 'nombre' => 'Estatuto 2026',
+            'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
+            'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'bomberil' => 1, 'bomberil_tasa' => 0.5, 'bomberil_tarifa' => 0, 'min_bomberil' => 1000,
+            'intereses_bomberil' => 1, 'desc_intereses_bomberil' => 10, 'bomberil_predial' => 0,
+            'norma_bomberil' => 1, 'norma_bomberil_tasa' => 80,
+            'ambiental' => 1, 'ambiental_tasa' => 0.3, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
+            'desc_intereses_ambiental' => 0, 'norma_ambiental' => 1, 'norma_ambiental_tasa' => 90,
+            'alumbrado' => 1, 'alumbrado_tasa' => 1.5, 'alumbrado_tarifa' => 0,
+            'norma_predial' => 1, 'norma_predial_tasa' => 100,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 3, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => '0102', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estratificacions')->insert([
+            'id' => 1, 'vigencia' => 2026,
+            'predio_tipo_id' => 1, 'destino_economico_id' => 1,
+            'tarifa_type' => 'App\\Models\\Tesoreria\\PredioEstrato',
+            'tarifa_id' => 1, 'tasa' => 5.5,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function seedOnePredioWithAvaluo(): void
+    {
+        $this->seedOnePredioBase();
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'pagado' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_propietarios')->insert([
+            'id' => 1, 'predio_id' => 1, 'nombre_propietario' => 'Juan Pérez',
+            'tipo_documento' => 'CC', 'documento' => '12345678', 'orden' => 1,
+            'vigencia_anio' => 2026, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function seedOnePredioBase(): void
+    {
+        $this->src()->table('predios')->insert([
+            'id' => 1, 'codigo_catastro' => '01-02-0001-0000-000',
+            'cancelado' => 0, 'main_propietario' => 1,
+            'deleted_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function seedDocuments(): void
+    {
+        // JSON structure mirrors the real v0.1 factura_predials.data shape.
+        // Key paths used by migrateInvoices(): liquidacion.predio_id, liquidacion.total_liquidacion,
+        // liquidacion.vigencias[*], barcode.human, pague_hasta, factura_pagada.
+        $this->src()->table('factura_predials')->insert([
+            'id' => 1,
+            'data' => json_encode([
+                'liquidacion' => [
+                    'predio_id' => 1,
+                    'total_liquidacion' => 500000,
+                    'vigencias' => [[
+                        'vigencia' => '2026',
+                        'avaluo_id' => 1,
+                        'predial' => 300000,
+                        'predial_descuento' => 0,
+                        'predial_intereses' => 0,
+                        'predial_descuento_intereses' => 0,
+                        'bomberil' => 100000,
+                        'bomberil_intereses' => 0,
+                        'bomberil_descuento_intereses' => 0,
+                        'ambiental' => 100000,
+                        'ambiental_intereses' => 0,
+                        'ambiental_descuento_intereses' => 0,
+                        'alumbrado' => 0,
+                        'total_liquidacion' => 500000,
+                        'total_intereses' => 0,
+                        'descuento_intereses' => 0,
+                        'dias_mora' => 0,
+                    ]],
+                ],
+                'barcode' => ['human' => 'TEST-BAR-001'],
+                'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+                'factura_pagada' => false,
+            ]),
+            'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('estado_cuentas')->insert([
+            'id' => 1, 'data' => json_encode(['2026' => []]), 'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('paz_y_salvos')->insert([
+            'id' => 1, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('prescripcions')->insert([
+            'id' => 1, 'resolucion' => 'Resolución 001 de 2026', 'ip' => '192.168.1.1', 'fecha' => '2026-01-15', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function seedImportResult(): void
+    {
+        $this->src()->table('predial_igac_updates')->insert([
+            'id' => 1, 'type' => 'predio', 'filename' => 'igac_2026.csv',
+            'file' => 'imports/igac_2026.csv', 'finished_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predial_igac_update_details')->insert([
+            'id' => 1, 'predial_igac_update_id' => 1,
+            'codigo_catastro' => '01-02-0001-0000-000',
+            'nombre_propietario' => 'Juan Pérez',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function makePredioInformacion(array $overrides = []): array
+    {
+        return array_merge([
+            'id' => 1, 'predio_id' => 1, 'predio_tipo_id' => 1,
+            'predio_estrato_id' => 1, 'codigo_destino_economico_id' => 1,
+            'matricula_inmobiliaria' => '001-001',
+            'direccion' => 'Calle 1 # 2-3',
+            'hectareas' => 0.05, 'metros_cuadrados' => 500, 'area_construida' => 200,
+            'created_at' => now(), 'updated_at' => now(),
+        ], $overrides);
+    }
+}
