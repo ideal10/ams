@@ -600,9 +600,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(2000.0, $value);
     }
 
-    /**
-     * @dataProvider residentialDestinationCodes
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('residentialDestinationCodes')]
     public function test_law1995_returns_false_for_residential_destination_code(string $code): void
     {
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,

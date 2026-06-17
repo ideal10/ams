@@ -11,12 +11,18 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\WompiElectronicPaymentService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class ElectronicPaymentServiceTest extends TenantTestCase
 {
     public function test_ecollect_can_create_electronic_payment(): void
     {
+        Http::fake([
+            '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'fake-session-token']),
+            '*/createTransactionPayment' => Http::response(['ReturnCode' => 'SUCCESS', 'TicketId' => 'TICKET-001']),
+        ]);
+
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
             ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])

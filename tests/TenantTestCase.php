@@ -18,6 +18,8 @@ class TenantTestCase extends TestCase
 
     protected function tearDown(): void
     {
+        tenancy()->end();
+
         config([
             'tenancy.queue_database_deletion' => null,
         ]);
