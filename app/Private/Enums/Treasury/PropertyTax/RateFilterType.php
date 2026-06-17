@@ -21,18 +21,18 @@ enum RateFilterType: string
     {
         return [
             'labels' => [
-                static::STRATUM_MATCHES => static::LABEL_PREFIX.'.stratum_matches',
-                static::PROPERTY_TYPE_MATCHES => static::LABEL_PREFIX.'.property_type_matches',
-                static::ECONOMIC_DESTINATION_MATCHES => static::LABEL_PREFIX.'.economic_destination_matches',
-                static::ECONOMIC_DESTINATION_CODE_MATCHES => static::LABEL_PREFIX.'.economic_destination_code_matches',
-                static::APPRAISAL_IN_CURRENCY_UNIT_RANGE => static::LABEL_PREFIX.'.appraisal_in_currency_unit_range',
+                self::STRATUM_MATCHES->value => self::LABEL_PREFIX.'.stratum_matches',
+                self::PROPERTY_TYPE_MATCHES->value => self::LABEL_PREFIX.'.property_type_matches',
+                self::ECONOMIC_DESTINATION_MATCHES->value => self::LABEL_PREFIX.'.economic_destination_matches',
+                self::ECONOMIC_DESTINATION_CODE_MATCHES->value => self::LABEL_PREFIX.'.economic_destination_code_matches',
+                self::APPRAISAL_IN_CURRENCY_UNIT_RANGE->value => self::LABEL_PREFIX.'.appraisal_in_currency_unit_range',
             ],
             'callables' => [
-                static::STRATUM_MATCHES => [RateFilterCallables::class, 'stratumMatches'],
-                static::PROPERTY_TYPE_MATCHES => [RateFilterCallables::class, 'propertyTypeMatches'],
-                static::ECONOMIC_DESTINATION_MATCHES => [RateFilterCallables::class, 'economicDestinationMatches'],
-                static::ECONOMIC_DESTINATION_CODE_MATCHES => [RateFilterCallables::class, 'economicDestinationCodeMatches'],
-                static::APPRAISAL_IN_CURRENCY_UNIT_RANGE => [RateFilterCallables::class, 'appraisalInCurrencyUnitRange'],
+                self::STRATUM_MATCHES->value => [RateFilterCallables::class, 'stratumMatches'],
+                self::PROPERTY_TYPE_MATCHES->value => [RateFilterCallables::class, 'propertyTypeMatches'],
+                self::ECONOMIC_DESTINATION_MATCHES->value => [RateFilterCallables::class, 'economicDestinationMatches'],
+                self::ECONOMIC_DESTINATION_CODE_MATCHES->value => [RateFilterCallables::class, 'economicDestinationCodeMatches'],
+                self::APPRAISAL_IN_CURRENCY_UNIT_RANGE->value => [RateFilterCallables::class, 'appraisalInCurrencyUnitRange'],
             ],
         ];
     }

@@ -4,6 +4,7 @@ namespace App\Private\Models\Treasury;
 
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -12,7 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Carbon\CarbonInterface;
 
 /**
  * Property Record
@@ -82,8 +82,7 @@ class PropertyRecord extends Model
     #[Scope]
     protected function latest(Builder $query): void
     {
-        $query->orderByDesc('fiscal_year')
-            ->orderByDesc('created_at');
+        $query->orderByDesc('fiscal_year')->latest();
     }
 
     public function property(): BelongsTo

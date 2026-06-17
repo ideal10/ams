@@ -10,6 +10,7 @@ readonly class DetailCalculationResult
 {
     public function __construct(
         public RateSetting $rateSetting,
+        public array $appliedCaps,
         public string $type,
         public float $value,
         public ?float $incentiveDiscount,
