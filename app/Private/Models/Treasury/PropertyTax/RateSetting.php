@@ -85,7 +85,7 @@ class RateSetting extends Model
             'property_tax_rate_modifiers',
             'rate_id',
             'modifier_id'
-        );
+        )->orderBy('property_tax_rate_caps.priority');
     }
 
     public function parent(): BelongsTo
