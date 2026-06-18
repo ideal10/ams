@@ -4,6 +4,7 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
+use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,7 +41,7 @@ use Illuminate\Support\Collection;
  */
 class RateSetting extends Model
 {
-    use HasFactory, InMonthRangeScope, InYearRangeScope, SoftDeletes;
+    use HasFactory, InMonthRangeScope, InYearRangeScope, SoftDeletes, TrashedAttribute;
 
     protected $table = 'property_tax_rate_settings';
 
@@ -85,7 +86,7 @@ class RateSetting extends Model
             'property_tax_rate_modifiers',
             'rate_id',
             'modifier_id'
-        );
+        )->orderBy('property_tax_rate_caps.priority');
     }
 
     public function parent(): BelongsTo

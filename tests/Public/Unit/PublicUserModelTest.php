@@ -3,7 +3,6 @@
 namespace Tests\Public\Unit;
 
 use App\Public\Models\PublicUser;
-use Database\Factories\PublicUserFactory;
 use Tests\TestCase;
 
 class PublicUserModelTest extends TestCase
@@ -23,7 +22,7 @@ class PublicUserModelTest extends TestCase
 
     public function test_public_user_factory_makes_current_model(): void
     {
-        $user = PublicUserFactory::new()->make();
+        $user = PublicUser::factory()->make();
 
         $this->assertInstanceOf(PublicUser::class, $user);
         $this->assertNotEmpty($user->name);

@@ -10,8 +10,8 @@ import type { CurrencyUnit } from '@/private/types/treasury/settings/CurrencyUni
 import type { CurrencyUnitValue } from '@/private/types/treasury/settings/CurrencyUnitValue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'org.treasury.currency_units';
-const routePrefixValues = 'org.treasury.currency_unit_values';
+const routePrefix = 'private.treasury.currency_units';
+const routePrefixValues = 'private.treasury.currency_unit_values';
 
 defineProps<{
     currencyUnit: CurrencyUnit,

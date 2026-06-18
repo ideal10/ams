@@ -3,6 +3,7 @@
 namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
@@ -12,8 +13,8 @@ use Carbon\CarbonInterface;
 readonly class CalculationContext
 {
     /**
-     * @param array<int, RateSetting> $rateSettings
-     * @param AssessmentCalculationResult|null $previousResult The in-memory result for the immediately preceding fiscal year, threaded forward by PropertyTaxCalculator as it processes years in order. Rate-cap callables use this to read prior-year detail amounts requiring a persisted assessment in the DB.
+     * @param  array<int, RateSetting>  $rateSettings
+     * @param  AssessmentCalculationResult|Assessment|null  $previousAssessment  The in-memory result for the immediately preceding fiscal year, threaded forward by PropertyTaxCalculator as it processes years in order. For the first fiscal year being calculated, this will hold the most recent previous assessment persisted in the DB, preferring paid assessments.
      */
     public function __construct(
         public PropertyRecord $record,
@@ -27,7 +28,7 @@ readonly class CalculationContext
         public ?LateInterestCalculator $interestCalculator,
         public CarbonInterface $now,
         public ?CarbonInterface $to,
-        public ?AssessmentCalculationResult $previousResult = null,
+        public Assessment|AssessmentCalculationResult|null $previousAssessment = null,
     ) {}
 
     public function daysOfDelay(): ?float

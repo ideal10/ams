@@ -12,6 +12,7 @@ use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 // TODO: Reimplement `getDueDate()`
 
@@ -113,7 +114,7 @@ class PropertyTaxCalculationContextResolver
         foreach ($rate_settings as $rate_setting) {
             if ($this->rateSettingApplies($rate_setting, $record)) {
                 if (collect($applicable_rate_settings)->contains('type', $rate_setting->type)) {
-                    throw new \RuntimeException("Rate setting of type '{$rate_setting->type}' already applied.");
+                    throw new PropertyTaxCalculationException("Rate setting of type '{$rate_setting->type}' already applied.");
                 }
 
                 $applicable_rate_settings[] = $rate_setting;
@@ -143,7 +144,13 @@ class PropertyTaxCalculationContextResolver
                 $to,
                 $now,
             );
-        } catch (\Exception) {
+        } catch (\Exception $e) {
+            Log::warning('PropertyTax: interest calculator could not be resolved', [
+                'record_id' => $record->id,
+                'fiscal_year' => $record->fiscal_year,
+                'error' => $e->getMessage(),
+            ]);
+
             return null;
         }
     }

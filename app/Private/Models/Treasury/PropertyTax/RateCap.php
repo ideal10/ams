@@ -3,11 +3,11 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Enums\Treasury\PropertyTax\RateCapType;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Carbon\CarbonInterface;
 
 /**
  * Property Tax Rate Cap
@@ -26,13 +26,14 @@ class RateCap extends Model
 
     protected $table = 'property_tax_rate_caps';
 
-    protected $fillable = ['type', 'values'];
+    protected $fillable = ['type', 'values', 'priority'];
 
     protected function casts(): array
     {
         return [
             'type' => RateCapType::class,
             'values' => 'array',
+            'priority' => 'integer',
         ];
     }
 

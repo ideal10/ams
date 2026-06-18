@@ -2,6 +2,8 @@
 
 namespace App\Private\Calculators\Treasury\PropertyTax;
 
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+
 class PropertyTaxCalculator
 {
     public function __construct(
@@ -24,11 +26,20 @@ class PropertyTaxCalculator
      */
     public function calculate(array $contexts): array
     {
+        if (empty($contexts)) {
+            return [];
+        }
+
         $results = [];
-        $previousResult = null;
+        // Get previous assessment for first context
+        /** @var ?Assessment $previousAssessment */
+        $previousAssessment = Assessment::query()
+            ->inYear((int) $contexts[0]->record->fiscal_year - 1)
+            ->latest()
+            ->first();
 
         foreach ($contexts as $context) {
-            if ($context->previousResult === null && $previousResult !== null) {
+            if ($context->previousAssessment === null && $previousAssessment !== null) {
                 $context = new CalculationContext(
                     record: $context->record,
                     statute: $context->statute,
@@ -41,13 +52,13 @@ class PropertyTaxCalculator
                     interestCalculator: $context->interestCalculator,
                     now: $context->now,
                     to: $context->to,
-                    previousResult: $previousResult,
+                    previousAssessment: $previousAssessment
                 );
             }
 
             $result = $this->fiscal_year_calculator->calculate($context);
             $results[] = $result;
-            $previousResult = $result;
+            $previousAssessment = $result;
         }
 
         return $results;

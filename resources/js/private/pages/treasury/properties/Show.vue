@@ -8,7 +8,7 @@ import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'org.treasury.properties';
+const routePrefix = 'private.treasury.properties';
 
 defineProps<{
     property: Property,

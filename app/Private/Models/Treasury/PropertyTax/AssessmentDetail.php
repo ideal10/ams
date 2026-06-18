@@ -40,7 +40,7 @@ class AssessmentDetail extends Model
         'interest_discount',
     ];
 
-    protected $with = ['rate', 'assessment'];
+    protected $with = ['rate'];
 
     public function rate(): BelongsTo
     {

@@ -17,6 +17,10 @@ class AccountStatementController extends Controller
 
     protected const ROUTE_PREFIX = 'private.treasury.properties.account_statements';
 
+    public function __construct(
+        protected PropertyTaxCalculationService $taxService
+    ) {}
+
     public function index(Property $property): Response
     {
         $account_statements = AccountStatement::query()->withTrashed()
@@ -29,14 +33,9 @@ class AccountStatementController extends Controller
         ]);
     }
 
-    public function create(PropertyTaxCalculationService $calculation_service, Request $request, Property $property): Response
+    public function create(Request $request, Property $property): Response
     {
-        $calculation_date = now()->setMonth(2);
-        $assessments = collect($calculation_service->calculate(
-            property: $property,
-            to: $calculation_date,
-            now: $calculation_date,
-        ));
+        $assessments = collect($this->taxService->calculate($property));
         $page = LengthAwarePaginator::resolveCurrentPage('page');
 
         $assessment_paginator = new LengthAwarePaginator(

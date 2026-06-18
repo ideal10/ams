@@ -4,12 +4,15 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
+import EmptyState from '@/private/components/EmptyState.vue';
+import FilterField from '@/private/components/FilterField.vue';
 import InlineToggle from '@/private/components/InlineToggle.vue';
+import PageToolbar from '@/private/components/PageToolbar.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/private/types/treasury/Property';
 
-const routePrefix = 'org.treasury.properties';
+const routePrefix = 'private.treasury.properties';
 
 defineProps<{
     properties: LengthAwarePaginator<Property>,
@@ -31,14 +34,17 @@ watch(filters, (filters) => {
             <ActionButtons :disable-go-back="!to_route"></ActionButtons>
         </template>
 
-        <div id="filters" class="m-3 row">
-            <div class="col">
-                <label class="col-form-label-sm" for="filter-search">Buscar</label>
-                <input class="form-control form-control-sm" type="text" id="filter-search" v-model="filters.search">
-            </div>
-        </div>
+        <PageToolbar id="filters">
+            <FilterField id="filter-search" v-model="filters.search" label="Buscar" type="search"></FilterField>
+        </PageToolbar>
 
-        <Table :headers="['Id', 'Matrícula Inmobiliaria', 'Cédula Catastral', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Estado']">
+        <EmptyState
+            v-if="properties.data.length === 0"
+            title="No hay predios para la búsqueda actual."
+            message="Ajusta la búsqueda para ver otros registros prediales."
+        ></EmptyState>
+
+        <Table v-else :headers="['Id', 'Matrícula Inmobiliaria', 'Cédula Catastral', 'Orden', 'Documento Propietario', 'Nombre Propietario', 'Dirección', 'Tipo de predio', 'Estado']">
             <template #rows>
                 <tr v-for="property in properties.data" :key="property.id" @dblclick="router.get(route(to_route ?? (routePrefix + '.show'), property.id))">
                     <td class="text-center">{{ property.id }}</td>
@@ -58,6 +64,6 @@ watch(filters, (filters) => {
             </template>
         </Table>
 
-        <PaginatorLinks :paginator="properties"></PaginatorLinks>
+        <PaginatorLinks v-if="properties.data.length > 0" :paginator="properties"></PaginatorLinks>
     </Layout>
 </template>

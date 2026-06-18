@@ -3,19 +3,22 @@
 namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyOwner;
 use App\Traits\HandlesSoftDeletes;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\Property;
 
 class PropertyController extends Controller
 {
     use HandlesSoftDeletes;
 
     protected const INERTIA_PREFIX = 'treasury/properties';
-    protected const ROUTE_PREFIX = 'org.treasury.properties';
+
+    protected const ROUTE_PREFIX = 'private.treasury.properties';
 
     public function index(Request $request)
     {
@@ -23,15 +26,13 @@ class PropertyController extends Controller
         $filter_search = $request->input('search');
 
         $properties = Property::withTrashed()
-            ->when($filter_search, fn ($q) =>
-                $q->where('id', $filter_search)
-                    ->orWhere('registration_number', 'like', "%{$filter_search}%")
-                    ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
-                    ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
-                    ->orWhereHas('owners', fn ($q) =>
-                        $q->where('document_number', 'like', "%{$filter_search}%")
-                            ->orWhere('name', 'like', "%{$filter_search}%")
-                    )
+            ->when($filter_search, fn ($q) => $q->where('id', $filter_search)
+                ->orWhere('registration_number', 'like', "%{$filter_search}%")
+                ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
+                ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
+                ->orWhereHas('owners', fn ($q) => $q->where('document_number', 'like', "%{$filter_search}%")
+                    ->orWhere('name', 'like', "%{$filter_search}%")
+                )
             )
             ->paginate(15)->withQueryString();
 
@@ -49,7 +50,7 @@ class PropertyController extends Controller
 
         $records = $property->records()
             ->latest()
-            ->when($filter_record_year, fn($q) => $q->inYear($filter_record_year))
+            ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')
             ->withQueryString();
 
@@ -61,17 +62,17 @@ class PropertyController extends Controller
         $owners = $property->owners()
             ->latest()
             ->orderByDesc('order')
-            ->when($filter_owner_year, fn($q) => $q->inYear($filter_owner_year))
-            ->when($filter_owner_order, fn($q) => $q->where('order', $filter_owner_order))
-            ->when($filter_owner_name, fn($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
-            ->when($filter_owner_identification, fn($q) => $q->where('identification_number', 'like', "%{$filter_owner_identification}%"))
+            ->when($filter_owner_year, fn ($q) => $q->inYear($filter_owner_year))
+            ->when($filter_owner_order, fn ($q) => $q->where('order', $filter_owner_order))
+            ->when($filter_owner_name, fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
+            ->when($filter_owner_identification, fn ($q) => $q->where('identification_number', 'like', "%{$filter_owner_identification}%"))
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'records' => $records,
-            'owners' => $owners
+            'owners' => $owners,
         ]);
     }
 
@@ -97,6 +98,20 @@ class PropertyController extends Controller
         } else {
             $property->delete();
         }
+
+        return back();
+    }
+
+    public function mainOwnerToggle(PropertyOwner $propertyOwner): RedirectResponse
+    {
+        DB::transaction(function () use ($propertyOwner): void {
+            PropertyOwner::query()
+                ->where('property_id', $propertyOwner->property_id)
+                ->where('fiscal_year', $propertyOwner->fiscal_year)
+                ->update(['is_main' => false]);
+
+            $propertyOwner->update(['is_main' => true]);
+        });
 
         return back();
     }

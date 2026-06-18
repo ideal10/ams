@@ -2,13 +2,14 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/Table.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
 
-const routePrefix = 'org.treasury.account_statements';
-const propertiesRoutePrefix = 'org.treasury.properties';
-const subRoutePrefix = 'org.treasury.properties.account_statements';
+const routePrefix = 'private.treasury.account_statements';
+const propertiesRoutePrefix = 'private.treasury.properties';
+const subRoutePrefix = 'private.treasury.properties.account_statements';
 
 defineProps<{
     account_statements: LengthAwarePaginator<PropertyTaxAccountStatement>,
@@ -34,7 +35,7 @@ defineProps<{
 
         <Table :headers="['Id', 'Vigencias', 'Válido Hasta', 'Dirección IP', 'Fecha Generación', 'Fecha Modificación']">
             <template #rows>
-                <tr v-for="account_statement in account_statements.data" :key="account_statement.id" @dblclick="router.get(route(subRoutePrefix + '.show', account_statement.id))">
+                <tr v-for="account_statement in account_statements.data" :key="account_statement.id">
                     <td class="text-center">{{ account_statement.id }}</td>
                     <td class="text-center">{{ account_statement.years.join(', ') }}</td>
                     <td class="text-center">{{ $print.dates.datetime(account_statement.valid_before) }}</td>

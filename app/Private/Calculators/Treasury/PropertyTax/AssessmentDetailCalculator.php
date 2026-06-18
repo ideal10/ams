@@ -19,13 +19,20 @@ class AssessmentDetailCalculator
 
         // Apply rate caps to the discounted_value. Caps receive the full $context so that
         // callables such as prevAmountPercentage can access context->previousAssessment.
+
+        $appliedCaps = [];
+
         foreach ($rate_setting->caps as $cap) {
             $callable = $cap->type->callable();
-            $discounted_value = $callable($discounted_value, $cap->values, $context->record, $rate_setting, $context);
+
+            if ($callable($discounted_value, $cap->values, $rate_setting, $context)) {
+                $appliedCaps[] = $cap;
+            }
         }
 
         return new DetailCalculationResult(
             rateSetting: $rate_setting,
+            appliedCaps: $appliedCaps,
             type: $rate_setting->type,
             value: $discounted_value + ($incentive_discount ?? 0.0),
             incentiveDiscount: $incentive_discount,

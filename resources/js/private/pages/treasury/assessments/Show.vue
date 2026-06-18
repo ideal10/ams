@@ -10,7 +10,7 @@ import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTax
 import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'org.treasury.assessments';
+const routePrefix = 'private.treasury.assessments';
 
 defineProps<{
     assessment: PropertyTaxAssessment,
@@ -28,9 +28,7 @@ watch(filters, (filters) => {
 <template>
     <Layout :title="`Ver Liquidación Predial (ID: ${assessment.id}, Vigencia: ${assessment.fiscal_year})`">
         <template #actions>
-            <ActionButtons enable-search
-                @search="router.get(route(routePrefix + '.index'))"
-            ></ActionButtons>
+            <ActionButtons></ActionButtons>
         </template>
 
         <div class="mb-3 px-3 row">

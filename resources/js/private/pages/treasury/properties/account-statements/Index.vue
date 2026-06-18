@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 
-const propertiesRoutePrefix = 'org.treasury.properties';
+const propertiesRoutePrefix = 'private.treasury.properties';
 </script>
 
 <template>

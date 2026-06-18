@@ -49,7 +49,6 @@ class Assessment extends Model
     protected $table = 'property_tax_assessments';
 
     protected $with = [
-        'details',
         'record',
         'statute',
         'incentive_discount',

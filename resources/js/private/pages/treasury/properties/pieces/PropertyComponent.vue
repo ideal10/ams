@@ -9,7 +9,8 @@ import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'org.treasury.properties';
+const routePrefix = 'private.treasury.properties';
+const ownerRoutePrefix = 'private.treasury.properties.owners';
 
 defineProps<{
     property: Property,
@@ -204,7 +205,7 @@ watch(filters, (filters) => {
                     <td>{{ owner.name }}</td>
                     <InlineToggle
                         v-model="owner.is_main"
-                        @update:model-value="router.patch(route(routePrefix + '.main_toggle', owner.id))"
+                        @update:model-value="router.patch(route(ownerRoutePrefix + '.main_toggle', owner.id))"
                     ></InlineToggle>
                 </tr>
             </template>

@@ -4,11 +4,11 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Account Statement
@@ -33,7 +33,11 @@ class AccountStatement extends Model
 
     protected function casts(): array
     {
-        return ['years' => 'array', 'valid_before' => 'datetime'];
+        return [
+            'years' => 'array',
+            'valid_before' => 'datetime',
+            'administrative_charge' => 'decimal:2',
+        ];
     }
 
     public function assessments(): MorphToMany

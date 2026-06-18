@@ -3,6 +3,8 @@
 namespace App\Private\Models\Treasury;
 
 use App\Enums\IdType;
+use App\Shared\Contracts\HasPiiFields;
+use App\Shared\Enums\PiiMaskType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,9 +30,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class PropertyOwner extends Model
+class PropertyOwner extends Model implements HasPiiFields
 {
     use HasFactory, HasUlids, SoftDeletes;
+
+    public function piiFields(): array
+    {
+        return [
+            'name' => PiiMaskType::PARTIAL_START,
+            'identification_number' => PiiMaskType::PARTIAL_END,
+        ];
+    }
 
     protected $fillable = [
         'fiscal_year',

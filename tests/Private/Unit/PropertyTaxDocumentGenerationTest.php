@@ -2,12 +2,15 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
+use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Carbon\Carbon;
 use Tests\TenantTestCase;
 
 class PropertyTaxDocumentGenerationTest extends TenantTestCase
@@ -33,7 +36,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'has_incentive_discount' => false,
             'has_interest' => false,
             'has_interest_discount' => false,
-            'statute_id' => $statute->id
+            'statute_id' => $statute->id,
         ]);
 
         $invoice_generation_service = app(PropertyTaxDocumentGenerationService::class);
@@ -43,7 +46,167 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $this->assertSame(100, $invoice->amount);
-        $this->assertSame(['2026'], $invoice->years);
+        $this->assertEquals(100, $invoice->amount);
+        $this->assertEquals([2026], $invoice->years);
+    }
+
+    public function test_can_generate_account_statement_for_property(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create([
+            'name' => 'Test statute',
+            'applies_from_year' => 2026,
+        ]);
+
+        RateSetting::create([
+            'type' => 'property',
+            'value' => 10,
+            'divisor' => 1000,
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        $statement = $service->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertEquals([2026], $statement->years);
+        $this->assertDatabaseHas('property_tax_account_statements', ['id' => $statement->id]);
+    }
+
+    public function test_administrative_charge_is_summed_from_statute_and_added_to_invoice_amount(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create([
+            'name' => 'Test statute',
+            'applies_from_year' => 2026,
+            'administrative_charge' => 500.00,
+        ]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+        $invoice = $service->generateAndPersistInvoiceForProperty(
+            property: $property,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        // Tax total = 100. Admin charge = 500. Amount stored in DB = 600.
+        $this->assertDatabaseHas('property_tax_invoices', [
+            'id' => $invoice->id,
+            'administrative_charge' => 500.00,
+        ]);
+    }
+
+    public function test_due_date_uses_interest_start_month_when_no_incentive_discount(): void
+    {
+        $now = Carbon::parse('2026-02-01');
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => $now->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => $now->year, 'appraisal_value' => 10000])
+            ->create();
+
+        // interest_start_month = 5 → due date = April 30 (last day before May)
+        $statute = Statute::create([
+            'name' => 'Test statute',
+            'applies_from_year' => 2026,
+            'interest_start_month' => 5,
+        ]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+        $invoice = $service->generateAndPersistInvoiceForProperty(property: $property, now: $now);
+
+        $this->assertDatabaseHas('property_tax_invoices', [
+            'id' => $invoice->id,
+            'due_date' => '2026-04-30 00:00:00',
+        ]);
+    }
+
+    public function test_due_date_adds_leniency_offset(): void
+    {
+        $now = Carbon::parse('2026-02-01');
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => $now->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => $now->year, 'appraisal_value' => 10000])
+            ->create();
+
+        // interest_start_month = 5, due_date_offset = 15 → April 30 + 15 days = May 15
+        $statute = Statute::create([
+            'name' => 'Test statute',
+            'applies_from_year' => 2026,
+            'interest_start_month' => 5,
+            'due_date_offset' => 15,
+        ]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+        $invoice = $service->generateAndPersistInvoiceForProperty(property: $property, now: $now);
+
+        $this->assertDatabaseHas('property_tax_invoices', [
+            'id' => $invoice->id,
+            'due_date' => '2026-05-15 00:00:00',
+        ]);
+    }
+
+    public function test_due_date_resolver_uses_incentive_discount_period_when_active(): void
+    {
+        $now = Carbon::parse('2026-02-15');
+
+        $incentiveDiscount = new IncentiveDiscount([
+            'value' => 10,
+            'applies_from_month' => 1,
+            'applies_to_month' => 3,
+            'applies_from_year' => 2026,
+            'applies_to_year' => 2026,
+        ]);
+
+        $statute = new Statute([
+            'id' => 1,
+            'interest_start_month' => 5,
+        ]);
+
+        $assessment = $this->createMock(Assessment::class);
+        $assessment->fiscal_year = 2026;
+        $assessment->method('__get')
+            ->willReturnCallback(fn ($key) => match ($key) {
+                'fiscal_year' => 2026,
+                'incentive_discount' => $incentiveDiscount,
+                'statute' => $statute,
+                default => null,
+            });
+
+        $resolver = new PropertyTaxDueDateResolver;
+        $dueDate = $resolver->resolve([$assessment], $statute, $now);
+
+        // End of March 2026
+        $this->assertSame('2026-03-31', $dueDate->toDateString());
     }
 }

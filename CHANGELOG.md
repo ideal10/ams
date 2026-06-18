@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.4] - 2026-06-18
+
+feat(treasury): statute-driven law caps and the MigrateDFU command
+
+- Rate caps with priority ordering; Law 44 of 1990 and Law 1995 of 2019 cap callables; statute-driven due date with leniency offset.
+- administrative_charge on invoice and account statement models.
+- MigrateDFU artisan command with integration tests, populating administrative_charge, falling back to PropertyTaxDueDateResolver and using statute-level law caps.
+- PII-redaction service for public routes; calculator engine improvements and v0.2 test infrastructure.
+
 ## [0.2.3] - 2026-06-12
 
 refactor(treasury): property tax domain, tenant tests and financiero user adapter

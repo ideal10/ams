@@ -3,23 +3,24 @@
 namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Private\Models\Treasury\CurrencyUnit;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Private\Models\Treasury\CurrencyUnit;
 
 class CurrencyUnitController extends Controller
 {
-    protected const INERTIA_PREFIX = 'Treasury/CurrencyUnit';
-    protected const ROUTE_PREFIX = 'org.treasury.currency_units';
+    protected const INERTIA_PREFIX = 'treasury/settings/currency-units';
+
+    protected const ROUTE_PREFIX = 'private.treasury.currency_units';
 
     public function index(Request $request): Response
     {
         $filter_search = $request->input('search');
 
         $currency_units = CurrencyUnit::query()
-            ->when($filter_search, fn($q) => $q->where('name', 'like', "%{$filter_search}%"))
+            ->when($filter_search, fn ($q) => $q->where('name', 'like', "%{$filter_search}%"))
             ->withTrashed()
             ->paginate(10)->withQueryString();
 
