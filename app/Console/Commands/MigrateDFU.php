@@ -33,6 +33,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
@@ -83,6 +87,10 @@ class MigrateDFU extends Command
     /** @var array Warnings/errors accumulated */
     private array $warnings = [];
 
+    private CarbonInterface $migrationDate;
+
+    private PropertyTaxDueDateResolver $dueDateResolver;
+
     protected function ulid(): string
     {
         return strtolower((string) Str::ulid());
@@ -92,6 +100,8 @@ class MigrateDFU extends Command
     {
         $this->dryRun = (bool) $this->option('dry-run');
         $this->batchSize = (int) $this->option('batch-size');
+        $this->migrationDate = Carbon::now();
+        $this->dueDateResolver = app(PropertyTaxDueDateResolver::class);
 
         $this->info('=== AMS Data Fixer Upper (DFU) — Laravel Migration ===');
         if ($this->dryRun) {
@@ -1347,6 +1357,14 @@ class MigrateDFU extends Command
                     $amount = (float) ($liquidacion['total_liquidacion'] ?? $data['totales']['liquidacion'] ?? 0);
                     $dueDate = $data['pague_hasta'] ?? null;
 
+                    // If pague_hasta is absent or more than 10 years in the past, fall back to resolver
+                    if ($dueDate !== null) {
+                        $parsedDate = Carbon::parse($dueDate);
+                        if ($parsedDate->lt($this->migrationDate->copy()->subYears(10))) {
+                            $dueDate = null; // treat as invalid, fall back
+                        }
+                    }
+
                     if (! $this->dryRun) {
                         $invoiceId = DB::table('property_tax_invoices')->where('consecutive', $row->id)->value('id') ?? $this->ulid();
 
@@ -1387,6 +1405,26 @@ class MigrateDFU extends Command
                             assessableId: $invoiceId,
                             createdAt: $row->created_at ?? now(),
                         );
+
+                        if ($dueDate === null) {
+                            // Load assessments as Eloquent models for the resolver
+                            $eloquentAssessments = Assessment::where('assessable_id', $invoiceId)
+                                ->with('incentive_discount')
+                                ->get()
+                                ->all();
+                            if (! empty($eloquentAssessments) && $statute !== null) {
+                                $dueDate = $this->dueDateResolver->resolve(
+                                    $eloquentAssessments,
+                                    Statute::find($statute->id),
+                                    $this->migrationDate,
+                                )->toDateString();
+                            }
+                        }
+
+                        // Update due_date after resolver fallback
+                        DB::table('property_tax_invoices')
+                            ->where('id', $invoiceId)
+                            ->update(['due_date' => $dueDate]);
                     }
                     $invoiceCount++;
                 }
@@ -1558,10 +1596,18 @@ class MigrateDFU extends Command
                         $this->addWarning('property_tax_account_statements', $row->id, "No administrative_charge for statute covering year {$firstYear}");
                     }
 
+                    $validBefore = $row->created_at ?? now();
+                    if ($statute !== null) {
+                        $interestMonth = (int) ($statute->interest_start_month ?? 1);
+                        $validBefore = Carbon::create($firstYear, $interestMonth)->startOfMonth()->subDay()
+                            ->addDays((int) ($statute->due_date_offset ?? 0))
+                            ->toDateString();
+                    }
+
                     $inserts[] = [
                         'id' => $this->ulid(),
                         'years' => $row->data,
-                        'valid_before' => $row->created_at ?? now(), // proxy
+                        'valid_before' => $validBefore,
                         'ip' => $row->ip,
                         'administrative_charge' => $statute?->administrative_charge,
                         'deleted_at' => null, // no deleted_at in v0.1 estado_cuentas

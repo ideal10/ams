@@ -860,4 +860,116 @@ class MigrateDFUCommandTest extends TenantTestCase
             'created_at' => now(), 'updated_at' => now(),
         ], $overrides);
     }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DUE DATE RESOLVER FALLBACK
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_due_date_falls_back_to_resolver_when_pague_hasta_null(): void
+    {
+        // Seed reference data with a statute covering 2022 with interest starting in April
+        $this->src()->table('predio_tipos')->insert(['id' => 1, 'nombre' => 'Urbano', 'codigo' => 'URB', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 1, 'nombre' => 'Residencial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('unidad_monetarias')->insert(['id' => 1, 'nombre' => 'UVT', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('vigencia_unidad_monetarias')->insert(['id' => 1, 'valor' => 38004, 'vigencia' => 2022, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('rango_avaluos')->insert(['id' => 1, 'desde' => 0, 'hasta' => 1_000_000_000, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('interes')->insert(['id' => 1, 'vigencia' => 2022, 'mes' => 1, 'moratorio' => 24.0, 'corriente' => 12.0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('descuentos')->insert(['id' => 1, 'porcentaje' => 10, 'hasta' => 3, 'es_nacional' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
+
+        // Statute for 2022 with interest_start_month = 4 (April), due_date_offset = 0
+        $this->src()->table('estatutos')->insert([
+            'id' => 1, 'nombre' => 'Estatuto 2022',
+            'vigencia_desde' => 2022, 'vigencia_hasta' => 2022,
+            'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 0, 'inicio_anio' => 4, 'redondeo_miles' => 0,
+            'bomberil' => 0, 'bomberil_tasa' => null, 'bomberil_tarifa' => 0, 'min_bomberil' => null,
+            'intereses_bomberil' => 0, 'desc_intereses_bomberil' => null, 'bomberil_predial' => 0,
+            'norma_bomberil' => 0, 'norma_bomberil_tasa' => null,
+            'ambiental' => 0, 'ambiental_tasa' => null, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
+            'desc_intereses_ambiental' => null, 'norma_ambiental' => 0, 'norma_ambiental_tasa' => null,
+            'alumbrado' => 0, 'alumbrado_tasa' => null, 'alumbrado_tarifa' => 0,
+            'norma_predial' => 0, 'norma_predial_tasa' => null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => '0100', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estratificacions')->insert([
+            'id' => 1, 'vigencia' => 2022,
+            'predio_tipo_id' => 1, 'destino_economico_id' => 1,
+            'tarifa_type' => 'App\\Models\\Tesoreria\\PredioEstrato',
+            'tarifa_id' => 1, 'tasa' => 5.0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Seed predio + avaluo for year 2022
+        $this->src()->table('predios')->insert([
+            'id' => 1, 'codigo_catastro' => '01-02-0002-0000-000',
+            'cancelado' => 0, 'main_propietario' => 1,
+            'deleted_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_informacions')->insert([
+            'id' => 1, 'predio_id' => 1, 'predio_tipo_id' => 1,
+            'predio_estrato_id' => 1, 'codigo_destino_economico_id' => 1,
+            'matricula_inmobiliaria' => null,
+            'direccion' => 'Calle 5 # 1-1',
+            'hectareas' => 0.02, 'metros_cuadrados' => 200, 'area_construida' => 100,
+            'created_at' => '2022-01-01 00:00:00', 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2022,
+            'valor_avaluo' => 80_000_000, 'pagado' => 0, 'cancelado' => 0,
+            'created_at' => '2022-01-01 00:00:00', 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_propietarios')->insert([
+            'id' => 1, 'predio_id' => 1, 'nombre_propietario' => 'María García',
+            'tipo_documento' => 'CC', 'documento' => '87654321', 'orden' => 1,
+            'vigencia_anio' => 2022, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Invoice with pague_hasta = null (omitted from JSON)
+        $this->src()->table('factura_predials')->insert([
+            'id' => 1,
+            'data' => json_encode([
+                'liquidacion' => [
+                    'predio_id' => 1,
+                    'total_liquidacion' => 400000,
+                    'vigencias' => [[
+                        'vigencia' => '2022',
+                        'avaluo_id' => 1,
+                        'predial' => 400000,
+                        'predial_descuento' => 0,
+                        'predial_intereses' => 0,
+                        'predial_descuento_intereses' => 0,
+                        'bomberil' => 0,
+                        'bomberil_intereses' => 0,
+                        'bomberil_descuento_intereses' => 0,
+                        'ambiental' => 0,
+                        'ambiental_intereses' => 0,
+                        'ambiental_descuento_intereses' => 0,
+                        'alumbrado' => 0,
+                        'total_liquidacion' => 400000,
+                        'total_intereses' => 0,
+                        'descuento_intereses' => 0,
+                        'dias_mora' => 0,
+                    ]],
+                ],
+                'barcode' => ['human' => 'TEST-BAR-2022'],
+                'factura_pagada' => false,
+                // pague_hasta intentionally omitted
+            ]),
+            'ip' => '127.0.0.1', 'created_at' => '2022-01-15 00:00:00', 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $invoice = DB::table('property_tax_invoices')->where('consecutive', 1)->first();
+        $this->assertNotNull($invoice);
+        $this->assertNotNull($invoice->due_date, 'due_date should be resolver-computed when pague_hasta is null');
+
+        // Resolver: min(fiscalYears)=2022 < now->year=2026 → prior debt path: due = now() + 0 days
+        $this->assertSame(now()->toDateString(), substr($invoice->due_date, 0, 10));
+    }
 }
