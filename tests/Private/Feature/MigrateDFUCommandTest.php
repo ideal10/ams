@@ -396,6 +396,74 @@ class MigrateDFUCommandTest extends TenantTestCase
     }
 
     // ═══════════════════════════════════════════════════════════════════════
+    // ADMINISTRATIVE CHARGE POPULATION
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_administrative_charge_is_populated_on_invoices(): void
+    {
+        $this->seedReferenceData();
+        $this->seedOnePredioWithAvaluo();
+
+        $this->src()->table('factura_predials')->insert([
+            'id' => 1,
+            'data' => json_encode([
+                'liquidacion' => [
+                    'predio_id' => 1,
+                    'total_liquidacion' => 500000,
+                    'vigencias' => [[
+                        'vigencia' => '2026',
+                        'avaluo_id' => 1,
+                        'predial' => 300000,
+                        'predial_descuento' => 0,
+                        'predial_intereses' => 0,
+                        'predial_descuento_intereses' => 0,
+                        'bomberil' => 100000,
+                        'bomberil_intereses' => 0,
+                        'bomberil_descuento_intereses' => 0,
+                        'ambiental' => 100000,
+                        'ambiental_intereses' => 0,
+                        'ambiental_descuento_intereses' => 0,
+                        'alumbrado' => 0,
+                        'total_liquidacion' => 500000,
+                        'total_intereses' => 0,
+                        'descuento_intereses' => 0,
+                        'dias_mora' => 0,
+                    ]],
+                ],
+                'barcode' => ['human' => 'TEST-BAR-001'],
+                'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+                'factura_pagada' => false,
+            ]),
+            'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $invoice = DB::table('property_tax_invoices')->first();
+        $this->assertNotNull($invoice);
+        $this->assertSame('5000.00', $invoice->administrative_charge);
+    }
+
+    public function test_administrative_charge_is_populated_on_account_statements(): void
+    {
+        $this->seedReferenceData();
+
+        $this->src()->table('estado_cuentas')->insert([
+            'id' => 1,
+            'data' => json_encode(['2026' => []]),
+            'ip' => '127.0.0.1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statement = DB::table('property_tax_account_statements')->first();
+        $this->assertNotNull($statement);
+        $this->assertSame('5000.00', $statement->administrative_charge);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
     // SOURCE SCHEMA SETUP
     // ═══════════════════════════════════════════════════════════════════════
 

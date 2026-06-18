@@ -1350,6 +1350,17 @@ class MigrateDFU extends Command
                     if (! $this->dryRun) {
                         $invoiceId = DB::table('property_tax_invoices')->where('consecutive', $row->id)->value('id') ?? $this->ulid();
 
+                        $firstYear = $years[0] ?? 0;
+                        $statute = DB::table('property_tax_statutes')
+                            ->where('applies_from_year', '<=', $firstYear)
+                            ->where(fn ($q) => $q->where('applies_to_year', '>=', $firstYear)->orWhereNull('applies_to_year'))
+                            ->orderByDesc('applies_from_year')
+                            ->first();
+
+                        if (! $statute || $statute->administrative_charge === null) {
+                            $this->addWarning('property_tax_invoices', $row->id, "No administrative_charge for statute covering year {$firstYear}");
+                        }
+
                         DB::table('property_tax_invoices')->updateOrInsert(
                             ['consecutive' => $row->id],
                             [
@@ -1365,6 +1376,7 @@ class MigrateDFU extends Command
                                 'deleted_at' => $row->deleted_at ?? null,
                                 'created_at' => $row->created_at ?? now(),
                                 'updated_at' => $row->updated_at ?? now(),
+                                'administrative_charge' => $statute?->administrative_charge,
                             ],
                         );
 
@@ -1533,11 +1545,25 @@ class MigrateDFU extends Command
             ->chunk($this->batchSize, function ($rows) use (&$count) {
                 $inserts = [];
                 foreach ($rows as $row) {
+                    $years = array_keys(json_decode($row->data, true) ?? []);
+                    $firstYear = (int) ($years[0] ?? 0);
+
+                    $statute = DB::table('property_tax_statutes')
+                        ->where('applies_from_year', '<=', $firstYear)
+                        ->where(fn ($q) => $q->where('applies_to_year', '>=', $firstYear)->orWhereNull('applies_to_year'))
+                        ->orderByDesc('applies_from_year')
+                        ->first();
+
+                    if (! $statute || $statute->administrative_charge === null) {
+                        $this->addWarning('property_tax_account_statements', $row->id, "No administrative_charge for statute covering year {$firstYear}");
+                    }
+
                     $inserts[] = [
                         'id' => $this->ulid(),
                         'years' => $row->data,
                         'valid_before' => $row->created_at ?? now(), // proxy
                         'ip' => $row->ip,
+                        'administrative_charge' => $statute?->administrative_charge,
                         'deleted_at' => null, // no deleted_at in v0.1 estado_cuentas
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
