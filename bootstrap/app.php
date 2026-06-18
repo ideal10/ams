@@ -4,6 +4,7 @@ use App\Admin\Http\Middleware\Authenticate as AdminAuthenticate;
 use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
+use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Private\Http\Middleware\Authenticate as PrivateAuthenticate;
 use App\Private\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
 use App\Public\Http\Middleware\Authenticate as PublicAuthenticate;
@@ -18,7 +19,22 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trustProxies(at: '*');
+
+        $middleware->trimStrings(except: [
+            'current_password',
+            'password',
+            'password_confirmation',
+        ]);
+
+        $middleware->validateSignatures();
+
+        $middleware->preventRequestForgery(except: [
+            'api/*',
+        ]);
+
         $middleware->web(append: [
+            SetTenantDefaultParameter::class,
             AddLinkHeadersForPreloadedAssets::class,
         ], remove: [
             PreventRequestsDuringMaintenance::class,

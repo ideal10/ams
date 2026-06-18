@@ -1,5 +1,9 @@
 {
     auto_https off
+
+    servers {
+        trusted_proxies static 0.0.0.0/0 ::0
+    }
 }
 
 :80 {
