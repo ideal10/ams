@@ -101,11 +101,11 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
         $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
 
-        // norma_bomberil + norma_ambiental + norma_predial (from estratificacion)
-        $this->assertSame(3, DB::table('property_tax_rate_caps')->count());
+        // law44_of_1990 + law1995_of_2019 (one set per statute)
+        $this->assertSame(2, DB::table('property_tax_rate_caps')->count());
 
-        // 3 cap modifiers + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
-        $this->assertSame(6, DB::table('property_tax_rate_modifiers')->count());
+        // 2 caps × 3 estatuto rates = 6 cap modifiers + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
+        $this->assertSame(9, DB::table('property_tax_rate_modifiers')->count());
 
         // 1 filter per estratificacion dimension
         $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
@@ -202,14 +202,21 @@ class MigrateDFUCommandTest extends TenantTestCase
             ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
             ->get();
 
-        $this->assertCount(3, $capModifiers);
+        // 2 caps (law44 + law1995) × 3 estatuto rates = 6
+        $this->assertCount(6, $capModifiers);
 
-        // Each modifier points to a real rate_cap row
+        // Each modifier points to a real rate_cap row of the correct types
+        $capTypes = DB::table('property_tax_rate_caps')
+            ->whereIn('id', $capModifiers->pluck('modifier_id')->unique())
+            ->pluck('type')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame(['law1995_of_2019', 'law44_of_1990'], $capTypes);
+
+        // Each modifier also points to a real rate_setting row
         foreach ($capModifiers as $modifier) {
-            $this->assertNotNull(
-                DB::table('property_tax_rate_caps')->find($modifier->modifier_id),
-                "rate_cap id={$modifier->modifier_id} referenced by rate_modifier is missing"
-            );
             $this->assertNotNull(
                 DB::table('property_tax_rate_settings')->find($modifier->rate_id),
                 "rate_setting id={$modifier->rate_id} referenced by rate_modifier is missing"
@@ -859,6 +866,60 @@ class MigrateDFUCommandTest extends TenantTestCase
             'hectareas' => 0.05, 'metros_cuadrados' => 500, 'area_construida' => 200,
             'created_at' => now(), 'updated_at' => now(),
         ], $overrides);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // LAW CAPS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    public function test_law_caps_are_attached_to_rates(): void
+    {
+        $this->seedReferenceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        // Two cap rows must exist with the correct types
+        $this->assertSame(1, DB::table('property_tax_rate_caps')->where('type', 'law44_of_1990')->count());
+        $this->assertSame(1, DB::table('property_tax_rate_caps')->where('type', 'law1995_of_2019')->count());
+
+        // Cap modifier rows must exist linking the law caps to rates
+        $capIds = DB::table('property_tax_rate_caps')
+            ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
+            ->pluck('id');
+
+        $linkedRateIds = DB::table('property_tax_rate_modifiers')
+            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
+            ->whereIn('modifier_id', $capIds)
+            ->pluck('rate_id')
+            ->unique()
+            ->values();
+
+        $this->assertNotEmpty($linkedRateIds, 'Law caps must be linked to at least one rate');
+
+        // Every linked rate_id must point to a real rate_setting row
+        foreach ($linkedRateIds as $rateId) {
+            $this->assertNotNull(
+                DB::table('property_tax_rate_settings')->find($rateId),
+                "rate_setting id={$rateId} referenced by law cap modifier is missing"
+            );
+        }
+
+        // Both caps must link to the same set of rates
+        foreach ($capIds as $capId) {
+            $ratesForCap = DB::table('property_tax_rate_modifiers')
+                ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
+                ->where('modifier_id', $capId)
+                ->pluck('rate_id')
+                ->sort()
+                ->values()
+                ->all();
+
+            $this->assertSame(
+                $linkedRateIds->sort()->values()->all(),
+                $ratesForCap,
+                "Cap id={$capId} does not link to the same rates as the other law cap"
+            );
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════

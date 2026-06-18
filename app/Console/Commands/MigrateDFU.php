@@ -756,13 +756,6 @@ class MigrateDFU extends Command
                     'created_at' => $estatuto->created_at ?? now(),
                     'updated_at' => $estatuto->updated_at ?? now(),
                 ]);
-                $this->attachLegacyNormCap(
-                    rateId: $fireDepartmentRateId,
-                    enabled: (bool) ($estatuto->norma_bomberil ?? false),
-                    percentage: (float) (($estatuto->norma_bomberil_tasa ?? null) ?: 100),
-                    createdAt: $estatuto->created_at ?? now(),
-                    updatedAt: $estatuto->updated_at ?? now(),
-                );
                 $rateCount++;
 
                 // Create interest discount record for bomberil if applicable
@@ -803,13 +796,6 @@ class MigrateDFU extends Command
                     'created_at' => $estatuto->created_at ?? now(),
                     'updated_at' => $estatuto->updated_at ?? now(),
                 ]);
-                $this->attachLegacyNormCap(
-                    rateId: $environmentalRateId,
-                    enabled: (bool) ($estatuto->norma_ambiental ?? false),
-                    percentage: (float) (($estatuto->norma_ambiental_tasa ?? null) ?: 100),
-                    createdAt: $estatuto->created_at ?? now(),
-                    updatedAt: $estatuto->updated_at ?? now(),
-                );
                 $rateCount++;
             }
 
@@ -834,6 +820,19 @@ class MigrateDFU extends Command
                     'updated_at' => $estatuto->updated_at ?? now(),
                 ]);
                 $rateCount++;
+            }
+
+            $migratedStatute = DB::table('property_tax_statutes')
+                ->where('applies_from_year', $estatuto->vigencia_desde)
+                ->where('applies_to_year', $estatuto->vigencia_hasta)
+                ->first();
+
+            if ($migratedStatute && ! $this->dryRun) {
+                $this->attachLawCaps(
+                    statuteId: $migratedStatute->id,
+                    createdAt: $estatuto->created_at ?? now(),
+                    updatedAt: $estatuto->updated_at ?? now(),
+                );
             }
         }
 
@@ -936,17 +935,6 @@ class MigrateDFU extends Command
                     'created_at' => $first->created_at ?? now(),
                     'updated_at' => $first->updated_at ?? now(),
                 ]);
-                $legacyStatute = DB::connection($this->src)
-                    ->table('estatutos')
-                    ->where('id', $statute->id)
-                    ->first();
-                $this->attachLegacyNormCap(
-                    rateId: $rateId,
-                    enabled: (bool) ($legacyStatute->norma_predial ?? false),
-                    percentage: (float) (($legacyStatute->norma_predial_tasa ?? null) ?: 100),
-                    createdAt: $first->created_at ?? now(),
-                    updatedAt: $first->updated_at ?? now(),
-                );
                 $rateCount++;
 
                 // Attach primary stratum/range filter via polymorphic rate_modifiers
@@ -1899,6 +1887,55 @@ class MigrateDFU extends Command
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+
+    private function attachLawCaps(int $statuteId, mixed $createdAt, mixed $updatedAt): void
+    {
+        if ($this->dryRun) {
+            return;
+        }
+
+        $law44Id = DB::table('property_tax_rate_caps')->insertGetId([
+            'type' => 'law44_of_1990',
+            'values' => json_encode([]),
+            'deleted_at' => null,
+            'created_at' => $createdAt,
+            'updated_at' => $updatedAt,
+        ]);
+
+        $law1995Id = DB::table('property_tax_rate_caps')->insertGetId([
+            'type' => 'law1995_of_2019',
+            'values' => json_encode([]),
+            'deleted_at' => null,
+            'created_at' => $createdAt,
+            'updated_at' => $updatedAt,
+        ]);
+
+        $rateIds = DB::table('property_tax_rate_settings')
+            ->where('statute_id', $statuteId)
+            ->pluck('id');
+
+        $modifiers = [];
+        foreach ($rateIds as $rateId) {
+            $modifiers[] = [
+                'modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap',
+                'modifier_id' => $law44Id,
+                'rate_id' => $rateId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+            $modifiers[] = [
+                'modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap',
+                'modifier_id' => $law1995Id,
+                'rate_id' => $rateId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+
+        if (! empty($modifiers)) {
+            DB::table('property_tax_rate_modifiers')->insertOrIgnore($modifiers);
+        }
     }
 
     private function resolveFilterType(string $tarifaType): ?string
