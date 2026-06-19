@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
 import Table from '@/shared/components/Table.vue';
@@ -10,11 +10,14 @@ import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
-defineProps<{
+type PaymentService = { type: string };
+
+const props = defineProps<{
     property: Property,
     records: LengthAwarePaginator<PropertyRecord>,
     owners: LengthAwarePaginator<PropertyOwner>,
     assessments: LengthAwarePaginator<PropertyTaxAssessment>,
+    paymentServices: PaymentService[],
     title?: string,
 }>();
 
@@ -26,6 +29,70 @@ const filters = ref({
     owner_name: route().queryParams.owner_name || undefined,
     owner_identification: route().queryParams.owner_identification || undefined
 });
+
+const selectedYears = ref<number[]>([]);
+const paymentPending = ref(false);
+const paymentError = ref<string | null>(null);
+
+const toggleYear = (year: number) => {
+    const idx = selectedYears.value.indexOf(year);
+    if (idx === -1) {
+        selectedYears.value.push(year);
+    } else {
+        selectedYears.value.splice(idx, 1);
+    }
+};
+
+const serviceLabel: Record<string, string> = {
+    ecollect: 'Pagar con E-Collect',
+    wompi: 'Pagar con Wompi',
+};
+
+const pay = async (serviceType: string) => {
+    if (selectedYears.value.length === 0 || paymentPending.value) {
+        return;
+    }
+
+    paymentPending.value = true;
+    paymentError.value = null;
+
+    try {
+        const response = await fetch(route('public.property-tax.payment.initiate', props.property.id), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': decodeURIComponent(
+                    document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? ''
+                ),
+            },
+            body: JSON.stringify({
+                years: selectedYears.value,
+                service_type: serviceType,
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.error) {
+            paymentError.value = data.error ?? 'Ocurrió un error al iniciar el pago. Intente nuevamente.';
+            paymentPending.value = false;
+            return;
+        }
+
+        if (data.payment_url) {
+            // keep spinner visible while the browser navigates to the payment gateway
+            window.location.href = data.payment_url;
+            return;
+        }
+
+        paymentError.value = 'No se recibió una URL de pago. Intente nuevamente.';
+        paymentPending.value = false;
+    } catch {
+        paymentError.value = 'No se pudo conectar con el servicio de pago. Verifique su conexión.';
+        paymentPending.value = false;
+    }
+};
 
 watch(filters, (filters) => {
     router.reload({ data: { ...filters, records: undefined, owners: undefined } })
@@ -250,12 +317,42 @@ watch(filters, (filters) => {
             </ul>
 
             <section v-if="taxTab === 'general'">
-                <button type="button" class="mb-4 btn btn-outline-success">Pagar</button>
+                <div v-if="paymentServices.length > 0" class="mb-4">
+                    <div class="d-flex gap-2 align-items-center flex-wrap mb-2">
+                        <button
+                            v-for="service in paymentServices"
+                            :key="service.type"
+                            type="button"
+                            class="btn btn-outline-success"
+                            :disabled="selectedYears.length === 0 || paymentPending"
+                            @click="pay(service.type)"
+                        >
+                            <span v-if="paymentPending" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                            {{ paymentPending ? 'Procesando…' : (serviceLabel[service.type] ?? 'Pagar') }}
+                        </button>
+                        <span v-if="selectedYears.length === 0 && !paymentPending" class="text-muted small">
+                            Seleccione al menos una vigencia para pagar.
+                        </span>
+                    </div>
+                    <div v-if="paymentError" class="alert alert-danger alert-sm py-2 px-3 mb-0 d-flex align-items-start gap-2">
+                        <span class="fw-semibold">Error:</span>
+                        <span>{{ paymentError }}</span>
+                    </div>
+                </div>
 
-                <Table :headers="['Vigencia', 'Avalúo', 'Tasa', 'Interes', 'Desc. Interes', 'Desc. Incentivo', 'Total']">
+                <Table :headers="['', 'Vigencia', 'Avalúo', 'Tasa', 'Interes', 'Desc. Interes', 'Desc. Incentivo', 'Total']">
                     <template #rows>
                         <template v-for="assessment in assessments.data" :key="assessment.id">
                             <tr>
+                                <td>
+                                    <input
+                                        v-if="paymentServices.length > 0"
+                                        type="checkbox"
+                                        class="form-check-input"
+                                        :checked="selectedYears.includes(assessment.fiscal_year)"
+                                        @change="toggleYear(assessment.fiscal_year)"
+                                    >
+                                </td>
                                 <td>{{ assessment.fiscal_year }}</td>
                                 <td align="right">{{ $print.numbers.currency(assessment.record?.appraisal_value) }}</td>
                                 <td></td>
@@ -266,6 +363,7 @@ watch(filters, (filters) => {
                             </tr>
 
                             <tr v-for="detail in assessment.details">
+                                <td></td>
                                 <td></td>
                                 <td>{{ detail.rate.type }}</td>
                                 <td align="right">{{ $print.numbers.decimal(detail.rate.value) }} x {{ $print.numbers.decimal(detail.rate.divisor) }}</td>

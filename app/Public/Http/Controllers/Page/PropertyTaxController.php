@@ -2,6 +2,7 @@
 
 namespace App\Public\Http\Controllers\Page;
 
+use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
@@ -71,11 +72,17 @@ class PropertyTaxController extends Controller
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'assessments']
         );
 
+        $tenantId = tenant()->id;
+        $paymentServices = tenancy()->central(fn () => ElectronicPaymentSetting::where('tenant_id', $tenantId)->get())
+            ->map(fn (ElectronicPaymentSetting $s) => ['type' => $s->type])
+            ->values();
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'records' => $records,
             'owners' => $this->redactor->redact($owners),
             'assessments' => $assessments,
+            'paymentServices' => $paymentServices,
         ]);
     }
 }
