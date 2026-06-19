@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Canonical location: @/private/components/filters/FilterField — pages will migrate imports in Phase 9.
 type FilterValue = string | number | null | undefined;
 
 withDefaults(defineProps<{

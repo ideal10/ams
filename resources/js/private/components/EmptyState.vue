@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Canonical location: @/private/components/state/EmptyState — pages will migrate imports in Phase 9.
 defineProps<{
     title: string;
     message?: string;

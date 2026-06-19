@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Canonical location: @/private/components/layout/PageToolbar — pages will migrate imports in Phase 9.
 defineProps<{
     id?: string;
 }>();
