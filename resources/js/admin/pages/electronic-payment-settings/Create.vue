@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3';
+import Layout from '@/admin/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Form from './ElectronicPaymentSettingForm.vue';
+import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
+
+const routePrefix = 'admin.electronic-payment-settings';
+
+defineProps<{ tenants: { id: string; name: string }[] }>();
+
+const form = useForm<ElectronicPaymentSetting>({
+    tenant_id: '',
+    type: '',
+    test_mode: false,
+    entity_code: '',
+    api_key: '',
+    service_code: '',
+});
+</script>
+
+<template>
+    <Layout title="Create Electronic Payment Setting">
+        <template #actions>
+            <ActionButtons
+                enable-submit @submit="form.post(route(routePrefix + '.store'))"
+                disable-new-window
+                disable-duplicate-window
+            ></ActionButtons>
+        </template>
+
+        <Form :form :tenants></Form>
+    </Layout>
+</template>

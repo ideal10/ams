@@ -22,19 +22,17 @@ defineProps<{ title?: string }>();
             <hr>
 
             <ul class="nav nav-pills flex-column mb-auto">
-                <!--
-                <li>
-                    <Link :href="route('admin.dashboard')" class="nav-link" :class="[$page.component === 'Dashboard' ? 'active' : 'link-body-emphasis']">
-                        Dashboard
-                    </Link>
-                </li>
-
                 <li>
                     <Link :href="route('admin.tenants.index')" class="nav-link link-body-emphasis">
                         Tenants
                     </Link>
                 </li>
-                -->
+
+                <li>
+                    <Link :href="route('admin.electronic-payment-settings.index')" class="nav-link link-body-emphasis"">
+                        Electronic Payment Settings
+                    </Link>
+                </li>
 
                 <li>
                     <a href="/telescope" target="_blank" class="nav-link">

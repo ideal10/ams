@@ -2,15 +2,18 @@
 
 namespace App\Admin\Models;
 
+use App\Models\Tenant;
 use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Electronic Payment Setting
  *
  * @property int $id
+ * @property string|null $tenant_id
  * @property string $type The type of the payment service (e.g., 'ecollect')
  * @property bool $test_mode Indicates if the settings are for test mode
  * @property array $settings
@@ -24,7 +27,12 @@ class ElectronicPaymentSetting extends Model
 
     protected $table = 'electronic_payment_settings';
 
-    protected $guarded = [];
+    protected $fillable = ['tenant_id', 'type', 'settings'];
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
 
     protected function casts(): array
     {
@@ -33,6 +41,7 @@ class ElectronicPaymentSetting extends Model
             'deleted_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
+            'tenant_id' => 'string',
         ];
     }
 
@@ -49,10 +58,11 @@ class ElectronicPaymentSetting extends Model
 
     public function setAttribute($key, $value)
     {
-        if (
-            ! $this->isFillable($key)
-            && ! \array_key_exists($key, $this->attributes)
-        ) {
+        $isRealColumn = $this->isFillable($key)
+            || \array_key_exists($key, $this->attributes)
+            || \array_key_exists($key, $this->casts());
+
+        if (! $isRealColumn) {
             $settings = $this->settings ?? [];
             $settings[$key] = $value;
             $this->attributes['settings'] = json_encode($settings);
