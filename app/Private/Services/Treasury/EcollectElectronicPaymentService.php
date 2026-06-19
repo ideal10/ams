@@ -14,14 +14,16 @@ use Illuminate\Support\Facades\Http;
 class EcollectElectronicPaymentService
 {
     protected const PRODUCTION_ENDPOINT = 'https://m.e-collect.com/app_express/api';
+
     protected const TEST_ENDPOINT = 'https://test1.e-collect.com/app_express/api';
+
     protected const ROUTE_PREFIX = '';
 
     public function __construct(
         protected ElectronicPaymentSetting $settings
     ) {
         if ($this->settings->type !== 'ecollect') {
-            throw new \InvalidArgumentException('Invalid payment service settings type: ' . $this->settings->type);
+            throw new \InvalidArgumentException('Invalid payment service settings type: '.$this->settings->type);
         }
     }
 
@@ -32,8 +34,8 @@ class EcollectElectronicPaymentService
 
     /**
      * Summary of getSessionToken
+     *
      * @throws \RuntimeException
-     * @return string
      */
     protected function getSessionToken(): string
     {
@@ -73,6 +75,7 @@ class EcollectElectronicPaymentService
 
     /**
      * Summary of getTransactionInformation
+     *
      * @throws \RuntimeException
      */
     public function getTransactionInformation(string $ticketId): array
@@ -80,10 +83,10 @@ class EcollectElectronicPaymentService
         $sessionToken = $this->getSessionToken();
 
         $response = Http::post($this->getEndpoint().'/getTransactionInformation', [
-                'EntityCode' => $this->settings->entity_code,
-                'TicketId' => $ticketId,
-                'SessionToken' => $sessionToken
-            ]);
+            'EntityCode' => $this->settings->entity_code,
+            'TicketId' => $ticketId,
+            'SessionToken' => $sessionToken,
+        ]);
 
         $response_data = $response->json();
 
@@ -101,17 +104,15 @@ class EcollectElectronicPaymentService
     /**
      * Create Transaction on Ecollect
      */
-    public function createTransaction(ElectronicPayment $payment): bool
+    public function createTransaction(ElectronicPayment $payment, ?string $redirect_url = null, ?string $webhook_url = null): bool
     {
         try {
             $sessionToken = $this->getSessionToken();
 
-            // $payable = $payment->payable()->first();
-
             $request_data = [
                 'SrvCurrency' => $payment->currency ?? 'COP',
 
-                'ReferenceArray' => ['', $payment->id],
+                'ReferenceArray' => [$payment->payable?->consecutive ?? 0, $payment->id],
 
                 'EntityCode' => $this->settings->entity_code,
 
@@ -121,16 +122,19 @@ class EcollectElectronicPaymentService
 
                 'TransValue' => $payment->amount,
 
-                // 'URLRedirect' => route(static::ROUTE_PREFIX.'.review', $payment->id),
-                // 'URLResponse' => route(static::ROUTE_PREFIX.'.webhook'),
+                'URLRedirect' => $redirect_url,
+
+                'URLResponse' => $webhook_url,
             ];
 
             $response = Http::post($this->getEndpoint().'/createTransactionPayment', $request_data);
 
             $payment->service_data = $response->json();
+
             return true;
         } catch (\Throwable $e) {
             $payment->service_data = ['exception' => (string) $e];
+
             return false;
         }
     }
@@ -153,10 +157,8 @@ class EcollectElectronicPaymentService
 
             $payment->updateStatus('paid');
 
-            return response()->json([
-                'ReturnCode' => 'SUCCESS'
-            ]);
-        } catch(\Throwable) {
+            return response()->json(['ReturnCode' => 'SUCCESS']);
+        } catch (\Throwable) {
             return response()->json(['ReturnCode' => 'FAIL_SYSTEM']);
         }
     }

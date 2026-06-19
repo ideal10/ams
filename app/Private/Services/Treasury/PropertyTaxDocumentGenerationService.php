@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Property Tax Document Generation Service
@@ -85,6 +86,7 @@ class PropertyTaxDocumentGenerationService
 
     public function generateInvoiceForProperty(
         Property $property,
+        ?array $filter_years = null,
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
@@ -101,19 +103,33 @@ class PropertyTaxDocumentGenerationService
             now: $now,
         );
 
-        $assessments = $calculation_result['assessments'];
+        $assessments = $filter_years !== null
+            ? array_values(array_filter(
+                $calculation_result['assessments'],
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $calculation_result['assessments'];
         $adminCharge = $this->resolveAdministrativeCharge($assessments);
         $statute = $this->resolveLatestStatute($assessments);
         $dueDate = $statute
             ? $this->due_date_resolver->resolve($assessments, $statute, $now)
             : $now->copy()->addDays(30);
 
-        $invoice = Invoice::create([
-            'amount' => $calculation_result['amount'] + $adminCharge,
+        $amount = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
+            0.0,
+        );
+
+        $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
+
+        $invoice = DB::transaction(fn () => Invoice::create([
+            'consecutive' => Invoice::max('consecutive') + 1,
+            'amount' => $amount + $adminCharge,
             'administrative_charge' => $adminCharge ?: null,
-            'years' => $calculation_result['years'],
+            'years' => $years,
             'due_date' => $dueDate,
-        ]);
+        ]));
 
         $invoice->assessments()->attach($assessments);
 
@@ -122,6 +138,7 @@ class PropertyTaxDocumentGenerationService
 
     public function generateAndPersistInvoiceForProperty(
         Property $property,
+        ?array $filter_years = null,
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
@@ -130,6 +147,7 @@ class PropertyTaxDocumentGenerationService
     ): Invoice {
         $invoice = $this->generateInvoiceForProperty(
             property: $property,
+            filter_years: $filter_years,
             interest_enabled: $interest_enabled,
             incentive_discount_enabled: $incentive_discount_enabled,
             interest_discount_enabled: $interest_discount_enabled,
