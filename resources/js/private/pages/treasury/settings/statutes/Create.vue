@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import Layout from '@/private/layouts/Default.vue';
 import { useForm } from '@inertiajs/vue3';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
-import FilterField from '@/private/components/FilterField.vue';
-
-const routePrefix = 'private.treasury.property_tax_settings.statutes';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import TextInput from '@/private/components/forms/inputs/TextInput.vue';
+import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
+import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
+import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
 
 const form = useForm({
     name: null as string | null,
@@ -20,35 +22,41 @@ const form = useForm({
 </script>
 
 <template>
-    <Layout title="Crear Estatuto Predial">
-        <template #actions>
-            <ActionButtons></ActionButtons>
-        </template>
+    <FormPage title="Crear Estatuto Predial" :form="form" @submit="form.post(store().url)">
+        <FormSection>
+            <FormField id="name" label="Nombre" :error="form.errors.name" required>
+                <TextInput id="name" v-model="form.name" :error="form.errors.name"></TextInput>
+            </FormField>
+            <FormField id="administrative-charge" label="Cargo Administrativo" :error="form.errors.administrative_charge">
+                <NumberInput id="administrative-charge" v-model="form.administrative_charge" :min="0" :step="0.01"></NumberInput>
+            </FormField>
+        </FormSection>
 
-        <form class="px-3" @submit.prevent="form.post(route(routePrefix + '.store'))">
-            <div class="row g-3 mb-3">
-                <FilterField id="name" v-model="form.name" label="Nombre" class="col-12 col-md-6"></FilterField>
-                <FilterField id="administrative-charge" v-model="form.administrative_charge" label="Cargo Administrativo" type="number"></FilterField>
-            </div>
+        <FormSection title="Vigencia">
+            <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year">
+                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-year" label="Año final" :error="form.errors.applies_to_year">
+                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-from-month" label="Mes inicial" :error="form.errors.applies_from_month">
+                <NumberInput id="applies-from-month" v-model="form.applies_from_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-month" label="Mes final" :error="form.errors.applies_to_month">
+                <NumberInput id="applies-to-month" v-model="form.applies_to_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+        </FormSection>
 
-            <div class="row g-3 mb-3">
-                <FilterField id="applies-from-year" v-model="form.applies_from_year" label="Vigencia inicial (año)" type="number"></FilterField>
-                <FilterField id="applies-to-year" v-model="form.applies_to_year" label="Vigencia final (año)" type="number"></FilterField>
-                <FilterField id="applies-from-month" v-model="form.applies_from_month" label="Vigencia inicial (mes)" type="number"></FilterField>
-                <FilterField id="applies-to-month" v-model="form.applies_to_month" label="Vigencia final (mes)" type="number"></FilterField>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <FilterField id="interest-start-year" v-model="form.interest_start_year" label="Inicio interés (año)" type="number"></FilterField>
-                <FilterField id="interest-start-month" v-model="form.interest_start_month" label="Inicio interés (mes)" type="number"></FilterField>
-            </div>
-
-            <div class="mb-3 form-check">
-                <input id="has-incentive-discount" class="form-check-input" type="checkbox" v-model="form.has_incentive_discount_on_debt">
-                <label class="form-check-label" for="has-incentive-discount">Descuento incentivo en deuda</label>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="form.processing">Crear</button>
-        </form>
-    </Layout>
+        <FormSection title="Intereses">
+            <FormField id="interest-start-year" label="Inicio interés (año)" :error="form.errors.interest_start_year">
+                <NumberInput id="interest-start-year" v-model="form.interest_start_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="interest-start-month" label="Inicio interés (mes)" :error="form.errors.interest_start_month">
+                <NumberInput id="interest-start-month" v-model="form.interest_start_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+            <FormField id="has-incentive-discount" label="">
+                <BooleanInput id="has-incentive-discount" label="Descuento incentivo en deuda" v-model="form.has_incentive_discount_on_debt"></BooleanInput>
+            </FormField>
+        </FormSection>
+    </FormPage>
 </template>

@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import Layout from '@/private/layouts/Default.vue';
 import { useForm } from '@inertiajs/vue3';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
+import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
+import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
+import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateSettingController';
 import type { PropertyTaxRateSetting } from '@/private/types/treasury/settings/PropertyTaxRateSetting';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxRateFilter } from '@/private/types/treasury/settings/PropertyTaxRateFilter';
-
-const routePrefix = 'private.treasury.property_tax_settings.rate_settings';
 
 const props = defineProps<{
     rateSetting: PropertyTaxRateSetting & { statute?: PropertyTaxStatute };
@@ -41,75 +43,56 @@ const form = useForm({
 </script>
 
 <template>
-    <Layout title="Editar Tarifa Predial">
-        <template #actions>
-            <ActionButtons></ActionButtons>
-        </template>
+    <FormPage title="Editar Tarifa Predial" :form="form" @submit="form.put(update(rateSetting).url)">
+        <FormSection title="Configuración">
+            <FormField id="statute-id" label="Estatuto" :error="form.errors.statute_id" required>
+                <SelectInput id="statute-id" v-model="form.statute_id" :options="statutes.map(s => ({ value: s.id!, label: s.name }))"></SelectInput>
+            </FormField>
+            <FormField id="type" label="Tipo" :error="form.errors.type" required>
+                <SelectInput id="type" v-model="form.type" :options="rateTypeOptions"></SelectInput>
+            </FormField>
+            <FormField v-if="rateFilters.length > 0" id="filter-id" label="Filtro (opcional)">
+                <SelectInput id="filter-id" v-model="form.filter_id" placeholder="Sin filtro" :options="rateFilters.map(rf => ({ value: rf.id!, label: rf.type }))"></SelectInput>
+            </FormField>
+        </FormSection>
 
-        <form class="px-3" @submit.prevent="form.put(route(routePrefix + '.update', rateSetting.id))">
-            <div class="row g-3 mb-3">
-                <div class="col-12 col-sm-auto">
-                    <label class="form-label form-label-sm mb-1" for="statute-id">Estatuto</label>
-                    <select id="statute-id" class="form-select form-select-sm" v-model="form.statute_id" required>
-                        <option :value="null" disabled>Seleccionar estatuto</option>
-                        <option v-for="statute in statutes" :key="statute.id" :value="statute.id">{{ statute.name }}</option>
-                    </select>
-                </div>
+        <FormSection title="Valores">
+            <FormField id="value" label="Valor" :error="form.errors.value" required>
+                <NumberInput id="value" v-model="form.value" :min="0" :step="0.000001"></NumberInput>
+            </FormField>
+            <FormField id="min-value" label="Valor mínimo" :error="form.errors.min_value">
+                <NumberInput id="min-value" v-model="form.min_value" :min="0"></NumberInput>
+            </FormField>
+            <FormField id="divisor" label="Divisor" :error="form.errors.divisor">
+                <NumberInput id="divisor" v-model="form.divisor" :min="0"></NumberInput>
+            </FormField>
+        </FormSection>
 
-                <div class="col-12 col-sm-auto">
-                    <label class="form-label form-label-sm mb-1" for="type">Tipo</label>
-                    <select id="type" class="form-select form-select-sm" v-model="form.type" required>
-                        <option :value="null" disabled>Seleccionar tipo</option>
-                        <option v-for="opt in rateTypeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-                    </select>
-                </div>
-            </div>
+        <FormSection title="Vigencia">
+            <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year" required>
+                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-year" label="Año final" :error="form.errors.applies_to_year">
+                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-from-month" label="Mes inicial" :error="form.errors.applies_from_month" required>
+                <NumberInput id="applies-from-month" v-model="form.applies_from_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-month" label="Mes final" :error="form.errors.applies_to_month">
+                <NumberInput id="applies-to-month" v-model="form.applies_to_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+        </FormSection>
 
-            <div class="row g-3 mb-3">
-                <FilterField id="value" v-model="form.value" label="Valor" type="number"></FilterField>
-                <FilterField id="min-value" v-model="form.min_value" label="Valor mínimo" type="number"></FilterField>
-                <FilterField id="divisor" v-model="form.divisor" label="Divisor" type="number"></FilterField>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <FilterField id="applies-from-year" v-model="form.applies_from_year" label="Vigencia inicial (año)" type="number"></FilterField>
-                <FilterField id="applies-to-year" v-model="form.applies_to_year" label="Vigencia final (año)" type="number"></FilterField>
-                <FilterField id="applies-from-month" v-model="form.applies_from_month" label="Vigencia inicial (mes)" type="number"></FilterField>
-                <FilterField id="applies-to-month" v-model="form.applies_to_month" label="Vigencia final (mes)" type="number"></FilterField>
-            </div>
-
-            <div v-if="rateFilters.length > 0" class="row g-3 mb-3">
-                <div class="col-12 col-sm-auto">
-                    <label class="form-label form-label-sm mb-1" for="filter-id">Filtro (opcional)</label>
-                    <select id="filter-id" class="form-select form-select-sm" v-model="form.filter_id">
-                        <option :value="null">Sin filtro</option>
-                        <option v-for="rf in rateFilters" :key="rf.id" :value="rf.id">{{ rf.type }}</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-auto">
-                    <div class="form-check">
-                        <input id="has-incentive-discount" class="form-check-input" type="checkbox" v-model="form.has_incentive_discount">
-                        <label class="form-check-label" for="has-incentive-discount">Descuento incentivo</label>
-                    </div>
-                </div>
-                <div class="col-auto">
-                    <div class="form-check">
-                        <input id="has-interest" class="form-check-input" type="checkbox" v-model="form.has_interest">
-                        <label class="form-check-label" for="has-interest">Aplica interés</label>
-                    </div>
-                </div>
-                <div class="col-auto">
-                    <div class="form-check">
-                        <input id="has-interest-discount" class="form-check-input" type="checkbox" v-model="form.has_interest_discount">
-                        <label class="form-check-label" for="has-interest-discount">Descuento de interés</label>
-                    </div>
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="form.processing">Guardar</button>
-        </form>
-    </Layout>
+        <FormSection title="Opciones">
+            <FormField id="has-incentive-discount" label="">
+                <BooleanInput id="has-incentive-discount" label="Descuento incentivo" v-model="form.has_incentive_discount"></BooleanInput>
+            </FormField>
+            <FormField id="has-interest" label="">
+                <BooleanInput id="has-interest" label="Aplica interés" v-model="form.has_interest"></BooleanInput>
+            </FormField>
+            <FormField id="has-interest-discount" label="">
+                <BooleanInput id="has-interest-discount" label="Descuento de interés" v-model="form.has_interest_discount"></BooleanInput>
+            </FormField>
+        </FormSection>
+    </FormPage>
 </template>

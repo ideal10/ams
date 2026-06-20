@@ -1,27 +1,30 @@
 <script setup lang="ts">
-import Layout from '@/private/layouts/Default.vue';
 import { useForm } from '@inertiajs/vue3';
-import FilterField from '@/private/components/FilterField.vue';
-
-const routePrefix = 'private.treasury.property_tax_settings.interest_discounts';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
+import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
 
 const form = useForm({
-    value: null,
-    applies_from_year: null,
-    applies_to_year: null,
+    value: null as number | null,
+    applies_from_year: null as number | null,
+    applies_to_year: null as number | null,
 });
 </script>
 
 <template>
-    <Layout title="Crear Descuento de Intereses">
-        <form class="px-3" @submit.prevent="form.post(route(routePrefix + '.store'))">
-            <div class="row g-3 mb-3">
-                <FilterField id="value" v-model="form.value" label="Valor" type="number"></FilterField>
-                <FilterField id="applies-from-year" v-model="form.applies_from_year" label="Vigencia inicial" type="number"></FilterField>
-                <FilterField id="applies-to-year" v-model="form.applies_to_year" label="Vigencia final" type="number"></FilterField>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="form.processing">Crear</button>
-        </form>
-    </Layout>
+    <FormPage title="Crear Descuento de Intereses" :form="form" @submit="form.post(store().url)">
+        <FormSection>
+            <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
+                <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>
+            </FormField>
+            <FormField id="applies-from-year" label="Vigencia inicial" :error="form.errors.applies_from_year" required>
+                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-year" label="Vigencia final" :error="form.errors.applies_to_year">
+                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+        </FormSection>
+    </FormPage>
 </template>

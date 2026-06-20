@@ -1,69 +1,63 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Table from '@/shared/components/Table.vue';
-import EmptyState from '@/private/components/EmptyState.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import RowActions from '@/private/components/tables/RowActions.vue';
+import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/FilterField.vue';
-import InlineToggle from '@/private/components/InlineToggle.vue';
-import PageToolbar from '@/private/components/PageToolbar.vue';
-import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import { useTableState } from '@/private/composables/useTableState';
+import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
+import { formatMonth, formatFloat } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxIncentiveDiscount } from '@/private/types/treasury/settings/PropertyTaxIncentiveDiscount';
 
-const routePrefix = 'private.treasury.property_tax_settings.incentive_discounts';
-
 defineProps<{ incentiveDiscounts: LengthAwarePaginator<PropertyTaxIncentiveDiscount> }>();
 
-const filters = ref({
-    applies_from_year: route().queryParams.applies_from_year || undefined,
-});
-watch(filters, (filters) => {
-    router.reload({ data: { ...filters, page: undefined } });
-}, { deep: true });
+const { state } = useTableState({ applies_from_year: undefined });
 </script>
 
 <template>
     <Layout title="Descuentos Incentivo">
         <template #actions>
-            <ActionButtons enable-create disable-go-back
-                @create="router.get(route(routePrefix + '.create'))"
-            ></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
         </template>
 
-        <PageToolbar id="filters">
-            <FilterField id="filter-year" v-model="filters.applies_from_year" label="Año" type="number"></FilterField>
-        </PageToolbar>
+        <ResourceFilters>
+            <FilterField id="filter-year" v-model="state.applies_from_year" label="Año" type="number"></FilterField>
+        </ResourceFilters>
 
-        <EmptyState
-            v-if="incentiveDiscounts.data.length === 0"
-            title="No hay descuentos incentivo para los filtros actuales."
-            message="Ajusta los filtros o crea un nuevo descuento."
-        ></EmptyState>
-
-        <Table v-else :headers="['Id', 'Valor', 'Vigencia Inicial', 'Vigencia Final', 'Mes desde', 'Mes hasta', 'Acciones', 'Estado']">
-            <template #rows>
-                <tr v-for="discount in incentiveDiscounts.data" :key="discount.id">
+        <ResourceTable
+            :paginator="incentiveDiscounts"
+            empty-title="No hay descuentos incentivo para los filtros actuales."
+            empty-message="Ajusta los filtros o crea un nuevo descuento."
+        >
+            <template #headers>
+                <th>Id</th>
+                <th class="text-end">Valor</th>
+                <th>Vigencia Inicial</th>
+                <th>Vigencia Final</th>
+                <th>Mes desde</th>
+                <th>Mes hasta</th>
+                <th>Acciones</th>
+                <th>Estado</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="discount in items" :key="discount.id">
                     <td class="text-center">{{ discount.id }}</td>
-                    <td class="text-end">{{ $print.numbers.float(discount.value) }}%</td>
+                    <td class="text-end">{{ formatFloat(discount.value) }}%</td>
                     <td class="text-center">{{ discount.applies_from_year }}</td>
                     <td class="text-center">{{ discount.applies_to_year ?? '—' }}</td>
-                    <td class="text-center">{{ $print.dates.month(discount.applies_from_month) }}</td>
-                    <td class="text-center">{{ $print.dates.month(discount.applies_to_month) }}</td>
-                    <td class="text-center">
-                        <button class="btn btn-sm btn-outline-secondary" @click="router.get(route(routePrefix + '.edit', discount.id))">
-                            Editar
-                        </button>
-                    </td>
-                    <InlineToggle invert
-                        v-model="discount.is_trashed"
-                        @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', discount.id))"
-                    ></InlineToggle>
+                    <td class="text-center">{{ formatMonth(discount.applies_from_month) }}</td>
+                    <td class="text-center">{{ formatMonth(discount.applies_to_month) }}</td>
+                    <RowActions @edit="router.get(edit(discount).url)"></RowActions>
+                    <ActiveToggle
+                        v-model="discount.is_active"
+                        @update:model-value="router.patch(activeToggle(discount).url)"
+                    ></ActiveToggle>
                 </tr>
             </template>
-        </Table>
-
-        <PaginatorLinks v-if="incentiveDiscounts.data.length > 0" :paginator="incentiveDiscounts"></PaginatorLinks>
+        </ResourceTable>
     </Layout>
 </template>
