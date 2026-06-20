@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Table from '@/shared/components/Table.vue';
 import AssessmentDetailRow from './AssessmentDetailRow.vue';
@@ -10,7 +9,7 @@ const i18Key = 'treasury.property_tax_settings.property_tax_rate_setting_type';
 
 const { t } = useI18n();
 
-defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment>, type: string }>();
+defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment>; type: string }>();
 </script>
 
 <template>

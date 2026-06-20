@@ -1,35 +1,53 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Table from '@/shared/components/Table.vue';
-import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
-import InlineToggle from '@/private/components/InlineToggle.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import FilterField from '@/private/components/FilterField.vue';
+import InlineToggle from '@/private/components/status/InlineToggle.vue';
+import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
+import {
+    formatCurrency,
+    formatFloat,
+    formatRecordEconomicDestination,
+    formatRecordArea,
+} from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'private.treasury.properties';
-const ownerRoutePrefix = 'private.treasury.properties.owners';
-
 defineProps<{
-    property: Property,
-    records: LengthAwarePaginator<PropertyRecord>,
-    owners: LengthAwarePaginator<PropertyOwner>
+    property: Property;
+    records: LengthAwarePaginator<PropertyRecord>;
+    owners: LengthAwarePaginator<PropertyOwner>;
 }>();
 
 const tab = ref<'general' | 'records' | 'owners'>('general');
-const filters = ref({
-    record_year: route().queryParams.record_year || undefined,
-    owner_year: route().queryParams.owner_year || undefined,
-    owner_order: route().queryParams.owner_order || undefined,
-    owner_name: route().queryParams.owner_name || undefined,
-    owner_document: route().queryParams.owner_document || undefined
-});
 
-watch(filters, (filters) => {
-    router.reload({ data: { ...filters, records: undefined, owners: undefined } });
-}, { deep: true });
+const params = new URLSearchParams(window.location.search);
+const recordYear = ref<string | undefined>(params.get('record_year') ?? undefined);
+const ownerYear = ref<string | undefined>(params.get('owner_year') ?? undefined);
+const ownerOrder = ref<string | undefined>(params.get('owner_order') ?? undefined);
+const ownerName = ref<string | undefined>(params.get('owner_name') ?? undefined);
+const ownerDocument = ref<string | undefined>(params.get('owner_document') ?? undefined);
+
+function reloadRecords() {
+    router.reload({ data: { record_year: recordYear.value, records: undefined }, preserveScroll: true });
+}
+
+function reloadOwners() {
+    router.reload({
+        data: {
+            owner_year: ownerYear.value,
+            owner_order: ownerOrder.value,
+            owner_name: ownerName.value,
+            owner_document: ownerDocument.value,
+            owners: undefined,
+        },
+        preserveScroll: true,
+    });
+}
 </script>
 
 <template>
@@ -49,19 +67,17 @@ watch(filters, (filters) => {
 
     <ul class="nav nav-tabs">
         <li class="nav-item">
-            <button class="nav-link" :class="{'active': tab === 'general'}" @click="tab = 'general'">
+            <button class="nav-link" :class="{ active: tab === 'general' }" @click="tab = 'general'">
                 General
             </button>
         </li>
-
         <li class="nav-item">
-            <button class="nav-link" :class="{'active': tab === 'records'}" @click="tab = 'records'">
+            <button class="nav-link" :class="{ active: tab === 'records' }" @click="tab = 'records'">
                 Avalúos
             </button>
         </li>
-
         <li class="nav-item">
-            <button class="nav-link" :class="{'active': tab === 'owners'}" @click="tab = 'owners'">
+            <button class="nav-link" :class="{ active: tab === 'owners' }" @click="tab = 'owners'">
                 Propietarios
             </button>
         </li>
@@ -77,11 +93,10 @@ watch(filters, (filters) => {
                     <input class="form-control text-center" type="text" disabled readonly
                         :value="property.latest_record.address">
                 </div>
-
                 <div class="col">
-                    <label class="col-form-label">Avaluo</label>
+                    <label class="col-form-label">Avalúo</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="$print.numbers.currency(property.latest_record.appraisal_value)">
+                        :value="formatCurrency(property.latest_record.appraisal_value)">
                 </div>
             </div>
 
@@ -91,23 +106,20 @@ watch(filters, (filters) => {
                     <input class="form-control text-center" type="text" disabled readonly
                         :value="property.latest_record?.property_type?.name">
                 </div>
-
                 <div class="col">
                     <label class="col-form-label">Destino económico</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="$print.properties.recordEconomicDestination(property.latest_record)">
+                        :value="formatRecordEconomicDestination(property.latest_record)">
                 </div>
-
                 <div class="col">
                     <label class="col-form-label">Área del terreno</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="$print.properties.recordArea(property.latest_record)">
+                        :value="formatRecordArea(property.latest_record)">
                 </div>
-
                 <div class="col">
                     <label class="col-form-label">Área construida</label>
                     <input class="form-control text-center" type="text" disabled readonly
-                        :value="`${$print.numbers.float(property.latest_record.built_area)} m²`">
+                        :value="`${formatFloat(property.latest_record.built_area)} m²`">
                 </div>
             </div>
         </div>
@@ -121,19 +133,15 @@ watch(filters, (filters) => {
                 <input class="form-control text-center" type="text" disabled readonly
                     :value="property.latest_main_owner.order">
             </div>
-
             <div class="col-1">
                 <label class="col-form-label">Total</label>
-                <input class="form-control text-center" type="text" disabled readonly
-                    :value="1">
+                <input class="form-control text-center" type="text" disabled readonly :value="1">
             </div>
-
             <div class="col">
                 <label class="col-form-label">Nombre completo</label>
                 <input class="form-control text-center" type="text" disabled readonly
                     :value="property.latest_main_owner.name">
             </div>
-
             <div class="col-3">
                 <label class="col-form-label">Documento</label>
                 <input class="form-control text-center" type="text" disabled readonly
@@ -146,58 +154,57 @@ watch(filters, (filters) => {
     <template v-if="tab === 'records'">
         <h3 class="org-title-sm">Histórico de información</h3>
 
-        <div id="filter-records" class="m-3 row">
-            <div class="col-1">
-                <label class="col-form-label-sm" for="filter-year">Vigencia</label>
-                <input class="form-control form-control-sm" type="number" id="filter-year" v-model="filters.record_year">
-            </div>
-        </div>
+        <ResourceFilters>
+            <FilterField id="filter-record-year" v-model="recordYear" label="Vigencia" type="number" @change="reloadRecords"></FilterField>
+        </ResourceFilters>
 
-        <Table :headers="['Id', 'Vigencia', 'Direccion', 'Avaluo', 'Tipo de predio', 'Destino económico', 'Área del terreno', 'Área construida']">
-            <template #rows>
-                <tr v-for="record in records.data" :key="record.id">
+        <ResourceTable :paginator="records" empty-title="No hay avalúos registrados.">
+            <template #headers>
+                <th>Id</th>
+                <th>Vigencia</th>
+                <th>Dirección</th>
+                <th class="text-end">Avalúo</th>
+                <th>Tipo de predio</th>
+                <th>Destino económico</th>
+                <th class="text-end">Área del terreno</th>
+                <th class="text-end">Área construida</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="record in items" :key="record.id">
                     <td class="text-center">{{ record.id }}</td>
                     <td class="text-center">{{ record.fiscal_year }}</td>
                     <td>{{ record.address }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(record.appraisal_value) }}</td>
+                    <td class="text-end">{{ formatCurrency(record.appraisal_value) }}</td>
                     <td class="text-center">{{ record.property_type?.name }}</td>
-                    <td class="text-center">{{ $print.properties.recordEconomicDestination(record) }}</td>
-                    <td class="text-end">{{ $print.properties.recordArea(record) }}</td>
-                    <td class="text-end">{{ record.built_area ? `${$print.numbers.float(record.built_area)} m²` : 'N/A' }}</td>
+                    <td class="text-center">{{ formatRecordEconomicDestination(record) }}</td>
+                    <td class="text-end">{{ formatRecordArea(record) }}</td>
+                    <td class="text-end">{{ record.built_area ? `${formatFloat(record.built_area)} m²` : 'N/A' }}</td>
                 </tr>
             </template>
-        </Table>
-        <PaginatorLinks :paginator="records"></PaginatorLinks>
+        </ResourceTable>
     </template>
 
     <template v-if="tab === 'owners'">
         <h3 class="org-title-sm">Histórico de propietarios</h3>
 
-        <div id="filter-owners" class="m-3 row">
-            <div class="col-1">
-                <label class="col-form-label-sm" for="filter-year">Vigencia</label>
-                <input class="form-control form-control-sm" type="number" id="filter-year" v-model="filters.owner_year">
-            </div>
+        <ResourceFilters>
+            <FilterField id="filter-owner-year" v-model="ownerYear" label="Vigencia" type="number" @change="reloadOwners"></FilterField>
+            <FilterField id="filter-owner-order" v-model="ownerOrder" label="Orden" type="number" @change="reloadOwners"></FilterField>
+            <FilterField id="filter-owner-name" v-model="ownerName" label="Nombre" type="search" @change="reloadOwners"></FilterField>
+            <FilterField id="filter-owner-document" v-model="ownerDocument" label="Documento" type="search" @change="reloadOwners"></FilterField>
+        </ResourceFilters>
 
-            <div class="col-1">
-                <label class="col-form-label-sm" for="filter-month">Orden</label>
-                <input class="form-control form-control-sm" type="number" id="filter-month" v-model="filters.owner_order">
-            </div>
-
-            <div class="col">
-                <label class="col-form-label-sm" for="filter-month">Nombre</label>
-                <input class="form-control form-control-sm" type="text" id="filter-month" v-model="filters.owner_name">
-            </div>
-
-            <div class="col-3">
-                <label class="col-form-label-sm" for="filter-month">Documento</label>
-                <input class="form-control form-control-sm" type="text" id="filter-month" v-model="filters.owner_document">
-            </div>
-        </div>
-
-        <Table :headers="['Id', 'Vigencia', 'Orden', 'Documento', 'Nombre completo', 'Principal']">
-            <template #rows>
-                <tr v-for="owner in owners.data" :key="owner.id">
+        <ResourceTable :paginator="owners" empty-title="No hay propietarios registrados.">
+            <template #headers>
+                <th>Id</th>
+                <th>Vigencia</th>
+                <th>Orden</th>
+                <th>Documento</th>
+                <th>Nombre completo</th>
+                <th>Principal</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="owner in items" :key="owner.id">
                     <td class="text-center">{{ owner.id }}</td>
                     <td class="text-center">{{ owner.fiscal_year }}</td>
                     <td class="text-center">{{ owner.order }}</td>
@@ -205,11 +212,10 @@ watch(filters, (filters) => {
                     <td>{{ owner.name }}</td>
                     <InlineToggle
                         v-model="owner.is_main"
-                        @update:model-value="router.patch(route(ownerRoutePrefix + '.main_toggle', owner.id))"
+                        @update:model-value="router.patch(mainOwnerToggle(owner).url)"
                     ></InlineToggle>
                 </tr>
             </template>
-        </Table>
-        <PaginatorLinks :paginator="owners"></PaginatorLinks>
+        </ResourceTable>
     </template>
 </template>
