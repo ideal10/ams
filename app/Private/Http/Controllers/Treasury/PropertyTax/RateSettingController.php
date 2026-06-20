@@ -23,7 +23,6 @@ class RateSettingController extends Controller
         $filter_statute_id = request('statute_id');
 
         $rateSettings = RateSetting::query()
-            ->withTrashed()
             ->with(['statute'])
             ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
             ->when($filter_statute_id, fn ($q) => $q->where('statute_id', $filter_statute_id))
@@ -105,20 +104,16 @@ class RateSettingController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa actualizada correctamente.');
     }
 
-    public function trashedToggle(RateSetting $rate_setting): RedirectResponse
+    public function activeToggle(RateSetting $rate_setting): RedirectResponse
     {
-        if ($rate_setting->trashed()) {
-            $rate_setting->restore();
-        } else {
-            $rate_setting->delete();
-        }
+        $rate_setting->toggleActive();
 
         return back();
     }
 
     public function destroy(RateSetting $rate_setting): RedirectResponse
     {
-        $rate_setting->forceDelete();
+        $rate_setting->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa eliminada correctamente.');
     }

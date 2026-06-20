@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Support\Facades\DB;
+use App\Admin\Models\ElectronicPaymentSetting;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDomains;
+use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
 
 /**
  * Tenant
@@ -35,6 +37,11 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 {
     use HasDatabase, HasDomains, HasFactory;
 
+    public function electronicPaymentSettings(): HasMany
+    {
+        return $this->hasMany(ElectronicPaymentSetting::class);
+    }
+
     public static function getCustomColumns(): array
     {
         return array_merge(parent::getCustomColumns(), [
@@ -57,7 +64,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function legacyDatabase(): ConnectionInterface
     {
         return DB::connectUsing(
-            config('tenancy.database.prefix', 'tenant_') . $this->id . '_legacy_connection' . config('tenancy.database.suffix'),
+            config('tenancy.database.prefix', 'tenant_').$this->id.'_legacy_connection'.config('tenancy.database.suffix'),
             array_merge(config('database.connections.legacy'), $this->legacy_database_credentials),
             force: true
         );
@@ -65,12 +72,9 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     public function legacyDatabaseClose(): void
     {
-        DB::disconnect(config('tenancy.database.prefix', 'tenant_') . $this->id . '_legacy_connection' . config('tenancy.database.suffix'));
+        DB::disconnect(config('tenancy.database.prefix', 'tenant_').$this->id.'_legacy_connection'.config('tenancy.database.suffix'));
     }
 
-    /**
-     * @param callable $callback
-     */
     public function usingLegacyDB(callable $callback): void
     {
         $db = $this->legacyDatabase();

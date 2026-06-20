@@ -2,31 +2,30 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Traits\HasActiveState;
 use App\Traits\InYearScope;
-use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Currency Unit Value
  *
  * @property int $id
+ * @property bool $is_active
  * @property float $value
  * @property int $applies_in_year
  * @property CurrencyUnit $currency_unit
  * @property int $unit_id
- * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class CurrencyUnitValue extends Model
 {
-    use HasFactory, InYearScope, SoftDeletes, TrashedAttribute;
+    use HasActiveState, HasFactory, InYearScope;
 
     protected $fillable = ['value', 'applies_in_year', 'unit_id'];
 

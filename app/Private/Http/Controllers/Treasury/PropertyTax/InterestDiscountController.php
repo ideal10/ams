@@ -24,7 +24,6 @@ class InterestDiscountController extends Controller
             ->orderByDesc('applies_from_year')
             ->when($filter_applies_from_year, fn ($q) => $q->where('applies_from_year', $filter_applies_from_year))
             ->when($filter_applies_to_year, fn ($q) => $q->where('applies_to_year', $filter_applies_to_year))
-            ->withTrashed()
             ->paginate(15)->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['interestDiscounts' => $interest_discounts]);
@@ -66,20 +65,16 @@ class InterestDiscountController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function trashedToggle(InterestDiscount $interest_discount): RedirectResponse
+    public function activeToggle(InterestDiscount $interest_discount): RedirectResponse
     {
-        if ($interest_discount->trashed()) {
-            $interest_discount->restore();
-        } else {
-            $interest_discount->delete();
-        }
+        $interest_discount->toggleActive();
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function destroy(InterestDiscount $interest_discount): RedirectResponse
     {
-        $interest_discount->forceDelete();
+        $interest_discount->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento interés eliminado correctamente.');
     }

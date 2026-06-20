@@ -9,11 +9,15 @@ declare module '*.vue' {
 import { route as routeFn } from 'ziggy-js';
 import type { Actions } from './shared/actions_plugin';
 import type { Print } from './shared/format_plugin';
+import type Echo from 'laravel-echo';
+import type { default as PusherType } from 'pusher-js';
 
 declare global {
     var route: typeof routeFn;
     var $actions: Actions;
     var $print: Print;
+    var Echo: Echo;
+    var Pusher: typeof PusherType;
 }
 
 declare module '@vue/runtime-core' {

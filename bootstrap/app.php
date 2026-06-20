@@ -34,13 +34,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
-            SetTenantDefaultParameter::class,
             AddLinkHeadersForPreloadedAssets::class,
         ], remove: [
             PreventRequestsDuringMaintenance::class,
         ]);
 
         $middleware->appendToGroup('tenancy', [
+            SetTenantDefaultParameter::class,
             PreventAccessFromCentralDomains::class,
             InitializeTenancyBySubdomain::class,
         ]);

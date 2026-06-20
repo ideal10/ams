@@ -1,5 +1,5 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { ActiveState } from '@/shared/types/ActiveState';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 
 export type PropertyTaxRateSetting = {
@@ -20,4 +20,4 @@ export type PropertyTaxRateSetting = {
     parent_rate_id: number | null;
     statute?: PropertyTaxStatute;
     parent?: PropertyTaxRateSetting | null;
-} & Timestamps & SoftDeletes;
+} & Timestamps & ActiveState;

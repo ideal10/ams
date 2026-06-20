@@ -2,13 +2,12 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Traits\HasActiveState;
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
-use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Incentive Discount
@@ -18,18 +17,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * changes in the discount values.
  *
  * @property int $id
+ * @property bool $is_active
  * @property float $value
  * @property int $applies_from_month Month when the discount applies
  * @property int $applies_to_month Month when the discount ends
  * @property int $applies_from_year Year when the discount applies
  * @property int|null $applies_to_year Year when the discount ends
- * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class IncentiveDiscount extends Model
 {
-    use HasFactory, InMonthRangeScope, InYearRangeScope, SoftDeletes, TrashedAttribute;
+    use HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
 
     protected $table = 'property_tax_incentive_discounts';
 

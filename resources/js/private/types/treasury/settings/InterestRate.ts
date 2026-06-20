@@ -1,5 +1,5 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { ActiveState } from '@/shared/types/ActiveState';
 
 export type InterestRate = {
     id?: number;
@@ -7,4 +7,4 @@ export type InterestRate = {
     applies_in_month: number;
     late_rate: number;
     current_rate: number;
-} & Timestamps & SoftDeletes;
+} & Timestamps & ActiveState;

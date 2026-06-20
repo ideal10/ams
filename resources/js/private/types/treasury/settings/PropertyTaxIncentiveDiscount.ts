@@ -1,5 +1,5 @@
 import type { Timestamps } from "@/shared/types/Timestamps";
-import type { SoftDeletes } from "@/shared/types/SoftDeletes";
+import type { ActiveState } from "@/shared/types/ActiveState";
 
 export type PropertyTaxIncentiveDiscount = {
     id?: number;
@@ -8,4 +8,4 @@ export type PropertyTaxIncentiveDiscount = {
     applies_to_month: number;
     applies_from_year: number;
     applies_to_year: number | null;
-} & Timestamps & SoftDeletes;
+} & Timestamps & ActiveState;

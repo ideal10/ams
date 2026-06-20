@@ -2,12 +2,12 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Traits\HasActiveState;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Currency Unit Range
@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * valuation ranges in financial applications.
  *
  * @property int $id
+ * @property bool $is_active
  * @property string $name
  * @property float|null $start
  * @property float|null $end
@@ -24,13 +25,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CurrencyUnit|null $currency_unit The currency unit associated with this range, if null it means the range is expressed in decimal units.
  * @property int|null $unit_id
  * @property bool $is_decimal_unit Indicates if the range is expressed in decimal units (no currency unit).
- * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class CurrencyUnitRange extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasActiveState, HasFactory;
 
     protected $fillable = ['name', 'start', 'end', 'unit_id'];
 

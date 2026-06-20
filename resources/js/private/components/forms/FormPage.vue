@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import Layout from '@/private/layouts/Default.vue';
+import type { InertiaForm } from '@inertiajs/vue3';
+
+withDefaults(defineProps<{
+    title: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    form?: InertiaForm<any>;
+    disableGoBack?: boolean;
+}>(), {
+    form: undefined,
+    disableGoBack: false,
+});
+
+defineEmits<{ submit: [] }>();
+</script>
+
+<template>
+    <Layout :title="title">
+        <template #actions>
+            <div class="d-flex gap-2 group-btn">
+                <button
+                    class="btn btn-action"
+                    type="button"
+                    :disabled="form?.processing"
+                    @click="$emit('submit')"
+                >
+                    <span v-if="form?.processing" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span>Guardar</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M840-680v480q0 33-23.5 56.5T760-120H200q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h480l160 160Zm-80 34L646-760H200v560h560v-446ZM480-240q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35ZM240-560h360v-160H240v160Zm-40-86v446-560 114Z"></path></svg>
+                </button>
+
+                <slot name="extra-actions"></slot>
+
+                <button v-if="!disableGoBack" class="btn btn-action" type="button" @click="$actions.back">
+                    <span>Atrás</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M760-200v-160q0-50-35-85t-85-35H273l144 144-57 56-240-240 240-240 57 56-144 144h367q83 0 141.5 58.5T840-360v160h-80Z"></path></svg>
+                </button>
+            </div>
+        </template>
+
+        <slot></slot>
+    </Layout>
+</template>

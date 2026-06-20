@@ -1,76 +1,70 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Table from '@/shared/components/Table.vue';
-import EmptyState from '@/private/components/EmptyState.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import RowActions from '@/private/components/tables/RowActions.vue';
+import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/FilterField.vue';
-import InlineToggle from '@/private/components/InlineToggle.vue';
-import PageToolbar from '@/private/components/PageToolbar.vue';
-import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import { useTableState } from '@/private/composables/useTableState';
+import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { formatMonth } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 
-const routePrefix = 'private.treasury.property_tax_settings.statutes';
-
 defineProps<{ statutes: LengthAwarePaginator<PropertyTaxStatute> }>();
 
-const filters = ref({
-    year: route().queryParams.year || undefined,
-});
-watch(filters, (filters) => {
-    router.reload({ data: { ...filters, page: undefined } });
-}, { deep: true });
+const { state } = useTableState({ year: undefined });
 </script>
 
 <template>
     <Layout title="Estatutos Prediales">
         <template #actions>
-            <ActionButtons enable-create disable-go-back
-                @create="router.get(route(routePrefix + '.create'))"
-            ></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
         </template>
 
-        <PageToolbar id="filters">
-            <FilterField id="filter-year" v-model="filters.year" label="Año" type="number"></FilterField>
-        </PageToolbar>
+        <ResourceFilters>
+            <FilterField id="filter-year" v-model="state.year" label="Año" type="number"></FilterField>
+        </ResourceFilters>
 
-        <EmptyState
-            v-if="statutes.data.length === 0"
-            title="No hay estatutos para los filtros actuales."
-            message="Ajusta los filtros o crea un nuevo estatuto."
-        ></EmptyState>
-
-        <Table v-else :headers="['Id', 'Nombre', 'Vigencia Inicial', 'Vigencia Final', 'Inicio Interés', 'Descuento Incentivo', 'Acciones', 'Estado']">
-            <template #rows>
-                <tr v-for="statute in statutes.data" :key="statute.id">
+        <ResourceTable
+            :paginator="statutes"
+            empty-title="No hay estatutos para los filtros actuales."
+            empty-message="Ajusta los filtros o crea un nuevo estatuto."
+        >
+            <template #headers>
+                <th>Id</th>
+                <th>Nombre</th>
+                <th>Vigencia Inicial</th>
+                <th>Vigencia Final</th>
+                <th>Inicio Interés</th>
+                <th>Descuento Incentivo</th>
+                <th>Acciones</th>
+                <th>Estado</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="statute in items" :key="statute.id">
                     <td class="text-center">{{ statute.id }}</td>
                     <td>{{ statute.name }}</td>
                     <td class="text-center">{{ statute.applies_from_year ?? '—' }}</td>
                     <td class="text-center">{{ statute.applies_to_year ?? '—' }}</td>
                     <td class="text-center">
                         {{ statute.interest_start_year ?? '—' }}
-                        <span v-if="statute.interest_start_month"> / {{ $print.dates.month(statute.interest_start_month) }}</span>
+                        <span v-if="statute.interest_start_month"> / {{ formatMonth(statute.interest_start_month) }}</span>
                     </td>
                     <td class="text-center">
                         <span :class="statute.has_incentive_discount_on_debt ? 'text-success' : 'text-danger'">
                             {{ statute.has_incentive_discount_on_debt ? 'Sí' : 'No' }}
                         </span>
                     </td>
-                    <td class="text-center">
-                        <button class="btn btn-sm btn-outline-secondary" @click="router.get(route(routePrefix + '.edit', statute.id))">
-                            Editar
-                        </button>
-                    </td>
-                    <InlineToggle invert
-                        v-model="statute.is_trashed"
-                        @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', statute.id))"
-                    ></InlineToggle>
+                    <RowActions @edit="router.get(edit(statute).url)"></RowActions>
+                    <ActiveToggle
+                        v-model="statute.is_active"
+                        @update:model-value="router.patch(activeToggle(statute).url)"
+                    ></ActiveToggle>
                 </tr>
             </template>
-        </Table>
-
-        <PaginatorLinks v-if="statutes.data.length > 0" :paginator="statutes"></PaginatorLinks>
+        </ResourceTable>
     </Layout>
 </template>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Admin\Http\Controllers\DashboardController;
+use App\Admin\Http\Controllers\ElectronicPaymentSettingController;
 use App\Admin\Http\Controllers\TenantController;
 use App\Admin\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
@@ -14,5 +15,6 @@ Route::prefix('admin')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::resource('tenants', TenantController::class);
+        Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show');
     });
 });

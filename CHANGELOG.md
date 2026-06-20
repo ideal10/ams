@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.5] - 2026-06-20
+
+feat(private): electronic payments and the Private UI component system
+
+- Electronic payment settings CRUD, payment status broadcast event and an Ecollect payment service with webhook controller and year-filtered invoice generation.
+- Property-tax electronic payment flow with a real-time result page on the public portal.
+- Private UI component skeleton, form layer, table infrastructure, formatting utils and lifecycle contracts (is_active for config, SoftDeletes for transactional).
+
 ## [0.2.4] - 2026-06-18
 
 feat(treasury): statute-driven law caps and the MigrateDFU command

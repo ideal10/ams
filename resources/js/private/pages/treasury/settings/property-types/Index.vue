@@ -2,14 +2,12 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Table from '@/shared/components/Table.vue';
-import EmptyState from '@/private/components/EmptyState.vue';
-import InlineToggle from '@/private/components/InlineToggle.vue';
-import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import RowActions from '@/private/components/tables/RowActions.vue';
+import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
+import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTypeController';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-
-const routePrefix = 'private.treasury.property_tax_settings.property_types';
 
 defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
 </script>
@@ -17,32 +15,33 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
 <template>
     <Layout title="Tipos de Predios">
         <template #actions>
-            <ActionButtons enable-create
-                @create="router.get(route(routePrefix + '.create'))"
-            ></ActionButtons>
+            <ActionButtons enable-create @create="router.get(create().url)"></ActionButtons>
         </template>
 
-        <EmptyState
-            v-if="propertyTypes.data.length === 0"
-            title="No hay tipos de predio registrados."
-            message="Crea un tipo de predio para clasificar los registros prediales."
-        ></EmptyState>
-
-        <Table v-else :headers="['Id', 'Nombre', 'Código']">
-            <template #rows>
-                <tr v-for="propertyType in propertyTypes.data" :key="propertyType.id">
+        <ResourceTable
+            :paginator="propertyTypes"
+            empty-title="No hay tipos de predio registrados."
+            empty-message="Crea un tipo de predio para clasificar los registros prediales."
+        >
+            <template #headers>
+                <th>Id</th>
+                <th>Nombre</th>
+                <th>Código</th>
+                <th>Acciones</th>
+                <th>Estado</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="propertyType in items" :key="propertyType.id">
                     <td class="text-center">{{ propertyType.id }}</td>
                     <td>{{ propertyType.name }}</td>
                     <td class="text-center">{{ propertyType.code }}</td>
-
-                    <InlineToggle
-                        v-model="propertyType.is_trashed"
-                        @update:model-value="router.patch(route(routePrefix + '.trashed_toggle', propertyType.id))"
-                    ></InlineToggle>
+                    <RowActions @edit="router.get(edit(propertyType).url)"></RowActions>
+                    <ActiveToggle
+                        v-model="propertyType.is_active"
+                        @update:model-value="router.patch(activeToggle(propertyType).url)"
+                    ></ActiveToggle>
                 </tr>
             </template>
-        </Table>
-
-        <PaginatorLinks v-if="propertyTypes.data.length > 0" :paginator="propertyTypes"></PaginatorLinks>
+        </ResourceTable>
     </Layout>
 </template>

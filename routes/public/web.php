@@ -1,8 +1,9 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Public\Http\Controllers\Page\ElectronicPaymentController;
 use App\Public\Http\Controllers\Page\HomeController;
 use App\Public\Http\Controllers\Page\PropertyTaxController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
@@ -11,6 +12,8 @@ require __DIR__.'/auth.php';
 Route::get('/predial', [PropertyTaxController::class, 'index'])->name('property-tax.index');
 Route::get('/predial/buscar', [PropertyTaxController::class, 'search'])->name('property-tax.search');
 Route::get('/predial/{property}', [PropertyTaxController::class, 'show'])->name('property-tax.show');
+Route::post('/predial/{property}/pagar', [ElectronicPaymentController::class, 'initiate'])->name('property-tax.payment.initiate');
+Route::get('/predial/{property}/pago/{electronicPayment}', [ElectronicPaymentController::class, 'result'])->name('property-tax.payment.result');
 
 // Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
 // Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');

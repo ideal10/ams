@@ -21,7 +21,7 @@ class InterestRateController extends Controller
         $filterYear = $request->input('year');
         $filterMonth = $request->input('month');
 
-        $interestRates = InterestRate::withTrashed()
+        $interestRates = InterestRate::query()
             ->orderByDesc('applies_in_year')->orderByDesc('applies_in_month')
             ->when($filterYear, function ($q) use ($filterYear) {
                 $q->inYear($filterYear);
@@ -72,19 +72,17 @@ class InterestRateController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function trashedToggle(InterestRate $interestRate): RedirectResponse
+    public function activeToggle(InterestRate $interestRate): RedirectResponse
     {
-        if ($interestRate->trashed()) {
-            $interestRate->restore();
-        } else {
-            $interestRate->delete();
-        }
+        $interestRate->toggleActive();
 
         return back();
     }
 
-    public function destroy(InterestRate $interestRate)
+    public function destroy(InterestRate $interestRate): RedirectResponse
     {
-        // TODO: forceDelete should go here if needed
+        $interestRate->delete();
+
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 }

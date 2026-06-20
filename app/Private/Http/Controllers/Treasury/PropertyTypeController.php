@@ -17,8 +17,7 @@ class PropertyTypeController extends Controller
 
     public function index(): Response
     {
-        $propertyTypes = PropertyType::withTrashed()
-            ->paginate(15);
+        $propertyTypes = PropertyType::paginate(15);
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['propertyTypes' => $propertyTypes]);
     }
@@ -57,19 +56,17 @@ class PropertyTypeController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function trashedToggle(PropertyType $propertyType): RedirectResponse
+    public function activeToggle(PropertyType $propertyType): RedirectResponse
     {
-        if ($propertyType->trashed()) {
-            $propertyType->restore();
-        } else {
-            $propertyType->delete();
-        }
+        $propertyType->toggleActive();
 
         return back();
     }
 
-    public function destroy(PropertyType $propertyType)
+    public function destroy(PropertyType $propertyType): RedirectResponse
     {
-        // TODO: forceDelete should go here if needed
+        $propertyType->delete();
+
+        return to_route(static::ROUTE_PREFIX.'.index');
     }
 }

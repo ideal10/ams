@@ -1,0 +1,13 @@
+import type { Timestamps } from "@/shared/types/Timestamps";
+import type { SoftDeletes } from "@/shared/types/SoftDeletes";
+
+export type ElectronicPaymentSetting = Timestamps & SoftDeletes & {
+    id?: number;
+    tenant_id: string | null;
+    type: string;
+    test_mode: boolean;
+    entity_code: string;
+    api_key: string;
+    service_code: string;
+    settings?: Record<string, unknown>;
+};

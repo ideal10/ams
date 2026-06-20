@@ -1,62 +1,58 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Table from '@/shared/components/Table.vue';
-import InlineToggle from '@/private/components/InlineToggle.vue';
-import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
+import FilterField from '@/private/components/FilterField.vue';
+import { useTableState } from '@/private/composables/useTableState';
+import { index } from '@/actions/App/Private/Http/Controllers/Treasury/CurrencyUnitController';
+import { activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/CurrencyUnitValueController';
+import { formatCurrency } from '@/private/formatting';
 import type { CurrencyUnit } from '@/private/types/treasury/settings/CurrencyUnit';
 import type { CurrencyUnitValue } from '@/private/types/treasury/settings/CurrencyUnitValue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'private.treasury.currency_units';
-const routePrefixValues = 'private.treasury.currency_unit_values';
-
 defineProps<{
-    currencyUnit: CurrencyUnit,
-    values: LengthAwarePaginator<CurrencyUnitValue>,
+    currencyUnit: CurrencyUnit;
+    values: LengthAwarePaginator<CurrencyUnitValue>;
 }>();
 
-const filters = ref({
-    value_year: route().queryParams.value_year || null,
-});
-
-watch(filters, (filters) => {
-    router.reload({ data: { ...filters, values: null } });
-}, { deep: true });
+const { state } = useTableState({ value_year: undefined });
 </script>
 
 <template>
-    <Layout :title="`Ver Unidad Monetaria '${currencyUnit.name}' (ID: ${currencyUnit.id})`">
+    <Layout :title="`Unidad Monetaria: ${currencyUnit.name}`">
         <template #actions>
-            <ActionButtons enable-search
-                @search="router.get(route(routePrefix + '.index'))"
-            ></ActionButtons>
+            <ActionButtons enable-search @search="router.get(index().url)"></ActionButtons>
         </template>
 
-        <h3 class="org-title-sm">Histórico de Valores</h3>
+        <ResourceFilters>
+            <FilterField id="filter-year" v-model="state.value_year" label="Vigencia" type="number"></FilterField>
+        </ResourceFilters>
 
-        <div id="filter-values" class="m-3 row">
-            <div class="col-1">
-                <label class="col-form-label-sm" for="filter-year">Vigencia</label>
-                <input class="form-control form-control-sm" type="number" id="filter-year" v-model="filters.value_year">
-            </div>
-        </div>
-
-        <Table :headers="['Id', 'Vigencia', 'Valor', 'Estado']">
-            <template #rows>
-                <tr v-for="value in values.data" :key="value.id">
+        <ResourceTable
+            :paginator="values"
+            empty-title="No hay valores registrados."
+        >
+            <template #headers>
+                <th>Id</th>
+                <th>Vigencia</th>
+                <th class="text-end">Valor</th>
+                <th>Estado</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="value in items" :key="value.id">
                     <td class="text-center">{{ value.id }}</td>
                     <td class="text-center">{{ value.applies_in_year }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(value.value) }}</td>
-                    <InlineToggle invert
-                        v-model="value.is_trashed"
-                        @update:model-value="router.patch(route(routePrefixValues + '.trashed_toggle', value.id))"
-                    ></InlineToggle>
+                    <td class="text-end">{{ formatCurrency(value.value) }}</td>
+                    <ActiveToggle
+                        v-model="value.is_active"
+                        @update:model-value="router.patch(activeToggle(value).url)"
+                    ></ActiveToggle>
                 </tr>
             </template>
-        </Table>
-        <PaginatorLinks :paginator="values"></PaginatorLinks>
+        </ResourceTable>
     </Layout>
 </template>

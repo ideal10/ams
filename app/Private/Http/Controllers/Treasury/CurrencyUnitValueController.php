@@ -3,10 +3,10 @@
 namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
-use App\Private\Models\Treasury\CurrencyUnitValue;
 use App\Private\Models\Treasury\CurrencyUnit;
+use App\Private\Models\Treasury\CurrencyUnitValue;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class CurrencyUnitValueController extends Controller
 {
@@ -34,20 +34,16 @@ class CurrencyUnitValueController extends Controller
         return back();
     }
 
-    public function trashedToggle(CurrencyUnitValue $currency_unit_value): RedirectResponse
+    public function activeToggle(CurrencyUnitValue $currency_unit_value): RedirectResponse
     {
-        if ($currency_unit_value->trashed()) {
-            $currency_unit_value->restore();
-        } else {
-            $currency_unit_value->delete();
-        }
+        $currency_unit_value->toggleActive();
 
         return back();
     }
 
     public function destroy(CurrencyUnitValue $currency_unit_value): RedirectResponse
     {
-        $currency_unit_value->forceDelete();
+        $currency_unit_value->delete();
 
         return back();
     }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Canonical location: @/private/components/status/InlineToggle — pages will migrate imports in Phase 9.
 import { computed } from 'vue';
 
 const { invert } = defineProps({

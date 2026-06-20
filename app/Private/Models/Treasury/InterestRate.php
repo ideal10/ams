@@ -2,31 +2,30 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Traits\HasActiveState;
 use App\Traits\InMonthScope;
 use App\Traits\InYearScope;
-use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Interest Rate
  *
  * @property int $id
+ * @property bool $is_active
  * @property int $applies_in_year
  * @property int $applies_in_month
  * @property float $late_rate
  * @property float $current_rate
- * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class InterestRate extends Model
 {
-    use HasFactory, InMonthScope, InYearScope, SoftDeletes, TrashedAttribute;
+    use HasActiveState, HasFactory, InMonthScope, InYearScope;
 
     protected $fillable = [
         'applies_in_year',

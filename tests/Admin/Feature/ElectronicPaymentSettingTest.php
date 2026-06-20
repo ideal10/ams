@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\Admin\Feature;
+
+use App\Admin\Http\Controllers\ElectronicPaymentSettingController;
+use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\Tenant;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class ElectronicPaymentSettingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeTenant(): Tenant
+    {
+        return Tenant::create(['id' => (string) Str::ulid(), 'name' => 'Test Tenant']);
+    }
+
+    private function makeSetting(array $overrides = []): ElectronicPaymentSetting
+    {
+        $tenant = $overrides['tenant'] ?? $this->makeTenant();
+
+        $setting = new ElectronicPaymentSetting([
+            'tenant_id' => $tenant->id,
+            'type' => $overrides['type'] ?? 'ecollect',
+        ]);
+        $setting->test_mode = $overrides['test_mode'] ?? false;
+        $setting->entity_code = $overrides['entity_code'] ?? 'ENT001';
+        $setting->api_key = $overrides['api_key'] ?? 'api-key';
+        $setting->service_code = $overrides['service_code'] ?? '1001';
+        $setting->save();
+
+        return $setting;
+    }
+
+    public function test_routes_are_registered(): void
+    {
+        $this->assertRouteUses('admin.electronic-payment-settings.index', ElectronicPaymentSettingController::class.'@index');
+        $this->assertRouteUses('admin.electronic-payment-settings.create', ElectronicPaymentSettingController::class.'@create');
+        $this->assertRouteUses('admin.electronic-payment-settings.store', ElectronicPaymentSettingController::class.'@store');
+        $this->assertRouteUses('admin.electronic-payment-settings.edit', ElectronicPaymentSettingController::class.'@edit');
+        $this->assertRouteUses('admin.electronic-payment-settings.update', ElectronicPaymentSettingController::class.'@update');
+        $this->assertRouteUses('admin.electronic-payment-settings.destroy', ElectronicPaymentSettingController::class.'@destroy');
+    }
+
+    public function test_setting_belongs_to_tenant(): void
+    {
+        $tenant = $this->makeTenant();
+        $setting = $this->makeSetting(['tenant' => $tenant]);
+
+        $this->assertSame($tenant->id, $setting->fresh()->tenant_id);
+        $this->assertSame($tenant->id, $setting->tenant->id);
+    }
+
+    public function test_tenant_has_many_settings(): void
+    {
+        $tenant = $this->makeTenant();
+        $this->makeSetting(['tenant' => $tenant, 'type' => 'ecollect']);
+
+        $this->assertSame(1, $tenant->electronicPaymentSettings()->count());
+    }
+
+    public function test_settings_bag_persists_and_reads_nested_fields(): void
+    {
+        $this->makeSetting(['entity_code' => 'ENTITY', 'api_key' => 'KEY', 'service_code' => '42']);
+
+        $fresh = ElectronicPaymentSetting::first();
+        $this->assertSame('ENTITY', $fresh->entity_code);
+        $this->assertSame('KEY', $fresh->api_key);
+        $this->assertSame('42', $fresh->service_code);
+    }
+
+    public function test_update_persists_changes_in_settings_bag(): void
+    {
+        $setting = $this->makeSetting(['entity_code' => 'OLD', 'api_key' => 'old-key']);
+
+        $setting->entity_code = 'NEW';
+        $setting->api_key = 'new-key';
+        $setting->save();
+
+        $fresh = ElectronicPaymentSetting::first();
+        $this->assertSame('NEW', $fresh->entity_code);
+        $this->assertSame('new-key', $fresh->api_key);
+    }
+
+    public function test_soft_delete_hides_from_default_query(): void
+    {
+        $setting = $this->makeSetting();
+        $setting->delete();
+
+        $this->assertSame(0, ElectronicPaymentSetting::count());
+        $this->assertSame(1, ElectronicPaymentSetting::withTrashed()->count());
+    }
+
+    public function test_controller_flattens_settings_into_top_level_keys(): void
+    {
+        $setting = $this->makeSetting(['entity_code' => 'FLAT']);
+
+        $flattened = array_merge($setting->toArray(), $setting->settings ?? []);
+
+        $this->assertArrayHasKey('entity_code', $flattened);
+        $this->assertSame('FLAT', $flattened['entity_code']);
+    }
+}

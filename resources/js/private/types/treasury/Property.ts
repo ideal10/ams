@@ -4,7 +4,7 @@ import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
 export type Property = {
-    id?: number;
+    id?: string;
     registration_number: string | null;
     cadastral_code: string;
     records?: Array<PropertyRecord>;
