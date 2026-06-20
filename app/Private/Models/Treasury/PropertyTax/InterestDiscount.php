@@ -2,27 +2,26 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Traits\HasActiveState;
 use App\Traits\InYearRangeScope;
-use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Interest Discount
  *
  * @property int $id
+ * @property bool $is_active
  * @property float $value
  * @property int $applies_from_year
  * @property int $applies_to_year
- * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class InterestDiscount extends Model
 {
-    use HasFactory, InYearRangeScope, SoftDeletes, TrashedAttribute;
+    use HasActiveState, HasFactory, InYearRangeScope;
 
     protected $table = 'property_tax_interest_discounts';
 

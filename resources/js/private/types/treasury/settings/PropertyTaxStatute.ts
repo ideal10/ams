@@ -1,5 +1,5 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { ActiveState } from '@/shared/types/ActiveState';
 
 export type PropertyTaxStatute = {
     id?: number;
@@ -12,4 +12,4 @@ export type PropertyTaxStatute = {
     has_incentive_discount_on_debt: boolean;
     interest_start_year: number | null;
     interest_start_month: number | null;
-} & Timestamps & SoftDeletes;
+} & Timestamps & ActiveState;

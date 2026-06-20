@@ -21,7 +21,6 @@ class CurrencyUnitController extends Controller
 
         $currency_units = CurrencyUnit::query()
             ->when($filter_search, fn ($q) => $q->where('name', 'like', "%{$filter_search}%"))
-            ->withTrashed()
             ->paginate(10)->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['currencyUnits' => $currency_units]);
@@ -31,7 +30,6 @@ class CurrencyUnitController extends Controller
     {
         $values = $currency_unit->values()
             ->latest()
-            ->withTrashed()
             ->paginate(10, pageName: 'values');
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
@@ -63,20 +61,16 @@ class CurrencyUnitController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function trashedToggle(CurrencyUnit $currency_unit): RedirectResponse
+    public function activeToggle(CurrencyUnit $currency_unit): RedirectResponse
     {
-        if ($currency_unit->trashed()) {
-            $currency_unit->restore();
-        } else {
-            $currency_unit->delete();
-        }
+        $currency_unit->toggleActive();
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
     public function destroy(CurrencyUnit $currency_unit): RedirectResponse
     {
-        $currency_unit->forceDelete();
+        $currency_unit->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }

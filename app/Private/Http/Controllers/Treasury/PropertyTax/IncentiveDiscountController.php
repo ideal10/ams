@@ -20,7 +20,6 @@ class IncentiveDiscountController extends Controller
         $filter_year = request('applies_from_year');
 
         $incentiveDiscounts = IncentiveDiscount::query()
-            ->withTrashed()
             ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
             ->orderBy('applies_from_year')
             ->orderBy('applies_from_month')
@@ -70,20 +69,16 @@ class IncentiveDiscountController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento incentivo actualizado correctamente.');
     }
 
-    public function trashedToggle(IncentiveDiscount $incentive_discount): RedirectResponse
+    public function activeToggle(IncentiveDiscount $incentive_discount): RedirectResponse
     {
-        if ($incentive_discount->trashed()) {
-            $incentive_discount->restore();
-        } else {
-            $incentive_discount->delete();
-        }
+        $incentive_discount->toggleActive();
 
         return back();
     }
 
     public function destroy(IncentiveDiscount $incentive_discount): RedirectResponse
     {
-        $incentive_discount->forceDelete();
+        $incentive_discount->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento incentivo eliminado correctamente.');
     }

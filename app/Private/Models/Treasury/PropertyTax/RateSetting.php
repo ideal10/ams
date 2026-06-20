@@ -2,21 +2,21 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Traits\HasActiveState;
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
-use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
 /**
  * Property Tax Rate Setting
  *
  * @property int $id
+ * @property bool $is_active
  * @property string $type The type of tax (e.g., property, fire_department, environmental, street_lightning)
  * @property float $value The tax rate value
  * @property float|null $min_value The minimum result value for the rate
@@ -35,13 +35,12 @@ use Illuminate\Support\Collection;
  * @property int $statute_id
  * @property int|null $parent_rate_id
  * @property string|null $parent_rate_type
- * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class RateSetting extends Model
 {
-    use HasFactory, InMonthRangeScope, InYearRangeScope, SoftDeletes, TrashedAttribute;
+    use HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
 
     protected $table = 'property_tax_rate_settings';
 

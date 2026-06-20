@@ -1,5 +1,5 @@
+import type { ActiveState } from '@/shared/types/ActiveState';
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 import type { CurrencyUnitValue } from '@/private/types/treasury/settings/CurrencyUnitValue';
 
 export type CurrencyUnit = {
@@ -7,4 +7,4 @@ export type CurrencyUnit = {
     name: string;
     latest_value?: CurrencyUnitValue | null;
     values?: Array<CurrencyUnitValue>;
-} & Timestamps & SoftDeletes;
+} & Timestamps & ActiveState;

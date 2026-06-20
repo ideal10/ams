@@ -20,7 +20,6 @@ class StatuteController extends Controller
         $filter_year = request('year');
 
         $statutes = Statute::query()
-            ->withTrashed()
             ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
             ->orderByDesc('applies_from_year')
             ->paginate(15)
@@ -77,20 +76,16 @@ class StatuteController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto actualizado correctamente.');
     }
 
-    public function trashedToggle(Statute $statute): RedirectResponse
+    public function activeToggle(Statute $statute): RedirectResponse
     {
-        if ($statute->trashed()) {
-            $statute->restore();
-        } else {
-            $statute->delete();
-        }
+        $statute->toggleActive();
 
         return back();
     }
 
     public function destroy(Statute $statute): RedirectResponse
     {
-        $statute->forceDelete();
+        $statute->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto eliminado correctamente.');
     }

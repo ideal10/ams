@@ -1,5 +1,5 @@
 import type { Timestamps } from "@/shared/types/Timestamps";
-import type { SoftDeletes } from "@/shared/types/SoftDeletes";
+import type { ActiveState } from "@/shared/types/ActiveState";
 import type { CurrencyUnit } from "@/private/types/treasury/settings/CurrencyUnit";
 
 export type CurrencyUnitValue = {

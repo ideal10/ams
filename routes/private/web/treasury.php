@@ -13,30 +13,23 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('/', fn () => Inertia::render('treasury/Index'))->name('index');
 
         Route::resource('currency_units', Treasury\CurrencyUnitController::class)
-            ->withTrashed()
             ->only(['index', 'show', 'store', 'update', 'destroy']);
-        Route::patch('currency_units/{currency_unit}/trashed_toggle', [Treasury\CurrencyUnitController::class, 'trashedToggle'])
-            ->withTrashed()
-            ->name('currency_units.trashed_toggle');
+        Route::patch('currency_units/{currency_unit}/active_toggle', [Treasury\CurrencyUnitController::class, 'activeToggle'])
+            ->name('currency_units.active_toggle');
 
         Route::post('currency_units/{currency_unit}/values', [Treasury\CurrencyUnitValueController::class, 'store'])
             ->name('currency_unit_values.store');
         Route::patch('currency_unit_values/{currency_unit_value}', [Treasury\CurrencyUnitValueController::class, 'update'])
-            ->withTrashed()
             ->name('currency_unit_values.update');
-        Route::patch('currency_unit_values/{currency_unit_value}/trashed_toggle', [Treasury\CurrencyUnitValueController::class, 'trashedToggle'])
-            ->withTrashed()
-            ->name('currency_unit_values.trashed_toggle');
+        Route::patch('currency_unit_values/{currency_unit_value}/active_toggle', [Treasury\CurrencyUnitValueController::class, 'activeToggle'])
+            ->name('currency_unit_values.active_toggle');
         Route::delete('currency_unit_values/{currency_unit_value}', [Treasury\CurrencyUnitValueController::class, 'destroy'])
-            ->withTrashed()
             ->name('currency_unit_values.destroy');
 
         Route::resource('interest_rates', Treasury\InterestRateController::class)
-            ->withTrashed()
             ->except(['show']);
-        Route::patch('interest_rates/{interest_rate}/trashed_toggle', [Treasury\InterestRateController::class, 'trashedToggle'])
-            ->withTrashed()
-            ->name('interest_rates.trashed_toggle');
+        Route::patch('interest_rates/{interest_rate}/active_toggle', [Treasury\InterestRateController::class, 'activeToggle'])
+            ->name('interest_rates.active_toggle');
 
         Route::resource('properties', Treasury\PropertyController::class)
             ->withTrashed()
@@ -71,39 +64,29 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::name('property_tax_settings.')->prefix('property_tax/settings')->group(function () {
             Route::resource('property_types', Treasury\PropertyTypeController::class)
-                ->withTrashed()
                 ->except(['show']);
-            Route::patch('property_types/{property_type}/trashed_toggle', [Treasury\PropertyTypeController::class, 'trashedToggle'])
-                ->withTrashed()
-                ->name('property_types.trashed_toggle');
+            Route::patch('property_types/{property_type}/active_toggle', [Treasury\PropertyTypeController::class, 'activeToggle'])
+                ->name('property_types.active_toggle');
 
             Route::resource('interest_discounts', PropertyTax\InterestDiscountController::class)
-                ->withTrashed()
                 ->except(['show']);
-            Route::patch('interest_discounts/{interest_discount}/trashed_toggle', [PropertyTax\InterestDiscountController::class, 'trashedToggle'])
-                ->withTrashed()
-                ->name('interest_discounts.trashed_toggle');
+            Route::patch('interest_discounts/{interest_discount}/active_toggle', [PropertyTax\InterestDiscountController::class, 'activeToggle'])
+                ->name('interest_discounts.active_toggle');
 
             Route::resource('statutes', PropertyTax\StatuteController::class)
-                ->withTrashed()
                 ->except(['show']);
-            Route::patch('statutes/{statute}/trashed_toggle', [PropertyTax\StatuteController::class, 'trashedToggle'])
-                ->withTrashed()
-                ->name('statutes.trashed_toggle');
+            Route::patch('statutes/{statute}/active_toggle', [PropertyTax\StatuteController::class, 'activeToggle'])
+                ->name('statutes.active_toggle');
 
             Route::resource('rate_settings', PropertyTax\RateSettingController::class)
-                ->withTrashed()
                 ->except(['show']);
-            Route::patch('rate_settings/{rate_setting}/trashed_toggle', [PropertyTax\RateSettingController::class, 'trashedToggle'])
-                ->withTrashed()
-                ->name('rate_settings.trashed_toggle');
+            Route::patch('rate_settings/{rate_setting}/active_toggle', [PropertyTax\RateSettingController::class, 'activeToggle'])
+                ->name('rate_settings.active_toggle');
 
             Route::resource('incentive_discounts', PropertyTax\IncentiveDiscountController::class)
-                ->withTrashed()
                 ->except(['show']);
-            Route::patch('incentive_discounts/{incentive_discount}/trashed_toggle', [PropertyTax\IncentiveDiscountController::class, 'trashedToggle'])
-                ->withTrashed()
-                ->name('incentive_discounts.trashed_toggle');
+            Route::patch('incentive_discounts/{incentive_discount}/active_toggle', [PropertyTax\IncentiveDiscountController::class, 'activeToggle'])
+                ->name('incentive_discounts.active_toggle');
         });
     });
 
