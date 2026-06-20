@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
+import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 </script>
 
 <template>
     <Layout title="Tesorería">
         <div class="px-3">
             <div class="list-group">
-                <Link class="list-group-item list-group-item-action" :href="route('private.treasury.properties.index')">
+                <Link class="list-group-item list-group-item-action" :href="propertiesIndex().url">
                     Predios
                 </Link>
                 <Link class="list-group-item list-group-item-action" :href="route('private.treasury.account_statements.index')">
