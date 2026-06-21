@@ -79,9 +79,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('URB', DB::table('property_types')->first()->code);
 
         $this->assertSame(1, DB::table('property_tax_economic_destinations')->count());
-        $this->assertSame(1, DB::table('currency_units')->count());
-        $this->assertSame(1, DB::table('currency_unit_values')->count());
-        $this->assertSame(1, DB::table('currency_unit_ranges')->count());
+        $this->assertSame(1, DB::table('fiscal_units')->count());
+        $this->assertSame(1, DB::table('fiscal_unit_values')->count());
+        $this->assertSame(1, DB::table('fiscal_unit_ranges')->count());
         $this->assertSame(1, DB::table('interest_rates')->count());
 
         $interestRate = DB::table('interest_rates')->first();
@@ -283,9 +283,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         // Tables using updateOrInsert / updateOrInsert-by-key must not duplicate
         $this->assertSame(1, DB::table('property_types')->count());
         $this->assertSame(1, DB::table('property_tax_economic_destinations')->count());
-        $this->assertSame(1, DB::table('currency_units')->count());
-        $this->assertSame(1, DB::table('currency_unit_values')->count());
-        $this->assertSame(1, DB::table('currency_unit_ranges')->count());
+        $this->assertSame(1, DB::table('fiscal_units')->count());
+        $this->assertSame(1, DB::table('fiscal_unit_values')->count());
+        $this->assertSame(1, DB::table('fiscal_unit_ranges')->count());
         $this->assertSame(1, DB::table('interest_rates')->count());
         $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
         $this->assertSame(1, DB::table('property_tax_statutes')->count());

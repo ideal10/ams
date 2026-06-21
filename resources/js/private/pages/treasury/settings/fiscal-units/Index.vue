@@ -7,12 +7,12 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { show, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/CurrencyUnitController';
+import { show, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitController';
 import { formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import type { CurrencyUnit } from '@/private/types/treasury/settings/CurrencyUnit';
+import type { FiscalUnit } from '@/private/types/treasury/settings/FiscalUnit';
 
-defineProps<{ currencyUnits: LengthAwarePaginator<CurrencyUnit> }>();
+defineProps<{ fiscalUnits: LengthAwarePaginator<FiscalUnit> }>();
 
 const { state } = useTableState();
 </script>
@@ -28,7 +28,7 @@ const { state } = useTableState();
         </ResourceFilters>
 
         <ResourceTable
-            :paginator="currencyUnits"
+            :paginator="fiscalUnits"
             empty-title="No hay unidades monetarias para la búsqueda actual."
             empty-message="Ajusta la búsqueda o crea una nueva unidad monetaria."
         >
@@ -40,17 +40,17 @@ const { state } = useTableState();
             </template>
             <template #rows="{ items }">
                 <tr
-                    v-for="currencyUnit in items"
-                    :key="currencyUnit.id"
+                    v-for="fiscalUnit in items"
+                    :key="fiscalUnit.id"
                     class="cursor-pointer"
-                    @dblclick="router.get(show(currencyUnit).url)"
+                    @dblclick="router.get(show(fiscalUnit).url)"
                 >
-                    <td class="text-center">{{ currencyUnit.id }}</td>
-                    <td>{{ currencyUnit.name }}</td>
-                    <td class="text-end">{{ formatCurrency(currencyUnit.latest_value?.value) }}</td>
+                    <td class="text-center">{{ fiscalUnit.id }}</td>
+                    <td>{{ fiscalUnit.name }}</td>
+                    <td class="text-end">{{ formatCurrency(fiscalUnit.latest_value?.value) }}</td>
                     <ActiveToggle
-                        v-model="currencyUnit.is_active"
-                        @update:model-value="router.patch(activeToggle(currencyUnit).url)"
+                        v-model="fiscalUnit.is_active"
+                        @update:model-value="router.patch(activeToggle(fiscalUnit).url)"
                     ></ActiveToggle>
                 </tr>
             </template>

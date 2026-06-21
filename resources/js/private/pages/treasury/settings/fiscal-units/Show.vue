@@ -7,23 +7,23 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { index } from '@/actions/App/Private/Http/Controllers/Treasury/CurrencyUnitController';
-import { activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/CurrencyUnitValueController';
+import { index } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitController';
+import { activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitValueController';
 import { formatCurrency } from '@/private/formatting';
-import type { CurrencyUnit } from '@/private/types/treasury/settings/CurrencyUnit';
-import type { CurrencyUnitValue } from '@/private/types/treasury/settings/CurrencyUnitValue';
+import type { FiscalUnit } from '@/private/types/treasury/settings/FiscalUnit';
+import type { FiscalUnitValue } from '@/private/types/treasury/settings/FiscalUnitValue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 defineProps<{
-    currencyUnit: CurrencyUnit;
-    values: LengthAwarePaginator<CurrencyUnitValue>;
+    fiscalUnit: FiscalUnit;
+    values: LengthAwarePaginator<FiscalUnitValue>;
 }>();
 
 const { state } = useTableState({ value_year: undefined });
 </script>
 
 <template>
-    <Layout :title="`Unidad Monetaria: ${currencyUnit.name}`">
+    <Layout :title="`Unidad Monetaria: ${fiscalUnit.name}`">
         <template #actions>
             <ActionButtons enable-search @search="router.get(index().url)"></ActionButtons>
         </template>
