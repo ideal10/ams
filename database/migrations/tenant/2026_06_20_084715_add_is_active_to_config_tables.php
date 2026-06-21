@@ -13,9 +13,9 @@ return new class extends Migration
 {
     /** @var list<string> */
     private array $configTables = [
-        'currency_units',
-        'currency_unit_ranges',
-        'currency_unit_values',
+        'fiscal_units',
+        'fiscal_unit_ranges',
+        'fiscal_unit_values',
         'interest_rates',
         'property_types',
         'property_tax_statutes',

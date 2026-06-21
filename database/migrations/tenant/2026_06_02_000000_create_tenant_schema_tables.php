@@ -1,6 +1,6 @@
 <?php
 
-use App\Private\Models\Treasury\CurrencyUnit;
+use App\Private\Models\Treasury\FiscalUnit;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Database\Migrations\Migration;
@@ -61,28 +61,28 @@ return new class extends Migration
             $table->index(['tokenable_type', 'tokenable_id']);
         });
 
-        Schema::create('currency_units', function (Blueprint $table) {
+        Schema::create('fiscal_units', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
             $table->softDeletes();
             $table->timestamps();
         });
 
-        Schema::create('currency_unit_ranges', function (Blueprint $table) {
+        Schema::create('fiscal_unit_ranges', function (Blueprint $table) {
             $table->id();
             $table->string('name')->nullable();
             $table->decimal('start', 29, 2)->nullable();
             $table->decimal('end', 29, 2)->nullable();
-            $table->foreignIdFor(CurrencyUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
+            $table->foreignIdFor(FiscalUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
             $table->softDeletes();
             $table->timestamps();
         });
 
-        Schema::create('currency_unit_values', function (Blueprint $table) {
+        Schema::create('fiscal_unit_values', function (Blueprint $table) {
             $table->id();
             $table->decimal('value', 29, 2);
             $table->year('applies_in_year');
-            $table->foreignIdFor(CurrencyUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
+            $table->foreignIdFor(FiscalUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
             $table->softDeletes();
             $table->timestamps();
         });
@@ -340,7 +340,7 @@ return new class extends Migration
         Schema::create('property_tax_forgiveness', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->string('reason');
-            //...
+            // ...
             $table->string('ip')->nullable();
             $table->timestamp('forgiven_at')->nullable();
             $table->softDeletes();
@@ -426,9 +426,9 @@ return new class extends Migration
         Schema::dropIfExists('properties');
         Schema::dropIfExists('property_types');
         Schema::dropIfExists('interest_rates');
-        Schema::dropIfExists('currency_unit_values');
-        Schema::dropIfExists('currency_unit_ranges');
-        Schema::dropIfExists('currency_units');
+        Schema::dropIfExists('fiscal_unit_values');
+        Schema::dropIfExists('fiscal_unit_ranges');
+        Schema::dropIfExists('fiscal_units');
         Schema::dropIfExists('personal_access_tokens');
         Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('public_users');
