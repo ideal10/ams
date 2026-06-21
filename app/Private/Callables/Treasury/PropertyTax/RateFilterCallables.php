@@ -2,7 +2,7 @@
 
 namespace App\Private\Callables\Treasury\PropertyTax;
 
-use App\Private\Models\Treasury\CurrencyUnitRange;
+use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\PropertyRecord;
 
 class RateFilterCallables
@@ -30,8 +30,8 @@ class RateFilterCallables
     public static function appraisalInCurrencyUnitRange(array $values, PropertyRecord $record): bool
     {
         foreach ($values as $id) {
-            /** @var ?CurrencyUnitRange $currency_unit_range */
-            $currency_unit_range = CurrencyUnitRange::find($id);
+            /** @var ?FiscalUnitRange $currency_unit_range */
+            $currency_unit_range = FiscalUnitRange::find($id);
 
             if ($currency_unit_range === null) {
                 continue;

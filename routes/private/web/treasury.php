@@ -12,19 +12,19 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::get('/', fn () => Inertia::render('treasury/Index'))->name('index');
 
-        Route::resource('currency_units', Treasury\CurrencyUnitController::class)
+        Route::resource('fiscal_units', Treasury\FiscalUnitController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
-        Route::patch('currency_units/{currency_unit}/active_toggle', [Treasury\CurrencyUnitController::class, 'activeToggle'])
-            ->name('currency_units.active_toggle');
+        Route::patch('fiscal_units/{fiscal_unit}/active_toggle', [Treasury\FiscalUnitController::class, 'activeToggle'])
+            ->name('fiscal_units.active_toggle');
 
-        Route::post('currency_units/{currency_unit}/values', [Treasury\CurrencyUnitValueController::class, 'store'])
-            ->name('currency_unit_values.store');
-        Route::patch('currency_unit_values/{currency_unit_value}', [Treasury\CurrencyUnitValueController::class, 'update'])
-            ->name('currency_unit_values.update');
-        Route::patch('currency_unit_values/{currency_unit_value}/active_toggle', [Treasury\CurrencyUnitValueController::class, 'activeToggle'])
-            ->name('currency_unit_values.active_toggle');
-        Route::delete('currency_unit_values/{currency_unit_value}', [Treasury\CurrencyUnitValueController::class, 'destroy'])
-            ->name('currency_unit_values.destroy');
+        Route::post('fiscal_units/{fiscal_unit}/values', [Treasury\FiscalUnitValueController::class, 'store'])
+            ->name('fiscal_unit_values.store');
+        Route::patch('fiscal_unit_values/{fiscal_unit_value}', [Treasury\FiscalUnitValueController::class, 'update'])
+            ->name('fiscal_unit_values.update');
+        Route::patch('fiscal_unit_values/{fiscal_unit_value}/active_toggle', [Treasury\FiscalUnitValueController::class, 'activeToggle'])
+            ->name('fiscal_unit_values.active_toggle');
+        Route::delete('fiscal_unit_values/{fiscal_unit_value}', [Treasury\FiscalUnitValueController::class, 'destroy'])
+            ->name('fiscal_unit_values.destroy');
 
         Route::resource('interest_rates', Treasury\InterestRateController::class)
             ->except(['show']);

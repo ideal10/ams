@@ -547,7 +547,7 @@ class MigrateDFU extends Command
         $units = DB::connection($this->src)->table('unidad_monetarias')->get();
         foreach ($units as $row) {
             if (! $this->dryRun) {
-                DB::table('currency_units')->updateOrInsert(
+                DB::table('fiscal_units')->updateOrInsert(
                     ['id' => $row->id],
                     [
                         'name' => $row->nombre,
@@ -563,7 +563,7 @@ class MigrateDFU extends Command
         $values = DB::connection($this->src)->table('vigencia_unidad_monetarias')->get();
         foreach ($values as $row) {
             if (! $this->dryRun) {
-                DB::table('currency_unit_values')->updateOrInsert(
+                DB::table('fiscal_unit_values')->updateOrInsert(
                     ['id' => $row->id],
                     [
                         'value' => $row->valor,
@@ -577,11 +577,11 @@ class MigrateDFU extends Command
             }
         }
 
-        // Ranges (rango_avaluos → currency_unit_ranges)
+        // Ranges (rango_avaluos → fiscal_unit_ranges)
         $ranges = DB::connection($this->src)->table('rango_avaluos')->get();
         foreach ($ranges as $row) {
             if (! $this->dryRun) {
-                DB::table('currency_unit_ranges')->updateOrInsert(
+                DB::table('fiscal_unit_ranges')->updateOrInsert(
                     ['id' => $row->id],
                     [
                         'name' => null, // v0.1 has no name field
@@ -596,9 +596,9 @@ class MigrateDFU extends Command
             }
         }
 
-        $this->recordStat('currency_units', count($units));
-        $this->recordStat('currency_unit_values', count($values));
-        $this->recordStat('currency_unit_ranges', count($ranges));
+        $this->recordStat('fiscal_units', count($units));
+        $this->recordStat('fiscal_unit_values', count($values));
+        $this->recordStat('fiscal_unit_ranges', count($ranges));
         $this->info('    ✓ '.count($units).' units, '.count($values).' values, '.count($ranges).' ranges');
     }
 
