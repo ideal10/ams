@@ -3,37 +3,37 @@
 namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
-use App\Private\Models\Treasury\CurrencyUnit;
+use App\Private\Models\Treasury\FiscalUnit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class CurrencyUnitController extends Controller
+class FiscalUnitController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/settings/currency-units';
+    protected const INERTIA_PREFIX = 'treasury/settings/fiscal-units';
 
-    protected const ROUTE_PREFIX = 'private.treasury.currency_units';
+    protected const ROUTE_PREFIX = 'private.treasury.fiscal_units';
 
     public function index(Request $request): Response
     {
         $filter_search = $request->input('search');
 
-        $currency_units = CurrencyUnit::query()
+        $fiscal_units = FiscalUnit::query()
             ->when($filter_search, fn ($q) => $q->where('name', 'like', "%{$filter_search}%"))
             ->paginate(10)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['currencyUnits' => $currency_units]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['fiscalUnits' => $fiscal_units]);
     }
 
-    public function show(CurrencyUnit $currency_unit): Response
+    public function show(FiscalUnit $fiscal_unit): Response
     {
-        $values = $currency_unit->values()
+        $values = $fiscal_unit->values()
             ->latest()
             ->paginate(10, pageName: 'values');
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
-            'currencyUnit' => $currency_unit,
+            'fiscalUnit' => $fiscal_unit,
             'values' => $values,
         ]);
     }
@@ -42,35 +42,35 @@ class CurrencyUnitController extends Controller
     {
         $validated = $request->validate(['name' => 'required|string|max:255']);
 
-        CurrencyUnit::create($validated);
+        FiscalUnit::create($validated);
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function edit(CurrencyUnit $currency_unit): Response
+    public function edit(FiscalUnit $fiscal_unit): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['currencyUnit' => $currency_unit]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['fiscalUnit' => $fiscal_unit]);
     }
 
-    public function update(Request $request, CurrencyUnit $currency_unit): RedirectResponse
+    public function update(Request $request, FiscalUnit $fiscal_unit): RedirectResponse
     {
         $validated = $request->validate(['name' => 'required|string|max:255']);
 
-        $currency_unit->update($validated);
+        $fiscal_unit->update($validated);
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function activeToggle(CurrencyUnit $currency_unit): RedirectResponse
+    public function activeToggle(FiscalUnit $fiscal_unit): RedirectResponse
     {
-        $currency_unit->toggleActive();
+        $fiscal_unit->toggleActive();
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function destroy(CurrencyUnit $currency_unit): RedirectResponse
+    public function destroy(FiscalUnit $fiscal_unit): RedirectResponse
     {
-        $currency_unit->delete();
+        $fiscal_unit->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }

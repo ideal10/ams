@@ -10,9 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Currency Unit Range
+ * Fiscal Unit Range
  *
- * This model represents a range of currency units, typically used for defining
+ * This model represents a range of fiscal units, typically used for defining
  * valuation ranges in financial applications.
  *
  * @property int $id
@@ -22,15 +22,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float|null $end
  * @property bool $is_from_infinity Indicates if the range starts from infinity (`start` is null).
  * @property bool $is_to_infinity Indicates if the range ends at infinity (`end` is null).
- * @property CurrencyUnit|null $currency_unit The currency unit associated with this range, if null it means the range is expressed in decimal units.
+ * @property FiscalUnit|null $fiscal_unit The fiscal unit associated with this range, if null it means the range is expressed in decimal units.
  * @property int|null $unit_id
- * @property bool $is_decimal_unit Indicates if the range is expressed in decimal units (no currency unit).
+ * @property bool $is_decimal_unit Indicates if the range is expressed in decimal units (no fiscal unit).
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class CurrencyUnitRange extends Model
+class FiscalUnitRange extends Model
 {
     use HasActiveState, HasFactory;
+
+    protected $table = 'fiscal_unit_ranges';
 
     protected $fillable = ['name', 'start', 'end', 'unit_id'];
 
@@ -38,7 +40,7 @@ class CurrencyUnitRange extends Model
 
     public function isInRange(float $value): bool
     {
-        $value = $this->currency_unit ? $this->currency_unit->exchangeFrom($value) : $value;
+        $value = $this->fiscal_unit ? $this->fiscal_unit->exchangeFrom($value) : $value;
 
         return ($this->start === null || $value >= $this->start) &&
                 ($this->end === null || $value <= $this->end);
@@ -61,12 +63,12 @@ class CurrencyUnitRange extends Model
     protected function isDecimalUnit(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->currency_unit === null,
+            get: fn () => $this->fiscal_unit === null,
         );
     }
 
-    public function currency_unit(): BelongsTo
+    public function fiscal_unit(): BelongsTo
     {
-        return $this->belongsTo(CurrencyUnit::class, 'unit_id');
+        return $this->belongsTo(FiscalUnit::class, 'unit_id');
     }
 }

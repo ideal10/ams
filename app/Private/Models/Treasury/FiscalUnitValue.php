@@ -12,20 +12,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Currency Unit Value
+ * Fiscal Unit Value
  *
  * @property int $id
  * @property bool $is_active
  * @property float $value
  * @property int $applies_in_year
- * @property CurrencyUnit $currency_unit
+ * @property FiscalUnit $fiscal_unit
  * @property int $unit_id
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class CurrencyUnitValue extends Model
+class FiscalUnitValue extends Model
 {
     use HasActiveState, HasFactory, InYearScope;
+
+    protected $table = 'fiscal_unit_values';
 
     protected $fillable = ['value', 'applies_in_year', 'unit_id'];
 
@@ -35,8 +37,8 @@ class CurrencyUnitValue extends Model
         $query->orderByDesc('applies_in_year');
     }
 
-    public function currency_unit(): BelongsTo
+    public function fiscal_unit(): BelongsTo
     {
-        return $this->belongsTo(CurrencyUnit::class, 'unit_id');
+        return $this->belongsTo(FiscalUnit::class, 'unit_id');
     }
 }

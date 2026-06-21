@@ -11,19 +11,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Currency Unit
+ * Fiscal Unit
  *
  * @property int $id
  * @property bool $is_active
  * @property string $name
- * @property CurrencyUnitValue|null $latest_value
- * @property Collection<CurrencyUnitValue> $values
+ * @property FiscalUnitValue|null $latest_value
+ * @property Collection<FiscalUnitValue> $values
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class CurrencyUnit extends Model
+class FiscalUnit extends Model
 {
     use HasActiveState, HasFactory;
+
+    protected $table = 'fiscal_units';
 
     protected $fillable = ['name'];
 
@@ -49,6 +51,6 @@ class CurrencyUnit extends Model
 
     public function values(): HasMany
     {
-        return $this->hasMany(CurrencyUnitValue::class, 'unit_id');
+        return $this->hasMany(FiscalUnitValue::class, 'unit_id');
     }
 }
