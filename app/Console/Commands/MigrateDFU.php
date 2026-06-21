@@ -849,7 +849,7 @@ class MigrateDFU extends Command
          * v0.1 estratificaciones: each row = (vigencia, predio_tipo, destino_eco, tarifa_type, tarifa_id, tasa)
          * tarifa_type determines filter type:
          *   App\Models\Tesoreria\PredioEstrato  → stratum_matches filter
-         *   App\Models\Tesoreria\RangoAvaluo    → appraisal_in_currency_unit_range filter
+         *   App\Models\Tesoreria\RangoAvaluo    → appraisal_in_fiscal_unit_range filter
          */
         $estratificaciones = DB::connection($this->src)
             ->table('estratificacions')
@@ -868,7 +868,7 @@ class MigrateDFU extends Command
         $grouped = $estratificaciones->groupBy(function ($e) {
             $filterType = $this->resolveFilterType($e->tarifa_type);
 
-            return $filterType === 'appraisal_in_currency_unit_range'
+            return $filterType === 'appraisal_in_fiscal_unit_range'
                 ? "{$e->vigencia}_{$e->predio_tipo_id}_{$e->destino_economico_id}_{$e->tarifa_type}_{$e->tarifa_id}"
                 : "{$e->vigencia}_{$e->predio_tipo_id}_{$e->destino_economico_id}_{$e->tarifa_type}";
         });
@@ -1945,7 +1945,7 @@ class MigrateDFU extends Command
 
         return match ($type) {
             'PredioEstrato' => 'stratum_matches',
-            'RangoAvaluo' => 'appraisal_in_currency_unit_range',
+            'RangoAvaluo' => 'appraisal_in_fiscal_unit_range',
             default => null,
         };
     }
@@ -1957,7 +1957,7 @@ class MigrateDFU extends Command
                 ->table('predio_estratos')
                 ->where('id', $estratificacion->tarifa_id)
                 ->value('estrato'),
-            'appraisal_in_currency_unit_range' => $estratificacion->tarifa_id,
+            'appraisal_in_fiscal_unit_range' => $estratificacion->tarifa_id,
             default => null,
         };
     }

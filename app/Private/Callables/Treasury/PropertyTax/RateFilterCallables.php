@@ -27,17 +27,17 @@ class RateFilterCallables
         return \in_array($record->economic_destination_code, $values);
     }
 
-    public static function appraisalInCurrencyUnitRange(array $values, PropertyRecord $record): bool
+    public static function appraisalInFiscalUnitRange(array $values, PropertyRecord $record): bool
     {
         foreach ($values as $id) {
-            /** @var ?FiscalUnitRange $currency_unit_range */
-            $currency_unit_range = FiscalUnitRange::find($id);
+            /** @var ?FiscalUnitRange $fiscalUnitRange */
+            $fiscalUnitRange = FiscalUnitRange::find($id);
 
-            if ($currency_unit_range === null) {
+            if ($fiscalUnitRange === null) {
                 continue;
             }
 
-            return $currency_unit_range->isInRange($record->appraisal_value);
+            return $fiscalUnitRange->isInRange($record->appraisal_value);
         }
 
         return false;
