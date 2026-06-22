@@ -23,12 +23,13 @@ function destroy(setting: ElectronicPaymentSetting) {
             ></ActionButtons>
         </template>
 
-        <Table :headers="['ID', 'Tenant', 'Type', 'Test Mode', 'Created At', 'Actions']">
+        <Table :headers="['ID', 'Tenant', 'Type', 'Active', 'Test Mode', 'Created At', 'Actions']">
             <template #rows>
                 <tr v-for="setting in settings" :key="setting.id" @dblclick="router.get(route(routePrefix + '.edit', setting.id))">
                     <td class="text-center">{{ setting.id }}</td>
                     <td class="text-center">{{ (setting as any).tenant?.name ?? '—' }}</td>
                     <td class="text-center">{{ setting.type }}</td>
+                    <td class="text-center">{{ setting.is_active ? 'Yes' : 'No' }}</td>
                     <td class="text-center">{{ setting.test_mode ? 'Yes' : 'No' }}</td>
                     <td class="text-center">{{ $print.dates.timestamp(setting.created_at) }}</td>
                     <td class="text-center">

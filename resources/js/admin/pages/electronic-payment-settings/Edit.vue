@@ -15,6 +15,7 @@ const { setting, tenants } = defineProps<{
 const form = useForm<ElectronicPaymentSetting>({
     tenant_id: setting.tenant_id,
     type: setting.type,
+    is_active: setting.is_active,
     test_mode: setting.test_mode,
     entity_code: setting.entity_code,
     api_key: setting.api_key,

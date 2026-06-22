@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property string|null $tenant_id
  * @property string $type The type of the payment service (e.g., 'ecollect')
+ * @property bool $is_active Whether this setting is available for use
  * @property bool $test_mode Indicates if the settings are for test mode
  * @property array $settings
  * @property CarbonInterface|null $deleted_at
@@ -27,7 +28,7 @@ class ElectronicPaymentSetting extends Model
 
     protected $table = 'electronic_payment_settings';
 
-    protected $fillable = ['tenant_id', 'type', 'settings'];
+    protected $fillable = ['tenant_id', 'type', 'is_active', 'settings'];
 
     public function tenant(): BelongsTo
     {
@@ -38,6 +39,7 @@ class ElectronicPaymentSetting extends Model
     {
         return [
             'settings' => 'array',
+            'is_active' => 'boolean',
             'deleted_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

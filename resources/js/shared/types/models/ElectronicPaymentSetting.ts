@@ -5,6 +5,7 @@ export type ElectronicPaymentSetting = Timestamps & SoftDeletes & {
     id?: number;
     tenant_id: string | null;
     type: string;
+    is_active: boolean;
     test_mode: boolean;
     entity_code: string;
     api_key: string;

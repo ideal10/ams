@@ -16,6 +16,7 @@ class UpdateElectronicPaymentSettingRequest extends FormRequest
         return [
             'tenant_id' => ['required', 'string', 'exists:tenants,id'],
             'type' => ['required', 'string'],
+            'is_active' => 'boolean',
             'test_mode' => 'boolean',
             'entity_code' => 'required|string',
             'api_key' => 'required|string',
