@@ -25,9 +25,11 @@ COPY . .
 RUN composer dump-autoload \
     --optimize
 
-FROM node:20-alpine AS frontend
+RUN php artisan wayfinder:generate
 
-WORKDIR /app
+RUN apk add --no-cache \
+    nodejs \
+    npm
 
 COPY package*.json ./
 RUN npm ci
@@ -53,7 +55,7 @@ RUN install-php-extensions \
 COPY .env.build .env
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
-COPY --from=frontend /app/public/build ./public/build
+COPY --from=vendor /app/public/build ./public/build
 RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
 COPY docker/deploy/Caddyfile /etc/frankenphp/Caddyfile
