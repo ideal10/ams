@@ -40,6 +40,14 @@ class ElectronicPayment extends Model
         'processed_at',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'service_data' => 'array',
+            'processed_at' => 'datetime'
+        ];
+    }
+
     public static function fromPayable(mixed $payable, array $attributes = [])
     {
         return (new static(['amount' => $payable->amount, ...$attributes]))
@@ -58,9 +66,16 @@ class ElectronicPayment extends Model
         $this->save();
     }
 
-    protected function casts(): array
+    public function insertServiceData(string $action, mixed $data)
     {
-        return ['service_data' => 'array'];
+        $service_data = $this->service_data;
+        $service_data[] = [
+            'action' => $action,
+            'timestamp' => now()->toISOString(),
+            'data' => $data
+        ];
+        $this->service_data = $service_data;
+        $this->save();
     }
 
     public function payable(): MorphTo

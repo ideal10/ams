@@ -129,11 +129,11 @@ class EcollectElectronicPaymentService
 
             $response = Http::post($this->getEndpoint().'/createTransactionPayment', $request_data);
 
-            $payment->service_data = $response->json();
+            $payment->insertServiceData('create_transaction', $response->json());
 
             return true;
         } catch (\Throwable $e) {
-            $payment->service_data = ['exception' => (string) $e];
+            $payment->insertServiceData('create_transaction', ['exception' => (string) $e]);
 
             return false;
         }
@@ -144,17 +144,17 @@ class EcollectElectronicPaymentService
      */
     public function updateTransaction(?ElectronicPayment $payment, Request $request): JsonResponse
     {
-        try {
-            $validated = $request->validate([
-                'TicketId' => 'required',
-                'TranState' => 'required',
-                'TransValue' => 'required',
-                'PayCurrency' => 'required',
-                'CurrencyRate' => 'required',
-                'BankProcessDate' => 'required',
-                'ReferenceArray' => 'required|array',
-            ]);
+        $validated = $request->validate([
+            'TicketId' => 'required',
+            'TranState' => 'required',
+            'TransValue' => 'required',
+            'PayCurrency' => 'required',
+            'CurrencyRate' => 'required',
+            'BankProcessDate' => 'required',
+            'ReferenceArray' => 'required|array',
+        ]);
 
+        try {
             switch($validated['TranState']) {
                 case 'OK':
                     $payment->updateStatus('paid');
@@ -168,6 +168,8 @@ class EcollectElectronicPaymentService
             return response()->json(['ReturnCode' => 'SUCCESS']);
         } catch (\Throwable) {
             return response()->json(['ReturnCode' => 'FAIL_SYSTEM']);
+        } finally {
+            $payment->insertServiceData('update_transaction', $validated);
         }
     }
 }
