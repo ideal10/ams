@@ -155,7 +155,15 @@ class EcollectElectronicPaymentService
                 'ReferenceArray' => 'required|array',
             ]);
 
-            $payment->updateStatus('paid');
+            switch($validated['TranState']) {
+                case 'OK':
+                    $payment->updateStatus('paid');
+                case 'PENDING':
+                case 'CREATED':
+                    $payment->updateStatus('pending');
+                default:
+                    $payment->updateStatus('failed');
+            }
 
             return response()->json(['ReturnCode' => 'SUCCESS']);
         } catch (\Throwable) {

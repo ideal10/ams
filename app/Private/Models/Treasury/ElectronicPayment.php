@@ -55,6 +55,7 @@ class ElectronicPayment extends Model
     public function updateStatus(string $newStatus)
     {
         $this->status = $newStatus;
+        $this->save();
     }
 
     protected function casts(): array
