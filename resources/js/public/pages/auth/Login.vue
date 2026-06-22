@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
+import { store } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
 import type { LoginForm } from '@/public/types/models/PublicUser';
 
 const form = useForm<LoginForm>({
@@ -26,7 +27,7 @@ const form = useForm<LoginForm>({
 <template>
     <div class="login">
         <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(route('public.login.store'))" class="text-center">
+            <form @submit.prevent="form.post(store().url)" class="text-center">
 
                 <!-- <img class="mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="72"> -->
                 <i class="mb-4 text-primary bi bi-people-fill" style="font-size: 4.5rem;"></i>

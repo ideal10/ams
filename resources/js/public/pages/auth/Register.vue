@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
+import { store } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
 import type { RegisterForm } from '@/public/types/models/PublicUser';
 
 const form = useForm<RegisterForm>({
@@ -32,7 +33,7 @@ const form = useForm<RegisterForm>({
 <template>
     <div class="register">
         <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(route('public.register.store'))" class="text-center">
+            <form @submit.prevent="form.post(store().url)" class="text-center">
                 <!-- <img class="mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="72"> -->
                 <i class="mb-4 text-primary bi bi-person-fill-add" style="font-size: 4.5rem;"></i>
 
