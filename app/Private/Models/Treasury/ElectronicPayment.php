@@ -75,6 +75,12 @@ class ElectronicPayment extends Model
         return $this->status->isOpen();
     }
 
+    public function setRedirectUrl(string $url): void
+    {
+        $this->redirect_url = $url;
+        $this->save();
+    }
+
     public function setPaymentUrl(string $url): void
     {
         $this->payment_url = $url;
