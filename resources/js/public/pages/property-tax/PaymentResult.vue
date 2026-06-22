@@ -2,6 +2,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
+import { show } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
+import { formatCurrency, formatTimestamp } from '@/public/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 
 type PaymentStatus = 'pending' | 'paid' | 'failed';
@@ -14,6 +16,8 @@ type Payment = {
     processed_at: string | null;
     years: number[];
 };
+
+type PaymentStatusEvent = { status: PaymentStatus; processed_at: string | null };
 
 const props = defineProps<{
     property: Property;
@@ -42,7 +46,7 @@ let channel: ReturnType<typeof window.Echo.channel> | null = null;
 onMounted(() => {
     if (isPending.value) {
         channel = window.Echo.channel(`payment.${props.payment.id}`);
-        channel.listen('ElectronicPaymentStatusUpdated', (event: { status: PaymentStatus; processed_at: string | null }) => {
+        channel.listen('ElectronicPaymentStatusUpdated', (event: PaymentStatusEvent) => {
             status.value = event.status;
             processedAt.value = event.processed_at;
         });
@@ -60,7 +64,7 @@ onUnmounted(() => {
     <Layout>
         <div class="container py-5" style="max-width: 640px;">
             <div class="mb-4">
-                <button class="btn btn-sm btn-outline-secondary" @click="router.get(route('public.property-tax.show', property.id))">
+                <button class="btn btn-sm btn-outline-secondary" @click="router.get(show(property.id).url)">
                     ← Volver al predio
                 </button>
             </div>
@@ -92,7 +96,7 @@ onUnmounted(() => {
 
                         <dt class="col-sm-5 text-muted fw-normal">Valor total</dt>
                         <dd class="col-sm-7">
-                            {{ $print.numbers.currency(payment.amount) }}
+                            {{ formatCurrency(payment.amount) }}
                             <span v-if="payment.currency" class="text-muted small">{{ payment.currency }}</span>
                         </dd>
 
@@ -101,7 +105,7 @@ onUnmounted(() => {
 
                         <template v-if="processedAt">
                             <dt class="col-sm-5 text-muted fw-normal">Fecha de pago</dt>
-                            <dd class="col-sm-7">{{ $print.dates.timestamp(processedAt) }}</dd>
+                            <dd class="col-sm-7">{{ formatTimestamp(processedAt) }}</dd>
                         </template>
                     </dl>
                 </div>
