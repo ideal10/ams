@@ -2,6 +2,15 @@
 import { ref, watch } from 'vue';
 import { router, useHttp } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
+import PageContainer from '@/public/components/PageContainer.vue';
+import AppCard from '@/public/components/AppCard.vue';
+import TabNav from '@/public/components/TabNav.vue';
+import FieldGroup from '@/public/components/FieldGroup.vue';
+import FieldGrid from '@/public/components/FieldGrid.vue';
+import SearchInput from '@/public/components/SearchInput.vue';
+import PayButton from '@/public/components/PayButton.vue';
+import Badge from '@/public/components/Badge.vue';
+import InlineAlert from '@/public/components/InlineAlert.vue';
 import Table from '@/shared/components/Table.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { initiate } from '@/actions/App/Public/Http/Controllers/Page/ElectronicPaymentController';
@@ -13,7 +22,6 @@ import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
 type PaymentService = { type: string };
-
 type PaymentInitiateResponse = { payment_url: string };
 
 const props = defineProps<{
@@ -29,6 +37,7 @@ const params = new URLSearchParams(window.location.search);
 
 const infoTab = ref<'general' | 'records' | 'owners'>('general');
 const taxTab = ref<'general' | 'history'>('general');
+
 const filters = ref({
     record_year: params.get('record_year') ?? undefined,
     owner_year: params.get('owner_year') ?? undefined,
@@ -68,8 +77,8 @@ const pay = async (serviceType: string) => {
     paymentHttp.service_type = serviceType;
 
     try {
-        await paymentHttp.post(initiate(props.property).url, {
-            onSuccess: (data: PaymentInitiateResponse) => {
+        await paymentHttp.post<PaymentInitiateResponse>(initiate(props.property.id!).url, {
+            onSuccess: (data) => {
                 navigatingToGateway.value = true;
                 window.location.href = data.payment_url;
             },
@@ -87,14 +96,23 @@ const pay = async (serviceType: string) => {
 watch(filters, (filters) => {
     router.reload({ data: { ...filters, records: undefined, owners: undefined } });
 }, { deep: true });
+
+const infoTabs = [
+    { key: 'general', label: 'Información general' },
+    { key: 'records', label: 'Avalúos' },
+];
+
+const taxTabs = [
+    { key: 'general', label: 'Periodos a liquidar' },
+    { key: 'history', label: 'Liquidaciones generadas' },
+];
 </script>
 
 <template>
     <Layout>
-        <div class="container py-4">
+        <PageContainer>
             <div class="mb-4">
                 <h1 class="fw-semibold mb-1">Impuesto Predial</h1>
-
                 <div class="text-muted small">
                     Matrícula Inmobiliaria: {{ property.registration_number ?? 'N/A' }}
                     <br>
@@ -102,209 +120,136 @@ watch(filters, (filters) => {
                 </div>
             </div>
 
-            <ul class="nav nav-pills gap-2 mb-4">
-                <li class="nav-item">
-                    <button class="nav-link" :class="{ active: infoTab === 'general' }" @click="infoTab = 'general'">
-                        Información general
-                    </button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link" :class="{ active: infoTab === 'records' }" @click="infoTab = 'records'">
-                        Avalúos
-                    </button>
-                </li>
-            </ul>
+            <TabNav :tabs="infoTabs" v-model="infoTab" />
 
             <section v-if="infoTab === 'general'">
-                <div v-if="property.latest_record" class="card mb-4 shadow-sm">
-                    <div class="card-body">
-                        <h5 class="card-title mb-3">Información vigente</h5>
+                <AppCard v-if="property.latest_record" title="Información vigente" class="mb-4">
+                    <FieldGrid>
+                        <FieldGroup label="Dirección" :cols="6">
+                            {{ property.latest_record.address }}
+                        </FieldGroup>
 
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="text-muted small">Dirección</label>
-                                <div class="fw-medium">{{ property.latest_record.address }}</div>
-                            </div>
+                        <FieldGroup label="Avalúo" :cols="6">
+                            {{ formatCurrency(property.latest_record.appraisal_value) }}
+                        </FieldGroup>
 
-                            <div class="col-md-6">
-                                <label class="text-muted small">Avalúo</label>
-                                <div class="fw-medium">
-                                    {{ formatCurrency(property.latest_record.appraisal_value) }}
-                                </div>
-                            </div>
+                        <FieldGroup label="Tipo de predio" :cols="4">
+                            {{ property.latest_record.property_type?.name }}
+                        </FieldGroup>
 
-                            <div class="col-md-4">
-                                <label class="text-muted small">Tipo de predio</label>
-                                <div>{{ property.latest_record.property_type?.name }}</div>
-                            </div>
+                        <FieldGroup label="Destino económico" :cols="4">
+                            {{ formatRecordEconomicDestination(property.latest_record) }}
+                        </FieldGroup>
 
-                            <div class="col-md-4">
-                                <label class="text-muted small">Destino económico</label>
-                                <div>{{ formatRecordEconomicDestination(property.latest_record) }}</div>
-                            </div>
+                        <FieldGroup label="Área del terreno" :cols="4">
+                            {{ formatRecordArea(property.latest_record) }}
+                        </FieldGroup>
 
-                            <div class="col-md-4">
-                                <label class="text-muted small">Área del terreno</label>
-                                <div>{{ formatRecordArea(property.latest_record) }}</div>
-                            </div>
+                        <FieldGroup label="Área construida" :cols="4">
+                            {{ property.latest_record.built_area
+                                ? `${formatFloat(property.latest_record.built_area)} m²`
+                                : 'N/A'
+                            }}
+                        </FieldGroup>
+                    </FieldGrid>
+                </AppCard>
+                <InlineAlert v-else variant="secondary" message="No hay información vigente disponible para este predio." class="mb-4" />
 
-                            <div class="col-md-4">
-                                <label class="text-muted small">Área construida</label>
-                                <div>
-                                    {{ property.latest_record.built_area
-                                        ? `${formatFloat(property.latest_record.built_area)} m²`
-                                        : 'N/A'
-                                    }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div v-else class="alert alert-secondary">
-                    No hay información vigente disponible para este predio.
-                </div>
+                <AppCard title="Propietario principal">
+                    <FieldGrid v-if="property.latest_main_owner">
+                        <FieldGroup label="Nombre completo" :cols="6">
+                            {{ property.latest_main_owner.name }}
+                        </FieldGroup>
 
-                <div class="card shadow-sm">
-                    <div class="card-body">
-                        <h5 class="card-title mb-3">Propietario principal</h5>
+                        <FieldGroup label="Documento" :cols="4">
+                            {{ property.latest_main_owner.identification_type }}
+                            {{ property.latest_main_owner.identification_number }}
+                        </FieldGroup>
 
-                        <div v-if="property.latest_main_owner" class="row g-3">
-                            <div class="col-md-6">
-                                <label class="text-muted small">Nombre completo</label>
-                                <div class="fw-medium">{{ property.latest_main_owner.name }}</div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <label class="text-muted small">Documento</label>
-                                <div>
-                                    {{ property.latest_main_owner.identification_type }}
-                                    {{ property.latest_main_owner.identification_number }}
-                                </div>
-                            </div>
-
-                            <div class="col-md-2">
-                                <label class="text-muted small">Orden</label>
-                                <div>{{ property.latest_main_owner.order }}</div>
-                            </div>
-                        </div>
-                        <div v-else class="text-muted">
-                            No hay propietario principal registrado.
-                        </div>
-                    </div>
-                </div>
+                        <FieldGroup label="Orden" :cols="2">
+                            {{ property.latest_main_owner.order }}
+                        </FieldGroup>
+                    </FieldGrid>
+                    <p v-else class="text-muted mb-0">
+                        No hay propietario principal registrado.
+                    </p>
+                </AppCard>
             </section>
 
             <section v-if="infoTab === 'records'">
-                <div class="card shadow-sm mb-4">
-                    <div class="card-body">
-                        <h5 class="card-title mb-3">Histórico de avalúos</h5>
+                <AppCard title="Histórico de avalúos" class="mb-4">
+                    <FieldGrid class="mb-3">
+                        <SearchInput id="filter-record-year" label="Vigencia" :cols="3" v-model="filters.record_year" />
+                    </FieldGrid>
 
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-3">
-                                <label class="form-label small">Vigencia</label>
-                                <input type="number" class="form-control form-control-sm" v-model="filters.record_year">
-                            </div>
-                        </div>
+                    <Table :headers="['Vigencia', 'Dirección', 'Avalúo', 'Tipo', 'Destino', 'Área terreno', 'Área construida']">
+                        <template #rows>
+                            <tr v-for="record in records.data" :key="record.id">
+                                <td>{{ record.fiscal_year }}</td>
+                                <td>{{ record.address }}</td>
+                                <td class="text-end">{{ formatCurrency(record.appraisal_value) }}</td>
+                                <td>{{ record.property_type?.name }}</td>
+                                <td>{{ formatRecordEconomicDestination(record) }}</td>
+                                <td>{{ formatRecordArea(record) }}</td>
+                                <td>{{ `${formatFloat(record.built_area)} m²` }}</td>
+                            </tr>
+                        </template>
+                    </Table>
 
-                        <Table :headers="['Vigencia', 'Dirección', 'Avalúo', 'Tipo', 'Destino', 'Área terreno', 'Área construida']">
-                            <template #rows>
-                                <tr v-for="record in records.data" :key="record.id">
-                                    <td>{{ record.fiscal_year }}</td>
-                                    <td>{{ record.address }}</td>
-                                    <td class="text-end">{{ formatCurrency(record.appraisal_value) }}</td>
-                                    <td>{{ record.property_type?.name }}</td>
-                                    <td>{{ formatRecordEconomicDestination(record) }}</td>
-                                    <td>{{ formatRecordArea(record) }}</td>
-                                    <td>{{ `${formatFloat(record.built_area)} m²` }}</td>
-                                </tr>
-                            </template>
-                        </Table>
-
-                        <PaginatorLinks :paginator="records" />
-                    </div>
-                </div>
+                    <PaginatorLinks :paginator="records" />
+                </AppCard>
             </section>
 
             <section v-if="infoTab === 'owners'">
-                <div class="card shadow-sm">
-                    <div class="card-body">
-                        <h5 class="card-title mb-3">Histórico de propietarios</h5>
+                <AppCard title="Histórico de propietarios">
+                    <FieldGrid class="mb-3">
+                        <SearchInput id="filter-owner-year" label="Vigencia" :cols="3" v-model="filters.owner_year" />
+                        <SearchInput id="filter-owner-name" label="Nombre" :cols="4" v-model="filters.owner_name" />
+                        <SearchInput id="filter-owner-id" label="Documento" :cols="4" v-model="filters.owner_identification" />
+                    </FieldGrid>
 
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-3">
-                                <label class="form-label small">Vigencia</label>
-                                <input type="number" class="form-control form-control-sm" v-model="filters.owner_year">
-                            </div>
+                    <Table :headers="['Vigencia', 'Documento', 'Nombre', 'Principal']">
+                        <template #rows>
+                            <tr v-for="owner in owners.data" :key="owner.id">
+                                <td>{{ owner.fiscal_year }}</td>
+                                <td>{{ owner.identification_type }} {{ owner.identification_number }}</td>
+                                <td>{{ owner.name }}</td>
+                                <td>
+                                    <Badge v-if="owner.is_main" label="Sí" variant="primary" />
+                                    <span v-else class="text-muted">No</span>
+                                </td>
+                            </tr>
+                        </template>
+                    </Table>
 
-                            <div class="col-md-4">
-                                <label class="form-label small">Nombre</label>
-                                <input type="text" class="form-control form-control-sm" v-model="filters.owner_name">
-                            </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label small">Documento</label>
-                                <input type="text" class="form-control form-control-sm" v-model="filters.owner_identification">
-                            </div>
-                        </div>
-
-                        <Table :headers="['Vigencia', 'Documento', 'Nombre', 'Principal']">
-                            <template #rows>
-                                <tr v-for="owner in owners.data" :key="owner.id">
-                                    <td>{{ owner.fiscal_year }}</td>
-                                    <td>{{ owner.identification_type }} {{ owner.identification_number }}</td>
-                                    <td>{{ owner.name }}</td>
-                                    <td>
-                                        <span v-if="owner.is_main" class="badge bg-primary">Sí</span>
-                                        <span v-else class="text-muted">No</span>
-                                    </td>
-                                </tr>
-                            </template>
-                        </Table>
-
-                        <PaginatorLinks :paginator="owners" />
-                    </div>
-                </div>
+                    <PaginatorLinks :paginator="owners" />
+                </AppCard>
             </section>
 
             <div class="my-4">
                 <h2 class="fw-semibold mb-1">Periodos a liquidar</h2>
             </div>
 
-            <ul class="nav nav-pills gap-2 mb-4">
-                <li class="nav-item">
-                    <button class="nav-link" :class="{ active: taxTab === 'general' }" @click="taxTab = 'general'">
-                        Periodos a liquidar
-                    </button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link" :class="{ active: taxTab === 'history' }" @click="taxTab = 'history'">
-                        Liquidaciones generadas
-                    </button>
-                </li>
-            </ul>
+            <TabNav :tabs="taxTabs" v-model="taxTab" />
 
             <section v-if="taxTab === 'general'">
                 <div v-if="paymentServices.length > 0" class="mb-4">
                     <div class="d-flex gap-2 align-items-center flex-wrap mb-2">
-                        <button
+                        <PayButton
                             v-for="service in paymentServices"
                             :key="service.type"
-                            type="button"
-                            class="btn btn-outline-success"
-                            :disabled="selectedYears.length === 0 || paymentPending()"
+                            :label="serviceLabel[service.type] ?? 'Pagar'"
+                            :pending="paymentPending()"
+                            :disabled="selectedYears.length === 0"
                             @click="pay(service.type)"
-                        >
-                            <span v-if="paymentPending()" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-                            {{ paymentPending() ? 'Procesando…' : (serviceLabel[service.type] ?? 'Pagar') }}
-                        </button>
+                        />
                         <span v-if="selectedYears.length === 0 && !paymentPending()" class="text-muted small">
                             Seleccione al menos una vigencia para pagar.
                         </span>
                     </div>
-                    <div v-if="paymentError" class="alert alert-danger alert-sm py-2 px-3 mb-0 d-flex align-items-start gap-2">
-                        <span class="fw-semibold">Error:</span>
-                        <span>{{ paymentError }}</span>
-                    </div>
+                    <InlineAlert v-if="paymentError" variant="danger">
+                        <span class="fw-semibold">Error:</span> {{ paymentError }}
+                    </InlineAlert>
                 </div>
 
                 <Table :headers="['', 'Vigencia', 'Avalúo', 'Tasa', 'Interes', 'Desc. Interes', 'Desc. Incentivo', 'Total']">
@@ -329,7 +274,7 @@ watch(filters, (filters) => {
                                 <td align="right">{{ formatCurrency(assessment.total) }}</td>
                             </tr>
 
-                            <tr v-for="detail in assessment.details">
+                            <tr v-for="detail in assessment.details" :key="detail.id">
                                 <td></td>
                                 <td></td>
                                 <td>{{ detail.rate.type }}</td>
@@ -348,6 +293,6 @@ watch(filters, (filters) => {
 
             <section v-if="taxTab === 'history'">
             </section>
-        </div>
+        </PageContainer>
     </Layout>
 </template>

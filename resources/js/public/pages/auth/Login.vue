@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
+import FloatingInput from '@/public/components/FloatingInput.vue';
+import SubmitButton from '@/public/components/SubmitButton.vue';
 import { store } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
 import type { LoginForm } from '@/public/types/models/PublicUser';
 
@@ -28,21 +30,12 @@ const form = useForm<LoginForm>({
     <div class="login">
         <main class="mx-auto w-100" style="max-width: 360px;">
             <form @submit.prevent="form.post(store().url)" class="text-center">
-
-                <!-- <img class="mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="72"> -->
                 <i class="mb-4 text-primary bi bi-people-fill" style="font-size: 4.5rem;"></i>
 
                 <h1 class="h3 mb-3 fw-normal">Iniciar sesión</h1>
 
-                <div class="form-floating mb-3">
-                    <input type="text" id="inputEmail" placeholder="Correo electrónico" required autofocus v-model="form.email" class="form-control">
-                    <label for="inputEmail">Correo electrónico</label>
-                </div>
-
-                <div class="form-floating mb-3">
-                    <input type="password" id="inputPassword" placeholder="Password" required v-model="form.password" class="form-control">
-                    <label for="inputPassword">Contraseña</label>
-                </div>
+                <FloatingInput id="inputEmail" label="Correo electrónico" v-model="form.email" required autofocus />
+                <FloatingInput id="inputPassword" label="Contraseña" type="password" v-model="form.password" required />
 
                 <div class="form-check mb-3 text-start">
                     <input type="checkbox" id="rememberMe" v-model="form.remember" class="form-check-input">
@@ -51,11 +44,9 @@ const form = useForm<LoginForm>({
                     </label>
                 </div>
 
-                <button class="btn btn-primary w-100 btn-lg" type="submit">
-                    Iniciar sesión
-                </button>
+                <SubmitButton label="Iniciar sesión" :processing="form.processing" />
 
-                <p class="mt-5 mb-3 text-muted"><Copyright></Copyright></p>
+                <p class="mt-5 mb-3 text-muted"><Copyright /></p>
             </form>
         </main>
     </div>
