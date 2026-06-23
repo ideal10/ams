@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
 import { show } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { formatCurrency, formatTimestamp } from '@/public/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 
-type PaymentStatus = 'pending' | 'paid' | 'failed';
+type PaymentStatus = 'processing' | 'succeeded' | 'declined' | 'error';
 
 type Payment = {
     id: string;
@@ -28,18 +28,20 @@ const status = ref<PaymentStatus>(props.payment.status as PaymentStatus);
 const processedAt = ref<string | null>(props.payment.processed_at);
 
 const statusLabel: Record<PaymentStatus, string> = {
-    pending: 'Pendiente',
-    paid: 'Aprobado',
-    failed: 'Rechazado',
+    processing: 'Pendiente',
+    succeeded: 'Aprobado',
+    declined: 'Rechazado',
+    error: 'Error',
 };
 
 const statusClass: Record<PaymentStatus, string> = {
-    pending: 'bg-warning text-dark',
-    paid: 'bg-success',
-    failed: 'bg-danger',
+    processing: 'bg-warning text-dark',
+    succeeded: 'bg-success',
+    declined: 'bg-danger',
+    error: 'bg-danger',
 };
 
-const isPending = computed(() => status.value === 'pending');
+const isPending = computed(() => status.value === 'processing');
 
 let channel: ReturnType<typeof window.Echo.channel> | null = null;
 
@@ -64,9 +66,9 @@ onUnmounted(() => {
     <Layout>
         <div class="container py-5" style="max-width: 640px;">
             <div class="mb-4">
-                <button class="btn btn-sm btn-outline-secondary" @click="router.get(show(property.id).url)">
-                    ← Volver al predio
-                </button>
+                <Link class="btn btn-sm btn-outline-secondary" :href="show(property.id as string)">
+                    Volver al predio
+                </Link>
             </div>
 
             <div class="card shadow-sm">
