@@ -151,14 +151,18 @@ class EcollectElectronicPaymentService
     public function updateTransaction(?ElectronicPayment $payment, Request $request): JsonResponse
     {
         try {
+            if ($payment === null) {
+                throw new \InvalidArgumentException;
+            }
+
             $validated = $request->validate([
                 'TicketId' => 'required',
                 'TranState' => 'required',
                 'TransValue' => 'required',
-                'PayCurrency' => 'required',
-                'CurrencyRate' => 'required',
-                'BankProcessDate' => 'required',
-                'ReferenceArray' => 'required|array',
+                'PayCurrency' => 'sometimes',
+                'CurrencyRate' => 'sometimes|numeric',
+                'BankProcessDate' => 'sometimes',
+                'ReferenceArray' => 'sometimes|array',
             ]);
 
             $status = match ($validated['TranState']) {
@@ -170,9 +174,7 @@ class EcollectElectronicPaymentService
                 default => TransactionStatus::ERROR,
             };
 
-            if ($payment !== null) {
-                $payment->updateStatus($status);
-            }
+            $payment->updateStatus($status);
 
             $payment->insertServiceData('update_transaction', $validated);
 
@@ -180,7 +182,9 @@ class EcollectElectronicPaymentService
         } catch (\Throwable $e) {
             $payment?->insertServiceData('update_transaction', ['exception' => (string) $e]);
 
-            return response()->json(['ReturnCode' => 'FAIL_SYSTEM']);
+            return response()->json(
+                ['ReturnCode' => 'FAIL_SYSTEM'],
+            status: 422);
         }
     }
 }
