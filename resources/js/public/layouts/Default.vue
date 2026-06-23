@@ -15,13 +15,13 @@ defineProps<{ title?: string }>();
         <slot name="head"></slot>
     </Head>
 
-    <div class="h-100 overflow-x-hidden overflow-y-auto" scroll-region="">
+    <div class="d-flex flex-column h-100 w-100">
         <Navbar></Navbar>
 
-        <main class="d-flex flex-column w-100">
+        <main class="flex-grow-1 overflow-x-hidden overflow-y-auto" scroll-region="">
             <slot></slot>
-        </main>
 
-        <Footer></Footer>
+            <Footer></Footer>
+        </main>
     </div>
 </template>

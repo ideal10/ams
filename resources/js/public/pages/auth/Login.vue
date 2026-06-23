@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
-import FloatingInput from '@/public/components/FloatingInput.vue';
-import SubmitButton from '@/public/components/SubmitButton.vue';
+import { useTenant } from '@/shared/composables/useTenant';
+import type { Tenant } from '@/shared/types/models/Tenant';
 import { store } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
+import { create as registerCreate } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
+import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
 import type { LoginForm } from '@/public/types/models/PublicUser';
+
+const tenant = useTenant() as Tenant;
 
 const form = useForm<LoginForm>({
     email: '',
@@ -13,41 +17,116 @@ const form = useForm<LoginForm>({
 });
 </script>
 
-<style scoped>
-.login {
-    display: flex;
-    width: 100%;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    padding-top: 40px;
-    padding-bottom: 40px;
-    background-color: #f5f5f5;
-}
-</style>
-
 <template>
-    <div class="login">
-        <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(store().url)" class="text-center">
-                <i class="mb-4 text-primary bi bi-people-fill" style="font-size: 4.5rem;"></i>
+    <Head :title="`Iniciar sesión - ${tenant.name}`" />
 
-                <h1 class="h3 mb-3 fw-normal">Iniciar sesión</h1>
+    <div class="auth-split">
+        <aside class="auth-aside">
+            <div>
+                <Link :href="homeIndex().url" class="d-inline-flex align-items-center gap-2 text-decoration-none">
+                    <span class="brand-mark">
+                        <i class="bi bi-buildings-fill"></i>
+                    </span>
+                    <span class="d-flex flex-column lh-1">
+                        <span class="fw-bold text-white">{{ tenant.name }}</span>
+                        <span class="small" style="color: rgba(255,255,255,0.7);">Portal de servicios</span>
+                    </span>
+                </Link>
+            </div>
 
-                <FloatingInput id="inputEmail" label="Correo electrónico" v-model="form.email" required autofocus />
-                <FloatingInput id="inputPassword" label="Contraseña" type="password" v-model="form.password" required />
+            <div>
+                <h2 class="aside-heading mb-3">
+                    Tus trámites,<br><span class="accent">más simples.</span>
+                </h2>
+                <p class="aside-lead">
+                    Accede a tu cuenta para consultar predios, revisar tu historial y realizar pagos seguros desde cualquier lugar.
+                </p>
+                <ul class="aside-list">
+                    <li>
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>Consulta de predios e historial de pagos</span>
+                    </li>
+                    <li>
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>Pagos seguros en línea, sin filas</span>
+                    </li>
+                    <li>
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>Acceso disponible 24/7</span>
+                    </li>
+                </ul>
+            </div>
 
-                <div class="form-check mb-3 text-start">
-                    <input type="checkbox" id="rememberMe" v-model="form.remember" class="form-check-input">
-                    <label class="form-check-label" for="rememberMe">
-                        Mantén mi sesión iniciada
-                    </label>
+            <div class="small" style="color: rgba(255,255,255,0.55);">
+                <Copyright />
+            </div>
+        </aside>
+
+        <div class="auth-form-wrap">
+            <div class="auth-form-card">
+                <div class="text-center mb-4 d-lg-none">
+                    <span class="brand-mark mb-3">
+                        <i class="bi bi-buildings-fill"></i>
+                    </span>
                 </div>
 
-                <SubmitButton label="Iniciar sesión" :processing="form.processing" />
+                <h1 class="heading-card mb-1" style="font-size: 1.5rem; font-weight: 800;">Iniciar sesión</h1>
+                <p class="text-muted-pub mb-4">Ingresa tus credenciales para acceder a tu cuenta.</p>
 
-                <p class="mt-5 mb-3 text-muted"><Copyright /></p>
-            </form>
-        </main>
+                <form @submit.prevent="form.post(store().url)" novalidate>
+                    <div class="form-floating mb-3">
+                        <input
+                            id="inputEmail"
+                            v-model="form.email"
+                            type="email"
+                            class="form-control"
+                            :class="{ 'is-invalid': form.errors.email }"
+                            placeholder="Correo electrónico"
+                            required
+                            autofocus
+                        >
+                        <label for="inputEmail">Correo electrónico</label>
+                        <div v-if="form.errors.email" class="invalid-feedback">{{ form.errors.email }}</div>
+                    </div>
+
+                    <div class="form-floating mb-3">
+                        <input
+                            id="inputPassword"
+                            v-model="form.password"
+                            type="password"
+                            class="form-control"
+                            :class="{ 'is-invalid': form.errors.password }"
+                            placeholder="Contraseña"
+                            required
+                        >
+                        <label for="inputPassword">Contraseña</label>
+                        <div v-if="form.errors.password" class="invalid-feedback">{{ form.errors.password }}</div>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input id="rememberMe" v-model="form.remember" type="checkbox" class="form-check-input">
+                        <label class="form-check-label text-muted-pub" for="rememberMe">
+                            Mantener sesión iniciada
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-emerald w-100 btn-lg" :disabled="form.processing">
+                        <span v-if="form.processing">
+                            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                            Iniciando…
+                        </span>
+                        <span v-else>Iniciar sesión</span>
+                    </button>
+                </form>
+
+                <p class="text-center text-muted-pub small mt-4 mb-0">
+                    ¿No tienes cuenta?
+                    <Link :href="registerCreate().url" class="link-arrow ms-1">
+                        Regístrate aquí
+                        <i class="bi bi-arrow-right"></i>
+                    </Link>
+                </p>
+            </div>
+        </div>
     </div>
 </template>
