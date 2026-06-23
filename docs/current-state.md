@@ -70,8 +70,8 @@ Active routes:
 
 - `/` welcome route;
 - `/admin/login` auth routes from `routes/admin/auth.php`;
-- `/admin` dashboard behind `admin.auth`;
-- `/admin/tenants` resource routes behind `admin.auth`.
+- `/admin` dashboard behind `auth:admin`;
+- `/admin/tenants` resource routes behind `auth:admin`.
 
 Admin routes are registered per central domain.
 
@@ -94,7 +94,7 @@ Active private web route inclusion:
 Private API currently exposes:
 
 - `private.api.v1.ziggy`;
-- an empty `private.auth:api` group.
+- an empty `auth:private:api` group.
 
 Private Treasury active route shape is still small:
 

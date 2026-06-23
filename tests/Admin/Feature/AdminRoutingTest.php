@@ -25,7 +25,7 @@ class AdminRoutingTest extends TestCase
 
     public function test_admin_protected_routes_use_admin_auth_middleware(): void
     {
-        $this->assertContains('admin.auth', $this->routeByName('admin.dashboard')->gatherMiddleware());
-        $this->assertContains('admin.auth', $this->routeByName('admin.tenants.index')->gatherMiddleware());
+        $this->assertContains('auth:admin', $this->routeByName('admin.dashboard')->gatherMiddleware());
+        $this->assertContains('auth:admin', $this->routeByName('admin.tenants.index')->gatherMiddleware());
     }
 }
