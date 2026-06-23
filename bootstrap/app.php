@@ -1,18 +1,17 @@
 <?php
 
-use App\Admin\Http\Middleware\Authenticate as AdminAuthenticate;
 use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
-use App\Private\Http\Middleware\Authenticate as PrivateAuthenticate;
 use App\Private\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
-use App\Public\Http\Middleware\Authenticate as PublicAuthenticate;
 use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -86,12 +85,6 @@ return Application::configure(basePath: dirname(__DIR__))
             RedactPiiOnPublicRoutes::class,
             PublicHandleInertiaRequests::class,
         ]);
-
-        $middleware->alias([
-            'admin.auth' => AdminAuthenticate::class,
-            'private.auth' => PrivateAuthenticate::class,
-            'public.auth' => PublicAuthenticate::class,
-        ]);
     })
     ->withRouting(
         commands: __DIR__.'/../routes/console.php',
@@ -139,6 +132,14 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if (in_array('public', $e->guards())) {
+                return redirect()->route('public.login');
+            } elseif (in_array('private', $e->guards())) {
+                return redirect()->route('private.login');
+            } elseif (in_array('admin', $e->guards())) {
+                return redirect()->route('admin.login');
+            }
+        });
     })
     ->create();

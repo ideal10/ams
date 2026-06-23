@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
+import FloatingInput from '@/public/components/FloatingInput.vue';
+import SubmitButton from '@/public/components/SubmitButton.vue';
+import { store } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
 import type { RegisterForm } from '@/public/types/models/PublicUser';
 
 const form = useForm<RegisterForm>({
@@ -32,50 +35,36 @@ const form = useForm<RegisterForm>({
 <template>
     <div class="register">
         <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(route('public.register.store'))" class="text-center">
-                <!-- <img class="mb-4" src="https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg" alt="" width="72" height="72"> -->
+            <form @submit.prevent="form.post(store().url)" class="text-center">
                 <i class="mb-4 text-primary bi bi-person-fill-add" style="font-size: 4.5rem;"></i>
 
                 <h1 class="h3 mb-3 fw-normal">Registro de usuario</h1>
 
-                <div class="form-floating mb-3">
-                    <input type="text" id="inputName" placeholder="Nombre" required autofocus v-model="form.name" class="form-control">
-                    <label for="inputName">Nombre <span class="text-danger">*</span></label>
-                </div>
+                <FloatingInput id="inputName" label="Nombre" v-model="form.name" required autofocus>
+                    Nombre <span class="text-danger">*</span>
+                </FloatingInput>
 
-                <div class="form-floating mb-3">
-                    <input type="text" id="inputEmail" placeholder="Correo electrónico" required autofocus v-model="form.email" class="form-control">
-                    <label for="inputEmail">Correo electrónico <span class="text-danger">*</span></label>
-                </div>
+                <FloatingInput id="inputEmail" label="Correo electrónico" v-model="form.email" required>
+                    Correo electrónico <span class="text-danger">*</span>
+                </FloatingInput>
 
-                <div class="form-floating mb-3">
-                    <input type="text" id="inputPhoneNumber" placeholder="Número Telefónico" required autofocus v-model="form.phone_number" class="form-control">
-                    <label for="inputPhoneNumber">Número Telefónico</label>
-                </div>
+                <FloatingInput id="inputPhoneNumber" label="Número Telefónico" v-model="form.phone_number" />
 
-                <div class="form-floating mb-3">
-                    <input type="text" id="inputAddress" placeholder="Dirección" required autofocus v-model="form.address" class="form-control">
-                    <label for="inputAddress">Dirección Completa</label>
-                    <div id="addressHelpBlock" class="form-text">
-                        (Dirección, Barrio, Ciudad, Departamento)
-                    </div>
-                </div>
+                <FloatingInput id="inputAddress" label="Dirección Completa" v-model="form.address">
+                    Dirección Completa
+                </FloatingInput>
 
-                <div class="form-floating mb-3">
-                    <input type="password" id="inputPassword" placeholder="Password" required v-model="form.password" class="form-control">
-                    <label for="inputPassword">Contraseña <span class="text-danger">*</span></label>
-                </div>
+                <FloatingInput id="inputPassword" label="Contraseña" type="password" v-model="form.password" required>
+                    Contraseña <span class="text-danger">*</span>
+                </FloatingInput>
 
-                <div class="form-floating mb-3">
-                    <input type="password" id="inputPasswordConfirmation" placeholder="Password Confirmation" required v-model="form.password_confirmation" class="form-control">
-                    <label for="inputPasswordConfirmation">Confirmar Contraseña <span class="text-danger">*</span></label>
-                </div>
+                <FloatingInput id="inputPasswordConfirmation" label="Confirmar Contraseña" type="password" v-model="form.password_confirmation" required>
+                    Confirmar Contraseña <span class="text-danger">*</span>
+                </FloatingInput>
 
-                <button class="btn btn-primary w-100 btn-lg" type="submit">
-                    Registrarme
-                </button>
+                <SubmitButton label="Registrarme" :processing="form.processing" />
 
-                <p class="mt-5 mb-3 text-muted"><Copyright></Copyright></p>
+                <p class="mt-5 mb-3 text-muted"><Copyright /></p>
             </form>
         </main>
     </div>

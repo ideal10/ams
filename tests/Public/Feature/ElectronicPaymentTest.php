@@ -3,6 +3,7 @@
 namespace Tests\Public\Feature;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
@@ -50,6 +51,7 @@ class ElectronicPaymentTest extends TenantTestCase
     {
         return new ElectronicPaymentSetting([
             'type' => 'ecollect',
+            'is_active' => true,
             'test_mode' => true,
             'entity_code' => 'TEST_ENTITY',
             'api_key' => 'TEST_KEY',
@@ -84,8 +86,8 @@ class ElectronicPaymentTest extends TenantTestCase
         $success = $ecollect->createTransaction($payment);
 
         $this->assertTrue($success);
-        $this->assertSame('SUCCESS', $payment->service_data['ReturnCode']);
-        $this->assertArrayHasKey('eCollectUrl', $payment->service_data);
+        $this->assertNotNull($payment->payment_url);
+        $this->assertSame('https://test1.e-collect.com/pay/TICKET-001', $payment->payment_url);
         $this->assertDatabaseCount('property_tax_invoices', 1);
         $this->assertDatabaseCount('electronic_payments', 1);
     }
@@ -120,7 +122,7 @@ class ElectronicPaymentTest extends TenantTestCase
     public function test_webhook_marks_payment_as_paid(): void
     {
         $payment = ElectronicPayment::create([
-            'status' => 'pending',
+            'status' => TransactionStatus::PROCESSING,
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => '01JXXXXXXXXXXXXXXXXXXX',

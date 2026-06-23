@@ -3,7 +3,6 @@
 namespace App\Admin\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreElectronicPaymentSettingRequest extends FormRequest
 {
@@ -16,7 +15,8 @@ class StoreElectronicPaymentSettingRequest extends FormRequest
     {
         return [
             'tenant_id' => ['required', 'string', 'exists:tenants,id'],
-            'type' => ['required', 'string', Rule::unique('electronic_payment_settings', 'type')->whereNull('deleted_at')],
+            'type' => ['required', 'string'],
+            'is_active' => 'boolean',
             'test_mode' => 'boolean',
             'entity_code' => 'required|string',
             'api_key' => 'required|string',

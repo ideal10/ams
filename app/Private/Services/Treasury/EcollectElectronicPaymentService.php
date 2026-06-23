@@ -3,6 +3,7 @@
 namespace App\Private\Services\Treasury;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -104,36 +105,41 @@ class EcollectElectronicPaymentService
     /**
      * Create Transaction on Ecollect
      */
-    public function createTransaction(ElectronicPayment $payment, ?string $redirect_url = null, ?string $webhook_url = null): bool
+    public function createTransaction(ElectronicPayment $payment, ?string $webhook_url = null): bool
     {
         try {
             $sessionToken = $this->getSessionToken();
 
             $request_data = [
                 'SrvCurrency' => $payment->currency ?? 'COP',
-
                 'ReferenceArray' => [$payment->payable?->consecutive ?? 0, $payment->id],
-
                 'EntityCode' => $this->settings->entity_code,
-
                 'SrvCode' => $this->settings->service_code,
-
                 'SessionToken' => $sessionToken,
-
                 'TransValue' => $payment->amount,
-
-                'URLRedirect' => $redirect_url,
-
+                'URLRedirect' => $payment->redirect_url,
                 'URLResponse' => $webhook_url,
             ];
 
             $response = Http::post($this->getEndpoint().'/createTransactionPayment', $request_data);
 
-            $payment->service_data = $response->json();
+            $response_data = $response->json();
+
+            $payment->insertServiceData('create_transaction', $response_data);
+
+            if (! empty($response_data['TicketId'])) {
+                $payment->setServiceTransactionId($response_data['TicketId']);
+            }
+
+            if (! empty($response_data['eCollectUrl'])) {
+                $payment->setPaymentUrl($response_data['eCollectUrl']);
+                $payment->updateStatus(TransactionStatus::PROCESSING);
+            }
 
             return true;
         } catch (\Throwable $e) {
-            $payment->service_data = ['exception' => (string) $e];
+            $payment->insertServiceData('create_transaction', ['exception' => (string) $e]);
+            $payment->updateStatus(TransactionStatus::ERROR);
 
             return false;
         }
@@ -145,21 +151,40 @@ class EcollectElectronicPaymentService
     public function updateTransaction(?ElectronicPayment $payment, Request $request): JsonResponse
     {
         try {
+            if ($payment === null) {
+                throw new \InvalidArgumentException;
+            }
+
             $validated = $request->validate([
                 'TicketId' => 'required',
                 'TranState' => 'required',
                 'TransValue' => 'required',
-                'PayCurrency' => 'required',
-                'CurrencyRate' => 'required',
-                'BankProcessDate' => 'required',
-                'ReferenceArray' => 'required|array',
+                'PayCurrency' => 'sometimes',
+                'CurrencyRate' => 'sometimes|numeric',
+                'BankProcessDate' => 'sometimes',
+                'ReferenceArray' => 'sometimes|array',
             ]);
 
-            $payment->updateStatus('paid');
+            $status = match ($validated['TranState']) {
+                'OK' => TransactionStatus::SUCCEEDED,
+                'NOT_AUTHORIZED' => TransactionStatus::DECLINED,
+                'BANK', 'PENDING', 'CAPTURED', 'CREATED', 'ENROLLED' => TransactionStatus::PROCESSING,
+                'CANCELLED' => TransactionStatus::CANCELLED,
+                'EXPIRED' => TransactionStatus::EXPIRED,
+                default => TransactionStatus::ERROR,
+            };
+
+            $payment->updateStatus($status);
+
+            $payment->insertServiceData('update_transaction', $validated);
 
             return response()->json(['ReturnCode' => 'SUCCESS']);
-        } catch (\Throwable) {
-            return response()->json(['ReturnCode' => 'FAIL_SYSTEM']);
+        } catch (\Throwable $e) {
+            $payment?->insertServiceData('update_transaction', ['exception' => (string) $e]);
+
+            return response()->json(
+                ['ReturnCode' => 'FAIL_SYSTEM'],
+            status: 422);
         }
     }
 }

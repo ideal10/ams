@@ -40,6 +40,7 @@ class ElectronicPaymentSettingController extends Controller
         $setting = new ElectronicPaymentSetting([
             'tenant_id' => $validated['tenant_id'],
             'type' => $validated['type'],
+            'is_active' => $validated['is_active'] ?? true,
         ]);
         $setting->test_mode = $validated['test_mode'] ?? false;
         $setting->entity_code = $validated['entity_code'];
@@ -65,6 +66,7 @@ class ElectronicPaymentSettingController extends Controller
 
         $electronicPaymentSetting->tenant_id = $validated['tenant_id'];
         $electronicPaymentSetting->type = $validated['type'];
+        $electronicPaymentSetting->is_active = $validated['is_active'] ?? true;
         $electronicPaymentSetting->test_mode = $validated['test_mode'] ?? false;
         $electronicPaymentSetting->entity_code = $validated['entity_code'];
         $electronicPaymentSetting->api_key = $validated['api_key'];

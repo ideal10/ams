@@ -1,28 +1,19 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { useI18n } from 'vue-i18n';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Table from '@/shared/components/Table.vue';
-import InlineToggle from '@/private/components/InlineToggle.vue';
-import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import { formatCurrency, formatFloat, formatDecimal } from '@/private/formatting';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const routePrefix = 'private.treasury.assessments';
+const { t } = useI18n();
 
 defineProps<{
-    assessment: PropertyTaxAssessment,
-    details: LengthAwarePaginator<PropertyTaxAssessmentDetail>,
+    assessment: PropertyTaxAssessment;
+    details: LengthAwarePaginator<PropertyTaxAssessmentDetail>;
 }>();
-
-const filters = ref({
-});
-
-watch(filters, (filters) => {
-    router.reload({ data: { ...filters, details: null } });
-}, { deep: true });
 </script>
 
 <template>
@@ -33,34 +24,39 @@ watch(filters, (filters) => {
 
         <div class="mb-3 px-3 row">
             <div class="col">
-                <label class="col-form-label" for="registration_number">Avaluo</label>
-                <input class="form-control" type="text" id="registration_number" disabled readonly
-                    :value="$print.numbers.currency(assessment.record?.appraisal_value)">
+                <label class="col-form-label" for="appraisal-value">Avalúo</label>
+                <input class="form-control" type="text" id="appraisal-value" disabled readonly
+                    :value="formatCurrency(assessment.record?.appraisal_value)">
             </div>
         </div>
 
         <h3 class="org-title-sm">Detalle</h3>
 
-        <div id="filter-values" class="m-3 row">
-            <div class="col-1">
-            </div>
-        </div>
-
-        <Table :headers="['Id', 'Tipo', 'Tasa', 'Divisor', 'Valor', 'Interés', 'Descuento Incentivo', 'Descuento Interés', 'Total']">
-            <template #rows>
-                <tr v-for="detail in details.data" :key="detail.id">
+        <ResourceTable :paginator="details" empty-title="No hay detalles de liquidación.">
+            <template #headers>
+                <th>Id</th>
+                <th>Tipo</th>
+                <th class="text-end">Tasa</th>
+                <th class="text-end">Divisor</th>
+                <th class="text-end">Valor</th>
+                <th class="text-end">Interés</th>
+                <th class="text-end">Descuento Incentivo</th>
+                <th class="text-end">Descuento Interés</th>
+                <th class="text-end">Total</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="detail in items" :key="detail.id">
                     <td class="text-center">{{ detail.id }}</td>
-                    <td class="text-center">{{ $t(`treasury.property_tax_settings.property_tax_rate_setting_type.${detail.rate.type}`) }}</td>
-                    <td class="text-end">{{ $print.numbers.float(detail.rate.value) }}</td>
-                    <td class="text-end">{{ $print.numbers.decimal(detail.rate.divisor) }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(detail.value) }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(detail.interest) }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(detail.incentive_discount) }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(detail.interest_discount) }}</td>
-                    <td class="text-end">{{ $print.numbers.currency(detail.total) }}</td>
+                    <td class="text-center">{{ t(`treasury.property_tax_settings.property_tax_rate_setting_type.${detail.rate.type}`) }}</td>
+                    <td class="text-end">{{ formatFloat(detail.rate.value) }}</td>
+                    <td class="text-end">{{ formatDecimal(detail.rate.divisor) }}</td>
+                    <td class="text-end">{{ formatCurrency(detail.value) }}</td>
+                    <td class="text-end">{{ formatCurrency(detail.interest) }}</td>
+                    <td class="text-end">{{ formatCurrency(detail.incentive_discount) }}</td>
+                    <td class="text-end">{{ formatCurrency(detail.interest_discount) }}</td>
+                    <td class="text-end">{{ formatCurrency(detail.total) }}</td>
                 </tr>
             </template>
-        </Table>
-        <PaginatorLinks :paginator="details"></PaginatorLinks>
+        </ResourceTable>
     </Layout>
 </template>

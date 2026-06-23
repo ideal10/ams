@@ -36,7 +36,11 @@ const availableTypes = ['ecollect'];
                     <p class="invalid-feedback">{{ form.errors.type }}</p>
                 </div>
 
-                <div class="col-md-4 d-flex align-items-end">
+                <div class="col-md-4 d-flex align-items-end gap-3">
+                    <div class="form-check mb-2">
+                        <input type="checkbox" id="is_active" class="form-check-input" v-model="form.is_active">
+                        <label for="is_active" class="form-check-label">Active</label>
+                    </div>
                     <div class="form-check mb-2">
                         <input type="checkbox" id="test_mode" class="form-check-input" v-model="form.test_mode">
                         <label for="test_mode" class="form-check-label">Test Mode</label>

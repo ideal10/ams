@@ -12,6 +12,7 @@ defineProps<{ tenants: { id: string; name: string }[] }>();
 const form = useForm<ElectronicPaymentSetting>({
     tenant_id: '',
     type: '',
+    is_active: true,
     test_mode: false,
     entity_code: '',
     api_key: '',

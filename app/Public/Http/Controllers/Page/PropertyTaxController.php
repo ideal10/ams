@@ -2,9 +2,9 @@
 
 namespace App\Public\Http\Controllers\Page;
 
-use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
+use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Shared\Services\PiiRedactor;
 use Illuminate\Http\Request;
@@ -19,6 +19,7 @@ class PropertyTaxController extends Controller
     public function __construct(
         protected PropertyTaxCalculationService $taxService,
         protected PiiRedactor $redactor,
+        protected ElectronicPaymentService $paymentService,
     ) {}
 
     public function index(Request $request): Response
@@ -72,9 +73,8 @@ class PropertyTaxController extends Controller
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'assessments']
         );
 
-        $tenantId = tenant()->id;
-        $paymentServices = tenancy()->central(fn () => ElectronicPaymentSetting::where('tenant_id', $tenantId)->get())
-            ->map(fn (ElectronicPaymentSetting $s) => ['type' => $s->type])
+        $paymentServices = $this->paymentService->availableSettings()
+            ->map(fn ($s) => ['type' => $s->type])
             ->values();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [

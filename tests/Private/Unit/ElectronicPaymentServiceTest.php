@@ -7,6 +7,7 @@ use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
+use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\WompiElectronicPaymentService;
 use Carbon\Carbon;
@@ -66,9 +67,9 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $ecollect_service->createTransaction($payment);
 
-        $this->assertArrayHasKey('ReturnCode', $payment->service_data);
-        $this->assertSame('SUCCESS', $payment->service_data['ReturnCode']);
-        $this->assertArrayHasKey('TicketId', $payment->service_data);
+        $this->assertNotEmpty($payment->service_data);
+        $this->assertSame('create_transaction', $payment->service_data[0]['action']);
+        $this->assertSame('SUCCESS', $payment->service_data[0]['data']['ReturnCode']);
     }
 
     public function test_ecollect_service_throws_on_wrong_settings_type(): void
@@ -85,5 +86,64 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $settings = new ElectronicPaymentSetting(['type' => 'ecollect', 'test_mode' => true]);
         app(WompiElectronicPaymentService::class, ['settings' => $settings]);
+    }
+
+    public function test_orchestrator_available_settings_returns_active_only(): void
+    {
+        $tenantId = tenant()->id;
+
+        tenancy()->central(function () use ($tenantId) {
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'wompi', 'is_active' => false, 'settings' => []]);
+        });
+
+        $settings = app(ElectronicPaymentService::class)->availableSettings();
+
+        $this->assertCount(1, $settings);
+        $this->assertSame('ecollect', $settings->first()->type);
+    }
+
+    public function test_orchestrator_available_settings_deduplicates_by_type(): void
+    {
+        $tenantId = tenant()->id;
+
+        tenancy()->central(function () use ($tenantId) {
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+        });
+
+        $settings = app(ElectronicPaymentService::class)->availableSettings();
+
+        $this->assertCount(1, $settings);
+    }
+
+    public function test_orchestrator_latest_setting_for_type_returns_null_when_inactive(): void
+    {
+        $tenantId = tenant()->id;
+
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => false, 'settings' => [],
+        ]));
+
+        $result = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
+
+        $this->assertNull($result);
+    }
+
+    public function test_orchestrator_resolve_service_returns_ecollect_instance(): void
+    {
+        $setting = new ElectronicPaymentSetting(['type' => 'ecollect', 'test_mode' => true, 'settings' => ['entity_code' => 'X', 'api_key' => 'Y', 'service_code' => 'Z']]);
+
+        $service = app(ElectronicPaymentService::class)->resolveService($setting);
+
+        $this->assertInstanceOf(EcollectElectronicPaymentService::class, $service);
+    }
+
+    public function test_orchestrator_resolve_service_throws_on_unknown_type(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $setting = new ElectronicPaymentSetting(['type' => 'unknown', 'settings' => []]);
+        app(ElectronicPaymentService::class)->resolveService($setting);
     }
 }

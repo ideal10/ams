@@ -73,7 +73,7 @@ class RateCapCallables
     {
         $prevDetailTotal = static::getPrevDetailTotal($rateSetting, $context);
 
-        if (! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
             return false;
         }
 
@@ -93,7 +93,7 @@ class RateCapCallables
     {
         $prevDetailTotal = static::getPrevDetailTotal($rateSetting, $context);
 
-        if (! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
             return false;
         }
 
@@ -125,7 +125,7 @@ class RateCapCallables
 
         $prevDetailTotal = static::getPrevDetailTotal($rateSetting, $context);
 
-        if (! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
             return false;
         }
 
@@ -161,7 +161,7 @@ class RateCapCallables
 
         $prevDetailTotal = static::getPrevDetailTotal($rateSetting, $context);
 
-        if (! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
             return false;
         }
 

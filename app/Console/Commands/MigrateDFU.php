@@ -547,7 +547,7 @@ class MigrateDFU extends Command
         $units = DB::connection($this->src)->table('unidad_monetarias')->get();
         foreach ($units as $row) {
             if (! $this->dryRun) {
-                DB::table('currency_units')->updateOrInsert(
+                DB::table('fiscal_units')->updateOrInsert(
                     ['id' => $row->id],
                     [
                         'name' => $row->nombre,
@@ -563,7 +563,7 @@ class MigrateDFU extends Command
         $values = DB::connection($this->src)->table('vigencia_unidad_monetarias')->get();
         foreach ($values as $row) {
             if (! $this->dryRun) {
-                DB::table('currency_unit_values')->updateOrInsert(
+                DB::table('fiscal_unit_values')->updateOrInsert(
                     ['id' => $row->id],
                     [
                         'value' => $row->valor,
@@ -577,11 +577,11 @@ class MigrateDFU extends Command
             }
         }
 
-        // Ranges (rango_avaluos → currency_unit_ranges)
+        // Ranges (rango_avaluos → fiscal_unit_ranges)
         $ranges = DB::connection($this->src)->table('rango_avaluos')->get();
         foreach ($ranges as $row) {
             if (! $this->dryRun) {
-                DB::table('currency_unit_ranges')->updateOrInsert(
+                DB::table('fiscal_unit_ranges')->updateOrInsert(
                     ['id' => $row->id],
                     [
                         'name' => null, // v0.1 has no name field
@@ -596,9 +596,9 @@ class MigrateDFU extends Command
             }
         }
 
-        $this->recordStat('currency_units', count($units));
-        $this->recordStat('currency_unit_values', count($values));
-        $this->recordStat('currency_unit_ranges', count($ranges));
+        $this->recordStat('fiscal_units', count($units));
+        $this->recordStat('fiscal_unit_values', count($values));
+        $this->recordStat('fiscal_unit_ranges', count($ranges));
         $this->info('    ✓ '.count($units).' units, '.count($values).' values, '.count($ranges).' ranges');
     }
 
@@ -849,7 +849,7 @@ class MigrateDFU extends Command
          * v0.1 estratificaciones: each row = (vigencia, predio_tipo, destino_eco, tarifa_type, tarifa_id, tasa)
          * tarifa_type determines filter type:
          *   App\Models\Tesoreria\PredioEstrato  → stratum_matches filter
-         *   App\Models\Tesoreria\RangoAvaluo    → appraisal_in_currency_unit_range filter
+         *   App\Models\Tesoreria\RangoAvaluo    → appraisal_in_fiscal_unit_range filter
          */
         $estratificaciones = DB::connection($this->src)
             ->table('estratificacions')
@@ -868,7 +868,7 @@ class MigrateDFU extends Command
         $grouped = $estratificaciones->groupBy(function ($e) {
             $filterType = $this->resolveFilterType($e->tarifa_type);
 
-            return $filterType === 'appraisal_in_currency_unit_range'
+            return $filterType === 'appraisal_in_fiscal_unit_range'
                 ? "{$e->vigencia}_{$e->predio_tipo_id}_{$e->destino_economico_id}_{$e->tarifa_type}_{$e->tarifa_id}"
                 : "{$e->vigencia}_{$e->predio_tipo_id}_{$e->destino_economico_id}_{$e->tarifa_type}";
         });
@@ -1945,7 +1945,7 @@ class MigrateDFU extends Command
 
         return match ($type) {
             'PredioEstrato' => 'stratum_matches',
-            'RangoAvaluo' => 'appraisal_in_currency_unit_range',
+            'RangoAvaluo' => 'appraisal_in_fiscal_unit_range',
             default => null,
         };
     }
@@ -1957,7 +1957,7 @@ class MigrateDFU extends Command
                 ->table('predio_estratos')
                 ->where('id', $estratificacion->tarifa_id)
                 ->value('estrato'),
-            'appraisal_in_currency_unit_range' => $estratificacion->tarifa_id,
+            'appraisal_in_fiscal_unit_range' => $estratificacion->tarifa_id,
             default => null,
         };
     }

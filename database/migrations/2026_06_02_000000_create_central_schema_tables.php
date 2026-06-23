@@ -20,6 +20,7 @@ return new class extends Migration
         Schema::create('tenants', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->string('name');
+            $table->boolean('is_active')->default(true);
             $table->string('department');
             $table->string('entity')->nullable();
             $table->string('identification_number')->nullable();
@@ -45,8 +46,11 @@ return new class extends Migration
 
         Schema::create('electronic_payment_settings', function (Blueprint $table) {
             $table->increments('id');
+            $table->ulid('tenant_id')->nullable();
             $table->string('type');
+            $table->boolean('is_active')->default(true);
             $table->json('settings');
+            $table->softDeletes();
             $table->timestamps();
         });
 

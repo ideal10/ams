@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.6] - 2026-06-23
+
+refactor(treasury): rename to FiscalUnit and migrate to Wayfinder
+
+- CurrencyUnit renamed to FiscalUnit across models, controllers, schema, routes, Vue pages and tests.
+- Properties, assessments and account-statements pages migrated to the Private component system, with ErrorAlert, RetryAction and useResourceChannel.
+- Public portal gains a formatting module and ResourceCards, and moves from Ziggy to Wayfinder.
+
 ## [0.2.5] - 2026-06-20
 
 feat(private): electronic payments and the Private UI component system
