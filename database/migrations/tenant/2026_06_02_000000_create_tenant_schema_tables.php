@@ -63,6 +63,7 @@ return new class extends Migration
 
         Schema::create('fiscal_units', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->string('name')->unique();
             $table->softDeletes();
             $table->timestamps();
@@ -70,6 +71,7 @@ return new class extends Migration
 
         Schema::create('fiscal_unit_ranges', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->string('name')->nullable();
             $table->decimal('start', 29, 2)->nullable();
             $table->decimal('end', 29, 2)->nullable();
@@ -80,6 +82,7 @@ return new class extends Migration
 
         Schema::create('fiscal_unit_values', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->decimal('value', 29, 2);
             $table->year('applies_in_year');
             $table->foreignIdFor(FiscalUnit::class, 'unit_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
@@ -89,6 +92,7 @@ return new class extends Migration
 
         Schema::create('interest_rates', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->year('applies_in_year');
             $table->smallInteger('applies_in_month');
             $table->decimal('late_rate', 8, 2)->default(0);
@@ -99,6 +103,7 @@ return new class extends Migration
 
         Schema::create('property_types', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->string('name');
             $table->string('code')->unique();
             $table->softDeletes();
@@ -165,6 +170,7 @@ return new class extends Migration
 
         Schema::create('property_tax_incentive_discounts', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->decimal('value', 8, 2);
             $table->smallInteger('applies_from_month')->nullable();
             $table->smallInteger('applies_to_month')->nullable();
@@ -176,6 +182,7 @@ return new class extends Migration
 
         Schema::create('property_tax_interest_discounts', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->decimal('value', 8, 2);
             $table->year('applies_from_year')->nullable();
             $table->year('applies_to_year')->nullable();
@@ -185,6 +192,7 @@ return new class extends Migration
 
         Schema::create('property_tax_statutes', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->string('name');
             $table->year('applies_from_year')->nullable();
             $table->year('applies_to_year')->nullable();
@@ -194,6 +202,7 @@ return new class extends Migration
             $table->boolean('has_incentive_discount_on_debt')->default(true);
             $table->year('interest_start_year')->nullable();
             $table->smallInteger('interest_start_month')->nullable();
+            $table->smallInteger('due_date_offset')->nullable();
             $table->boolean('round_to_thousands')->default(false);
             $table->softDeletes();
             $table->timestamps();
@@ -211,12 +220,14 @@ return new class extends Migration
             $table->id();
             $table->string('type');
             $table->json('values');
+            $table->smallInteger('priority')->default(100);
             $table->softDeletes();
             $table->timestamps();
         });
 
         Schema::create('property_tax_rate_settings', function (Blueprint $table) {
             $table->id();
+            $table->boolean('is_active')->default(true);
             $table->string('type');
             $table->decimal('value', 8, 2);
             $table->decimal('min_value', 8, 2)->nullable();
@@ -245,6 +256,7 @@ return new class extends Migration
         Schema::create('property_tax_account_statements', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->json('years');
+            $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->timestamp('valid_before');
             $table->string('ip')->nullable();
             $table->softDeletes();
@@ -255,6 +267,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->integer('consecutive');
             $table->decimal('amount', 29, 2);
+            $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->json('years');
             $table->timestamp('due_date');
             $table->string('barcode_string');
@@ -277,10 +290,15 @@ return new class extends Migration
 
         Schema::create('electronic_payments', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->string('status')->default('created');
             $table->decimal('amount', 29, 2);
             $table->string('currency')->nullable();
             $table->string('service_currency')->nullable();
             $table->decimal('service_currency_rate', 8, 2)->nullable();
+            $table->string('redirect_url')->nullable();
+            $table->string('payment_url')->nullable();
+            $table->string('service_transaction_id')->nullable();
+            $table->string('cus')->nullable();
             $table->ulidMorphs('payable');
             $table->json('service_data')->nullable();
             $table->timestamp('processed_at')->nullable();
