@@ -21,7 +21,7 @@ defineProps<{ title?: string }>();
     <div class="d-flex flex-column h-100 w-100">
         <Navbar></Navbar>
 
-        <main class="flex-grow-1 overflow-x-hidden overflow-y-auto" scroll-region="">
+        <main class="flex-grow-1 overflow-x-hidden overflow-y-auto d-flex flex-column" scroll-region="">
             <div v-if="flash.error || flash.warning || flash.success || flash.info" class="container-fluid px-3 pt-3">
                 <InlineAlert v-if="flash.error" variant="danger" :message="flash.error" />
                 <InlineAlert v-if="flash.warning" variant="warning" :message="flash.warning" />
@@ -29,7 +29,9 @@ defineProps<{ title?: string }>();
                 <InlineAlert v-if="flash.info" :message="flash.info" />
             </div>
 
-            <slot></slot>
+            <div class="flex-grow-1">
+                <slot></slot>
+            </div>
 
             <Footer></Footer>
         </main>

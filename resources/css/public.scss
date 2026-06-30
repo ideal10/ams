@@ -1,5 +1,5 @@
 @import './shared.scss';
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 #public-app {
     --pub-emerald-50:  #ecfdf5;
@@ -24,6 +24,15 @@
     --pub-slate-800: #1e293b;
     --pub-slate-900: #0f172a;
 
+    --pub-surface: #ffffff;
+    --pub-canvas: #f1f5f9;
+    --pub-border: #dde2ea;
+    --pub-border-strong: #c4cbd6;
+
+    --pub-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --pub-shadow-md: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    --pub-shadow-emerald: 0 6px 16px -6px rgba(5, 150, 105, 0.35);
+
     margin: 0;
     padding: 0;
     width: 100%;
@@ -31,89 +40,66 @@
     overflow: hidden;
 
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
     color: var(--pub-slate-800);
-    background-color: #ffffff;
+    background-color: var(--pub-canvas);
 
     h1, h2, h3, h4, h5, h6 {
         color: var(--pub-slate-900);
     }
 
-    a {
+    a:not(.btn):not(.dropdown-item):not(.page-link) {
         color: var(--pub-emerald-700);
         text-decoration: none;
     }
 
-    a:hover {
+    a:not(.btn):not(.dropdown-item):not(.page-link):hover {
         color: var(--pub-emerald-800);
+        text-decoration: underline;
     }
 
-    // Sections
-    .section {
-        padding: 4rem 0;
-        background-color: #ffffff;
-    }
-
+    // Sections — only used as vertical spacing helpers now (no colored bands)
+    .section,
     .section-alt {
-        padding: 4rem 0;
-        background-color: var(--pub-slate-50);
-    }
-
-    .section-soft {
-        padding: 4rem 0;
-        background-color: var(--pub-emerald-50);
-    }
-
-    .section-brand {
-        padding: 3rem 0;
-        background-color: var(--pub-emerald-600);
-        color: #ffffff;
-    }
-
-    .section-brand-dark {
-        padding: 4rem 0 2.5rem;
-        background-color: var(--pub-emerald-900);
-        color: rgba(255, 255, 255, 0.85);
+        padding: 2rem 0;
     }
 
     // Typography
-    .kicker {
-        display: inline-block;
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--pub-emerald-600);
-        margin-bottom: 0.75rem;
-    }
-
-    .kicker-on-brand {
-        color: var(--pub-emerald-200);
-    }
-
     .heading-page {
-        font-size: clamp(2.25rem, 4vw, 3.25rem);
-        font-weight: 800;
-        line-height: 1.1;
-        letter-spacing: -0.02em;
+        font-size: 1.625rem;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
         color: var(--pub-slate-900);
+        margin: 0;
     }
 
     .heading-section {
-        font-size: clamp(1.75rem, 3vw, 2.25rem);
-        font-weight: 800;
-        line-height: 1.15;
-        letter-spacing: -0.015em;
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.3;
         color: var(--pub-slate-900);
+        margin: 0;
     }
 
     .heading-card {
-        font-size: 1.125rem;
-        font-weight: 700;
+        font-size: 1rem;
+        font-weight: 600;
         color: var(--pub-slate-900);
+        margin: 0;
+    }
+
+    .page-eyebrow {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--pub-emerald-700);
+        margin-bottom: 0.4rem;
     }
 
     .text-accent {
-        color: var(--pub-emerald-600) !important;
+        color: var(--pub-emerald-700) !important;
     }
 
     .text-muted-pub {
@@ -121,21 +107,13 @@
     }
 
     .lead-pub {
-        font-size: 1.0625rem;
-        line-height: 1.7;
+        font-size: 0.9375rem;
+        line-height: 1.6;
         color: var(--pub-slate-600);
+        margin: 0;
     }
 
-    .foot-kicker {
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--pub-emerald-300);
-        margin-bottom: 0.75rem;
-    }
-
-    // Buttons
+    // Buttons — softer rounded, gentle shadow on primary
     .btn-emerald {
         --bs-btn-color: #ffffff;
         --bs-btn-bg: var(--pub-emerald-600);
@@ -149,48 +127,52 @@
         --bs-btn-disabled-color: #ffffff;
         --bs-btn-disabled-bg: var(--pub-emerald-300);
         --bs-btn-disabled-border-color: var(--pub-emerald-300);
-        --bs-btn-focus-shadow-rgb: 16, 185, 129;
+        --bs-btn-focus-shadow-rgb: 5, 150, 105;
         font-weight: 600;
-        border-radius: 0.625rem;
-        padding: 0.625rem 1.25rem;
-        box-shadow: 0 6px 18px -8px rgba(16, 185, 129, 0.55);
-        transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        font-size: 0.9375rem;
+        border-radius: 8px;
+        padding: 0.5rem 1.1rem;
+        box-shadow: var(--pub-shadow-emerald);
+        transition: box-shadow 0.15s ease, transform 0.1s ease;
     }
 
     .btn-emerald:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 10px 22px -8px rgba(16, 185, 129, 0.6);
+        box-shadow: 0 8px 20px -6px rgba(5, 150, 105, 0.45);
+    }
+
+    .btn-emerald:active {
+        transform: translateY(1px);
     }
 
     .btn-emerald-outline {
         --bs-btn-color: var(--pub-emerald-700);
-        --bs-btn-bg: #ffffff;
+        --bs-btn-bg: var(--pub-surface);
         --bs-btn-border-color: var(--pub-emerald-200);
         --bs-btn-hover-color: var(--pub-emerald-800);
         --bs-btn-hover-bg: var(--pub-emerald-50);
         --bs-btn-hover-border-color: var(--pub-emerald-300);
         --bs-btn-active-color: var(--pub-emerald-800);
         --bs-btn-active-bg: var(--pub-emerald-100);
-        --bs-btn-active-border-color: var(--pub-emerald-300);
-        --bs-btn-focus-shadow-rgb: 16, 185, 129;
+        --bs-btn-active-border-color: var(--pub-emerald-400);
+        --bs-btn-focus-shadow-rgb: 5, 150, 105;
         font-weight: 600;
-        border-width: 1.5px;
-        border-radius: 0.625rem;
-        padding: 0.5rem 1.15rem;
+        font-size: 0.9375rem;
+        border-radius: 8px;
+        padding: 0.5rem 1.1rem;
     }
 
-    .btn-on-brand {
-        --bs-btn-color: var(--pub-emerald-700);
-        --bs-btn-bg: #ffffff;
-        --bs-btn-border-color: #ffffff;
-        --bs-btn-hover-color: var(--pub-emerald-800);
-        --bs-btn-hover-bg: var(--pub-emerald-50);
-        --bs-btn-hover-border-color: var(--pub-emerald-50);
-        --bs-btn-active-color: var(--pub-emerald-800);
-        --bs-btn-active-bg: var(--pub-emerald-100);
-        font-weight: 600;
-        border-radius: 0.625rem;
-        padding: 0.625rem 1.25rem;
+    .btn-neutral {
+        --bs-btn-color: var(--pub-slate-700);
+        --bs-btn-bg: var(--pub-surface);
+        --bs-btn-border-color: var(--pub-border);
+        --bs-btn-hover-color: var(--pub-slate-900);
+        --bs-btn-hover-bg: var(--pub-slate-50);
+        --bs-btn-hover-border-color: var(--pub-border-strong);
+        font-weight: 500;
+        font-size: 0.9375rem;
+        border-radius: 8px;
+        padding: 0.5rem 1.1rem;
+        box-shadow: var(--pub-shadow-sm);
     }
 
     .btn-compact-emerald {
@@ -201,19 +183,28 @@
         --bs-btn-hover-bg: var(--pub-emerald-700);
         --bs-btn-hover-border-color: var(--pub-emerald-700);
         font-weight: 600;
-        border-radius: 999px;
-        padding: 0.375rem 1rem;
+        border-radius: 8px;
+        padding: 0.35rem 0.9rem;
         font-size: 0.875rem;
+        box-shadow: var(--pub-shadow-emerald);
     }
 
-    // Cards
+    // Cards — soft shadow + larger radius
     .card-pub {
-        background-color: #ffffff;
-        border: 1px solid var(--pub-slate-100);
-        border-radius: 1rem;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-        padding: 1.5rem;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+        background-color: var(--pub-surface);
+        border: 1px solid var(--pub-border);
+        border-radius: 12px;
+        padding: 1.25rem 1.4rem;
+        box-shadow: var(--pub-shadow-sm);
+        transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card-pub-header {
+        margin: -1.25rem -1.4rem 1.25rem;
+        padding: 0.9rem 1.4rem;
+        border-bottom: 1px solid var(--pub-border);
+        background: linear-gradient(180deg, var(--pub-slate-50) 0%, #ffffff 100%);
+        border-radius: 12px 12px 0 0;
     }
 
     .card-pub-interactive {
@@ -221,74 +212,44 @@
     }
 
     .card-pub-interactive:hover {
-        border-color: var(--pub-emerald-200);
-        box-shadow: 0 12px 28px -16px rgba(16, 185, 129, 0.35);
-        transform: translateY(-2px);
+        border-color: var(--pub-emerald-300);
+        box-shadow: var(--pub-shadow-md);
+        transform: translateY(-1px);
     }
 
     .card-soft {
         background-color: var(--pub-emerald-50);
         border: 1px solid var(--pub-emerald-100);
-        border-radius: 1rem;
-        padding: 1.5rem;
+        border-radius: 12px;
+        padding: 1.25rem 1.4rem;
     }
 
-    .card-on-brand {
-        background-color: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        border-radius: 1rem;
-        padding: 1.5rem;
-        color: #ffffff;
-    }
-
-    // Icon tiles
-    .icon-tile {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 3rem;
-        height: 3rem;
-        border-radius: 0.75rem;
-        background-color: var(--pub-emerald-100);
-        color: var(--pub-emerald-700);
-        font-size: 1.35rem;
-        transition: background-color 0.2s ease, color 0.2s ease;
-    }
-
-    .icon-tile-lg {
-        width: 3.5rem;
-        height: 3.5rem;
-        font-size: 1.5rem;
-    }
-
-    .group:hover .icon-tile-hover {
-        background-color: var(--pub-emerald-600);
-        color: #ffffff;
-    }
-
-    // Forms
+    // Forms — softer rounded, slightly bigger
     .field-label {
         display: block;
         font-size: 0.875rem;
         font-weight: 600;
-        color: var(--pub-slate-800);
+        color: var(--pub-slate-700);
         margin-bottom: 0.4rem;
     }
 
     .form-control,
     .form-select {
-        border-radius: 0.625rem;
-        border-color: var(--pub-slate-200);
+        border-radius: 8px;
+        border-color: var(--pub-border);
+        font-size: 0.9375rem;
+        padding: 0.5rem 0.75rem;
     }
 
     .form-control:focus,
     .form-select:focus {
-        border-color: var(--pub-emerald-400);
-        box-shadow: 0 0 0 0.2rem rgba(16, 185, 129, 0.18);
+        border-color: var(--pub-emerald-500);
+        box-shadow: 0 0 0 0.18rem rgba(5, 150, 105, 0.18);
     }
 
     .form-floating > label {
         color: var(--pub-slate-500);
+        font-size: 0.9375rem;
     }
 
     .form-check-input:checked {
@@ -297,49 +258,63 @@
     }
 
     .form-check-input:focus {
-        border-color: var(--pub-emerald-400);
-        box-shadow: 0 0 0 0.2rem rgba(16, 185, 129, 0.18);
+        border-color: var(--pub-emerald-500);
+        box-shadow: 0 0 0 0.18rem rgba(5, 150, 105, 0.18);
     }
 
-    // Nav pills (for both navbar links and TabNav)
+    // Top navigation links — underlined active state, subtle hover
     .nav-link-pub {
         display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
-        padding: 0.45rem 0.9rem;
-        border-radius: 999px;
+        gap: 0.45rem;
+        padding: 0.5rem 0.85rem;
         color: var(--pub-slate-600);
+        font-size: 0.9375rem;
         font-weight: 500;
         text-decoration: none;
-        transition: background-color 0.15s ease, color 0.15s ease;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
 
     .nav-link-pub:hover {
-        background-color: var(--pub-emerald-50);
         color: var(--pub-emerald-700);
+        background-color: var(--pub-emerald-50);
+        border-radius: 8px 8px 0 0;
+        text-decoration: none;
     }
 
     .nav-link-pub.active {
-        background-color: var(--pub-emerald-50);
         color: var(--pub-emerald-700);
+        border-bottom-color: var(--pub-emerald-600);
+    }
+
+    // Inline tabs (TabNav) — underlined
+    .nav-pills-pub {
+        border-bottom: 1px solid var(--pub-border);
+        gap: 0;
     }
 
     .nav-pills-pub .nav-link {
         color: var(--pub-slate-600);
-        border-radius: 999px;
-        padding: 0.45rem 1rem;
+        border-radius: 0;
+        padding: 0.6rem 1.1rem;
         font-weight: 500;
+        font-size: 0.9375rem;
         background-color: transparent;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
     }
 
     .nav-pills-pub .nav-link:hover {
-        background-color: var(--pub-emerald-50);
         color: var(--pub-emerald-700);
+        background-color: transparent;
     }
 
     .nav-pills-pub .nav-link.active {
-        background-color: var(--pub-emerald-600);
-        color: #ffffff;
+        background-color: transparent;
+        color: var(--pub-emerald-700);
+        border-bottom-color: var(--pub-emerald-600);
     }
 
     // Badges
@@ -348,12 +323,12 @@
         align-items: center;
         gap: 0.4rem;
         background-color: var(--pub-emerald-50);
-        color: var(--pub-emerald-700);
-        border: 1px solid var(--pub-emerald-100);
+        color: var(--pub-emerald-800);
+        border: 1px solid var(--pub-emerald-200);
         border-radius: 999px;
-        padding: 0.3rem 0.75rem;
+        padding: 0.2rem 0.65rem;
         font-size: 0.8125rem;
-        font-weight: 600;
+        font-weight: 500;
     }
 
     .badge-emerald .dot {
@@ -361,13 +336,11 @@
         height: 0.45rem;
         border-radius: 999px;
         background-color: var(--pub-emerald-500);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
-        animation: pubPulse 1.8s ease-out infinite;
     }
 
     .badge-emerald-solid {
         display: inline-block;
-        background-color: var(--pub-emerald-600);
+        background-color: var(--pub-emerald-700);
         color: #ffffff;
         border-radius: 999px;
         padding: 0.2rem 0.65rem;
@@ -375,38 +348,47 @@
         font-weight: 600;
     }
 
-    @keyframes pubPulse {
-        0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
-        70%  { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    .badge-neutral {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background-color: var(--pub-slate-100);
+        color: var(--pub-slate-700);
+        border: 1px solid var(--pub-border);
+        border-radius: 999px;
+        padding: 0.2rem 0.65rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
     }
 
-    // Tables
+    // Tables — flat but with breathing room
     .table-pub-wrapper {
-        border: 1px solid var(--pub-slate-100);
-        border-radius: 1rem;
+        border: 1px solid var(--pub-border);
+        border-radius: 12px;
         overflow: hidden;
-        background-color: #ffffff;
+        background-color: var(--pub-surface);
+        box-shadow: var(--pub-shadow-sm);
     }
 
     .table-pub {
         margin-bottom: 0;
+        font-size: 0.9375rem;
     }
 
     .table-pub thead th {
         background-color: var(--pub-slate-50);
-        color: var(--pub-slate-500);
+        color: var(--pub-slate-600);
+        font-size: 0.75rem;
+        font-weight: 600;
         text-transform: uppercase;
-        font-size: 0.72rem;
-        letter-spacing: 0.08em;
-        font-weight: 700;
-        border-bottom: 1px solid var(--pub-slate-100);
-        padding: 0.75rem 1rem;
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid var(--pub-border);
+        padding: 0.7rem 1rem;
     }
 
     .table-pub tbody td {
         border-top: 1px solid var(--pub-slate-100);
-        padding: 0.85rem 1rem;
+        padding: 0.75rem 1rem;
         vertical-align: middle;
         color: var(--pub-slate-800);
     }
@@ -417,11 +399,14 @@
 
     // Pagination
     .pagination-pub .page-link {
-        color: var(--pub-slate-600);
-        border: 1px solid var(--pub-slate-200);
+        color: var(--pub-slate-700);
+        background-color: var(--pub-surface);
+        border: 1px solid var(--pub-border);
         margin: 0 0.15rem;
-        border-radius: 0.5rem !important;
+        border-radius: 8px !important;
         font-weight: 500;
+        font-size: 0.875rem;
+        padding: 0.4rem 0.8rem;
     }
 
     .pagination-pub .page-link:hover {
@@ -434,266 +419,132 @@
         background-color: var(--pub-emerald-600);
         border-color: var(--pub-emerald-600);
         color: #ffffff;
+        box-shadow: var(--pub-shadow-emerald);
     }
 
     .pagination-pub .page-item.disabled .page-link {
         color: var(--pub-slate-400);
-        background-color: #ffffff;
-        border-color: var(--pub-slate-100);
+        background-color: var(--pub-surface);
+        border-color: var(--pub-border);
     }
 
-    // Hero
-    .hero {
-        position: relative;
-        padding: 4.5rem 0 4rem;
-        background:
-            radial-gradient(ellipse 60% 60% at 100% 0%, var(--pub-emerald-50) 0%, transparent 60%),
-            radial-gradient(ellipse 60% 60% at 0% 100%, var(--pub-emerald-50) 0%, transparent 60%),
-            #ffffff;
-        overflow: hidden;
-    }
-
-    .hero::before,
-    .hero::after {
-        content: '';
-        position: absolute;
-        width: 26rem;
-        height: 26rem;
-        border-radius: 999px;
-        filter: blur(120px);
-        z-index: 0;
-        opacity: 0.55;
-        pointer-events: none;
-    }
-
-    .hero::before {
-        top: -10rem;
-        right: -8rem;
-        background: var(--pub-emerald-200);
-    }
-
-    .hero::after {
-        bottom: -12rem;
-        left: -10rem;
-        background: var(--pub-emerald-100);
-    }
-
-    .hero > * {
-        position: relative;
-        z-index: 1;
-    }
-
-    .feature-check {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        color: var(--pub-slate-600);
-        font-size: 0.875rem;
-    }
-
-    .feature-check i {
-        color: var(--pub-emerald-600);
-    }
-
-    // Brand mark (used in navbar, footer, auth aside)
+    // Brand mark — gentle gradient, soft shadow
     .brand-mark {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 2.5rem;
-        height: 2.5rem;
-        border-radius: 0.65rem;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 8px;
         background: linear-gradient(135deg, var(--pub-emerald-500), var(--pub-emerald-700));
         color: #ffffff;
-        font-size: 1.15rem;
-        box-shadow: 0 6px 14px -8px rgba(16, 185, 129, 0.55);
+        font-size: 1.05rem;
+        box-shadow: var(--pub-shadow-emerald);
     }
 
-    // Navbar shell
-    .navbar-pub {
-        position: sticky;
-        top: 0;
-        z-index: 50;
-        background-color: rgba(255, 255, 255, 0.85);
-        backdrop-filter: saturate(180%) blur(12px);
-        -webkit-backdrop-filter: saturate(180%) blur(12px);
-        border-bottom: 1px solid var(--pub-emerald-100);
-    }
-
-    .navbar-subtag {
-        font-size: 0.65rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--pub-emerald-700);
-        line-height: 1;
-    }
-
+    // User chip
     .user-chip {
         display: inline-flex;
         align-items: center;
         gap: 0.55rem;
-        background-color: var(--pub-emerald-50);
-        border: 1px solid var(--pub-emerald-100);
-        border-radius: 999px;
-        padding: 0.25rem 0.75rem 0.25rem 0.3rem;
+        padding: 0.3rem 0.7rem 0.3rem 0.35rem;
         color: var(--pub-slate-800);
         font-weight: 500;
+        font-size: 0.9375rem;
+        background-color: var(--pub-slate-50);
+        border: 1px solid var(--pub-border);
+        border-radius: 999px;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .user-chip:hover {
+        border-color: var(--pub-emerald-300);
+        background-color: var(--pub-emerald-50);
     }
 
     .user-chip-avatar {
-        width: 1.7rem;
-        height: 1.7rem;
+        width: 1.75rem;
+        height: 1.75rem;
         border-radius: 999px;
-        background-color: var(--pub-emerald-600);
+        background: linear-gradient(135deg, var(--pub-emerald-500), var(--pub-emerald-700));
         color: #ffffff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
     }
 
-    // Auth split layout
-    .auth-split {
-        display: grid;
-        grid-template-columns: 1fr;
+    // Auth — single centered panel with soft shadow
+    .auth-shell {
         min-height: 100%;
-        background-color: var(--pub-slate-50);
-    }
-
-    @media (min-width: 992px) {
-        .auth-split {
-            grid-template-columns: 1fr 1fr;
-        }
-    }
-
-    .auth-aside {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2.5rem 1.25rem;
+        background-color: var(--pub-canvas);
         position: relative;
-        display: none;
-        padding: 3rem;
-        background: linear-gradient(155deg, var(--pub-emerald-700) 0%, var(--pub-emerald-900) 100%);
-        color: #ffffff;
-        overflow: hidden;
     }
 
-    @media (min-width: 992px) {
-        .auth-aside {
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-    }
-
-    .auth-aside::before,
-    .auth-aside::after {
+    .auth-shell::before {
         content: '';
         position: absolute;
-        width: 24rem;
-        height: 24rem;
-        border-radius: 999px;
-        background-color: rgba(255, 255, 255, 0.06);
-        filter: blur(0px);
+        inset: 0;
+        background:
+            radial-gradient(ellipse 60% 50% at 50% 0%, var(--pub-emerald-50) 0%, transparent 70%),
+            radial-gradient(ellipse 50% 40% at 100% 100%, var(--pub-emerald-50) 0%, transparent 70%);
         pointer-events: none;
+        z-index: 0;
     }
 
-    .auth-aside::before {
-        top: -8rem;
-        right: -6rem;
-    }
-
-    .auth-aside::after {
-        bottom: -10rem;
-        left: -8rem;
-        background-color: rgba(255, 255, 255, 0.04);
-    }
-
-    .auth-aside > * {
+    .auth-shell > * {
         position: relative;
         z-index: 1;
     }
 
-    .aside-heading {
-        font-size: clamp(1.75rem, 2.4vw, 2.25rem);
-        font-weight: 800;
-        line-height: 1.2;
-        color: #ffffff;
-        letter-spacing: -0.01em;
-    }
-
-    .aside-heading .accent {
-        color: var(--pub-emerald-300);
-    }
-
-    .aside-lead {
-        color: rgba(255, 255, 255, 0.8);
-        font-size: 1rem;
-        line-height: 1.65;
-    }
-
-    .aside-list {
-        list-style: none;
-        padding: 0;
-        margin: 1.5rem 0 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.65rem;
-    }
-
-    .aside-list li {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.65rem;
-        color: rgba(255, 255, 255, 0.9);
-    }
-
-    .aside-list i {
-        color: var(--pub-emerald-300);
-        font-size: 1.1rem;
-        margin-top: 0.1rem;
-    }
-
-    .auth-form-wrap {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 3rem 1.25rem;
-        background-color: var(--pub-slate-50);
-    }
-
-    .auth-form-card {
+    .auth-card {
         width: 100%;
         max-width: 26rem;
-        background-color: #ffffff;
-        border-radius: 1.25rem;
-        box-shadow: 0 25px 50px -28px rgba(15, 23, 42, 0.18);
-        padding: 2.25rem 2rem;
+        background-color: var(--pub-surface);
+        border: 1px solid var(--pub-border);
+        border-radius: 14px;
+        padding: 2rem 2rem 1.75rem;
+        box-shadow: 0 12px 32px -16px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
     }
 
-    .auth-form-card-wide {
+    .auth-card-wide {
         max-width: 34rem;
     }
 
-    // Step number pill (Home steps)
-    .step-number {
-        display: inline-flex;
+    .auth-brand {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        width: 2.5rem;
-        height: 2.5rem;
-        border-radius: 0.75rem;
-        background-color: var(--pub-emerald-50);
-        color: var(--pub-emerald-700);
-        font-weight: 800;
-        margin-bottom: 1rem;
+        gap: 0.6rem;
+        margin-bottom: 1.5rem;
     }
 
-    // Misc
+    .auth-brand-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+    }
+
+    .auth-foot {
+        margin-top: 1.5rem;
+        text-align: center;
+        color: var(--pub-slate-500);
+        font-size: 0.8125rem;
+    }
+
+    // Misc helpers
     .link-arrow {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
         color: var(--pub-emerald-700);
         font-weight: 600;
+        font-size: 0.9375rem;
         text-decoration: none;
     }
 
@@ -703,6 +554,7 @@
 
     .link-arrow:hover {
         color: var(--pub-emerald-800);
+        text-decoration: none;
     }
 
     .link-arrow:hover i.bi-arrow-right {
@@ -711,5 +563,56 @@
 
     .link-arrow:hover i.bi-arrow-left {
         transform: translateX(-3px);
+    }
+
+    // Footer
+    .footer-pub {
+        background-color: var(--pub-surface);
+        border-top: 1px solid var(--pub-border);
+        color: var(--pub-slate-500);
+        font-size: 0.8125rem;
+        padding: 1rem 0;
+    }
+
+    // Definition list (key/value rows)
+    .dl-pub {
+        margin: 0;
+    }
+
+    .dl-pub dt {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--pub-slate-500);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 0.2rem;
+    }
+
+    .dl-pub dd {
+        font-size: 0.9375rem;
+        color: var(--pub-slate-900);
+        margin-bottom: 0.85rem;
+    }
+
+    .dl-pub dd:last-child {
+        margin-bottom: 0;
+    }
+
+    // Standard page header strip
+    .page-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1rem;
+        margin-bottom: 1.25rem;
+        border-bottom: 1px solid var(--pub-border);
+    }
+
+    @media (max-width: 575px) {
+        .page-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
     }
 }

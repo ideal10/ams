@@ -18,19 +18,18 @@ const model = defineModel<string | null | undefined>();
             <i
                 v-if="icon"
                 :class="`bi bi-${icon}`"
-                style="position: absolute; left: 0.95rem; top: 50%; transform: translateY(-50%); color: var(--pub-slate-400); pointer-events: none;"
+                style="position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--pub-slate-400); pointer-events: none;"
             ></i>
             <input
                 :id
                 v-model="model"
                 type="text"
                 class="form-control"
-                :class="[large ? 'form-control-lg' : 'form-control-sm']"
-                :style="icon ? 'padding-left: 2.5rem;' : ''"
+                :style="icon ? 'padding-left: 2rem;' : ''"
             >
         </div>
-        <div v-if="helpText" class="form-text">
-            <i class="bi bi-lightbulb me-1"></i>{{ helpText }}
+        <div v-if="helpText" class="form-text" style="font-size: 0.75rem;">
+            {{ helpText }}
         </div>
     </div>
 </template>
