@@ -2,10 +2,13 @@
 import { Head } from '@inertiajs/vue3';
 import Navbar from '@/public/components/Navbar.vue';
 import Footer from '@/public/components/Footer.vue';
+import InlineAlert from '@/public/components/InlineAlert.vue';
 import { useTenant } from '@/shared/composables/useTenant';
+import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import type { Tenant } from '@/shared/types/models/Tenant';
 
 const tenant = useTenant() as Tenant;
+const flash = useFlashMessages();
 
 defineProps<{ title?: string }>();
 </script>
@@ -19,6 +22,13 @@ defineProps<{ title?: string }>();
         <Navbar></Navbar>
 
         <main class="flex-grow-1 overflow-x-hidden overflow-y-auto" scroll-region="">
+            <div v-if="flash.error || flash.warning || flash.success || flash.info" class="container-fluid px-3 pt-3">
+                <InlineAlert v-if="flash.error" variant="danger" :message="flash.error" />
+                <InlineAlert v-if="flash.warning" variant="warning" :message="flash.warning" />
+                <InlineAlert v-if="flash.success" variant="success" :message="flash.success" />
+                <InlineAlert v-if="flash.info" :message="flash.info" />
+            </div>
+
             <slot></slot>
 
             <Footer></Footer>
