@@ -58,7 +58,7 @@ class Assessment extends Model
     #[Scope]
     protected function inYear(Builder $query, int $year): void
     {
-        $query->where('fiscal_year', $year);
+        $query->where('property_tax_assessments.fiscal_year', $year);
     }
 
     /**
@@ -67,7 +67,7 @@ class Assessment extends Model
     #[Scope]
     protected function years(Builder $query, array $years): void
     {
-        $query->whereIn('fiscal_year', $years);
+        $query->whereIn('property_tax_assessments.fiscal_year', $years);
     }
 
     public function details(): HasMany
