@@ -14,7 +14,7 @@ import InlineAlert from '@/public/components/InlineAlert.vue';
 import PublicPaginator from '@/public/components/PublicPaginator.vue';
 import { index as propertyTaxIndex } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { initiate } from '@/actions/App/Public/Http/Controllers/Page/ElectronicPaymentController';
-import { formatCurrency, formatFloat, formatDecimal, formatRecordEconomicDestination, formatRecordArea } from '@/public/formatting';
+import { formatCurrency, formatFloat, formatDecimal, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
@@ -279,8 +279,9 @@ const taxTabs = [
             <TabNav :tabs="taxTabs" v-model="taxTab" />
 
             <section v-if="taxTab === 'general'">
-                <div v-if="paymentServices.length > 0" class="card-soft mb-4">
-                    <div class="d-flex gap-2 align-items-center flex-wrap mb-2">
+                <!-- Payment action bar -->
+                <div class="card-soft mb-4">
+                    <div v-if="paymentServices.length > 0" class="d-flex gap-2 align-items-center flex-wrap mb-2">
                         <PayButton
                             v-for="service in paymentServices"
                             :key="service.type"
@@ -291,12 +292,28 @@ const taxTabs = [
                         />
                         <span v-if="selectedYears.length === 0 && !paymentPending()" class="text-muted-pub small">
                             <i class="bi bi-info-circle me-1"></i>
-                            Selecciona al menos una vigencia para continuar.
+                            Marca las vigencias que deseas pagar y luego haz clic en el botón.
                         </span>
                     </div>
+                    <p v-else class="text-muted-pub small mb-0">
+                        <i class="bi bi-lock me-1"></i>
+                        No hay servicio de pago en línea configurado. Comuníquese con la oficina de tesorería.
+                    </p>
                     <InlineAlert v-if="paymentError" variant="danger" class="mb-0 mt-2">
                         <span class="fw-semibold">Error:</span> {{ paymentError }}
                     </InlineAlert>
+                </div>
+
+                <!-- Table legend -->
+                <div class="d-flex flex-wrap gap-3 small text-muted-pub mb-3 px-1">
+                    <span>
+                        <i class="bi bi-square-fill me-1" style="color: var(--pub-emerald-600);"></i>
+                        Fila de vigencia — resumen anual: avalúo, intereses y <strong>total a pagar</strong>
+                    </span>
+                    <span>
+                        <i class="bi bi-arrow-return-right me-1"></i>
+                        Fila de tasa — desglose por componente: valor bruto → neto → subtotal
+                    </span>
                 </div>
 
                 <div class="table-pub-wrapper">
@@ -304,46 +321,75 @@ const taxTabs = [
                         <table class="table table-pub align-middle">
                             <thead>
                                 <tr>
-                                    <th></th>
+                                    <th title="Selecciona las vigencias que deseas incluir en tu pago">
+                                        <i class="bi bi-check2-square"></i>
+                                    </th>
                                     <th>Vigencia</th>
-                                    <th class="text-end">Avalúo</th>
-                                    <th>Tasa</th>
-                                    <th class="text-end">Interés</th>
-                                    <th class="text-end">Desc. Interés</th>
-                                    <th class="text-end">Desc. Incentivo</th>
-                                    <th class="text-end">Total</th>
+                                    <th>Tipo de tasa</th>
+                                    <th class="text-end" title="Avalúo catastral vigente (fila de vigencia) · Valor bruto y neto calculados por la tasa (fila de tasa)">
+                                        Avalúo / Valor
+                                    </th>
+                                    <th class="text-end" title="Interés por mora calculado sobre el valor neto">Interés mora</th>
+                                    <th class="text-end" title="Descuento aplicado sobre el interés por mora">Desc. interés</th>
+                                    <th class="text-end" title="Descuento por incentivo tributario aplicado al valor base">Desc. incentivo</th>
+                                    <th class="text-end">Total a pagar</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <template v-for="assessment in assessments.data" :key="assessment.id">
+                                    <!-- Year summary row -->
                                     <tr>
                                         <td>
                                             <input
-                                                v-if="paymentServices.length > 0"
                                                 type="checkbox"
                                                 class="form-check-input"
+                                                :disabled="paymentServices.length === 0 || paymentPending()"
                                                 :checked="selectedYears.includes(assessment.fiscal_year)"
                                                 @change="toggleYear(assessment.fiscal_year)"
                                             >
                                         </td>
-                                        <td class="fw-semibold">{{ assessment.fiscal_year }}</td>
+                                        <td>
+                                            <div class="fw-bold">{{ assessment.fiscal_year }}</div>
+                                            <div class="text-muted-pub small">
+                                                {{ assessment.details?.length ?? 0 }} tasa{{ (assessment.details?.length ?? 0) !== 1 ? 's' : '' }} aplicada{{ (assessment.details?.length ?? 0) !== 1 ? 's' : '' }}
+                                            </div>
+                                        </td>
+                                        <td class="text-muted-pub fst-italic small">Resumen anual</td>
                                         <td class="text-end">{{ formatCurrency(assessment.record?.appraisal_value) }}</td>
-                                        <td></td>
                                         <td class="text-end">{{ formatCurrency(assessment.total_interest) }}</td>
                                         <td class="text-end">{{ formatCurrency(assessment.total_interest_discount) }}</td>
                                         <td class="text-end">{{ formatCurrency(assessment.total_incentive_discount) }}</td>
                                         <td class="text-end fw-bold text-accent">{{ formatCurrency(assessment.total) }}</td>
                                     </tr>
 
-                                    <tr v-for="detail in assessment.details" :key="detail.id" class="text-muted-pub small">
+                                    <!-- Rate detail rows -->
+                                    <tr
+                                        v-for="detail in assessment.details"
+                                        :key="detail.id"
+                                        class="text-muted-pub small"
+                                    >
                                         <td></td>
-                                        <td></td>
-                                        <td>{{ detail.rate.type }}</td>
-                                        <td>{{ formatDecimal(detail.rate.value) }} x {{ formatDecimal(detail.rate.divisor) }}</td>
+                                        <td class="ps-3">
+                                            <i class="bi bi-arrow-return-right opacity-50"></i>
+                                        </td>
+                                        <td>
+                                            <div class="fw-medium">{{ formatRateType(detail.rate.type) }}</div>
+                                            <div class="opacity-75">
+                                                {{ formatDecimal(detail.rate.value) }}<span v-if="detail.rate.divisor"> ÷ {{ formatDecimal(detail.rate.divisor) }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="text-end">
+                                            <div v-if="detail.gross_value !== null">
+                                                <span class="opacity-75">Bruto:</span> {{ formatCurrency(detail.gross_value) }}
+                                            </div>
+                                            <div v-if="detail.net_value !== null">
+                                                <span class="opacity-75">Neto:</span> {{ formatCurrency(detail.net_value) }}
+                                            </div>
+                                        </td>
                                         <td class="text-end">{{ formatCurrency(detail.interest) }}</td>
                                         <td class="text-end">{{ formatCurrency(detail.interest_discount) }}</td>
                                         <td class="text-end">{{ formatCurrency(detail.incentive_discount) }}</td>
-                                        <td class="text-end">{{ formatCurrency(detail.total) }}</td>
+                                        <td class="text-end fw-medium">{{ formatCurrency(detail.total) }}</td>
                                     </tr>
                                 </template>
                             </tbody>
