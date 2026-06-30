@@ -14,12 +14,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property string $id
  * @property string $type
- * @property float $value The calculated value/cost for this assessment detail, after any rate caps applied.
- * @property float|null $uncapped_value The value before rate caps were applied; null when no cap fired.
- * @property float|null $interest The calculated interest for this assessment detail.
- * @property float|null $incentive_discount The calculated incentive discount for this assessment detail.
- * @property float|null $interest_discount The calculated interest discount for this assessment detail.
- * @property float $total The total calculated amount for this assessment detail. (($value - $incentive_discount) + ($interest - $interest_discount))
+ * @property float|null $gross_value The raw calculated value before any rate caps are applied (appraisal × rate / divisor).
+ * @property float $value The calculated value after rate caps are applied; equals gross_value when no cap fires.
+ * @property float|null $incentive_discount The incentive discount deducted from value (percentage of value).
+ * @property float|null $net_value The taxable amount after incentive discount and minimum value are applied; basis for interest calculation.
+ * @property float|null $interest The late interest calculated on net_value.
+ * @property float|null $interest_discount The discount applied to interest.
+ * @property float $total Final amount owed: net_value + interest - interest_discount.
  * @property RateSetting $rate The property tax rate used when calculating this assessment.
  * @property Assessment $assessment The property tax assessment this detail is associated with.
  * @property int $rate_id The ID of the property tax rate setting used when calculating this assessment.
@@ -36,10 +37,13 @@ class AssessmentDetail extends Model
 
     protected $fillable = [
         'type',
+        'gross_value',
         'value',
-        'interest',
         'incentive_discount',
+        'net_value',
+        'interest',
         'interest_discount',
+        'total',
     ];
 
     protected $with = ['rate'];
