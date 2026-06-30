@@ -208,8 +208,11 @@ class TreasuryCalculationTest extends TenantTestCase
         // Two consecutive fiscal years — the earlier must flow into the later as previousAssessment.
         // This is the mechanism that allows rate-cap callables to reference prior-year totals
         // without requiring those assessments to be persisted first.
+        $property = PropertyFactory::new()->create();
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]);
+        $record_2025->setRelation('property', $property);
         $record_2026 = new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 200_000]);
+        $record_2026->setRelation('property', $property);
 
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
         $context_2026 = $this->context(record: $record_2026, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
@@ -269,6 +272,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // Only 2025 context flows in (2024 is paid, service wouldn't include it)
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
+        $record_2025->setRelation('property', $property);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
         $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
 
@@ -309,6 +313,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $persisted_2024 = $this->persistAssessment($record_2024, $statute, total: 1_000.0);
 
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
+        $record_2025->setRelation('property', $property);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
         $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
 
@@ -405,7 +410,9 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // Two unpaid years come in as contexts
         $record_2024 = new PropertyRecord(['fiscal_year' => 2024, 'appraisal_value' => 100_000]);
+        $record_2024->setRelation('property', $property);
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
+        $record_2025->setRelation('property', $property);
         $context_2024 = $this->context(record: $record_2024, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
 
@@ -971,6 +978,12 @@ class TreasuryCalculationTest extends TenantTestCase
             'type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
             'statute_id' => $statute->id,
+        ]);
+        InterestRate::create([
+            'applies_in_year' => 2026,
+            'applies_in_month' => 2,
+            'late_rate' => 36.6,
+            'current_rate' => 0,
         ]);
 
         return $property;
