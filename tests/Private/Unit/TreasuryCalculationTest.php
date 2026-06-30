@@ -448,7 +448,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_interest_discount' => false,
         ]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -485,8 +485,8 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertCount(1, $detail->appliedCaps);
         $this->assertSame(1000.0, $detail->value);
 
-        // uncapped_value recorded for transparency.
-        $this->assertSame(2000.0, $detail->uncappedValue);
+        // grossValue recorded for transparency.
+        $this->assertSame(2000.0, $detail->grossValue);
 
         // Interest calculated on capped base (1 000), not pre-cap (2 000).
         // 1 000 * 36.6/365 * 30 / 100 = 30.0
@@ -538,7 +538,7 @@ class TreasuryCalculationTest extends TenantTestCase
         // Current value 1500 must be capped to 1200.
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -567,7 +567,7 @@ class TreasuryCalculationTest extends TenantTestCase
     {
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -595,7 +595,7 @@ class TreasuryCalculationTest extends TenantTestCase
         // prevTotal=1000, pct=20 → cap=1200. value=1500 → capped to 1200.
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -662,7 +662,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -689,7 +689,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -738,7 +738,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -770,7 +770,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -797,7 +797,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, null, null, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
