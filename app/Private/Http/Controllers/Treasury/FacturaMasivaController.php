@@ -3,12 +3,12 @@
 namespace App\Private\Http\Controllers\Treasury;
 
 use App\Http\Controllers\Controller;
+use App\Private\Jobs\Treasury\GenerateFacturaMasiva;
 use App\Private\Models\Treasury\FacturaMasiva;
 use App\Private\Models\Treasury\Predio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use App\Private\Jobs\Treasury\GenerateFacturaMasiva;
 
 class FacturaMasivaController extends Controller
 {
@@ -24,8 +24,8 @@ class FacturaMasivaController extends Controller
                 'last_resolucion' => $facturaMasiva->last_resolucion,
                 'processing' => $facturaMasiva->processing,
                 'created_at' => $facturaMasiva->created_at,
-                'state' => ! $facturaMasiva->trashed()
-            ])
+                'state' => ! $facturaMasiva->trashed(),
+            ]),
         ]);
     }
 
@@ -45,7 +45,7 @@ class FacturaMasivaController extends Controller
         $validated = $request->validate([
             'min_deuda' => ['required', 'numeric', 'gte:0'],
             'rurales' => ['required', 'boolean', 'accepted_if:urbanos,false'],
-            'urbanos' => ['required', 'boolean', 'accepted_if:rurales,false']
+            'urbanos' => ['required', 'boolean', 'accepted_if:rurales,false'],
         ]);
 
         try {
@@ -53,11 +53,12 @@ class FacturaMasivaController extends Controller
             GenerateFacturaMasiva::dispatch($facturaMasiva);
 
             return to_route('tesoreria.factura_masivas.show', $facturaMasiva->id)
-                ->with('success', 'Proceso de factura masiva iniciado');
+                ->with('private.success', 'Proceso de factura masiva iniciado');
 
         } catch (\Exception $e) {
             Log::error('Error al crear factura masiva: '.$e->getMessage());
-            return back()->with('error', 'Error al iniciar el proceso');
+
+            return back()->with('private.error', 'Error al iniciar el proceso');
         }
     }
 
@@ -69,8 +70,8 @@ class FacturaMasivaController extends Controller
         return inertia('FacturaMasivas/Show', [
             'facturaMasiva' => $facturaMasiva,
             'resolucions' => function () use ($facturaMasiva) {
-                if (file_exists($facturaMasiva->path . 'cartera.csv')) {
-                    $csv = fopen($facturaMasiva->path . 'cartera.csv', 'r');
+                if (file_exists($facturaMasiva->path.'cartera.csv')) {
+                    $csv = fopen($facturaMasiva->path.'cartera.csv', 'r');
                     fgetcsv($csv);
 
                     $data = [];
@@ -103,7 +104,7 @@ class FacturaMasivaController extends Controller
                 } else {
                     return null;
                 }
-            }
+            },
         ]);
     }
 
@@ -112,46 +113,44 @@ class FacturaMasivaController extends Controller
         if (app()->isLocal()) {
             $url = 'http://financiero.localhost';
         } else {
-            $url = 'https://' . tenant()->id . '.ideal-10.com';
+            $url = 'https://'.tenant()->id.'.ideal-10.com';
         }
 
-        if (file_exists($facturaMasiva->path . 'consulta.pdf')) {
-            $pdf_request = Http::sink($facturaMasiva->path . 'consulta.pdf')
+        if (file_exists($facturaMasiva->path.'consulta.pdf')) {
+            $pdf_request = Http::sink($facturaMasiva->path.'consulta.pdf')
                 ->timeout(120)
-                ->get($url . '/ams-pdf-factura_masivas', [
-                    'input' => $facturaMasiva->path . 'consulta.csv',
+                ->get($url.'/ams-pdf-factura_masivas', [
+                    'input' => $facturaMasiva->path.'consulta.csv',
                     'date' => $facturaMasiva->created_at->toDateString(),
                 ]);
 
             if ($pdf_request->successful()) {
                 return response($pdf_request->body(), 200, [
                     'Content-Type' => 'application/pdf',
-                    'Content-Disposition' =>
-                        'attachment; filename=consulta_' .
-                        $facturaMasiva->created_at->toDateString() . '.pdf',
+                    'Content-Disposition' => 'attachment; filename=consulta_'.
+                        $facturaMasiva->created_at->toDateString().'.pdf',
                     'Access-Control-Expose-Headers' => 'Content-Disposition',
                     'Pragma' => 'no-cache',
                     'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-                    'Expires' => '0'
+                    'Expires' => '0',
                 ]);
             } else {
                 if ($pdf_request->badRequest()) {
-                    $error = ', ' . $pdf_request->body();
+                    $error = ', '.$pdf_request->body();
                 }
 
-                return redirect()->back()->withErrors(['pdf' => 'Error al generar el PDF!' . $error ?? '']);
+                return redirect()->back()->withErrors(['pdf' => 'Error al generar el PDF!'.$error ?? '']);
             }
         }
 
-        return response(file_get_contents($facturaMasiva->path . 'consulta.pdf'), 200, [
+        return response(file_get_contents($facturaMasiva->path.'consulta.pdf'), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' =>
-                'attachment; filename=consulta_' .
-                $facturaMasiva->created_at->toDateString() . '.pdf',
+            'Content-Disposition' => 'attachment; filename=consulta_'.
+                $facturaMasiva->created_at->toDateString().'.pdf',
             'Access-Control-Expose-Headers' => 'Content-Disposition',
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0'
+            'Expires' => '0',
         ]);
     }
 
@@ -160,41 +159,39 @@ class FacturaMasivaController extends Controller
         if (app()->isLocal()) {
             $url = 'http://financiero.localhost';
         } else {
-            $url = 'https://' . tenant()->id . '.ideal-10.com';
+            $url = 'https://'.tenant()->id.'.ideal-10.com';
         }
 
         $pdf_data = Http::withHeaders(['Content-Type' => 'application/pdf'])
-            ->get($url . '/ams-pdf-factura_masivas', [
-                'input' => $facturaMasiva->path . 'cartera.csv',
+            ->get($url.'/ams-pdf-factura_masivas', [
+                'input' => $facturaMasiva->path.'cartera.csv',
                 'date' => $facturaMasiva->created_at->toDateString(),
-                'resolucion' => $resolucion
+                'resolucion' => $resolucion,
             ])
             ->body();
 
         return response($pdf_data, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' =>
-                'attachment; filename=cartera_' .
-                $facturaMasiva->created_at->toDateString() . '_' .
-                $resolucion . '.pdf',
+            'Content-Disposition' => 'attachment; filename=cartera_'.
+                $facturaMasiva->created_at->toDateString().'_'.
+                $resolucion.'.pdf',
             'Access-Control-Expose-Headers' => 'Content-Disposition',
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0'
+            'Expires' => '0',
         ]);
     }
 
     public function download_csv(FacturaMasiva $facturaMasiva)
     {
-        return response(file_get_contents($facturaMasiva->path . 'cartera.csv'), 200, [
+        return response(file_get_contents($facturaMasiva->path.'cartera.csv'), 200, [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' =>
-                'attachment; filename=cartera_' .
-                $facturaMasiva->created_at->toDateString() . '.csv',
+            'Content-Disposition' => 'attachment; filename=cartera_'.
+                $facturaMasiva->created_at->toDateString().'.csv',
             'Access-Control-Expose-Headers' => 'Content-Disposition',
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0'
+            'Expires' => '0',
         ]);
     }
 

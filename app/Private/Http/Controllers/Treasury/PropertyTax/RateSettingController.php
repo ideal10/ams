@@ -68,7 +68,7 @@ class RateSettingController extends Controller
 
         RateSetting::create($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa creada correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa creada correctamente.');
     }
 
     public function edit(RateSetting $rate_setting): Response
@@ -101,7 +101,7 @@ class RateSettingController extends Controller
 
         $rate_setting->update($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa actualizada correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa actualizada correctamente.');
     }
 
     public function activeToggle(RateSetting $rate_setting): RedirectResponse
@@ -115,6 +115,6 @@ class RateSettingController extends Controller
     {
         $rate_setting->delete();
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Tarifa eliminada correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa eliminada correctamente.');
     }
 }

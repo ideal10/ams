@@ -2,7 +2,6 @@
 
 namespace App\Private\Http\Controllers\Api;
 
-use App\Admin\Models\ElectronicPaymentSetting;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\ElectronicPayment;
@@ -16,13 +15,13 @@ class ElectronicPaymentWebhookController extends Controller
     {
         $ticketId = $request->input('TicketId');
         $payment = $ticketId
-            ? ElectronicPayment::whereJsonContains('service_data->TicketId', $ticketId)->first()
+            ? ElectronicPayment::where('service_transaction_id', $ticketId)->first()
             : null;
 
-        $tenantId = tenant()->id;
-        $setting = tenancy()->central(
-            fn () => ElectronicPaymentSetting::where('tenant_id', $tenantId)->where('type', 'ecollect')->first()
-        );
+        $setting = tenant()
+            ->electronicPaymentSettings()
+            ->where('type', 'ecollect')
+            ->first();
 
         if (! $setting) {
             return response()->json(['ReturnCode' => 'FAIL_SYSTEM']);

@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\ElectronicPayment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Ecollect Electronic Payment Service
@@ -34,40 +35,37 @@ class EcollectElectronicPaymentService
     }
 
     /**
-     * Summary of getSessionToken
-     *
-     * @throws \RuntimeException
+     * @throws \Exception
      */
     protected function getSessionToken(): string
     {
-        $response = Http::post($this->getEndpoint().'/getSessionToken', [
+        $response = Http::post($this->getEndpoint().'/getSessionToken', data: [
             'EntityCode' => $this->settings->entity_code,
             'ApiKey' => $this->settings->api_key,
-        ]);
+        ])->throw();
 
-        $response_data = $response->json();
+        $validated_response = Validator::make($response->json(), [
+            'ReturnCode' => 'required',
+            'SessionToken' => 'required',
+        ])->validate();
 
-        if (
-            $response->failed() ||
-            ! isset($response_data['ReturnCode']) ||
-            ! isset($response_data['SessionToken']) ||
-            $response_data['ReturnCode'] != 'SUCCESS'
-        ) {
-            throw new \RuntimeException('Error getting SessionToken: '.$response->body());
+        if ($validated_response['ReturnCode'] !== 'SUCCESS') {
+            throw new \RuntimeException('eCollect getSessionToken error: '.$validated_response['ReturnCode']);
         }
 
-        return $response_data['SessionToken'];
+        return $validated_response['SessionToken'];
     }
 
-    public function verifySessionToken(string $sessionToken): bool
+    public function verifySessionToken(string $sessionTokenToVerify, ?string $ticketIdToVerify = null, ?string $sessionToken = null): bool
     {
-        $sessionToken = $this->getSessionToken();
+        $sessionToken ??= $this->getSessionToken();
 
-        $response = Http::withHeaders(['Authorization' => 'Bearer '.$sessionToken])
-            ->post($this->getEndpoint().'/verifySessionToken', [
-                'EntityCode' => $this->settings->entity_code,
-                'SessionToken' => $sessionToken,
-            ]);
+        $response = Http::post($this->getEndpoint().'/verifySessionToken', \array_filter([
+            'EntityCode' => $this->settings->entity_code,
+            'SessionToken' => $sessionToken,
+            'SessionTokenToVerify' => $sessionTokenToVerify,
+            'TicketIdToVerify' => $ticketIdToVerify,
+        ], fn ($x) => $x !== null));
 
         $response_data = $response->json();
 
@@ -75,71 +73,71 @@ class EcollectElectronicPaymentService
     }
 
     /**
-     * Summary of getTransactionInformation
-     *
-     * @throws \RuntimeException
+     * @throws \Exception
      */
     public function getTransactionInformation(string $ticketId): array
     {
         $sessionToken = $this->getSessionToken();
-
-        $response = Http::post($this->getEndpoint().'/getTransactionInformation', [
+        $response = Http::post($this->getEndpoint().'/getTransactionInformation', data: [
             'EntityCode' => $this->settings->entity_code,
             'TicketId' => $ticketId,
             'SessionToken' => $sessionToken,
-        ]);
+        ])->throw();
 
-        $response_data = $response->json();
+        $validated_response = Validator::make($response->json(), [
+            'ReturnCode' => 'required',
+        ])->validate();
 
-        if (
-            $response->failed() ||
-            ! isset($response_data['ReturnCode']) ||
-            $response_data['ReturnCode'] != 'SUCCESS'
-        ) {
-            throw new \RuntimeException('Error getting transaction information: '.$response->body());
+        if ($validated_response['ReturnCode'] !== 'SUCCESS') {
+            throw new \RuntimeException('eCollect getTransactionInformation error: '.$validated_response['ReturnCode']);
         }
 
-        return $response_data;
+        return $validated_response;
     }
 
     /**
-     * Create Transaction on Ecollect
+     * Create Transaction on eCollect
+     *
+     * @throws \Exception
      */
     public function createTransaction(ElectronicPayment $payment, ?string $webhook_url = null): bool
     {
         try {
             $sessionToken = $this->getSessionToken();
-
-            $request_data = [
-                'SrvCurrency' => $payment->currency ?? 'COP',
-                'ReferenceArray' => [$payment->payable?->consecutive ?? 0, $payment->id],
+            $response = Http::post($this->getEndpoint().'/createTransactionPayment', data: [
                 'EntityCode' => $this->settings->entity_code,
-                'SrvCode' => $this->settings->service_code,
                 'SessionToken' => $sessionToken,
+                'SrvCode' => $this->settings->service_code,
                 'TransValue' => $payment->amount,
+                'SrvCurrency' => $payment->currency ?? 'COP',
                 'URLRedirect' => $payment->redirect_url,
                 'URLResponse' => $webhook_url,
-            ];
+                'ReferenceArray' => [
+                    $payment->payable?->consecutive ?? 0,
+                    $payment->id,
+                ],
+            ])->throw();
 
-            $response = Http::post($this->getEndpoint().'/createTransactionPayment', $request_data);
+            $validated_response = Validator::make($response->json(), [
+                'ReturnCode' => 'required',
+                'TicketId' => 'required',
+                'eCollectUrl' => 'required',
+                'PayCurrency' => 'sometimes',
+                'CurrencyRate' => 'sometimes|numeric',
+                'BankProcessDate' => 'sometimes',
+            ])->validate();
 
-            $response_data = $response->json();
-
-            $payment->insertServiceData('create_transaction', $response_data);
-
-            if (! empty($response_data['TicketId'])) {
-                $payment->setServiceTransactionId($response_data['TicketId']);
+            if ($validated_response['ReturnCode'] !== 'SUCCESS') {
+                throw new \RuntimeException('eCollect createTransactionPayment error: '.$validated_response['ReturnCode']);
             }
 
-            if (! empty($response_data['eCollectUrl'])) {
-                $payment->setPaymentUrl($response_data['eCollectUrl']);
-                $payment->updateStatus(TransactionStatus::PROCESSING);
-            }
+            $payment->updateStatus(TransactionStatus::PROCESSING);
 
             return true;
         } catch (\Throwable $e) {
             $payment->insertServiceData('create_transaction', ['exception' => (string) $e]);
-            $payment->updateStatus(TransactionStatus::ERROR);
+            $payment->status = TransactionStatus::ERROR;
+            $payment->save();
 
             return false;
         }
@@ -184,7 +182,7 @@ class EcollectElectronicPaymentService
 
             return response()->json(
                 ['ReturnCode' => 'FAIL_SYSTEM'],
-            status: 422);
+                status: 422);
         }
     }
 }

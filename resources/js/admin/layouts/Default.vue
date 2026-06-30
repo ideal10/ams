@@ -35,7 +35,7 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <a :href="route('telescope')" target="_blank" class="nav-link">
+                    <a href="telescope" target="_blank" class="nav-link">
                         Laravel Telescope
                     </a>
                 </li>

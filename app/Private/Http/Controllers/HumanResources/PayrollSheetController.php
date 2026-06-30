@@ -81,7 +81,7 @@ class PayrollSheetController extends Controller
             return redirect()->back()->withErrors(['parse' => 'Error processing payroll sheet: '.$e->getMessage()]);
         }
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Payroll sheet uploaded and processed successfully.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Payroll sheet uploaded and processed successfully.');
     }
 
     public function show(PayrollSheet $payrollSheet)
@@ -102,6 +102,6 @@ class PayrollSheetController extends Controller
         Storage::delete($payrollSheet->path);
         $payrollSheet->delete();
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Payroll sheet voided successfully.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Payroll sheet voided successfully.');
     }
 }

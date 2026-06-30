@@ -3,6 +3,7 @@
 namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use App\Private\Services\Treasury\ElectronicPaymentService;
@@ -35,10 +36,14 @@ class ElectronicPaymentController extends Controller
 
         $webhook_url = route('private.api.v1.electronic-payments.webhook');
 
-        $invoice = $this->documentService->generateAndPersistInvoiceForProperty(
-            property: $property,
-            filter_years: $validated['years'],
-        );
+        try {
+            $invoice = $this->documentService->generateAndPersistInvoiceForProperty(
+                property: $property,
+                filter_years: $validated['years'],
+            );
+        } catch (PropertyTaxCalculationException) {
+            return response()->json(['error' => 'No fue posible generar la factura. Por favor intente más tarde.'], 422);
+        }
 
         $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP']);
         $payment->save();

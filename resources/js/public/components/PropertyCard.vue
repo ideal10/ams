@@ -7,33 +7,38 @@ defineProps<{ property: PublicProperty }>();
 </script>
 
 <template>
-    <div class="card h-100 shadow-sm" style="cursor: pointer;" @click="router.get(show(property.id).url)">
-        <div class="card-body">
-            <h6 class="card-title fw-semibold mb-1">
-                {{ property.registration_number ?? 'Sin matrícula' }}
-            </h6>
-            <p class="card-text text-muted small mb-2">
-                {{ property.cadastral_code }}
-            </p>
-
-            <p v-if="property.latest_record?.address" class="card-text small mb-1">
-                <i class="bi bi-geo-alt me-1"></i>{{ property.latest_record.address }}
-            </p>
-
-            <div class="d-flex justify-content-between align-items-center mt-2">
-                <span
-                    v-if="property.latest_record?.property_type?.name"
-                    class="badge bg-secondary-subtle text-secondary-emphasis"
-                >
-                    {{ property.latest_record.property_type.name }}
-                </span>
-                <span
-                    v-if="property.latest_main_owner?.name"
-                    class="text-muted small text-truncate ms-2"
-                >
-                    {{ property.latest_main_owner.name }}
-                </span>
+    <div class="card-pub card-pub-interactive h-100" @click="router.get(show(property.id).url)">
+        <div class="d-flex align-items-start gap-3 mb-3">
+            <span class="icon-tile">
+                <i class="bi bi-house-door"></i>
+            </span>
+            <div class="flex-grow-1 min-width-0">
+                <h6 class="heading-card mb-1">
+                    {{ property.registration_number ?? 'Sin matrícula' }}
+                </h6>
+                <p class="text-muted-pub small mb-0">
+                    Cédula catastral: {{ property.cadastral_code }}
+                </p>
             </div>
+        </div>
+
+        <p v-if="property.latest_record?.address" class="small mb-2 text-muted-pub">
+            <i class="bi bi-geo-alt me-1"></i>{{ property.latest_record.address }}
+        </p>
+
+        <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
+            <span
+                v-if="property.latest_record?.property_type?.name"
+                class="badge-emerald-solid"
+            >
+                {{ property.latest_record.property_type.name }}
+            </span>
+            <span
+                v-if="property.latest_main_owner?.name"
+                class="text-muted-pub small text-truncate ms-auto"
+            >
+                {{ property.latest_main_owner.name }}
+            </span>
         </div>
     </div>
 </template>

@@ -12,7 +12,6 @@ use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
 
 // TODO: Reimplement `getDueDate()`
 
@@ -44,6 +43,13 @@ class PropertyTaxCalculationContextResolver
             }
         }
 
+        // Guard: interest and incentive discounts are mutually exclusive.
+        // When interest applies the incentive window has closed, so block discounts
+        // before they are resolved to avoid reducing the base amount interest runs on.
+        if ($interest_enabled) {
+            $incentive_discount_enabled = false;
+        }
+
         $rate_settings = $this->resolveRateSettings($record);
         $incentive_discount = null;
         $interest_calculator = null;
@@ -51,11 +57,6 @@ class PropertyTaxCalculationContextResolver
 
         if ($incentive_discount_enabled) {
             $incentive_discount = $this->resolveIncentiveDiscount($record, $now);
-        }
-
-        if ($incentive_discount !== null) {
-            $interest_enabled = false;
-            $interest_discount_enabled = false;
         }
 
         if ($interest_enabled) {
@@ -137,22 +138,12 @@ class PropertyTaxCalculationContextResolver
         Statute $statute,
         ?CarbonInterface $to,
         CarbonInterface $now,
-    ): ?LateInterestCalculator {
-        try {
-            return LateInterestCalculator::fromDates(
-                $this->getInterestStartDate($record, $statute),
-                $to,
-                $now,
-            );
-        } catch (\Exception $e) {
-            Log::warning('PropertyTax: interest calculator could not be resolved', [
-                'record_id' => $record->id,
-                'fiscal_year' => $record->fiscal_year,
-                'error' => $e->getMessage(),
-            ]);
-
-            return null;
-        }
+    ): LateInterestCalculator {
+        return LateInterestCalculator::fromDates(
+            $this->getInterestStartDate($record, $statute),
+            $to,
+            $now,
+        );
     }
 
     public function resolveInterestDiscount(PropertyRecord $record): ?InterestDiscount

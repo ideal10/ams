@@ -46,7 +46,7 @@ class IncentiveDiscountController extends Controller
 
         IncentiveDiscount::create($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento incentivo creado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Descuento incentivo creado correctamente.');
     }
 
     public function edit(IncentiveDiscount $incentive_discount): Response
@@ -66,7 +66,7 @@ class IncentiveDiscountController extends Controller
 
         $incentive_discount->update($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento incentivo actualizado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Descuento incentivo actualizado correctamente.');
     }
 
     public function activeToggle(IncentiveDiscount $incentive_discount): RedirectResponse
@@ -80,6 +80,6 @@ class IncentiveDiscountController extends Controller
     {
         $incentive_discount->delete();
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento incentivo eliminado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Descuento incentivo eliminado correctamente.');
     }
 }

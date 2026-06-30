@@ -49,7 +49,7 @@ class ElectronicPaymentSettingController extends Controller
         $setting->save();
 
         return to_route(static::ROUTE_PREFIX.'.index')
-            ->with('success', 'Electronic payment setting created successfully.');
+            ->with('admin.success', 'Electronic payment setting created successfully.');
     }
 
     public function edit(ElectronicPaymentSetting $electronicPaymentSetting): Response
@@ -74,13 +74,13 @@ class ElectronicPaymentSettingController extends Controller
         $electronicPaymentSetting->save();
 
         return to_route(static::ROUTE_PREFIX.'.index')
-            ->with('success', 'Electronic payment setting updated successfully.');
+            ->with('admin.success', 'Electronic payment setting updated successfully.');
     }
 
     public function destroy(ElectronicPaymentSetting $electronicPaymentSetting): RedirectResponse
     {
         $electronicPaymentSetting->delete();
 
-        return back()->with('success', 'Electronic payment setting deleted successfully.');
+        return back()->with('admin.success', 'Electronic payment setting deleted successfully.');
     }
 }

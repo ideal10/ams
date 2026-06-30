@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.7] - 2026-06-30
+
+refactor(treasury): gross and net value on assessment details and public portal restyle
+
+- uncapped_value replaced by gross_value and net_value on assessment details and calculation results.
+- Public portal restyled with the emerald design system, rate-type labels, a clearer assessment table and a flash banner.
+- raw_error removed from shared Inertia flash props.
+
 ## [0.2.6] - 2026-06-23
 
 refactor(treasury): rename to FiscalUnit and migrate to Wayfinder

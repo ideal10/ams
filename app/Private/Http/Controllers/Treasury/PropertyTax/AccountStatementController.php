@@ -3,9 +3,11 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
@@ -33,9 +35,13 @@ class AccountStatementController extends Controller
         ]);
     }
 
-    public function create(Request $request, Property $property): Response
+    public function create(Request $request, Property $property): Response|RedirectResponse
     {
-        $assessments = collect($this->taxService->calculate($property));
+        try {
+            $assessments = collect($this->taxService->calculate($property));
+        } catch (PropertyTaxCalculationException) {
+            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable.']);
+        }
         $page = LengthAwarePaginator::resolveCurrentPage('page');
 
         $assessment_paginator = new LengthAwarePaginator(

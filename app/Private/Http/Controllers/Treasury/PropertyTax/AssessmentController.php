@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
@@ -33,7 +34,11 @@ class AssessmentController extends Controller
 
     public function create(PropertyTaxCalculationService $calculation_service, Property $property): RedirectResponse
     {
-        $calculation_service->calculateAndPersist($property);
+        try {
+            $calculation_service->calculateAndPersist($property);
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => 'No se pudo liquidar el predio. Verifique que exista una tasa de interés configurada para la fecha actual y que el estatuto tributario esté vigente.']);
+        }
 
         return to_route(static::ROUTE_PREFIX.'.index', $property);
     }

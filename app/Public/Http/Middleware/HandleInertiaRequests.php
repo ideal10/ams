@@ -2,12 +2,14 @@
 
 namespace App\Public\Http\Middleware;
 
-use Illuminate\Http\Request;
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
+use Illuminate\Http\Request;
 
 class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'public';
+
+    protected string $flashPrefix = 'public.';
 
     public function share(Request $request): array
     {

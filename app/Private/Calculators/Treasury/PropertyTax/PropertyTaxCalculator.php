@@ -32,8 +32,9 @@ class PropertyTaxCalculator
 
         $results = [];
         // Get previous assessment for first context
+        $firstCtxRecord = $contexts[0]->record;
         /** @var ?Assessment $previousAssessment */
-        $previousAssessment = Assessment::query()
+        $previousAssessment = $firstCtxRecord->property->assessments()
             ->inYear((int) $contexts[0]->record->fiscal_year - 1)
             ->latest()
             ->first();
