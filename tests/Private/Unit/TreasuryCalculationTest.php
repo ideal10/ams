@@ -489,11 +489,11 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(2000.0, $detail->grossValue);
 
         // Interest calculated on capped base (1 000), not pre-cap (2 000).
-        // 1 000 * 36.6/365 * 30 / 100 = 30.0
-        $this->assertSame(30.0, $detail->interest);
+        // 1 000 * 36.6/365 * 30 / 100 = 30.0822..., currency_round (ceil) = 31.0
+        $this->assertSame(31.0, $detail->interest);
 
-        // total = capped discounted_value + interest = 1 000 + 30 = 1 030.
-        $this->assertSame(1030.0, $detail->total);
+        // total = capped discounted_value + interest = 1 000 + 31 = 1 031.
+        $this->assertSame(1031.0, $detail->total);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
