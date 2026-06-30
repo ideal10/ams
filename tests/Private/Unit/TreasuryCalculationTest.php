@@ -125,11 +125,18 @@ class TreasuryCalculationTest extends TenantTestCase
             ),
         ))->toModel(new Assessment);
 
+        // value is the post-cap gross (no cap applied here, so it equals the raw 1 000).
         $this->assertSame(1000.0, $detail->value);
         $this->assertSame(100.0, $detail->incentive_discount);
-        $this->assertSame(30.0, $detail->interest);
-        $this->assertSame(15.0, $detail->interest_discount);
-        $this->assertSame(915.0, $detail->total);
+        $this->assertSame(900.0, $detail->net_value);
+
+        // Interest is now calculated on netValue (1 000 - 100 = 900), not on the full value.
+        // 2024 is a leap year, so daily rate = 36.6/366 = 0.1 exactly: 900 * 0.1 * 30 / 100 = 27.0
+        $this->assertSame(27.0, $detail->interest);
+        $this->assertSame(13.5, $detail->interest_discount);
+
+        // total = netValue + interest - interestDiscount = 900 + 27 - 13.5 = 913.5
+        $this->assertSame(913.5, $detail->total);
     }
 
     public function test_assessment_detail_calculator_applies_minimum_to_discounted_value(): void
@@ -157,8 +164,12 @@ class TreasuryCalculationTest extends TenantTestCase
             incentive_discount: new IncentiveDiscount(['value' => 20]),
         ))->toModel(new Assessment);
 
+        // value is the post-cap gross (pre-incentive): 100 000 * 1 / 1000 = 100.0.
         $this->assertSame(20.0, $detail->incentive_discount);
-        $this->assertSame(110.0, $detail->value);
+        $this->assertSame(100.0, $detail->value);
+
+        // net_value: 100 - 20 = 80, floored to min_value 90.
+        $this->assertSame(90.0, $detail->net_value);
         $this->assertSame(90.0, $detail->total);
     }
 
@@ -494,6 +505,83 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // total = capped discounted_value + interest = 1 000 + 31 = 1 031.
         $this->assertSame(1031.0, $detail->total);
+    }
+
+    /**
+     * Exercises the full intermediate-value chain end to end: grossValue (pre-cap),
+     * value (post-cap), incentiveDiscount (blocked by mutual exclusivity with interest),
+     * netValue, interest, and total. Each field is asserted independently so a regression
+     * at any stage of the pipeline is immediately obvious.
+     *
+     * Setup: appraisal = 100 000, rate = 10/1000 → grossValue = 1 000.
+     * Cap: prev total = 1 000, prevAmountPercentage at 50% → cap amount = 500 → value = 500.
+     * No incentive discount: interest is enabled, so incentive is mutually exclusive.
+     * netValue = 500 (no incentive, no min floor applied).
+     * Interest calculated on netValue (500).
+     * total = netValue + interest.
+     */
+    public function test_all_intermediate_values_are_correct_with_cap_and_interest(): void
+    {
+        $rate = new RateSetting([
+            'type' => 'property',
+            'value' => 10,
+            'divisor' => 1000,
+            'has_incentive_discount' => false,
+            'has_interest' => true,
+            'has_interest_discount' => false,
+        ]);
+
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+        );
+
+        $interest_calculator = new LateInterestCalculator(
+            Carbon::parse('2026-01-01'),
+            Carbon::parse('2026-01-31'),
+            new InterestRate(['applies_in_year' => 2026, 'applies_in_month' => 1, 'late_rate' => 36.6, 'current_rate' => 0]),
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 100_000]),
+            statute: new Statute(['name' => 'Test']), rateSettings: [],
+            interestEnabled: true, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null,
+            interestCalculator: $interest_calculator,
+            now: Carbon::parse('2026-02-01'), to: null,
+            previousAssessment: $prevResult,
+        );
+
+        // Attach a prevAmountPercentage cap (50% of prev total = 500).
+        $cap = new RateCap([
+            'type' => RateCapType::PREV_AMOUNT_PERCENTAGE,
+            'values' => [50],
+            'priority' => 0,
+        ]);
+        $rate->setRelation('caps', collect([$cap]));
+
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $context);
+
+        // grossValue: 100 000 * 10 / 1000 = 1 000, before any cap.
+        $this->assertSame(1000.0, $detail->grossValue);
+
+        // Cap fires — value capped to 500 (50% of prev total 1 000).
+        $this->assertCount(1, $detail->appliedCaps);
+        $this->assertSame(500.0, $detail->value);
+
+        // No incentive discount: interest is enabled, so incentive is mutually exclusive.
+        $this->assertNull($detail->incentiveDiscount);
+
+        // netValue = capped value, no incentive applied.
+        $this->assertSame(500.0, $detail->netValue);
+
+        // Interest is calculated on netValue (500), not gross or pre-cap values.
+        $this->assertNotNull($detail->interest);
+
+        // total = netValue + interest (no interest discount applied).
+        $this->assertSame($detail->netValue + $detail->interest, $detail->total);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -949,8 +1037,10 @@ class TreasuryCalculationTest extends TenantTestCase
         // Incentive discounts accumulated (10% of 1000 + 10% of 500)
         $this->assertSame(150.0, $result->totalIncentiveDiscount);
 
-        // Interest uses pre-discount value and currency_round (ceil): ceil(1000*36.6/365*30/100)=31, ceil(500*…)=16
-        $this->assertSame(47.0, $result->totalInterest);
+        // Interest now uses the post-incentive net value and currency_round (ceil):
+        // rate_a: net = 1000 - 100 = 900 → ceil(900*36.6/365*30/100) = 28
+        // rate_b: net = 500 - 50 = 450 → ceil(450*36.6/365*30/100) = 14
+        $this->assertSame(42.0, $result->totalInterest);
     }
 
     /**

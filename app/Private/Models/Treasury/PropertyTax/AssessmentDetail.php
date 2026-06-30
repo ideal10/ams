@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property string $id
  * @property string $type
- * @property float $value The calculated value/cost for this assessment detail.
+ * @property float $value The calculated value/cost for this assessment detail, after any rate caps applied.
+ * @property float|null $uncapped_value The value before rate caps were applied; null when no cap fired.
  * @property float|null $interest The calculated interest for this assessment detail.
  * @property float|null $incentive_discount The calculated incentive discount for this assessment detail.
  * @property float|null $interest_discount The calculated interest discount for this assessment detail.

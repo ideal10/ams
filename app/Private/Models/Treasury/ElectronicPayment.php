@@ -64,12 +64,6 @@ class ElectronicPayment extends Model
             ->associate($payable);
     }
 
-    public function updateStatus(TransactionStatus $newStatus): void
-    {
-        $this->status = $newStatus;
-        $this->save();
-    }
-
     public function isOpenTransaction(): bool
     {
         return $this->status->isOpen();
@@ -81,22 +75,23 @@ class ElectronicPayment extends Model
         $this->save();
     }
 
-    public function setPaymentUrl(string $url): void
-    {
-        $this->payment_url = $url;
-        $this->save();
-    }
-
-    public function setServiceTransactionId(string $id): void
-    {
-        $this->service_transaction_id = $id;
-        $this->save();
-    }
-
-    public function setCus(string $cus): void
-    {
+    public function updateWithServiceData(
+        string $action,
+        mixed $data,
+        TransactionStatus $status,
+        ?string $payment_url = null,
+        ?string $service_transaction_id = null,
+        ?string $cus = null,
+        ?string $service_currency = null,
+        ?string $service_currency_rate = null
+    ): void {
+        $this->status = $status;
+        $this->payment_url = $payment_url;
+        $this->service_transaction_id = $service_transaction_id;
         $this->cus = $cus;
-        $this->save();
+        $this->service_currency = $service_currency;
+        $this->service_currency_rate = $service_currency_rate;
+        $this->insertServiceData($action, $data);
     }
 
     public function insertServiceData(string $action, mixed $data)
@@ -108,7 +103,6 @@ class ElectronicPayment extends Model
             'data' => $data,
         ];
         $this->service_data = $service_data;
-        $this->save();
     }
 
     public function payable(): MorphTo

@@ -3,6 +3,7 @@
 namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
@@ -62,9 +63,14 @@ class PropertyTaxController extends Controller
             ->withQueryString();
 
         $assessmentsPage = LengthAwarePaginator::resolveCurrentPage('assessments');
-        $assessmentsCollection = collect($this->taxService->calculate($property))
-            ->sortByDesc('fiscal_year')
-            ->values();
+        try {
+            $assessmentsCollection = collect($this->taxService->calculate($property))
+                ->sortByDesc('fiscal_year')
+                ->values();
+        } catch (PropertyTaxCalculationException) {
+            session()->flash('error', 'No fue posible calcular el impuesto predial en este momento. Por favor intente más tarde o comuníquese con la oficina de tesorería.');
+            $assessmentsCollection = collect();
+        }
         $assessments = new LengthAwarePaginator(
             $assessmentsCollection->forPage($assessmentsPage, 5),
             $assessmentsCollection->count(),

@@ -3,6 +3,7 @@
 namespace Tests\Public\Feature;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController;
 use App\Private\Models\Treasury\ElectronicPayment;
@@ -14,6 +15,7 @@ use App\Public\Http\Controllers\Page\ElectronicPaymentController;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 use Tests\TestCase;
@@ -131,7 +133,7 @@ class ElectronicPaymentTest extends TenantTestCase
 
         $request = Request::create('/webhook', 'POST', [
             'TicketId' => 'TICKET-001',
-            'TranState' => 'APPROVED',
+            'TranState' => 'OK',
             'TransValue' => 100,
             'PayCurrency' => 'COP',
             'CurrencyRate' => 1,
@@ -144,6 +146,7 @@ class ElectronicPaymentTest extends TenantTestCase
         $response = $service->updateTransaction($payment, $request);
 
         $this->assertSame('SUCCESS', $response->getData()->ReturnCode);
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
     }
 
     public function test_webhook_returns_fail_on_invalid_payload(): void
@@ -155,6 +158,89 @@ class ElectronicPaymentTest extends TenantTestCase
         $response = $service->updateTransaction(null, $request);
 
         $this->assertSame('FAIL_SYSTEM', $response->getData()->ReturnCode);
+    }
+
+    public function test_initiate_controller_returns_payment_url(): void
+    {
+        Http::fake([
+            '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'fake-token']),
+            '*/createTransactionPayment' => Http::response([
+                'ReturnCode' => 'SUCCESS',
+                'TicketId' => 'TICKET-HTTP-001',
+                'eCollectUrl' => 'https://test1.e-collect.com/pay/TICKET-HTTP-001',
+            ]),
+        ]);
+
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'test_mode' => true,
+            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+        ]));
+
+        $property = $this->makePropertyWithStatute();
+        $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'ecollect']);
+
+        $controller = app(ElectronicPaymentController::class);
+        $response = $controller->initiate($request, $property);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('https://test1.e-collect.com/pay/TICKET-HTTP-001', $response->getData(true)['payment_url']);
+        $this->assertDatabaseHas('electronic_payments', [
+            'service_transaction_id' => 'TICKET-HTTP-001',
+            'status' => TransactionStatus::PROCESSING->value,
+        ]);
+    }
+
+    public function test_initiate_controller_returns_422_when_no_active_setting(): void
+    {
+        $property = $this->makePropertyWithStatute();
+        $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'ecollect']);
+
+        $controller = app(ElectronicPaymentController::class);
+        $response = $controller->initiate($request, $property);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('error', $response->getData(true));
+    }
+
+    public function test_webhook_controller_resolves_payment_by_service_transaction_id(): void
+    {
+        Event::fake([ElectronicPaymentStatusUpdated::class]);
+
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'test_mode' => true,
+            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+        ]));
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 5000,
+            'currency' => 'COP',
+            'payable_id' => '01JXXXXXXXXXXXXXXXXXXX',
+            'payable_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice',
+        ]);
+        $payment->setServiceTransactionId('TICKET-HOOK-001');
+
+        $request = Request::create('/webhook', 'POST', [
+            'TicketId' => 'TICKET-HOOK-001',
+            'TranState' => 'OK',
+            'TransValue' => 5000,
+            'PayCurrency' => 'COP',
+        ]);
+
+        $controller = app(ElectronicPaymentWebhookController::class);
+        $response = $controller($request);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('SUCCESS', $response->getData()->ReturnCode);
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
     }
 }
 
