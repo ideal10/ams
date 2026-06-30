@@ -2,12 +2,14 @@
 
 namespace App\Admin\Http\Middleware;
 
-use Illuminate\Http\Request;
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
+use Illuminate\Http\Request;
 
 class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'admin';
+
+    protected string $flashPrefix = 'admin.';
 
     public function version(Request $request): ?string
     {

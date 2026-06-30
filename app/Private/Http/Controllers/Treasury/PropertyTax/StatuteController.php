@@ -49,7 +49,7 @@ class StatuteController extends Controller
 
         Statute::create($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto creado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Estatuto creado correctamente.');
     }
 
     public function edit(Statute $statute): Response
@@ -73,7 +73,7 @@ class StatuteController extends Controller
 
         $statute->update($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto actualizado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Estatuto actualizado correctamente.');
     }
 
     public function activeToggle(Statute $statute): RedirectResponse
@@ -87,6 +87,6 @@ class StatuteController extends Controller
     {
         $statute->delete();
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Estatuto eliminado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Estatuto eliminado correctamente.');
     }
 }

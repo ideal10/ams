@@ -36,7 +36,7 @@ class AuthenticatedSessionController extends Controller
             'username' => $validated['username'],
             'password' => $validated['password'],
         ], $validated['remember'])) {
-            return back()->with('error', 'The provided credentials do not match our records');
+            return back()->with('admin.error', 'The provided credentials do not match our records');
         }
 
         $request->session()->regenerate();
@@ -54,6 +54,6 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('admin.welcome')->with('success', 'Logged out');
+        return to_route('admin.welcome')->with('admin.success', 'Logged out');
     }
 }

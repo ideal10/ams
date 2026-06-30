@@ -76,6 +76,6 @@ class InterestDiscountController extends Controller
     {
         $interest_discount->delete();
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('success', 'Descuento interés eliminado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Descuento interés eliminado correctamente.');
     }
 }

@@ -9,6 +9,12 @@ use Inertia\Middleware;
 class HandleInertiaRequestsBase extends Middleware
 {
     /**
+     * Session key prefix for flash messages, scoped to each subapp to prevent
+     * flash leakage across the shared session store (e.g. 'private.', 'public.').
+     */
+    protected string $flashPrefix = '';
+
+    /**
      * Determines the current asset version.
      *
      * @see https://inertiajs.com/asset-versioning
@@ -25,12 +31,14 @@ class HandleInertiaRequestsBase extends Middleware
      */
     public function share(Request $request): array
     {
+        $p = $this->flashPrefix;
+
         return array_merge(parent::share($request), [
             'flash' => [
-                'error' => fn () => $request->session()->get('error'),
-                'warning' => fn () => $request->session()->get('warning'),
-                'success' => fn () => $request->session()->get('success'),
-                'info' => fn () => $request->session()->get('info'),
+                'error' => fn () => $request->session()->get("{$p}error"),
+                'warning' => fn () => $request->session()->get("{$p}warning"),
+                'success' => fn () => $request->session()->get("{$p}success"),
+                'info' => fn () => $request->session()->get("{$p}info"),
             ],
 
             'tenant' => function () {

@@ -2,10 +2,10 @@
 
 namespace App\Admin\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use App\Models\Tenant;
 use App\Admin\Http\Requests\StoreTenantRequest;
 use App\Admin\Http\Requests\UpdateTenantRequest;
+use App\Http\Controllers\Controller;
+use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -13,6 +13,7 @@ use Inertia\Response;
 class TenantController extends Controller
 {
     protected const INERTIA_PREFIX = 'tenants';
+
     protected const ROUTE_PREFIX = 'admin.tenants';
 
     public function index(): Response
@@ -21,11 +22,10 @@ class TenantController extends Controller
 
         $tenants = Tenant::query()
             ->with('domains')
-            ->when($filterSearch, fn ($q) =>
-                $q->where('name', 'like', '%' . $filterSearch . '%')
-                    ->orWhere('entity', 'like', '%' . $filterSearch . '%')
-                    ->orWhere('department', 'like', '%' . $filterSearch . '%')
-                    ->orWhereHas('domains', fn ($q) => $q->where('domain', 'like', '%' . $filterSearch . '%'))
+            ->when($filterSearch, fn ($q) => $q->where('name', 'like', '%'.$filterSearch.'%')
+                ->orWhere('entity', 'like', '%'.$filterSearch.'%')
+                ->orWhere('department', 'like', '%'.$filterSearch.'%')
+                ->orWhereHas('domains', fn ($q) => $q->where('domain', 'like', '%'.$filterSearch.'%'))
             )
             ->paginate(15)->withQueryString();
 
@@ -61,7 +61,7 @@ class TenantController extends Controller
             $tenant->createDomain($domain);
         }
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant creado exitosamente']);
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant creado exitosamente']);
     }
 
     public function edit(Tenant $tenant): Response
@@ -73,7 +73,7 @@ class TenantController extends Controller
 
         return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
             'tenant' => $tenant->load('domains'),
-            'databaseCredentials' => $database_credentials
+            'databaseCredentials' => $database_credentials,
         ]);
     }
 
@@ -99,7 +99,7 @@ class TenantController extends Controller
 
         $tenant->domains()->upsert($request->validated('domains'), ['domain']);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with(['success' => 'Tenant actualizado exitosamente']);
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant actualizado exitosamente']);
     }
 
     public function destroy(Tenant $tenant): RedirectResponse
@@ -108,7 +108,7 @@ class TenantController extends Controller
         $tenant->delete();
 
         return back()->with([
-            'success' => 'Tenant eliminado exitosamente',
+            'admin.success' => 'Tenant eliminado exitosamente',
         ]);
     }
 }
