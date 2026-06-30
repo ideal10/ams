@@ -343,6 +343,8 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('type');
             $table->decimal('value', 29, 2);
+            $table->decimal('gross_value', 29, 2)->nullable();
+            $table->decimal('net_value', 29, 2)->nullable();
             $table->decimal('interest', 29, 2)->nullable();
             $table->decimal('incentive_discount', 29, 2)->nullable();
             $table->decimal('interest_discount', 29, 2)->nullable();
