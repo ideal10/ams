@@ -45,7 +45,7 @@ const subtab = ref<string>('assessments');
 <template>
     <Layout title="Crear Estado de Cuenta Predial">
         <template #actions>
-            <ActionButtons enable-submit @submit="router.post(store(property).url)"></ActionButtons>
+            <ActionButtons enable-submit @submit="router.post(store(property))"></ActionButtons>
         </template>
 
         <ul class="nav nav-tabs">

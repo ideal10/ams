@@ -21,7 +21,7 @@ const { state } = useTableState({ applies_from_year: undefined });
 <template>
     <Layout title="Descuentos Incentivo">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -51,10 +51,10 @@ const { state } = useTableState({ applies_from_year: undefined });
                     <td class="text-center">{{ discount.applies_to_year ?? '—' }}</td>
                     <td class="text-center">{{ formatMonth(discount.applies_from_month) }}</td>
                     <td class="text-center">{{ formatMonth(discount.applies_to_month) }}</td>
-                    <RowActions @edit="router.get(edit(discount).url)"></RowActions>
+                    <RowActions @edit="router.get(edit(discount))"></RowActions>
                     <ActiveToggle
                         v-model="discount.is_active"
-                        @update:model-value="router.patch(activeToggle(discount).url)"
+                        @update:model-value="router.patch(activeToggle(discount))"
                     ></ActiveToggle>
                 </tr>
             </template>

@@ -14,8 +14,8 @@ const user = usePublicUser();
 const tenant = useTenant() as Tenant;
 
 const navbarItems = [
-    { href: homeIndex().url, label: 'Inicio', icon: 'house-door', routeName: 'public.home' },
-    { href: propertyTaxIndex().url, label: 'Impuesto Predial', icon: 'journals', routeName: 'public.property-tax.index' },
+    { href: homeIndex(), label: 'Inicio', icon: 'house-door', routeName: 'public.home' },
+    { href: propertyTaxIndex(), label: 'Impuesto Predial', icon: 'journals', routeName: 'public.property-tax.index' },
 ];
 
 const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
@@ -25,7 +25,7 @@ const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
     <BrandBar
         :title="tenant.name"
         subtitle="Portal de servicios"
-        :href="homeIndex().url"
+        :href="homeIndex()"
         icon="buildings-fill"
     >
         <div class="d-none d-lg-flex flex-grow-1 mx-4 align-self-stretch align-items-stretch">
@@ -59,7 +59,7 @@ const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
                     </li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
-                        <Link method="post" :href="logout().url" class="dropdown-item text-danger">
+                        <Link method="post" :href="logout()" class="dropdown-item text-danger">
                             <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
                         </Link>
                     </li>
@@ -67,10 +67,10 @@ const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
             </div>
 
             <template v-else>
-                <Link :href="loginCreate().url" class="btn btn-neutral d-none d-sm-inline-flex">
+                <Link :href="loginCreate()" class="btn btn-neutral d-none d-sm-inline-flex">
                     Iniciar sesión
                 </Link>
-                <Link :href="registerCreate().url" class="btn btn-compact-emerald">
+                <Link :href="registerCreate()" class="btn btn-compact-emerald">
                     Registrarse
                 </Link>
             </template>

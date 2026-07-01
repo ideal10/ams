@@ -26,13 +26,13 @@ defineProps<{ title?: string }>();
 
             <ul class="nav nav-pills flex-column mb-auto">
                 <li>
-                    <Link :href="tenantsIndex().url" class="nav-link link-body-emphasis">
+                    <Link :href="tenantsIndex()" class="nav-link link-body-emphasis">
                         Tenants
                     </Link>
                 </li>
 
                 <li>
-                    <Link :href="epsIndex().url" class="nav-link link-body-emphasis">
+                    <Link :href="epsIndex()" class="nav-link link-body-emphasis">
                         Electronic Payment Settings
                     </Link>
                 </li>
@@ -50,7 +50,7 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <button @click="router.post(logout().url)" class="nav-link link-body-emphasis btn btn-link p-0 text-start w-100">
+                    <button @click="router.post(logout())" class="nav-link link-body-emphasis btn btn-link p-0 text-start w-100">
                         Log out
                     </button>
                 </li>

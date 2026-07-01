@@ -20,7 +20,7 @@ const { state } = useTableState({ year: undefined, month: undefined });
 <template>
     <Layout title="Tasas de Interés">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -50,7 +50,7 @@ const { state } = useTableState({ year: undefined, month: undefined });
                     <td class="text-end">{{ formatFloat(interestRate.current_rate) }}%</td>
                     <ActiveToggle
                         v-model="interestRate.is_active"
-                        @update:model-value="router.patch(activeToggle(interestRate).url)"
+                        @update:model-value="router.patch(activeToggle(interestRate))"
                     ></ActiveToggle>
                 </tr>
             </template>

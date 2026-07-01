@@ -28,7 +28,7 @@ const form = useForm<Tenant>({
     <Layout title="Create Tenant">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.post(store().url)"
+                enable-submit @submit="form.post(store())"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

@@ -114,9 +114,9 @@ const taxTabs = [
     <Layout>
         <PageContainer>
             <nav aria-label="breadcrumb" class="mb-2" style="font-size: 0.8125rem;">
-                <Link :href="homeIndex().url" class="text-muted-pub text-decoration-none">Inicio</Link>
+                <Link :href="homeIndex()" class="text-muted-pub text-decoration-none">Inicio</Link>
                 <span class="text-muted-pub mx-1">/</span>
-                <Link :href="propertyTaxIndex().url" class="text-muted-pub text-decoration-none">Impuesto Predial</Link>
+                <Link :href="propertyTaxIndex()" class="text-muted-pub text-decoration-none">Impuesto Predial</Link>
                 <span class="text-muted-pub mx-1">/</span>
                 <span class="text-muted-pub">Detalle</span>
             </nav>

@@ -7,7 +7,7 @@ defineProps<{ property: PublicProperty }>();
 </script>
 
 <template>
-    <div class="card-pub card-pub-interactive h-100" @click="router.get(show(property.id).url)">
+    <div class="card-pub card-pub-interactive h-100" @click="router.get(show(property.id))">
         <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
             <div class="min-width-0">
                 <div class="page-eyebrow mb-1">

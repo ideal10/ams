@@ -21,7 +21,7 @@ const { state } = useTableState({ year: undefined });
 <template>
     <Layout title="Estatutos Prediales">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -58,10 +58,10 @@ const { state } = useTableState({ year: undefined });
                             {{ statute.has_incentive_discount_on_debt ? 'Sí' : 'No' }}
                         </span>
                     </td>
-                    <RowActions @edit="router.get(edit(statute).url)"></RowActions>
+                    <RowActions @edit="router.get(edit(statute))"></RowActions>
                     <ActiveToggle
                         v-model="statute.is_active"
-                        @update:model-value="router.patch(activeToggle(statute).url)"
+                        @update:model-value="router.patch(activeToggle(statute))"
                     ></ActiveToggle>
                 </tr>
             </template>

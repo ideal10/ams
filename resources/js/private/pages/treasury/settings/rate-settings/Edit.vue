@@ -43,7 +43,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Editar Tarifa Predial" :form="form" @submit="form.put(update(rateSetting).url)">
+    <FormPage title="Editar Tarifa Predial" :form="form" @submit="form.put(update(rateSetting))">
         <FormSection title="Configuración">
             <FormField id="statute-id" label="Estatuto" :error="form.errors.statute_id" required>
                 <SelectInput id="statute-id" v-model="form.statute_id" :options="statutes.map(s => ({ value: s.id!, label: s.name }))"></SelectInput>

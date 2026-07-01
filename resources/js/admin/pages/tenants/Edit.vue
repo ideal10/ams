@@ -19,7 +19,7 @@ const form = useForm(tenant);
     <Layout :title="`Edit Tenant: '${tenant.name}' (${tenant.id})`">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.put(update(tenant).url)"
+                enable-submit @submit="form.put(update(tenant))"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

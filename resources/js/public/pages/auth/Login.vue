@@ -23,7 +23,7 @@ const form = useForm<LoginForm>({
     <div class="auth-split">
         <aside class="auth-aside">
             <div>
-                <Link :href="homeIndex().url" class="d-inline-flex align-items-center gap-2 text-decoration-none">
+                <Link :href="homeIndex()" class="d-inline-flex align-items-center gap-2 text-decoration-none">
                     <span class="brand-mark">
                         <i class="bi bi-buildings-fill"></i>
                     </span>
@@ -73,7 +73,7 @@ const form = useForm<LoginForm>({
                 <h1 class="heading-card mb-1" style="font-size: 1.5rem; font-weight: 800;">Iniciar sesión</h1>
                 <p class="text-muted-pub mb-4">Ingresa tus credenciales para acceder a tu cuenta.</p>
 
-                <form @submit.prevent="form.post(store().url)" novalidate>
+                <form @submit.prevent="form.post(store())" novalidate>
                     <div class="form-floating mb-3">
                         <input
                             id="inputEmail"
@@ -121,7 +121,7 @@ const form = useForm<LoginForm>({
 
                 <p class="text-center text-muted-pub small mt-4 mb-0">
                     ¿No tienes cuenta?
-                    <Link :href="registerCreate().url" class="link-arrow ms-1">
+                    <Link :href="registerCreate()" class="link-arrow ms-1">
                         Regístrate aquí
                         <i class="bi bi-arrow-right"></i>
                     </Link>

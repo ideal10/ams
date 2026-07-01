@@ -15,7 +15,7 @@ const services = [
         title: 'Impuesto Predial',
         description: 'Consulta predios, avalúos, vigencias pendientes y realiza pagos en línea.',
         action: 'Acceder al módulo',
-        href: propertyTaxIndex().url,
+        href: propertyTaxIndex(),
         available: true,
     },
 ];

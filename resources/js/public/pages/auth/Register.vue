@@ -29,7 +29,7 @@ const form = useForm<RegisterForm>({
     <div class="auth-split">
         <aside class="auth-aside">
             <div>
-                <Link :href="homeIndex().url" class="d-inline-flex align-items-center gap-2 text-decoration-none">
+                <Link :href="homeIndex()" class="d-inline-flex align-items-center gap-2 text-decoration-none">
                     <span class="brand-mark">
                         <i class="bi bi-buildings-fill"></i>
                     </span>
@@ -79,7 +79,7 @@ const form = useForm<RegisterForm>({
                 <h1 class="heading-card mb-1" style="font-size: 1.5rem; font-weight: 800;">Crear cuenta</h1>
                 <p class="text-muted-pub mb-4">Completa tus datos para empezar a usar el portal.</p>
 
-                <form @submit.prevent="form.post(store().url)" novalidate>
+                <form @submit.prevent="form.post(store())" novalidate>
                     <div class="form-floating mb-3">
                         <input
                             id="inputName"
@@ -195,7 +195,7 @@ const form = useForm<RegisterForm>({
 
                 <p class="text-center text-muted-pub small mt-4 mb-0">
                     ¿Ya tienes cuenta?
-                    <Link :href="loginCreate().url" class="link-arrow ms-1">
+                    <Link :href="loginCreate()" class="link-arrow ms-1">
                         Inicia sesión
                         <i class="bi bi-arrow-right"></i>
                     </Link>

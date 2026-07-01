@@ -13,22 +13,22 @@ import { index as rateSettingsIndex } from '@/actions/App/Private/Http/Controlle
     <Layout title="Impuesto Predial">
         <div class="px-3">
             <div class="list-group">
-                <Link class="list-group-item list-group-item-action" :href="propertyTypesIndex().url">
+                <Link class="list-group-item list-group-item-action" :href="propertyTypesIndex()">
                     Tipos de predio
                 </Link>
-                <Link class="list-group-item list-group-item-action" :href="interestRatesIndex().url">
+                <Link class="list-group-item list-group-item-action" :href="interestRatesIndex()">
                     Tasas de interés
                 </Link>
-                <Link class="list-group-item list-group-item-action" :href="interestDiscountsIndex().url">
+                <Link class="list-group-item list-group-item-action" :href="interestDiscountsIndex()">
                     Descuentos de intereses
                 </Link>
-                <Link class="list-group-item list-group-item-action" :href="incentiveDiscountsIndex().url">
+                <Link class="list-group-item list-group-item-action" :href="incentiveDiscountsIndex()">
                     Descuentos incentivo
                 </Link>
-                <Link class="list-group-item list-group-item-action" :href="statutesIndex().url">
+                <Link class="list-group-item list-group-item-action" :href="statutesIndex()">
                     Estatutos prediales
                 </Link>
-                <Link class="list-group-item list-group-item-action" :href="rateSettingsIndex().url">
+                <Link class="list-group-item list-group-item-action" :href="rateSettingsIndex()">
                     Tarifas prediales
                 </Link>
             </div>

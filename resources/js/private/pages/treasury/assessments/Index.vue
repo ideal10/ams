@@ -26,7 +26,7 @@ const { state } = useTableState();
                 enable-create
                 enable-search
                 disable-go-back
-                @create="router.get(propertiesIndex({ to_route: routePrefixNested + '.create' }).url)"
+                @create="router.get(propertiesIndex({ to_route: routePrefixNested + '.create' }))"
                 @search="router.reload({ data: { ...state, page: undefined } })"
             ></ActionButtons>
         </template>
@@ -55,7 +55,7 @@ const { state } = useTableState();
                     v-for="assessment in items"
                     :key="assessment.id"
                     class="cursor-pointer"
-                    @dblclick="router.get(show(assessment).url)"
+                    @dblclick="router.get(show(assessment))"
                 >
                     <td class="text-center">{{ assessment.id }}</td>
                     <td class="text-center">{{ assessment.fiscal_year }}</td>

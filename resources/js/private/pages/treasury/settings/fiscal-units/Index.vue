@@ -43,14 +43,14 @@ const { state } = useTableState();
                     v-for="fiscalUnit in items"
                     :key="fiscalUnit.id"
                     class="cursor-pointer"
-                    @dblclick="router.get(show(fiscalUnit).url)"
+                    @dblclick="router.get(show(fiscalUnit))"
                 >
                     <td class="text-center">{{ fiscalUnit.id }}</td>
                     <td>{{ fiscalUnit.name }}</td>
                     <td class="text-end">{{ formatCurrency(fiscalUnit.latest_value?.value) }}</td>
                     <ActiveToggle
                         v-model="fiscalUnit.is_active"
-                        @update:model-value="router.patch(activeToggle(fiscalUnit).url)"
+                        @update:model-value="router.patch(activeToggle(fiscalUnit))"
                     ></ActiveToggle>
                 </tr>
             </template>

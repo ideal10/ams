@@ -10,7 +10,7 @@ defineProps<{ settings: ElectronicPaymentSetting[] }>();
 
 function destroy(setting: ElectronicPaymentSetting) {
     if (!confirm(`Delete "${setting.type}" setting?`)) return;
-    router.delete(destroyEps(setting).url);
+    router.delete(destroyEps(setting));
 }
 </script>
 
@@ -18,13 +18,13 @@ function destroy(setting: ElectronicPaymentSetting) {
     <Layout title="Electronic Payment Settings">
         <template #actions>
             <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
-                @create="router.get(create().url)"
+                @create="router.get(create())"
             ></ActionButtons>
         </template>
 
         <Table :headers="['ID', 'Tenant', 'Type', 'Active', 'Test Mode', 'Created At', 'Actions']">
             <template #rows>
-                <tr v-for="setting in settings" :key="setting.id" @dblclick="router.get(edit(setting).url)">
+                <tr v-for="setting in settings" :key="setting.id" @dblclick="router.get(edit(setting))">
                     <td class="text-center">{{ setting.id }}</td>
                     <td class="text-center">{{ (setting as any).tenant?.name ?? '—' }}</td>
                     <td class="text-center">{{ setting.type }}</td>
@@ -32,7 +32,7 @@ function destroy(setting: ElectronicPaymentSetting) {
                     <td class="text-center">{{ setting.test_mode ? 'Yes' : 'No' }}</td>
                     <td class="text-center">{{ $print.dates.timestamp(setting.created_at) }}</td>
                     <td class="text-center">
-                        <button class="btn btn-sm btn-outline-secondary me-1" @click="router.get(edit(setting).url)">Edit</button>
+                        <button class="btn btn-sm btn-outline-secondary me-1" @click="router.get(edit(setting))">Edit</button>
                         <button class="btn btn-sm btn-outline-danger" @click="destroy(setting)">Delete</button>
                     </td>
                 </tr>

@@ -13,7 +13,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Crear Tipo de Predio" :form="form" @submit="form.post(store().url)">
+    <FormPage title="Crear Tipo de Predio" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

@@ -25,7 +25,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Editar Estatuto Predial" :form="form" @submit="form.put(update(statute).url)">
+    <FormPage title="Editar Estatuto Predial" :form="form" @submit="form.put(update(statute))">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name" :error="form.errors.name"></TextInput>

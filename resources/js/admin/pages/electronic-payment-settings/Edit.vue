@@ -26,7 +26,7 @@ const form = useForm<ElectronicPaymentSetting>({
     <Layout :title="`Edit Setting: '${setting.type}' (#${setting.id})`">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.put(update(setting).url)"
+                enable-submit @submit="form.put(update(setting))"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

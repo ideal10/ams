@@ -32,7 +32,7 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
 <template>
     <Layout title="Tarifas Prediales">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -71,10 +71,10 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
                     <td class="text-center">{{ rs.applies_from_year }} – {{ rs.applies_to_year ?? '∞' }}</td>
                     <td class="text-center">{{ formatMonth(rs.applies_from_month) }}</td>
                     <td>{{ rs.statute?.name ?? '—' }}</td>
-                    <RowActions @edit="router.get(edit(rs).url)"></RowActions>
+                    <RowActions @edit="router.get(edit(rs))"></RowActions>
                     <ActiveToggle
                         v-model="rs.is_active"
-                        @update:model-value="router.patch(activeToggle(rs).url)"
+                        @update:model-value="router.patch(activeToggle(rs))"
                     ></ActiveToggle>
                 </tr>
             </template>

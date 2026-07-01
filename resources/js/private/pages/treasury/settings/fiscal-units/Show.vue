@@ -25,7 +25,7 @@ const { state } = useTableState({ value_year: undefined });
 <template>
     <Layout :title="`Unidad Monetaria: ${fiscalUnit.name}`">
         <template #actions>
-            <ActionButtons enable-search @search="router.get(index().url)"></ActionButtons>
+            <ActionButtons enable-search @search="router.get(index())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -49,7 +49,7 @@ const { state } = useTableState({ value_year: undefined });
                     <td class="text-end">{{ formatCurrency(value.value) }}</td>
                     <ActiveToggle
                         v-model="value.is_active"
-                        @update:model-value="router.patch(activeToggle(value).url)"
+                        @update:model-value="router.patch(activeToggle(value))"
                     ></ActiveToggle>
                 </tr>
             </template>

@@ -212,7 +212,7 @@ function reloadOwners() {
                     <td>{{ owner.name }}</td>
                     <InlineToggle
                         v-model="owner.is_main"
-                        @update:model-value="router.patch(mainOwnerToggle(owner).url)"
+                        @update:model-value="router.patch(mainOwnerToggle(owner))"
                     ></InlineToggle>
                 </tr>
             </template>

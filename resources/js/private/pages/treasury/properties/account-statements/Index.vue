@@ -11,7 +11,7 @@ const createRoutePrefix = 'private.treasury.properties.account_statements';
     <Layout title="Estados de Cuenta Predial">
         <template #actions>
             <ActionButtons enable-create disable-go-back
-                @create="router.get(propertiesIndex({ to_route: createRoutePrefix + '.create' }).url)"
+                @create="router.get(propertiesIndex({ to_route: createRoutePrefix + '.create' }))"
             ></ActionButtons>
         </template>
     </Layout>

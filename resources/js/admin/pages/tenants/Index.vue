@@ -23,7 +23,7 @@ watch(filters, (filters) => {
     <Layout title="Tenants">
         <template #actions>
             <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
-                @create="router.get(create().url)"
+                @create="router.get(create())"
             ></ActionButtons>
         </template>
 
@@ -36,7 +36,7 @@ watch(filters, (filters) => {
 
         <Table :headers="['Id', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
             <template #rows>
-                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(edit(tenant).url)">
+                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(edit(tenant))">
                     <td class="text-center">{{ tenant.id }}</td>
                     <td class="text-center">{{ tenant.name }}</td>
                     <td class="text-center">{{ tenant.entity }}</td>

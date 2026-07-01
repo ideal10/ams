@@ -23,7 +23,7 @@ const form = useForm<ElectronicPaymentSetting>({
     <Layout title="Create Electronic Payment Setting">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.post(store().url)"
+                enable-submit @submit="form.post(store())"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

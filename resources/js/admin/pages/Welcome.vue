@@ -128,7 +128,7 @@ function initialOf(name: string): string {
         <footer class="welcome-footer">
             <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
                 <span class="welcome-footer-text"><Copyright></Copyright></span>
-                <Link :href="dashboard().url" class="welcome-footer-link">
+                <Link :href="dashboard()" class="welcome-footer-link">
                     <i class="bi bi-shield-lock me-1"></i>
                     Acceso administrativo
                 </Link>
