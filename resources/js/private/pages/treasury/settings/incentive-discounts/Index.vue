@@ -6,7 +6,7 @@ import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
 import { formatMonth, formatFloat } from '@/private/formatting';

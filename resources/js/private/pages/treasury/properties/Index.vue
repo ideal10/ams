@@ -4,7 +4,7 @@ import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { index, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';

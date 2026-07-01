@@ -4,7 +4,7 @@ import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AssessmentController';
 import { formatCurrency, formatDecimal, formatDatetime } from '@/private/formatting';
