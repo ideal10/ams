@@ -6,7 +6,7 @@ use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Private\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
 use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
-use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +18,17 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
+        Authenticate::redirectUsing(function (Request $request) {
+            if (str_starts_with($request->path(), 'admin')) {
+                return route('admin.login');
+            }
+            if (str_starts_with($request->path(), 'private')) {
+                return route('private.login');
+            }
+
+            return route('public.login');
+        });
+
         $middleware->trustProxies(at: '*');
 
         $middleware->trimStrings(except: [
@@ -132,14 +143,6 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->render(function (AuthenticationException $e, Request $request) {
-            if (in_array('public', $e->guards())) {
-                return redirect()->route('public.login');
-            } elseif (in_array('private', $e->guards())) {
-                return redirect()->route('private.login');
-            } elseif (in_array('admin', $e->guards())) {
-                return redirect()->route('admin.login');
-            }
-        });
+        //
     })
     ->create();
