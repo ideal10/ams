@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAppName } from '@/shared/composables/useAppName';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { useAdminUser } from '../composables/useAdminUser';
 import { index as tenantsIndex } from '@/actions/App/Admin/Http/Controllers/TenantController';
 import { index as epsIndex } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
@@ -50,9 +50,9 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <button @click="router.post(logout())" class="nav-link link-body-emphasis btn btn-link p-0 text-start w-100">
+                    <Link :href="logout()" method="post" as="button" class="nav-link link-body-emphasis">
                         Log out
-                    </button>
+                    </Link>
                 </li>
             </ul>
         </section>
