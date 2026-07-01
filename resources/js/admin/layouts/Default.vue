@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAppName } from '@/shared/composables/useAppName';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { useAdminUser } from '../composables/useAdminUser';
 
 const appName = useAppName();
@@ -29,7 +29,7 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <Link :href="route('admin.electronic-payment-settings.index')" class="nav-link link-body-emphasis"">
+                    <Link :href="route('admin.electronic-payment-settings.index')" class="nav-link link-body-emphasis">
                         Electronic Payment Settings
                     </Link>
                 </li>
@@ -47,9 +47,9 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <Link method="post" :href="route('admin.logout')" class="nav-link link-body-emphasis">
+                    <button @click="router.post(route('admin.logout'))" class="nav-link link-body-emphasis btn btn-link p-0 text-start w-100">
                         Log out
-                    </Link>
+                    </button>
                 </li>
             </ul>
         </section>
