@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import { index as dashboard } from '@/actions/App/Admin/Http/Controllers/DashboardController';
 import { useAppName } from '@/shared/composables/useAppName';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
@@ -127,7 +128,7 @@ function initialOf(name: string): string {
         <footer class="welcome-footer">
             <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
                 <span class="welcome-footer-text"><Copyright></Copyright></span>
-                <Link :href="route('admin.dashboard')" class="welcome-footer-link">
+                <Link :href="dashboard().url" class="welcome-footer-link">
                     <i class="bi bi-shield-lock me-1"></i>
                     Acceso administrativo
                 </Link>

@@ -5,8 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './TenantForm.vue';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
-
-const routePrefix = 'admin.tenants';
+import { update } from '@/actions/App/Admin/Http/Controllers/TenantController';
 
 const { tenant, databaseCredentials } = defineProps<{
     tenant: Tenant,
@@ -20,7 +19,7 @@ const form = useForm(tenant);
     <Layout :title="`Edit Tenant: '${tenant.name}' (${tenant.id})`">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.put(route(routePrefix + '.update', tenant.id))"
+                enable-submit @submit="form.put(update(tenant).url)"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

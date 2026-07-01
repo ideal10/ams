@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -7,14 +7,12 @@ import Table from '@/shared/components/Table.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Tenant } from '@/shared/types/models/Tenant';
-import { watch } from 'vue';
-
-const routePrefix = 'admin.tenants';
+import { create, edit } from '@/actions/App/Admin/Http/Controllers/TenantController';
 
 defineProps<{ tenants: LengthAwarePaginator<Tenant> }>();
 
 const filters = ref({
-    search: route().queryParams?.search ?? null,
+    search: new URLSearchParams(window.location.search).get('search') ?? null,
 });
 watch(filters, (filters) => {
     router.reload({ data: { ...filters, page: null } });
@@ -25,7 +23,7 @@ watch(filters, (filters) => {
     <Layout title="Tenants">
         <template #actions>
             <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
-                @create="router.get(route(routePrefix + '.create'))"
+                @create="router.get(create().url)"
             ></ActionButtons>
         </template>
 
@@ -38,7 +36,7 @@ watch(filters, (filters) => {
 
         <Table :headers="['Id', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
             <template #rows>
-                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(route(routePrefix + '.edit', tenant.id))">
+                <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(edit(tenant).url)">
                     <td class="text-center">{{ tenant.id }}</td>
                     <td class="text-center">{{ tenant.name }}</td>
                     <td class="text-center">{{ tenant.entity }}</td>

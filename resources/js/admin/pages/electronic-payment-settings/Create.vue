@@ -4,8 +4,7 @@ import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './ElectronicPaymentSettingForm.vue';
 import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
-
-const routePrefix = 'admin.electronic-payment-settings';
+import { store } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
 
 defineProps<{ tenants: { id: string; name: string }[] }>();
 
@@ -24,7 +23,7 @@ const form = useForm<ElectronicPaymentSetting>({
     <Layout title="Create Electronic Payment Setting">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.post(route(routePrefix + '.store'))"
+                enable-submit @submit="form.post(store().url)"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>

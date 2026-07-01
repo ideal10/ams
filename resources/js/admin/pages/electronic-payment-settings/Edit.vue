@@ -4,8 +4,7 @@ import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './ElectronicPaymentSettingForm.vue';
 import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
-
-const routePrefix = 'admin.electronic-payment-settings';
+import { update } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
 
 const { setting, tenants } = defineProps<{
     setting: ElectronicPaymentSetting;
@@ -27,7 +26,7 @@ const form = useForm<ElectronicPaymentSetting>({
     <Layout :title="`Edit Setting: '${setting.type}' (#${setting.id})`">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.put(route(routePrefix + '.update', setting.id))"
+                enable-submit @submit="form.put(update(setting).url)"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>
