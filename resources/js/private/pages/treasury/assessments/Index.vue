@@ -7,13 +7,13 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AssessmentController';
+import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import { formatCurrency, formatDecimal, formatDatetime } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
 defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment> }>();
 
-const propertiesRoutePrefix = 'private.treasury.properties';
 const routePrefixNested = 'private.treasury.properties.assessments';
 
 const { state } = useTableState();
@@ -26,7 +26,7 @@ const { state } = useTableState();
                 enable-create
                 enable-search
                 disable-go-back
-                @create="router.get(route(propertiesRoutePrefix + '.index', { to_route: routePrefixNested + '.create' }))"
+                @create="router.get(propertiesIndex({ to_route: routePrefixNested + '.create' }).url)"
                 @search="router.reload({ data: { ...state, page: undefined } })"
             ></ActionButtons>
         </template>

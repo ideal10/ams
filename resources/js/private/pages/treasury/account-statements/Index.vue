@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import { formatDatetime } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -11,7 +12,6 @@ defineProps<{
     account_statements: LengthAwarePaginator<PropertyTaxAccountStatement>;
 }>();
 
-const propertiesRoutePrefix = 'private.treasury.properties';
 const subRoutePrefix = 'private.treasury.properties.account_statements';
 </script>
 
@@ -21,7 +21,7 @@ const subRoutePrefix = 'private.treasury.properties.account_statements';
             <ActionButtons
                 enable-create
                 disable-go-back
-                @create="router.get(route(propertiesRoutePrefix + '.index', { to_route: subRoutePrefix + '.create' }))"
+                @create="router.get(propertiesIndex({ to_route: subRoutePrefix + '.create' }).url)"
             ></ActionButtons>
         </template>
 
