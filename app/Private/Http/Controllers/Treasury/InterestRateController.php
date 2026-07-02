@@ -15,61 +15,37 @@ class InterestRateController extends Controller
 
     protected const ROUTE_PREFIX = 'private.treasury.interest_rates';
 
-    public function index(Request $request): Response
+    public function index(): Response
     {
-        $perPage = $request->input('perPage', 12);
-        $filterYear = $request->input('year');
-        $filterMonth = $request->input('month');
+        $rates = InterestRate::orderByDesc('applies_in_year')
+            ->get();
 
-        $interestRates = InterestRate::query()
-            ->orderByDesc('applies_in_year')->orderByDesc('applies_in_month')
-            ->when($filterYear, function ($q) use ($filterYear) {
-                $q->inYear($filterYear);
-            })
-            ->when($filterMonth, function ($q) use ($filterMonth) {
-                $q->inMonth($filterMonth);
-            })
-            ->paginate($perPage)->withQueryString();
+        $years = $rates->pluck('applies_in_year')->unique()->sortDesc()->values();
 
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['interestRates' => $interestRates]);
+        $matrix = $rates->groupBy('applies_in_year')
+            ->map(fn ($yearRates) => $yearRates->keyBy('applies_in_month'));
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+            'years' => $years,
+            'matrix' => $matrix,
+        ]);
     }
 
-    public function create(): Response
-    {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create');
-    }
-
-    public function store(Request $request): RedirectResponse
+    public function upsert(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'applies_in_year' => 'required|date_format:Y',
+            'applies_in_year' => 'required|integer|min:2000|max:2100',
             'applies_in_month' => 'required|integer|min:1|max:12',
             'late_rate' => 'required|numeric|min:0',
             'current_rate' => 'required|numeric|min:0',
         ]);
 
-        InterestRate::create($validated);
+        InterestRate::updateOrCreate(
+            ['applies_in_year' => $validated['applies_in_year'], 'applies_in_month' => $validated['applies_in_month']],
+            ['late_rate' => $validated['late_rate'], 'current_rate' => $validated['current_rate']]
+        );
 
-        return to_route(static::ROUTE_PREFIX.'.index');
-    }
-
-    public function edit(InterestRate $interestRate): Response
-    {
-        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['interestRate' => $interestRate]);
-    }
-
-    public function update(Request $request, InterestRate $interestRate): RedirectResponse
-    {
-        $validated = $request->validate([
-            'applies_in_year' => 'required|date_format:Y',
-            'applies_in_month' => 'required|integer|min:1|max:12',
-            'late_rate' => 'required|numeric|min:0',
-            'current_rate' => 'required|numeric|min:0',
-        ]);
-
-        $interestRate->update($validated);
-
-        return to_route(static::ROUTE_PREFIX.'.index');
+        return back()->with('private.success', 'Tasa de interés guardada correctamente.');
     }
 
     public function activeToggle(InterestRate $interestRate): RedirectResponse
@@ -83,6 +59,6 @@ class InterestRateController extends Controller
     {
         $interestRate->delete();
 
-        return to_route(static::ROUTE_PREFIX.'.index');
+        return back()->with('private.success', 'Tasa de interés eliminada correctamente.');
     }
 }

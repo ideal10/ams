@@ -8,12 +8,12 @@ import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { create, show, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
 import { formatMonth } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 
-defineProps<{ statutes: LengthAwarePaginator<PropertyTaxStatute> }>();
+defineProps<{ statutes: LengthAwarePaginator<PropertyTaxStatute & { rates_count: number }> }>();
 
 const { state } = useTableState({ year: undefined });
 </script>
@@ -36,6 +36,7 @@ const { state } = useTableState({ year: undefined });
             <template #headers>
                 <th>Id</th>
                 <th>Nombre</th>
+                <th class="text-center">Tarifas</th>
                 <th>Vigencia Inicial</th>
                 <th>Vigencia Final</th>
                 <th>Inicio Interés</th>
@@ -46,7 +47,14 @@ const { state } = useTableState({ year: undefined });
             <template #rows="{ items }">
                 <tr v-for="statute in items" :key="statute.id">
                     <td class="text-center">{{ statute.id }}</td>
-                    <td>{{ statute.name }}</td>
+                    <td>
+                        <button type="button" class="btn btn-link p-0 text-start fw-medium" @click="router.get(show(statute))">
+                            {{ statute.name }}
+                        </button>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-secondary">{{ statute.rates_count }}</span>
+                    </td>
                     <td class="text-center">{{ statute.applies_from_year ?? '—' }}</td>
                     <td class="text-center">{{ statute.applies_to_year ?? '—' }}</td>
                     <td class="text-center">

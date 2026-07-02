@@ -20,12 +20,20 @@ class StatuteController extends Controller
         $filter_year = request('year');
 
         $statutes = Statute::query()
+            ->withCount('rates')
             ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
             ->orderByDesc('applies_from_year')
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['statutes' => $statutes]);
+    }
+
+    public function show(Statute $statute): Response
+    {
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
+            'statute' => $statute->load(['rates.filters', 'rates.caps']),
+        ]);
     }
 
     public function create(): Response

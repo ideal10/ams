@@ -12,6 +12,9 @@ import { index as fiscalUnitsIndex } from '@/routes/private/treasury/fiscal_unit
 import { index as interestRatesIndex } from '@/routes/private/treasury/interest_rates/index';
 import { index as propertyTypesIndex } from '@/routes/private/treasury/property_tax_settings/property_types/index';
 import { index as statutesIndex } from '@/routes/private/treasury/property_tax_settings/statutes/index';
+import { index as rateSettingsIndex } from '@/routes/private/treasury/property_tax_settings/rate_settings/index';
+import { index as rateFiltersIndex } from '@/routes/private/treasury/property_tax_settings/rate_filters/index';
+import { index as rateCapsIndex } from '@/routes/private/treasury/property_tax_settings/rate_caps/index';
 import { index as incentiveDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/incentive_discounts/index';
 import { index as interestDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/interest_discounts/index';
 
@@ -120,6 +123,21 @@ const logoutUrl = '/private/logout';
                                     class="dropdown-item px-1"
                                     :class="{ active: isActive(statutesIndex()) }"
                                 >Estatutos</Link>
+                                <Link
+                                    :href="rateSettingsIndex()"
+                                    class="dropdown-item px-1"
+                                    :class="{ active: isActive(rateSettingsIndex()) }"
+                                >Tarifas</Link>
+                                <Link
+                                    :href="rateFiltersIndex()"
+                                    class="dropdown-item px-1"
+                                    :class="{ active: isActive(rateFiltersIndex()) }"
+                                >Filtros de Tarifa</Link>
+                                <Link
+                                    :href="rateCapsIndex()"
+                                    class="dropdown-item px-1"
+                                    :class="{ active: isActive(rateCapsIndex()) }"
+                                >Topes de Tarifa</Link>
                             </div>
                         </div>
                     </div>

@@ -7,14 +7,32 @@ import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
 import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateSettingController';
+import { formatFloat } from '@/private/formatting';
 import type { PropertyTaxRateSetting } from '@/private/types/treasury/settings/PropertyTaxRateSetting';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxRateFilter } from '@/private/types/treasury/settings/PropertyTaxRateFilter';
+import type { PropertyTaxRateCap } from '@/private/types/treasury/settings/PropertyTaxRateCap';
+
+const filterTypeLabels: Record<string, string> = {
+    stratum_matches: 'Estrato coincide',
+    property_type_matches: 'Tipo de predio',
+    economic_destination_matches: 'Destino económico',
+    economic_destination_code_matches: 'Código de destino económico',
+    appraisal_in_fiscal_unit_range: 'Avalúo en rango de unidad fiscal',
+};
+
+const capTypeLabels: Record<string, string> = {
+    prev_amount_percentage: '% del monto anterior',
+    prev_amount_percentage_increase: '% de incremento sobre monto anterior',
+    law44_of_1990: 'Ley 44 de 1990',
+    law1995_of_2019: 'Ley 1995 de 2019',
+};
 
 const props = defineProps<{
     rateSetting: PropertyTaxRateSetting & { statute?: PropertyTaxStatute };
     statutes: Pick<PropertyTaxStatute, 'id' | 'name'>[];
-    rateFilters: Pick<PropertyTaxRateFilter, 'id' | 'type'>[];
+    rateFilters: (Pick<PropertyTaxRateFilter, 'id' | 'type' | 'values'>)[];
+    rateCaps: (Pick<PropertyTaxRateCap, 'id' | 'type' | 'values' | 'priority'>)[];
 }>();
 
 const rateTypeOptions = [
@@ -36,10 +54,21 @@ const form = useForm({
     has_incentive_discount: props.rateSetting.has_incentive_discount,
     has_interest: props.rateSetting.has_interest,
     has_interest_discount: props.rateSetting.has_interest_discount,
-    statute_id: props.rateSetting.statute?.id ?? null,
-    filter_id: null as number | null,
+    statute_id: props.rateSetting.statute?.id ?? null as number | null,
+    filter_ids: (props.rateSetting.filters ?? []).map((f) => f.id!),
+    cap_ids: (props.rateSetting.caps ?? []).map((c) => c.id!),
     parent_rate_id: props.rateSetting.parent?.id ?? null,
 });
+
+function toggleFilter(id: number) {
+    const idx = form.filter_ids.indexOf(id);
+    idx === -1 ? form.filter_ids.push(id) : form.filter_ids.splice(idx, 1);
+}
+
+function toggleCap(id: number) {
+    const idx = form.cap_ids.indexOf(id);
+    idx === -1 ? form.cap_ids.push(id) : form.cap_ids.splice(idx, 1);
+}
 </script>
 
 <template>
@@ -50,9 +79,6 @@ const form = useForm({
             </FormField>
             <FormField id="type" label="Tipo" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="rateTypeOptions"></SelectInput>
-            </FormField>
-            <FormField v-if="rateFilters.length > 0" id="filter-id" label="Filtro (opcional)">
-                <SelectInput id="filter-id" v-model="form.filter_id" placeholder="Sin filtro" :options="rateFilters.map(rf => ({ value: rf.id!, label: rf.type }))"></SelectInput>
             </FormField>
         </FormSection>
 
@@ -92,6 +118,48 @@ const form = useForm({
             </FormField>
             <FormField id="has-interest-discount" label="">
                 <BooleanInput id="has-interest-discount" label="Descuento de interés" v-model="form.has_interest_discount"></BooleanInput>
+            </FormField>
+        </FormSection>
+
+        <FormSection v-if="rateFilters.length > 0" title="Filtros">
+            <FormField id="filter-ids" label="Filtros aplicables">
+                <div class="d-flex flex-column gap-1">
+                    <div v-for="rf in rateFilters" :key="rf.id" class="form-check">
+                        <input
+                            :id="`filter-${rf.id}`"
+                            class="form-check-input"
+                            type="checkbox"
+                            :value="rf.id"
+                            :checked="form.filter_ids.includes(rf.id!)"
+                            @change="toggleFilter(rf.id!)"
+                        >
+                        <label :for="`filter-${rf.id}`" class="form-check-label">
+                            <span class="fw-medium">{{ filterTypeLabels[rf.type] ?? rf.type }}</span>
+                            <span class="text-muted small ms-1">{{ rf.values?.join(', ') }}</span>
+                        </label>
+                    </div>
+                </div>
+            </FormField>
+        </FormSection>
+
+        <FormSection v-if="rateCaps.length > 0" title="Topes">
+            <FormField id="cap-ids" label="Topes aplicables">
+                <div class="d-flex flex-column gap-1">
+                    <div v-for="cap in rateCaps" :key="cap.id" class="form-check">
+                        <input
+                            :id="`cap-${cap.id}`"
+                            class="form-check-input"
+                            type="checkbox"
+                            :value="cap.id"
+                            :checked="form.cap_ids.includes(cap.id!)"
+                            @change="toggleCap(cap.id!)"
+                        >
+                        <label :for="`cap-${cap.id}`" class="form-check-label">
+                            <span class="fw-medium">{{ capTypeLabels[cap.type] ?? cap.type }}</span>
+                            <span class="text-muted small ms-1">{{ formatFloat(cap.values?.[0] ?? 0) }}% — Prioridad: {{ cap.priority }}</span>
+                        </label>
+                    </div>
+                </div>
             </FormField>
         </FormSection>
     </FormPage>

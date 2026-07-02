@@ -44,5 +44,9 @@ class TenantTestCase extends TestCase
         ]);
 
         tenancy()->initialize($this->tenant);
+
+        $tenantHost = 'testing.'.config('tenancy.central_domains')[0];
+        $this->baseUrl = "http://{$tenantHost}";
+        $this->app['url']->forceRootUrl("http://{$tenantHost}");
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Models\Treasury\PropertyTax\RateCap;
 use App\Private\Models\Treasury\PropertyTax\RateFilter;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -43,7 +44,9 @@ class RateSettingController extends Controller
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'statutes' => Statute::orderBy('name')->get(['id', 'name']),
-            'rateFilters' => RateFilter::orderBy('type')->get(['id', 'type']),
+            'rateFilters' => RateFilter::orderBy('type')->get(['id', 'type', 'values']),
+            'rateCaps' => RateCap::orderBy('priority')->get(['id', 'type', 'values', 'priority']),
+            'preselectedStatuteId' => request()->integer('statute_id') ?: null,
         ]);
     }
 
@@ -62,11 +65,16 @@ class RateSettingController extends Controller
             'has_interest' => 'boolean',
             'has_interest_discount' => 'boolean',
             'statute_id' => 'required|exists:property_tax_statutes,id',
-            'filter_id' => 'nullable|exists:property_tax_rate_filters,id',
             'parent_rate_id' => 'nullable|exists:property_tax_rate_settings,id',
+            'filter_ids' => 'nullable|array',
+            'filter_ids.*' => 'exists:property_tax_rate_filters,id',
+            'cap_ids' => 'nullable|array',
+            'cap_ids.*' => 'exists:property_tax_rate_caps,id',
         ]);
 
-        RateSetting::create($validated);
+        $rateSetting = RateSetting::create($validated);
+        $rateSetting->filters()->sync($validated['filter_ids'] ?? []);
+        $rateSetting->caps()->sync($validated['cap_ids'] ?? []);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa creada correctamente.');
     }
@@ -74,9 +82,10 @@ class RateSettingController extends Controller
     public function edit(RateSetting $rate_setting): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
-            'rateSetting' => $rate_setting->load(['statute', 'filters']),
+            'rateSetting' => $rate_setting->load(['statute', 'filters', 'caps']),
             'statutes' => Statute::orderBy('name')->get(['id', 'name']),
-            'rateFilters' => RateFilter::orderBy('type')->get(['id', 'type']),
+            'rateFilters' => RateFilter::orderBy('type')->get(['id', 'type', 'values']),
+            'rateCaps' => RateCap::orderBy('priority')->get(['id', 'type', 'values', 'priority']),
         ]);
     }
 
@@ -95,11 +104,16 @@ class RateSettingController extends Controller
             'has_interest' => 'boolean',
             'has_interest_discount' => 'boolean',
             'statute_id' => 'required|exists:property_tax_statutes,id',
-            'filter_id' => 'nullable|exists:property_tax_rate_filters,id',
             'parent_rate_id' => 'nullable|exists:property_tax_rate_settings,id',
+            'filter_ids' => 'nullable|array',
+            'filter_ids.*' => 'exists:property_tax_rate_filters,id',
+            'cap_ids' => 'nullable|array',
+            'cap_ids.*' => 'exists:property_tax_rate_caps,id',
         ]);
 
         $rate_setting->update($validated);
+        $rate_setting->filters()->sync($validated['filter_ids'] ?? []);
+        $rate_setting->caps()->sync($validated['cap_ids'] ?? []);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa actualizada correctamente.');
     }

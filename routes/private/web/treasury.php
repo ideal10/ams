@@ -26,8 +26,10 @@ Route::name('treasury.')->prefix('treasury')
         Route::delete('fiscal_unit_values/{fiscal_unit_value}', [Treasury\FiscalUnitValueController::class, 'destroy'])
             ->name('fiscal_unit_values.destroy');
 
+        Route::post('interest_rates/upsert', [Treasury\InterestRateController::class, 'upsert'])
+            ->name('interest_rates.upsert');
         Route::resource('interest_rates', Treasury\InterestRateController::class)
-            ->except(['show']);
+            ->only(['index', 'destroy']);
         Route::patch('interest_rates/{interest_rate}/active_toggle', [Treasury\InterestRateController::class, 'activeToggle'])
             ->name('interest_rates.active_toggle');
 
@@ -93,11 +95,17 @@ Route::name('treasury.')->prefix('treasury')
                 ->name('interest_discounts.active_toggle');
 
             Route::resource('statutes', PropertyTax\StatuteController::class)
-                ->except(['show']);
+                ->except([]);
             Route::patch('statutes/{statute}/active_toggle', [PropertyTax\StatuteController::class, 'activeToggle'])
                 ->name('statutes.active_toggle');
 
             Route::resource('rate_settings', PropertyTax\RateSettingController::class)
+                ->except(['show']);
+
+            Route::resource('rate_filters', PropertyTax\RateFilterController::class)
+                ->except(['show']);
+
+            Route::resource('rate_caps', PropertyTax\RateCapController::class)
                 ->except(['show']);
             Route::patch('rate_settings/{rate_setting}/active_toggle', [PropertyTax\RateSettingController::class, 'activeToggle'])
                 ->name('rate_settings.active_toggle');
