@@ -2,7 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { index as accountStatementsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
+import { index as accountStatementsIndex } from '@/routes/private/treasury/account_statements/index';
 </script>
 
 <template>

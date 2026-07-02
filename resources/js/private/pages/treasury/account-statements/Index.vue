@@ -3,13 +3,17 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
+import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import { formatDatetime } from '@/private/formatting';
+import { formatDate, formatDatetime } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
+import type { Property } from '@/private/types/treasury/Property';
+
+type AccountStatementWithProperty = PropertyTaxAccountStatement & { property?: Property };
 
 defineProps<{
-    account_statements: LengthAwarePaginator<PropertyTaxAccountStatement>;
+    account_statements: LengthAwarePaginator<AccountStatementWithProperty>;
 }>();
 
 const subRoutePrefix = 'private.treasury.properties.account_statements';
@@ -30,21 +34,33 @@ const subRoutePrefix = 'private.treasury.properties.account_statements';
             empty-title="No hay estados de cuenta registrados."
         >
             <template #headers>
-                <th>Id</th>
+                <th>#</th>
+                <th>Predio</th>
                 <th>Vigencias</th>
                 <th>Válido Hasta</th>
-                <th>Dirección IP</th>
-                <th>Fecha Generación</th>
-                <th>Fecha Modificación</th>
+                <th>Generado</th>
+                <th></th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="account_statement in items" :key="account_statement.id">
-                    <td class="text-center">{{ account_statement.id }}</td>
-                    <td class="text-center">{{ account_statement.years.join(', ') }}</td>
-                    <td class="text-center">{{ formatDatetime(account_statement.valid_before) }}</td>
-                    <td class="text-center">{{ account_statement.ip }}</td>
-                    <td class="text-center">{{ formatDatetime(account_statement.created_at) }}</td>
-                    <td class="text-center">{{ formatDatetime(account_statement.updated_at) }}</td>
+                <tr v-for="account_statement in items" :key="account_statement.id"
+                    :class="{ 'table-secondary': account_statement.deleted_at }">
+                    <td>{{ account_statement.consecutive }}</td>
+                    <td>{{ account_statement.property?.cadastral_code ?? '—' }}</td>
+                    <td>{{ account_statement.years.join(', ') }}</td>
+                    <td>{{ formatDate(account_statement.valid_before) }}</td>
+                    <td>{{ formatDatetime(account_statement.created_at) }}</td>
+                    <td class="text-end text-nowrap">
+                        <template v-if="account_statement.property">
+                            <button
+                                class="btn btn-sm btn-outline-secondary"
+                                @click="router.get(show({ property: account_statement.property!, account_statement }).url)"
+                            >Ver</button>
+                            <a
+                                :href="download({ property: account_statement.property!, account_statement }).url"
+                                class="btn btn-sm btn-outline-primary ms-1"
+                            >PDF</a>
+                        </template>
+                    </td>
                 </tr>
             </template>
         </ResourceTable>
