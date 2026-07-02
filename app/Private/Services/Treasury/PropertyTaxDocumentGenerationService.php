@@ -124,6 +124,7 @@ class PropertyTaxDocumentGenerationService
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         $invoice = DB::transaction(fn () => Invoice::create([
+            'property_id' => $property->id,
             'consecutive' => Invoice::max('consecutive') + 1,
             'amount' => $amount + $adminCharge,
             'administrative_charge' => $adminCharge ?: null,
@@ -168,6 +169,27 @@ class PropertyTaxDocumentGenerationService
         ?CarbonInterface $to = null,
         ?CarbonInterface $now = null,
     ): AccountStatement {
+        return $this->buildAccountStatement(
+            property: $property,
+            interest_enabled: $interest_enabled,
+            incentive_discount_enabled: $incentive_discount_enabled,
+            interest_discount_enabled: $interest_discount_enabled,
+            to: $to,
+            now: $now,
+        )['account_statement'];
+    }
+
+    /**
+     * @return array{account_statement: AccountStatement, assessments: array<Assessment>}
+     */
+    protected function buildAccountStatement(
+        Property $property,
+        bool $interest_enabled,
+        bool $incentive_discount_enabled,
+        bool $interest_discount_enabled,
+        ?CarbonInterface $to,
+        ?CarbonInterface $now,
+    ): array {
         $now ??= Carbon::now();
         $calculation_result = $this->calculateAssessments(
             property: $property,
@@ -185,12 +207,14 @@ class PropertyTaxDocumentGenerationService
             ? $this->due_date_resolver->resolve($assessments, $statute, $now)
             : $now->copy()->addDays(30);
 
-        return new AccountStatement([
+        $account_statement = new AccountStatement([
+            'property_id' => $property->id,
             'years' => $calculation_result['years'],
             'valid_before' => $validBefore,
             'administrative_charge' => $adminCharge ?: null,
-            'assessments' => $assessments,
         ]);
+
+        return ['account_statement' => $account_statement, 'assessments' => $assessments];
     }
 
     public function generateAndPersistAccountStatementForProperty(
@@ -201,7 +225,10 @@ class PropertyTaxDocumentGenerationService
         ?CarbonInterface $to = null,
         ?CarbonInterface $now = null,
     ): AccountStatement {
-        $account_statement = $this->generateAccountStatementForProperty(
+        [
+            'account_statement' => $account_statement,
+            'assessments' => $assessments,
+        ] = $this->buildAccountStatement(
             property: $property,
             interest_enabled: $interest_enabled,
             incentive_discount_enabled: $incentive_discount_enabled,
@@ -210,7 +237,11 @@ class PropertyTaxDocumentGenerationService
             now: $now,
         );
 
-        $account_statement->save();
+        DB::transaction(function () use ($account_statement, $assessments) {
+            $account_statement->consecutive = AccountStatement::max('consecutive') + 1;
+            $account_statement->save();
+            $account_statement->assessments()->attach($assessments);
+        });
 
         return $account_statement;
     }

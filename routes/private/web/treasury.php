@@ -40,21 +40,40 @@ Route::name('treasury.')->prefix('treasury')
         Route::patch('properties/owners/{property_owner}/main_toggle', [Treasury\PropertyController::class, 'mainOwnerToggle'])
             ->name('properties.owners.main_toggle');
 
-        Route::get('assessments/{assessment}', [PropertyTax\AssessmentController::class, 'show'])
-            ->withTrashed()
-            ->name('assessments.show');
+        Route::resource('invoices', PropertyTax\InvoiceController::class)
+            ->only(['index']);
 
         Route::resource('account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
             ->only(['index']);
 
-        Route::resource('properties.assessments', PropertyTax\AssessmentController::class)
-            ->withTrashed()
-            ->only(['index', 'create']);
-
         Route::resource('properties.account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
-            ->only(['index', 'create', 'store']);
+            ->only(['index', 'create', 'store', 'show']);
+        Route::get('properties/{property}/account_statements/{account_statement}/download', [PropertyTax\AccountStatementController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.account_statements.download');
+
+        Route::resource('properties.invoices', PropertyTax\InvoiceController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show', 'destroy']);
+        Route::patch('properties/{property}/invoices/{invoice}/trashed_toggle', [PropertyTax\InvoiceController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.invoices.trashed_toggle');
+        Route::get('properties/{property}/invoices/{invoice}/download', [PropertyTax\InvoiceController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.invoices.download');
+
+        Route::resource('mass_invoice_generations', PropertyTax\MassInvoiceGenerationController::class)
+            ->only(['index', 'create', 'store', 'show']);
+        Route::get('mass_invoice_generations/{mass_invoice_generation}/download', [PropertyTax\MassInvoiceGenerationController::class, 'download'])
+            ->name('mass_invoice_generations.download');
+
+        Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)
+            ->only(['index', 'create', 'store', 'show'])
+            ->parameters(['mass_account_statement_generations' => 'generation']);
+        Route::get('mass_account_statement_generations/{generation}/download', [PropertyTax\MassAccountStatementGenerationController::class, 'download'])
+            ->name('mass_account_statement_generations.download');
 
         /* - Property Tax - */
 
