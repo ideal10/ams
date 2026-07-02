@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Private\Jobs\Treasury;
+
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Exports\Treasury\MassAccountStatementExport;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Throwable;
+
+class GenerateMassAccountStatements implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $timeout = 10800;
+
+    public function __construct(public MassAccountStatementGeneration $massAccountStatementGeneration) {}
+
+    public function handle(PropertyTaxDocumentGenerationService $documentService): void
+    {
+        $batch = $this->massAccountStatementGeneration;
+
+        $query = Property::query()
+            ->when($batch->property_type_ids, fn ($q) => $q->whereHas(
+                'records',
+                fn ($q) => $q->whereIn('property_type_id', $batch->property_type_ids)
+            ));
+
+        $total = $query->count();
+        $batch->update(['state' => 'processing', 'total_count' => $total, 'processed_count' => 0, 'log_entries' => []]);
+
+        $log = [];
+        $i = 0;
+        $errors = 0;
+
+        $query->lazy()->each(function (Property $property) use ($documentService, $batch, &$log, &$i, &$errors) {
+            try {
+                $statement = $documentService->generateAndPersistAccountStatementForProperty($property);
+                $statement->mass_account_statement_generation_id = $batch->id;
+                $statement->save();
+
+                $log[] = [
+                    'type' => 'success',
+                    'cadastral_code' => $property->cadastral_code,
+                    'message' => 'Estado de cuenta generado correctamente',
+                    'timestamp' => now()->toIso8601String(),
+                ];
+            } catch (PropertyTaxCalculationException $e) {
+                $errors++;
+                $log[] = [
+                    'type' => 'error',
+                    'cadastral_code' => $property->cadastral_code,
+                    'message' => $e->getMessage(),
+                    'timestamp' => now()->toIso8601String(),
+                ];
+            }
+
+            $i++;
+            $batch->increment('processed_count');
+
+            if ($i % 10 === 0) {
+                $batch->update(['log_entries' => $log]);
+            }
+        });
+
+        $exportPath = (new MassAccountStatementExport)->generate($batch);
+
+        $batch->update([
+            'state' => $errors === 0 ? 'completed' : 'failed',
+            'log_entries' => $log,
+            'path' => $exportPath,
+        ]);
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        $this->massAccountStatementGeneration->update(['state' => 'failed']);
+    }
+}
