@@ -16,7 +16,7 @@ defineProps<{ paginator: LengthAwarePaginator<any> }>();
             >
                 <Link
                     v-if="link.url"
-                    :href="link"
+                    :href="link.url"
                     class="page-link"
                     preserve-state
                     preserve-scroll
