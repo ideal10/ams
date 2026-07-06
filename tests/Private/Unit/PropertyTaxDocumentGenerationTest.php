@@ -5,6 +5,7 @@ namespace Tests\Private\Unit;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -331,5 +332,45 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             interest_enabled: false,
             now: Carbon::parse('2026-02-01'),
         );
+    }
+
+    public function test_can_generate_persuasive_notice_with_year_selection_and_own_consecutive(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025, 'interest_start_year' => 2027]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        $notice = $service->generateAndPersistPersuasiveNoticeForProperty(
+            property: $property,
+            filter_years: [2026],
+            notice_date: Carbon::parse('2026-01-15'),
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertEquals(1, $notice->consecutive);
+        $this->assertEquals([2026], $notice->years);
+        $this->assertEquals(100, $notice->amount);
+        $this->assertEquals('2026-01-15', $notice->notice_date->toDateString());
+        $this->assertCount(1, $notice->assessments);
+
+        $second = $service->generateAndPersistPersuasiveNoticeForProperty(
+            property: $property,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertEquals(2, $second->consecutive);
+        $this->assertEquals('2026-02-01', $second->notice_date->toDateString());
     }
 }

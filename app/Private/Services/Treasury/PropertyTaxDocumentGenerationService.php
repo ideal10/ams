@@ -7,6 +7,7 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -306,6 +307,50 @@ class PropertyTaxDocumentGenerationService
         ]);
 
         return ['account_statement' => $account_statement, 'assessments' => $assessments];
+    }
+
+    public function generateAndPersistPersuasiveNoticeForProperty(
+        Property $property,
+        ?array $filter_years = null,
+        ?CarbonInterface $notice_date = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
+        ?CarbonInterface $now = null,
+    ): PersuasiveNotice {
+        $now ??= Carbon::now();
+
+        $calculation_result = $this->calculateAssessments(property: $property, now: $now);
+
+        $assessments = $filter_years !== null
+            ? array_values(array_filter(
+                $calculation_result['assessments'],
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $calculation_result['assessments'];
+
+        $adminCharge = $this->resolveAdministrativeCharge($assessments);
+
+        $amount = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
+            0.0,
+        );
+
+        $this->assertDebtWithinRange($amount + $adminCharge, $minimum_debt, $maximum_debt);
+
+        $notice = DB::transaction(fn () => PersuasiveNotice::create([
+            'property_id' => $property->id,
+            'consecutive' => PersuasiveNotice::max('consecutive') + 1,
+            'amount' => $amount + $adminCharge,
+            'administrative_charge' => $adminCharge ?: null,
+            'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
+            'notice_date' => $notice_date ?? $now,
+            'ip' => request()?->ip(),
+        ]));
+
+        $notice->assessments()->attach($assessments);
+
+        return $notice;
     }
 
     public function generateAndPersistAccountStatementForProperty(
