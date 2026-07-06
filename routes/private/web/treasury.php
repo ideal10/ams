@@ -88,6 +88,9 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('mass_account_statement_generations/{generation}/download', [PropertyTax\MassAccountStatementGenerationController::class, 'download'])
             ->name('mass_account_statement_generations.download');
 
+        Route::get('notifications', [PropertyTax\NotificationController::class, 'index'])
+            ->name('notifications.index');
+
         /* - Property Tax - */
 
         Route::name('property_tax.')->prefix('property_tax')->group(function () {
