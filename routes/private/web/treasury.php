@@ -76,6 +76,11 @@ Route::name('treasury.')->prefix('treasury')
             ->only(['index', 'create', 'store', 'show']);
         Route::get('mass_invoice_generations/{mass_invoice_generation}/download', [PropertyTax\MassInvoiceGenerationController::class, 'download'])
             ->name('mass_invoice_generations.download');
+        Route::post('mass_invoice_generations/{mass_invoice_generation}/bundle', [PropertyTax\MassInvoiceGenerationController::class, 'bundle'])
+            ->name('mass_invoice_generations.bundle');
+        Route::get('mass_invoice_generations/{mass_invoice_generation}/bundle/{type}', [PropertyTax\MassInvoiceGenerationController::class, 'downloadBundle'])
+            ->whereIn('type', ['pdf', 'zip'])
+            ->name('mass_invoice_generations.bundle.download');
 
         Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)
             ->only(['index', 'create', 'store', 'show'])

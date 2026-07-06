@@ -21,4 +21,7 @@ export type PropertyTaxMassInvoiceGeneration = {
         message: string;
         timestamp: string;
     }> | null;
+    bundle_state?: MassGenerationState | null;
+    pdf_bundle_path?: string | null;
+    zip_bundle_path?: string | null;
 } & Timestamps & SoftDeletes;

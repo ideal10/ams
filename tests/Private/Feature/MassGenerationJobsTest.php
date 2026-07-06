@@ -95,4 +95,22 @@ class MassGenerationJobsTest extends TenantTestCase
             AccountStatement::where('mass_account_statement_generation_id', $generation->id)->count()
         );
     }
+
+    public function test_bundle_endpoint_dispatches_bundle_job(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $user = \Database\Factories\Private\Models\PrivateUserFactory::new()->create();
+
+        $generation = MassInvoiceGeneration::create([]);
+
+        $response = $this->actingAs($user, 'private')
+            ->post(route('private.treasury.mass_invoice_generations.bundle', $generation), [
+                'from_consecutive' => 1,
+                'to_consecutive' => 100,
+            ]);
+
+        $response->assertRedirect();
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle::class);
+        $this->assertEquals('pending', $generation->fresh()->bundle_state);
+    }
 }

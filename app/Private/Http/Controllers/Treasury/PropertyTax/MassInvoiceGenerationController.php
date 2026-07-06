@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle;
 use App\Private\Jobs\Treasury\GenerateMassInvoices;
 use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyType;
@@ -69,5 +70,34 @@ class MassInvoiceGenerationController extends Controller
         abort_unless($massInvoiceGeneration->path, 404);
 
         return response()->download(storage_path('app/'.$massInvoiceGeneration->path));
+    }
+
+    public function bundle(Request $request, MassInvoiceGeneration $massInvoiceGeneration): RedirectResponse
+    {
+        $validated = $request->validate([
+            'from_consecutive' => 'nullable|integer|min:1',
+            'to_consecutive' => 'nullable|integer|min:1|gte:from_consecutive',
+        ]);
+
+        $massInvoiceGeneration->update(['bundle_state' => 'pending']);
+
+        GenerateMassInvoiceDocumentBundle::dispatch(
+            $massInvoiceGeneration,
+            $validated['from_consecutive'] ?? null,
+            $validated['to_consecutive'] ?? null,
+        );
+
+        return back();
+    }
+
+    public function downloadBundle(MassInvoiceGeneration $massInvoiceGeneration, string $type): BinaryFileResponse
+    {
+        $path = $type === 'zip'
+            ? $massInvoiceGeneration->zip_bundle_path
+            : $massInvoiceGeneration->pdf_bundle_path;
+
+        abort_unless($path, 404);
+
+        return response()->download(storage_path('app/'.$path));
     }
 }
