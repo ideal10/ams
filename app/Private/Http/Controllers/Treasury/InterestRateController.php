@@ -20,7 +20,7 @@ class InterestRateController extends Controller
         $rates = InterestRate::orderByDesc('applies_in_year')
             ->get();
 
-        $years = $rates->pluck('applies_in_year')->unique()->sortDesc()->values();
+        $years = $rates->pluck('applies_in_year')->unique()->values();
 
         $matrix = $rates->groupBy('applies_in_year')
             ->map(fn ($yearRates) => $yearRates->keyBy('applies_in_month'));
