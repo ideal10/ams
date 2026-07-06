@@ -277,7 +277,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         );
     }
 
-    public function test_account_statement_supports_filter_years_and_debt_range(): void
+    public function test_account_statement_filter_years_narrows_generated_years(): void
     {
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2025])
@@ -303,6 +303,25 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         );
 
         $this->assertEquals([2026], $statement->years);
+    }
+
+    public function test_account_statement_throws_when_debt_below_minimum(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
 
         $this->expectException(PropertyTaxDebtOutOfRangeException::class);
 
