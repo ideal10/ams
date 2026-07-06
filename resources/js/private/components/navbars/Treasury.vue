@@ -7,6 +7,9 @@ import { index as invoicesIndex } from '@/routes/private/treasury/invoices/index
 import { index as accountStatementsIndex } from '@/routes/private/treasury/account_statements/index';
 import { index as massInvoiceIndex } from '@/routes/private/treasury/mass_invoice_generations/index';
 import { index as massAccountStatementIndex } from '@/routes/private/treasury/mass_account_statement_generations/index';
+import { index as propertyDataImportsIndex } from '@/routes/private/treasury/property_data_imports/index';
+import { index as notificationsIndex } from '@/routes/private/treasury/notifications/index';
+import { index as persuasiveNoticesIndex } from '@/routes/private/treasury/persuasive_notices/index';
 import { index as propertyTaxIndex } from '@/routes/private/treasury/property_tax/index';
 import { index as fiscalUnitsIndex } from '@/routes/private/treasury/fiscal_units/index';
 import { index as interestRatesIndex } from '@/routes/private/treasury/interest_rates/index';
@@ -82,6 +85,21 @@ const logoutUrl = '/private/logout';
                                     class="dropdown-item px-1"
                                     :class="{ active: isActive(massAccountStatementIndex()) }"
                                 >Carteras</Link>
+                                <Link
+                                    :href="propertyDataImportsIndex()"
+                                    class="dropdown-item px-1"
+                                    :class="{ active: isActive(propertyDataImportsIndex()) }"
+                                >Importaciones IGAC</Link>
+                                <Link
+                                    :href="notificationsIndex()"
+                                    class="dropdown-item px-1"
+                                    :class="{ active: isActive(notificationsIndex()) }"
+                                >Notificaciones</Link>
+                                <Link
+                                    :href="persuasiveNoticesIndex()"
+                                    class="dropdown-item px-1"
+                                    :class="{ active: isActive(persuasiveNoticesIndex()) }"
+                                >Facturas Persuasivas</Link>
                                 <Link
                                     :href="propertyTaxIndex()"
                                     class="dropdown-item px-1"

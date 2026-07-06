@@ -58,8 +58,8 @@ class AccountStatementController extends Controller
     {
         try {
             $assessments = collect($this->taxService->calculate($property));
-        } catch (PropertyTaxCalculationException) {
-            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable.']);
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable. ('.$e->getMessage().')']);
         }
         $page = LengthAwarePaginator::resolveCurrentPage('page');
 
@@ -112,8 +112,8 @@ class AccountStatementController extends Controller
     {
         try {
             $account_statement = $this->documentService->generateAndPersistAccountStatementForProperty($property);
-        } catch (PropertyTaxCalculationException) {
-            return back()->withErrors(['error' => 'No se pudo generar el estado de cuenta. Verifique que la configuración tributaria esté completa.']);
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => 'No se pudo generar el estado de cuenta. Verifique que la configuración tributaria esté completa. ('.$e->getMessage().')']);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $account_statement]);
@@ -131,11 +131,15 @@ class AccountStatementController extends Controller
 
     public function download(Property $property, AccountStatement $account_statement, Request $request): HttpResponse
     {
-        $account_statement->load('assessments.details', 'property');
+        $account_statement->load('assessments.details');
+        $latestRecord = $property->records()->latest()->first();
+        $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
             'property' => $property,
             'account_statement' => $account_statement,
+            'latest_record' => $latestRecord,
+            'main_owner' => $mainOwner,
         ])
             ->driver('dompdf')
             ->name("estado-cuenta-{$account_statement->consecutive}.pdf")

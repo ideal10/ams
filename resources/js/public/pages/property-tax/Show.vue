@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Link, router, useHttp } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
 import PageContainer from '@/public/components/PageContainer.vue';
@@ -13,37 +13,47 @@ import Badge from '@/public/components/Badge.vue';
 import InlineAlert from '@/public/components/InlineAlert.vue';
 import PublicPaginator from '@/public/components/PublicPaginator.vue';
 import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
-import { index as propertyTaxIndex } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
+import { index as propertyTaxIndex, downloadInvoice, downloadAccountStatement } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { initiate } from '@/actions/App/Public/Http/Controllers/Page/ElectronicPaymentController';
-import { formatCurrency, formatFloat, formatDecimal, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
+import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
-import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
+import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
+import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
 
 type PaymentService = { type: string };
 type PaymentInitiateResponse = { payment_url: string };
 
+type DocumentRow = {
+    id: string;
+    type: 'invoice' | 'account_statement';
+    consecutive: number;
+    years: number[];
+    date: string;
+    amount?: number;
+    downloadUrl: string;
+    createdAt: string;
+};
+
 const props = defineProps<{
     property: Property,
     records: LengthAwarePaginator<PropertyRecord>,
-    owners: LengthAwarePaginator<PropertyOwner>,
     assessments: LengthAwarePaginator<PropertyTaxAssessment>,
     paymentServices: PaymentService[],
+    invoices: PropertyTaxInvoice[],
+    accountStatements: PropertyTaxAccountStatement[],
     title?: string,
 }>();
 
 const params = new URLSearchParams(window.location.search);
 
-const infoTab = ref<'general' | 'records' | 'owners'>('general');
+const infoTab = ref<'general' | 'records'>('general');
 const taxTab = ref<'general' | 'history'>('general');
 
 const filters = ref({
     record_year: params.get('record_year') ?? undefined,
-    owner_year: params.get('owner_year') ?? undefined,
-    owner_name: params.get('owner_name') ?? undefined,
-    owner_identification: params.get('owner_identification') ?? undefined,
 });
 
 const selectedYears = ref<number[]>([]);
@@ -95,19 +105,45 @@ const pay = async (serviceType: string) => {
 };
 
 watch(filters, (filters) => {
-    router.reload({ data: { ...filters, records: undefined, owners: undefined } });
+    router.reload({ data: { ...filters, records: undefined } });
 }, { deep: true });
 
 const infoTabs = [
     { key: 'general', label: 'Información general' },
     { key: 'records', label: 'Avalúos' },
-    { key: 'owners', label: 'Propietarios' },
 ];
 
 const taxTabs = [
     { key: 'general', label: 'Periodos a liquidar' },
     { key: 'history', label: 'Liquidaciones generadas' },
 ];
+
+const combinedDocuments = computed<DocumentRow[]>(() => {
+    const invoiceRows: DocumentRow[] = props.invoices.map(inv => ({
+        id: inv.id!,
+        type: 'invoice',
+        consecutive: inv.consecutive!,
+        years: inv.years ?? [],
+        date: inv.due_date ?? '',
+        amount: inv.amount,
+        downloadUrl: downloadInvoice({ property: props.property.id!, invoice: inv.id! }).url,
+        createdAt: inv.created_at ?? '',
+    }));
+
+    const statementRows: DocumentRow[] = props.accountStatements.map(stmt => ({
+        id: stmt.id!,
+        type: 'account_statement',
+        consecutive: stmt.consecutive!,
+        years: stmt.years ?? [],
+        date: stmt.valid_before ?? '',
+        amount: undefined,
+        downloadUrl: downloadAccountStatement({ property: props.property.id!, account_statement: stmt.id! }).url,
+        createdAt: stmt.created_at ?? '',
+    }));
+
+    return [...invoiceRows, ...statementRows]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+});
 </script>
 
 <template>
@@ -235,44 +271,6 @@ const taxTabs = [
                         <PublicPaginator :paginator="records" class="mt-3" />
                     </AppCard>
                 </section>
-
-                <section v-if="infoTab === 'owners'">
-                    <AppCard title="Histórico de propietarios" icon="people">
-                        <FieldGrid class="mb-3">
-                            <SearchInput id="filter-owner-year" label="Vigencia" :cols="3" v-model="filters.owner_year" />
-                            <SearchInput id="filter-owner-name" label="Nombre" :cols="4" v-model="filters.owner_name" />
-                            <SearchInput id="filter-owner-id" label="Documento" :cols="4" v-model="filters.owner_identification" />
-                        </FieldGrid>
-
-                        <div class="table-pub-wrapper">
-                            <div class="table-responsive">
-                                <table class="table table-pub table-hover align-middle">
-                                    <thead>
-                                        <tr>
-                                            <th>Vigencia</th>
-                                            <th>Documento</th>
-                                            <th>Nombre</th>
-                                            <th>Principal</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr v-for="owner in owners.data" :key="owner.id">
-                                            <td>{{ owner.fiscal_year }}</td>
-                                            <td>{{ owner.identification_type }} {{ owner.identification_number }}</td>
-                                            <td>{{ owner.name }}</td>
-                                            <td>
-                                                <Badge v-if="owner.is_main" label="Sí" variant="success" />
-                                                <span v-else class="text-muted-pub">No</span>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <PublicPaginator :paginator="owners" class="mt-3" />
-                    </AppCard>
-                </section>
             </div>
 
             <div class="mt-4 mb-3">
@@ -390,9 +388,52 @@ const taxTabs = [
                 </section>
 
                 <section v-if="taxTab === 'history'">
-                    <div class="card-pub text-center py-5">
+                    <div v-if="combinedDocuments.length === 0" class="card-pub text-center py-5">
                         <i class="bi bi-receipt fs-3 text-muted-pub d-block mb-2"></i>
                         <p class="text-muted-pub mb-0" style="font-size: 0.875rem;">No hay liquidaciones generadas todavía.</p>
+                    </div>
+
+                    <div v-else class="table-pub-wrapper">
+                        <div class="table-responsive">
+                            <table class="table table-pub table-hover align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th>Consecutivo</th>
+                                        <th>Vigencias</th>
+                                        <th>Fecha</th>
+                                        <th class="text-end">Valor</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="doc in combinedDocuments" :key="doc.id">
+                                        <td>
+                                            <Badge
+                                                :label="doc.type === 'invoice' ? 'Factura' : 'Estado de cuenta'"
+                                                :variant="doc.type === 'invoice' ? 'primary' : 'secondary'"
+                                            />
+                                        </td>
+                                        <td class="fw-medium">{{ doc.consecutive }}</td>
+                                        <td>{{ doc.years.join(', ') }}</td>
+                                        <td class="text-muted-pub">{{ formatDate(doc.date) }}</td>
+                                        <td class="text-end fw-medium">
+                                            {{ doc.amount !== undefined ? formatCurrency(doc.amount) : '—' }}
+                                        </td>
+                                        <td class="text-end">
+                                            <a
+                                                :href="doc.downloadUrl"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="btn btn-sm btn-outline-secondary"
+                                            >
+                                                <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
             </div>

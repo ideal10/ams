@@ -7,6 +7,7 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -112,6 +113,30 @@ class PropertyTaxDocumentGenerationService
         ?CarbonInterface $now = null,
     ): Invoice {
         $now ??= Carbon::now();
+
+        // Preview (non-persisting) to guard the range before any DB writes.
+        $preview_assessments = $this->calculation_service->calculate(
+            property: $property,
+            interest_enabled: $interest_enabled,
+            incentive_discount_enabled: $incentive_discount_enabled,
+            interest_discount_enabled: $interest_discount_enabled,
+            to: $to,
+            now: $now,
+        );
+        $preview_filtered = $filter_years !== null
+            ? array_values(array_filter(
+                $preview_assessments,
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $preview_assessments;
+        $preview_amount = array_reduce(
+            $preview_filtered,
+            fn (float $carry, Assessment $a) => $carry + $a->total,
+            0.0,
+        );
+        $preview_admin_charge = $this->resolveAdministrativeCharge($preview_filtered);
+        $this->assertDebtWithinRange($preview_amount + $preview_admin_charge, $minimum_debt, $maximum_debt);
+
         $calculation_result = $this->calculateAssessments(
             property: $property,
             interest_enabled: $interest_enabled,
@@ -140,8 +165,6 @@ class PropertyTaxDocumentGenerationService
         );
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
-
-        $this->assertDebtWithinRange($amount + $adminCharge, $minimum_debt, $maximum_debt);
 
         $invoice = DB::transaction(fn () => Invoice::create([
             'property_id' => $property->id,
@@ -179,8 +202,6 @@ class PropertyTaxDocumentGenerationService
             to: $to,
             now: $now,
         );
-
-        $invoice->save();
 
         return $invoice;
     }
@@ -224,6 +245,30 @@ class PropertyTaxDocumentGenerationService
         ?float $maximum_debt = null,
     ): array {
         $now ??= Carbon::now();
+
+        // Preview (non-persisting) to guard the range before any DB writes.
+        $preview_assessments = $this->calculation_service->calculate(
+            property: $property,
+            interest_enabled: $interest_enabled,
+            incentive_discount_enabled: $incentive_discount_enabled,
+            interest_discount_enabled: $interest_discount_enabled,
+            to: $to,
+            now: $now,
+        );
+        $preview_filtered = $filter_years !== null
+            ? array_values(array_filter(
+                $preview_assessments,
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $preview_assessments;
+        $preview_total = array_reduce(
+            $preview_filtered,
+            fn (float $carry, Assessment $a) => $carry + $a->total,
+            0.0,
+        );
+        $preview_admin_charge = $this->resolveAdministrativeCharge($preview_filtered);
+        $this->assertDebtWithinRange($preview_total + $preview_admin_charge, $minimum_debt, $maximum_debt);
+
         $calculation_result = $this->calculateAssessments(
             property: $property,
             interest_enabled: $interest_enabled,
@@ -254,8 +299,6 @@ class PropertyTaxDocumentGenerationService
             ? $this->due_date_resolver->resolve($assessments, $statute, $now)
             : $now->copy()->addDays(30);
 
-        $this->assertDebtWithinRange($total + $adminCharge, $minimum_debt, $maximum_debt);
-
         $account_statement = new AccountStatement([
             'property_id' => $property->id,
             'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
@@ -264,6 +307,50 @@ class PropertyTaxDocumentGenerationService
         ]);
 
         return ['account_statement' => $account_statement, 'assessments' => $assessments];
+    }
+
+    public function generateAndPersistPersuasiveNoticeForProperty(
+        Property $property,
+        ?array $filter_years = null,
+        ?CarbonInterface $notice_date = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
+        ?CarbonInterface $now = null,
+    ): PersuasiveNotice {
+        $now ??= Carbon::now();
+
+        $calculation_result = $this->calculateAssessments(property: $property, now: $now);
+
+        $assessments = $filter_years !== null
+            ? array_values(array_filter(
+                $calculation_result['assessments'],
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $calculation_result['assessments'];
+
+        $adminCharge = $this->resolveAdministrativeCharge($assessments);
+
+        $amount = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
+            0.0,
+        );
+
+        $this->assertDebtWithinRange($amount + $adminCharge, $minimum_debt, $maximum_debt);
+
+        $notice = DB::transaction(fn () => PersuasiveNotice::create([
+            'property_id' => $property->id,
+            'consecutive' => PersuasiveNotice::max('consecutive') + 1,
+            'amount' => $amount + $adminCharge,
+            'administrative_charge' => $adminCharge ?: null,
+            'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
+            'notice_date' => $notice_date ?? $now,
+            'ip' => request()?->ip(),
+        ]));
+
+        $notice->assessments()->attach($assessments);
+
+        return $notice;
     }
 
     public function generateAndPersistAccountStatementForProperty(

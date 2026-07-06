@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Private\Enums\Treasury\PropertyDataImportType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,7 @@ use Illuminate\Support\Collection;
  */
 class PropertyDataImportResult extends Model
 {
-    protected $fillable = ['type', 'file'];
+    protected $fillable = ['type', 'file', 'filename', 'ip'];
 
     protected $appends = ['readable_type'];
 
@@ -41,11 +42,13 @@ class PropertyDataImportResult extends Model
     public function readableType(): Attribute
     {
         return new Attribute(
-            get: fn () => match ($this->type) {
-                'igac_r1' => 'IGAC Anual R1',
-                'igac_res' => 'IGAC Resolución',
-                default => throw new \InvalidArgumentException("Unknown data import type: {$this->type}"),
-            }
+            get: fn () => PropertyDataImportType::tryFrom($this->type)?->label()
+                ?? match ($this->type) {
+                    'r1' => PropertyDataImportType::IGAC_R1->label(),
+                    'r2' => PropertyDataImportType::IGAC_R2->label(),
+                    'res' => PropertyDataImportType::IGAC_RES->label(),
+                    default => $this->type,
+                },
         );
     }
 

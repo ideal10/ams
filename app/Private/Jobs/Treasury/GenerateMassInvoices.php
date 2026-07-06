@@ -3,6 +3,7 @@
 namespace App\Private\Jobs\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exports\Treasury\MassInvoiceExport;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
@@ -35,13 +36,22 @@ class GenerateMassInvoices implements ShouldQueue
         $total = $query->count();
         $batch->update(['state' => 'processing', 'total_count' => $total, 'processed_count' => 0, 'log_entries' => []]);
 
+        $filterYears = ($batch->from_year || $batch->to_year)
+            ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? now()->year))
+            : null;
+
         $log = [];
         $i = 0;
         $errors = 0;
 
-        $query->lazy()->each(function (Property $property) use ($documentService, $batch, &$log, &$i, &$errors) {
+        $query->lazy()->each(function (Property $property) use ($documentService, $batch, $filterYears, &$log, &$i, &$errors) {
             try {
-                $invoice = $documentService->generateAndPersistInvoiceForProperty($property);
+                $invoice = $documentService->generateAndPersistInvoiceForProperty(
+                    property: $property,
+                    filter_years: $filterYears,
+                    minimum_debt: $batch->minimum_debt !== null ? (float) $batch->minimum_debt : null,
+                    maximum_debt: $batch->maximum_debt !== null ? (float) $batch->maximum_debt : null,
+                );
                 $invoice->mass_invoice_generation_id = $batch->id;
                 $invoice->save();
 
@@ -49,6 +59,13 @@ class GenerateMassInvoices implements ShouldQueue
                     'type' => 'success',
                     'cadastral_code' => $property->cadastral_code,
                     'message' => 'Factura generada correctamente',
+                    'timestamp' => now()->toIso8601String(),
+                ];
+            } catch (PropertyTaxDebtOutOfRangeException $e) {
+                $log[] = [
+                    'type' => 'skipped',
+                    'cadastral_code' => $property->cadastral_code,
+                    'message' => $e->getMessage(),
                     'timestamp' => now()->toIso8601String(),
                 ];
             } catch (PropertyTaxCalculationException $e) {

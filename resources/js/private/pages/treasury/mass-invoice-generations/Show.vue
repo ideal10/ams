@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { usePoll } from '@inertiajs/vue3';
+import { usePoll, useForm } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { formatDate } from '@/private/formatting';
 import type { PropertyTaxMassInvoiceGeneration } from '@/private/types/treasury/PropertyTaxMassInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
+import { bundle, downloadBundle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassInvoiceGenerationController';
 
 const { generation, property_types } = defineProps<{
     generation: PropertyTaxMassInvoiceGeneration;
@@ -37,6 +38,15 @@ const progressPercent = computed(() => {
 const reversedLog = computed(() => [...(generation.log_entries ?? [])].reverse());
 
 const downloadUrl = computed(() => route('private.treasury.mass_invoice_generations.download', { mass_invoice_generation: generation.id }));
+
+const bundleForm = useForm({
+    from_consecutive: null as number | null,
+    to_consecutive: null as number | null,
+});
+
+function requestBundle() {
+    bundleForm.post(bundle(generation.id).url);
+}
 
 if (generation.state === 'pending' || generation.state === 'processing') {
     usePoll(5000, { only: ['generation'] });
@@ -107,6 +117,38 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
         <div v-if="generation.state === 'failed'" class="alert alert-danger">
             La generación falló o se completó con errores.
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header">Documentos de Notificación</div>
+            <div class="card-body">
+                <form class="row g-2 align-items-end" @submit.prevent="requestBundle">
+                    <div class="col-md-3">
+                        <label class="form-label">Desde consecutivo (opcional)</label>
+                        <input v-model.number="bundleForm.from_consecutive" type="number" class="form-control" min="1">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Hasta consecutivo (opcional)</label>
+                        <input v-model.number="bundleForm.to_consecutive" type="number" class="form-control" min="1">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary"
+                            :disabled="generation.bundle_state === 'pending' || generation.bundle_state === 'processing'">
+                            Generar documentos
+                        </button>
+                    </div>
+                    <div v-if="generation.bundle_state === 'completed'" class="col-md-3">
+                        <a :href="downloadBundle([generation.id, 'pdf']).url" class="btn btn-outline-secondary me-2">PDF combinado</a>
+                        <a :href="downloadBundle([generation.id, 'zip']).url" class="btn btn-outline-secondary">ZIP</a>
+                    </div>
+                </form>
+                <div v-if="generation.bundle_state === 'processing' || generation.bundle_state === 'pending'" class="text-muted mt-2">
+                    Generando documentos…
+                </div>
+                <div v-if="generation.bundle_state === 'failed'" class="alert alert-danger mt-2">
+                    La generación de documentos falló.
+                </div>
+            </div>
         </div>
 
         <div v-if="reversedLog.length > 0" class="card mt-3">

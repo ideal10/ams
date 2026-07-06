@@ -5,13 +5,17 @@ namespace App\Public\Http\Controllers\Page;
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Shared\Services\PiiRedactor;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
 
 class PropertyTaxController extends Controller
 {
@@ -27,12 +31,29 @@ class PropertyTaxController extends Controller
     {
         $filter_search = $request->input('search');
 
-        $properties = Property::withTrashed()
-            ->where('id', $filter_search)
-            ->orWhere('registration_number', 'like', "%{$filter_search}%")
-            ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
-            ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
-            ->paginate(10)->withQueryString();
+        if (! (empty($filter_search) || $filter_search === '')) {
+            $properties = Property::withTrashed()
+                ->where('id', $filter_search)
+                ->orWhere('registration_number', 'like', "%{$filter_search}%")
+                ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
+                ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
+                ->paginate(10)->withQueryString();
+
+            $this->redactor->startRedacting();
+            $properties = $properties->through(function (Property $property) {
+                $owner = $property->latest_main_owner;
+
+                return [
+                    'id' => $property->id,
+                    'registration_number' => $property->registration_number,
+                    'cadastral_code' => $property->cadastral_code,
+                    'latest_record' => $property->latest_record,
+                    'latest_main_owner' => $owner ? $this->redactor->redact($owner) : null,
+                ];
+            });
+        } else {
+            $properties = null;
+        }
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['properties' => $properties]);
     }
@@ -42,24 +63,9 @@ class PropertyTaxController extends Controller
         $filter_record_year = $request->query('record_year');
 
         $records = $property->records()
-            ->latest()
+            ->orderByDesc('fiscal_year')
             ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')
-            ->withQueryString();
-
-        $filter_owner_year = $request->query('owner_year');
-        $filter_owner_order = $request->query('owner_order');
-        $filter_owner_name = $request->query('owner_name');
-        $filter_owner_identification = $request->query('owner_identification');
-
-        $owners = $property->owners()
-            ->latest()
-            ->orderByDesc('order')
-            ->when($filter_owner_year, fn ($q) => $q->inYear($filter_owner_year))
-            ->when($filter_owner_order, fn ($q) => $q->where('order', $filter_owner_order))
-            ->when($filter_owner_name, fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
-            ->when($filter_owner_identification, fn ($q) => $q->where('identification_number', 'like', "%{$filter_owner_identification}%"))
-            ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
         $assessmentsPage = LengthAwarePaginator::resolveCurrentPage('assessments');
@@ -83,12 +89,56 @@ class PropertyTaxController extends Controller
             ->map(fn ($s) => ['type' => $s->type])
             ->values();
 
+        $invoices = $property->invoices()
+            ->orderByDesc('created_at')
+            ->get(['id', 'consecutive', 'years', 'due_date', 'amount', 'created_at']);
+
+        $accountStatements = $property->accountStatements()
+            ->orderByDesc('created_at')
+            ->get(['id', 'consecutive', 'years', 'valid_before', 'created_at']);
+
+        $this->redactor->startRedacting();
+        $owner = $property->latest_main_owner;
+        $propertyData = $property->makeHidden(['latest_main_owner'])->toArray();
+        $propertyData['latest_main_owner'] = $owner ? $this->redactor->redact($owner)->toArray() : null;
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
-            'property' => $property,
+            'property' => $propertyData,
             'records' => $records,
-            'owners' => $this->redactor->redact($owners),
             'assessments' => $assessments,
             'paymentServices' => $paymentServices,
+            'invoices' => $invoices,
+            'accountStatements' => $accountStatements,
         ]);
+    }
+
+    public function downloadInvoice(Property $property, Invoice $invoice, Request $request): HttpResponse
+    {
+        abort_if($invoice->property_id !== $property->id, 404);
+
+        $invoice->load('assessments.details', 'property');
+
+        return Pdf::view('pdf.treasury.property-tax.Invoice', [
+            'property' => $property,
+            'invoice' => $invoice,
+        ])
+            ->driver('dompdf')
+            ->name("factura-predial-{$invoice->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    public function downloadAccountStatement(Property $property, AccountStatement $account_statement, Request $request): HttpResponse
+    {
+        abort_if($account_statement->property_id !== $property->id, 404);
+
+        $account_statement->load('assessments.details', 'property');
+
+        return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
+            'property' => $property,
+            'account_statement' => $account_statement,
+        ])
+            ->driver('dompdf')
+            ->name("estado-cuenta-{$account_statement->consecutive}.pdf")
+            ->toResponse($request);
     }
 }

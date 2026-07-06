@@ -25,7 +25,7 @@ const subRoutePrefix = 'private.treasury.properties.account_statements';
             <ActionButtons
                 enable-create
                 disable-go-back
-                @create="router.get(propertiesIndex({ to_route: subRoutePrefix + '.create' }))"
+                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
             ></ActionButtons>
         </template>
 

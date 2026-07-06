@@ -89,7 +89,10 @@ class PropertyTaxCalculationService
         return $property->records()
             ->whereNull('paid_at')
             ->orderBy('fiscal_year')
+            ->latest()
             ->get()
+            ->unique('fiscal_year')
+            ->values()
             ->map(fn (PropertyRecord $record) => $this->context_resolver->resolve(
                 record: $record,
                 interest_enabled: $interest_enabled,

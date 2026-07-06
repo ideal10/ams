@@ -173,10 +173,20 @@ Admin intentionally does not use the tenant middleware group by default.
 
 All subapps extend `App\Http\Middleware\HandleInertiaRequestsBase`.
 
-Base shared props:
+Base shared props (after flash key namespacing — see below):
 
-- flash messages: `error`, `raw_error`, `warning`, `success`, `info`;
+- `flash.error`, `flash.warning`, `flash.success`, `flash.info`;
 - `tenant`: tenant data if a tenant is initialized.
+
+Flash keys are namespaced per subapp using a `$flashPrefix` property on each
+subapp's `HandleInertiaRequests` middleware:
+
+- Admin: `admin.` — set flash keys as `admin.error`, `admin.success`, etc.
+- Private: `private.` — set flash keys as `private.error`, `private.success`, etc.
+- Public: `public.` — set flash keys as `public.error`, `public.success`, etc.
+
+This prevents flash messages set in one subapp from leaking into another via the
+shared session store. The `raw_error` key has been removed from shared props.
 
 Subapp additions:
 
@@ -217,6 +227,14 @@ Import examples:
 
 Do not import `@/private/*` from Public or Admin, or `@/public/*` from Private
 or Admin. Use `@/shared/*` for stable cross-subapp code.
+
+## Frontend Navigation
+
+Use Laravel Wayfinder for all frontend navigation and form actions. Import
+generated action functions from `@/actions/` (controllers) or `@/routes/`
+(named routes). Do not construct URL strings manually or use the `route()`
+Ziggy helper in new Vue pages. Pass Wayfinder action objects directly to
+`<Link href="...">` and `<Form action="...">` without extracting `.url`.
 
 ## Backend Layering
 

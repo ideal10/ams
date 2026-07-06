@@ -14,6 +14,8 @@ Route::get('/predial/buscar', [PropertyTaxController::class, 'search'])->name('p
 Route::get('/predial/{property}', [PropertyTaxController::class, 'show'])->name('property-tax.show');
 Route::post('/predial/{property}/pagar', [ElectronicPaymentController::class, 'initiate'])->name('property-tax.payment.initiate');
 Route::get('/predial/{property}/pago/{electronicPayment}', [ElectronicPaymentController::class, 'result'])->name('property-tax.payment.result');
+Route::get('/predial/{property}/facturas/{invoice}/descargar', [PropertyTaxController::class, 'downloadInvoice'])->name('property-tax.invoice.download');
+Route::get('/predial/{property}/estados/{account_statement}/descargar', [PropertyTaxController::class, 'downloadAccountStatement'])->name('property-tax.account-statement.download');
 
 // Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
 // Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');

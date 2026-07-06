@@ -30,7 +30,7 @@ class PropertyController extends Controller
                 ->orWhere('registration_number', 'like', "%{$filter_search}%")
                 ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
                 ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
-                ->orWhereHas('owners', fn ($q) => $q->where('document_number', 'like', "%{$filter_search}%")
+                ->orWhereHas('owners', fn ($q) => $q->where('identification_number', 'like', "%{$filter_search}%")
                     ->orWhere('name', 'like', "%{$filter_search}%")
                 )
             )

@@ -62,11 +62,32 @@
         #page-footer .footer-right { float: right; }
 
         /* Meta block using table for two-column layout */
-        .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 12pt; }
+        .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
         .meta-table td { vertical-align: top; width: 50%; padding: 0 6pt 0 0; }
         dl { margin: 0; }
         dt { font-weight: bold; color: #6D6A75; font-size: 7.5pt; }
         dd { margin: 0 0 3pt 0; font-size: 8pt; }
+
+        /* Property info block: owner + area in a bordered box */
+        .property-info {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10pt;
+            border: 0.5pt solid #ddd;
+        }
+        .property-info td {
+            padding: 3pt 5pt;
+            font-size: 7.5pt;
+            vertical-align: top;
+            border-right: 0.5pt solid #ddd;
+        }
+        .property-info td:last-child { border-right: none; }
+        .property-info .info-label {
+            font-weight: bold;
+            color: #6D6A75;
+            display: block;
+            font-size: 7pt;
+        }
 
         /* Assessment tables */
         table.assessment { width: 100%; border-collapse: collapse; margin-top: 10pt; }
@@ -107,7 +128,7 @@
     <div id="page-header" class="clearfix">
         <div class="header-right">
             Estado #{{ $account_statement->consecutive }}<br>
-            {{ $property->chip ?? $property->id }}
+            {{ $property->cadastral_code }}
         </div>
         <span class="title">Estado de Cuenta Predial</span>
         <span class="subtitle">Impuesto Predial Unificado</span>
@@ -115,7 +136,7 @@
 
     <div id="page-footer" class="clearfix">
         <span class="footer-left">
-            Estado #{{ $account_statement->consecutive }} — {{ $property->chip ?? $property->id }}
+            Estado #{{ $account_statement->consecutive }} — {{ $property->cadastral_code }}
         </span>
         <span class="footer-right">
             Válido hasta {{ $account_statement->valid_before?->format('d/m/Y') }}
@@ -126,11 +147,15 @@
         <tr>
             <td>
                 <dl>
-                    <dt>Predio</dt>
-                    <dd>{{ $property->chip ?? $property->id }}</dd>
-                    @if($property->address)
+                    <dt>Código catastral</dt>
+                    <dd>{{ $property->cadastral_code }}</dd>
+                    @if($property->registration_number)
+                        <dt>No. matrícula</dt>
+                        <dd>{{ $property->registration_number }}</dd>
+                    @endif
+                    @if($property->latest_record?->address)
                         <dt>Dirección</dt>
-                        <dd>{{ $property->address }}</dd>
+                        <dd>{{ $property->latest_record->address }}</dd>
                     @endif
                 </dl>
             </td>
@@ -149,10 +174,43 @@
         </tr>
     </table>
 
+    <table class="property-info">
+        <tr>
+            <td style="width: 40%">
+                <span class="info-label">Propietario</span>
+                {{ $property->latest_main_owner?->name ?? '—' }}
+            </td>
+            <td style="width: 25%">
+                <span class="info-label">Identificación</span>
+                {{ $property->latest_main_owner ? (($property->latest_main_owner->identification_type ? strtoupper($property->latest_main_owner->identification_type->value) . ' ' : '') . $property->latest_main_owner->identification_number) : '—' }}
+            </td>
+            <td style="width: 20%">
+                <span class="info-label">Área del terreno</span>
+                @if($property->latest_record?->hectares || $property->latest_record?->square_meters)
+                    {{ $property->latest_record->hectares ? number_format($property->latest_record->hectares, 4) . ' Ha' : '' }}
+                    {{ $property->latest_record->square_meters ? '— ' . number_format($property->latest_record->square_meters, 2) . ' m²' : '' }}
+                @else
+                    —
+                @endif
+            </td>
+            <td style="width: 15%">
+                <span class="info-label">Área construida</span>
+                {{ $property->latest_record?->built_area ? number_format($property->latest_record->built_area, 2) . ' m²' : '—' }}
+            </td>
+        </tr>
+    </table>
+
     @foreach($account_statement->assessments as $assessment)
         <table class="assessment">
             <thead>
-                <tr><th colspan="6">Liquidación — Vigencia {{ $assessment->fiscal_year }}</th></tr>
+                <tr>
+                    <th colspan="6">
+                        Liquidación — Vigencia {{ $assessment->fiscal_year }}
+                        @if($assessment->record?->appraisal_value)
+                            &nbsp;&nbsp;|&nbsp;&nbsp; Avalúo: ${{ number_format($assessment->record->appraisal_value, 0, ',', '.') }}
+                        @endif
+                    </th>
+                </tr>
                 <tr>
                     <th>Concepto</th>
                     <th>Valor bruto</th>

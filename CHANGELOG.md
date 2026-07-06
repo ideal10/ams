@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.9] - 2026-07-06
+
+feat(treasury): property data import and mass statement exports
+
+- Property data import: typed imports, fixed-width IGAC R1, R2 and RES parsers, mutation applier, queued job with per-line audit, controller and UI.
+- Cartera-parity sheets in the mass statement export, consecutive and owner columns in the mass invoice export, bundle PDF view and bundle state columns.
+- ICA and vehicle tax service cards on the citizen portal home.
+
 ## [0.2.8] - 2026-07-06
 
 refactor(private): treasury navigation, shared formatters and mass generation schema

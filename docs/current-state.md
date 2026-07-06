@@ -2,38 +2,50 @@
 
 This document records the state of the 0.2 branch as observed during the
 documentation pass. It is meant to help developers understand what is stable,
-what is transitional, and where not to overfit assumptions.
+what is transitional, and where not to overfit assumptions. Last updated
+2026-07-02. See `refactor-changelog.md` for a structured v0.1 → v0.2 diff.
 
 ## Branch Context
 
 Current working branch:
 
-- `develop/v0.2`.
+- `feature/ui` (long-running feature branch off `develop/v0.2`).
 
 Historical baseline:
 
 - `main` contains the 0.1 application shape.
 
-The 0.2 branch is already significantly different from `main`. It introduces:
+The 0.2 branch is significantly different from `main`. It introduces:
 
 - Laravel 13 style app bootstrap;
 - Admin, Private, and Public backend namespaces;
 - separate Inertia roots and Vite entries;
 - new property-tax domain models;
-- new Treasury calculation services;
+- new Treasury calculation services and calculators;
+- `PropertyTaxDueDateResolver` for statute-driven due dates;
 - electronic payment services (`ElectronicPaymentService`,
   `WompiElectronicPaymentService`, `EcollectElectronicPaymentService`) and
   the central `ElectronicPaymentSetting` model;
 - Telescope and Pulse tables as first-class application migrations;
-- Docker/Sail development setup changes;
+- Telescope and Pulse served under `/admin/telescope` and `/admin/pulse`
+  (off by default, guarded by admin auth);
+- Docker/Sail development setup including WeasyPrint and Puppeteer images;
+- DOMPDF used for PDF generation (`Pdf::view()->driver('dompdf')`);
 - schema migration changes (ULID PKs across Treasury domain);
 - test directory separation, with `tests/TenantTestCase.php` as the
-  tenant-context base class (the earlier `TestTenantCase` was renamed and
-  removed);
+  tenant-context base class;
 - consolidated authentication (`FinancieroUser` has been removed; tenant staff
   use `PrivateUser`);
 - default app locale set to `es_CO` (Colombian Spanish), with `lang/es_CO/`
-  as the active translation directory.
+  as the active translation directory;
+- Laravel Wayfinder used for frontend navigation instead of `route()`;
+- flash message keys namespaced per subapp (`admin.`, `private.`, `public.`)
+  to prevent cross-subapp session leakage; `raw_error` removed from shared
+  Inertia flash props;
+- mass invoice and account statement generation pipelines (controllers,
+  routes, frontend pages, Excel exports, event logging);
+- public portal redesigned with an emerald design system and atomic component
+  library (`resources/js/public/components/`).
 
 ## Working Tree Caveat
 
@@ -96,12 +108,24 @@ Private API currently exposes:
 - `private.api.v1.ziggy`;
 - an empty `auth:private:api` group.
 
-Private Treasury active route shape is still small:
+Active private Treasury routes (under prefix `private.treasury.`):
 
-- `/private/treasury`;
-- `/private/treasury/property_tax`.
+- `GET /private/treasury` — treasury index;
+- `GET /private/treasury/property_tax` — property tax index;
+- FiscalUnit CRUD + activeToggle;
+- FiscalUnitValue store/update/destroy/activeToggle;
+- InterestRate CRUD (no show) + activeToggle;
+- Property index/show + trashedToggle + mainOwnerToggle;
+- Invoice index (flat) + nested `properties.invoices.*` (index, create, store,
+  show, destroy, trashedToggle, download);
+- AccountStatement index (flat) + nested `properties.account_statements.*`
+  (index, create, store, show, download);
+- MassInvoiceGeneration index/create/store/show/download;
+- MassAccountStatementGeneration index/create/store/show/download;
+- Settings group (`property_tax_settings.*`): PropertyType, InterestDiscount,
+  Statute, RateSetting, IncentiveDiscount — all except show + activeToggle.
 
-The file contains a large commented legacy route block. Treat that block as
+The file retains a large commented legacy route block. Treat that block as
 reference material only.
 
 ### Public
@@ -110,15 +134,20 @@ Current file:
 
 - `routes/public/web.php`.
 
-Active routes:
+Active routes (all under route name prefix `public.`):
 
-- `/`;
+- `GET /` — home;
 - public auth routes from `routes/public/auth.php`;
-- `/predial`;
-- `/predial/buscar`;
-- `/predial/{property}`.
+- `GET /predial` — property tax index;
+- `GET /predial/buscar` — property search;
+- `GET /predial/{property}` — property show;
+- `POST /predial/{property}/pagar` — initiate electronic payment;
+- `GET /predial/{property}/pago/{electronicPayment}` — payment result;
+- `GET /predial/{property}/facturas/{invoice}/descargar` — invoice download;
+- `GET /predial/{property}/estados/{account_statement}/descargar` — account
+  statement download.
 
-Public routes are tenant-aware and have the route name prefix `public.`.
+Public routes are tenant-aware.
 
 ## Current Frontend Inventory
 
@@ -145,17 +174,26 @@ Current entry:
 
 Current migrated pages include:
 
-- Treasury property indexes and show pages;
-- Treasury assessment pages;
-- Treasury account statement pages;
-- Treasury settings pages for currency units, interest rates, interest
-  discounts, property types, and related settings.
+- Treasury index;
+- Property index and show;
+- Invoice index (flat) and nested property invoices (create, show);
+- Account statement index (flat) and nested property account statements
+  (create, show);
+- Mass invoice generation (index, create, show);
+- Mass account statement generation (index, create, show);
+- Treasury settings pages: fiscal units, interest rates, interest discounts,
+  property types, statutes, rate settings, incentive discounts.
+
+Note: Assessment pages (`AssessmentController`, assessment Vue pages, and legacy
+assessment PDF blades) were removed. Assessments are now embedded in the invoice
+and account statement create/show flows.
 
 Current transitional pages:
 
 - `resources/js/private/pages_`.
 
-Private layout supports embedded mode.
+Private layout supports embedded mode. All navigation uses Wayfinder action
+objects imported from `@/actions/`.
 
 ### Public Frontend
 
@@ -167,13 +205,22 @@ Current migrated pages include:
 
 - home;
 - auth login/register;
-- property-tax index/show;
+- property-tax index, show, and payment result;
 - settings/profile placeholder.
 
 Current transitional pages:
 
-- `resources/js/public/pages_`;
-- `resources/js/public/components_`.
+- `resources/js/public/pages_`.
+
+An atomic component library lives at `resources/js/public/components/`. These
+are public-specific design system components (emerald color theme): `Navbar`,
+`Footer`, `PageContainer`, `PropertyCard`, `StatusBadge`, `PublicPaginator`,
+`SearchInput`, `TabNav`, `FieldGroup`, `FloatingInput`, `SubmitButton`,
+`PayButton`, `BackLink`, `Badge`, `DetailItem`, `DetailList`, `InlineAlert`,
+`LoadingSpinner`, `BrandBar`, `ResourceCards`, `FeatureGrid`, `AppCard`.
+
+The portal uses `formatRateType()` from `resources/js/public/` for Spanish
+labels on known rate type slugs.
 
 ## Current Backend Inventory
 
@@ -220,31 +267,27 @@ be revisited as public payloads mature.
 
 These inconsistencies are known and should not be copied into new work:
 
-- route prefixes in some controllers/Vue pages use `org.*` while current route
-  registration prefixes private routes as `private.*`;
-- some active/new controllers are not wired by current routes;
-- some route files contain commented 0.1 route groups;
-- some files are empty placeholders;
+- some route files contain commented 0.1 route groups (treat as reference only);
+- some files are empty placeholders (`EconomicDestinationController`, `Forgiveness`
+  model, `ClearanceCertificate` model);
 - some methods return `back()` because the implementation is not migrated;
 - some old Spanish class names remain in policies, jobs, helpers, and
   transitional pages;
-- `Property::show()` still carries legacy-style behavior and references old
-  names;
-- payment controllers still contain old class references in places;
-- calculation services have TODOs for caps, due dates, and exception types;
-- tests are mostly placeholders after the refactor restructuring.
+- legacy controllers (`FacturaMasivaController`, `CarteraPredialController`,
+  `NotificacionesController`, `PrescripcionController`, `PazYSalvoController`,
+  `UpdateIgacController`, `PredialIgacUpdateController`) still exist in the
+  codebase but are not wired in v0.2 routes;
+- payment controllers (`EcollectWebhookController`, `WompiWebhookController`)
+  have incorrect namespaces and are not wired to any route;
+- tests are partially covered — see `gaps.md` testing section for specifics.
 
 ## Current High-Risk Areas
 
-### Route Name Drift
-
-The route names used by controllers and Vue pages must be checked before
-assuming a page is reachable. Normalize route names deliberately.
-
 ### Public Data Exposure
 
-Public property routes currently work with Private Treasury models. Any change
-that adds fields to serialized models can affect public exposure.
+Public property routes work with Private Treasury models and currently have no
+systematic PII redaction. Any change that adds fields to serialized models can
+affect public exposure. See `gaps.md` PII section.
 
 ### Property Tax Calculation Boundaries
 
@@ -265,6 +308,15 @@ tests may not be. Confirm tenant initialization before querying tenant models.
 Legacy helpers such as `Liquidacion` are still present for transition. New
 calculation behavior should not depend on them unless explicitly comparing or
 bridging old behavior.
+
+### Flash Key Namespacing
+
+Flash messages must be set with the subapp prefix to reach the frontend (e.g.,
+`session()->flash('private.success', ...)` for Private routes). Setting a flash
+key without a prefix will not appear in any subapp's Inertia props. The base
+`HandleInertiaRequestsBase` reads `{$this->flashPrefix}error`,
+`{$this->flashPrefix}warning`, `{$this->flashPrefix}success`,
+`{$this->flashPrefix}info`.
 
 ## Current Documentation Location
 
