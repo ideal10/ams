@@ -56,6 +56,9 @@ class MassInvoiceGeneration extends Model
         'total_count',
         'processed_count',
         'log_entries',
+        'bundle_state',
+        'pdf_bundle_path',
+        'zip_bundle_path',
     ];
 
     protected function casts(): array
