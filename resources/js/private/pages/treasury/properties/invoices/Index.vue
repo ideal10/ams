@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { Link, router } from '@inertiajs/vue3';
+import Layout from '@/private/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import { create, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { formatDate, formatCurrency } from '@/private/formatting';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
+import type { Property } from '@/private/types/treasury/Property';
+
+const { property, invoices } = defineProps<{
+    property: Property;
+    invoices: LengthAwarePaginator<PropertyTaxInvoice>;
+}>();
+</script>
+
+<template>
+    <Layout title="Facturas Prediales">
+        <template #actions>
+            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+        </template>
+
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Vigencias</th>
+                        <th>Total</th>
+                        <th>Vence</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-if="invoices.data.length === 0">
+                        <td colspan="6" class="text-center text-muted">Sin facturas generadas</td>
+                    </tr>
+                    <tr v-for="invoice in invoices.data" :key="invoice.id"
+                        :class="{ 'table-secondary': invoice.deleted_at }">
+                        <td>{{ invoice.consecutive }}</td>
+                        <td>{{ invoice.years?.join(', ') }}</td>
+                        <td>{{ formatCurrency(invoice.amount) }}</td>
+                        <td>{{ formatDate(invoice.due_date) }}</td>
+                        <td>
+                            <span v-if="invoice.paid_at" class="badge bg-success">Pagada</span>
+                            <span v-else-if="invoice.deleted_at" class="badge bg-secondary">Anulada</span>
+                            <span v-else class="badge bg-primary">Activa</span>
+                        </td>
+                        <td class="text-end">
+                            <Link :href="show({ property, invoice }).url" class="btn btn-sm btn-outline-secondary me-1">
+                                Ver
+                            </Link>
+                            <button class="btn btn-sm btn-outline-warning"
+                                @click="router.patch(trashedToggle({ property, invoice }).url)">
+                                {{ invoice.deleted_at ? 'Restaurar' : 'Anular' }}
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <LengthAwarePaginatorLinks :paginator="invoices"></LengthAwarePaginatorLinks>
+    </Layout>
+</template>

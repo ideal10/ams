@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { index } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitController';
 import { activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitValueController';
@@ -25,7 +25,7 @@ const { state } = useTableState({ value_year: undefined });
 <template>
     <Layout :title="`Unidad Monetaria: ${fiscalUnit.name}`">
         <template #actions>
-            <ActionButtons enable-search @search="router.get(index().url)"></ActionButtons>
+            <ActionButtons enable-search @search="router.get(index())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -49,7 +49,7 @@ const { state } = useTableState({ value_year: undefined });
                     <td class="text-end">{{ formatCurrency(value.value) }}</td>
                     <ActiveToggle
                         v-model="value.is_active"
-                        @update:model-value="router.patch(activeToggle(value).url)"
+                        @update:model-value="router.patch(activeToggle(value))"
                     ></ActiveToggle>
                 </tr>
             </template>

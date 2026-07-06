@@ -6,7 +6,7 @@ import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
 import { formatMonth, formatFloat } from '@/private/formatting';
@@ -21,7 +21,7 @@ const { state } = useTableState({ applies_from_year: undefined });
 <template>
     <Layout title="Descuentos Incentivo">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -51,10 +51,10 @@ const { state } = useTableState({ applies_from_year: undefined });
                     <td class="text-center">{{ discount.applies_to_year ?? '—' }}</td>
                     <td class="text-center">{{ formatMonth(discount.applies_from_month) }}</td>
                     <td class="text-center">{{ formatMonth(discount.applies_to_month) }}</td>
-                    <RowActions @edit="router.get(edit(discount).url)"></RowActions>
+                    <RowActions @edit="router.get(edit(discount))"></RowActions>
                     <ActiveToggle
                         v-model="discount.is_active"
-                        @update:model-value="router.patch(activeToggle(discount).url)"
+                        @update:model-value="router.patch(activeToggle(discount))"
                     ></ActiveToggle>
                 </tr>
             </template>

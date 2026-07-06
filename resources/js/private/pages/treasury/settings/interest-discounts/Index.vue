@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { create, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -19,7 +19,7 @@ const { state } = useTableState({ applies_from_year: undefined, applies_to_year:
 <template>
     <Layout title="Descuentos de Intereses">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -47,7 +47,7 @@ const { state } = useTableState({ applies_from_year: undefined, applies_to_year:
                     <td class="text-end">{{ interestDiscount.value }}%</td>
                     <ActiveToggle
                         v-model="interestDiscount.is_active"
-                        @update:model-value="router.patch(activeToggle(interestDiscount).url)"
+                        @update:model-value="router.patch(activeToggle(interestDiscount))"
                     ></ActiveToggle>
                 </tr>
             </template>

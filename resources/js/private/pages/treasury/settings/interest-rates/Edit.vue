@@ -18,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Editar Tasa de Interés" :form="form" @submit="form.put(update(interestRate).url)">
+    <FormPage title="Editar Tasa de Interés" :form="form" @submit="form.put(update(interestRate))">
         <FormSection>
             <FormField id="applies-in-year" label="Año" :error="form.errors.applies_in_year" required>
                 <NumberInput id="applies-in-year" v-model="form.applies_in_year" :min="2000" :max="2100"></NumberInput>

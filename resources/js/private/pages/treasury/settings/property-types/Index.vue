@@ -15,7 +15,7 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
 <template>
     <Layout title="Tipos de Predios">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -35,10 +35,10 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
                     <td class="text-center">{{ propertyType.id }}</td>
                     <td>{{ propertyType.name }}</td>
                     <td class="text-center">{{ propertyType.code }}</td>
-                    <RowActions @edit="router.get(edit(propertyType).url)"></RowActions>
+                    <RowActions @edit="router.get(edit(propertyType))"></RowActions>
                     <ActiveToggle
                         v-model="propertyType.is_active"
-                        @update:model-value="router.patch(activeToggle(propertyType).url)"
+                        @update:model-value="router.patch(activeToggle(propertyType))"
                     ></ActiveToggle>
                 </tr>
             </template>

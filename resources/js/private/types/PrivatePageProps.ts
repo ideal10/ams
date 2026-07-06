@@ -1,9 +1,9 @@
 import type { SharedPageProps } from '@/shared/types/SharedPageProps';
-import type { AdminUser } from '@/admin/types/models/AdminUser';
+import type { PrivateUser } from '@/private/types/models/PrivateUser';
 
 export interface PrivatePageProps extends SharedPageProps {
     isEmbedded: boolean,
     auth: {
-        user: AdminUser | null
+        user: PrivateUser | null
     }
 };

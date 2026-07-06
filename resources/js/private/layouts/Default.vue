@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/vue3';
 import { useAppName } from '@/shared/composables/useAppName';
 import { useIsEmbedded } from '@/private/composables/useIsEmbedded';
 import Alerts from '@/shared/components/Alerts.vue';
+import TreasuryNav from '@/private/components/navbars/Treasury.vue';
 import type { Actions } from '@/shared/actions_plugin';
 
 const appName = useAppName();
@@ -24,9 +25,7 @@ function goToModuleIndex() {
     </Head>
 
     <main class="d-flex flex-column w-100 h-100 overflow-hidden">
-        <section id="nav">
-            <slot name="nav"></slot>
-        </section>
+        <TreasuryNav v-if="!isEmbedded"></TreasuryNav>
 
         <section id="actions" class="p-2">
             <slot name="actions"></slot>

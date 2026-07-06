@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.8] - 2026-07-06
+
+refactor(private): treasury navigation, shared formatters and mass generation schema
+
+- Private root redirects to treasury; central welcome page redesigned with a shared BrandBar and a refined public design system.
+- Wayfinder replaces route() across treasury and admin pages; subapp-aware login redirects.
+- Shared number formatters; AssessmentController and legacy PDF blades removed; mass generation schema squashed into the base tenant migration.
+
 ## [0.2.7] - 2026-06-30
 
 refactor(treasury): gross and net value on assessment details and public portal restyle

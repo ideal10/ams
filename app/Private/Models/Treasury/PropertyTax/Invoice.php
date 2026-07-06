@@ -2,11 +2,13 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -31,8 +33,6 @@ class Invoice extends Model
 
     protected $table = 'property_tax_invoices';
 
-    protected $appends = ['amount'];
-
     protected $guarded = [];
 
     protected function casts(): array
@@ -45,9 +45,14 @@ class Invoice extends Model
         ];
     }
 
-    public function getAmountAttribute(): int
+    public function property(): BelongsTo
     {
-        return $this->assessments()->sum('total');
+        return $this->belongsTo(Property::class);
+    }
+
+    public function massGeneration(): BelongsTo
+    {
+        return $this->belongsTo(MassInvoiceGeneration::class, 'mass_invoice_generation_id');
     }
 
     public function assessments(): MorphToMany

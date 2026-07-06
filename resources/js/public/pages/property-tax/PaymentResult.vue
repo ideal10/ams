@@ -65,7 +65,7 @@ onUnmounted(() => {
     <Layout>
         <PageContainer narrow>
             <div class="mb-4">
-                <BackLink :href="show(property.id as string).url">Volver al predio</BackLink>
+                <BackLink :href="show(property.id as string)">Volver al predio</BackLink>
             </div>
 
             <AppCard>

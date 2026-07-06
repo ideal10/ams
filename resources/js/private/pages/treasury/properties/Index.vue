@@ -4,7 +4,7 @@ import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { index, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
@@ -25,7 +25,7 @@ const { state } = useTableState();
             <ActionButtons
                 :disable-go-back="!to_route"
                 enable-search
-                @search="router.get(index().url)"
+                @search="router.get(index())"
             ></ActionButtons>
         </template>
 
@@ -54,7 +54,7 @@ const { state } = useTableState();
                     v-for="property in items"
                     :key="property.id"
                     class="cursor-pointer"
-                    @dblclick="router.get(to_route ? route(to_route, property.id) : show(property).url)"
+                    @dblclick="router.get(to_route ? route(to_route, property.id) : show(property))"
                 >
                     <td class="text-center">{{ property.id }}</td>
                     <td>{{ property.registration_number ?? 'N/A' }}</td>
@@ -68,7 +68,7 @@ const { state } = useTableState();
                         invert
                         readonly
                         v-model="property.is_trashed"
-                        @update:model-value="router.patch(trashedToggle(property).url)"
+                        @update:model-value="router.patch(trashedToggle(property))"
                     ></InlineToggle>
                 </tr>
             </template>

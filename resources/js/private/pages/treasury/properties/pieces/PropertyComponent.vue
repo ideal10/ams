@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
 import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import {
@@ -212,7 +212,7 @@ function reloadOwners() {
                     <td>{{ owner.name }}</td>
                     <InlineToggle
                         v-model="owner.is_main"
-                        @update:model-value="router.patch(mainOwnerToggle(owner).url)"
+                        @update:model-value="router.patch(mainOwnerToggle(owner))"
                     ></InlineToggle>
                 </tr>
             </template>

@@ -4,7 +4,7 @@ namespace App\Enums;
 
 use App\Traits\HasEnumMaps;
 
-enum IdType : string
+enum IdType: string
 {
     use HasEnumMaps;
 
@@ -19,6 +19,7 @@ enum IdType : string
     case DIE = 'die'; // Documento de identidad extranjero
     case NUIP = 'nuip'; // NUIP Numero unico de identificacion personal
     case FOREIGN_NIT = 'foreign_nit'; // NIT extranjero
+    case BLANK = 'x'; // Blank/unknown IGAC placeholder (no valid document)
 
     protected static function maps(): array
     {
@@ -35,6 +36,7 @@ enum IdType : string
                 self::DIE => 'id_type.die',
                 self::NUIP => 'id_type.nuip',
                 self::FOREIGN_NIT => 'id_type.foreign_nit',
+                self::BLANK => 'id_type.blank',
             ],
             'igac' => [
                 self::RC => 'R',
@@ -44,7 +46,7 @@ enum IdType : string
                 self::NIT => 'N',
                 self::PP => 'P',
                 self::NUIP => 'U',
-            ]
+            ],
         ];
     }
 };

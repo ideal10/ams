@@ -6,7 +6,7 @@ import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateSettingController';
 import { formatMonth, formatFloat } from '@/private/formatting';
@@ -32,7 +32,7 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
 <template>
     <Layout title="Tarifas Prediales">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -71,10 +71,10 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
                     <td class="text-center">{{ rs.applies_from_year }} – {{ rs.applies_to_year ?? '∞' }}</td>
                     <td class="text-center">{{ formatMonth(rs.applies_from_month) }}</td>
                     <td>{{ rs.statute?.name ?? '—' }}</td>
-                    <RowActions @edit="router.get(edit(rs).url)"></RowActions>
+                    <RowActions @edit="router.get(edit(rs))"></RowActions>
                     <ActiveToggle
                         v-model="rs.is_active"
-                        @update:model-value="router.patch(activeToggle(rs).url)"
+                        @update:model-value="router.patch(activeToggle(rs))"
                     ></ActiveToggle>
                 </tr>
             </template>

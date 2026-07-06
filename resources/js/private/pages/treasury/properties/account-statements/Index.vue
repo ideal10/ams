@@ -2,15 +2,16 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 
-const propertiesRoutePrefix = 'private.treasury.properties';
+const createRoutePrefix = 'private.treasury.properties.account_statements';
 </script>
 
 <template>
     <Layout title="Estados de Cuenta Predial">
         <template #actions>
             <ActionButtons enable-create disable-go-back
-                @create="router.get(route(propertiesRoutePrefix + '.index', { to_route: propertiesRoutePrefix + '.account_statements.create' }))"
+                @create="router.get(propertiesIndex({ to_route: createRoutePrefix + '.create' }))"
             ></ActionButtons>
         </template>
     </Layout>

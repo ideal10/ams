@@ -48,10 +48,18 @@ RUN curl -fsSL "https://deb.nodesource.com/setup_$NODE_VERSION.x" | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && corepack enable
 
-# MySQL client only
+# MySQL client + WeasyPrint
 RUN apt-get update && apt-get install -y --no-install-recommends \
     $MYSQL_CLIENT \
+    weasyprint \
     && rm -rf /var/lib/apt/lists/*
+
+# Puppeteer (global) + Chromium dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+    libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install -g puppeteer --unsafe-perm
 
 RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.4
 

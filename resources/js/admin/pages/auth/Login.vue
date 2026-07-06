@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { store as loginStore } from '@/actions/App/Admin/Http/Controllers/Auth/AuthenticatedSessionController';
 import Copyright from '@/shared/components/Copyright.vue';
 import type { LoginForm } from '@/admin/types/models/AdminUser';
 import { useAppName } from '@/shared/composables/useAppName';
@@ -37,7 +38,7 @@ const form = useForm<LoginForm>({
 
     <div class="login">
         <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(route('admin.login.store'))" class="text-center">
+            <form @submit.prevent="form.post(loginStore())" class="text-center">
                 <i class="mb-4 text-danger bi bi-person-vcard-fill" style="font-size: 4.5rem;"></i>
 
                 <h1 class="h3 mb-3 fw-normal">Please sign in</h1>

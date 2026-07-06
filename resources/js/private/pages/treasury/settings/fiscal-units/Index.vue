@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import FilterField from '@/private/components/FilterField.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { show, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitController';
 import { formatCurrency } from '@/private/formatting';
@@ -43,14 +43,14 @@ const { state } = useTableState();
                     v-for="fiscalUnit in items"
                     :key="fiscalUnit.id"
                     class="cursor-pointer"
-                    @dblclick="router.get(show(fiscalUnit).url)"
+                    @dblclick="router.get(show(fiscalUnit))"
                 >
                     <td class="text-center">{{ fiscalUnit.id }}</td>
                     <td>{{ fiscalUnit.name }}</td>
                     <td class="text-end">{{ formatCurrency(fiscalUnit.latest_value?.value) }}</td>
                     <ActiveToggle
                         v-model="fiscalUnit.is_active"
-                        @update:model-value="router.patch(activeToggle(fiscalUnit).url)"
+                        @update:model-value="router.patch(activeToggle(fiscalUnit))"
                     ></ActiveToggle>
                 </tr>
             </template>

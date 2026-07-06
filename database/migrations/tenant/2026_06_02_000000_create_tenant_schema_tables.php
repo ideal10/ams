@@ -253,29 +253,81 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        // Mass generation tables must be created before invoice/account_statement tables (FK deps)
+        Schema::create('property_tax_mass_invoice_generations', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->string('name')->nullable();
+            $table->string('state')->default('pending');
+            $table->decimal('minimum_debt', 29, 2)->nullable();
+            $table->decimal('maximum_debt', 29, 2)->nullable();
+            $table->year('from_year')->nullable();
+            $table->year('to_year')->nullable();
+            $table->json('property_type_ids')->nullable();
+            $table->string('path')->nullable();
+            $table->unsignedInteger('total_count')->default(0);
+            $table->unsignedInteger('processed_count')->default(0);
+            $table->json('log_entries')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('property_tax_mass_account_statement_generations', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->string('name')->nullable();
+            $table->string('state')->default('pending');
+            $table->decimal('minimum_debt', 29, 2)->nullable();
+            $table->decimal('maximum_debt', 29, 2)->nullable();
+            $table->year('from_year')->nullable();
+            $table->year('to_year')->nullable();
+            $table->json('property_type_ids')->nullable();
+            $table->string('path')->nullable();
+            $table->unsignedInteger('total_count')->default(0);
+            $table->unsignedInteger('processed_count')->default(0);
+            $table->json('log_entries')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
         Schema::create('property_tax_account_statements', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->ulid('mass_account_statement_generation_id')->nullable();
+            $table->integer('consecutive')->default(0);
             $table->json('years');
             $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->timestamp('valid_before');
             $table->string('ip')->nullable();
             $table->softDeletes();
             $table->timestamps();
+
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
+            $table->foreign('mass_account_statement_generation_id', 'pt_acct_stmts_mass_gen_fk')
+                ->references('id')
+                ->on('property_tax_mass_account_statement_generations')
+                ->nullOnDelete();
         });
 
         Schema::create('property_tax_invoices', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->ulid('mass_invoice_generation_id')->nullable();
             $table->integer('consecutive');
             $table->decimal('amount', 29, 2);
             $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->json('years');
             $table->timestamp('due_date');
-            $table->string('barcode_string');
+            $table->string('barcode_string')->nullable();
             $table->binary('barcode_bytes')->nullable();
-            $table->string('ip');
+            $table->string('ip')->nullable();
             $table->timestamp('paid_at')->nullable();
             $table->softDeletes();
             $table->timestamps();
+
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
+            $table->foreign('mass_invoice_generation_id', 'pt_invoices_mass_inv_gen_fk')
+                ->references('id')
+                ->on('property_tax_mass_invoice_generations')
+                ->nullOnDelete();
         });
 
         Schema::create('property_tax_clearance_certificates', function (Blueprint $table) {
@@ -305,20 +357,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('property_tax_mass_account_generations', function (Blueprint $table) {
-            $table->ulid('id')->primary();
-            $table->string('name')->nullable();
-            $table->string('state')->default('pending');
-            $table->decimal('minimum_debt', 29, 2)->default(0);
-            $table->decimal('maximum_debt', 29, 2)->default(0);
-            $table->year('from_year')->nullable();
-            $table->year('to_year')->nullable();
-            $table->json('property_type_ids');
-            $table->string('path');
-            $table->softDeletes();
-            $table->timestamps();
-        });
-
         Schema::create('property_tax_assessments', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->year('fiscal_year');
@@ -332,7 +370,7 @@ return new class extends Migration
             $table->foreignId('statute_id')->constrained('property_tax_statutes')->cascadeOnUpdate()->cascadeOnDelete();
             $table->unsignedBigInteger('incentive_discount_id')->nullable();
             $table->unsignedBigInteger('interest_discount_id')->nullable();
-            $table->ulidMorphs('assessable');
+            $table->nullableUlidMorphs('assessable');
             $table->softDeletes();
             $table->timestamps();
 
@@ -428,11 +466,12 @@ return new class extends Migration
         Schema::dropIfExists('property_tax_forgiveness');
         Schema::dropIfExists('property_tax_assessment_details');
         Schema::dropIfExists('property_tax_assessments');
-        Schema::dropIfExists('property_tax_mass_account_generations');
         Schema::dropIfExists('electronic_payments');
         Schema::dropIfExists('property_tax_clearance_certificates');
         Schema::dropIfExists('property_tax_invoices');
         Schema::dropIfExists('property_tax_account_statements');
+        Schema::dropIfExists('property_tax_mass_account_statement_generations');
+        Schema::dropIfExists('property_tax_mass_invoice_generations');
         Schema::dropIfExists('property_tax_rate_modifiers');
         Schema::dropIfExists('property_tax_rate_settings');
         Schema::dropIfExists('property_tax_rate_caps');

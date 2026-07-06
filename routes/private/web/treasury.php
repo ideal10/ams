@@ -26,8 +26,10 @@ Route::name('treasury.')->prefix('treasury')
         Route::delete('fiscal_unit_values/{fiscal_unit_value}', [Treasury\FiscalUnitValueController::class, 'destroy'])
             ->name('fiscal_unit_values.destroy');
 
+        Route::post('interest_rates/upsert', [Treasury\InterestRateController::class, 'upsert'])
+            ->name('interest_rates.upsert');
         Route::resource('interest_rates', Treasury\InterestRateController::class)
-            ->except(['show']);
+            ->only(['index', 'destroy']);
         Route::patch('interest_rates/{interest_rate}/active_toggle', [Treasury\InterestRateController::class, 'activeToggle'])
             ->name('interest_rates.active_toggle');
 
@@ -40,21 +42,40 @@ Route::name('treasury.')->prefix('treasury')
         Route::patch('properties/owners/{property_owner}/main_toggle', [Treasury\PropertyController::class, 'mainOwnerToggle'])
             ->name('properties.owners.main_toggle');
 
-        Route::get('assessments/{assessment}', [PropertyTax\AssessmentController::class, 'show'])
-            ->withTrashed()
-            ->name('assessments.show');
+        Route::resource('invoices', PropertyTax\InvoiceController::class)
+            ->only(['index']);
 
         Route::resource('account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
             ->only(['index']);
 
-        Route::resource('properties.assessments', PropertyTax\AssessmentController::class)
-            ->withTrashed()
-            ->only(['index', 'create']);
-
         Route::resource('properties.account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
-            ->only(['index', 'create', 'store']);
+            ->only(['index', 'create', 'store', 'show']);
+        Route::get('properties/{property}/account_statements/{account_statement}/download', [PropertyTax\AccountStatementController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.account_statements.download');
+
+        Route::resource('properties.invoices', PropertyTax\InvoiceController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show', 'destroy']);
+        Route::patch('properties/{property}/invoices/{invoice}/trashed_toggle', [PropertyTax\InvoiceController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.invoices.trashed_toggle');
+        Route::get('properties/{property}/invoices/{invoice}/download', [PropertyTax\InvoiceController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.invoices.download');
+
+        Route::resource('mass_invoice_generations', PropertyTax\MassInvoiceGenerationController::class)
+            ->only(['index', 'create', 'store', 'show']);
+        Route::get('mass_invoice_generations/{mass_invoice_generation}/download', [PropertyTax\MassInvoiceGenerationController::class, 'download'])
+            ->name('mass_invoice_generations.download');
+
+        Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)
+            ->only(['index', 'create', 'store', 'show'])
+            ->parameters(['mass_account_statement_generations' => 'generation']);
+        Route::get('mass_account_statement_generations/{generation}/download', [PropertyTax\MassAccountStatementGenerationController::class, 'download'])
+            ->name('mass_account_statement_generations.download');
 
         /* - Property Tax - */
 
@@ -74,11 +95,17 @@ Route::name('treasury.')->prefix('treasury')
                 ->name('interest_discounts.active_toggle');
 
             Route::resource('statutes', PropertyTax\StatuteController::class)
-                ->except(['show']);
+                ->except([]);
             Route::patch('statutes/{statute}/active_toggle', [PropertyTax\StatuteController::class, 'activeToggle'])
                 ->name('statutes.active_toggle');
 
             Route::resource('rate_settings', PropertyTax\RateSettingController::class)
+                ->except(['show']);
+
+            Route::resource('rate_filters', PropertyTax\RateFilterController::class)
+                ->except(['show']);
+
+            Route::resource('rate_caps', PropertyTax\RateCapController::class)
                 ->except(['show']);
             Route::patch('rate_settings/{rate_setting}/active_toggle', [PropertyTax\RateSettingController::class, 'activeToggle'])
                 ->name('rate_settings.active_toggle');

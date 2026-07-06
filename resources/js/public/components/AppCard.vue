@@ -4,12 +4,10 @@ defineProps<{ title?: string; icon?: string }>();
 
 <template>
     <div class="card-pub">
-        <div v-if="title || $slots.header" class="d-flex align-items-center gap-3 mb-3">
-            <span v-if="icon" class="icon-tile">
-                <i :class="`bi bi-${icon}`"></i>
-            </span>
+        <div v-if="title || $slots.header || $slots.actions" class="d-flex align-items-center gap-2 mb-3 pb-2" style="border-bottom: 1px solid var(--pub-slate-100);">
+            <i v-if="icon" :class="`bi bi-${icon} text-accent`" style="font-size: 1rem;"></i>
             <div class="flex-grow-1">
-                <h5 v-if="title" class="heading-card mb-0">{{ title }}</h5>
+                <h5 v-if="title" class="heading-card">{{ title }}</h5>
                 <slot name="header" />
             </div>
             <slot name="actions" />

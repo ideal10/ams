@@ -2,6 +2,9 @@
 import { useAppName } from '@/shared/composables/useAppName';
 import { Head, Link } from '@inertiajs/vue3';
 import { useAdminUser } from '../composables/useAdminUser';
+import { index as tenantsIndex } from '@/actions/App/Admin/Http/Controllers/TenantController';
+import { index as epsIndex } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
+import { destroy as logout } from '@/actions/App/Admin/Http/Controllers/Auth/AuthenticatedSessionController';
 
 const appName = useAppName();
 const user = useAdminUser();
@@ -23,19 +26,19 @@ defineProps<{ title?: string }>();
 
             <ul class="nav nav-pills flex-column mb-auto">
                 <li>
-                    <Link :href="route('admin.tenants.index')" class="nav-link link-body-emphasis">
+                    <Link :href="tenantsIndex()" class="nav-link link-body-emphasis">
                         Tenants
                     </Link>
                 </li>
 
                 <li>
-                    <Link :href="route('admin.electronic-payment-settings.index')" class="nav-link link-body-emphasis"">
+                    <Link :href="epsIndex()" class="nav-link link-body-emphasis">
                         Electronic Payment Settings
                     </Link>
                 </li>
 
                 <li>
-                    <a href="telescope" target="_blank" class="nav-link">
+                    <a href="/admin/telescope" target="_blank" class="nav-link">
                         Laravel Telescope
                     </a>
                 </li>
@@ -47,7 +50,7 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <Link method="post" :href="route('admin.logout')" class="nav-link link-body-emphasis">
+                    <Link :href="logout()" method="post" as="button" class="nav-link link-body-emphasis">
                         Log out
                     </Link>
                 </li>

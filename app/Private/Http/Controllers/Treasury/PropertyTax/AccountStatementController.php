@@ -7,11 +7,14 @@ use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
 
 class AccountStatementController extends Controller
 {
@@ -20,17 +23,33 @@ class AccountStatementController extends Controller
     protected const ROUTE_PREFIX = 'private.treasury.properties.account_statements';
 
     public function __construct(
-        protected PropertyTaxCalculationService $taxService
+        protected PropertyTaxCalculationService $taxService,
+        protected PropertyTaxDocumentGenerationService $documentService,
     ) {}
 
-    public function index(Property $property): Response
+    public function index(?Property $property = null): Response
     {
-        $account_statements = AccountStatement::query()->withTrashed()
-            ->orderByDesc('valid_before')
-            ->paginate(15)->withQueryString();
+        if ($property) {
+            $account_statements = $property->accountStatements()
+                ->withTrashed()
+                ->orderByDesc('valid_before')
+                ->paginate(15)
+                ->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
-            'property' => $property,
+            return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+                'property' => $property,
+                'account_statements' => $account_statements,
+            ]);
+        }
+
+        $account_statements = AccountStatement::query()
+            ->with('property')
+            ->withTrashed()
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('treasury/account-statements/Index', [
             'account_statements' => $account_statements,
         ]);
     }
@@ -89,17 +108,37 @@ class AccountStatementController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, Property $property): RedirectResponse
     {
-        $validated = $request->validate([
-            'property_id' => 'required|exists:properties,id',
-            'assessments' => 'required|array',
-        ]);
+        try {
+            $account_statement = $this->documentService->generateAndPersistAccountStatementForProperty($property);
+        } catch (PropertyTaxCalculationException) {
+            return back()->withErrors(['error' => 'No se pudo generar el estado de cuenta. Verifique que la configuración tributaria esté completa.']);
+        }
 
-        $account_statement = AccountStatement::create($validated);
-
-        return redirect()->route(static::ROUTE_PREFIX.'.show', $account_statement);
+        return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $account_statement]);
     }
 
-    public function show(AccountStatement $account_statement) {}
+    public function show(Property $property, AccountStatement $account_statement): Response
+    {
+        $account_statement->load('assessments.details');
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
+            'property' => $property,
+            'account_statement' => $account_statement,
+        ]);
+    }
+
+    public function download(Property $property, AccountStatement $account_statement, Request $request): HttpResponse
+    {
+        $account_statement->load('assessments.details', 'property');
+
+        return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
+            'property' => $property,
+            'account_statement' => $account_statement,
+        ])
+            ->driver('dompdf')
+            ->name("estado-cuenta-{$account_statement->consecutive}.pdf")
+            ->toResponse($request);
+    }
 }

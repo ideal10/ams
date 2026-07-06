@@ -19,7 +19,7 @@ defineProps<{
 <template>
     <Layout :title="`Ver Predio (ID: ${property.id})`">
         <template #actions>
-            <ActionButtons enable-search @search="router.get(index().url)"></ActionButtons>
+            <ActionButtons enable-search @search="router.get(index())"></ActionButtons>
         </template>
 
         <PropertyComponent :property :records :owners></PropertyComponent>

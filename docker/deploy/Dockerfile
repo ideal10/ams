@@ -41,7 +41,16 @@ FROM dunglas/frankenphp:php8.4-alpine
 
 WORKDIR /app
 
-RUN apk add --no-cache mariadb-client
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
+RUN apk add --no-cache \
+    mariadb-client \
+    weasyprint \
+    nodejs npm \
+    chromium \
+    nss freetype harfbuzz ca-certificates ttf-freefont
+RUN npm install -g puppeteer --unsafe-perm
 RUN install-php-extensions \
     gd \
     pdo_mysql \

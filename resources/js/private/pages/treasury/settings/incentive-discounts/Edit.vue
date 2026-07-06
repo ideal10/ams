@@ -19,7 +19,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Editar Descuento Incentivo" :form="form" @submit="form.put(update(incentiveDiscount).url)">
+    <FormPage title="Editar Descuento Incentivo" :form="form" @submit="form.put(update(incentiveDiscount))">
         <FormSection>
             <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>

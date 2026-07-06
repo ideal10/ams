@@ -3,87 +3,94 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
 
 class InvoiceController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/property-tax-invoices';
+    protected const INERTIA_PREFIX = 'treasury/properties/invoices';
 
-    public function index(): Response
+    protected const ROUTE_PREFIX = 'private.treasury.properties.invoices';
+
+    public function __construct(
+        protected PropertyTaxDocumentGenerationService $documentService
+    ) {}
+
+    public function index(?Property $property = null): Response
     {
-        $invoices = Invoice::withTrashed()
+        if ($property) {
+            $invoices = $property->invoices()
+                ->withTrashed()
+                ->orderByDesc('created_at')
+                ->paginate(15)
+                ->withQueryString();
+
+            return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+                'property' => $property,
+                'invoices' => $invoices,
+            ]);
+        }
+
+        $invoices = Invoice::query()
+            ->with('property')
+            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+        return Inertia::render('treasury/invoices/Index', [
             'invoices' => $invoices,
         ]);
     }
 
-    public function create(Property $property): Response
+    public function create(Property $property): Response|RedirectResponse
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create', ['property' => $property]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, Property $property): RedirectResponse
     {
-        /*
-        $data = $request->validate(['data' => 'required|array'])['data'];
-
-        $data['pague_hasta'] = FacturaPredial::getPagueHasta(collect($data['liquidacion']['vigencias']));
-
-        $old_liquidacion_id = OldLiquidacion::save($data['liquidacion'], $request->user()?->name ?? 'Usuario Publico');
-
-        $facturaPredial = FacturaPredial::create([
-            'id' => $old_liquidacion_id,
-            'ip' => $request->ip(),
-            'data' => array_merge($data, [
-                'barcode' => FacturaPredial::generateBarcode(
-                    $old_liquidacion_id,
-                    $data['totales']['liquidacion'] ?? $data['liquidacion']['total_liquidacion'],
-                    $data['pague_hasta']
-                )
-            ]),
-            'user_id' => $request->user()?->id
-        ]);
-
-        return response()->json(['id' => $facturaPredial->id]);
-        */
-    }
-
-    public function show(Invoice $invoice): Response
-    {
-        return Inertia::render(static::INERTIA_PREFIX.'/Show', ['invoice' => $invoice]);
-
-        /*
-        if (($facturaPredial->data['private'] ?? false) && ! Auth::check()) {
-            throw new UnauthorizedException();
+        try {
+            $invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
+        } catch (PropertyTaxCalculationException) {
+            return back()->withErrors(['error' => 'No se pudo generar la factura. Verifique que la configuración tributaria esté completa.']);
         }
 
-        return Pdf::loadView('pdf.factura_predial', [
-            'facturaPredial' => (object) [
-                'id' => $facturaPredial->id,
-                'ip' => $facturaPredial->ip,
-                'data' => $facturaPredial->data,
-                'created_at' => $facturaPredial->created_at,
-                'state' => ! $facturaPredial->trashed()
-            ]
-        ])->stream($facturaPredial->id . '_' . now()->format('YmdHis') . '_factura-de-pago.pdf');
-        */
+        return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $invoice]);
     }
 
-    public function download(Invoice $invoice)
+    public function show(Property $property, Invoice $invoice): Response
     {
-        //
+        $invoice->load('assessments.details');
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
+            'property' => $property,
+            'invoice' => $invoice,
+        ]);
     }
 
-    public function trashedToggle(Invoice $invoice): RedirectResponse
+    public function download(Property $property, Invoice $invoice, Request $request): HttpResponse
+    {
+        $invoice->load('assessments.details', 'property');
+
+        return Pdf::view('pdf.treasury.property-tax.Invoice', [
+            'property' => $property,
+            'invoice' => $invoice,
+        ])
+            ->driver('dompdf')
+            ->name("factura-predial-{$invoice->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    public function trashedToggle(Property $property, Invoice $invoice): RedirectResponse
     {
         if ($invoice->trashed()) {
             $invoice->restore();
@@ -94,8 +101,10 @@ class InvoiceController extends Controller
         return back();
     }
 
-    public function destroy(Invoice $invoice): RedirectResponse
+    public function destroy(Property $property, Invoice $invoice): RedirectResponse
     {
-        return back();
+        $invoice->forceDelete();
+
+        return redirect()->route(static::ROUTE_PREFIX.'.index', $property);
     }
 }

@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { usePoll } from '@inertiajs/vue3';
+import Layout from '@/private/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import { formatDate } from '@/private/formatting';
+import type { PropertyTaxMassInvoiceGeneration } from '@/private/types/treasury/PropertyTaxMassInvoiceGeneration';
+import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
+
+const { generation, property_types } = defineProps<{
+    generation: PropertyTaxMassInvoiceGeneration;
+    property_types: PropertyType[];
+}>();
+
+const stateBadge: Record<string, string> = {
+    pending: 'bg-secondary',
+    processing: 'bg-warning text-dark',
+    completed: 'bg-success',
+    failed: 'bg-danger',
+};
+
+const stateLabel: Record<string, string> = {
+    pending: 'Pendiente',
+    processing: 'Procesando',
+    completed: 'Completado',
+    failed: 'Error',
+};
+
+const progressPercent = computed(() => {
+    if (!generation.total_count) {
+        return 0;
+    }
+
+    return Math.round(((generation.processed_count ?? 0) / generation.total_count) * 100);
+});
+
+const reversedLog = computed(() => [...(generation.log_entries ?? [])].reverse());
+
+const downloadUrl = computed(() => route('private.treasury.mass_invoice_generations.download', { mass_invoice_generation: generation.id }));
+
+if (generation.state === 'pending' || generation.state === 'processing') {
+    usePoll(5000, { only: ['generation'] });
+}
+</script>
+
+<template>
+    <Layout title="Generación Masiva de Facturas">
+        <template #actions>
+            <ActionButtons></ActionButtons>
+        </template>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>{{ generation.name ?? 'Sin nombre' }}</span>
+                <span class="badge" :class="stateBadge[generation.state ?? 'pending']">
+                    {{ stateLabel[generation.state ?? 'pending'] }}
+                </span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Vigencias</dt>
+                    <dd class="col-sm-8">{{ generation.from_year ?? '—' }} – {{ generation.to_year ?? '—' }}</dd>
+                    <dt class="col-sm-4">Deuda mínima</dt>
+                    <dd class="col-sm-8">{{ generation.minimum_debt ?? '—' }}</dd>
+                    <dt class="col-sm-4">Deuda máxima</dt>
+                    <dd class="col-sm-8">{{ generation.maximum_debt ?? '—' }}</dd>
+                    <dt class="col-sm-4">Tipos de predio</dt>
+                    <dd class="col-sm-8">
+                        <span v-if="property_types.length === 0">Todos</span>
+                        <span v-else>{{ property_types.map(pt => pt.code).join(', ') }}</span>
+                    </dd>
+                    <dt class="col-sm-4">Creado</dt>
+                    <dd class="col-sm-8">{{ formatDate(generation.created_at) }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div v-if="generation.state === 'processing' && (generation.total_count ?? 0) > 0" class="mb-3">
+            <div class="d-flex justify-content-between mb-1">
+                <small class="text-muted">Procesando...</small>
+                <small class="text-muted">{{ generation.processed_count }} / {{ generation.total_count }}</small>
+            </div>
+            <div class="progress">
+                <div
+                    class="progress-bar progress-bar-striped progress-bar-animated"
+                    role="progressbar"
+                    :style="{ width: progressPercent + '%' }"
+                    :aria-valuenow="generation.processed_count"
+                    :aria-valuemin="0"
+                    :aria-valuemax="generation.total_count"
+                >
+                    {{ progressPercent }}%
+                </div>
+            </div>
+        </div>
+
+        <div v-if="generation.state === 'processing' && !generation.total_count" class="alert alert-warning">
+            Procesando... Esta página se actualizará automáticamente.
+        </div>
+
+        <div v-if="generation.state === 'completed'" class="alert alert-success d-flex align-items-center justify-content-between">
+            <span>Generación completada.</span>
+            <a v-if="generation.path" :href="downloadUrl" class="btn btn-sm btn-success ms-3">
+                Descargar Excel
+            </a>
+        </div>
+
+        <div v-if="generation.state === 'failed'" class="alert alert-danger">
+            La generación falló o se completó con errores.
+        </div>
+
+        <div v-if="reversedLog.length > 0" class="card mt-3">
+            <div class="card-header">Registro de eventos</div>
+            <div class="card-body p-0" style="max-height: 300px; overflow-y: auto;">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr v-for="(entry, idx) in reversedLog" :key="idx">
+                            <td class="ps-3" style="width: 1%">
+                                <span class="badge" :class="entry.type === 'success' ? 'bg-success' : 'bg-danger'">
+                                    {{ entry.type === 'success' ? 'OK' : 'Error' }}
+                                </span>
+                            </td>
+                            <td>{{ entry.cadastral_code }}</td>
+                            <td>{{ entry.message }}</td>
+                            <td class="text-muted text-nowrap pe-3" style="font-size: 0.8em">{{ entry.timestamp }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </Layout>
+</template>

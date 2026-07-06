@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
@@ -43,6 +44,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $invoice = $invoice_generation_service->generateAndPersistInvoiceForProperty(
             property: $property,
+            interest_enabled: false,
             now: Carbon::parse('2026-02-01'),
         );
 
@@ -76,6 +78,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $statement = $service->generateAndPersistAccountStatementForProperty(
             property: $property,
+            interest_enabled: false,
             now: Carbon::parse('2026-02-01'),
         );
 
@@ -105,6 +108,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         $service = app(PropertyTaxDocumentGenerationService::class);
         $invoice = $service->generateAndPersistInvoiceForProperty(
             property: $property,
+            interest_enabled: false,
             now: Carbon::parse('2026-02-01'),
         );
 
@@ -137,7 +141,11 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         ]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
-        $invoice = $service->generateAndPersistInvoiceForProperty(property: $property, now: $now);
+        $invoice = $service->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: $now,
+        );
 
         $this->assertDatabaseHas('property_tax_invoices', [
             'id' => $invoice->id,
@@ -168,7 +176,11 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         ]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
-        $invoice = $service->generateAndPersistInvoiceForProperty(property: $property, now: $now);
+        $invoice = $service->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: $now,
+        );
 
         $this->assertDatabaseHas('property_tax_invoices', [
             'id' => $invoice->id,
@@ -208,5 +220,97 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         // End of March 2026
         $this->assertSame('2026-03-31', $dueDate->toDateString());
+    }
+
+    public function test_invoice_generation_throws_when_debt_below_minimum(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        // Calculated amount is 100 (10000 * 10 / 1000); minimum of 500 must reject it.
+        $this->expectException(PropertyTaxDebtOutOfRangeException::class);
+
+        $service->generateAndPersistInvoiceForProperty(
+            property: $property,
+            minimum_debt: 500,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+    }
+
+    public function test_invoice_generation_throws_when_debt_above_maximum(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        $this->expectException(PropertyTaxDebtOutOfRangeException::class);
+
+        $service->generateAndPersistInvoiceForProperty(
+            property: $property,
+            maximum_debt: 50,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+    }
+
+    public function test_account_statement_supports_filter_years_and_debt_range(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        $statement = $service->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            filter_years: [2026],
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertEquals([2026], $statement->years);
+
+        $this->expectException(PropertyTaxDebtOutOfRangeException::class);
+
+        $service->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            minimum_debt: 99999,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
     }
 }
