@@ -10,10 +10,12 @@ import { useTableState } from '@/private/composables/useTableState';
 import { index, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/private/types/treasury/Property';
+import Alert from '@/shared/components/Alert.vue';
 
 const { to_route } = defineProps<{
     properties: LengthAwarePaginator<Property>;
     to_route?: string | null;
+    errors?: any;
 }>();
 
 const { state } = useTableState();
@@ -28,6 +30,8 @@ const { state } = useTableState();
                 @search="router.get(index())"
             ></ActionButtons>
         </template>
+
+        <Alert v-if="errors?.error" :message="errors.error" type="danger" dismissable></Alert>
 
         <ResourceFilters>
             <FilterField id="filter-search" v-model="state.search" label="Buscar" type="search"></FilterField>

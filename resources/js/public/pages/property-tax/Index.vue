@@ -13,7 +13,7 @@ import type { PublicProperty } from '@/public/types/PublicProperty';
 const title = 'Búsqueda Predial';
 
 defineProps<{
-    properties: LengthAwarePaginator<PublicProperty>,
+    properties: LengthAwarePaginator<PublicProperty> | null,
 }>();
 
 const params = new URLSearchParams(window.location.search);
@@ -55,16 +55,18 @@ watch(filters, (filters) => {
                 />
             </div>
 
-            <ResourceCards
-                :items="properties.data"
-                empty-message="No encontramos predios con esa búsqueda. Intenta con otros datos."
-            >
-                <template #default="{ item: property }">
-                    <PropertyCard :property />
-                </template>
-            </ResourceCards>
+            <template v-if="properties !== null">
+                <ResourceCards
+                    :items="properties.data"
+                    empty-message="No encontramos predios con esa búsqueda. Intenta con otros datos."
+                >
+                    <template #default="{ item: property }">
+                        <PropertyCard :property />
+                    </template>
+                </ResourceCards>
 
-            <PublicPaginator :paginator="properties" class="mt-4" />
+                <PublicPaginator :paginator="properties" class="mt-4" />
+            </template>
 
             <p class="text-muted-pub small text-center mt-3 mb-0">
                 <i class="bi bi-info-circle me-1"></i>
