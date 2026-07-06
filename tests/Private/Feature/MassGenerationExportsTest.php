@@ -3,8 +3,11 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Exports\Treasury\MassAccountStatementExport;
+use App\Private\Exports\Treasury\MassInvoiceExport;
 use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
+use App\Private\Jobs\Treasury\GenerateMassInvoices;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
+use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -57,5 +60,35 @@ class MassGenerationExportsTest extends TenantTestCase
         $summary = $spreadsheet->getSheetByName('Resumen');
         $this->assertNotNull($summary);
         $this->assertEquals('Vigencia', $summary->getCell('A1')->getValue());
+    }
+
+    public function test_invoice_export_contains_consecutive_and_owner_columns(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'ANA GOMEZ', 'identification_number' => '98765'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $generation = MassInvoiceGeneration::create([]);
+        (new GenerateMassInvoices($generation))
+            ->handle(app(PropertyTaxDocumentGenerationService::class));
+
+        $path = (new MassInvoiceExport)->generate($generation->refresh());
+
+        $sheet = IOFactory::load(storage_path('app/'.$path))->getActiveSheet();
+        $headers = $sheet->rangeToArray('A1:M1')[0];
+        $this->assertContains('Consecutivo', $headers);
+        $this->assertContains('Propietario', $headers);
+        $firstRow = $sheet->rangeToArray('A2:M2')[0];
+        $this->assertContains('ANA GOMEZ', $firstRow);
     }
 }

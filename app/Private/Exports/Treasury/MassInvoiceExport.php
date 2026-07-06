@@ -18,7 +18,10 @@ class MassInvoiceExport
         $sheet = $spreadsheet->getActiveSheet();
 
         $sheet->fromArray([
+            'Consecutivo',
             'Código Catastral',
+            'Propietario',
+            'Documento',
             'Vigencia',
             'Avalúo',
             'Total Liquidación',
@@ -33,11 +36,17 @@ class MassInvoiceExport
         $row = 2;
 
         Invoice::where('mass_invoice_generation_id', $generation->id)
-            ->with('assessments.record.property')
+            ->with('assessments.record.property.owners')
             ->each(function (Invoice $invoice) use ($sheet, &$row) {
                 foreach ($invoice->assessments as $assessment) {
+                    $property = $assessment->record->property;
+                    $owner = $property?->owners?->sortByDesc('fiscal_year')->sortByDesc('is_main')->first();
+
                     $sheet->fromArray([
-                        $assessment->record->property?->cadastral_code,
+                        $invoice->consecutive,
+                        $property?->cadastral_code,
+                        $owner?->name,
+                        $owner?->identification_number,
                         $assessment->fiscal_year,
                         $assessment->record->appraisal_value,
                         $assessment->total_value,
