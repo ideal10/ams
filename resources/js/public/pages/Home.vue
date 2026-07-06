@@ -18,6 +18,22 @@ const services = [
         href: propertyTaxIndex(),
         available: true,
     },
+    {
+        icon: 'shop',
+        title: 'Industria y Comercio',
+        description: 'Consulta declaraciones, obligaciones vigentes y realiza pagos del impuesto ICA.',
+        action: 'Próximamente',
+        href: '#',
+        available: false,
+    },
+    {
+        icon: 'car-front',
+        title: 'Impuesto Vehicular',
+        description: 'Consulta vehículos matriculados, liquidaciones y realiza pagos en línea.',
+        action: 'Próximamente',
+        href: '#',
+        available: false,
+    },
 ];
 </script>
 
@@ -53,10 +69,14 @@ const services = [
                             <span v-else class="badge-neutral">Próximamente</span>
                         </div>
                         <p class="text-muted-pub mb-3" style="flex: 1;">{{ service.description }}</p>
-                        <Link :href="service.href" class="link-arrow">
+                        <Link v-if="service.available" :href="service.href" class="link-arrow">
                             {{ service.action }}
                             <i class="bi bi-arrow-right"></i>
                         </Link>
+                        <span v-else class="link-arrow text-muted-pub" style="cursor: not-allowed; opacity: 0.7;">
+                            {{ service.action }}
+                            <i class="bi bi-lock"></i>
+                        </span>
                     </div>
                 </div>
             </div>
