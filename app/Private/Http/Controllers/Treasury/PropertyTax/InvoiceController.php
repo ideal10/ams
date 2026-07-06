@@ -60,8 +60,8 @@ class InvoiceController extends Controller
     {
         try {
             $invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
-        } catch (PropertyTaxCalculationException) {
-            return back()->withErrors(['error' => 'No se pudo generar la factura. Verifique que la configuración tributaria esté completa.']);
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => 'No se pudo generar la factura. Verifique que la configuración tributaria esté completa. ('.$e->getMessage().')']);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $invoice]);
@@ -79,11 +79,15 @@ class InvoiceController extends Controller
 
     public function download(Property $property, Invoice $invoice, Request $request): HttpResponse
     {
-        $invoice->load('assessments.details', 'property');
+        $invoice->load('assessments.details');
+        $latestRecord = $property->records()->latest()->first();
+        $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.Invoice', [
             'property' => $property,
             'invoice' => $invoice,
+            'latest_record' => $latestRecord,
+            'main_owner' => $mainOwner,
         ])
             ->driver('dompdf')
             ->name("factura-predial-{$invoice->consecutive}.pdf")

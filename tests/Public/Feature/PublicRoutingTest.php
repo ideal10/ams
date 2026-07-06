@@ -23,6 +23,8 @@ class PublicRoutingTest extends TestCase
         $this->assertRouteUses('public.property-tax.index', PropertyTaxController::class.'@index');
         $this->assertRouteUses('public.property-tax.search', PropertyTaxController::class.'@search');
         $this->assertRouteUses('public.property-tax.show', PropertyTaxController::class.'@show');
+        $this->assertRouteUses('public.property-tax.invoice.download', PropertyTaxController::class.'@downloadInvoice');
+        $this->assertRouteUses('public.property-tax.account-statement.download', PropertyTaxController::class.'@downloadAccountStatement');
     }
 
     public function test_public_routes_are_tenant_aware(): void
