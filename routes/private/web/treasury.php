@@ -72,6 +72,24 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->name('properties.invoices.download');
 
+        Route::resource('persuasive_notices', PropertyTax\PersuasiveNoticeController::class)
+            ->withTrashed()
+            ->only(['index']);
+
+        Route::resource('properties.persuasive_notices', PropertyTax\PersuasiveNoticeController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show', 'destroy'])
+            ->parameters(['persuasive_notices' => 'persuasive_notice']);
+        Route::patch('properties/{property}/persuasive_notices/{persuasive_notice}/trashed_toggle', [PropertyTax\PersuasiveNoticeController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.persuasive_notices.trashed_toggle');
+        Route::get('properties/{property}/persuasive_notices/{persuasive_notice}/download', [PropertyTax\PersuasiveNoticeController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.persuasive_notices.download');
+        Route::get('properties/{property}/persuasive_notices/{persuasive_notice}/word', [PropertyTax\PersuasiveNoticeController::class, 'word'])
+            ->withTrashed()
+            ->name('properties.persuasive_notices.word');
+
         Route::resource('mass_invoice_generations', PropertyTax\MassInvoiceGenerationController::class)
             ->only(['index', 'create', 'store', 'show']);
         Route::get('mass_invoice_generations/{mass_invoice_generation}/download', [PropertyTax\MassInvoiceGenerationController::class, 'download'])
