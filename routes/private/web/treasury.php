@@ -42,6 +42,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::patch('properties/owners/{property_owner}/main_toggle', [Treasury\PropertyController::class, 'mainOwnerToggle'])
             ->name('properties.owners.main_toggle');
 
+        Route::resource('property_data_imports', Treasury\PropertyDataImportResultController::class)
+            ->only(['index', 'create', 'store', 'show'])
+            ->parameters(['property_data_imports' => 'importResult']);
+        Route::get('property_data_imports/{importResult}/file', [Treasury\PropertyDataImportResultController::class, 'file'])
+            ->name('property_data_imports.file');
+
         Route::resource('invoices', PropertyTax\InvoiceController::class)
             ->only(['index']);
 
