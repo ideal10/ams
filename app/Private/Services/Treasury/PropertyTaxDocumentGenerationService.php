@@ -2,6 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -84,9 +85,26 @@ class PropertyTaxDocumentGenerationService
             ->first();
     }
 
+    protected function assertDebtWithinRange(float $total, ?float $minimum_debt, ?float $maximum_debt): void
+    {
+        if ($minimum_debt !== null && $total < $minimum_debt) {
+            throw new PropertyTaxDebtOutOfRangeException(
+                "Deuda total ({$total}) inferior al mínimo requerido ({$minimum_debt})."
+            );
+        }
+
+        if ($maximum_debt !== null && $total > $maximum_debt) {
+            throw new PropertyTaxDebtOutOfRangeException(
+                "Deuda total ({$total}) superior al máximo permitido ({$maximum_debt})."
+            );
+        }
+    }
+
     public function generateInvoiceForProperty(
         Property $property,
         ?array $filter_years = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
@@ -123,6 +141,8 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
+        $this->assertDebtWithinRange($amount + $adminCharge, $minimum_debt, $maximum_debt);
+
         $invoice = DB::transaction(fn () => Invoice::create([
             'property_id' => $property->id,
             'consecutive' => Invoice::max('consecutive') + 1,
@@ -140,6 +160,8 @@ class PropertyTaxDocumentGenerationService
     public function generateAndPersistInvoiceForProperty(
         Property $property,
         ?array $filter_years = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
@@ -149,6 +171,8 @@ class PropertyTaxDocumentGenerationService
         $invoice = $this->generateInvoiceForProperty(
             property: $property,
             filter_years: $filter_years,
+            minimum_debt: $minimum_debt,
+            maximum_debt: $maximum_debt,
             interest_enabled: $interest_enabled,
             incentive_discount_enabled: $incentive_discount_enabled,
             interest_discount_enabled: $interest_discount_enabled,
@@ -163,6 +187,9 @@ class PropertyTaxDocumentGenerationService
 
     public function generateAccountStatementForProperty(
         Property $property,
+        ?array $filter_years = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
@@ -176,6 +203,9 @@ class PropertyTaxDocumentGenerationService
             interest_discount_enabled: $interest_discount_enabled,
             to: $to,
             now: $now,
+            filter_years: $filter_years,
+            minimum_debt: $minimum_debt,
+            maximum_debt: $maximum_debt,
         )['account_statement'];
     }
 
@@ -189,6 +219,9 @@ class PropertyTaxDocumentGenerationService
         bool $interest_discount_enabled,
         ?CarbonInterface $to,
         ?CarbonInterface $now,
+        ?array $filter_years = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
     ): array {
         $now ??= Carbon::now();
         $calculation_result = $this->calculateAssessments(
@@ -201,15 +234,31 @@ class PropertyTaxDocumentGenerationService
         );
 
         $assessments = $calculation_result['assessments'];
+
+        if ($filter_years !== null) {
+            $assessments = array_values(array_filter(
+                $assessments,
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ));
+        }
+
+        $total = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
+            0.0,
+        );
+
         $adminCharge = $this->resolveAdministrativeCharge($assessments);
         $statute = $this->resolveLatestStatute($assessments);
         $validBefore = $statute
             ? $this->due_date_resolver->resolve($assessments, $statute, $now)
             : $now->copy()->addDays(30);
 
+        $this->assertDebtWithinRange($total + $adminCharge, $minimum_debt, $maximum_debt);
+
         $account_statement = new AccountStatement([
             'property_id' => $property->id,
-            'years' => $calculation_result['years'],
+            'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
             'valid_before' => $validBefore,
             'administrative_charge' => $adminCharge ?: null,
         ]);
@@ -219,6 +268,9 @@ class PropertyTaxDocumentGenerationService
 
     public function generateAndPersistAccountStatementForProperty(
         Property $property,
+        ?array $filter_years = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
         bool $interest_enabled = true,
         bool $incentive_discount_enabled = true,
         bool $interest_discount_enabled = true,
@@ -235,6 +287,9 @@ class PropertyTaxDocumentGenerationService
             interest_discount_enabled: $interest_discount_enabled,
             to: $to,
             now: $now,
+            filter_years: $filter_years,
+            minimum_debt: $minimum_debt,
+            maximum_debt: $maximum_debt,
         );
 
         DB::transaction(function () use ($account_statement, $assessments) {
