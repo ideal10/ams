@@ -108,14 +108,20 @@ class PropertyTaxCalculationContextResolver
         $rate_settings = RateSetting::query()
             ->inYearRange($record->fiscal_year)
             ->orderBy('created_at')
+            ->orderBy('id')
             ->get();
 
         $applicable_rate_settings = [];
 
         foreach ($rate_settings as $rate_setting) {
             if ($this->rateSettingApplies($rate_setting, $record)) {
-                if (collect($applicable_rate_settings)->contains('type', $rate_setting->type)) {
-                    throw new PropertyTaxCalculationException("Rate setting of type '{$rate_setting->type}' already applied.");
+                $duplicate = collect($applicable_rate_settings)->first(fn ($r) => $r->type === $rate_setting->type);
+
+                if ($duplicate !== null) {
+                    throw new PropertyTaxCalculationException(
+                        "Multiple applicable rate settings of type '{$rate_setting->type}' found for fiscal year {$record->fiscal_year}.",
+                        'exceptions.org.treasury.multiple_applicable_rate_settings'
+                    );
                 }
 
                 $applicable_rate_settings[] = $rate_setting;
