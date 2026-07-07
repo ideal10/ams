@@ -131,7 +131,7 @@ class AccountStatementController extends Controller
 
     public function download(Property $property, AccountStatement $account_statement, Request $request): HttpResponse
     {
-        $account_statement->load('assessments.details');
+        $account_statement->load('assessments.details.rate', 'assessments.record');
         $latestRecord = $property->records()->latest()->first();
         $mainOwner = $property->owners()->main()->latest()->first();
 

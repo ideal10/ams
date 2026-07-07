@@ -40,7 +40,7 @@ class GenerateMassInvoiceDocumentBundle implements ShouldQueue
         $invoices = Invoice::where('mass_invoice_generation_id', $this->generation->id)
             ->when($this->fromConsecutive, fn ($q) => $q->where('consecutive', '>=', $this->fromConsecutive))
             ->when($this->toConsecutive, fn ($q) => $q->where('consecutive', '<=', $this->toConsecutive))
-            ->with('property', 'assessments.details')
+            ->with('property', 'assessments.details.rate', 'assessments.record')
             ->orderBy('consecutive')
             ->get();
 
