@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float|null $interest The late interest calculated on net_value.
  * @property float|null $interest_discount The discount applied to interest.
  * @property float $total Final amount owed: net_value + interest - interest_discount.
+ * @property-read float $net_amount The net taxable amount (net_value, or value minus incentive discount for legacy rows without one).
  * @property RateSetting $rate The property tax rate used when calculating this assessment.
  * @property Assessment $assessment The property tax assessment this detail is associated with.
  * @property int $rate_id The ID of the property tax rate setting used when calculating this assessment.
@@ -47,6 +49,13 @@ class AssessmentDetail extends Model
     ];
 
     protected $with = ['rate'];
+
+    protected function netAmount(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): float => (float) ($this->net_value ?? ($this->value - ($this->incentive_discount ?? 0))),
+        );
+    }
 
     public function rate(): BelongsTo
     {
