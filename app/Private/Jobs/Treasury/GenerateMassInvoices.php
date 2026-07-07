@@ -51,6 +51,7 @@ class GenerateMassInvoices implements ShouldQueue
                     filter_years: $filterYears,
                     minimum_debt: $batch->minimum_debt !== null ? (float) $batch->minimum_debt : null,
                     maximum_debt: $batch->maximum_debt !== null ? (float) $batch->maximum_debt : null,
+                    skip_pending_overlap_check: true,
                 );
                 $invoice->mass_invoice_generation_id = $batch->id;
                 $invoice->save();
