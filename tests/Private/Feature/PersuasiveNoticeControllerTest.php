@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpWord\IOFactory;
 use Tests\TenantTestCase;
 
 class PersuasiveNoticeControllerTest extends TenantTestCase
@@ -76,7 +77,7 @@ class PersuasiveNoticeControllerTest extends TenantTestCase
         $response->assertInertia(fn ($page) => $page->component('treasury/persuasive-notices/Index'));
     }
 
-    public function test_word_export_returns_msword_response(): void
+    public function test_word_export_returns_docx_response(): void
     {
         $property = $this->makeProperty();
 
@@ -92,7 +93,38 @@ class PersuasiveNoticeControllerTest extends TenantTestCase
             ->get(route('private.treasury.properties.persuasive_notices.word', [$property, $notice]));
 
         $response->assertOk();
-        $response->assertHeader('Content-Type', 'application/msword');
+        $response->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $response->assertDownload("factura-persuasiva-{$notice->consecutive}.docx");
+
+        // A .docx file is a ZIP archive: check the signature and that PhpWord can read it back.
+        $contents = $response->streamedContent ?? $response->getContent();
+        $this->assertStringStartsWith('PK', $contents);
+
+        $temporary = tempnam(sys_get_temp_dir(), 'docx');
+        file_put_contents($temporary, $contents);
+        $document = IOFactory::load($temporary);
+        unlink($temporary);
+
+        $this->assertNotEmpty($document->getSections());
+    }
+
+    public function test_download_renders_v01_style_pdf(): void
+    {
+        $property = $this->makeProperty();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_notices.store', $property), [
+                'years' => [2026],
+                'notice_date' => '2026-01-15',
+            ]);
+
+        $notice = PersuasiveNotice::firstOrFail();
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_notices.download', [$property, $notice]));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_destroy_force_deletes(): void

@@ -4,8 +4,10 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +16,9 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
+use PhpOffice\PhpWord\IOFactory;
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Shared\Html;
 use Spatie\LaravelPdf\Facades\Pdf;
 
 class PersuasiveNoticeController extends Controller
@@ -25,6 +30,7 @@ class PersuasiveNoticeController extends Controller
     public function __construct(
         protected PropertyTaxCalculationService $taxService,
         protected PropertyTaxDocumentGenerationService $documentService,
+        protected FinancieroTreasuryParameters $financieroParameters,
     ) {}
 
     public function index(?Property $property = null): Response
@@ -87,6 +93,8 @@ class PersuasiveNoticeController extends Controller
                 filter_years: array_map('intval', $validated['years']),
                 notice_date: Carbon::parse($validated['notice_date']),
             );
+        } catch (PropertyTaxInvalidNoticeYearsException) {
+            return back()->withErrors(['error' => 'Las vigencias de la factura persuasiva deben ser consecutivas y comenzar en la vigencia más reciente con deuda; la deuda más antigua se resume como "Años anteriores".']);
         } catch (PropertyTaxCalculationException $e) {
             return back()->withErrors(['error' => 'No se pudo generar la factura persuasiva. ('.$e->getMessage().')']);
         }
@@ -119,11 +127,26 @@ class PersuasiveNoticeController extends Controller
             $this->viewData($property, $persuasiveNotice) + ['is_word' => true],
         )->render();
 
-        return response($html)
-            ->header('Content-Type', 'application/msword')
+        // <body> content only: PhpWord's HTML reader rejects head/style markup.
+        $body = preg_match('/<body[^>]*>(.*)<\/body>/s', $html, $matches) ? $matches[1] : $html;
+
+        // The reader parses via DOMDocument::loadXML, so void elements must be self-closed.
+        $body = preg_replace('/<(br|hr|img)((?:[^>"\']|"[^"]*"|\'[^\']*\')*?)\s*\/?>/i', '<$1$2/>', $body);
+
+        $document = new PhpWord;
+        $section = $document->addSection();
+        Html::addHtml($section, $body, fullHTML: false, preserveWhiteSpace: false);
+
+        $temporary = tempnam(sys_get_temp_dir(), 'notice');
+        IOFactory::createWriter($document, 'Word2007')->save($temporary);
+        $contents = file_get_contents($temporary);
+        unlink($temporary);
+
+        return response($contents)
+            ->header('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             ->header(
                 'Content-Disposition',
-                'attachment; filename="factura-persuasiva-'.$persuasiveNotice->consecutive.'.doc"',
+                'attachment; filename="factura-persuasiva-'.$persuasiveNotice->consecutive.'.docx"',
             );
     }
 
@@ -146,17 +169,21 @@ class PersuasiveNoticeController extends Controller
     }
 
     /**
-     * @return array{notice: PersuasiveNotice, property: Property, latest_record: mixed, main_owner: mixed}
+     * @return array{notice: PersuasiveNotice, property: Property, latest_record: mixed, main_owner: mixed, owners: mixed, financiero: array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null}}
      */
     protected function viewData(Property $property, PersuasiveNotice $persuasiveNotice): array
     {
-        $persuasiveNotice->load('assessments.details');
+        $persuasiveNotice->load('assessments.details.rate', 'assessments.record');
+
+        $latestOwnerYear = $property->owners()->max('fiscal_year');
 
         return [
             'notice' => $persuasiveNotice,
             'property' => $property,
             'latest_record' => $property->records()->latest()->first(),
             'main_owner' => $property->owners()->main()->latest()->first(),
+            'owners' => $property->owners()->where('fiscal_year', $latestOwnerYear)->orderBy('order')->get(),
+            'financiero' => $this->financieroParameters->get(),
         ];
     }
 }
