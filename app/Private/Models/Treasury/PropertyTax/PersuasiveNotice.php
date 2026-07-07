@@ -23,6 +23,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float $amount
  * @property float|null $administrative_charge
  * @property array<int> $years Fiscal years included in the notice
+ * @property float|null $prior_years_amount Aggregated outstanding debt of years older than $years (already notified in a previous notice)
+ * @property int|null $prior_years_from First fiscal year covered by the prior-years aggregate
+ * @property int|null $prior_years_to Last fiscal year covered by the prior-years aggregate
  * @property CarbonInterface $notice_date Official (possibly backdated) notice date
  * @property string|null $ip
  * @property Collection $assessments
@@ -44,6 +47,7 @@ class PersuasiveNotice extends Model
             'years' => 'array',
             'notice_date' => 'date',
             'administrative_charge' => 'decimal:2',
+            'prior_years_amount' => 'decimal:2',
         ];
     }
 

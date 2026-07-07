@@ -3,6 +3,8 @@
 namespace App\Private\Services\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
+use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
+use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -21,6 +23,7 @@ class PropertyTaxDocumentGenerationService
     public function __construct(
         protected PropertyTaxCalculationService $calculation_service,
         protected PropertyTaxDueDateResolver $due_date_resolver,
+        protected PropertyTaxBarcodeService $barcode_service,
     ) {}
 
     protected function calculateAssessments(
@@ -101,6 +104,41 @@ class PropertyTaxDocumentGenerationService
         }
     }
 
+    /**
+     * The most recent pending (unpaid, unexpired, not annulled) invoice whose
+     * fiscal years overlap the given ones.
+     *
+     * @param  array<int>  $years
+     */
+    public function findPendingInvoiceOverlappingYears(Property $property, array $years, ?CarbonInterface $now = null): ?Invoice
+    {
+        $now ??= Carbon::now();
+
+        return $property->invoices()
+            ->whereNull('paid_at')
+            ->where('due_date', '>', $now)
+            ->latest()
+            ->get()
+            ->first(fn (Invoice $invoice) => array_intersect($years, $invoice->years ?? []) !== []);
+    }
+
+    /**
+     * @param  array<int>  $years
+     *
+     * @throws PropertyTaxPendingInvoiceOverlapException
+     */
+    protected function assertNoPendingInvoiceOverlap(Property $property, array $years, CarbonInterface $now): void
+    {
+        $pending = $this->findPendingInvoiceOverlappingYears($property, $years, $now);
+
+        if ($pending !== null) {
+            throw new PropertyTaxPendingInvoiceOverlapException(
+                "A pending invoice (#{$pending->consecutive}) already covers one or more of the requested fiscal years",
+                'org.treasury.property_tax.errors.pending_invoice_overlap',
+            );
+        }
+    }
+
     public function generateInvoiceForProperty(
         Property $property,
         ?array $filter_years = null,
@@ -111,6 +149,7 @@ class PropertyTaxDocumentGenerationService
         bool $interest_discount_enabled = true,
         ?CarbonInterface $to = null,
         ?CarbonInterface $now = null,
+        bool $skip_pending_overlap_check = false,
     ): Invoice {
         $now ??= Carbon::now();
 
@@ -166,14 +205,26 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
-        $invoice = DB::transaction(fn () => Invoice::create([
-            'property_id' => $property->id,
-            'consecutive' => Invoice::max('consecutive') + 1,
-            'amount' => $amount + $adminCharge,
-            'administrative_charge' => $adminCharge ?: null,
-            'years' => $years,
-            'due_date' => $dueDate,
-        ]));
+        if (! $skip_pending_overlap_check) {
+            $this->assertNoPendingInvoiceOverlap($property, $years, $now);
+        }
+
+        $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate) {
+            $consecutive = Invoice::max('consecutive') + 1;
+            $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
+
+            return Invoice::create([
+                'property_id' => $property->id,
+                'consecutive' => $consecutive,
+                'amount' => $amount + $adminCharge,
+                'administrative_charge' => $adminCharge ?: null,
+                'years' => $years,
+                'due_date' => $dueDate,
+                'barcode_string' => $barcode['human'] ?? null,
+                'barcode_bytes' => $barcode['raw'] ?? null,
+                'ip' => request()?->ip(),
+            ]);
+        });
 
         $invoice->assessments()->attach($assessments);
 
@@ -190,6 +241,7 @@ class PropertyTaxDocumentGenerationService
         bool $interest_discount_enabled = true,
         ?CarbonInterface $to = null,
         ?CarbonInterface $now = null,
+        bool $skip_pending_overlap_check = false,
     ): Invoice {
         $invoice = $this->generateInvoiceForProperty(
             property: $property,
@@ -201,6 +253,7 @@ class PropertyTaxDocumentGenerationService
             interest_discount_enabled: $interest_discount_enabled,
             to: $to,
             now: $now,
+            skip_pending_overlap_check: $skip_pending_overlap_check,
         );
 
         return $invoice;
@@ -321,12 +374,33 @@ class PropertyTaxDocumentGenerationService
 
         $calculation_result = $this->calculateAssessments(property: $property, now: $now);
 
+        $available_years = array_map(fn (Assessment $a) => $a->fiscal_year, $calculation_result['assessments']);
+
+        if ($filter_years !== null) {
+            $this->assertNoticeYearsAreConsecutiveFromLatest($filter_years, $available_years);
+        }
+
         $assessments = $filter_years !== null
             ? array_values(array_filter(
                 $calculation_result['assessments'],
                 fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
             ))
             : $calculation_result['assessments'];
+
+        // Older outstanding years were detailed in a previous notice: they are
+        // summarized as a single "Años anteriores" aggregate on this one.
+        $prior_assessments = $filter_years !== null
+            ? array_values(array_filter(
+                $calculation_result['assessments'],
+                fn (Assessment $a) => $a->fiscal_year < min($filter_years),
+            ))
+            : [];
+        $prior_years = array_map(fn (Assessment $a) => $a->fiscal_year, $prior_assessments);
+        $prior_amount = array_reduce(
+            $prior_assessments,
+            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
+            0.0,
+        );
 
         $adminCharge = $this->resolveAdministrativeCharge($assessments);
 
@@ -344,6 +418,9 @@ class PropertyTaxDocumentGenerationService
             'amount' => $amount + $adminCharge,
             'administrative_charge' => $adminCharge ?: null,
             'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
+            'prior_years_amount' => $prior_years !== [] ? $prior_amount : null,
+            'prior_years_from' => $prior_years !== [] ? min($prior_years) : null,
+            'prior_years_to' => $prior_years !== [] ? max($prior_years) : null,
             'notice_date' => $notice_date ?? $now,
             'ip' => request()?->ip(),
         ]));
@@ -351,6 +428,43 @@ class PropertyTaxDocumentGenerationService
         $notice->assessments()->attach($assessments);
 
         return $notice;
+    }
+
+    /**
+     * Persuasive notices must cover consecutive fiscal years starting at the
+     * latest year with outstanding debt; older debt is carried as the
+     * "Años anteriores" aggregate instead of being re-detailed.
+     *
+     * @param  array<int>  $filter_years
+     * @param  array<int>  $available_years
+     *
+     * @throws PropertyTaxInvalidNoticeYearsException
+     */
+    protected function assertNoticeYearsAreConsecutiveFromLatest(array $filter_years, array $available_years): void
+    {
+        $selected = array_values(array_unique(array_map('intval', $filter_years)));
+        sort($selected);
+
+        if ($selected === []) {
+            throw new PropertyTaxInvalidNoticeYearsException(
+                'No fiscal years were selected for the persuasive notice',
+                'org.treasury.property_tax.errors.notice_years_empty',
+            );
+        }
+
+        if ($selected !== range(min($selected), max($selected))) {
+            throw new PropertyTaxInvalidNoticeYearsException(
+                'Persuasive notice fiscal years must be consecutive',
+                'org.treasury.property_tax.errors.notice_years_not_consecutive',
+            );
+        }
+
+        if ($available_years !== [] && max($selected) !== max($available_years)) {
+            throw new PropertyTaxInvalidNoticeYearsException(
+                'Persuasive notice fiscal years must start from the latest year with outstanding debt',
+                'org.treasury.property_tax.errors.notice_years_not_latest',
+            );
+        }
     }
 
     public function generateAndPersistAccountStatementForProperty(
