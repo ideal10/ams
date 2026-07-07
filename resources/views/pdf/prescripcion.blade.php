@@ -43,6 +43,14 @@
             $estatutoFlags['descuento_incentivo'] = true;
         }
     });
+
+    $imagePath = '';
+
+    if (strstr((string) tenant()->imagen, 'tenants')) {
+        $imagePath = url('storage/' . tenant()->imagen);
+    } elseif (tenant()->imagen) {
+        $imagePath = 'data:image/png;base64,' . tenant()->imagen;
+    }
 @endphp
 
 <!DOCTYPE html>
@@ -199,8 +207,8 @@
 
                 <tr>
                     <td colspan="10" class="border-none">
-                        <p class="text-center fs-0">Dirección: {{ tenant()->direccion }} - teléfono: {{ tenant()->telefono }}</p>
-                        <p class="text-center fs-0">Correo: {{ tenant()->correo }} - Sitio web: {{ tenant()->pagina }}</p>
+                        <p class="text-center fs-0">Dirección: {{ tenant()->address }} - teléfono: {{ tenant()->phone_number }}</p>
+                        <p class="text-center fs-0">Correo: {{ tenant()->email }} - Sitio web: {{ tenant()->website }}</p>
                     </td>
                 </tr>
 
@@ -228,13 +236,13 @@
                         <tr>
                             <td rowspan="2" class="w33">
                                 <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                    <img src="data:image/png;base64,{{ tenant()->imagen }}" width="60" height="60" alt="">
+                                    <img src="{{ $imagePath }}" width="80" height="80" alt="">
                                 </div>
                             </td>
                             <td rowspan="2" class="w33 text-center">
-                                <p class="fs-3">{{ tenant()->nombre }}</p>
-                                <p>NIT: {{ tenant()->nit }}</p>
-                                <p>{{ tenant()->entidad }}</p>
+                                <p class="fs-3">{{ tenant()->name }}</p>
+                                <p>NIT: {{ tenant()->identification_number }}</p>
+                                <p>{{ tenant()->entity }}</p>
                             </td>
                             <td class="bg-primary w-33 fs-3 fw-bold text-center">No. Prescripción</td>
                         </tr>
