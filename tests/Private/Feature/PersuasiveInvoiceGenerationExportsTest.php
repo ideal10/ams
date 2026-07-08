@@ -3,11 +3,11 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Exports\Treasury\MassAccountStatementExport;
-use App\Private\Exports\Treasury\MassInvoiceExport;
+use App\Private\Exports\Treasury\PersuasiveInvoiceExport;
 use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
-use App\Private\Jobs\Treasury\GenerateMassInvoices;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -17,7 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TenantTestCase;
 
-class MassGenerationExportsTest extends TenantTestCase
+class PersuasiveInvoiceGenerationExportsTest extends TenantTestCase
 {
     use RefreshDatabase;
 
@@ -78,11 +78,11 @@ class MassGenerationExportsTest extends TenantTestCase
             ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
-        $generation = MassInvoiceGeneration::create([]);
-        (new GenerateMassInvoices($generation))
+        $generation = PersuasiveInvoiceGeneration::create([]);
+        (new GenerateMassPersuasiveInvoices($generation))
             ->handle(app(PropertyTaxDocumentGenerationService::class));
 
-        $path = (new MassInvoiceExport)->generate($generation->refresh());
+        $path = (new PersuasiveInvoiceExport)->generate($generation->refresh());
 
         $sheet = IOFactory::load(storage_path('app/'.$path))->getActiveSheet();
         $headers = $sheet->rangeToArray('A1:M1')[0];

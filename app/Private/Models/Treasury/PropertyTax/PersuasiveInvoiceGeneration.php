@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
 /**
- * Property Tax Mass Invoice Generation
+ * Property Tax Persuasive Invoice Generation
  *
  * @property string $id
  * @property string|null $name
@@ -30,11 +30,11 @@ use Illuminate\Support\Collection;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class MassInvoiceGeneration extends Model
+class PersuasiveInvoiceGeneration extends Model
 {
     use HasFactory, HasUlids, InYearRangeScope, SoftDeletes;
 
-    protected $table = 'property_tax_mass_invoice_generations';
+    protected $table = 'property_tax_persuasive_invoice_generations';
 
     public function __construct(array $attributes = [])
     {

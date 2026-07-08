@@ -3,13 +3,13 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
-import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassInvoiceGenerationController';
+import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import type { PropertyTaxMassInvoiceGeneration } from '@/private/types/treasury/PropertyTaxMassInvoiceGeneration';
+import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 
 const { generations } = defineProps<{
-    generations: LengthAwarePaginator<PropertyTaxMassInvoiceGeneration>;
+    generations: LengthAwarePaginator<PersuasiveInvoiceGeneration>;
 }>();
 
 const stateBadge: Record<string, string> = {

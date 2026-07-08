@@ -3,7 +3,7 @@ import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 
 export type MassGenerationState = 'pending' | 'processing' | 'completed' | 'failed';
 
-export type PropertyTaxMassInvoiceGeneration = {
+export type PersuasiveInvoiceGeneration = {
     id?: string;
     name?: string | null;
     state?: MassGenerationState;

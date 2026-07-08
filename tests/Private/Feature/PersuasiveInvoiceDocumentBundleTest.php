@@ -3,8 +3,8 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle;
-use App\Private\Jobs\Treasury\GenerateMassInvoices;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -13,7 +13,7 @@ use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
-class MassInvoiceDocumentBundleTest extends TenantTestCase
+class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
 {
     use RefreshDatabase;
 
@@ -34,8 +34,8 @@ class MassInvoiceDocumentBundleTest extends TenantTestCase
             ->count(2)
             ->create();
 
-        $generation = MassInvoiceGeneration::create([]);
-        (new GenerateMassInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+        $generation = PersuasiveInvoiceGeneration::create([]);
+        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
 
         (new GenerateMassInvoiceDocumentBundle($generation))->handle();
 

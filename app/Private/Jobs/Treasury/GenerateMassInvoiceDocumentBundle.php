@@ -3,7 +3,7 @@
 namespace App\Private\Jobs\Treasury;
 
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -28,7 +28,7 @@ class GenerateMassInvoiceDocumentBundle implements ShouldQueue
     public int $timeout = 10800;
 
     public function __construct(
-        public MassInvoiceGeneration $generation,
+        public PersuasiveInvoiceGeneration $generation,
         public ?int $fromConsecutive = null,
         public ?int $toConsecutive = null,
     ) {}

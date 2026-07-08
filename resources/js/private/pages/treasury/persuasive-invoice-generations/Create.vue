@@ -2,7 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassInvoiceGenerationController';
+import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 
 const { property_types } = defineProps<{

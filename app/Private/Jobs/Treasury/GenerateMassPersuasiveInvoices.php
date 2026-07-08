@@ -4,9 +4,9 @@ namespace App\Private\Jobs\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
-use App\Private\Exports\Treasury\MassInvoiceExport;
+use App\Private\Exports\Treasury\PersuasiveInvoiceExport;
 use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,17 +15,17 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Throwable;
 
-class GenerateMassInvoices implements ShouldQueue
+class GenerateMassPersuasiveInvoices implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 10800;
 
-    public function __construct(public MassInvoiceGeneration $massInvoiceGeneration) {}
+    public function __construct(public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration) {}
 
     public function handle(PropertyTaxDocumentGenerationService $documentService): void
     {
-        $batch = $this->massInvoiceGeneration;
+        $batch = $this->persuasiveInvoiceGeneration;
 
         $query = Property::query()
             ->when($batch->property_type_ids, fn ($q) => $q->whereHas(
@@ -87,7 +87,7 @@ class GenerateMassInvoices implements ShouldQueue
             }
         });
 
-        $exportPath = (new MassInvoiceExport)->generate($batch);
+        $exportPath = (new PersuasiveInvoiceExport)->generate($batch);
 
         $batch->update([
             'state' => $errors === 0 ? 'completed' : 'failed',
@@ -98,6 +98,6 @@ class GenerateMassInvoices implements ShouldQueue
 
     public function failed(Throwable $exception): void
     {
-        $this->massInvoiceGeneration->update(['state' => 'failed']);
+        $this->persuasiveInvoiceGeneration->update(['state' => 'failed']);
     }
 }

@@ -90,15 +90,13 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->name('properties.persuasive_notices.word');
 
-        Route::resource('mass_invoice_generations', PropertyTax\MassInvoiceGenerationController::class)
+        Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
             ->only(['index', 'create', 'store', 'show']);
-        Route::get('mass_invoice_generations/{mass_invoice_generation}/download', [PropertyTax\MassInvoiceGenerationController::class, 'download'])
-            ->name('mass_invoice_generations.download');
-        Route::post('mass_invoice_generations/{mass_invoice_generation}/bundle', [PropertyTax\MassInvoiceGenerationController::class, 'bundle'])
-            ->name('mass_invoice_generations.bundle');
-        Route::get('mass_invoice_generations/{mass_invoice_generation}/bundle/{type}', [PropertyTax\MassInvoiceGenerationController::class, 'downloadBundle'])
+        Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'download'])
+            ->name('persuasive_invoice_generations.download');
+        Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-bundle/{type}', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadBundle'])
             ->whereIn('type', ['pdf', 'zip'])
-            ->name('mass_invoice_generations.bundle.download');
+            ->name('persuasive_invoice_generations.download_bundle');
 
         Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)
             ->only(['index', 'create', 'store', 'show'])
@@ -148,4 +146,3 @@ Route::name('treasury.')->prefix('treasury')
                 ->name('incentive_discounts.active_toggle');
         });
     });
-

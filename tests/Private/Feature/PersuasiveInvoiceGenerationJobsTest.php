@@ -3,11 +3,11 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
-use App\Private\Jobs\Treasury\GenerateMassInvoices;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -16,7 +16,7 @@ use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
-class MassGenerationJobsTest extends TenantTestCase
+class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
 {
     use RefreshDatabase;
 
@@ -48,9 +48,9 @@ class MassGenerationJobsTest extends TenantTestCase
         $this->makeProperty(10000);   // debt = 100
         $this->makeProperty(100000);  // debt = 1000
 
-        $generation = MassInvoiceGeneration::create(['minimum_debt' => 500]);
+        $generation = PersuasiveInvoiceGeneration::create(['minimum_debt' => 500]);
 
-        (new GenerateMassInvoices($generation))->handle(
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class)
         );
 
@@ -69,9 +69,9 @@ class MassGenerationJobsTest extends TenantTestCase
             ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
-        $generation = MassInvoiceGeneration::create(['from_year' => 2026, 'to_year' => 2026]);
+        $generation = PersuasiveInvoiceGeneration::create(['from_year' => 2026, 'to_year' => 2026]);
 
-        (new GenerateMassInvoices($generation))->handle(
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class)
         );
 
@@ -94,23 +94,5 @@ class MassGenerationJobsTest extends TenantTestCase
             1,
             AccountStatement::where('mass_account_statement_generation_id', $generation->id)->count()
         );
-    }
-
-    public function test_bundle_endpoint_dispatches_bundle_job(): void
-    {
-        \Illuminate\Support\Facades\Queue::fake();
-        $user = \Database\Factories\Private\Models\PrivateUserFactory::new()->create();
-
-        $generation = MassInvoiceGeneration::create([]);
-
-        $response = $this->actingAs($user, 'private')
-            ->post(route('private.treasury.mass_invoice_generations.bundle', $generation), [
-                'from_consecutive' => 1,
-                'to_consecutive' => 100,
-            ]);
-
-        $response->assertRedirect();
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle::class);
-        $this->assertEquals('pending', $generation->fresh()->bundle_state);
     }
 }

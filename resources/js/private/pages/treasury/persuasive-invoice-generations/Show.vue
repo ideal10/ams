@@ -4,12 +4,12 @@ import { usePoll, useForm } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { formatDate } from '@/private/formatting';
-import type { PropertyTaxMassInvoiceGeneration } from '@/private/types/treasury/PropertyTaxMassInvoiceGeneration';
+import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
-import { bundle, downloadBundle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassInvoiceGenerationController';
+import { bundle, downloadBundle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 
 const { generation, property_types } = defineProps<{
-    generation: PropertyTaxMassInvoiceGeneration;
+    generation: PersuasiveInvoiceGeneration;
     property_types: PropertyType[];
 }>();
 
@@ -37,7 +37,7 @@ const progressPercent = computed(() => {
 
 const reversedLog = computed(() => [...(generation.log_entries ?? [])].reverse());
 
-const downloadUrl = computed(() => route('private.treasury.mass_invoice_generations.download', { mass_invoice_generation: generation.id }));
+const downloadUrl = computed(() => route('private.treasury.persuasive_invoice_generations.download', { persuasive_invoice_generation: generation.id }));
 
 const bundleForm = useForm({
     from_consecutive: null as number | null,

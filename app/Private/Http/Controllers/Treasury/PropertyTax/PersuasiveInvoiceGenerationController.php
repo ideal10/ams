@@ -4,8 +4,8 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle;
-use App\Private\Jobs\Treasury\GenerateMassInvoices;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,15 +13,15 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-class MassInvoiceGenerationController extends Controller
+class PersuasiveInvoiceGenerationController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/mass-invoice-generations';
+    protected const INERTIA_PREFIX = 'treasury/persuasive-invoice-generations';
 
-    protected const ROUTE_PREFIX = 'private.treasury.mass_invoice_generations';
+    protected const ROUTE_PREFIX = 'private.treasury.persuasive_invoice_generations';
 
     public function index(): Response
     {
-        $generations = MassInvoiceGeneration::withTrashed()
+        $generations = PersuasiveInvoiceGeneration::withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -50,39 +50,39 @@ class MassInvoiceGenerationController extends Controller
             'property_type_ids.*' => 'exists:property_types,id',
         ]);
 
-        $generation = MassInvoiceGeneration::create($validated);
+        $generation = PersuasiveInvoiceGeneration::create($validated);
 
-        GenerateMassInvoices::dispatch($generation);
+        GenerateMassPersuasiveInvoices::dispatch($generation);
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', $generation);
     }
 
-    public function show(MassInvoiceGeneration $massInvoiceGeneration): Response
+    public function show(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
-            'generation' => $massInvoiceGeneration,
-            'property_types' => $massInvoiceGeneration->propertyTypes(),
+            'generation' => $persuasiveInvoiceGeneration,
+            'property_types' => $persuasiveInvoiceGeneration->propertyTypes(),
         ]);
     }
 
-    public function download(MassInvoiceGeneration $massInvoiceGeneration): BinaryFileResponse
+    public function download(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): BinaryFileResponse
     {
-        abort_unless($massInvoiceGeneration->path, 404);
+        abort_unless($persuasiveInvoiceGeneration->path, 404);
 
-        return response()->download(storage_path('app/'.$massInvoiceGeneration->path));
+        return response()->download(storage_path('app/'.$persuasiveInvoiceGeneration->path));
     }
 
-    public function bundle(Request $request, MassInvoiceGeneration $massInvoiceGeneration): RedirectResponse
+    public function bundle(Request $request, PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
     {
         $validated = $request->validate([
             'from_consecutive' => 'nullable|integer|min:1',
             'to_consecutive' => 'nullable|integer|min:1|gte:from_consecutive',
         ]);
 
-        $massInvoiceGeneration->update(['bundle_state' => 'pending']);
+        $persuasiveInvoiceGeneration->update(['bundle_state' => 'pending']);
 
         GenerateMassInvoiceDocumentBundle::dispatch(
-            $massInvoiceGeneration,
+            $persuasiveInvoiceGeneration,
             $validated['from_consecutive'] ?? null,
             $validated['to_consecutive'] ?? null,
         );
@@ -90,11 +90,11 @@ class MassInvoiceGenerationController extends Controller
         return back();
     }
 
-    public function downloadBundle(MassInvoiceGeneration $massInvoiceGeneration, string $type): BinaryFileResponse
+    public function downloadBundle(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration, string $type): BinaryFileResponse
     {
         $path = $type === 'zip'
-            ? $massInvoiceGeneration->zip_bundle_path
-            : $massInvoiceGeneration->pdf_bundle_path;
+            ? $persuasiveInvoiceGeneration->zip_bundle_path
+            : $persuasiveInvoiceGeneration->pdf_bundle_path;
 
         abort_unless($path, 404);
 

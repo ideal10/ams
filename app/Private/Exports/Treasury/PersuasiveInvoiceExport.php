@@ -3,16 +3,16 @@
 namespace App\Private\Exports\Treasury;
 
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-class MassInvoiceExport
+class PersuasiveInvoiceExport
 {
     /**
      * Generate the XLSX file and return the storage-relative path.
      */
-    public function generate(MassInvoiceGeneration $generation): string
+    public function generate(PersuasiveInvoiceGeneration $generation): string
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
