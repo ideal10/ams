@@ -386,6 +386,43 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('x', $owner->identification_type);
     }
 
+    public function test_rate_per_mille_is_populated_from_tasa_por_mil(): void
+    {
+        $this->seedReferenceData();
+        $this->seedOnePredioBase();
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'pagado' => 0, 'tasa_por_mil' => 7.5, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $record = DB::table('property_records')->first();
+        $this->assertNotNull($record);
+        $this->assertSame('7.5000', $record->rate_per_mille);
+    }
+
+    public function test_rate_per_mille_is_null_when_tasa_por_mil_is_absent(): void
+    {
+        $this->seedReferenceData();
+        $this->seedOnePredioBase();
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        // No tasa_por_mil column value — defaults to NULL
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'pagado' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $record = DB::table('property_records')->first();
+        $this->assertNotNull($record);
+        $this->assertNull($record->rate_per_mille);
+    }
+
     public function test_avaluo_with_sentinel_tasa_por_mil_triggers_warning(): void
     {
         $this->seedReferenceData();

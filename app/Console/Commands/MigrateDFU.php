@@ -684,7 +684,6 @@ class MigrateDFU extends Command
         $this->migrateStatutes();
         $this->migrateRateSettingsFromStatutes();
         $this->migrateStratificacionRates();
-        $this->migrateIgacDerivedRateSettings();
         $this->attachAllStatuteLawCaps();
     }
 
@@ -1073,302 +1072,6 @@ class MigrateDFU extends Command
         $this->info("    ✓ {$rateCount} consolidated rate settings, {$filterCount} filter attachments, {$skipCount} skipped");
     }
 
-    private function migrateIgacDerivedRateSettings(): void
-    {
-        $this->info('  → Synthesizing IGAC-derived rate settings from historical tasa_por_mil...');
-
-        $uvtByYear = DB::table('fiscal_unit_values')
-            ->where('unit_id', 1)
-            ->whereNull('deleted_at')
-            ->pluck('value', 'applies_in_year')
-            ->map(fn ($v) => (float) $v);
-
-        if ($uvtByYear->isEmpty()) {
-            $this->info('    ✗ No UVT values — skipping');
-
-            return;
-        }
-
-        /**
-         * Build the primary non-overlapping range partition (unit_id=1) by following the chain
-         * that starts at 0 and advances by (prev.end + 1) each step, ignoring catch-all ranges
-         * like 561+ or 0+ that would create overlaps.
-         */
-        $allRanges = DB::table('fiscal_unit_ranges')
-            ->where('unit_id', 1)
-            ->whereNull('deleted_at')
-            ->orderBy('start')
-            ->orderBy('id')
-            ->get();
-
-        $primaryRanges = [];
-        $expectedNext = 0.0;
-        foreach ($allRanges as $r) {
-            if (abs((float) $r->start - $expectedNext) < 0.01) {
-                $primaryRanges[] = $r;
-                $expectedNext = $r->end !== null ? ((float) $r->end + 1) : PHP_INT_MAX;
-                if ($expectedNext >= PHP_INT_MAX) {
-                    break;
-                }
-            }
-        }
-
-        $statuteByYear = [];
-        foreach (DB::table('property_tax_statutes')->get() as $statute) {
-            for ($y = (int) $statute->applies_from_year; $y <= (int) ($statute->applies_to_year ?? 9999); $y++) {
-                $statuteByYear[$y] = $statute;
-            }
-        }
-
-        // Build coverage map: "tipoId|destinoId" → [[from, to], ...] for existing rate settings.
-        // Any (tipo, destino, vigencia) already fully covered by an estratificacion-derived rate
-        // setting is skipped so we never introduce overlapping range filters.
-        $rateFilterClass = 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter';
-        $existingCoverage = DB::select(
-            "SELECT tf.values AS tipo_values, df.values AS dest_values,
-                    rs.applies_from_year, rs.applies_to_year
-             FROM property_tax_rate_settings rs
-             JOIN property_tax_rate_modifiers rm1 ON rm1.rate_id = rs.id AND rm1.modifier_type = ?
-             JOIN property_tax_rate_filters tf ON tf.id = rm1.modifier_id AND tf.type = 'property_type_matches'
-             JOIN property_tax_rate_modifiers rm2 ON rm2.rate_id = rs.id AND rm2.modifier_type = ?
-             JOIN property_tax_rate_filters df ON df.id = rm2.modifier_id AND df.type = 'economic_destination_matches'
-             WHERE rs.type = 'property'",
-            [$rateFilterClass, $rateFilterClass]
-        );
-
-        $coveredYearRanges = [];
-        foreach ($existingCoverage as $row) {
-            $tipoId = json_decode($row->tipo_values)[0];
-            $destinoId = json_decode($row->dest_values)[0];
-            $coveredYearRanges["{$tipoId}|{$destinoId}"][] = [
-                'from' => (int) $row->applies_from_year,
-                'to' => $row->applies_to_year !== null ? (int) $row->applies_to_year : 9999,
-            ];
-        }
-
-        // Load source data into memory for a PHP-level join so the query is driver-agnostic
-        // (avoids MySQL-specific CONCAT / YEAR functions that break on SQLite in tests).
-        // informaciones are sorted DESC so first() returns the most-recent one at each cutoff.
-        $infosByPredio = DB::connection($this->src)
-            ->table('predio_informacions')
-            ->whereNull('deleted_at')
-            ->orderByDesc('created_at')
-            ->get(['predio_id', 'predio_tipo_id', 'codigo_destino_economico_id', 'created_at'])
-            ->groupBy('predio_id');
-
-        // Two-step CDE resolution (mirrors enrichPropertyRecordDestinations):
-        // some CDE rows have destino_economico_id=null (older rows created before the column existed),
-        // so keying by row id directly misses those properties. Instead map id→codigo then codigo→destino_id,
-        // which matches any row that shares the same destination letter code.
-        $cdeIdToCode = DB::connection($this->src)
-            ->table('codigo_destino_economicos')
-            ->pluck('codigo', 'id');
-
-        $cdeCodeToDestinoId = DB::connection($this->src)
-            ->table('codigo_destino_economicos')
-            ->whereNotNull('destino_economico_id')
-            ->pluck('destino_economico_id', 'codigo')
-            ->map(fn ($v) => (int) $v);
-
-        $currentYear = now()->year;
-
-        $avaluos = DB::connection($this->src)
-            ->table('predio_avaluos')
-            ->where('tasa_por_mil', '>', 0)
-            ->where('valor_avaluo', '>', 0)
-            ->where('vigencia', '<', $currentYear)
-            ->get(['predio_id', 'vigencia', 'tasa_por_mil', 'valor_avaluo']);
-
-        // Pass 1 – accumulate tasa votes per (vigencia, tipo, destino, range).
-        $perYearBuckets = [];
-        foreach ($avaluos as $row) {
-            $vigencia = (int) $row->vigencia;
-            $tasa = (float) $row->tasa_por_mil;
-
-            // 3-tier informacion lookup (mirrors migratePropertyRecords so both passes agree on the same record).
-            // 1. Most-recent at or before year-end (collection pre-sorted DESC).
-            // 2. Oldest from fiscal year onwards (property created mid-year or IGAC import lag).
-            // 3. Oldest overall (last resort; keeps rate settings consistent with property_records fallback).
-            $cutoff = "{$vigencia}-12-31 23:59:59";
-            $yearStart = "{$vigencia}-01-01 00:00:00";
-            $predioInfos = $infosByPredio->get($row->predio_id) ?? collect();
-
-            $info = $predioInfos->first(fn ($i) => $i->created_at <= $cutoff);
-
-            if ($info === null) {
-                $info = $predioInfos->sortBy('created_at')
-                    ->first(fn ($i) => $i->created_at >= $yearStart)
-                    ?? $predioInfos->sortBy('created_at')->first();
-            }
-
-            if ($info === null) {
-                continue;
-            }
-
-            $ecoCodeLetter = $cdeIdToCode[$info->codigo_destino_economico_id] ?? null;
-            $destinoId = $ecoCodeLetter !== null ? ($cdeCodeToDestinoId[$ecoCodeLetter] ?? 0) : 0;
-            if ($destinoId === 0) {
-                continue;
-            }
-
-            $tipoId = (int) $info->predio_tipo_id;
-
-            $uvt = $uvtByYear[$vigencia] ?? null;
-            if ($uvt === null) {
-                continue;
-            }
-
-            if (! isset($statuteByYear[$vigencia])) {
-                continue;
-            }
-
-            // Skip (tipo, destino) pairs already fully covered for this vigencia year.
-            $coverageKey = "{$tipoId}|{$destinoId}";
-            if (isset($coveredYearRanges[$coverageKey])) {
-                $covered = false;
-                foreach ($coveredYearRanges[$coverageKey] as $span) {
-                    if ($vigencia >= $span['from'] && $vigencia <= $span['to']) {
-                        $covered = true;
-                        break;
-                    }
-                }
-                if ($covered) {
-                    continue;
-                }
-            }
-
-            $scaledValue = (int) ceil((float) $row->valor_avaluo / $uvt);
-            $rangeId = null;
-            foreach ($primaryRanges as $range) {
-                $start = (float) $range->start;
-                $end = $range->end !== null ? (float) $range->end : INF;
-                if ($scaledValue >= $start && $scaledValue <= $end) {
-                    $rangeId = (int) $range->id;
-                    break;
-                }
-            }
-            if ($rangeId === null) {
-                continue;
-            }
-
-            $bucketKey = "{$vigencia}|{$tipoId}|{$destinoId}|{$rangeId}";
-            if (! isset($perYearBuckets[$bucketKey])) {
-                $perYearBuckets[$bucketKey] = [
-                    'vigencia' => $vigencia,
-                    'tipo_id' => $tipoId,
-                    'destino_id' => $destinoId,
-                    'range_id' => $rangeId,
-                    'statute' => $statuteByYear[$vigencia],
-                    'tasa_counts' => [],
-                ];
-            }
-            $perYearBuckets[$bucketKey]['tasa_counts'][$tasa] =
-                ($perYearBuckets[$bucketKey]['tasa_counts'][$tasa] ?? 0) + 1;
-        }
-
-        // Pass 2 – pick modal tasa per bucket and consolidate matching buckets across vigencias
-        // into one rate_setting spanning min→max vigencia (identical to estratificacion consolidation).
-        $consolidationBuckets = [];
-        foreach ($perYearBuckets as $bucket) {
-            arsort($bucket['tasa_counts']);
-            $tasa = (float) array_key_first($bucket['tasa_counts']);
-
-            $key = "{$bucket['tipo_id']}|{$bucket['destino_id']}|{$bucket['range_id']}|{$bucket['statute']->id}|{$tasa}";
-            if (! isset($consolidationBuckets[$key])) {
-                $consolidationBuckets[$key] = [
-                    'tipo_id' => $bucket['tipo_id'],
-                    'destino_id' => $bucket['destino_id'],
-                    'range_id' => $bucket['range_id'],
-                    'statute' => $bucket['statute'],
-                    'tasa' => $tasa,
-                    'vigencias' => [],
-                ];
-            }
-            $consolidationBuckets[$key]['vigencias'][] = $bucket['vigencia'];
-        }
-
-        $rateCount = 0;
-        $filterCount = 0;
-
-        foreach ($consolidationBuckets as $bucket) {
-            if ($this->dryRun) {
-                $rateCount++;
-
-                continue;
-            }
-
-            $vigencias = $bucket['vigencias'];
-            sort($vigencias);
-            $minVigencia = $vigencias[0];
-            $maxVigencia = end($vigencias);
-
-            $now = now();
-            $filterId = $this->findOrCreateFilter('appraisal_in_fiscal_unit_range', [$bucket['range_id']], $now, $now);
-            $propTypeFilterId = $this->findOrCreateFilter('property_type_matches', [$bucket['tipo_id']], $now, $now);
-            $ecoFilterId = $this->findOrCreateFilter('economic_destination_matches', [$bucket['destino_id']], $now, $now);
-
-            $filterIdsSorted = collect([$filterId, $propTypeFilterId, $ecoFilterId])->sort()->values()->all();
-            $rateId = null;
-
-            $candidateIds = DB::table('property_tax_rate_settings')
-                ->where('type', 'property')
-                ->where('value', $bucket['tasa'])
-                ->where('applies_from_year', $minVigencia)
-                ->where('applies_to_year', $maxVigencia)
-                ->where('statute_id', $bucket['statute']->id)
-                ->pluck('id');
-
-            foreach ($candidateIds as $candidateId) {
-                $existingFilterIds = DB::table('property_tax_rate_modifiers')
-                    ->where('rate_id', $candidateId)
-                    ->where('modifier_type', $rateFilterClass)
-                    ->pluck('modifier_id')
-                    ->sort()
-                    ->values()
-                    ->all();
-
-                if ($existingFilterIds === $filterIdsSorted) {
-                    $rateId = $candidateId;
-                    break;
-                }
-            }
-
-            if ($rateId === null) {
-                $rateId = DB::table('property_tax_rate_settings')->insertGetId([
-                    'type' => 'property',
-                    'value' => $bucket['tasa'],
-                    'min_value' => null,
-                    'divisor' => 1000,
-                    'applies_from_year' => $minVigencia,
-                    'applies_to_year' => $maxVigencia,
-                    'applies_from_month' => 1,
-                    'applies_to_month' => null,
-                    'has_incentive_discount' => true,
-                    'has_interest' => true,
-                    'has_interest_discount' => true,
-                    'statute_id' => $bucket['statute']->id,
-                    'parent_rate_id' => null,
-                    'parent_rate_type' => null,
-                    'deleted_at' => null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-                $rateCount++;
-            }
-
-            DB::table('property_tax_rate_modifiers')->insertOrIgnore([
-                ['modifier_type' => $rateFilterClass, 'modifier_id' => $filterId,        'rate_id' => $rateId, 'created_at' => $now, 'updated_at' => $now],
-                ['modifier_type' => $rateFilterClass, 'modifier_id' => $propTypeFilterId, 'rate_id' => $rateId, 'created_at' => $now, 'updated_at' => $now],
-                ['modifier_type' => $rateFilterClass, 'modifier_id' => $ecoFilterId,      'rate_id' => $rateId, 'created_at' => $now, 'updated_at' => $now],
-            ]);
-            $filterCount += 3;
-        }
-
-        $this->recordStat('igac_derived_rate_settings', $rateCount);
-        $this->recordStat('igac_derived_filters', $filterCount);
-        $this->info("    ✓ {$rateCount} IGAC-derived rate settings, {$filterCount} filter attachments");
-    }
-
     // ═══════════════════════════════════════════════════════════════════════
     // USERS
     // ═══════════════════════════════════════════════════════════════════════
@@ -1652,8 +1355,7 @@ class MigrateDFU extends Command
 
                     if (! $info) {
                         // Fall back: prefer oldest informacion from fiscal year onwards (not pre-dating the fiscal year),
-                        // then oldest overall. Mirrors the same logic used in migrateIgacDerivedRateSettings so that
-                        // both passes select the same informacion for the same (predio, vigencia) pair.
+                        // then oldest overall.
                         $yearStart = Carbon::create($avaluo->vigencia)->startOfYear();
                         $info = $predioInfos
                             ->where('deleted_at', null)
@@ -1678,6 +1380,7 @@ class MigrateDFU extends Command
                                     'hectares' => 0,
                                     'square_meters' => 0,
                                     'built_area' => 0,
+                                    'rate_per_mille' => isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil > 0 ? (float) $avaluo->tasa_por_mil : null,
                                     'property_id' => $propertyUlid2,
                                     'property_type_id' => null,
                                     'economic_destination_code' => null,
@@ -1713,6 +1416,7 @@ class MigrateDFU extends Command
                         'hectares' => $info->hectareas,
                         'square_meters' => $info->metros_cuadrados,
                         'built_area' => $info->area_construida,
+                        'rate_per_mille' => isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil > 0 ? (float) $avaluo->tasa_por_mil : null,
                         'property_id' => $propertyUlid,
                         'property_type_id' => $info->predio_tipo_id,
                         'economic_destination_code' => $ecoCodeLetter,

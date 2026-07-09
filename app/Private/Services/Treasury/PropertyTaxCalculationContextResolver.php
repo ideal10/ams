@@ -51,6 +51,30 @@ class PropertyTaxCalculationContextResolver
         }
 
         $rate_settings = $this->resolveRateSettings($record);
+
+        $property_rate = collect($rate_settings)->first(fn (RateSetting $r) => $r->type === 'property');
+
+        if ($property_rate === null && $record->rate_per_mille !== null) {
+            // No rate setting covers this fiscal year; synthesise one from the stored per-mille value.
+            // Filters and caps are pre-loaded as empty so the relation is never queried on an unsaved model.
+            $fallback = new RateSetting([
+                'type' => 'property',
+                'value' => $record->rate_per_mille,
+                'divisor' => 1000,
+                'min_value' => null,
+                'has_incentive_discount' => true,
+                'has_interest' => true,
+                'has_interest_discount' => true,
+            ]);
+            $fallback->setRelation('filters', collect());
+            $fallback->setRelation('caps', collect());
+            $rate_settings[] = $fallback;
+        } elseif ($property_rate !== null && $record->rate_per_mille === null && $record->exists) {
+            // Cache the effective rate on the record so it can serve as fallback in future calculations.
+            $record->rate_per_mille = $property_rate->value / $property_rate->divisor * 1000;
+            $record->saveQuietly();
+        }
+
         $incentive_discount = null;
         $interest_calculator = null;
         $interest_discount = null;
