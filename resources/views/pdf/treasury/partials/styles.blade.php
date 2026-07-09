@@ -117,7 +117,7 @@
         border-top: 2px dashed black;
     }
     .bg-primary {
-        background: #b5d8fc;
+        background: #A5C9FE;
     }
     .bg-dark {
         background: #000;

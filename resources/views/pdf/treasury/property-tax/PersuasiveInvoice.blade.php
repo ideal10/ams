@@ -170,9 +170,9 @@
             {{-- Property detail table --}}
             <table>
                 <tr>
-                    <td colspan="2" class="fw-bold fs-1 bg-primary text-center">CÉDULA CATASTRAL</td>
-                    <td colspan="3" class="fw-bold fs-1 bg-primary text-center">DIRECCIÓN</td>
-                    <td class="fw-bold fs-1 bg-primary text-center">ZONA</td>
+                    <td colspan="2" class="fw-bold fs-1 bg-gray text-center">CÉDULA CATASTRAL</td>
+                    <td colspan="3" class="fw-bold fs-1 bg-gray text-center">DIRECCIÓN</td>
+                    <td class="fw-bold fs-1 bg-gray text-center">ZONA</td>
                 </tr>
                 <tr>
                     <td colspan="2" class="fs-1">{{ $property->cadastral_code }}</td>
@@ -180,12 +180,12 @@
                     <td class="fs-1 text-center">{{ $zone }}</td>
                 </tr>
                 <tr>
-                    <td class="fw-bold fs-1 bg-primary">NOMBRES Y APELLIDOS</td>
-                    <td class="fw-bold fs-1 bg-primary text-center">CÉDULA / NIT</td>
-                    <td class="fw-bold fs-1 bg-primary text-center">HA</td>
-                    <td class="fw-bold fs-1 bg-primary text-center">M²</td>
-                    <td class="fw-bold fs-1 bg-primary text-center">ÁREA CONSTRUIDA</td>
-                    <td class="fw-bold fs-1 bg-primary text-center">FECHA LIQUIDACIÓN</td>
+                    <td class="fw-bold fs-1 bg-gray">NOMBRES Y APELLIDOS</td>
+                    <td class="fw-bold fs-1 bg-gray text-center">CÉDULA / NIT</td>
+                    <td class="fw-bold fs-1 bg-gray text-center">HA</td>
+                    <td class="fw-bold fs-1 bg-gray text-center">M²</td>
+                    <td class="fw-bold fs-1 bg-gray text-center">ÁREA CONSTRUIDA</td>
+                    <td class="fw-bold fs-1 bg-gray text-center">FECHA LIQUIDACIÓN</td>
                 </tr>
                 <tr>
                     <td class="fs-1">{{ $main_owner?->name }}</td>
@@ -200,15 +200,15 @@
             {{-- Calculation table --}}
             <table class="body-table">
                 <tr>
-                    <th class="fs-0 text-center" style="width:6%;">AÑO</th>
-                    <th class="fs-0 text-center" style="width:9%;">CONCEPTO</th>
-                    <th class="fs-0 text-center" style="width:14%;">AVALÚO</th>
-                    <th class="fs-0 text-center" style="width:9%;">TARIFA X MIL</th>
-                    <th class="fs-0 text-center" style="width:14%;">IMPUESTO PREDIAL</th>
-                    <th class="fs-0 text-center" style="width:11%;">INTERÉS</th>
-                    <th class="fs-0 text-center" style="width:14%;">SOBRETASA BOMBERIL</th>
-                    <th class="fs-0 text-center" style="width:10%;">DESCUENTO</th>
-                    <th class="fs-0 text-center" style="width:13%;">VALOR TOTAL</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:6%;">AÑO</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:9%;">CONCEPTO</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:14%;">AVALÚO</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:9%;">TARIFA X MIL</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:14%;">IMPUESTO PREDIAL</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:11%;">INTERÉS</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:14%;">SOBRETASA BOMBERIL</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:10%;">DESCUENTO</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:13%;">VALOR TOTAL</th>
                 </tr>
                 <tbody>
                     @foreach($assessments as $assessment)
@@ -266,16 +266,6 @@
                 </tbody>
             </table>
 
-            <table class="border-none">
-                <tr>
-                    <td class="border-none">
-                        <p>
-                            Los intereses de mora se liquidarán hasta el momento del pago total, calculados de conformidad con las normas legales vigentes.
-                        </p>
-                    </td>
-                </tr>
-            </table>
-
             <p class="section-heading">RECURSOS</p>
 
             <table class="border-none">
@@ -310,24 +300,18 @@
 
             <table class="sig-table">
                 <tr>
-                    <td style="width:60%;"></td>
-                    <td style="width:40%;" class="sig-block">
+                    <td class="sig-block text-center">
                         @if($signatureDataUri)
                             <img src="{{ $signatureDataUri }}" height="60" width="140" alt="">
                         @endif
                         <div class="fw-bold fs-2">
-                            {{ $financiero['treasurer_name'] }}
+                            MAGALY CASTRO GRANDA
                             <br>
                             SECRETARÍA DE HACIENDA MUNICIPAL
                         </div>
                     </td>
                 </tr>
             </table>
-
-            {{-- Page 2: blank signature page --}}
-            <div class="page2">
-                <span class="fw-bold fs-2">SECRETARÍA DE HACIENDA MUNICIPAL</span>
-            </div>
         </main>
     </body>
 </html>
