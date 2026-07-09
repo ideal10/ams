@@ -101,11 +101,12 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
         $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
 
-        // law44_of_1990 + law1995_of_2019 (one set per statute)
-        $this->assertSame(2, DB::table('property_tax_rate_caps')->count());
+        // law44_of_1990 + law1995_of_2019 + norma_bomberil cap + norma_ambiental cap
+        $this->assertSame(4, DB::table('property_tax_rate_caps')->count());
 
-        // 2 caps × 3 estatuto rates = 6 cap modifiers + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
-        $this->assertSame(9, DB::table('property_tax_rate_modifiers')->count());
+        // law44 → property (1) + law1995 → property (1) + norma_bomberil → fire_dept (1) + norma_ambiental → environmental (1)
+        // + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
+        $this->assertSame(7, DB::table('property_tax_rate_modifiers')->count());
 
         // 1 filter per estratificacion dimension
         $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
@@ -120,6 +121,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         // Properties
         $this->assertSame(1, DB::table('properties')->count());
         $this->assertSame(1, DB::table('property_records')->count());
+        $record = DB::table('property_records')->first();
+        $this->assertSame('R', $record->economic_destination_code);
+        $this->assertSame(1, (int) $record->economic_destination_id);
         $this->assertSame(1, DB::table('property_owners')->count());
 
         // Documents
@@ -127,6 +131,21 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_tax_account_statements')->count());
         $this->assertSame(1, DB::table('property_tax_clearance_certificates')->count());
         $this->assertSame(1, DB::table('property_tax_forgiveness')->count());
+
+        // Assessments: 1 per document (invoice + account statement) × 1 fiscal year each
+        $this->assertSame(2, DB::table('property_tax_assessments')->count());
+
+        // Each assessment is linked via the pivot
+        $stmtId = DB::table('property_tax_account_statements')->value('id');
+        $stmtAssessmentId = DB::table('property_tax_assessments_documents')
+            ->where('document_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\AccountStatement')
+            ->where('document_id', $stmtId)
+            ->value('assessment_id');
+        $this->assertNotNull($stmtAssessmentId, 'Account statement has no linked assessment');
+
+        $stmtAssessment = DB::table('property_tax_assessments')->where('id', $stmtAssessmentId)->first();
+        $this->assertSame(2026, (int) $stmtAssessment->fiscal_year);
+        $this->assertSame('500000.00', $stmtAssessment->total_value);
 
         // Import results
         $this->assertSame(1, DB::table('property_data_import_results')->count());
@@ -144,8 +163,8 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions());
 
         $record = DB::table('property_records')->first();
-        $this->assertSame('0102', $record->economic_destination_code);
-        $this->assertNull($record->economic_destination_id);
+        $this->assertSame('R', $record->economic_destination_code);
+        $this->assertSame(1, (int) $record->economic_destination_id);
     }
 
     public function test_property_record_maps_stratum_from_source_lookup(): void
@@ -202,8 +221,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
             ->get();
 
-        // 2 caps (law44 + law1995) × 3 estatuto rates = 6
-        $this->assertCount(6, $capModifiers);
+        // law44 → property (1) + law1995 → property (1) + norma_bomberil → fire_dept (1) + norma_ambiental → environmental (1)
+        $this->assertCount(4, $capModifiers);
 
         // Each modifier points to a real rate_cap row of the correct types
         $capTypes = DB::table('property_tax_rate_caps')
@@ -213,7 +232,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             ->values()
             ->all();
 
-        $this->assertSame(['law1995_of_2019', 'law44_of_1990'], $capTypes);
+        $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage', 'prev_amount_percentage'], $capTypes);
 
         // Each modifier also points to a real rate_setting row
         foreach ($capModifiers as $modifier) {
@@ -396,7 +415,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $warnings = DB::table('dfu_migration_log')
             ->where('status', 'warning')
-            ->get(['section', 'entity', 'v1_id', 'message'])
+            ->get(['section', 'entity', 'v0_1_id', 'message'])
             ->toArray();
 
         $this->assertEmpty($warnings, 'Unexpected warnings: '.json_encode($warnings, JSON_PRETTY_PRINT));
@@ -584,6 +603,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $s->create('codigo_destino_economicos', function (Blueprint $table) {
             $table->id();
             $table->string('codigo');
+            $table->foreignId('destino_economico_id')->nullable();
             $table->timestamps();
         });
 
@@ -754,7 +774,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         ]);
 
         $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 3, 'created_at' => now(), 'updated_at' => now()]);
-        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => '0102', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => 'R', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
         $this->src()->table('estratificacions')->insert([
             'id' => 1, 'vigencia' => 2026,
@@ -831,7 +851,31 @@ class MigrateDFUCommandTest extends TenantTestCase
             'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('estado_cuentas')->insert([
-            'id' => 1, 'data' => json_encode(['2026' => []]), 'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+            'id' => 1,
+            'data' => json_encode([
+                'id' => 1,
+                'liquidacion' => [
+                    'vigencias' => [[
+                        'vigencia' => '2026',
+                        'predial' => 300000,
+                        'predial_descuento' => 0,
+                        'predial_intereses' => 0,
+                        'predial_descuento_intereses' => 0,
+                        'bomberil' => 100000,
+                        'bomberil_intereses' => 0,
+                        'bomberil_descuento_intereses' => 0,
+                        'ambiental' => 100000,
+                        'ambiental_intereses' => 0,
+                        'ambiental_descuento_intereses' => 0,
+                        'alumbrado' => 0,
+                        'total_liquidacion' => 500000,
+                        'total_intereses' => 0,
+                        'descuento_intereses' => 0,
+                        'dias_mora' => 0,
+                    ]],
+                ],
+            ]),
+            'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('paz_y_salvos')->insert([
             'id' => 1, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
@@ -954,7 +998,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         ]);
 
         $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 1, 'created_at' => now(), 'updated_at' => now()]);
-        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => '0100', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => 'R', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
         $this->src()->table('estratificacions')->insert([
             'id' => 1, 'vigencia' => 2022,
