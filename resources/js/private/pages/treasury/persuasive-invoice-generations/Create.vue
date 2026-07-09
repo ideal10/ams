@@ -11,6 +11,7 @@ const { property_types } = defineProps<{
 
 const form = useForm({
     name: '',
+    from_consecutive: null as number | null,
     from_year: null as number | null,
     to_year: null as number | null,
     minimum_debt: null as number | null,
@@ -33,7 +34,7 @@ function togglePropertyType(id: number) {
 </script>
 
 <template>
-    <Layout title="Nueva Generación Masiva de Facturas">
+    <Layout title="Nueva Generación de Facturas Persuasivas">
         <template #actions>
             <ActionButtons enable-submit @submit="submit"></ActionButtons>
         </template>
@@ -45,6 +46,13 @@ function togglePropertyType(id: number) {
                     <input v-model="form.name" type="text" class="form-control"
                         :class="{ 'is-invalid': form.errors.name }" placeholder="Ej: Facturas 2025">
                     <div v-if="form.errors.name" class="invalid-feedback">{{ form.errors.name }}</div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Consecutivo inicial (opcional)</label>
+                    <input v-model.number="form.from_consecutive" type="number" class="form-control"
+                        :class="{ 'is-invalid': form.errors.from_consecutive }" min="1" placeholder="1">
+                    <div v-if="form.errors.from_consecutive" class="invalid-feedback">{{ form.errors.from_consecutive }}</div>
                 </div>
 
                 <div class="col-md-3">

@@ -50,11 +50,6 @@ class Invoice extends Model
         return $this->belongsTo(Property::class);
     }
 
-    public function massGeneration(): BelongsTo
-    {
-        return $this->belongsTo(PersuasiveInvoiceGeneration::class, 'mass_invoice_generation_id');
-    }
-
     public function assessments(): MorphToMany
     {
         return $this->morphToMany(

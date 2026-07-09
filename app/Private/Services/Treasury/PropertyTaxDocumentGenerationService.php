@@ -2,6 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
@@ -9,6 +10,8 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
@@ -257,6 +260,101 @@ class PropertyTaxDocumentGenerationService
         );
 
         return $invoice;
+    }
+
+    /**
+     * Generate and persist a persuasive invoice for a property.
+     *
+     * Unlike generateInvoiceForProperty(), this:
+     *  - Creates a PersuasiveInvoice record (separate table, separate consecutive series).
+     *  - Does not check for regular-invoice overlaps — persuasive invoices are independent.
+     *  - Accepts the consecutive number explicitly (managed by the generation job).
+     *
+     * @param  int  $consecutive  Consecutive number assigned by the mass generation job.
+     *
+     * @throws PropertyTaxDebtOutOfRangeException
+     * @throws PropertyTaxCalculationException
+     */
+    public function generatePersuasiveInvoiceForProperty(
+        Property $property,
+        int $consecutive,
+        PersuasiveInvoiceGeneration $batch,
+        ?array $filter_years = null,
+        ?float $minimum_debt = null,
+        ?float $maximum_debt = null,
+        ?CarbonInterface $to = null,
+        ?CarbonInterface $now = null,
+    ): PersuasiveInvoice {
+        $now ??= Carbon::now();
+
+        $preview_assessments = $this->calculation_service->calculate(
+            property: $property,
+            interest_enabled: true,
+            incentive_discount_enabled: true,
+            interest_discount_enabled: true,
+            to: $to,
+            now: $now,
+        );
+        $preview_filtered = $filter_years !== null
+            ? array_values(array_filter(
+                $preview_assessments,
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $preview_assessments;
+        $preview_amount = array_reduce(
+            $preview_filtered,
+            fn (float $carry, Assessment $a) => $carry + $a->total,
+            0.0,
+        );
+        $preview_admin_charge = $this->resolveAdministrativeCharge($preview_filtered);
+        $this->assertDebtWithinRange($preview_amount + $preview_admin_charge, $minimum_debt, $maximum_debt);
+
+        $calculation_result = $this->calculateAssessments(
+            property: $property,
+            interest_enabled: true,
+            incentive_discount_enabled: true,
+            interest_discount_enabled: true,
+            to: $to,
+            now: $now,
+        );
+
+        $assessments = $filter_years !== null
+            ? array_values(array_filter(
+                $calculation_result['assessments'],
+                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
+            ))
+            : $calculation_result['assessments'];
+
+        $adminCharge = $this->resolveAdministrativeCharge($assessments);
+        $statute = $this->resolveLatestStatute($assessments);
+        $dueDate = $statute
+            ? $this->due_date_resolver->resolve($assessments, $statute, $now)
+            : $now->copy()->addDays(30);
+
+        $amount = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $a) => $carry + $a->total,
+            0.0,
+        );
+
+        $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
+        $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
+
+        $persuasiveInvoice = $batch->persuasiveInvoices()->create([
+            'property_id' => $property->id,
+            'consecutive' => $consecutive,
+            'amount' => $amount + $adminCharge,
+            'administrative_charge' => $adminCharge ?: null,
+            'years' => $years,
+            'due_date' => $dueDate,
+            'barcode_string' => $barcode['human'] ?? null,
+            'barcode_bytes' => $barcode['raw'] ?? null,
+            'ip' => request()?->ip(),
+        ]);
+
+        $persuasiveInvoice->assessments()->attach($assessments);
+
+        return $persuasiveInvoice;
     }
 
     public function generateAccountStatementForProperty(

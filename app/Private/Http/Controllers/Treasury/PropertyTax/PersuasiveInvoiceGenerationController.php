@@ -3,7 +3,6 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyType;
@@ -42,6 +41,7 @@ class PersuasiveInvoiceGenerationController extends Controller
     {
         $validated = $request->validate([
             'name' => 'nullable|string|max:255',
+            'from_consecutive' => 'nullable|integer|min:1',
             'from_year' => 'nullable|integer|min:2000|max:2100',
             'to_year' => 'nullable|integer|min:2000|max:2100|gte:from_year',
             'minimum_debt' => 'nullable|numeric|min:0',
@@ -72,32 +72,15 @@ class PersuasiveInvoiceGenerationController extends Controller
         return response()->download(storage_path('app/'.$persuasiveInvoiceGeneration->path));
     }
 
-    public function bundle(Request $request, PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
-    {
-        $validated = $request->validate([
-            'from_consecutive' => 'nullable|integer|min:1',
-            'to_consecutive' => 'nullable|integer|min:1|gte:from_consecutive',
-        ]);
-
-        $persuasiveInvoiceGeneration->update(['bundle_state' => 'pending']);
-
-        GenerateMassInvoiceDocumentBundle::dispatch(
-            $persuasiveInvoiceGeneration,
-            $validated['from_consecutive'] ?? null,
-            $validated['to_consecutive'] ?? null,
-        );
-
-        return back();
-    }
-
     public function downloadBundle(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration, string $type): BinaryFileResponse
     {
-        $path = $type === 'zip'
-            ? $persuasiveInvoiceGeneration->zip_bundle_path
-            : $persuasiveInvoiceGeneration->pdf_bundle_path;
+        $folder = $persuasiveInvoiceGeneration->bundle_folder;
+        abort_unless($folder, 404);
 
-        abort_unless($path, 404);
+        $filename = $type === 'zip' ? 'bundle.zip' : 'bundle.pdf';
+        $fullPath = storage_path('app/'.$folder.'/'.$filename);
+        abort_unless(file_exists($fullPath), 404);
 
-        return response()->download(storage_path('app/'.$path));
+        return response()->download($fullPath);
     }
 }

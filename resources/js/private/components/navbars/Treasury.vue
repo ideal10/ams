@@ -5,7 +5,7 @@ import type { PrivatePageProps } from '@/private/types/PrivatePageProps';
 import { index as propertiesIndex } from '@/routes/private/treasury/properties/index';
 import { index as invoicesIndex } from '@/routes/private/treasury/invoices/index';
 import { index as accountStatementsIndex } from '@/routes/private/treasury/account_statements/index';
-import { index as massInvoiceIndex } from '@/routes/private/treasury/mass_invoice_generations/index';
+import { index as massInvoiceIndex } from '@/routes/private/treasury/persuasive_invoice_generations/index';
 import { index as massAccountStatementIndex } from '@/routes/private/treasury/mass_account_statement_generations/index';
 import { index as propertyDataImportsIndex } from '@/routes/private/treasury/property_data_imports/index';
 import { index as notificationsIndex } from '@/routes/private/treasury/notifications/index';

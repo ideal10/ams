@@ -2,8 +2,8 @@
 
 namespace Tests\Private\Feature;
 
-use App\Private\Jobs\Treasury\GenerateMassInvoiceDocumentBundle;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -17,7 +17,7 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
 {
     use RefreshDatabase;
 
-    public function test_generates_combined_pdf_and_zip_for_generation(): void
+    public function test_main_job_generates_persuasive_invoices_bundle_pdf_and_zip(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
 
@@ -34,20 +34,76 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             ->count(2)
             ->create();
 
-        $generation = PersuasiveInvoiceGeneration::create([]);
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
-
-        (new GenerateMassInvoiceDocumentBundle($generation))->handle();
 
         $generation->refresh();
 
-        $this->assertEquals('completed', $generation->bundle_state);
-        $this->assertFileExists(storage_path('app/'.$generation->pdf_bundle_path));
-        $this->assertFileExists(storage_path('app/'.$generation->zip_bundle_path));
+        $this->assertEquals('completed', $generation->state);
+        $this->assertNotNull($generation->bundle_folder);
+        $this->assertEquals(2, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
 
+        $folder = storage_path('app/'.$generation->bundle_folder);
+
+        // Individual PDFs cleaned up after bundling
+        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-1.pdf');
+        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-2.pdf');
+
+        // Concatenated PDF exists
+        $this->assertFileExists($folder.'/bundle.pdf');
+
+        // ZIP contains the 2 individual PDFs
+        $this->assertFileExists($folder.'/bundle.zip');
         $zip = new \ZipArchive;
-        $zip->open(storage_path('app/'.$generation->zip_bundle_path));
+        $zip->open($folder.'/bundle.zip');
         $this->assertEquals(2, $zip->numFiles);
         $zip->close();
+    }
+
+    public function test_from_consecutive_sets_starting_persuasive_invoice_number(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 501]);
+        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+
+        $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
+        $this->assertEquals(501, $persuasiveInvoice->consecutive);
+    }
+
+    public function test_persuasive_invoices_do_not_share_consecutive_with_regular_invoices(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $generation = PersuasiveInvoiceGeneration::create([]);
+        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+
+        $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
+        // Starts at 1 regardless of any existing regular Invoice records
+        $this->assertEquals(1, $persuasiveInvoice->consecutive);
     }
 }

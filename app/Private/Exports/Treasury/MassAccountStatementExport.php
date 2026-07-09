@@ -5,6 +5,8 @@ namespace App\Private\Exports\Treasury;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class MassAccountStatementExport
@@ -13,6 +15,7 @@ class MassAccountStatementExport
     {
         $spreadsheet = new Spreadsheet;
 
+        // ── Detalle sheet ────────────────────────────────────────────────
         $detail = $spreadsheet->getActiveSheet();
         $detail->setTitle('Detalle');
 
@@ -27,10 +30,11 @@ class MassAccountStatementExport
 
         $row = 2;
         $totalsByYear = [];
+        $byProperty = [];
 
         AccountStatement::where('mass_account_statement_generation_id', $generation->id)
             ->with(['assessments.details', 'assessments.record.property.owners'])
-            ->each(function (AccountStatement $statement) use ($detail, &$row, &$totalsByYear) {
+            ->each(function (AccountStatement $statement) use ($detail, &$row, &$totalsByYear, &$byProperty) {
                 foreach ($statement->assessments as $assessment) {
                     $property = $assessment->record->property;
                     $owner = $property?->owners
@@ -72,10 +76,33 @@ class MassAccountStatementExport
                     $totalsByYear[$year]['interest'] += (float) $assessment->total_interest;
                     $totalsByYear[$year]['total'] += (float) $assessment->total;
 
+                    // Accumulate per-property cartera data
+                    $code = $property?->cadastral_code ?? $property?->id ?? 'unknown';
+                    $byProperty[$code] ??= [
+                        'cadastral_code' => $property?->cadastral_code,
+                        'registration_number' => $property?->registration_number,
+                        'owner_name' => $owner?->name,
+                        'owner_doc' => $owner?->identification_number,
+                        'address' => $assessment->record->address,
+                        'years' => [],
+                        'total_value' => 0.0,
+                        'total_interest' => 0.0,
+                        'total_incentive_discount' => 0.0,
+                        'total_interest_discount' => 0.0,
+                        'total' => 0.0,
+                    ];
+                    $byProperty[$code]['years'][] = $assessment->fiscal_year;
+                    $byProperty[$code]['total_value'] += (float) $assessment->total_value;
+                    $byProperty[$code]['total_interest'] += (float) $assessment->total_interest;
+                    $byProperty[$code]['total_incentive_discount'] += (float) $assessment->total_incentive_discount;
+                    $byProperty[$code]['total_interest_discount'] += (float) $assessment->total_interest_discount;
+                    $byProperty[$code]['total'] += (float) $assessment->total;
+
                     $row++;
                 }
             });
 
+        // ── Resumen sheet ────────────────────────────────────────────────
         $summary = $spreadsheet->createSheet();
         $summary->setTitle('Resumen');
         $summary->fromArray(['Vigencia', 'Liquidaciones', 'Total Liquidación', 'Total Intereses', 'Total'], null, 'A1');
@@ -95,8 +122,52 @@ class MassAccountStatementExport
             $summaryRow++;
         }
 
-        $summary->fromArray(['TOTAL', $grand['count'], $grand['value'], $grand['interest'], $grand['total']], null, "A{$summaryRow}");
+        $summary->fromArray(
+            ['TOTAL', $grand['count'], $grand['value'], $grand['interest'], $grand['total']],
+            null,
+            "A{$summaryRow}"
+        );
 
+        // ── Cartera sheet (aggregated per property, inserted first) ──────
+        $cartera = $spreadsheet->createSheet(0);
+        $cartera->setTitle('Cartera');
+
+        $cartera->fromArray([
+            'Código Catastral', 'Matrícula', 'Propietario', 'Documento', 'Dirección',
+            'Vigencias', '# Vigencias', 'Total Liquidación', 'Total Intereses',
+            'Desc. Incentivo', 'Desc. Intereses', 'Total',
+        ], null, 'A1');
+
+        ksort($byProperty);
+        $carteraRow = 2;
+        foreach ($byProperty as $data) {
+            $years = array_unique($data['years']);
+            sort($years);
+            $cartera->fromArray([
+                $data['cadastral_code'],
+                $data['registration_number'],
+                $data['owner_name'],
+                $data['owner_doc'],
+                $data['address'],
+                implode(', ', $years),
+                count($years),
+                $data['total_value'],
+                $data['total_interest'],
+                $data['total_incentive_discount'],
+                $data['total_interest_discount'],
+                $data['total'],
+            ], null, "A{$carteraRow}");
+            $carteraRow++;
+        }
+
+        // ── Pretty printing ──────────────────────────────────────────────
+        self::applySheetStyle($cartera, 'A1:L1', ['H', 'I', 'J', 'K', 'L']);
+        self::applySheetStyle($detail, 'A1:U1', ['G', 'H', 'I', 'J', 'K', 'L', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U']);
+        self::applySheetStyle($summary, 'A1:E1', ['C', 'D', 'E']);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        // ── Save ─────────────────────────────────────────────────────────
         $directory = storage_path('app/private/mass-account-statements');
 
         if (! is_dir($directory)) {
@@ -108,5 +179,38 @@ class MassAccountStatementExport
         (new Xlsx($spreadsheet))->save($filename);
 
         return 'private/mass-account-statements/'.$generation->id.'.xlsx';
+    }
+
+    /**
+     * @param  string[]  $moneyColumns  Column letters to format as currency (#,##0.00)
+     */
+    private static function applySheetStyle(Worksheet $sheet, string $headerRange, array $moneyColumns): void
+    {
+        $sheet->getStyle($headerRange)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'D9E1F2'],
+            ],
+        ]);
+
+        $sheet->freezePane('A2');
+
+        $highestCol = $sheet->getHighestColumn();
+        for ($col = 'A'; $col <= $highestCol; $col++) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+            if ($col === 'Z') {
+                break;
+            }
+        }
+
+        $lastRow = $sheet->getHighestRow();
+        if ($lastRow > 1) {
+            foreach ($moneyColumns as $colLetter) {
+                $sheet->getStyle("{$colLetter}2:{$colLetter}{$lastRow}")
+                    ->getNumberFormat()
+                    ->setFormatCode('#,##0.00');
+            }
+        }
     }
 }

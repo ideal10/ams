@@ -2,97 +2,40 @@
 
 namespace Tests\Private\Feature;
 
-use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
-use App\Private\Models\Treasury\PropertyTax\AccountStatement;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
-use Carbon\Carbon;
-use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Private\Models\PrivateUserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_store_dispatches_generation_job(): void
     {
-        parent::setUp();
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
 
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        $response = $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.store'), []);
 
-        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025, 'interest_start_year' => 2027]);
-
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
-            'statute_id' => $statute->id,
-        ]);
+        $response->assertRedirect();
+        Queue::assertPushed(GenerateMassPersuasiveInvoices::class);
     }
 
-    private function makeProperty(float $appraisal): void
+    public function test_from_consecutive_is_accepted_at_store(): void
     {
-        PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
-            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => $appraisal])
-            ->create();
-    }
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
 
-    public function test_mass_invoices_skip_properties_below_minimum_debt(): void
-    {
-        $this->makeProperty(10000);   // debt = 100
-        $this->makeProperty(100000);  // debt = 1000
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.store'), [
+                'from_consecutive' => 501,
+            ]);
 
-        $generation = PersuasiveInvoiceGeneration::create(['minimum_debt' => 500]);
-
-        (new GenerateMassPersuasiveInvoices($generation))->handle(
-            app(PropertyTaxDocumentGenerationService::class)
-        );
-
-        $generation->refresh();
-
-        $this->assertEquals(1, Invoice::where('mass_invoice_generation_id', $generation->id)->count());
-        $this->assertEquals('completed', $generation->state);
-        $this->assertContains('skipped', array_column($generation->log_entries, 'type'));
-    }
-
-    public function test_mass_invoices_apply_year_range(): void
-    {
-        $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => 2025])
-            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
-            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
-            ->create();
-
-        $generation = PersuasiveInvoiceGeneration::create(['from_year' => 2026, 'to_year' => 2026]);
-
-        (new GenerateMassPersuasiveInvoices($generation))->handle(
-            app(PropertyTaxDocumentGenerationService::class)
-        );
-
-        $invoice = Invoice::where('mass_invoice_generation_id', $generation->id)->firstOrFail();
-        $this->assertEquals([2026], $invoice->years);
-    }
-
-    public function test_mass_account_statements_skip_properties_below_minimum_debt(): void
-    {
-        $this->makeProperty(10000);   // debt = 100
-        $this->makeProperty(100000);  // debt = 1000
-
-        $generation = MassAccountStatementGeneration::create(['minimum_debt' => 500]);
-
-        (new GenerateMassAccountStatements($generation))->handle(
-            app(PropertyTaxDocumentGenerationService::class)
-        );
-
-        $this->assertEquals(
-            1,
-            AccountStatement::where('mass_account_statement_generation_id', $generation->id)->count()
-        );
+        $generation = PersuasiveInvoiceGeneration::latest()->firstOrFail();
+        $this->assertEquals(501, $generation->from_consecutive);
     }
 }

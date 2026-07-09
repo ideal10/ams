@@ -7,6 +7,7 @@ use App\Private\Helpers\Treasury\Liquidacion;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -52,6 +53,11 @@ class Property extends Model
     public function accountStatements(): HasMany
     {
         return $this->hasMany(AccountStatement::class);
+    }
+
+    public function persuasiveInvoices(): HasMany
+    {
+        return $this->hasMany(PersuasiveInvoice::class, 'property_id');
     }
 
     public function persuasiveNotices(): HasMany
