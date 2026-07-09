@@ -3,7 +3,7 @@
 namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Shared\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,7 +47,7 @@ class LegalNotificationController extends Controller
             ->withQueryString();
 
         $this->redactor->startRedacting();
-        $notifications = $notifications->through(function (Invoice $invoice) {
+        $notifications = $notifications->through(function (PersuasiveInvoice $invoice) {
             $owner = $invoice->property?->latest_main_owner;
 
             return [
@@ -66,10 +66,8 @@ class LegalNotificationController extends Controller
         ]);
     }
 
-    public function download(Invoice $invoice, Request $request): HttpResponse
+    public function download(PersuasiveInvoice $invoice, Request $request): HttpResponse
     {
-        abort_if($invoice->mass_invoice_generation_id === null, 404);
-
         $invoice->load('assessments.details.rate', 'assessments.record', 'property');
 
         return Pdf::view('pdf.treasury.property-tax.OfficialLiquidationNotice', [
@@ -98,7 +96,7 @@ class LegalNotificationController extends Controller
 
         abort_if($invoices->isEmpty(), 404);
 
-        $entries = $invoices->map(fn (Invoice $invoice) => [
+        $entries = $invoices->map(fn (PersuasiveInvoice $invoice) => [
             'invoice' => $invoice,
             'property' => $invoice->property,
         ])->all();
@@ -117,8 +115,7 @@ class LegalNotificationController extends Controller
      */
     protected function notificationQuery(): Builder
     {
-        return Invoice::query()
-            ->whereNotNull('mass_invoice_generation_id')
+        return PersuasiveInvoice::query()
             ->with('property');
     }
 }
