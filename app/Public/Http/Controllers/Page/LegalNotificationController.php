@@ -70,9 +70,12 @@ class LegalNotificationController extends Controller
     {
         $invoice->load('assessments.details.rate', 'assessments.record', 'property');
 
-        return Pdf::view('pdf.treasury.property-tax.OfficialLiquidationNotice', [
+        return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
             'property' => $invoice->property,
+            'latest_record' => $invoice->property?->records()->latest()->first(),
+            'main_owner' => $invoice->property?->owners()->main()->latest()->first(),
+            'owners' => $invoice->property?->owners()->latest()->get(),
             'financiero' => $this->financieroParameters->get(),
         ])
             ->driver('dompdf')
