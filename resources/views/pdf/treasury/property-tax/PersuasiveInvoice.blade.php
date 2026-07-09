@@ -35,6 +35,68 @@
             .page-num::before {
                 content: none;
             }
+            .header-table {
+                border-collapse: collapse;
+                margin: 0 0 6px 0;
+            }
+            .header-table td {
+                border: 1px solid #999;
+                vertical-align: middle;
+            }
+            .header-logo-cell {
+                width: 18%;
+                text-align: center;
+                padding: 6px;
+            }
+            .header-entity-cell {
+                width: 47%;
+                text-align: center;
+                padding: 6px;
+            }
+            .header-invoice-cell {
+                width: 35%;
+                text-align: center;
+                padding: 6px;
+            }
+            .title-table {
+                margin: 0 0 4px 0;
+            }
+            .title-table td {
+                border: 1px solid #999;
+                text-align: center;
+                padding: 6px 10px;
+                font-size: 9pt;
+                font-weight: bold;
+            }
+            .section-heading {
+                text-align: center;
+                font-weight: bold;
+                font-size: 10pt;
+                margin: 8px 0 4px 0;
+            }
+            .notify-heading {
+                text-align: center;
+                font-weight: bold;
+                font-size: 11pt;
+                margin: 16px 0 4px 0;
+            }
+            .sig-table {
+                border: none;
+                margin: 4px 0;
+            }
+            .sig-table td {
+                border: none;
+            }
+            .sig-block {
+                text-align: center;
+            }
+            .page2 {
+                page-break-before: always;
+                text-align: center;
+                padding-top: 60px;
+                font-weight: bold;
+                font-size: 10pt;
+            }
         </style>
     </head>
     <body>
@@ -45,106 +107,108 @@
         @endif
 
         <main>
-            <div>
-                {{-- Header: logo + entity name --}}
+            {{-- Header: logo | entity name | invoice number --}}
+            <table class="header-table">
+                <tr>
+                    <td class="header-logo-cell">
+                        @if($tenantImagePath)
+                            <img src="{{ $tenantImagePath }}" height="70" width="70" alt="">
+                        @endif
+                    </td>
+                    <td class="header-entity-cell">
+                        <p class="fw-bold fs-2 m-0">{{ mb_strtoupper(tenant()->entity ?? '') }}</p>
+                        <p class="fw-bold fs-2 m-0">{{ mb_strtoupper(tenant()->name) }}</p>
+                        <p class="m-0" style="font-size:9pt;">NIT. {{ tenant()->identification_number }}</p>
+                    </td>
+                    <td class="header-invoice-cell">
+                        <p class="fw-bold fs-2 m-0">FACTURA DE LIQUIDACIÓN</p>
+                        <p class="fw-bold fs-2 m-0">OFICIAL No. {{ $invoice->consecutive }} - {{ $invoiceYear }}</p>
+                    </td>
+                </tr>
+            </table>
+
+            {{-- Title box --}}
+            <table class="title-table">
+                <tr>
+                    <td>
+                        MEDIANTE LA CUAL SE DETERMINA Y LIQUIDA EL IMPUESTO PREDIAL UNIFICADO Y SUS SOBRETASAS
+                        A TRAVÉS DEL SISTEMA DE FACTURACIÓN {{ mb_strtoupper(tenant()->name) }}
+                    </td>
+                </tr>
+            </table>
+
+            <table class="border-none">
+                <tr>
+                    <td class="border-none">
+                        <p>
+                            La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y '.$financiero['art_predial'] : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $latest_record?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $main_owner?->name }} identificado con la C.C./Nit. No. {{ $main_owner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 2, ',', '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                        </p>
+                    </td>
+                </tr>
+            </table>
+
+            @if(isset($owners) && count($owners) > 1)
                 <table>
                     <tr>
-                        <td class="w33 text-center">
-                            @if($tenantImagePath)
-                                <img src="{{ $tenantImagePath }}" height="80" width="80" alt="">
-                            @endif
-                        </td>
-                        <td class="w33 text-center">
-                            <p class="fs-2 fw-bold">{{ mb_strtoupper(tenant()->entity ?? '') }}</p>
-                            <p class="fs-2 fw-bold">{{ mb_strtoupper(tenant()->name) }}</p>
-                            <p>NIT. {{ tenant()->identification_number }}</p>
-                        </td>
-                        <td class="w33 text-center">
-                            <p class="fs-2 fw-bold">FACTURA DE LIQUIDACIÓN OFICIAL No. {{ $invoice->consecutive }} - {{ $invoiceYear }}</p>
-                        </td>
-                    </tr>
-                </table>
-
-                <table class="border-none">
-                    <tr>
-                        <td colspan="10" class="border-none fw-bold text-center fs-2">
-                            MEDIANTE LA CUAL SE DETERMINA Y LIQUIDA EL IMPUESTO PREDIAL UNIFICADO
-                            Y SUS SOBRETASAS A TRAVÉS DEL SISTEMA DE FACTURACIÓN
-                            {{ mb_strtoupper(tenant()->name) }}
+                        <td colspan="2" class="text-center fw-bold bg-gray">
+                            Propietarios
                         </td>
                     </tr>
                     <tr>
-                        <td colspan="10" class="border-none">
-                            <p>
-                                La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y '.$financiero['art_predial'] : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $latest_record?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $main_owner?->name }} identificado con la C.C./Nit. No. {{ $main_owner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 2, ',', '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
-                            </p>
-                        </td>
+                        <th class="fw-bold">Identificación</th>
+                        <th class="fw-bold">Nombres y apellidos</th>
                     </tr>
-                </table>
-
-                @if(isset($owners) && count($owners) > 1)
-                    <table>
+                    @foreach($owners as $owner)
                         <tr>
-                            <td colspan="2" class="text-center fw-bold bg-gray">
-                                Propietarios
-                            </td>
+                            <td>{{ $owner->identification_number }}</td>
+                            <td>{{ $owner->name }}</td>
                         </tr>
-                        <tr>
-                            <th class="fw-bold">Identificación</th>
-                            <th class="fw-bold">Nombres y apellidos</th>
-                        </tr>
-                        @foreach($owners as $owner)
-                            <tr>
-                                <td>{{ $owner->identification_number }}</td>
-                                <td>{{ $owner->name }}</td>
-                            </tr>
-                        @endforeach
-                    </table>
-                @endif
-
-                {{-- Property detail table: matches docx layout --}}
-                <table>
-                    <tr>
-                        <td colspan="2" class="fw-bold fs-1 bg-primary text-center">CÉDULA CATASTRAL</td>
-                        <td colspan="3" class="fw-bold fs-1 bg-primary text-center">DIRECCIÓN</td>
-                        <td class="fw-bold fs-1 bg-primary text-center">ZONA</td>
-                    </tr>
-                    <tr>
-                        <td colspan="2" class="fs-1">{{ $property->cadastral_code }}</td>
-                        <td colspan="3" class="fs-1">{{ $latest_record?->address }}</td>
-                        <td class="fs-1 text-center">{{ $zone }}</td>
-                    </tr>
-                    <tr>
-                        <td class="fw-bold fs-1 bg-primary">NOMBRES Y APELLIDOS</td>
-                        <td class="fw-bold fs-1 bg-primary text-center">CÉDULA / NIT</td>
-                        <td class="fw-bold fs-1 bg-primary text-center">HA</td>
-                        <td class="fw-bold fs-1 bg-primary text-center">M²</td>
-                        <td class="fw-bold fs-1 bg-primary text-center">ÁREA CONSTRUIDA</td>
-                        <td class="fw-bold fs-1 bg-primary text-center">FECHA LIQUIDACIÓN</td>
-                    </tr>
-                    <tr>
-                        <td class="fs-1">{{ $main_owner?->name }}</td>
-                        <td class="fs-1 text-center">{{ $main_owner?->identification_number }}</td>
-                        <td class="fs-1 text-center">{{ $latest_record?->hectares ?? 0 }}</td>
-                        <td class="fs-1 text-center">{{ $latest_record?->square_meters ?? 0 }}</td>
-                        <td class="fs-1 text-center">{{ $latest_record?->built_area ?? 0 }} m²</td>
-                        <td class="fs-1 text-center">{{ $invoice->created_at?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</td>
-                    </tr>
+                    @endforeach
                 </table>
-            </div>
+            @endif
 
-            {{-- Calculation table: matches docx columns --}}
-            <table class="border-none body-table">
-                <tr class="bg-primary p-1">
-                    <th class="fs-0 text-center">AÑO</th>
-                    <th class="fs-0 text-center">CONCEPTO</th>
-                    <th class="fs-0 text-center">AVALÚO</th>
-                    <th class="fs-0 text-center">TARIFA X MIL</th>
-                    <th class="fs-0 text-center">IMPUESTO PREDIAL</th>
-                    <th class="fs-0 text-center">INTERÉS</th>
-                    <th class="fs-0 text-center">SOBRETASA BOMBERIL</th>
-                    <th class="fs-0 text-center">DESCUENTO</th>
-                    <th class="fs-0 text-center">VALOR TOTAL</th>
+            {{-- Property detail table --}}
+            <table>
+                <tr>
+                    <td colspan="2" class="fw-bold fs-1 bg-primary text-center">CÉDULA CATASTRAL</td>
+                    <td colspan="3" class="fw-bold fs-1 bg-primary text-center">DIRECCIÓN</td>
+                    <td class="fw-bold fs-1 bg-primary text-center">ZONA</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="fs-1">{{ $property->cadastral_code }}</td>
+                    <td colspan="3" class="fs-1">{{ $latest_record?->address }}</td>
+                    <td class="fs-1 text-center">{{ $zone }}</td>
+                </tr>
+                <tr>
+                    <td class="fw-bold fs-1 bg-primary">NOMBRES Y APELLIDOS</td>
+                    <td class="fw-bold fs-1 bg-primary text-center">CÉDULA / NIT</td>
+                    <td class="fw-bold fs-1 bg-primary text-center">HA</td>
+                    <td class="fw-bold fs-1 bg-primary text-center">M²</td>
+                    <td class="fw-bold fs-1 bg-primary text-center">ÁREA CONSTRUIDA</td>
+                    <td class="fw-bold fs-1 bg-primary text-center">FECHA LIQUIDACIÓN</td>
+                </tr>
+                <tr>
+                    <td class="fs-1">{{ $main_owner?->name }}</td>
+                    <td class="fs-1 text-center">{{ $main_owner?->identification_number }}</td>
+                    <td class="fs-1 text-center">{{ $latest_record?->hectares ?? 0 }}</td>
+                    <td class="fs-1 text-center">{{ $latest_record?->square_meters ?? 0 }}</td>
+                    <td class="fs-1 text-center">{{ $latest_record?->built_area ?? 0 }} m²</td>
+                    <td class="fs-1 text-center">{{ $invoice->created_at?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</td>
+                </tr>
+            </table>
+
+            {{-- Calculation table --}}
+            <table class="body-table">
+                <tr>
+                    <th class="fs-0 text-center" style="width:6%;">AÑO</th>
+                    <th class="fs-0 text-center" style="width:9%;">CONCEPTO</th>
+                    <th class="fs-0 text-center" style="width:14%;">AVALÚO</th>
+                    <th class="fs-0 text-center" style="width:9%;">TARIFA X MIL</th>
+                    <th class="fs-0 text-center" style="width:14%;">IMPUESTO PREDIAL</th>
+                    <th class="fs-0 text-center" style="width:11%;">INTERÉS</th>
+                    <th class="fs-0 text-center" style="width:14%;">SOBRETASA BOMBERIL</th>
+                    <th class="fs-0 text-center" style="width:10%;">DESCUENTO</th>
+                    <th class="fs-0 text-center" style="width:13%;">VALOR TOTAL</th>
                 </tr>
                 <tbody>
                     @foreach($assessments as $assessment)
@@ -153,20 +217,17 @@
                             $fireDetail = $assessment->fire_department_detail;
                             $environmentalDetail = $assessment->environmental_detail;
 
-                            // Gross predial = net + all discounts added back (for display column)
                             $grossPredial = ($propertyDetail?->net_amount ?? 0)
                                 + ($propertyDetail?->incentive_discount ?? 0)
                                 + ($propertyDetail?->interest_discount ?? 0)
                                 + ($fireDetail?->interest_discount ?? 0)
                                 + ($environmentalDetail?->interest_discount ?? 0);
 
-                            // Sobretasa: fire + fire interest + environmental + environmental interest
                             $sobretasa = ($fireDetail?->net_amount ?? 0)
                                 + ($fireDetail?->interest ?? 0)
                                 + ($environmentalDetail?->net_amount ?? 0)
                                 + ($environmentalDetail?->interest ?? 0);
 
-                            // Discounts applied (sum across all categories)
                             $descuento = ($propertyDetail?->incentive_discount ?? 0)
                                 + ($propertyDetail?->interest_discount ?? 0)
                                 + ($fireDetail?->interest_discount ?? 0)
@@ -185,50 +246,59 @@
                         </tr>
                     @endforeach
 
+                    @if($invoice->prior_years_amount !== null)
+                        <tr>
+                            <td class="fs-s-1 text-center">
+                                {{ $invoice->prior_years_from }}
+                                @if($invoice->prior_years_from !== $invoice->prior_years_to)
+                                    – {{ $invoice->prior_years_to }}
+                                @endif
+                            </td>
+                            <td class="fs-s-1 text-right fw-bold" colspan="7">AÑOS ANTERIORES</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($invoice->prior_years_amount, 0, ',', '.') }}</td>
+                        </tr>
+                    @endif
+
                     <tr>
-                        <td class="fs-0 bg-primary fw-bold text-center" colspan="8">TOTAL</td>
-                        <td class="fs-0 bg-primary fw-bold" style="white-space: nowrap;">${{ number_format($grandTotal, 0, ',', '.') }}</td>
+                        <td class="fs-0 fw-bold text-right" colspan="8">TOTAL</td>
+                        <td class="fs-0 fw-bold" style="white-space: nowrap;">${{ number_format($grandTotal, 0, ',', '.') }}</td>
                     </tr>
                 </tbody>
             </table>
 
             <table class="border-none">
                 <tr>
-                    <td colspan="10" class="border-none">
+                    <td class="border-none">
                         <p>
                             Los intereses de mora se liquidarán hasta el momento del pago total, calculados de conformidad con las normas legales vigentes.
                         </p>
                     </td>
                 </tr>
+            </table>
+
+            <p class="section-heading">RECURSOS</p>
+
+            <table class="border-none">
                 <tr>
-                    <td colspan="10" class="border-none fw-bold text-center fs-2">RECURSOS</td>
-                </tr>
-                <tr>
-                    <td colspan="10" class="border-none">
+                    <td class="border-none">
                         <p>
                             Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante el Alcalde Municipal, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de los {{ $financiero['art_notificacion'] }} y siguientes{{ $financiero['art_predial'] ? ' del '.$financiero['art_predial'] : '' }}. Una vez en firme el presente acto administrativo presta mérito ejecutivo.
                         </p>
                     </td>
                 </tr>
+            </table>
+
+            <p class="section-heading">CONSTANCIA DE NOTIFICACIÓN</p>
+
+            <table class="border-none">
                 <tr>
-                    <td colspan="10" class="border-none fw-bold text-center fs-2">CONSTANCIA DE NOTIFICACIÓN</td>
-                </tr>
-                <tr>
-                    <td colspan="10" class="border-none">
+                    <td class="border-none">
                         <p>
                             La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->entity }} {{ tenant()->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la Secretaría Administrativa y Financiera — Tesorería Municipal — Alcaldía, conforme al artículo No.354 Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y al '.$financiero['art_predial'] : '' }}.
                         </p>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="10" class="border-none">
                         <p>
                             Los intereses de mora se liquidarán hasta el momento del pago total, calculados de conformidad con las normas legales vigentes. De conformidad con el Decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
                         </p>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="10" class="border-none">
                         <p>
                             Dada en el {{ tenant()->name }}, {{ $formalDate }}.
                         </p>
@@ -236,17 +306,14 @@
                 </tr>
             </table>
 
-            <table class="border-none">
+            <p class="notify-heading">NOTIFÍQUESE Y CÚMPLASE,</p>
+
+            <table class="sig-table">
                 <tr>
-                    <td colspan="10" class="border-none fw-bold text-center fs-2">NOTIFÍQUESE Y CÚMPLASE,</td>
-                </tr>
-                <tr>
-                    <td colspan="7" class="border-none"></td>
-                    <td colspan="3" class="border-none text-center">
+                    <td style="width:60%;"></td>
+                    <td style="width:40%;" class="sig-block">
                         @if($signatureDataUri)
-                            <div class="flex justify-center m-0 p-0">
-                                <img src="{{ $signatureDataUri }}" height="60" width="140" alt="">
-                            </div>
+                            <img src="{{ $signatureDataUri }}" height="60" width="140" alt="">
                         @endif
                         <div class="fw-bold fs-2">
                             {{ $financiero['treasurer_name'] }}
@@ -256,6 +323,11 @@
                     </td>
                 </tr>
             </table>
+
+            {{-- Page 2: blank signature page --}}
+            <div class="page2">
+                <span class="fw-bold fs-2">SECRETARÍA DE HACIENDA MUNICIPAL</span>
+            </div>
         </main>
     </body>
 </html>

@@ -318,12 +318,25 @@ class PropertyTaxDocumentGenerationService
             now: $now,
         );
 
+        $allAssessments = $calculation_result['assessments'];
+
         $assessments = $filter_years !== null
             ? array_values(array_filter(
-                $calculation_result['assessments'],
+                $allAssessments,
                 fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
             ))
-            : $calculation_result['assessments'];
+            : $allAssessments;
+
+        if (empty($assessments)) {
+            throw new PropertyTaxDebtOutOfRangeException('El predio no tiene deuda pendiente.');
+        }
+
+        $prior_assessments = $filter_years !== null && $filter_years !== []
+            ? array_values(array_filter(
+                $allAssessments,
+                fn (Assessment $a) => $a->fiscal_year < min($filter_years),
+            ))
+            : [];
 
         $adminCharge = $this->resolveAdministrativeCharge($assessments);
         $statute = $this->resolveLatestStatute($assessments);
@@ -340,6 +353,11 @@ class PropertyTaxDocumentGenerationService
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
         $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
 
+        $prior_fiscal_years = array_map(fn (Assessment $a) => $a->fiscal_year, $prior_assessments);
+        $prior_amount = $prior_assessments !== []
+            ? array_reduce($prior_assessments, fn (float $carry, Assessment $a) => $carry + $a->total, 0.0)
+            : null;
+
         $persuasiveInvoice = $batch->persuasiveInvoices()->create([
             'property_id' => $property->id,
             'consecutive' => $consecutive,
@@ -350,6 +368,9 @@ class PropertyTaxDocumentGenerationService
             'barcode_string' => $barcode['human'] ?? null,
             'barcode_bytes' => $barcode['raw'] ?? null,
             'ip' => request()?->ip(),
+            'prior_years_amount' => $prior_amount,
+            'prior_years_from' => $prior_fiscal_years !== [] ? min($prior_fiscal_years) : null,
+            'prior_years_to' => $prior_fiscal_years !== [] ? max($prior_fiscal_years) : null,
         ]);
 
         $persuasiveInvoice->assessments()->attach($assessments);
