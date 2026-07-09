@@ -4,16 +4,19 @@ namespace App\Private\Jobs\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
-use App\Private\Exports\Treasury\PersuasiveInvoiceExport;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Setasign\Fpdi\Fpdi;
+use Spatie\LaravelPdf\Facades\Pdf;
 use Throwable;
+use ZipArchive;
 
 class GenerateMassPersuasiveInvoices implements ShouldQueue
 {
@@ -23,8 +26,9 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
     public function __construct(public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration) {}
 
-    public function handle(PropertyTaxDocumentGenerationService $documentService): void
+    public function handle(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
     {
+        $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
 
         $query = Property::query()
@@ -40,29 +44,59 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
             ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? now()->year))
             : null;
 
+        $folderRelative = 'private/persuasive-invoices/'.$batch->id;
+        $folderAbsolute = storage_path('app/'.$folderRelative);
+
+        if (! is_dir($folderAbsolute)) {
+            mkdir($folderAbsolute, 0755, true);
+        }
+
         $log = [];
         $i = 0;
         $errors = 0;
+        $consecutiveCounter = ($batch->from_consecutive ?? 1) - 1;
+        $pdfPaths = [];
 
-        $query->lazy()->each(function (Property $property) use ($documentService, $batch, $filterYears, &$log, &$i, &$errors) {
+        $query->lazy()->each(function (Property $property) use (
+            $documentService, $batch, $filterYears, $folderAbsolute, $financiero,
+            &$log, &$i, &$errors, &$consecutiveCounter, &$pdfPaths
+        ) {
             try {
-                $invoice = $documentService->generateAndPersistInvoiceForProperty(
+                $consecutiveCounter++;
+
+                $persuasiveInvoice = $documentService->generatePersuasiveInvoiceForProperty(
                     property: $property,
+                    consecutive: $consecutiveCounter,
+                    batch: $batch,
                     filter_years: $filterYears,
                     minimum_debt: $batch->minimum_debt !== null ? (float) $batch->minimum_debt : null,
                     maximum_debt: $batch->maximum_debt !== null ? (float) $batch->maximum_debt : null,
-                    skip_pending_overlap_check: true,
                 );
-                $invoice->mass_invoice_generation_id = $batch->id;
-                $invoice->save();
+
+                $persuasiveInvoice->persuasive_invoice_generation_id = $batch->id;
+                $persuasiveInvoice->save();
+
+                $entry = [
+                    'invoice' => $persuasiveInvoice,
+                    'property' => $persuasiveInvoice->property,
+                    'latest_record' => $persuasiveInvoice->property?->records()->latest()->first(),
+                    'main_owner' => $persuasiveInvoice->property?->owners()->main()->latest()->first(),
+                    'owners' => $persuasiveInvoice->property?->owners()->latest()->get(),
+                    'financiero' => $financiero,
+                ];
+
+                $pdfPath = $folderAbsolute."/factura-persuasiva-{$persuasiveInvoice->consecutive}.pdf";
+                Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', $entry)->driver('dompdf')->save($pdfPath);
+                $pdfPaths[] = $pdfPath;
 
                 $log[] = [
                     'type' => 'success',
                     'cadastral_code' => $property->cadastral_code,
-                    'message' => 'Factura generada correctamente',
+                    'message' => 'Factura persuasiva generada correctamente',
                     'timestamp' => now()->toIso8601String(),
                 ];
             } catch (PropertyTaxDebtOutOfRangeException $e) {
+                $consecutiveCounter--;
                 $log[] = [
                     'type' => 'skipped',
                     'cadastral_code' => $property->cadastral_code,
@@ -70,6 +104,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
                     'timestamp' => now()->toIso8601String(),
                 ];
             } catch (PropertyTaxCalculationException $e) {
+                $consecutiveCounter--;
                 $errors++;
                 $log[] = [
                     'type' => 'error',
@@ -87,17 +122,70 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
             }
         });
 
-        $exportPath = (new PersuasiveInvoiceExport)->generate($batch);
+        $bundleFolder = null;
+
+        if (! empty($pdfPaths)) {
+            $bundlePdfPath = $folderAbsolute.'/bundle.pdf';
+            $this->concatenatePdfs($pdfPaths, $bundlePdfPath);
+
+            $bundleZipPath = $folderAbsolute.'/bundle.zip';
+            $zip = new ZipArchive;
+            $openResult = $zip->open($bundleZipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+            if ($openResult !== true) {
+                throw new \RuntimeException("ZipArchive::open failed with code {$openResult}: {$bundleZipPath}");
+            }
+
+            foreach ($pdfPaths as $pdfPath) {
+                $zip->addFile($pdfPath, basename($pdfPath));
+            }
+
+            $zip->close();
+
+            foreach ($pdfPaths as $pdfPath) {
+                @unlink($pdfPath);
+            }
+
+            $bundleFolder = $folderRelative;
+        }
 
         $batch->update([
             'state' => $errors === 0 ? 'completed' : 'failed',
             'log_entries' => $log,
-            'path' => $exportPath,
+            'bundle_folder' => $bundleFolder,
         ]);
     }
 
     public function failed(Throwable $exception): void
     {
         $this->persuasiveInvoiceGeneration->update(['state' => 'failed']);
+    }
+
+    /**
+     * Concatenate PDFs page-by-page via FPDI so dompdf never renders all invoices at once.
+     *
+     * @param  string[]  $pdfPaths
+     */
+    private function concatenatePdfs(array $pdfPaths, string $outputPath): void
+    {
+        $fpdi = new Fpdi;
+
+        foreach ($pdfPaths as $pdfPath) {
+            $pageCount = $fpdi->setSourceFile($pdfPath);
+
+            for ($page = 1; $page <= $pageCount; $page++) {
+                $template = $fpdi->importPage($page);
+                $size = $fpdi->getTemplateSize($template);
+
+                $fpdi->AddPage(
+                    ($size['width'] > $size['height']) ? 'L' : 'P',
+                    [$size['width'], $size['height']]
+                );
+
+                $fpdi->useTemplate($template);
+            }
+        }
+
+        $fpdi->Output($outputPath, 'F');
     }
 }

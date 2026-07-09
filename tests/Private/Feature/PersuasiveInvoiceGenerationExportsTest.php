@@ -3,14 +3,10 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Exports\Treasury\MassAccountStatementExport;
-use App\Private\Exports\Treasury\PersuasiveInvoiceExport;
 use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
-use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,7 +58,7 @@ class PersuasiveInvoiceGenerationExportsTest extends TenantTestCase
         $this->assertEquals('Vigencia', $summary->getCell('A1')->getValue());
     }
 
-    public function test_invoice_export_contains_consecutive_and_owner_columns(): void
+    public function test_statement_export_cartera_sheet_aggregates_per_property(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
 
@@ -74,21 +70,40 @@ class PersuasiveInvoiceGenerationExportsTest extends TenantTestCase
         ]);
 
         PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'ANA GOMEZ', 'identification_number' => '98765'])
-            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'JUAN PEREZ', 'identification_number' => '111'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'address' => 'CALLE 1'])
             ->create();
 
-        $generation = PersuasiveInvoiceGeneration::create([]);
-        (new GenerateMassPersuasiveInvoices($generation))
-            ->handle(app(PropertyTaxDocumentGenerationService::class));
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'ANA GOMEZ', 'identification_number' => '222'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 20000, 'address' => 'CARRERA 2'])
+            ->create();
 
-        $path = (new PersuasiveInvoiceExport)->generate($generation->refresh());
+        $generation = MassAccountStatementGeneration::create([]);
+        (new GenerateMassAccountStatements($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+        $path = (new MassAccountStatementExport)->generate($generation->refresh());
 
-        $sheet = IOFactory::load(storage_path('app/'.$path))->getActiveSheet();
-        $headers = $sheet->rangeToArray('A1:M1')[0];
-        $this->assertContains('Consecutivo', $headers);
+        $spreadsheet = IOFactory::load(storage_path('app/'.$path));
+
+        // Cartera must be the first sheet the user sees
+        $this->assertEquals('Cartera', $spreadsheet->getSheet(0)->getTitle());
+
+        $cartera = $spreadsheet->getSheetByName('Cartera');
+        $this->assertNotNull($cartera);
+
+        // Headers present
+        $headers = $cartera->rangeToArray('A1:L1')[0];
+        $this->assertContains('Código Catastral', $headers);
         $this->assertContains('Propietario', $headers);
-        $firstRow = $sheet->rangeToArray('A2:M2')[0];
-        $this->assertContains('ANA GOMEZ', $firstRow);
+        $this->assertContains('Vigencias', $headers);
+        $this->assertContains('Total', $headers);
+
+        // One row per property: header + 2 data rows = highest row 3
+        $this->assertEquals(3, $cartera->getHighestRow());
+
+        // Both owner names appear somewhere in column C (Propietario)
+        $names = array_column($cartera->rangeToArray('C1:C3'), 0);
+        $this->assertContains('JUAN PEREZ', $names);
+        $this->assertContains('ANA GOMEZ', $names);
     }
 }
