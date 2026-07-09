@@ -28,8 +28,7 @@ use Illuminate\Support\Collection;
  * @property int|null $from_year
  * @property int|null $to_year
  * @property array|null $property_type_ids
- * @property string|null $path Reserved; unused after xlsx export removal
- * @property string|null $bundle_folder Storage-relative folder: private/persuasive-invoices/{id}
+ * @property string|null $folder Storage-relative folder (local disk) containing all generated files for this run
  * @property int $total_count
  * @property int $processed_count
  * @property array|null $log_entries
@@ -60,8 +59,7 @@ class PersuasiveInvoiceGeneration extends Model
         'from_year',
         'to_year',
         'property_type_ids',
-        'path',
-        'bundle_folder',
+        'folder',
         'total_count',
         'processed_count',
         'log_entries',

@@ -4,7 +4,6 @@ namespace App\Private\Services\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
-use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
@@ -12,7 +11,6 @@ use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -62,6 +60,45 @@ class PropertyTaxDocumentGenerationService
             'amount' => $amount,
             'years' => $years,
         ];
+    }
+
+    /**
+     * Compute per-column totals for a set of prior-year assessments.
+     *
+     * @param  array<Assessment>  $assessments
+     * @return array{float, float, float, float} [predial, interest, sobretasa, descuento]
+     */
+    protected function sumPriorYearsBreakdown(array $assessments): array
+    {
+        $predial = 0.0;
+        $interest = 0.0;
+        $sobretasa = 0.0;
+        $descuento = 0.0;
+
+        foreach ($assessments as $a) {
+            $pd = $a->property_detail;
+            $fd = $a->fire_department_detail;
+            $ed = $a->environmental_detail;
+
+            $grossPredial = (float) ($pd?->net_amount ?? 0)
+                + (float) ($pd?->incentive_discount ?? 0)
+                + (float) ($pd?->interest_discount ?? 0)
+                + (float) ($fd?->interest_discount ?? 0)
+                + (float) ($ed?->interest_discount ?? 0);
+
+            $predial += $grossPredial;
+            $interest += (float) ($pd?->interest ?? 0);
+            $sobretasa += (float) ($fd?->net_amount ?? 0)
+                + (float) ($fd?->interest ?? 0)
+                + (float) ($ed?->net_amount ?? 0)
+                + (float) ($ed?->interest ?? 0);
+            $descuento += (float) ($pd?->incentive_discount ?? 0)
+                + (float) ($pd?->interest_discount ?? 0)
+                + (float) ($fd?->interest_discount ?? 0)
+                + (float) ($ed?->interest_discount ?? 0);
+        }
+
+        return [$predial, $interest, $sobretasa, $descuento];
     }
 
     /**
@@ -358,6 +395,10 @@ class PropertyTaxDocumentGenerationService
             ? array_reduce($prior_assessments, fn (float $carry, Assessment $a) => $carry + $a->total, 0.0)
             : null;
 
+        [$prior_predial, $prior_interest, $prior_sobretasa, $prior_descuento] = $prior_assessments !== []
+            ? $this->sumPriorYearsBreakdown($prior_assessments)
+            : [null, null, null, null];
+
         $persuasiveInvoice = $batch->persuasiveInvoices()->create([
             'property_id' => $property->id,
             'consecutive' => $consecutive,
@@ -371,6 +412,10 @@ class PropertyTaxDocumentGenerationService
             'prior_years_amount' => $prior_amount,
             'prior_years_from' => $prior_fiscal_years !== [] ? min($prior_fiscal_years) : null,
             'prior_years_to' => $prior_fiscal_years !== [] ? max($prior_fiscal_years) : null,
+            'prior_years_predial' => $prior_predial,
+            'prior_years_interest' => $prior_interest,
+            'prior_years_sobretasa' => $prior_sobretasa,
+            'prior_years_descuento' => $prior_descuento,
         ]);
 
         $persuasiveInvoice->assessments()->attach($assessments);
@@ -479,111 +524,6 @@ class PropertyTaxDocumentGenerationService
         ]);
 
         return ['account_statement' => $account_statement, 'assessments' => $assessments];
-    }
-
-    public function generateAndPersistPersuasiveNoticeForProperty(
-        Property $property,
-        ?array $filter_years = null,
-        ?CarbonInterface $notice_date = null,
-        ?float $minimum_debt = null,
-        ?float $maximum_debt = null,
-        ?CarbonInterface $now = null,
-    ): PersuasiveNotice {
-        $now ??= Carbon::now();
-
-        $calculation_result = $this->calculateAssessments(property: $property, now: $now);
-
-        $available_years = array_map(fn (Assessment $a) => $a->fiscal_year, $calculation_result['assessments']);
-
-        if ($filter_years !== null) {
-            $this->assertNoticeYearsAreConsecutiveFromLatest($filter_years, $available_years);
-        }
-
-        $assessments = $filter_years !== null
-            ? array_values(array_filter(
-                $calculation_result['assessments'],
-                fn (Assessment $a) => in_array($a->fiscal_year, $filter_years),
-            ))
-            : $calculation_result['assessments'];
-
-        // Older outstanding years were detailed in a previous notice: they are
-        // summarized as a single "Años anteriores" aggregate on this one.
-        $prior_assessments = $filter_years !== null
-            ? array_values(array_filter(
-                $calculation_result['assessments'],
-                fn (Assessment $a) => $a->fiscal_year < min($filter_years),
-            ))
-            : [];
-        $prior_years = array_map(fn (Assessment $a) => $a->fiscal_year, $prior_assessments);
-        $prior_amount = array_reduce(
-            $prior_assessments,
-            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
-            0.0,
-        );
-
-        $adminCharge = $this->resolveAdministrativeCharge($assessments);
-
-        $amount = array_reduce(
-            $assessments,
-            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
-            0.0,
-        );
-
-        $this->assertDebtWithinRange($amount + $adminCharge, $minimum_debt, $maximum_debt);
-
-        $notice = DB::transaction(fn () => PersuasiveNotice::create([
-            'property_id' => $property->id,
-            'consecutive' => PersuasiveNotice::max('consecutive') + 1,
-            'amount' => $amount + $adminCharge,
-            'administrative_charge' => $adminCharge ?: null,
-            'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
-            'prior_years_amount' => $prior_years !== [] ? $prior_amount : null,
-            'prior_years_from' => $prior_years !== [] ? min($prior_years) : null,
-            'prior_years_to' => $prior_years !== [] ? max($prior_years) : null,
-            'notice_date' => $notice_date ?? $now,
-            'ip' => request()?->ip(),
-        ]));
-
-        $notice->assessments()->attach($assessments);
-
-        return $notice;
-    }
-
-    /**
-     * Persuasive notices must cover consecutive fiscal years starting at the
-     * latest year with outstanding debt; older debt is carried as the
-     * "Años anteriores" aggregate instead of being re-detailed.
-     *
-     * @param  array<int>  $filter_years
-     * @param  array<int>  $available_years
-     *
-     * @throws PropertyTaxInvalidNoticeYearsException
-     */
-    protected function assertNoticeYearsAreConsecutiveFromLatest(array $filter_years, array $available_years): void
-    {
-        $selected = array_values(array_unique(array_map('intval', $filter_years)));
-        sort($selected);
-
-        if ($selected === []) {
-            throw new PropertyTaxInvalidNoticeYearsException(
-                'No fiscal years were selected for the persuasive notice',
-                'org.treasury.property_tax.errors.notice_years_empty',
-            );
-        }
-
-        if ($selected !== range(min($selected), max($selected))) {
-            throw new PropertyTaxInvalidNoticeYearsException(
-                'Persuasive notice fiscal years must be consecutive',
-                'org.treasury.property_tax.errors.notice_years_not_consecutive',
-            );
-        }
-
-        if ($available_years !== [] && max($selected) !== max($available_years)) {
-            throw new PropertyTaxInvalidNoticeYearsException(
-                'Persuasive notice fiscal years must start from the latest year with outstanding debt',
-                'org.treasury.property_tax.errors.notice_years_not_latest',
-            );
-        }
     }
 
     public function generateAndPersistAccountStatementForProperty(

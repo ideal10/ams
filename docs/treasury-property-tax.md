@@ -552,3 +552,29 @@ Use it only when:
 New code should use `PropertyTaxCalculationService` for workflows and the
 classes under `app/Private/Calculators/Treasury/PropertyTax` for isolated
 calculation tests.
+
+## Planned Refactors
+
+### Logo and Signature Management
+
+The current PDF templates (Blade views rendered by dompdf) embed logos and
+signatures as base64-encoded strings, which makes them hard to update and
+couples binary assets to the template code.
+
+Intended direction:
+
+- **Admin UI for tenant logos**: a file-upload flow in the Admin subapp where
+  a central operator can upload and manage the logo for each tenant. Logos are
+  stored via the Storage API (local disk for now, S3-compatible later). The
+  Blade template references the logo via `Storage::path()` so dompdf can read
+  it directly from the filesystem without base64 encoding.
+
+- **Private UI for signatures**: a similar upload flow in the Private subapp
+  where tenant staff can manage the authorized signer's signature image used
+  on invoices and other official documents.
+
+- **Template cleanup**: once both upload flows exist, remove all hardcoded
+  base64 image data from Blade templates and replace with direct
+  `Storage::path()` references. This also makes it straightforward to swap the
+  disk driver (e.g. to S3) without touching templates, since dompdf will always
+  receive a local absolute path resolved by Storage.

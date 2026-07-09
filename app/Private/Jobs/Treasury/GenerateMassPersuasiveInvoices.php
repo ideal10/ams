@@ -4,6 +4,7 @@ namespace App\Private\Jobs\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
+use App\Private\Exports\Treasury\MassPersuasiveInvoiceExport;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
@@ -13,7 +14,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Setasign\Fpdi\Fpdi;
+use Illuminate\Support\Facades\Storage;
+use setasign\Fpdi\Fpdi;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Throwable;
 use ZipArchive;
@@ -30,6 +32,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
     {
         $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
+        $disk = Storage::disk('local');
 
         $query = Property::query()
             ->when($batch->property_type_ids, fn ($q) => $q->whereHas(
@@ -44,12 +47,8 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
             ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? now()->year))
             : null;
 
-        $folderRelative = 'private/persuasive-invoices/'.$batch->id;
-        $folderAbsolute = storage_path('app/'.$folderRelative);
-
-        if (! is_dir($folderAbsolute)) {
-            mkdir($folderAbsolute, 0755, true);
-        }
+        $folder = 'private/persuasive-invoices/'.$batch->id;
+        $disk->makeDirectory($folder);
 
         $log = [];
         $i = 0;
@@ -58,7 +57,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
         $pdfPaths = [];
 
         $query->lazy()->each(function (Property $property) use (
-            $documentService, $batch, $filterYears, $folderAbsolute, $financiero,
+            $documentService, $batch, $filterYears, $folder, $disk, $financiero,
             &$log, &$i, &$errors, &$consecutiveCounter, &$pdfPaths
         ) {
             try {
@@ -85,9 +84,10 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
                     'financiero' => $financiero,
                 ];
 
-                $pdfPath = $folderAbsolute."/factura-persuasiva-{$persuasiveInvoice->consecutive}.pdf";
-                Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', $entry)->driver('dompdf')->save($pdfPath);
-                $pdfPaths[] = $pdfPath;
+                $pdfRelative = $folder."/factura-persuasiva-{$persuasiveInvoice->consecutive}.pdf";
+                $pdfAbsolute = $disk->path($pdfRelative);
+                Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', $entry)->driver('dompdf')->save($pdfAbsolute);
+                $pdfPaths[] = $pdfAbsolute;
 
                 $log[] = [
                     'type' => 'success',
@@ -122,37 +122,39 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
             }
         });
 
-        $bundleFolder = null;
+        $savedFolder = null;
 
         if (! empty($pdfPaths)) {
-            $bundlePdfPath = $folderAbsolute.'/bundle.pdf';
-            $this->concatenatePdfs($pdfPaths, $bundlePdfPath);
+            $bundleAbsolute = $disk->path($folder.'/bundle.pdf');
+            $this->concatenatePdfs($pdfPaths, $bundleAbsolute);
 
-            $bundleZipPath = $folderAbsolute.'/bundle.zip';
+            $zipAbsolute = $disk->path($folder.'/bundle.zip');
             $zip = new ZipArchive;
-            $openResult = $zip->open($bundleZipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+            $openResult = $zip->open($zipAbsolute, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
             if ($openResult !== true) {
-                throw new \RuntimeException("ZipArchive::open failed with code {$openResult}: {$bundleZipPath}");
+                throw new \RuntimeException("ZipArchive::open failed with code {$openResult}: {$zipAbsolute}");
             }
 
-            foreach ($pdfPaths as $pdfPath) {
-                $zip->addFile($pdfPath, basename($pdfPath));
+            foreach ($pdfPaths as $pdfAbsolute) {
+                $zip->addFile($pdfAbsolute, basename($pdfAbsolute));
             }
 
             $zip->close();
 
-            foreach ($pdfPaths as $pdfPath) {
-                @unlink($pdfPath);
+            foreach ($pdfPaths as $pdfAbsolute) {
+                $disk->delete(str_replace($disk->path(''), '', $pdfAbsolute));
             }
 
-            $bundleFolder = $folderRelative;
+            (new MassPersuasiveInvoiceExport)->generate($batch);
+
+            $savedFolder = $folder;
         }
 
         $batch->update([
             'state' => $errors === 0 ? 'completed' : 'failed',
             'log_entries' => $log,
-            'bundle_folder' => $bundleFolder,
+            'folder' => $savedFolder,
         ]);
     }
 

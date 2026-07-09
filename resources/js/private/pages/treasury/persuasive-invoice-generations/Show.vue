@@ -6,7 +6,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
-import { downloadBundle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import { downloadBundle, downloadXlsx } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 
 const { generation, property_types } = defineProps<{
     generation: PersuasiveInvoiceGeneration;
@@ -25,6 +25,18 @@ const stateLabel: Record<string, string> = {
     processing: 'Procesando',
     completed: 'Completado',
     failed: 'Error',
+};
+
+const logBadge: Record<string, string> = {
+    success: 'bg-success',
+    skipped: 'bg-warning text-dark',
+    error: 'bg-danger',
+};
+
+const logLabel: Record<string, string> = {
+    success: 'OK',
+    skipped: 'Omitido',
+    error: 'Error',
 };
 
 const progressPercent = computed(() => {
@@ -102,15 +114,20 @@ if (generation.state === 'pending' || generation.state === 'processing') {
         <div v-if="generation.state === 'completed'" class="alert alert-success d-flex align-items-center justify-content-between">
             <span>Generación completada.</span>
             <div class="d-flex gap-2 ms-3">
-                <a v-if="generation.bundle_folder"
+                <a v-if="generation.folder"
                     :href="downloadBundle([generation.id, 'pdf']).url"
                     class="btn btn-sm btn-outline-success">
                     PDF combinado
                 </a>
-                <a v-if="generation.bundle_folder"
+                <a v-if="generation.folder"
                     :href="downloadBundle([generation.id, 'zip']).url"
                     class="btn btn-sm btn-outline-success">
                     ZIP
+                </a>
+                <a v-if="generation.folder"
+                    :href="downloadXlsx(generation.id).url"
+                    class="btn btn-sm btn-outline-success">
+                    XLSX
                 </a>
             </div>
         </div>
@@ -126,8 +143,8 @@ if (generation.state === 'pending' || generation.state === 'processing') {
                     <tbody>
                         <tr v-for="(entry, idx) in reversedLog" :key="idx">
                             <td class="ps-3" style="width: 1%">
-                                <span class="badge" :class="entry.type === 'success' ? 'bg-success' : 'bg-danger'">
-                                    {{ entry.type === 'success' ? 'OK' : 'Error' }}
+                                <span class="badge" :class="logBadge[entry.type] ?? 'bg-secondary'">
+                                    {{ logLabel[entry.type] ?? entry.type }}
                                 </span>
                             </td>
                             <td>{{ entry.cadastral_code }}</td>

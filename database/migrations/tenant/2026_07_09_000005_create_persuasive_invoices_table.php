@@ -15,6 +15,13 @@ return new class extends Migration
             $table->integer('consecutive');
             $table->decimal('amount', 29, 2);
             $table->decimal('administrative_charge', 10, 2)->nullable();
+            $table->decimal('prior_years_amount', 29, 2)->nullable();
+            $table->integer('prior_years_from')->nullable();
+            $table->integer('prior_years_to')->nullable();
+            $table->decimal('prior_years_predial', 29, 2)->nullable();
+            $table->decimal('prior_years_interest', 29, 2)->nullable();
+            $table->decimal('prior_years_sobretasa', 29, 2)->nullable();
+            $table->decimal('prior_years_descuento', 29, 2)->nullable();
             $table->json('years');
             $table->timestamp('due_date');
             $table->string('barcode_string')->nullable();

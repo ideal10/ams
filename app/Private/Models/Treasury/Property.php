@@ -8,7 +8,6 @@ use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveNotice;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -58,11 +57,6 @@ class Property extends Model
     public function persuasiveInvoices(): HasMany
     {
         return $this->hasMany(PersuasiveInvoice::class, 'property_id');
-    }
-
-    public function persuasiveNotices(): HasMany
-    {
-        return $this->hasMany(PersuasiveNotice::class);
     }
 
     public function assessments(): HasManyThrough

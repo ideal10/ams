@@ -34,6 +34,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float|null $prior_years_amount
  * @property int|null $prior_years_from
  * @property int|null $prior_years_to
+ * @property float|null $prior_years_predial
+ * @property float|null $prior_years_interest
+ * @property float|null $prior_years_sobretasa
+ * @property float|null $prior_years_descuento
  * @property Collection $assessments
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -55,6 +59,10 @@ class PersuasiveInvoice extends Model
             'paid_at' => 'datetime',
             'administrative_charge' => 'decimal:2',
             'prior_years_amount' => 'decimal:2',
+            'prior_years_predial' => 'decimal:2',
+            'prior_years_interest' => 'decimal:2',
+            'prior_years_sobretasa' => 'decimal:2',
+            'prior_years_descuento' => 'decimal:2',
         ];
     }
 

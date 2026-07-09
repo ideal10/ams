@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -65,22 +66,27 @@ class PersuasiveInvoiceGenerationController extends Controller
         ]);
     }
 
-    public function download(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): BinaryFileResponse
+    public function downloadXlsx(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): BinaryFileResponse
     {
-        abort_unless($persuasiveInvoiceGeneration->path, 404);
+        $disk = Storage::disk('local');
+        $path = 'private/persuasive-invoices/'.$persuasiveInvoiceGeneration->id.'/export.xlsx';
+        abort_unless($disk->exists($path), 404);
 
-        return response()->download(storage_path('app/'.$persuasiveInvoiceGeneration->path));
+        $name = ($persuasiveInvoiceGeneration->name ?? $persuasiveInvoiceGeneration->id).'.xlsx';
+
+        return response()->download($disk->path($path), $name);
     }
 
     public function downloadBundle(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration, string $type): BinaryFileResponse
     {
-        $folder = $persuasiveInvoiceGeneration->bundle_folder;
-        abort_unless($folder, 404);
+        $folder = $persuasiveInvoiceGeneration->folder;
+        abort_unless($folder !== null, 404);
 
-        $filename = $type === 'zip' ? 'bundle.zip' : 'bundle.pdf';
-        $fullPath = storage_path('app/'.$folder.'/'.$filename);
-        abort_unless(file_exists($fullPath), 404);
+        $disk = Storage::disk('local');
+        $ext = $type === 'zip' ? '.zip' : '.pdf';
+        $path = $folder.'/bundle'.$ext;
+        abort_unless($disk->exists($path), 404);
 
-        return response()->download($fullPath);
+        return response()->download($disk->path($path), $persuasiveInvoiceGeneration->name.$ext);
     }
 }

@@ -13,8 +13,7 @@ export type PersuasiveInvoiceGeneration = {
     from_year?: number | null;
     to_year?: number | null;
     property_type_ids?: Array<string> | null;
-    path?: string | null;
-    bundle_folder?: string | null;
+    folder?: string | null;
     total_count?: number;
     processed_count?: number;
     log_entries?: Array<{

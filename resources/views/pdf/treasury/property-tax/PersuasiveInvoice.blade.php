@@ -1,5 +1,6 @@
 @php
     use App\Private\Helpers\Treasury\SpanishNumberToWords;
+    use App\Private\Helpers\Treasury\TreasuryLogoHelper;
     use App\Private\Helpers\Treasury\TreasurySignatureHelper;
 
     $assessments = $invoice->assessments->sortByDesc('fiscal_year')->values();
@@ -9,13 +10,7 @@
     $formalDate = SpanishNumberToWords::formalDate($invoice->created_at);
     $invoiceYear = $invoice->created_at->year;
 
-    $tenantImagePath = '';
-
-    if (strstr((string) tenant()->imagen, 'tenants')) {
-        $tenantImagePath = url('storage/'.tenant()->imagen);
-    } elseif (tenant()->imagen) {
-        $tenantImagePath = 'data:image/png;base64,'.tenant()->imagen;
-    }
+    $tenantLogoDataUri = TreasuryLogoHelper::base64ForTenant();
 
     $zone = str_starts_with($property->cadastral_code ?? '', '00') ? 'Rural' : 'Urbana';
     $financiero = $financiero ?? ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => null];
@@ -100,7 +95,22 @@
         </style>
     </head>
     <body>
-        @include('pdf.treasury.property-tax.partials.persuasive-notice-footer')
+        <footer>
+            <table class="border-none">
+                <tr>
+                    <td colspan="10" class="border-none align-center">
+                        <p class="text-center fs-0 m-0">{{ tenant()->slogan }}</p>
+                        <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }} - teléfono: {{ tenant()->phone_number }}</p>
+                        <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }} - Sitio web: {{ tenant()->website }}</p>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="border-none">
+                        <p class="fs-s-1 text-right page-num"></p>
+                    </td>
+                </tr>
+            </table>
+        </footer>
 
         @if($invoice->deleted_at)
             <div class="state">anulado</div>
@@ -111,8 +121,8 @@
             <table class="header-table">
                 <tr>
                     <td class="header-logo-cell">
-                        @if($tenantImagePath)
-                            <img src="{{ $tenantImagePath }}" height="70" width="70" alt="">
+                        @if($tenantLogoDataUri)
+                            <img src="{{ $tenantLogoDataUri }}" height="70" width="70" alt="">
                         @endif
                     </td>
                     <td class="header-entity-cell">
@@ -254,7 +264,29 @@
                                     – {{ $invoice->prior_years_to }}
                                 @endif
                             </td>
-                            <td class="fs-s-1 text-right fw-bold" colspan="7">AÑOS ANTERIORES</td>
+                            <td class="fs-s-1 fw-bold text-center">AÑOS<br>ANTERIORES</td>
+                            <td class="fs-s-1"></td>
+                            <td class="fs-s-1"></td>
+                            <td class="fs-s-1" style="white-space: nowrap;">
+                                @if($invoice->prior_years_predial !== null)
+                                    ${{ number_format($invoice->prior_years_predial, 0, ',', '.') }}
+                                @endif
+                            </td>
+                            <td class="fs-s-1" style="white-space: nowrap;">
+                                @if($invoice->prior_years_interest !== null)
+                                    ${{ number_format($invoice->prior_years_interest, 0, ',', '.') }}
+                                @endif
+                            </td>
+                            <td class="fs-s-1" style="white-space: nowrap;">
+                                @if($invoice->prior_years_sobretasa !== null)
+                                    ${{ number_format($invoice->prior_years_sobretasa, 0, ',', '.') }}
+                                @endif
+                            </td>
+                            <td class="fs-s-1" style="white-space: nowrap;">
+                                @if($invoice->prior_years_descuento !== null && $invoice->prior_years_descuento > 0)
+                                    ${{ number_format($invoice->prior_years_descuento, 0, ',', '.') }}
+                                @endif
+                            </td>
                             <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($invoice->prior_years_amount, 0, ',', '.') }}</td>
                         </tr>
                     @endif

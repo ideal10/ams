@@ -72,28 +72,10 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->name('properties.invoices.download');
 
-        Route::resource('persuasive_notices', PropertyTax\PersuasiveNoticeController::class)
-            ->withTrashed()
-            ->only(['index']);
-
-        Route::resource('properties.persuasive_notices', PropertyTax\PersuasiveNoticeController::class)
-            ->withTrashed()
-            ->only(['index', 'create', 'store', 'show', 'destroy'])
-            ->parameters(['persuasive_notices' => 'persuasive_notice']);
-        Route::patch('properties/{property}/persuasive_notices/{persuasive_notice}/trashed_toggle', [PropertyTax\PersuasiveNoticeController::class, 'trashedToggle'])
-            ->withTrashed()
-            ->name('properties.persuasive_notices.trashed_toggle');
-        Route::get('properties/{property}/persuasive_notices/{persuasive_notice}/download', [PropertyTax\PersuasiveNoticeController::class, 'download'])
-            ->withTrashed()
-            ->name('properties.persuasive_notices.download');
-        Route::get('properties/{property}/persuasive_notices/{persuasive_notice}/word', [PropertyTax\PersuasiveNoticeController::class, 'word'])
-            ->withTrashed()
-            ->name('properties.persuasive_notices.word');
-
         Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
             ->only(['index', 'create', 'store', 'show']);
-        Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'download'])
-            ->name('persuasive_invoice_generations.download');
+        Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-xlsx', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadXlsx'])
+            ->name('persuasive_invoice_generations.download_xlsx');
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-bundle/{type}', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadBundle'])
             ->whereIn('type', ['pdf', 'zip'])
             ->name('persuasive_invoice_generations.download_bundle');
