@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.10] - 2026-07-09
+
+feat(treasury): v0.1 PDF parity and PersuasiveInvoice
+
+- Financiero database connection and treasury parameters adapter.
+- GS1-128 barcodes, invoice and notice business rules, automatic annulment of expired invoices.
+- v0.1 look restored for invoice, account statement and persuasive notice PDFs, with .docx export.
+- MassInvoice renamed PersuasiveInvoice; PersuasiveInvoice model, document generation service, Cartera sheet and public legal notifications rebuilt on mass invoice generations.
+
 ## [0.2.9] - 2026-07-06
 
 feat(treasury): property data import and mass statement exports

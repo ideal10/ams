@@ -6,8 +6,8 @@ import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { create, edit, destroy } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateFilterController';
+import { PropertyTaxRateFilterType } from '@/private/types/treasury/settings/PropertyTaxRateFilterType';
 import type { PropertyTaxRateFilter } from '@/private/types/treasury/settings/PropertyTaxRateFilter';
-import type { PropertyTaxRateFilterType } from '@/private/types/treasury/settings/PropertyTaxRateFilterType';
 
 type RateFilterWithCount = PropertyTaxRateFilter & { rates_count: number };
 

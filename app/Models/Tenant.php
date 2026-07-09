@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDomains;
@@ -54,5 +56,34 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function electronicPaymentSettings(): HasMany
     {
         return $this->hasMany(ElectronicPaymentSetting::class);
+    }
+
+    /**
+     * On-demand connection to the tenant's Financiero database.
+     *
+     * Financiero is a separate product AMS integrates with (not an AMS
+     * version). Credentials come from the `legacy_database_credentials`
+     * entry of the tenant data JSON (copied by the DFU migration from the
+     * v0.1 `tenants.financiero_db` column), on top of the shared
+     * `financiero` connection defaults.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public function legacyDatabase(array $config = []): ConnectionInterface
+    {
+        return DB::connectUsing(
+            'tenant'.$this->id.'legacy',
+            array_merge(
+                config('database.connections.financiero'),
+                $this->legacy_database_credentials ?? [],
+                $config,
+            ),
+            true,
+        );
+    }
+
+    public function legacyDatabaseClose(): void
+    {
+        DB::disconnect('tenant'.$this->id.'legacy');
     }
 }

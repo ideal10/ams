@@ -2,10 +2,12 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
 use App\Private\Models\Treasury\PropertyRecord;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +31,11 @@ use Illuminate\Support\Collection;
  * @property float $total The total amount of the assessment. ($total_value + ($total_interest - $total_interest_discount) - $total_incentive_discount)
  * @property float|null $days_of_delay Amount of days of late interest applied
  * @property Collection<AssessmentDetail>|null $details The details of the assessment, including the amounts for each tax type
+ * @property-read AssessmentDetail|null $property_detail The unified property tax ("predial") detail
+ * @property-read AssessmentDetail|null $fire_department_detail The fire department surcharge ("sobretasa bomberil") detail
+ * @property-read AssessmentDetail|null $environmental_detail The environmental surcharge ("sobretasa ambiental") detail
+ * @property-read AssessmentDetail|null $street_lighting_detail The street lighting ("alumbrado") detail
+ * @property-read float $surcharge_interest Combined late interest of the fire department and environmental surcharges
  * @property PropertyRecord $record The property record used when calculating this assessment
  * @property Statute $statute The statute used when calculating this assessment
  * @property IncentiveDiscount|null $incentive_discount The incentive discount used when calculating this assessment
@@ -73,6 +80,39 @@ class Assessment extends Model
     public function details(): HasMany
     {
         return $this->hasMany(AssessmentDetail::class, 'assessment_id');
+    }
+
+    public function detailOfType(RateSettingType $type): ?AssessmentDetail
+    {
+        return $this->details->firstWhere('type', $type->value);
+    }
+
+    protected function propertyDetail(): Attribute
+    {
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::PROPERTY));
+    }
+
+    protected function fireDepartmentDetail(): Attribute
+    {
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::FIRE_DEPARTMENT));
+    }
+
+    protected function environmentalDetail(): Attribute
+    {
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::ENVIRONMENTAL));
+    }
+
+    protected function streetLightingDetail(): Attribute
+    {
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::STREET_LIGHTING));
+    }
+
+    protected function surchargeInterest(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): float => (float) ($this->fire_department_detail?->interest ?? 0)
+                + (float) ($this->environmental_detail?->interest ?? 0),
+        );
     }
 
     public function record(): BelongsTo

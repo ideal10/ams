@@ -4,6 +4,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -60,6 +61,8 @@ class InvoiceController extends Controller
     {
         try {
             $invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
+        } catch (PropertyTaxPendingInvoiceOverlapException) {
+            return back()->withErrors(['error' => 'Ya existe una factura pendiente de pago que incluye una o más de las vigencias del predio. Anúlela o espere su vencimiento antes de generar una nueva.']);
         } catch (PropertyTaxCalculationException $e) {
             return back()->withErrors(['error' => 'No se pudo generar la factura. Verifique que la configuración tributaria esté completa. ('.$e->getMessage().')']);
         }
@@ -79,7 +82,7 @@ class InvoiceController extends Controller
 
     public function download(Property $property, Invoice $invoice, Request $request): HttpResponse
     {
-        $invoice->load('assessments.details');
+        $invoice->load('assessments.details.rate', 'assessments.record');
         $latestRecord = $property->records()->latest()->first();
         $mainOwner = $property->owners()->main()->latest()->first();
 

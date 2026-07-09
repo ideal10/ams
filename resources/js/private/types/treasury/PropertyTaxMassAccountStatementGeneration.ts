@@ -1,6 +1,6 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { MassGenerationState } from '@/private/types/treasury/PropertyTaxMassInvoiceGeneration';
+import type { MassGenerationState } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 
 export type PropertyTaxMassAccountStatementGeneration = {
     id?: string;

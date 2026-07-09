@@ -400,6 +400,67 @@ Test coverage lives at `tests/Private/Unit/PropertyTaxDocumentGenerationTest.php
 Add cases there when introducing a new tax document type or changing payload
 shape.
 
+### PDF Templates (v0.1 Look)
+
+The citizen/staff-facing PDF documents keep the official v0.1 visual design.
+Shared building blocks live in `resources/views/pdf/treasury/partials/`:
+
+- `styles` — the v0.1 CSS (light-blue `#b5d8fc` banners, bordered tables,
+  fixed footer, "anulado" watermark, barcode sizing);
+- `tenant-header` / `tenant-footer` — logo + name/NIT/entity header table and
+  the address/timestamps/IP/page-number footer;
+- `liquidation-table` — the wide row-per-vigencia table. Row values are read
+  directly from `Assessment` / `AssessmentDetail` accessors
+  (`property_detail`, `fire_department_detail`, `environmental_detail`,
+  `street_lighting_detail`, `net_amount`, `surcharge_interest`); the
+  conditional-column flags and column totals come from
+  `App\Private\Helpers\Treasury\AssessmentLiquidationTable`.
+
+Document templates under `resources/views/pdf/treasury/property-tax/`:
+`Invoice` (+ `InvoiceBundle` and the "Copia contribuyente / Copia banco"
+payment stubs with the GS1-128 barcode), `AccountStatement` (lettered A–D
+sections), `PersuasiveNotice`, and `OfficialLiquidationNotice`
+(+ bundle) for the public legal notifications.
+
+Templates that render legal article references or the treasurer signature use
+`App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, a
+read-only adapter over the Financiero system's database (null-safe when the
+integration is unavailable).
+
+### Invoice Business Rules
+
+- **Barcode**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`
+  builds the GS1-128 payment barcode (`barcode_bytes` raw, `barcode_string`
+  human-readable) at invoice creation, reading the bank configuration from
+  the Financiero `codigosbarras` table. Null-safe when Financiero is not
+  configured for the tenant.
+- **Pending-invoice overlap**: a normal invoice cannot be generated when any
+  of its fiscal years appears on a pending (unpaid, unexpired, not annulled)
+  invoice of the same property. The mass-generation job bypasses the check.
+  The public payment flow reuses a pending invoice that covers the requested
+  years instead of erroring.
+- **Auto-annulment**: `treasury:annul-expired-invoices` (scheduled daily in
+  `routes/console.php`) soft-deletes unpaid invoices past their due date —
+  they can no longer be paid and stop blocking regeneration.
+
+### Persuasive Notice Rules
+
+- Fiscal years must be **consecutive and include the latest year with
+  outstanding debt**; older debt is aggregated into the persisted
+  "Años anteriores" fields (`prior_years_amount`, `prior_years_from/to`)
+  because it was detailed in a previous notice.
+- The Word export produces a real `.docx` via `phpoffice/phpword`
+  (`PersuasiveNoticeController::word()`), rendering the same Blade body used
+  by the PDF.
+
+### Public Legal Notifications
+
+`App\Public\Http\Controllers\Page\LegalNotificationController` publishes
+mass-generated invoices as official liquidation acts under `/notificaciones`
+(search + single/batch PDF download), replacing the v0.1
+`NotificacionesController` that read the externally populated
+`facturas_masivas` table.
+
 ## Electronic Payment Services
 
 Provider integration code lives under `app/Private/Services/Treasury`:
@@ -491,3 +552,29 @@ Use it only when:
 New code should use `PropertyTaxCalculationService` for workflows and the
 classes under `app/Private/Calculators/Treasury/PropertyTax` for isolated
 calculation tests.
+
+## Planned Refactors
+
+### Logo and Signature Management
+
+The current PDF templates (Blade views rendered by dompdf) embed logos and
+signatures as base64-encoded strings, which makes them hard to update and
+couples binary assets to the template code.
+
+Intended direction:
+
+- **Admin UI for tenant logos**: a file-upload flow in the Admin subapp where
+  a central operator can upload and manage the logo for each tenant. Logos are
+  stored via the Storage API (local disk for now, S3-compatible later). The
+  Blade template references the logo via `Storage::path()` so dompdf can read
+  it directly from the filesystem without base64 encoding.
+
+- **Private UI for signatures**: a similar upload flow in the Private subapp
+  where tenant staff can manage the authorized signer's signature image used
+  on invoices and other official documents.
+
+- **Template cleanup**: once both upload flows exist, remove all hardcoded
+  base64 image data from Blade templates and replace with direct
+  `Storage::path()` references. This also makes it straightforward to swap the
+  disk driver (e.g. to S3) without touching templates, since dompdf will always
+  receive a local absolute path resolved by Storage.

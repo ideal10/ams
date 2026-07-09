@@ -36,13 +36,23 @@ class ElectronicPaymentController extends Controller
 
         $webhook_url = route('private.api.v1.electronic-payments.webhook');
 
-        try {
-            $invoice = $this->documentService->generateAndPersistInvoiceForProperty(
-                property: $property,
-                filter_years: $validated['years'],
-            );
-        } catch (PropertyTaxCalculationException) {
-            return response()->json(['error' => 'No fue posible generar la factura. Por favor intente más tarde.'], 422);
+        // A pending invoice that already covers the requested years is reused
+        // instead of blocking the citizen with an overlap error.
+        $pending = $this->documentService->findPendingInvoiceOverlappingYears($property, $validated['years']);
+
+        if ($pending !== null && array_diff($validated['years'], $pending->years ?? []) === []) {
+            $invoice = $pending;
+        } elseif ($pending !== null) {
+            return response()->json(['error' => 'Ya existe una factura pendiente de pago que incluye algunas de las vigencias seleccionadas.'], 422);
+        } else {
+            try {
+                $invoice = $this->documentService->generateAndPersistInvoiceForProperty(
+                    property: $property,
+                    filter_years: $validated['years'],
+                );
+            } catch (PropertyTaxCalculationException) {
+                return response()->json(['error' => 'No fue posible generar la factura. Por favor intente más tarde.'], 422);
+            }
         }
 
         $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP']);

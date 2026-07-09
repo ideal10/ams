@@ -3,13 +3,13 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Legal-notification browsing over mass-generated invoices.
+ * Legal-notification browsing over persuasive-invoice-generated invoices.
  * Replaces the v0.1 "Notificaciones Jurídicas" page that read facturas_masivas.
  */
 class NotificationController extends Controller
@@ -18,9 +18,8 @@ class NotificationController extends Controller
     {
         $search = $request->string('search')->toString();
 
-        $invoices = Invoice::query()
-            ->whereNotNull('mass_invoice_generation_id')
-            ->with(['property.owners', 'massGeneration'])
+        $invoices = PersuasiveInvoice::query()
+            ->with(['property.owners', 'generation'])
             ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
                 ->where('consecutive', 'like', "%{$search}%")
                 ->orWhereHas('property', fn ($p) => $p

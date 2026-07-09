@@ -25,6 +25,14 @@ $propietarios = array_merge([[
 $totalPropietarios = count($propietarios);
 $totalBucle = $totalPropietarios < $limite ? $totalPropietarios : $limite;
 $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios / $porPagina) : 1;
+
+$imagePath = '';
+
+if (strstr((string) tenant()->imagen, 'tenants')) {
+    $imagePath = url('storage/' . tenant()->imagen);
+} elseif (tenant()->imagen) {
+    $imagePath = 'data:image/png;base64,' . tenant()->imagen;
+}
 @endphp
 
 <!DOCTYPE html>
@@ -227,13 +235,13 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                 <tr>
                     <td rowspan="4" class="w33">
                         <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                            <img src="data:image/png;base64,{{ tenant()->imagen }}"  height="120" width="120" alt="Escudo del municipio">
+                            <img src="{{ $imagePath }}"  height="120" width="120" alt="Escudo del municipio">
                         </div>
                     </td>
                     <td rowspan="2" class="w33 text-center">
-                        <p class="fs-2">{{ tenant()->nombre }}</p>
-                        <p>NIT: {{ tenant()->nit }}</p>
-                        <p>{{ tenant()->entidad }}</p>
+                        <p class="fs-2">{{ tenant()->name }}</p>
+                        <p>NIT: {{ tenant()->identification_number }}</p>
+                        <p>{{ tenant()->entity }}</p>
                     </td>
                     <td class="bg-primary w-33 fs-2 fw-bold text-center">No. Consecutivo</td>
                 </tr>
@@ -258,8 +266,8 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                 <tr>
                     <td class="border-none text-center">
                         <h2>
-                            LA {{ mb_strtoupper(tenant()->entidad) }} DEL<br>
-                            {{ mb_strtoupper(tenant()->nombre) }} - {{ mb_strtoupper(tenant()->departamento ?? 'meta') }} CERTIFICA
+                            LA {{ mb_strtoupper(tenant()->entity) }} DEL<br>
+                            {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper(tenant()->department ?? 'meta') }} <br> CERTIFICA
                         </h2>
                     </td>
                 </tr>
@@ -277,7 +285,7 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                             ${{ number_format($pazYSalvo->data['valor_avaluo'], 0, '.') }} Se halla a PAZ Y SALVO con el
                             Tesoro Municipal, Por concepto de IMPUESTO PREDIAL hasta el
                             {{-- {{ NumberFormatter::create('es', NumberFormatter::SPELLOUT)->format($hasta->day) }} --}}
-                            {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. no se genera cobro por
+                            {{ $hasta->locale('es')->isoFormat('(D) \d\e MMMM \d\e YYYY') }}. <br> No se genera cobro por
                             valorizacion para la vigencia actual ni vigencias anteriores.
                         </p>
                         <br>
@@ -431,13 +439,13 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                     <tr>
                         <td rowspan="4" class="w33">
                             <div style="display: block; margin-left: auto; margin-right: auto; font-size: 16px; text-align: center;">
-                                <img src="data:image/png;base64,{{ tenant()->imagen }}"  height="120" width="120" alt="Escudo del municipio">
+                                <img src="{{ $imagePath }}"  height="120" width="120" alt="Escudo del municipio">
                             </div>
                         </td>
                         <td rowspan="2" class="w33 text-center">
-                            <p class="fs-2">{{ tenant()->nombre }}</p>
-                            <p>NIT: {{ tenant()->nit }}</p>
-                            <p>{{ tenant()->entidad }}</p>
+                            <p class="fs-2">{{ tenant()->name }}</p>
+                            <p>NIT: {{ tenant()->identification_number }}</p>
+                            <p>{{ tenant()->entity }}</p>
                         </td>
                         <td class="bg-primary w-33 fs-2 fw-bold text-center">No. Consecutivo</td>
                     </tr>
@@ -538,8 +546,8 @@ $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios /
                 <tr><td colspan="10" class="border-none"></td></tr>
                 <tr>
                     <td colspan="10" class="border-none">
-                        <p class="text-center fs-0 m-0">Dirección: {{ tenant()->direccion }}</p>
-                        <p class="text-center fs-0 m-0">Correo: {{ tenant()->correo }}</p>
+                        <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }}</p>
+                        <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }}</p>
                     </td>
                 </tr>
                 <tr>

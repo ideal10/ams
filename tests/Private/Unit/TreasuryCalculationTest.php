@@ -1141,6 +1141,89 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertNull($context->incentiveDiscount);
     }
 
+    // ═══════════════════════════════════════════════════════════════════════
+    // CONTEXT RESOLVER — RATE_PER_MILLE FALLBACK AND CACHING
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * When no 'property' rate setting covers the fiscal year but the record has
+     * rate_per_mille set, resolve() must synthesise a fallback rate setting from
+     * that value so the calculation can still proceed.
+     */
+    public function test_rate_per_mille_is_used_as_fallback_when_no_property_rate_setting_applies(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record = $property->records()->create([
+            'fiscal_year' => 2015,
+            'address' => 'Calle 1',
+            'appraisal_value' => 50_000_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => 7.5,
+            'paid_at' => null,
+        ]);
+
+        // Statute covers 2015 — but no rate_setting is created for that year.
+        StatuteFactory::new()->create([
+            'applies_from_year' => 2010,
+            'applies_to_year' => 2020,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+        ]);
+        InterestRate::create(['applies_in_year' => 2015, 'applies_in_month' => 6, 'late_rate' => 36.6, 'current_rate' => 0]);
+
+        $resolver = app(PropertyTaxCalculationContextResolver::class);
+        $context = $resolver->resolve($record, now: Carbon::parse('2015-06-01'));
+
+        $propertyRate = collect($context->rateSettings)->first(fn (RateSetting $r) => $r->type === 'property');
+        $this->assertNotNull($propertyRate, 'Expected a fallback property rate setting in the context');
+        $this->assertSame(7.5, (float) $propertyRate->value);
+        $this->assertSame(1000, (int) $propertyRate->divisor);
+        $this->assertFalse($propertyRate->exists, 'Fallback rate setting must not be persisted');
+    }
+
+    /**
+     * When a real 'property' rate setting resolves and the record has no cached
+     * rate_per_mille, resolve() must write the effective per-mille value back to
+     * the record so it can serve as fallback if the rate setting is later removed.
+     */
+    public function test_resolve_caches_rate_per_mille_on_record_when_real_rate_setting_applies(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record = $property->records()->create([
+            'fiscal_year' => 2026,
+            'address' => 'Calle 1',
+            'appraisal_value' => 10_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => null,
+            'paid_at' => null,
+        ]);
+
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2026,
+            'applies_to_year' => 2026,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+        ]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 6, 'late_rate' => 36.6, 'current_rate' => 0]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 8, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $resolver = app(PropertyTaxCalculationContextResolver::class);
+        $resolver->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $this->assertSame(8.0, (float) $record->fresh()->rate_per_mille);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /**

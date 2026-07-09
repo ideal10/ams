@@ -116,7 +116,7 @@ class PropertyTaxController extends Controller
     {
         abort_if($invoice->property_id !== $property->id, 404);
 
-        $invoice->load('assessments.details', 'property');
+        $invoice->load('assessments.details.rate', 'assessments.record', 'property');
 
         return Pdf::view('pdf.treasury.property-tax.Invoice', [
             'property' => $property,
@@ -131,7 +131,7 @@ class PropertyTaxController extends Controller
     {
         abort_if($account_statement->property_id !== $property->id, 404);
 
-        $account_statement->load('assessments.details', 'property');
+        $account_statement->load('assessments.details.rate', 'assessments.record', 'property');
 
         return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
             'property' => $property,
