@@ -7,6 +7,7 @@ import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
 import { index as propertyTaxIndex } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
+import { index as legalNotificationsIndex } from '@/actions/App/Public/Http/Controllers/Page/LegalNotificationController';
 import { create as loginCreate, destroy as logout } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
 import { create as registerCreate } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
 
@@ -15,7 +16,20 @@ const tenant = useTenant() as Tenant;
 
 const navbarItems = [
     { href: homeIndex(), label: 'Inicio', icon: 'house-door', routeName: 'public.home' },
-    { href: propertyTaxIndex(), label: 'Impuesto Predial', icon: 'journals', routeName: 'public.property-tax.index' },
+    {
+        href: propertyTaxIndex(),
+        label: 'Impuesto Predial',
+        icon: 'journals',
+        routeName: 'public.property-tax.index',
+        children: [
+            {
+                href: legalNotificationsIndex(),
+                label: 'Notificaciones Jurídicas',
+                icon: 'envelope-paper',
+                routeName: 'public.legal-notifications.index',
+            },
+        ],
+    },
 ];
 
 const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
