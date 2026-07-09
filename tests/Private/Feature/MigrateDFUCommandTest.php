@@ -354,7 +354,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('properties')->where('cadastral_code', 'DUP-001')->count());
     }
 
-    public function test_unknown_tipo_documento_defaults_to_cc_and_emits_warning(): void
+    public function test_unknown_tipo_documento_defaults_to_blank(): void
     {
         $this->seedReferenceData();
         $this->seedOnePredioBase();
@@ -369,7 +369,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             'id' => 1,
             'predio_id' => 1,
             'nombre_propietario' => 'Desconocido',
-            'tipo_documento' => 'XX',   // unknown type — no valid propietario inserted beforehand
+            'tipo_documento' => 'XX',   // unknown type — resolves to blank placeholder
             'documento' => '999',
             'orden' => 1,
             'vigencia_anio' => 2026,
@@ -378,12 +378,12 @@ class MigrateDFUCommandTest extends TenantTestCase
             'updated_at' => now(),
         ]);
 
-        // Warning emitted → FAILURE exit code
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+        // No warning — blank placeholder is a valid outcome for unresolvable document types
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
         $owner = DB::table('property_owners')->first();
         $this->assertNotNull($owner);
-        $this->assertSame('cc', $owner->identification_type);
+        $this->assertSame('x', $owner->identification_type);
     }
 
     public function test_avaluo_with_sentinel_tasa_por_mil_triggers_warning(): void

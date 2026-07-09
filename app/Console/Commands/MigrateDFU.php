@@ -2611,10 +2611,10 @@ class MigrateDFU extends Command
         if (isset($map[$tipoNormalized])) {
             return $map[$tipoNormalized];
         }
-        // Unknown type — warn and default to cc (most common Colombian ID type)
-        $this->addWarning('predio_propietarios', $rowId, "Unknown tipo_documento='{$tipo}'; defaulting to 'cc'.");
+        // Unknown type — use blank placeholder; 'x' signals an invalid/unresolvable document
+        $this->logInfo("Unknown tipo_documento='{$tipo}' for row {$rowId}; defaulting to 'x'.");
 
-        return 'cc';
+        return 'x';
     }
 
     private function resolveImportStatus(object $row): string
