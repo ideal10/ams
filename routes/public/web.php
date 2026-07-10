@@ -1,6 +1,7 @@
 <?php
 
 use App\Public\Http\Controllers\Page\ElectronicPaymentController;
+use App\Public\Http\Controllers\Page\HelpController;
 use App\Public\Http\Controllers\Page\HomeController;
 use App\Public\Http\Controllers\Page\LegalNotificationController;
 use App\Public\Http\Controllers\Page\PropertyTaxController;
@@ -21,6 +22,8 @@ Route::get('/predial/{property}/estados/{account_statement}/descargar', [Propert
 Route::get('/notificaciones', [LegalNotificationController::class, 'index'])->name('legal-notifications.index');
 Route::get('/notificaciones/lote/descargar', [LegalNotificationController::class, 'downloadBatch'])->name('legal-notifications.batch.download');
 Route::get('/notificaciones/{invoice}/descargar', [LegalNotificationController::class, 'download'])->name('legal-notifications.download');
+
+Route::get('/ayuda', [HelpController::class, 'index'])->name('help.index');
 
 // Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
 // Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');
