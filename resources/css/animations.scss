@@ -26,6 +26,19 @@
     opacity: 0;
 }
 
+// `tutorial-fade` — opacity + subtle vertical rise, used for
+// swapping between the search tutorial and search results.
+.tutorial-fade-enter-active,
+.tutorial-fade-leave-active {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.tutorial-fade-enter-from,
+.tutorial-fade-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
 // `bounce` — scale in/out
 .bounce-enter-active {
     animation: bounce-in 0.5s;

@@ -812,4 +812,141 @@
             align-items: flex-start;
         }
     }
+
+    // Search tutorial — guides citizens through property search methods.
+    // Toggled by Vue <Transition name="tutorial-fade">; see animations.scss.
+    .tutorial-header {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin-bottom: 1rem;
+
+        .heading-section { font-size: 1.0625rem; }
+    }
+
+    .tutorial-header-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 8px;
+        background-color: var(--pub-emerald-50);
+        color: var(--pub-emerald-700);
+        font-size: 1rem;
+    }
+
+    .tutorial-steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+
+        @media (max-width: 768px) { grid-template-columns: 1fr; }
+    }
+
+    .tutorial-step {
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+        padding: 1.1rem 1.2rem;
+        background-color: var(--pub-surface);
+        border: 1px solid var(--pub-border);
+        border-radius: 12px;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+
+        &:hover {
+            border-color: var(--pub-emerald-300);
+            box-shadow: var(--pub-shadow-md);
+            transform: translateY(-1px);
+        }
+    }
+
+    .tutorial-step-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .tutorial-step-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border: 1px solid var(--pub-emerald-100);
+        border-radius: 999px;
+        background-color: var(--pub-emerald-50);
+        color: var(--pub-emerald-700);
+        font-size: 0.8125rem;
+        font-weight: 700;
+    }
+
+    .tutorial-step-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 8px;
+        background-color: var(--pub-slate-50);
+        color: var(--pub-slate-500);
+        font-size: 1rem;
+    }
+
+    .tutorial-step-title {
+        margin: 0;
+        color: var(--pub-slate-900);
+        font-size: 0.9375rem;
+        font-weight: 600;
+    }
+
+    .tutorial-step-desc {
+        margin: 0;
+        color: var(--pub-slate-500);
+        font-size: 0.8125rem;
+        line-height: 1.5;
+    }
+
+    .tutorial-step-example {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        width: fit-content;
+        padding: 0.3rem 0.55rem;
+        background-color: var(--pub-slate-50);
+        border: 1px dashed var(--pub-border);
+        border-radius: 6px;
+        font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+        font-size: 0.75rem;
+        color: var(--pub-slate-700);
+
+        i {
+            color: var(--pub-emerald-600);
+            font-size: 0.7rem;
+        }
+    }
+
+    .tutorial-tip {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        margin-top: 1rem;
+        padding: 0.75rem 1rem;
+        background-color: var(--pub-emerald-50);
+        border: 1px solid var(--pub-emerald-100);
+        border-radius: 10px;
+        font-size: 0.8125rem;
+        color: var(--pub-emerald-800);
+
+        i {
+            flex-shrink: 0;
+            margin-top: 1px;
+            color: var(--pub-emerald-600);
+            font-size: 1rem;
+        }
+
+        strong { color: var(--pub-emerald-900); }
+    }
 }
