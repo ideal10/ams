@@ -75,7 +75,7 @@ const batchUrl = computed(() => {
             </div>
 
             <div class="card-pub mb-4">
-                <label class="form-label fw-semibold">Descarga por lote</label>
+                <label class="field-label">Descarga por lote</label>
                 <div class="d-flex flex-wrap align-items-end gap-2">
                     <div>
                         <label for="batch-from" class="form-label small mb-1">Desde factura No.</label>
@@ -86,7 +86,7 @@ const batchUrl = computed(() => {
                         <input id="batch-to" type="number" min="1" class="form-control" v-model.number="batch.to" />
                     </div>
                     <a
-                        class="btn btn-primary"
+                        class="btn btn-emerald"
                         :class="{ disabled: !batchUrl }"
                         :href="batchUrl ?? '#'"
                         target="_blank"
@@ -95,6 +95,9 @@ const batchUrl = computed(() => {
                         <i class="bi bi-file-earmark-pdf me-1"></i>
                         Descargar lote
                     </a>
+                </div>
+                <div class="form-text" style="font-size: 0.75rem;">
+                    Descarga en un solo archivo las notificaciones de un rango consecutivo de facturas.
                 </div>
             </div>
 
@@ -123,7 +126,7 @@ const batchUrl = computed(() => {
                             </div>
                         </div>
                         <a
-                            class="btn btn-outline-primary"
+                            class="btn btn-emerald-outline"
                             :href="download({ invoice: notification.id }).url"
                             target="_blank"
                             rel="noopener"
