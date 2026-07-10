@@ -1,15 +1,17 @@
-/* `fade` Animation */
+// Vue <Transition> presets — used across subapps.
 
-.fade-enter-active, .fade-leave-active {
+// `fade` — plain opacity fade
+.fade-enter-active,
+.fade-leave-active {
     transition: opacity 0.4s ease;
 }
 
-.fade-enter-from, .fade-leave-to {
+.fade-enter-from,
+.fade-leave-to {
     opacity: 0;
 }
 
-/* `slide-fade` animation */
-
+// `slide-fade` — opacity + horizontal slide
 .slide-fade-enter-active {
     transition: all 0.3s ease-out;
 }
@@ -18,13 +20,13 @@
     transition: all 0.3s cubic-bezier(1, 0.5, 0.8, 1);
 }
 
-.slide-fade-enter-from, .slide-fade-leave-to {
+.slide-fade-enter-from,
+.slide-fade-leave-to {
     transform: translateX(20px);
     opacity: 0;
 }
 
-/* `bounce` Animation */
-
+// `bounce` — scale in/out
 .bounce-enter-active {
     animation: bounce-in 0.5s;
 }
@@ -34,13 +36,7 @@
 }
 
 @keyframes bounce-in {
-    0% {
-        transform: scale(0);
-    }
-    50% {
-        transform: scale(1.25);
-    }
-    100% {
-        transform: scale(1);
-    }
+    0%   { transform: scale(0); }
+    50%  { transform: scale(1.25); }
+    100% { transform: scale(1); }
 }
