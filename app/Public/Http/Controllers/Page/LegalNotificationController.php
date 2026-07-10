@@ -43,7 +43,7 @@ class LegalNotificationController extends Controller
                 });
             })
             ->orderByDesc('consecutive')
-            ->paginate(10)
+            ->paginate(9)
             ->withQueryString();
 
         $this->redactor->startRedacting();
