@@ -12,6 +12,7 @@ const tenant = useTenant() as Tenant;
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <span><Copyright /></span>
                 <span class="d-flex flex-wrap gap-3">
+                    <span v-if="tenant.identification_number"><i class="bi bi-hash me-1"></i>NIT {{ tenant.identification_number }}</span>
                     <span v-if="tenant.phone_number"><i class="bi bi-telephone me-1"></i>{{ tenant.phone_number }}</span>
                     <span v-if="tenant.email"><i class="bi bi-envelope me-1"></i>{{ tenant.email }}</span>
                     <span v-if="tenant.address" class="d-none d-md-inline"><i class="bi bi-geo-alt me-1"></i>{{ tenant.address }}</span>
