@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -19,7 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $tenant_id
  * @property string $name
  */
-class FinancieroServicePrincipal extends Model
+class FinancieroServicePrincipal extends Authenticatable
 {
     use HasApiTokens, HasFactory;
 

@@ -31,9 +31,12 @@ class PropertySearchController extends Controller
                     ->orWhere('name', 'like', "%{$search}%")
                 )
             )
-            ->with(['assessments' => function ($q) use ($fiscalYear) {
-                $fiscalYear ? $q->inYear($fiscalYear) : $q->orderByDesc('fiscal_year');
-            }])
+            ->with([
+                'assessments' => function ($q) use ($fiscalYear) {
+                    $fiscalYear ? $q->inYear($fiscalYear) : $q->orderByDesc('fiscal_year');
+                },
+                'records' => fn ($q) => $q->with(['property_type', 'economic_destination'])->latest(),
+            ])
             ->paginate(15);
 
         return response()->json($properties);

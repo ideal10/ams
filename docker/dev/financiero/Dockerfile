@@ -4,8 +4,6 @@ ARG NODE_VERSION=20
 
 WORKDIR /var/www/html
 
-COPY src/ .
-
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=UTC
 
@@ -49,22 +47,24 @@ RUN pecl install xdebug-3.1.6 \
 
 RUN a2enmod rewrite
 
-RUN chown -R www-data:www-data /var/www/html
-RUN chmod -R 775 /var/www/html
-
 RUN sed -i "s|AllowOverride None|AllowOverride All|" /etc/apache2/apache2.conf
-
-RUN composer install
-RUN npm ci
-RUN curl -sLS https://github.com/PHPOffice/PHPExcel/archive/refs/tags/1.8.2.zip -o PHPExcel-1.8.2.zip && \
-    unzip PHPExcel-1.8.2.zip && \
-    rm PHPExcel-1.8.2.zip && \
-    mv PHPExcel-1.8.2 PHPExcel
 
 COPY php.ini /usr/local/etc/php/conf.d/99-financiero.ini
 
-COPY db-creds.php zxy.inc.php
+# Baked outside /var/www/html, which is bind-mounted at runtime (see compose.yaml)
+# instead of holding application source in the image: keeps the image itself
+# small/stable while the actual app code lives on the host and is editable
+# without a rebuild. start-financiero seeds these into the bind-mounted
+# checkout on first boot if they're not already there.
+RUN curl -sLS https://github.com/PHPOffice/PHPExcel/archive/refs/tags/1.8.2.zip -o /tmp/PHPExcel-1.8.2.zip && \
+    unzip -q /tmp/PHPExcel-1.8.2.zip -d /opt/financiero && \
+    mv /opt/financiero/PHPExcel-1.8.2 /opt/financiero/PHPExcel && \
+    rm /tmp/PHPExcel-1.8.2.zip
+COPY db-creds.php /opt/financiero/db-creds.php
+
+COPY start-financiero /usr/local/bin/start-financiero
+RUN chmod +x /usr/local/bin/start-financiero
 
 EXPOSE 80/tcp
 
-CMD ["apache2-foreground"]
+ENTRYPOINT ["start-financiero"]

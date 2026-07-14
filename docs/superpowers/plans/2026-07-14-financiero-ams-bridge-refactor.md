@@ -440,17 +440,61 @@ grep, zero remaining hits). But this was achieved two ways, and follow-up work r
 
 **Next session should start with**: deciding whether to (a) design the missing
 `Agreement`/`PaymentPlan` model (highest-value, unblocks `ReciboTrait`/`LiquidacionTrait`/both
-`teso-acuerdosPredial*` files), (b) add a shared property+owner+assessment+destination lookup
-endpoint (unblocks the two `selectInfoPredio()` call sites), or (c) extend `Statute` with the
-ambiental fields (unblocks `teso-reconocimientoPredial.php`). None of these are drop-in — each
-needs the same "read the real business logic, ask before assuming" treatment used throughout this
-refactor (see the named-actions table above and the `AuthorizedInvoice`/`PaymentReceipt` sections
-for the pattern to follow).
+`teso-acuerdosPredial*` files), or (b) extend `Statute` with the ambiental fields (unblocks
+`teso-reconocimientoPredial.php`). Neither is drop-in — each needs the same "read the real business
+logic, ask before assuming" treatment used throughout this refactor (see the named-actions table
+above and the `AuthorizedInvoice`/`PaymentReceipt` sections for the pattern to follow).
 
-Known minor gaps accepted along the way (not blocking, just noted): `teso-exogena1476.php`/
-`excel.php`'s legacy `p.total` (co-owner count, used for `porcentaje_participacion`) has no 0.2
-equivalent — defaulted to `1`. `teso-historicoPredialPdf.php`/`teso-historicoBuscar.php`'s
-`destino`/`tipopredio` description fields aren't returned by `searchProperties()` yet — left null.
+**Update 2026-07-14 (later session)**: the shared property+owner+assessment+destination lookup
+gap (b) from the prior note is done — investigation found `searchProperties()`
+(`PropertySearchController::index()`) already returned everything both `selectInfoPredio()`
+callers need except `property_type`/`economic_destination`, which existed on `PropertyRecord` but
+weren't eager-loaded/serialized. Extended (no new endpoint, no new migration):
+- `app/Private/Http/Controllers/Api/Financiero/PropertyTax/PropertySearchController.php` —
+  eager-load `records.property_type`/`records.economic_destination`.
+- `app/Private/Models/Treasury/Property.php` — `latestRecord()` accessor now reuses the eager-loaded
+  `records` collection instead of re-querying (was silently ignoring eager loads/causing N+1).
+- Fixed two related latent bugs blocking any real use of the `auth:financiero_service` guard: (1)
+  `App\Models\FinancieroServicePrincipal` didn't implement `Authenticatable` (extended plain
+  `Model`, now extends `Illuminate\Foundation\Auth\User` like `PrivateUser`/`AdminUser`); (2)
+  Sanctum's default `PersonalAccessToken` model has no connection override, so token lookups broke
+  under the tenancy middleware's tenant-DB context even though `personal_access_tokens` only exists
+  centrally — added `App\Models\PersonalAccessToken` (uses stancl's `CentralConnection` trait) and
+  registered it via `Sanctum::usePersonalAccessTokenModel()` in `AppServiceProvider::boot()`.
+- financiero side: `tesoreria/predial_acuerdos/editar/teso-acuerdosPredialEditar.php` and
+  `tesoreria/predial_otros/models/PredialAutorizadoModel.php`'s `selectInfoPredio()` now call
+  `(new PropertyTax())->searchProperties($codcatastral)`, mirroring the established
+  `teso-historicoBuscar.php`/`teso-historicoPredialPdf.php` pattern.
+- The previously-accepted `destino`/`tipopredio` null gap in `teso-historicoPredialPdf.php`/
+  `teso-historicoBuscar.php` is now resolved too (same underlying fix) — no longer a known gap.
+- New test: `tests/Private/Feature/PropertySearchControllerTest.php`. Full AMS suite run
+  (`sail artisan test --compact`): no new failures introduced (pre-existing unrelated failures
+  confirmed via `git stash` diff — missing `MassInvoiceGeneration` class, missing Vue page files,
+  etc., none touch this change's files).
+
+Remaining known minor gap: `teso-exogena1476.php`/`excel.php`'s legacy `p.total` (co-owner count,
+used for `porcentaje_participacion`) has no 0.2 equivalent — defaulted to `1`.
+
+**Update 2026-07-14 (dev tooling)**: made the `financiero` sail service usable for actual local
+testing against `laravel.test`, instead of a baked, disconnected container:
+- `docker/dev/financiero/Dockerfile`/`compose.yaml`/`docker/dev/financiero/start-financiero` —
+  `financiero` now bind-mounts `docker/dev/financiero/src` (live edits, no rebuild) instead of
+  baking source at build time; `composer install`/`npm ci`/PHPExcel are seeded at container start
+  if missing.
+- AMS bridge config (`AMS_API_SCHEME`/`HOST`/`TENANT`, `AMS_TENANCY_HOST`, `AMS_SERVICE_TOKEN`)
+  is **not** wired through `zxy.inc.php`/`funcion_empalme()` (that stays exactly as it was,
+  DB-creds-only) — it's a dedicated `.env.ams` (gitignored), loaded via `vlucas/phpdotenv`
+  (already a financiero dependency) in `ams/Helpers.php`. A new one-off compose service,
+  `financiero-ams-token-setup`, writes `.env.ams` automatically on `sail up` by calling a new AMS
+  artisan command, `financiero:ensure-service-token {tenant} --output=`, targeting
+  `FINANCIERO_AMS_TENANT` (defaults to the `demo` tenant); non-fatal if AMS's migrations haven't
+  run yet.
+- Found and fixed a real, pre-existing bug while wiring this: `AMS_API_URL` was `/private/api`,
+  but every financiero-facing AMS route lives under `/private/api/financiero/...` — every
+  `AMS\PropertyTax`/`AMS\Payroll` call would 404 in production too. Fixed in `ams/Helpers.php`.
+- Verified end-to-end from inside the `financiero` container: minted token → `.env.ams` →
+  `AMS\PropertyTax::searchProperties()` → real AMS data back, including the `property_type`/
+  `economic_destination` fields from the earlier fix.
 
 ## Verification
 
