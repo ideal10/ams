@@ -505,6 +505,69 @@ want to test against, not on every `sail up`):
   — a raw PHP CLI script (shebang, no `.php` extension, same shape as `artisan`) that writes
   `.env.ams` from those values.
 
+**Update 2026-07-14 (dev tooling, take 3 — `.env` rename + config simplification)**:
+
+- Removed `.env.ams` in favor of repurposing financiero's own committed `.env` (previously
+  legacy DB creds read only by `conexion.php`, an effectively-dead file) — renamed to hold AMS
+  bridge config instead, `git rm --cached`'d (holds a live per-developer token, no longer
+  committed), and added `.env.example` documenting the required keys. `conexion.php`'s old DB
+  values were hardcoded as fallbacks in-place (per user: this file is likely dead code anyway,
+  the values leaked into the repo years ago, not worth a real fix — just preserve old behavior).
+- **Simplified the bridge config to plain, non-defaulted keys**: dropped the local/prod
+  dual-purpose env vars (`AMS_API_SCHEME`/`AMS_API_HOST` with production-domain-guessing
+  fallbacks, `AMS_API_TENANT` vs `AMS_TENANCY_HOST` doing two different jobs) in favor of a flat
+  required set: `AMS_SCHEME`, `AMS_HOST`, `AMS_PORT`, `AMS_TENANT_DOMAIN`, `AMS_TOKEN`. No
+  defaults anywhere — `ams_env()` in `ams/Helpers.php` throws immediately if any key is missing.
+  `ams-configure` and `financiero:ensure-service-token` both updated to match (all flags required,
+  no default `--scheme=http --host=laravel.test`).
+- **Found and fixed the actual dev-network bug this session started from**: `.env` had
+  `AMS_HOST=demo.localhost`, which doesn't resolve inside the `sail` docker network (only
+  `laravel.test`, the compose service name, does — confirmed via `getent hosts` inside the
+  `financiero` container). The correct shape is: connect to `laravel.test:80`, but send
+  `Host: {tenant}.localhost` explicitly so AMS's `InitializeTenancyBySubdomain` middleware
+  resolves the right tenant — that's exactly what `AMS_TENANT_DOMAIN` is for now.
+- **Found and fixed a second latent bug in `financiero:ensure-service-token`**: tenant domains are
+  stored as bare subdomain labels (e.g. `demo`), but the tenancy middleware needs the full
+  `{label}.{central_domain}` form (`demo.localhost`) in the `Host` header — a single-label Host
+  throws `NotASubdomainException`. The command now appends `config('tenancy.central_domains')`'s
+  first entry when the stored domain has no dot, and prints the corrected full domain.
+- Re-verified end-to-end after both fixes: `AMS\Client::get('/property-tax/properties')` from
+  inside the `financiero` container → real AMS data (`OK: 10`).
+- Committed (financiero): `refactor: simplify AMS bridge config to plain scheme/host/port +
+  explicit tenant domain`. Pushed to `origin/feature/ams-api`.
+
+**Open question raised this session, not yet resolved**: `/private/api/financiero/embed-tokens`
+(`EmbedTokenController::store()`) does `PrivateUser::where('username', ...)->firstOrFail()` — it
+assumes the AMS-side `private_users` mirror already exists for whoever financiero is trying to
+embed-log-in. In practice **financiero's `usuarios` table is authoritative for `PrivateUser`
+identity**; AMS's copy is a mirror that additionally upgrades the password storage scheme (legacy
+SHA256 in `usuarios.pass_usu` vs whatever AMS's `password` cast/hasher does). Today there is no
+sync path at all — a username that's real in financiero but not yet mirrored in AMS 404s instead
+of being created on the fly.
+
+Decided direction (not yet implemented): when `EmbedTokenController` misses on `PrivateUser`
+lookup, AMS should challenge financiero for that user's credentials via a **new financiero-side
+bridge endpoint** (verify username/password against `usuarios`, same SHA256 check
+`LoginModel::loginUser()` already does, return success + the fields needed to mirror the user),
+then create the `PrivateUser` row from that response before proceeding — rather than either (a)
+AMS reading financiero's DB directly (the opposite direction of where this whole refactor is
+going), or (b) financiero handing AMS a bare username with no way to prove it.
+
+**Note**: while investigating this, also confirmed AMS still has a **live raw-SQL connection into
+financiero's own database** for the reverse direction — `config/database.php`'s `'financiero'`
+connection (`FINANCIERO_DB_*` env vars), predating this refactor, used by
+`App\Private\Services\Financiero\FinancieroAudit`/`FinancieroTreasuryParameters` per
+`Tenant::legacyDatabase()`. This is exactly the Phase 3 raw-DB-access-elimination work described
+above (`FinancieroApiClient`, financiero's own `api/audit-entries.php`/`api/treasury-parameters.php`
+entrypoints) — **not done yet**, tracked here as still-open, not newly discovered scope.
+
+**Next session should start with**: designing the embed-token user-sync challenge flow above
+(new financiero endpoint + AMS-side fallback-and-mirror logic in `EmbedTokenController`), since
+it's the most concrete, scoped, immediately-actionable gap identified so far. The
+`Agreement`/`PaymentPlan` model, `Statute` ambiental fields, and Phase 3's
+`FinancieroApiClient`/audit-entries/treasury-parameters work remain open but unstarted — none
+selected by the user yet this session.
+
 ## Verification
 
 - Run AMS's existing test suite per changed controller/service (`php artisan test --compact
