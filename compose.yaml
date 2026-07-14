@@ -49,48 +49,7 @@ services:
         networks:
             - sail
         depends_on:
-            mariadb:
-                condition: service_started
-            financiero-ams-token-setup:
-                condition: service_completed_successfully
-    # One-off: writes `docker/dev/financiero/src/.env.ams`, the AMS bridge
-    # config (ams/Helpers.php) financiero connects with — scheme/host/tenant
-    # overrides to reach AMS's `laravel.test` service directly (no per-tenant
-    # subdomain DNS inside the docker network) plus a freshly minted
-    # FINANCIERO_AMS_TENANT service-principal token. Runs automatically on
-    # `sail up`; non-fatal if AMS's migrations haven't been run yet (fresh
-    # clone) — rerun with `sail up financiero-ams-token-setup` once they have.
-    financiero-ams-token-setup:
-        image: ams/sail
-        build:
-            context: ./docker/dev
-            args:
-                WWWGROUP: '${WWWGROUP}'
-                MYSQL_CLIENT: mariadb-client
-        volumes:
-            - '.:/var/www/html'
-            - './docker/dev/financiero/src:/var/www/financiero-src'
-        networks:
-            - sail
-        depends_on:
-            mariadb:
-                condition: service_healthy
-        entrypoint:
-            - bash
-            - -c
-            - |
-                TENANT="${FINANCIERO_AMS_TENANT:-demo}"
-                php artisan financiero:ensure-service-token "$$TENANT" --output=/tmp/ams-token || exit 0
-                cat > /var/www/financiero-src/.env.ams <<EOF
-                AMS_API_SCHEME=http
-                AMS_API_HOST=laravel.test
-                AMS_API_TENANT=$$TENANT
-                AMS_TENANCY_HOST=$$TENANT.localhost
-                AMS_SERVICE_TOKEN=$$(cat /tmp/ams-token)
-                EOF
-                rm -f /tmp/ams-token
-                chmod 666 /var/www/financiero-src/.env.ams
-        restart: 'no'
+            - mariadb
     mariadb:
         image: 'mariadb:latest'
         ports:

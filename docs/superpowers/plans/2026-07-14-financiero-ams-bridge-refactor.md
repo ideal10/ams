@@ -496,6 +496,15 @@ testing against `laravel.test`, instead of a baked, disconnected container:
   `AMS\PropertyTax::searchProperties()` → real AMS data back, including the `property_type`/
   `economic_destination` fields from the earlier fix.
 
+**Update 2026-07-14 (dev tooling, take 2)**: replaced the automatic `financiero-ams-token-setup`
+one-off compose service with two manual companion commands (per-repo, run once per tenant you
+want to test against, not on every `sail up`):
+- AMS: `php artisan financiero:ensure-service-token {tenant}` — mints the token and prints the
+  exact financiero-side command to run, including scheme/host/tenancy-host values.
+- financiero: `php ams-configure --tenant=... --scheme=... --host=... --tenancy-host=... --token=...`
+  — a raw PHP CLI script (shebang, no `.php` extension, same shape as `artisan`) that writes
+  `.env.ams` from those values.
+
 ## Verification
 
 - Run AMS's existing test suite per changed controller/service (`php artisan test --compact
