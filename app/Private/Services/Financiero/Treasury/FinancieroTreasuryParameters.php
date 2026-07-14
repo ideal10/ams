@@ -2,6 +2,7 @@
 
 namespace App\Private\Services\Financiero\Treasury;
 
+use App\Private\Services\Financiero\FinancieroApiClient;
 use Throwable;
 
 /**
@@ -24,23 +25,9 @@ class FinancieroTreasuryParameters
         ];
 
         try {
-            $db = tenant()->legacyDatabase();
-
-            $configBasica = $db->table('configbasica')
-                ->where('estado', 'S')
-                ->first(['art_predial', 'art_notificacion']);
-
-            $tesoParametros = $db->table('tesoparametros')
-                ->where('estado', 'S')
-                ->first(['nombreteso']);
-
-            tenant()->legacyDatabaseClose();
-
-            $parameters['art_predial'] = $configBasica->art_predial ?? null;
-            $parameters['art_notificacion'] = $configBasica->art_notificacion ?? null;
-            $parameters['treasurer_name'] = $tesoParametros->nombreteso ?? null;
+            $parameters = array_merge($parameters, app(FinancieroApiClient::class)->get('/treasury-parameters'));
         } catch (Throwable) {
-            // Financiero database unavailable: documents render without the article references.
+            // Financiero API unavailable: documents render without the article references.
         }
 
         return $parameters;

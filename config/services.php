@@ -45,4 +45,10 @@ return [
         'endpoint' => env('NUVEI_ENDPOINT'),
         'endpoint_local' => env('NUVEI_ENDPOINT_LOCAL'),
     ],
+
+    'financiero' => [
+        'scheme' => env('FINANCIERO_APP_SCHEME', 'http'),
+        'host' => env('FINANCIERO_APP_HOST', 'localhost'),
+        'port' => env('FINANCIERO_APP_PORT', 8000),
+    ],
 ];

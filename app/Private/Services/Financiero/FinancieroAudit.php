@@ -2,7 +2,6 @@
 
 namespace App\Private\Services\Financiero;
 
-use App\Private\Models\FinancieroUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -17,38 +16,19 @@ class FinancieroAudit
 
     public function insert(Request $request, string $strAccion, string $strConsecutivo, string $nombreFuncion): void
     {
-        $DB = tenant()->legacyDatabase();
-
         try {
-            // $strAccion = strClean(ucwords(strtolower($strAccion)));
-            $strAccion = ucwords(strtolower($strAccion));
-            $nombreFuncion = ucwords(strtolower($nombreFuncion));
-
-            $intFuncion = $DB->table($this->function_table)->where('nombre', $nombreFuncion)->first()?->id;
-
-            if ($intFuncion === null) {
-                $intFuncion = ($DB->table($this->function_table)->max('id') ?? 0) + 1;
-                $DB->table($this->function_table)->insert(['id' => $intFuncion, 'nombre' => $nombreFuncion]);
-            }
-
-            $usuario = FinancieroUser::findByUsername($DB, $request->user()?->username);
-
-            $maxId = $DB->table($this->table)->max('id') ?? 0;
-
-            $DB->table($this->table)->insert([
-                'id' => $maxId + 1,
-                $this->function_id_column => $intFuncion,
+            app(FinancieroApiClient::class)->post('/audit-entries', [
+                'table' => $this->table,
+                'function_table' => $this->function_table,
+                'function_id_column' => $this->function_id_column,
                 'accion' => $strAccion,
-                'cedula' => $usuario?->cc_usu,
-                'usuario' => $usuario?->usu_usu,
-                'ip' => $request->ip(),
-                'fecha_hora' => now($this->tz)->format('Y-m-d H:i:s.v'),
                 'consecutivo' => $strConsecutivo,
+                'nombre_funcion' => $nombreFuncion,
+                'username' => $request->user()?->username,
+                'ip' => $request->ip(),
             ]);
-        } catch (\Exception $e) {
-            Log::error('LegacyAudit insert exception: '.$e->getMessage());
-        } finally {
-            tenant()->legacyDatabaseClose();
+        } catch (\Throwable $e) {
+            Log::error('FinancieroAudit insert exception: '.$e->getMessage());
         }
     }
 }

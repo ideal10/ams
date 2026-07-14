@@ -12,6 +12,17 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::get('/', fn () => Inertia::render('treasury/Index'))->name('index');
 
+        /* - Stubs pending rewrite: routes exist so financiero can embed them, pages not yet implemented - */
+
+        Route::get('predial_igac_updates', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC (predial)']))
+            ->name('predial_igac_updates.index');
+        Route::get('update_igac', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC']))
+            ->name('update_igac.index');
+        Route::get('cartera_predials', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Cartera predial']))
+            ->name('cartera_predials.index');
+        Route::get('paz_y_salvos', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Paz y salvos']))
+            ->name('paz_y_salvos.index');
+
         Route::resource('fiscal_units', Treasury\FiscalUnitController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
         Route::patch('fiscal_units/{fiscal_unit}/active_toggle', [Treasury\FiscalUnitController::class, 'activeToggle'])

@@ -8,6 +8,7 @@ use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -421,6 +422,71 @@ class PropertyTaxDocumentGenerationService
         $persuasiveInvoice->assessments()->attach($assessments);
 
         return $persuasiveInvoice;
+    }
+
+    /**
+     * Create an AuthorizedInvoice by reusing assessments already listed on an
+     * existing AccountStatement — an exceptional invoicing path staff use
+     * outside the normal invoice-generation flow. Unlike
+     * generateInvoiceForProperty()/generatePersuasiveInvoiceForProperty(),
+     * this does not recalculate assessments; it takes the ones already
+     * attached to the account statement (optionally a subset of them).
+     *
+     * @param  array<string>|null  $assessmentIds  Subset of the statement's assessment IDs to invoice; null invoices all of them.
+     */
+    public function generateAuthorizedInvoiceFromAccountStatement(
+        AccountStatement $accountStatement,
+        ?array $assessmentIds = null,
+        ?CarbonInterface $now = null,
+    ): AuthorizedInvoice {
+        $now ??= Carbon::now();
+
+        $assessments = $accountStatement->assessments()
+            ->when($assessmentIds !== null, fn ($q) => $q->whereIn('property_tax_assessments.id', $assessmentIds))
+            ->get()
+            ->all();
+
+        if ($assessments === []) {
+            throw new PropertyTaxCalculationException('El estado de cuenta no tiene vigencias seleccionadas para facturar.');
+        }
+
+        $adminCharge = $this->resolveAdministrativeCharge($assessments);
+        $statute = $this->resolveLatestStatute($assessments);
+        $dueDate = $statute
+            ? $this->due_date_resolver->resolve($assessments, $statute, $now)
+            : $now->copy()->addDays(30);
+
+        $amount = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $a) => $carry + $a->total,
+            0.0,
+        );
+
+        $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
+
+        $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments) {
+            $consecutive = AuthorizedInvoice::max('consecutive') + 1;
+            $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
+
+            $authorizedInvoice = AuthorizedInvoice::create([
+                'property_id' => $accountStatement->property_id,
+                'account_statement_id' => $accountStatement->id,
+                'consecutive' => $consecutive,
+                'amount' => $amount + $adminCharge,
+                'administrative_charge' => $adminCharge ?: null,
+                'years' => $years,
+                'due_date' => $dueDate,
+                'barcode_string' => $barcode['human'] ?? null,
+                'barcode_bytes' => $barcode['raw'] ?? null,
+                'ip' => request()?->ip(),
+            ]);
+
+            $authorizedInvoice->assessments()->attach($assessments);
+
+            return $authorizedInvoice;
+        });
+
+        return $authorizedInvoice;
     }
 
     public function generateAccountStatementForProperty(

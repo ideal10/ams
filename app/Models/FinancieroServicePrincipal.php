@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Laravel\Sanctum\HasApiTokens;
+
+/**
+ * Financiero Service Principal
+ *
+ * Represents financiero (the legacy property-tax/treasury application) acting
+ * as itself, server-to-server, for a given tenant — not a logged-in user.
+ * Authenticates via Sanctum personal access tokens scoped with abilities
+ * (e.g. `property-tax:read`, `property-tax:write`, `payroll:read`).
+ *
+ * @property int $id
+ * @property string $tenant_id
+ * @property string $name
+ */
+class FinancieroServicePrincipal extends Model
+{
+    use HasApiTokens, HasFactory;
+
+    protected $table = 'financiero_service_principals';
+
+    protected $fillable = [
+        'tenant_id',
+        'name',
+    ];
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+}

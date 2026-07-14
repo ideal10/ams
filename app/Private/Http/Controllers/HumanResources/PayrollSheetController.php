@@ -2,11 +2,11 @@
 
 namespace App\Private\Http\Controllers\HumanResources;
 
-use App\Helpers\FinancieroAuditoria;
 use App\Http\Controllers\Controller;
 use App\Private\Enums\HumanResources\PayrollSheetFormat;
 use App\Private\Helpers\HumanResources\PayrollSheetFileParser;
 use App\Private\Models\HumanResources\PayrollSheet;
+use App\Private\Services\Financiero\FinancieroAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -16,9 +16,9 @@ class PayrollSheetController extends Controller
 
     protected const ROUTE_PREFIX = 'payroll_sheets';
 
-    public function __construct(private ?FinancieroAuditoria $auditoria = null)
+    public function __construct(private ?FinancieroAudit $auditoria = null)
     {
-        $this->auditoria ??= new FinancieroAuditoria('hum_auditoria', 'hum_funciones', 'hum_funciones_id');
+        $this->auditoria ??= new FinancieroAudit('hum_auditoria', 'hum_funciones', 'hum_funciones_id');
     }
 
     public function index()
@@ -39,7 +39,7 @@ class PayrollSheetController extends Controller
 
         tenant()->legacyDatabaseClose();
 
-        $format = PayrollSheetFormat::tryFrom(tenant('operador_planilla')) ?? PayrollSheetFormat::SOI;
+        $format = PayrollSheetFormat::tryFrom(tenant('payroll_operator')) ?? PayrollSheetFormat::SOI;
 
         return inertia(static::INERTIA_PREFIX.'/Create', [
             'fiscalYears' => $fiscalYears,
@@ -57,7 +57,7 @@ class PayrollSheetController extends Controller
 
         $filename = $data['file']->getClientOriginalName();
         $path = $data['file']->store('payroll-sheets');
-        $format = PayrollSheetFormat::tryFrom(tenant('operador_planilla')) ?? PayrollSheetFormat::SOI;
+        $format = PayrollSheetFormat::tryFrom(tenant('payroll_operator')) ?? PayrollSheetFormat::SOI;
 
         $payrollSheet = PayrollSheet::create([
             'filename' => $filename,

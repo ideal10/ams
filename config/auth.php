@@ -1,5 +1,10 @@
 <?php
 
+use App\Admin\Models\AdminUser;
+use App\Models\FinancieroServicePrincipal;
+use App\Private\Models\PrivateUser;
+use App\Public\Models\PublicUser;
+
 return [
 
     /*
@@ -50,6 +55,11 @@ return [
             'driver' => 'session',
             'provider' => 'public_users',
         ],
+
+        'financiero_service' => [
+            'driver' => 'sanctum',
+            'provider' => 'financiero_service_principals',
+        ],
     ],
 
     /*
@@ -72,17 +82,22 @@ return [
     'providers' => [
         'admin_users' => [
             'driver' => 'eloquent',
-            'model' => App\Admin\Models\AdminUser::class,
+            'model' => AdminUser::class,
         ],
 
         'private_users' => [
             'driver' => 'eloquent',
-            'model' => App\Private\Models\PrivateUser::class,
+            'model' => PrivateUser::class,
         ],
 
         'public_users' => [
             'driver' => 'eloquent',
-            'model' => App\Public\Models\PublicUser::class,
+            'model' => PublicUser::class,
+        ],
+
+        'financiero_service_principals' => [
+            'driver' => 'eloquent',
+            'model' => FinancieroServicePrincipal::class,
         ],
     ],
 

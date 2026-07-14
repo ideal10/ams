@@ -1,6 +1,17 @@
 <?php
 
 use App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController;
+use App\Private\Http\Controllers\Api\Financiero\EmbedTokenController;
+use App\Private\Http\Controllers\Api\Financiero\HumanResources\PayrollOperatorSettingController;
+use App\Private\Http\Controllers\Api\Financiero\HumanResources\RawPayrollSheetController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AccountStatementController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AssessmentController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AuthorizedInvoiceController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\ExogenaReportController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\InvoiceController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PaymentReceiptController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
 use Illuminate\Support\Facades\Route;
 use Tighten\Ziggy\Ziggy;
 
@@ -8,4 +19,30 @@ Route::name('v1.')->prefix('v1')->group(function () {
     Route::get('ziggy', fn () => response()->json(new Ziggy))->name('ziggy');
 
     Route::post('electronic-payments/{type}/webhook/{electronic_payment}', ElectronicPaymentWebhookController::class)->name('electronic-payments.webhook');
+});
+
+// financiero bridge: server-to-server API consumed by the legacy financiero
+// application, replacing its previous direct tenant-database access.
+Route::name('financiero.')->prefix('financiero')->middleware('auth:financiero_service')->group(function () {
+    Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
+
+    Route::prefix('property-tax')->name('property-tax.')->group(function () {
+        Route::get('properties', [PropertySearchController::class, 'index'])->name('properties.index');
+        Route::get('properties/bulk-assessments', [PropertySearchController::class, 'bulkAssessments'])->name('properties.bulk_assessments');
+        Route::get('account-statements/{consecutive}', [AccountStatementController::class, 'show'])->name('account-statements.show');
+        Route::get('properties/{property}/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
+        Route::get('properties/{property}/owners', [PropertyOwnerController::class, 'index'])->name('owners.index');
+        Route::delete('invoices/{consecutive}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
+        Route::post('payment-receipts', [PaymentReceiptController::class, 'store'])->name('payment-receipts.store');
+        Route::delete('payment-receipts/{consecutive}', [PaymentReceiptController::class, 'destroy'])->name('payment-receipts.destroy');
+        Route::delete('invoices/{invoiceConsecutive}/payment-receipt', [PaymentReceiptController::class, 'destroyForInvoice'])->name('payment-receipts.destroy_for_invoice');
+        Route::post('authorized-invoices', [AuthorizedInvoiceController::class, 'store'])->name('authorized-invoices.store');
+        Route::get('exogena-1476', [ExogenaReportController::class, 'index'])->name('exogena-1476.index');
+    });
+
+    Route::prefix('payroll')->name('payroll.')->group(function () {
+        Route::get('operator-setting', [PayrollOperatorSettingController::class, 'show'])->name('operator-setting.show');
+        Route::put('operator-setting', [PayrollOperatorSettingController::class, 'update'])->name('operator-setting.update');
+        Route::get('raw-sheets', [RawPayrollSheetController::class, 'show'])->name('raw-sheets.show');
+    });
 });

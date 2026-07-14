@@ -2,7 +2,6 @@
 
 namespace App\Private\Http\Controllers\Api;
 
-use App\Events\ElectronicPaymentStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
@@ -28,13 +27,7 @@ class ElectronicPaymentWebhookController extends Controller
         }
 
         $service = app(EcollectElectronicPaymentService::class, ['settings' => $setting]);
-        $response = $service->updateTransaction($payment, $request);
 
-        if ($payment && $response->getData()->ReturnCode === 'SUCCESS') {
-            $payment->save();
-            ElectronicPaymentStatusUpdated::dispatch($payment);
-        }
-
-        return $response;
+        return $service->updateTransaction($payment, $request);
     }
 }

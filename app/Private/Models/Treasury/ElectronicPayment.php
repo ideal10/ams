@@ -2,7 +2,9 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -67,6 +69,30 @@ class ElectronicPayment extends Model
     public function isOpenTransaction(): bool
     {
         return $this->status->isOpen();
+    }
+
+    /**
+     * Transition status and, on a terminal outcome, reconcile the payable's
+     * paid state through the shared reconciliation service (the same one
+     * `PaymentReceipt` uses for cash-desk payments).
+     */
+    public function updateStatus(TransactionStatus $status): void
+    {
+        $wasSucceeded = $this->status === TransactionStatus::SUCCEEDED;
+
+        $this->status = $status;
+        $this->processed_at = $status->isTerminal() ? ($this->processed_at ?? now()) : $this->processed_at;
+        $this->save();
+
+        $service = app(PaymentReconciliationService::class);
+
+        if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
+            $service->markPaid($this->payable);
+        } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
+            $service->markUnpaid($this->payable);
+        }
+
+        ElectronicPaymentStatusUpdated::dispatch($this);
     }
 
     public function setRedirectUrl(string $url): void
