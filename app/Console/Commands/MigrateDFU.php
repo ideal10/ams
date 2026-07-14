@@ -191,27 +191,14 @@ class MigrateDFU extends Command
             $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
 
             // ── Resolve source DB for this tenant ────────────────────────
-            if ($prefix !== null) {
+            $sourceDb = $data['tenancy_db_name'] ?? null;
+            if ((! $sourceDb) && $prefix !== null) {
                 $sourceDb = $prefix.$v1Tenant->id;
             } else {
-                $sourceDb = $data['financiero_db']['database'] ?? null;
-                if (! $sourceDb) {
-                    $this->error("  ✗ No financiero_db.database for tenant {$v1Tenant->id}; skipping.");
-                    $overallFailures++;
+                $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
+                $overallFailures++;
 
-                    continue;
-                }
-            }
-
-            // ── Resolve source credentials ────────────────────────────────
-            // In prefix mode (local dev) reuse --source-* credentials.
-            // Otherwise use embedded financiero_db credentials.
-            if ($prefix !== null) {
-                $srcUser = $this->option('source-user');
-                $srcPassword = $this->option('source-password') ?? '';
-            } else {
-                $srcUser = $data['financiero_db']['username'] ?? $this->option('source-user');
-                $srcPassword = $data['financiero_db']['password'] ?? $this->option('source-password') ?? '';
+                continue;
             }
 
             // ── Wire v0.2 source connection ───────────────────────────────
@@ -220,8 +207,8 @@ class MigrateDFU extends Command
                 'host' => $this->option('source-host'),
                 'port' => (int) $this->option('source-port'),
                 'database' => $sourceDb,
-                'username' => $srcUser,
-                'password' => $srcPassword,
+                'username' => $this->option('source-user'),
+                'password' => $this->option('source-password') ?? '',
                 'charset' => 'utf8',
                 'prefix' => '',
             ]]);

@@ -8,12 +8,14 @@
     - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null} $financiero
 --}}
 @php
-    use App\Private\Helpers\Treasury\SpanishNumberToWords;
+    use Illuminate\Support\Number;
 
     $noticeAssessments = $invoice->assessments->sortByDesc('fiscal_year')->values();
 
     $noticeDate = $invoice->created_at ?? now();
-    $noticeFormalDate = SpanishNumberToWords::formalDate($noticeDate);
+    $noticeFormalDate = 'a los '.Number::spell($noticeDate->day, locale: 'es')
+        .' ('.$noticeDate->day.') días de '.$noticeDate->locale('es')->translatedFormat('F')
+        .' del ('.$noticeDate->year.')';
     $noticeLatestRecord = $property->latest_record;
     $noticeMainOwner = $property->latest_main_owner;
     $noticeZone = str_starts_with($property->cadastral_code ?? '', '00') ? 'Rural' : 'Urbana';

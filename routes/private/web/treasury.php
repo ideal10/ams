@@ -122,6 +122,13 @@ Route::name('treasury.')->prefix('treasury')
             Route::patch('rate_settings/{rate_setting}/active_toggle', [PropertyTax\RateSettingController::class, 'activeToggle'])
                 ->name('rate_settings.active_toggle');
 
+            Route::get('statutes/{statute}/debug', [PropertyTax\StatuteController::class, 'debug'])
+                ->name('statutes.debug');
+            Route::post('rate_filters/{rate_filter}/debug', [PropertyTax\RateFilterController::class, 'debug'])
+                ->name('rate_filters.debug');
+            Route::post('rate_caps/{rate_cap}/debug', [PropertyTax\RateCapController::class, 'debug'])
+                ->name('rate_caps.debug');
+
             Route::resource('incentive_discounts', PropertyTax\IncentiveDiscountController::class)
                 ->except(['show']);
             Route::patch('incentive_discounts/{incentive_discount}/active_toggle', [PropertyTax\IncentiveDiscountController::class, 'activeToggle'])
