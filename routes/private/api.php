@@ -12,6 +12,7 @@ use App\Private\Http\Controllers\Api\Financiero\PropertyTax\InvoiceController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PaymentReceiptController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\RateSettingController;
 use Illuminate\Support\Facades\Route;
 use Tighten\Ziggy\Ziggy;
 
@@ -39,6 +40,7 @@ Route::name('financiero.')->prefix('financiero')->middleware('auth:financiero_se
         Route::delete('invoices/{invoiceConsecutive}/payment-receipt', [PaymentReceiptController::class, 'destroyForInvoice'])->name('payment-receipts.destroy_for_invoice');
         Route::post('authorized-invoices', [AuthorizedInvoiceController::class, 'store'])->name('authorized-invoices.store');
         Route::get('exogena-1476', [ExogenaReportController::class, 'index'])->name('exogena-1476.index');
+        Route::get('rate-settings/environmental', [RateSettingController::class, 'environmental'])->name('rate-settings.environmental');
     });
 
     Route::prefix('payroll')->name('payroll.')->group(function () {
