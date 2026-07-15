@@ -224,13 +224,14 @@ authorize write actions server-side.
 - avoid throwing generic `RuntimeException` for user-facing validation failures;
 - keep raw exception details out of Public responses.
 
-Shared Inertia flash props:
+Shared Inertia flash props (namespaced per subapp — see `architecture.md`):
 
-- `error`;
-- `raw_error`;
-- `warning`;
-- `success`;
-- `info`.
+- `flash.error`;
+- `flash.warning`;
+- `flash.success`;
+- `flash.info`.
+
+Set flash using the subapp prefix: `session()->flash('private.success', '...')`.
 
 ## Payment Processing
 

@@ -1,0 +1,181 @@
+# Desarrollo Local
+
+Este documento describe la configuración de desarrollo local de la rama 0.2.
+No es una guía de despliegue — para eso ver [`despliegue.md`](./despliegue.md).
+
+## Stack
+
+**Backend:**
+
+- PHP 8.4;
+- Laravel 13;
+- MariaDB como base de datos principal;
+- Stancl Tenancy para multi-tenancy;
+- Valkey/Redis-compatible para caché y colas;
+- Soketi/Pusher-compatible para broadcasting;
+- Mailpit para correo local.
+
+**Frontend:**
+
+- Node/npm;
+- Vite;
+- Vue 3;
+- Inertia v3;
+- Bootstrap 5;
+- TypeScript.
+
+## Archivo de Entorno
+
+Partir desde `.env.example`. Variables locales importantes:
+
+```env
+APP_NAME=AMS
+APP_LOCALE=es_CO
+APP_DOMAIN=localhost
+
+DB_CONNECTION=mysql
+DB_DATABASE=ams
+
+TELESCOPE_ENABLED=false
+PULSE_ENABLED=false
+
+QUEUE_CONNECTION=sync
+SESSION_DRIVER=file
+```
+
+Las variables `FINANCIERO_*` son para el servicio legacy paralelo Financiero
+usado durante el trabajo de migración. No usar esos nombres para código de
+dominio nuevo de AMS.
+
+## Servicios Docker (Sail)
+
+`compose.yaml` define:
+
+| Servicio | Propósito |
+|---|---|
+| `laravel.test` | Contenedor principal de AMS |
+| `financiero` | App legacy paralela para contexto de migración |
+| `mariadb` | Base de datos MariaDB |
+| `valkey` | Caché/Redis-compatible |
+| `soketi` | Broadcasting local (Pusher-compatible) |
+| `mailpit` | Correo local (UI en puerto 8025) |
+
+La app principal expone:
+- `${APP_PORT:-80}:80` — HTTP
+- `${VITE_PORT:-5173}:5173` — servidor de desarrollo Vite
+
+El servicio legacy expone `${FINANCIERO_APP_PORT:-8000}:80`.
+
+## Comandos Comunes
+
+```bash
+# Dependencias PHP
+composer install
+
+# Dependencias de frontend
+npm install
+
+# Clave de app (primera vez)
+php artisan key:generate
+
+# Correr pruebas
+php artisan test --compact
+
+# Formatear PHP
+./vendor/bin/pint
+
+# Servidor de desarrollo frontend
+npm run dev
+
+# Compilar assets de producción
+npm run build
+
+# Crear usuario administrador
+php artisan app:create-admin-user
+```
+
+## Configuración del Tenant Local
+
+El panel de administración de tenants vive bajo las rutas de Admin.
+Para pruebas locales:
+
+1. Crear o seedear un usuario admin: `php artisan app:create-admin-user`.
+2. Iniciar sesión en Admin en el dominio central (`localhost/admin`).
+3. Crear un tenant y asignarle un dominio/subdominio.
+4. Acceder a rutas Private o Public a través del subdominio del tenant.
+5. Seedear datos de tenant si es necesario.
+
+**No probar rutas tenant solo en el dominio central.** El middleware de tenancy
+es parte del comportamiento y no se inicializará en el dominio central.
+
+Para que los subdominios de tenant funcionen localmente, agregar entradas al
+archivo `/etc/hosts`:
+
+```
+127.0.0.1  municipio.localhost
+```
+
+O usar un proxy de desarrollo como `nginx` con un wildcard local.
+
+## Esquema de Base de Datos
+
+El esquema se representa mediante migraciones, no dumps SQL:
+
+- **Central:** `database/migrations/2026_06_02_000000_create_central_schema_tables.php`
+- **Tenant:** `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`
+
+Usar `database-schema` cuando el servidor MCP de Laravel Boost esté disponible.
+De lo contrario, leer los archivos de migración directamente antes de cambiar
+modelos, factories o flujos de datos tenant.
+
+## Laravel Boost (Herramientas de IA)
+
+Laravel Boost provee herramientas MCP para agentes de IA:
+
+```bash
+php artisan boost:mcp
+```
+
+Herramientas disponibles:
+
+- `database-schema` — inspeccionar estructura de tablas;
+- `database-query` — consultas de solo lectura contra la BD;
+- `search-docs` — documentación versionada de paquetes instalados;
+- `get-absolute-url` — resolver URLs correctas con esquema y dominio;
+- `browser-logs` — leer logs y errores del navegador.
+
+Ver [`../ai-agent-integration.md`](../ai-agent-integration.md) antes de cambiar
+configuración MCP o archivos `.ai/guidelines`.
+
+## Troubleshooting
+
+**Assets de Vite no cargan:**
+- verificar que `npm run dev` esté corriendo;
+- verificar `VITE_PORT`;
+- verificar que el entry correcto esté incluido en la vista Blade raíz.
+
+**Rutas tenant fallan:**
+- verificar que el host/subdominio coincida con un dominio de tenant registrado;
+- verificar que el host no esté listado como dominio central;
+- verificar que la base de datos del tenant exista;
+- verificar que las migraciones del tenant hayan corrido.
+
+**Rutas Admin inicializan tenancy inesperadamente:**
+- revisar el registro de rutas en `bootstrap/app.php`;
+- revisar grupos de middleware;
+- confirmar que la ruta esté registrada bajo `admin.web`, no `private.web`.
+
+**Páginas públicas muestran demasiados datos:**
+- revisar props del controlador;
+- revisar relaciones eager-loaded en `$with` del modelo;
+- revisar atributos appended;
+- agregar un transformer/resource de Public.
+
+**Comportamiento del calculador cambia inesperadamente:**
+- confirmar el estatuto seleccionado;
+- confirmar rangos de fecha/mes;
+- confirmar la vigencia fiscal;
+- confirmar filtros de tarifa;
+- confirmar comportamiento del descuento de incentivo;
+- confirmar disponibilidad de tasa de interés;
+- inspeccionar los detalles del avalúo, no solo el total.
