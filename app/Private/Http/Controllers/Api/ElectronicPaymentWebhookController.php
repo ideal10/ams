@@ -20,6 +20,8 @@ class ElectronicPaymentWebhookController extends Controller
         $setting = tenant()
             ->electronicPaymentSettings()
             ->where('type', 'ecollect')
+            ->where('is_active', true)
+            ->latest()
             ->first();
 
         if (! $setting) {

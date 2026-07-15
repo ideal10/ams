@@ -139,6 +139,11 @@ class ElectronicPaymentTest extends TenantTestCase
 
     public function test_webhook_marks_payment_as_paid(): void
     {
+        Http::fake([
+            '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'verify-token']),
+            '*/verifySessionToken' => Http::response(['ReturnCode' => 'SUCCESS']),
+        ]);
+
         $invoice = Invoice::create([
             'consecutive' => 1,
             'amount' => 100,
@@ -155,6 +160,7 @@ class ElectronicPaymentTest extends TenantTestCase
         ]);
 
         $request = Request::create('/webhook', 'POST', [
+            'SessionToken' => 'ecollect-session-token',
             'TicketId' => 'TICKET-001',
             'TranState' => 'OK',
             'TransValue' => 100,
@@ -170,6 +176,49 @@ class ElectronicPaymentTest extends TenantTestCase
 
         $this->assertSame('SUCCESS', $response->getData()->ReturnCode);
         $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
+
+        // Verify service_data was persisted
+        $serviceData = $payment->fresh()->service_data;
+        $this->assertNotEmpty($serviceData);
+        $this->assertSame('update_transaction', $serviceData[0]['action']);
+    }
+
+    public function test_webhook_rejects_invalid_session_token(): void
+    {
+        Http::fake([
+            '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'verify-token']),
+            '*/verifySessionToken' => Http::response(['ReturnCode' => 'FAIL_SESSIONNOTFOUND']),
+        ]);
+
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 100,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 100,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $request = Request::create('/webhook', 'POST', [
+            'SessionToken' => 'invalid-token',
+            'TicketId' => 'TICKET-001',
+            'TranState' => 'OK',
+            'TransValue' => 100,
+        ]);
+
+        $setting = $this->makeEcollectSetting();
+        $service = app(EcollectElectronicPaymentService::class, ['settings' => $setting]);
+        $response = $service->updateTransaction($payment, $request);
+
+        $this->assertSame('FAIL_SYSTEM', $response->getData()->ReturnCode);
+        // Status must not have changed
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
     }
 
     public function test_webhook_returns_fail_on_invalid_payload(): void
@@ -231,6 +280,11 @@ class ElectronicPaymentTest extends TenantTestCase
 
     public function test_webhook_controller_resolves_payment_by_service_transaction_id(): void
     {
+        Http::fake([
+            '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'verify-token']),
+            '*/verifySessionToken' => Http::response(['ReturnCode' => 'SUCCESS']),
+        ]);
+
         Event::fake([ElectronicPaymentStatusUpdated::class]);
 
         $tenantId = tenant()->id;
@@ -259,6 +313,7 @@ class ElectronicPaymentTest extends TenantTestCase
         $payment->setServiceTransactionId('TICKET-HOOK-001');
 
         $request = Request::create('/webhook', 'POST', [
+            'SessionToken' => 'ecollect-session-token',
             'TicketId' => 'TICKET-HOOK-001',
             'TranState' => 'OK',
             'TransValue' => 5000,

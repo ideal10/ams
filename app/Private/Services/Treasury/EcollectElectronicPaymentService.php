@@ -157,6 +157,7 @@ class EcollectElectronicPaymentService
             }
 
             $validated = $request->validate([
+                'SessionToken' => 'required|string',
                 'TicketId' => 'required',
                 'TranState' => 'required',
                 'TransValue' => 'required',
@@ -165,6 +166,10 @@ class EcollectElectronicPaymentService
                 'BankProcessDate' => 'sometimes',
                 'ReferenceArray' => 'sometimes|array',
             ]);
+
+            if (! $this->verifySessionToken($validated['SessionToken'], $validated['TicketId'])) {
+                throw new \RuntimeException('eCollect webhook SessionToken verification failed.');
+            }
 
             $status = match ($validated['TranState']) {
                 'OK' => TransactionStatus::SUCCEEDED,
@@ -175,13 +180,13 @@ class EcollectElectronicPaymentService
                 default => TransactionStatus::ERROR,
             };
 
-            $payment->updateStatus($status);
-
             $payment->insertServiceData('update_transaction', $validated);
+            $payment->updateStatus($status);
 
             return response()->json(['ReturnCode' => 'SUCCESS']);
         } catch (\Throwable $e) {
             $payment?->insertServiceData('update_transaction', ['exception' => (string) $e]);
+            $payment?->save();
 
             return response()->json(
                 ['ReturnCode' => 'FAIL_SYSTEM'],
