@@ -1,13 +1,15 @@
 @php
-    use App\Private\Helpers\Treasury\SpanishNumberToWords;
     use App\Private\Helpers\Treasury\TreasuryLogoHelper;
     use App\Private\Helpers\Treasury\TreasurySignatureHelper;
+    use Illuminate\Support\Number;
 
     $assessments = $invoice->assessments->sortByDesc('fiscal_year')->values();
 
     $grandTotal = (float) $invoice->amount;
-    $debtInWords = SpanishNumberToWords::spellPesos($grandTotal);
-    $formalDate = SpanishNumberToWords::formalDate($invoice->created_at);
+    $debtInWords = Number::spell((int) floor($grandTotal), locale: 'es').' pesos';
+    $formalDate = 'a los '.Number::spell($invoice->created_at->day, locale: 'es')
+        .' ('.$invoice->created_at->day.') días de '.$invoice->created_at->locale('es')->translatedFormat('F')
+        .' del ('.$invoice->created_at->year.')';
     $invoiceYear = $invoice->created_at->year;
 
     $tenantLogoDataUri = TreasuryLogoHelper::base64ForTenant();
@@ -95,23 +97,6 @@
         </style>
     </head>
     <body>
-        <footer>
-            <table class="border-none">
-                <tr>
-                    <td colspan="10" class="border-none align-center">
-                        <p class="text-center fs-0 m-0">{{ tenant()->slogan }}</p>
-                        <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }} - teléfono: {{ tenant()->phone_number }}</p>
-                        <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }} - Sitio web: {{ tenant()->website }}</p>
-                    </td>
-                </tr>
-                <tr>
-                    <td class="border-none">
-                        <p class="fs-s-1 text-right page-num"></p>
-                    </td>
-                </tr>
-            </table>
-        </footer>
-
         @if($invoice->deleted_at)
             <div class="state">anulado</div>
         @endif
@@ -142,7 +127,7 @@
                 <tr>
                     <td>
                         MEDIANTE LA CUAL SE DETERMINA Y LIQUIDA EL IMPUESTO PREDIAL UNIFICADO Y SUS SOBRETASAS
-                        A TRAVÉS DEL SISTEMA DE FACTURACIÓN {{ mb_strtoupper(tenant()->name) }}
+                        A TRAVÉS DEL SISTEMA DE FACTURACIÓN DEL {{ mb_strtoupper(tenant()->name) }}
                     </td>
                 </tr>
             </table>
@@ -157,37 +142,23 @@
                 </tr>
             </table>
 
-            @if(isset($owners) && count($owners) > 1)
-                <table>
-                    <tr>
-                        <td colspan="2" class="text-center fw-bold bg-gray">
-                            Propietarios
-                        </td>
-                    </tr>
-                    <tr>
-                        <th class="fw-bold">Identificación</th>
-                        <th class="fw-bold">Nombres y apellidos</th>
-                    </tr>
-                    @foreach($owners as $owner)
-                        <tr>
-                            <td>{{ $owner->identification_number }}</td>
-                            <td>{{ $owner->name }}</td>
-                        </tr>
-                    @endforeach
-                </table>
-            @endif
-
             {{-- Property detail table --}}
             <table>
                 <tr>
-                    <td colspan="2" class="fw-bold fs-1 bg-gray text-center">CÉDULA CATASTRAL</td>
-                    <td colspan="3" class="fw-bold fs-1 bg-gray text-center">DIRECCIÓN</td>
+                    <td colspan="3" class="fw-bold fs-1 bg-gray text-center">CÉDULA CATASTRAL</td>
+                    <td colspan="2" class="fw-bold fs-1 bg-gray text-center">MATRÍCULA INMOBILIARIA</td>
                     <td class="fw-bold fs-1 bg-gray text-center">ZONA</td>
                 </tr>
                 <tr>
-                    <td colspan="2" class="fs-1">{{ $property->cadastral_code }}</td>
-                    <td colspan="3" class="fs-1">{{ $latest_record?->address }}</td>
+                    <td colspan="3" class="fs-1">{{ $property->cadastral_code }}</td>
+                    <td colspan="2" class="fs-1">{{ $property->registration_number }}</td>
                     <td class="fs-1 text-center">{{ $zone }}</td>
+                </tr>
+                <tr>
+                    <td colspan="6" class="fw-bold fs-1 bg-gray text-center">DIRECCIÓN</td>
+                </tr>
+                <tr>
+                    <td colspan="6" class="fs-1">{{ $latest_record?->address }}</td>
                 </tr>
                 <tr>
                     <td class="fw-bold fs-1 bg-gray">NOMBRES Y APELLIDOS</td>
@@ -316,7 +287,7 @@
                 <tr>
                     <td class="border-none">
                         <p>
-                            La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->entity }} {{ tenant()->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la Secretaría Administrativa y Financiera — Tesorería Municipal — Alcaldía, conforme al artículo No.354 Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y al '.$financiero['art_predial'] : '' }}.
+                            La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->name }} {{ tenant()->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la Secretaría de Hacienda Municipal, conforme al artículo No.354 Ley 1819 de 2016 y el artículo 030 del Acuerdo 019 de 2025.
                         </p>
                         <p>
                             Los intereses de mora se liquidarán hasta el momento del pago total, calculados de conformidad con las normas legales vigentes. De conformidad con el Decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
@@ -345,5 +316,22 @@
                 </tr>
             </table>
         </main>
+
+        <footer>
+            <table class="border-none">
+                <tr>
+                    <td colspan="10" class="border-none align-center">
+                        <p class="text-center fs-0 m-0">{{ tenant()->name }}</p>
+                        <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }} - teléfono: {{ tenant()->phone_number }}</p>
+                        <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }} - Sitio web: {{ tenant()->website }}</p>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="border-none">
+                        <p class="fs-s-1 text-right page-num"></p>
+                    </td>
+                </tr>
+            </table>
+        </footer>
     </body>
 </html>

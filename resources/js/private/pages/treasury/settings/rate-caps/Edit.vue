@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { ref, reactive } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateCapController';
+import { update, debug as debugCap } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateCapController';
+import { formatFloat } from '@/private/formatting';
 import type { PropertyTaxRateCap } from '@/private/types/treasury/settings/PropertyTaxRateCap';
 
 const props = defineProps<{
@@ -20,6 +22,39 @@ const form = useForm({
     percentage: props.rateCap.values[0] ?? null,
     priority: props.rateCap.priority,
 });
+
+// Debug panel
+type DebugResult = { applied: boolean; original: number; capped: number; reduction: number; skipped_reason: string | null };
+
+const debugVisible = ref(false);
+const debugLoading = ref(false);
+const debugResult = ref<DebugResult | null>(null);
+const debugInput = reactive({
+    base_amount: null as number | null,
+    previous_amount: null as number | null,
+    economic_destination_code: '' as string,
+    is_new_construction: false,
+});
+
+async function runDebug() {
+    debugLoading.value = true;
+    debugResult.value = null;
+    try {
+        const csrfToken = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+        const response = await fetch(debugCap.url(props.rateCap), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                Accept: 'application/json',
+            },
+            body: JSON.stringify(debugInput),
+        });
+        debugResult.value = await response.json() as DebugResult;
+    } finally {
+        debugLoading.value = false;
+    }
+}
 </script>
 
 <template>
@@ -36,5 +71,75 @@ const form = useForm({
                 <p class="small text-muted mt-1 mb-0">Número menor = mayor prioridad. Los topes se aplican de menor a mayor prioridad.</p>
             </FormField>
         </FormSection>
+
+        <!-- Debug panel (outside form submission) -->
+        <div class="card mt-2">
+            <div
+                class="card-header d-flex justify-content-between align-items-center"
+                style="cursor: pointer;"
+                @click="debugVisible = !debugVisible"
+            >
+                <span class="fw-semibold small">Probar tope</span>
+                <span class="text-muted small">{{ debugVisible ? '▲ Ocultar' : '▼ Mostrar' }}</span>
+            </div>
+            <div v-show="debugVisible" class="card-body">
+                <p class="text-muted small mb-3">
+                    Ingresa los montos para simular si este tope (en su estado <em>guardado</em>) se aplicaría y cuál sería el valor ajustado.
+                </p>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Monto base actual</label>
+                        <input v-model.number="debugInput.base_amount" type="number" class="form-control form-control-sm" :min="0" step="0.01">
+                        <p class="small text-muted mt-1 mb-0">Impuesto calculado antes del tope.</p>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Monto año anterior</label>
+                        <input v-model.number="debugInput.previous_amount" type="number" class="form-control form-control-sm" :min="0" step="0.01">
+                        <p class="small text-muted mt-1 mb-0">Total del mismo tipo en el avalúo anterior.</p>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Código destino</label>
+                        <select v-model="debugInput.economic_destination_code" class="form-select form-select-sm">
+                            <option value="">— Otro —</option>
+                            <option value="R">R — Residencial</option>
+                            <option value="S">S — VIS</option>
+                        </select>
+                        <p class="small text-muted mt-1 mb-0">Relevante para Ley 1995.</p>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end pb-1">
+                        <div class="form-check">
+                            <input id="is-new-construction" v-model="debugInput.is_new_construction" class="form-check-input" type="checkbox">
+                            <label for="is-new-construction" class="form-check-label small">Nueva construcción</label>
+                        </div>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    :disabled="debugLoading"
+                    @click="runDebug"
+                >
+                    {{ debugLoading ? 'Calculando…' : 'Simular tope' }}
+                </button>
+
+                <div v-if="debugResult !== null" class="mt-3">
+                    <div v-if="debugResult.skipped_reason" class="alert alert-secondary py-2 small mb-0">
+                        <strong>Tope omitido:</strong> {{ debugResult.skipped_reason }}
+                    </div>
+                    <template v-else>
+                        <div v-if="debugResult.applied" class="alert alert-success py-2 small mb-2">
+                            <strong>Tope aplicado.</strong> El valor fue reducido de
+                            <strong>{{ formatFloat(debugResult.original) }}</strong> a
+                            <strong>{{ formatFloat(debugResult.capped) }}</strong>
+                            (reducción: {{ formatFloat(debugResult.reduction) }}).
+                        </div>
+                        <div v-else class="alert alert-info py-2 small mb-0">
+                            <strong>Tope no necesario.</strong> El monto base (<strong>{{ formatFloat(debugResult.original) }}</strong>) no supera el límite. Sin cambios.
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
     </FormPage>
 </template>

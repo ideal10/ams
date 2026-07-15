@@ -5,6 +5,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Private\Enums\Treasury\PropertyTax\RateCapType;
 use App\Private\Models\Treasury\PropertyTax\RateCap;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -83,6 +84,48 @@ class RateCapController extends Controller
         ]);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tope de tarifa actualizado correctamente.');
+    }
+
+    public function debug(RateCap $rate_cap, Request $request): JsonResponse
+    {
+        $baseAmount = (float) $request->input('base_amount', 0);
+        $previousAmount = (float) $request->input('previous_amount', 0);
+        $isNewConstruction = (bool) $request->input('is_new_construction', false);
+        $economicDestinationCode = $request->input('economic_destination_code', '');
+
+        $type = RateCapType::from($rate_cap->type);
+        $percentage = (float) ($rate_cap->values[0] ?? 0);
+        $original = $baseAmount;
+        $applied = false;
+        $skippedReason = null;
+
+        if ($previousAmount <= 0 && in_array($type, [RateCapType::PREV_AMOUNT_PERCENTAGE, RateCapType::PREV_AMOUNT_PERCENTAGE_INCREASE, RateCapType::LAW44_OF_1990, RateCapType::LAW1995_OF_2019])) {
+            $skippedReason = 'Sin monto del año anterior.';
+        } elseif ($isNewConstruction && in_array($type, [RateCapType::LAW44_OF_1990, RateCapType::LAW1995_OF_2019])) {
+            $skippedReason = 'Predio de nueva construcción — tope no aplica.';
+        } elseif ($type === RateCapType::LAW1995_OF_2019 && in_array($economicDestinationCode, ['R', 'S'], true)) {
+            $skippedReason = 'Predio residencial o VIS — Ley 1995 no aplica.';
+        } else {
+            $capAmount = match ($type) {
+                RateCapType::PREV_AMOUNT_PERCENTAGE => $previousAmount * ($percentage / 100),
+                RateCapType::PREV_AMOUNT_PERCENTAGE_INCREASE,
+                RateCapType::LAW44_OF_1990,
+                RateCapType::LAW1995_OF_2019 => $previousAmount + ($previousAmount * ($percentage / 100)),
+            };
+
+            if ($baseAmount > $capAmount) {
+                $baseAmount = $capAmount;
+                $applied = true;
+            }
+        }
+
+        return response()->json([
+            'applied' => $applied,
+            'original' => round($original, 2),
+            'capped' => round($baseAmount, 2),
+            'reduction' => round($original - $baseAmount, 2),
+            'skipped_reason' => $skippedReason,
+        ]);
     }
 
     public function destroy(RateCap $rate_cap): RedirectResponse

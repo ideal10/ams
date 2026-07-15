@@ -3,7 +3,15 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Enums\Treasury\PropertyTax\RateFilterType;
+use App\Private\Models\Treasury\FiscalUnitRange;
+use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
+use App\Private\Models\Treasury\PropertyTax\RateFilter;
+use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Models\Treasury\PropertyType;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -33,6 +41,9 @@ class StatuteController extends Controller
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'statute' => $statute->load(['rates.filters', 'rates.caps']),
+            'propertyTypes' => PropertyType::orderBy('name')->get(['id', 'name', 'code']),
+            'economicDestinations' => EconomicDestination::orderBy('name')->get(['id', 'name']),
+            'fiscalUnitRanges' => FiscalUnitRange::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -55,9 +66,9 @@ class StatuteController extends Controller
             'interest_start_month' => 'nullable|integer|min:1|max:12',
         ]);
 
-        Statute::create($validated);
+        $statute = Statute::create($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Estatuto creado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.show', $statute)->with('private.success', 'Estatuto creado correctamente.');
     }
 
     public function edit(Statute $statute): Response
@@ -81,7 +92,70 @@ class StatuteController extends Controller
 
         $statute->update($validated);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Estatuto actualizado correctamente.');
+        return to_route(static::ROUTE_PREFIX.'.show', $statute)->with('private.success', 'Estatuto actualizado correctamente.');
+    }
+
+    public function debug(Statute $statute, Request $request): JsonResponse
+    {
+        $year = $request->integer('year', (int) now()->format('Y'));
+        $appraisal = (float) $request->input('appraisal', 0);
+
+        $mockRecord = (new PropertyRecord)->forceFill([
+            'stratum' => $request->integer('stratum'),
+            'property_type_id' => $request->integer('property_type_id') ?: null,
+            'economic_destination_id' => $request->integer('economic_destination_id') ?: null,
+            'economic_destination_code' => $request->input('economic_destination_code'),
+            'appraisal_value' => $appraisal,
+        ]);
+
+        $rates = $statute->rates()
+            ->with(['filters', 'caps'])
+            ->where('applies_from_year', '<=', $year)
+            ->where(fn ($q) => $q->whereNull('applies_to_year')->orWhere('applies_to_year', '>=', $year))
+            ->orderBy('type')
+            ->get();
+
+        $results = $rates->map(function (RateSetting $rate) use ($mockRecord, $appraisal) {
+            $filterResults = $rate->filters->map(function (RateFilter $filter) use ($mockRecord) {
+                $type = RateFilterType::from($filter->type);
+                $matched = ($type->callable())($filter->values, $mockRecord);
+
+                return [
+                    'id' => $filter->id,
+                    'type' => $filter->type,
+                    'values' => $filter->values,
+                    'matched' => $matched,
+                ];
+            })->values()->all();
+
+            $allFiltersMatch = collect($filterResults)->every(fn ($f) => $f['matched']);
+            $effectiveRate = ($rate->divisor ?? 0) > 0 ? $rate->value / $rate->divisor : (float) $rate->value;
+            $baseTax = $appraisal * $effectiveRate;
+
+            return [
+                'id' => $rate->id,
+                'type' => $rate->type,
+                'value' => $rate->value,
+                'divisor' => $rate->divisor,
+                'effective_rate' => round($effectiveRate, 8),
+                'filters' => $filterResults,
+                'caps' => $rate->caps->map(fn ($c) => [
+                    'id' => $c->id,
+                    'type' => $c->type,
+                    'values' => $c->values,
+                    'priority' => $c->priority,
+                ])->values()->all(),
+                'all_filters_match' => $allFiltersMatch,
+                'would_apply' => $allFiltersMatch,
+                'base_tax' => round($baseTax, 2),
+            ];
+        });
+
+        return response()->json([
+            'year' => $year,
+            'appraisal' => $appraisal,
+            'rates' => $results->values()->all(),
+        ]);
     }
 
     public function activeToggle(Statute $statute): RedirectResponse

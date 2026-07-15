@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Private\Models\Treasury\PropertyTax;
+
+use App\Private\Models\PrivateUser;
+use App\Private\Models\Treasury\Property;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * Property Tax Agreement ("acuerdo de pago")
+ *
+ * Spreads one property's multi-year tax debt across installments instead of
+ * a single lump payment. Reuses already-computed `Assessment` totals the
+ * same way `AuthorizedInvoice` does (via the shared `document`/
+ * `property_tax_assessments_documents` pivot) — it does not recompute any
+ * interest/discount math itself.
+ *
+ * @property string $id
+ * @property string|null $property_id
+ * @property string|null $account_statement_id
+ * @property int $consecutive
+ * @property float $total_amount
+ * @property array<int> $years
+ * @property CarbonInterface $agreed_at
+ * @property CarbonInterface|null $annulled_at
+ * @property CarbonInterface|null $paid_at
+ * @property string|null $ip
+ * @property string|null $private_user_id
+ * @property Collection $assessments
+ * @property Collection<AgreementInstallment> $installments
+ * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ */
+class Agreement extends Model
+{
+    use HasFactory, HasUlids, SoftDeletes;
+
+    protected $table = 'property_tax_agreements';
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'years' => 'array',
+            'agreed_at' => 'datetime',
+            'annulled_at' => 'datetime',
+            'paid_at' => 'datetime',
+            'total_amount' => 'decimal:2',
+        ];
+    }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
+    }
+
+    public function accountStatement(): BelongsTo
+    {
+        return $this->belongsTo(AccountStatement::class);
+    }
+
+    public function privateUser(): BelongsTo
+    {
+        return $this->belongsTo(PrivateUser::class);
+    }
+
+    public function installments(): HasMany
+    {
+        return $this->hasMany(AgreementInstallment::class);
+    }
+
+    public function assessments(): MorphToMany
+    {
+        return $this->morphToMany(
+            Assessment::class,
+            'document',
+            'property_tax_assessments_documents',
+        );
+    }
+
+    public function annul(): void
+    {
+        if ($this->annulled_at !== null) {
+            return;
+        }
+
+        foreach ($this->installments as $installment) {
+            $payments = $installment->payments()
+                ->whereNull('property_tax_agreement_payments.reversed_at')
+                ->get();
+
+            foreach ($payments as $payment) {
+                $payment->reverse();
+            }
+        }
+
+        $this->annulled_at = now();
+        $this->save();
+    }
+}

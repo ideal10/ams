@@ -7,7 +7,7 @@ Use these checklists when implementing or reviewing AMS work.
 1. Read `docs/README.md`.
 2. Read `docs/project-orientation.md`.
 3. Read `docs/architecture.md`.
-4. Read `docs/refactor-playbook.md`.
+4. Read `docs/naming-and-language.md`.
 5. Inspect `bootstrap/app.php`.
 6. Inspect `app/Models/Tenant.php`.
 7. Inspect `routes/admin/web.php`.
@@ -152,3 +152,43 @@ Investigate these immediately:
 - old commented routes re-enabled without migration;
 - silent schema migration changes;
 - no test or manual verification for property tax calculation changes.
+
+## Migration Classification
+
+Before starting any 0.1 → 0.2 migration task, classify the work:
+
+**Direct Migration** — old behavior moves to a new subapp owner with minimal
+logic change. Example: a Tesorería settings CRUD becomes a Private Treasury
+settings controller + page. Expected work: rename classes, move files, update
+routes and imports, add tests.
+
+**Behavioral Rewrite** — old behavior depends on 0.1 structures that 0.2
+intentionally replaces. Example: `Liquidacion` helper becomes assessment
+calculators + persisted assessment details. Expected work: understand the 0.1
+behavior on `main`, write down the business rule, implement against new
+models/services, add calculator tests.
+
+**Compatibility Adapter** — the system must temporarily talk to old databases,
+external formats, or payment systems. Example: importing legacy `predio` data
+into new `properties`/`property_records`/`property_owners`. Expected work:
+isolate legacy language in an adapter or importer, convert to new models as
+early as possible, document field mappings.
+
+**Quarantine** — a legacy page or process is intentionally kept while the
+target is not ready. Examples: `resources/js/private/pages_`,
+`resources/js/public/pages_`, commented legacy routes in treasury routes file.
+Expected work: do not expand quarantined code, keep route exposure explicit,
+file a TODO.
+
+## Refactor Completion Criteria
+
+A migrated area is complete when:
+
+- [ ] uses 0.2 namespace and frontend placement;
+- [ ] uses new English domain language;
+- [ ] reachable through the correct subapp route group;
+- [ ] has no dependency on `pages_`;
+- [ ] does not depend on commented legacy routes;
+- [ ] uses services for non-trivial workflows;
+- [ ] has meaningful tests or a documented manual verification path;
+- [ ] does not leak data across Public/Private/Admin boundaries.

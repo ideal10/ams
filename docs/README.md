@@ -13,19 +13,25 @@ task is explicitly maintaining an unmigrated legacy area.
 
 ## Start Here
 
+Spanish documentation is available under [`docs/es/`](./es/README.md) and covers
+the same onboarding material for Spanish-speaking developers.
+
 Read these files in order when joining the project:
 
 1. [Project Orientation](./project-orientation.md)
-1. [Current State](./current-state.md)
 1. [Architecture](./architecture.md)
-1. [Refactor Playbook](./refactor-playbook.md)
+1. [Setup Guide](./setup.md) — Sail, Linux manual, Windows WSL2
+1. [Local Development Reference](./local-development.md)
 1. [Naming and Language](./naming-and-language.md)
 1. [Backend Guide](./backend-guide.md)
 1. [Frontend Guide](./frontend-guide.md)
 1. [Treasury and Property Tax](./treasury-property-tax.md)
 1. [Data, Tenancy, and Legacy Systems](./data-tenancy-legacy.md)
 1. [Testing and Verification](./testing-and-verification.md)
-1. [Local Development](./local-development.md)
+1. [Current State](./current-state.md)
+1. [Refactor Changelog](./refactor-changelog.md)
+1. [Gaps](./gaps.md)
+1. [Deployment](./deployment.md)
 1. [AI Agent Integration](./ai-agent-integration.md)
 1. [Developer Checklists](./developer-checklists.md)
 

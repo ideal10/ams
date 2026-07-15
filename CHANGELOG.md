@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.11] - 2026-07-15
+
+feat: financiero bridge API and public help centre
+
+- AMS-side API surface for the financiero bridge: property, owner and assessment lookup, property type and economic destination on property search.
+- Bridge setup moved to manual companion commands, with simplified configuration and tenant-domain resolution.
+- Public help centre with a property tax guide, property search tutorial, tenant NIT in the footer and a redesigned home page.
+- Rate settings and statutes UI cleanup.
+
 ## [0.2.10] - 2026-07-09
 
 feat(treasury): v0.1 PDF parity and PersuasiveInvoice

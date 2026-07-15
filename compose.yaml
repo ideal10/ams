@@ -44,6 +44,8 @@ services:
             DB_DATABASE: '${FINANCIERO_DB_DATABASE}'
             DB_USERNAME: '${FINANCIERO_DB_USERNAME}'
             DB_PASSWORD: '${FINANCIERO_DB_PASSWORD}'
+        volumes:
+            - './docker/dev/financiero/src:/var/www/html'
         networks:
             - sail
         depends_on:

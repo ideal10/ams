@@ -27,6 +27,7 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  * @property string|null $website
  * @property string|null $phone_number
  * @property string|null $bank_account
+ * @property string|null $payroll_operator The external payroll operator used by this tenant (e.g. SOI, Asopagos, Aportes en Línea)
  * @property string $created_at
  * @property string $updated_at
  */
@@ -48,6 +49,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'website',
             'phone_number',
             'bank_account',
+            'payroll_operator',
             'created_at',
             'updated_at',
         ]);

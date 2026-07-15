@@ -12,6 +12,17 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::get('/', fn () => Inertia::render('treasury/Index'))->name('index');
 
+        /* - Stubs pending rewrite: routes exist so financiero can embed them, pages not yet implemented - */
+
+        Route::get('predial_igac_updates', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC (predial)']))
+            ->name('predial_igac_updates.index');
+        Route::get('update_igac', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC']))
+            ->name('update_igac.index');
+        Route::get('cartera_predials', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Cartera predial']))
+            ->name('cartera_predials.index');
+        Route::get('paz_y_salvos', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Paz y salvos']))
+            ->name('paz_y_salvos.index');
+
         Route::resource('fiscal_units', Treasury\FiscalUnitController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
         Route::patch('fiscal_units/{fiscal_unit}/active_toggle', [Treasury\FiscalUnitController::class, 'activeToggle'])
@@ -89,6 +100,13 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('notifications', [PropertyTax\NotificationController::class, 'index'])
             ->name('notifications.index');
 
+        Route::get('properties/{property}/assessments', [PropertyTax\AssessmentController::class, 'index'])
+            ->name('properties.assessments.index');
+        Route::get('properties/{property}/assessments/create', [PropertyTax\AssessmentController::class, 'create'])
+            ->name('properties.assessments.create');
+        Route::get('assessments/{assessment}', [PropertyTax\AssessmentController::class, 'show'])
+            ->name('assessments.show');
+
         /* - Property Tax - */
 
         Route::name('property_tax.')->prefix('property_tax')->group(function () {
@@ -121,6 +139,13 @@ Route::name('treasury.')->prefix('treasury')
                 ->except(['show']);
             Route::patch('rate_settings/{rate_setting}/active_toggle', [PropertyTax\RateSettingController::class, 'activeToggle'])
                 ->name('rate_settings.active_toggle');
+
+            Route::get('statutes/{statute}/debug', [PropertyTax\StatuteController::class, 'debug'])
+                ->name('statutes.debug');
+            Route::post('rate_filters/{rate_filter}/debug', [PropertyTax\RateFilterController::class, 'debug'])
+                ->name('rate_filters.debug');
+            Route::post('rate_caps/{rate_cap}/debug', [PropertyTax\RateCapController::class, 'debug'])
+                ->name('rate_caps.debug');
 
             Route::resource('incentive_discounts', PropertyTax\IncentiveDiscountController::class)
                 ->except(['show']);

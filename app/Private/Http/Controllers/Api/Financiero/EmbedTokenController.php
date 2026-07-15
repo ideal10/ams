@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Private\Http\Controllers\Api\Financiero;
+
+use App\Enums\IdType;
+use App\Http\Controllers\Controller;
+use App\Private\Models\PrivateUser;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class EmbedTokenController extends Controller
+{
+    /**
+     * Mint a short-lived token financiero can hand to the browser (via the
+     * embed-login-bridge route) to establish an embedded `private` guard
+     * session for the given legacy username.
+     *
+     * financiero's `usuarios` table is authoritative for this identity and
+     * for authentication itself; `private_users` is only a mirror kept for
+     * AMS's own logs and a future permissions scheme. financiero is already
+     * an authenticated server-to-server caller here (the `financiero_service`
+     * guard), so its assertion of who just logged in is trusted directly —
+     * no credential challenge back to financiero is needed.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'username' => 'required|string',
+            'name' => 'required|string',
+            'identification_number' => 'nullable|string',
+            'email' => 'nullable|string',
+        ]);
+
+        $user = PrivateUser::where('username', $validated['username'])->first()
+            ?? PrivateUser::create([
+                'name' => $validated['name'],
+                'username' => $validated['username'],
+                'identification_type' => IdType::BLANK,
+                'identification_number' => $validated['identification_number'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'password' => Str::random(40),
+            ]);
+
+        $token = $user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));
+
+        return response()->json(['token' => $token->plainTextToken]);
+    }
+}

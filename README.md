@@ -1,5 +1,13 @@
 # AMS
 
+![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?logo=php&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)
+![Inertia](https://img.shields.io/badge/Inertia-v3-9553E9?logo=inertia&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-latest-003545?logo=mariadb&logoColor=white)
+![License](https://img.shields.io/badge/license-Proprietary-red)
+
 AMS is a proprietary Accounting Management System for municipal and
 organizational financial administration. The active branch is the 0.2 refactor,
 which separates the application into Admin, Private, and Public subapps and
@@ -19,121 +27,64 @@ documentation as internal product work.
 
 ## Architecture
 
-AMS is a Laravel 13 and Vue 3 application built with Inertia v3, Vite, MySQL or
+AMS is a Laravel 13 and Vue 3 application built with Inertia v3, Vite,
 MariaDB, Stancl Tenancy, Laravel Wayfinder, Sanctum, Pulse, Telescope, and
 Sail-compatible local services.
 
 The 0.2 codebase is organized by user surface:
 
-- `app/Admin` and `resources/js/admin`: central platform operations.
-- `app/Private` and `resources/js/private`: tenant staff workflows.
-- `app/Public` and `resources/js/public`: citizen-facing tenant pages.
-- `resources/js/shared`: frontend code that is genuinely safe across subapps.
-- `routes/admin`, `routes/private`, and `routes/public`: subapp route files.
+- `app/Admin` and `resources/js/admin` — central platform operations.
+- `app/Private` and `resources/js/private` — tenant staff workflows.
+- `app/Public` and `resources/js/public` — citizen-facing tenant pages.
+- `resources/js/shared` — frontend code that is genuinely safe across subapps.
+- `routes/admin`, `routes/private`, and `routes/public` — subapp route files.
 
 Do not use the legacy `ams-dfu/` or Financiero trees as application source
 unless a task explicitly says to work on migration context.
+
+## Local Setup
+
+See **[docs/setup.md](docs/setup.md)** for full instructions:
+
+- [Laravel Sail (Docker)](docs/setup.md#option-a-laravel-sail-docker-recommended)
+- [Manual — Linux](docs/setup.md#option-b-manual-linux)
+- [Manual — Windows (WSL2)](docs/setup.md#option-c-manual-windows-wsl2)
 
 ## Internal Documentation
 
 Start here before changing code:
 
-- [docs/README.md](docs/README.md)
+- [docs/README.md](docs/README.md) — documentation index
 - [docs/project-orientation.md](docs/project-orientation.md)
 - [docs/architecture.md](docs/architecture.md)
-- [docs/refactor-playbook.md](docs/refactor-playbook.md)
 - [docs/naming-and-language.md](docs/naming-and-language.md)
 - [docs/backend-guide.md](docs/backend-guide.md)
 - [docs/frontend-guide.md](docs/frontend-guide.md)
-- [docs/testing-and-verification.md](docs/testing-and-verification.md)
-- [docs/local-development.md](docs/local-development.md)
+- [docs/treasury-property-tax.md](docs/treasury-property-tax.md)
+- [docs/deployment.md](docs/deployment.md)
+
+Spanish documentation: [docs/es/README.md](docs/es/README.md)
 
 When code and docs disagree, current code is runtime truth and `docs/` is the
 intended 0.2 direction. Update internal docs when a new implementation pattern
 becomes authoritative.
 
-## Requirements
-
-- PHP compatible with `composer.json` (`^8.2`); current local/deploy containers
-  target PHP 8.4.
-- Composer 2.
-- Node.js compatible with the Vite toolchain; local containers use Node 22.
-- npm.
-- MySQL/MariaDB for the primary application database.
-- Valkey/Redis-compatible cache service for local parity.
-- Optional: Docker with Laravel Sail-style services.
-
-## Local Setup
-
-Install dependencies:
-
-```bash
-composer install
-npm install
-```
-
-Create the local environment file and application key:
-
-```bash
-cp .env.example .env
-php artisan key:generate
-```
-
-Configure `.env` for your local database, then run migrations:
-
-```bash
-php artisan migrate
-```
-
-Run the app and frontend:
-
-```bash
-php artisan serve
-npm run dev
-```
-
-If your team uses Sail for local development, start the services through the
-project Sail command and run the same Artisan/npm commands inside the
-application container.
-
-Create an admin user when needed:
-
-```bash
-php artisan app:create-admin-user
-```
-
-Tenant routes must be tested through a configured tenant domain or subdomain.
-Do not validate tenant behavior only on a central domain.
-
 ## Development Commands
 
-Run the full PHPUnit suite:
-
 ```bash
+# Run the full test suite
 php artisan test --compact
-```
 
-Run a focused test file:
+# Run a focused test
+php artisan test --compact --filter=PropertyTaxCalculationTest
 
-```bash
-php artisan test --compact tests/Private/Unit/TreasuryCalculationTest.php
-```
+# Format PHP files
+vendor/bin/pint --dirty
 
-Format changed PHP files:
-
-```bash
-vendor/bin/pint --dirty --format agent
-```
-
-Build frontend assets:
-
-```bash
+# Build frontend assets
 npm run build
-```
 
-Run the Vite dev server:
-
-```bash
+# Vite dev server
 npm run dev
 ```
 

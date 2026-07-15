@@ -55,18 +55,95 @@ watch(filters, (filters) => {
                 />
             </div>
 
-            <template v-if="properties !== null">
-                <ResourceCards
-                    :items="properties.data"
-                    empty-message="No encontramos predios con esa búsqueda. Intenta con otros datos."
-                >
-                    <template #default="{ item: property }">
-                        <PropertyCard :property />
-                    </template>
-                </ResourceCards>
+            <Transition name="tutorial-fade" mode="out-in">
+                <section v-if="properties === null" class="mb-4">
+                    <div class="tutorial-header">
+                        <span class="tutorial-header-icon">
+                            <i class="bi bi-lightbulb-fill"></i>
+                        </span>
+                        <div>
+                            <h2 class="heading-section">¿Cómo buscar tu predio?</h2>
+                            <p class="text-muted-pub mb-0" style="font-size: 0.8125rem;">
+                                Puedes utilizar cualquiera de estos datos para encontrar tu predio.
+                            </p>
+                        </div>
+                    </div>
 
-                <PublicPaginator :paginator="properties" class="mt-4" />
-            </template>
+                    <div class="tutorial-steps">
+                        <div class="tutorial-step">
+                            <div class="tutorial-step-head">
+                                <span class="tutorial-step-number">1</span>
+                                <span class="tutorial-step-icon">
+                                    <i class="bi bi-hash"></i>
+                                </span>
+                            </div>
+                            <h3 class="tutorial-step-title">Matrícula inmobiliaria</h3>
+                            <p class="tutorial-step-desc">
+                                Es el número único que identifica tu predio en la Oficina de Registro. Lo encuentras en tu certificado de tradición.
+                            </p>
+                            <span class="tutorial-step-example">
+                                <i class="bi bi-arrow-right-short"></i>
+                                Ej: 050-1234567
+                            </span>
+                        </div>
+
+                        <div class="tutorial-step">
+                            <div class="tutorial-step-head">
+                                <span class="tutorial-step-number">2</span>
+                                <span class="tutorial-step-icon">
+                                    <i class="bi bi-card-text"></i>
+                                </span>
+                            </div>
+                            <h3 class="tutorial-step-title">Cédula catastral</h3>
+                            <p class="tutorial-step-desc">
+                                Es el código catastral asignado por el IGAC. Aparece en tus recibos de impuesto predial anteriores.
+                            </p>
+                            <span class="tutorial-step-example">
+                                <i class="bi bi-arrow-right-short"></i>
+                                Ej: 010000010001000
+                            </span>
+                        </div>
+
+                        <div class="tutorial-step">
+                            <div class="tutorial-step-head">
+                                <span class="tutorial-step-number">3</span>
+                                <span class="tutorial-step-icon">
+                                    <i class="bi bi-geo-alt"></i>
+                                </span>
+                            </div>
+                            <h3 class="tutorial-step-title">Dirección del predio</h3>
+                            <p class="tutorial-step-desc">
+                                También puedes buscar escribiendo la dirección exacta del inmueble tal como aparece en tus documentos.
+                            </p>
+                            <span class="tutorial-step-example">
+                                <i class="bi bi-arrow-right-short"></i>
+                                Ej: Calle 10 # 5-32
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="tutorial-tip">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <div>
+                            <strong>Tip:</strong>
+                            Si no tienes ninguno de estos datos a la mano, prueba buscando por el nombre de la vía o el barrio. Los resultados aparecerán automáticamente mientras escribes.
+                        </div>
+                    </div>
+                </section>
+
+                <div v-else>
+                    <ResourceCards
+                        :items="properties.data"
+                        empty-message="No encontramos predios con esa búsqueda. Intenta con otros datos."
+                    >
+                        <template #default="{ item: property }">
+                            <PropertyCard :property />
+                        </template>
+                    </ResourceCards>
+
+                    <PublicPaginator :paginator="properties" class="mt-4" />
+                </div>
+            </Transition>
 
             <p class="text-muted-pub small text-center mt-3 mb-0">
                 <i class="bi bi-info-circle me-1"></i>

@@ -4,7 +4,8 @@ namespace Tests\Public\Feature;
 
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -13,7 +14,7 @@ class LegalNotificationTest extends TenantTestCase
 {
     use RefreshDatabase;
 
-    protected function makeNotifiedInvoice(int $consecutive = 1): Invoice
+    protected function makeNotifiedInvoice(int $consecutive = 1): PersuasiveInvoice
     {
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => [
@@ -25,11 +26,11 @@ class LegalNotificationTest extends TenantTestCase
             ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
-        $generation = MassInvoiceGeneration::create([]);
+        $generation = PersuasiveInvoiceGeneration::create([]);
 
-        return Invoice::create([
+        return PersuasiveInvoice::create([
             'property_id' => $property->id,
-            'mass_invoice_generation_id' => $generation->id,
+            'persuasive_invoice_generation_id' => $generation->id,
             'consecutive' => $consecutive,
             'amount' => 50000,
             'years' => [2026],

@@ -4,7 +4,8 @@ namespace Tests\Private\Feature;
 
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\MassInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,18 +23,18 @@ class NotificationControllerTest extends TenantTestCase
         $this->user = PrivateUserFactory::new()->create();
     }
 
-    private function makeMassInvoice(string $ownerName, int $consecutive): Invoice
+    private function makeMassInvoice(string $ownerName, int $consecutive): PersuasiveInvoice
     {
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => $ownerName])
             ->hasRecords(1, fn () => ['fiscal_year' => 2026])
             ->create();
 
-        $generation = MassInvoiceGeneration::firstOrCreate([]);
+        $generation = PersuasiveInvoiceGeneration::firstOrCreate([]);
 
-        return Invoice::create([
+        return PersuasiveInvoice::create([
             'property_id' => $property->id,
-            'mass_invoice_generation_id' => $generation->id,
+            'persuasive_invoice_generation_id' => $generation->id,
             'consecutive' => $consecutive,
             'amount' => 1000,
             'years' => [2026],

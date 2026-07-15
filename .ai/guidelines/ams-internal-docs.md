@@ -13,8 +13,9 @@ Before making code changes, read the most relevant internal documentation:
   scope, repository boundaries, and current branch state.
 - Use `docs/architecture.md` for Admin, Private, Public, tenancy, and frontend
   ownership boundaries.
-- Use `docs/refactor-playbook.md` and `docs/naming-and-language.md` before
-  renaming, moving, or translating legacy concepts.
+- Use `docs/naming-and-language.md` before renaming, moving, or translating
+  legacy concepts. See `docs/refactor-changelog.md` for historical v0.1→v0.2
+  decisions. Migration classification guidance lives in `docs/developer-checklists.md`.
 - Use `docs/backend-guide.md`, `docs/frontend-guide.md`, and
   `docs/testing-and-verification.md` for implementation and verification
   conventions.

@@ -76,7 +76,8 @@ class RateSettingController extends Controller
         $rateSetting->filters()->sync($validated['filter_ids'] ?? []);
         $rateSetting->caps()->sync($validated['cap_ids'] ?? []);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa creada correctamente.');
+        return to_route('private.treasury.property_tax_settings.statutes.show', $validated['statute_id'])
+            ->with('private.success', 'Tarifa creada correctamente.');
     }
 
     public function edit(RateSetting $rate_setting): Response
@@ -115,7 +116,8 @@ class RateSettingController extends Controller
         $rate_setting->filters()->sync($validated['filter_ids'] ?? []);
         $rate_setting->caps()->sync($validated['cap_ids'] ?? []);
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa actualizada correctamente.');
+        return to_route('private.treasury.property_tax_settings.statutes.show', $rate_setting->statute_id)
+            ->with('private.success', 'Tarifa actualizada correctamente.');
     }
 
     public function activeToggle(RateSetting $rate_setting): RedirectResponse

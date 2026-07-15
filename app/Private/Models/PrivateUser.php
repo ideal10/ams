@@ -2,6 +2,7 @@
 
 namespace App\Private\Models;
 
+use App\Enums\IdType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $id
  * @property string $name
  * @property string $username
+ * @property IdType|null $identification_type
+ * @property string|null $identification_number
+ * @property string|null $email
  * @property string $password
  * @property CarbonInterface|null $last_login_at
  * @property CarbonInterface|null $created_at
@@ -29,6 +33,9 @@ class PrivateUser extends Authenticatable
     protected $fillable = [
         'name',
         'username',
+        'identification_type',
+        'identification_number',
+        'email',
         'password',
     ];
 
@@ -38,6 +45,9 @@ class PrivateUser extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed'];
+        return [
+            'password' => 'hashed',
+            'identification_type' => IdType::class,
+        ];
     }
 }

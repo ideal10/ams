@@ -12,7 +12,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class MassPersuasiveInvoiceExport
 {
-    public function generate(PersuasiveInvoiceGeneration $generation): void
+    public function generate(PersuasiveInvoiceGeneration $generation): string
     {
         $spreadsheet = new Spreadsheet;
 
@@ -189,8 +189,10 @@ class MassPersuasiveInvoiceExport
         $folder = 'private/persuasive-invoices/'.$generation->id;
         $disk->makeDirectory($folder);
 
-        $xlsxPath = $disk->path($folder.'/export.xlsx');
-        (new Xlsx($spreadsheet))->save($xlsxPath);
+        $relativePath = $folder.'/export.xlsx';
+        (new Xlsx($spreadsheet))->save($disk->path($relativePath));
+
+        return $relativePath;
     }
 
     /**

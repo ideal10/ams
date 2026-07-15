@@ -126,7 +126,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
         if (! empty($pdfPaths)) {
             $bundleAbsolute = $disk->path($folder.'/bundle.pdf');
-            $this->concatenatePdfs($pdfPaths, $bundleAbsolute);
+            //$this->concatenatePdfs($pdfPaths, $bundleAbsolute);
 
             $zipAbsolute = $disk->path($folder.'/bundle.zip');
             $zip = new ZipArchive;

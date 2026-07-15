@@ -72,7 +72,9 @@ class Property extends Model
     protected function latestRecord(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->records()->latest()->first(),
+            get: fn () => $this->relationLoaded('records')
+                ? $this->records->sortByDesc('fiscal_year')->first()
+                : $this->records()->latest()->first(),
         );
     }
 

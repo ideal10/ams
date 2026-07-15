@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -43,7 +44,10 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
         }
 
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
-        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
 
         return $generation->refresh();
     }
@@ -85,8 +89,8 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
 
         // Consecutives 1 and 2 present in column H
         $consecutives = array_column($sheet->rangeToArray('H1:H3'), 0);
-        $this->assertContains(1, $consecutives);
-        $this->assertContains(2, $consecutives);
+        $this->assertContains('1', $consecutives);
+        $this->assertContains('2', $consecutives);
     }
 
     public function test_facturacion_por_edades_sheet_has_correct_headers(): void
@@ -108,7 +112,7 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
         $this->assertEquals('Vigencia', $sheet->getCell('G1')->getValue());
     }
 
-    public function test_facturacion_por_edades_shows_anos_anteriores_row_when_prior_years_exist(): void
+    public function test_facturacion_anos_ant_shows_anos_anteriores_row_when_prior_years_exist(): void
     {
         $generation = $this->setupGenerationWithInvoices(1);
 
@@ -126,7 +130,7 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
         $path = (new MassPersuasiveInvoiceExport)->generate($generation);
 
         $spreadsheet = IOFactory::load(storage_path('app/'.$path));
-        $sheet = $spreadsheet->getSheetByName('Facturación por edades');
+        $sheet = $spreadsheet->getSheetByName('Facturación años ant.');
 
         // Header + 1 current-year row + 1 AÑOS ANTERIORES row
         $this->assertEquals(3, $sheet->getHighestRow());

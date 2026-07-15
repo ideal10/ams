@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, reactive, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateFilterController';
+import { update, debug as debugFilter } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateFilterController';
 import { PropertyTaxRateFilterType } from '@/private/types/treasury/settings/PropertyTaxRateFilterType';
 import type { PropertyTaxRateFilter } from '@/private/types/treasury/settings/PropertyTaxRateFilter';
 
@@ -59,6 +59,38 @@ function submit() {
             .filter((n) => !isNaN(n));
     }
     form.put(update(props.rateFilter));
+}
+
+// Debug panel
+const debugVisible = ref(false);
+const debugLoading = ref(false);
+const debugResult = ref<{ matched: boolean } | null>(null);
+const debugInput = reactive({
+    stratum: null as number | null,
+    property_type_id: null as number | null,
+    economic_destination_id: null as number | null,
+    economic_destination_code: '' as string,
+    appraisal_value: null as number | null,
+});
+
+async function runDebug() {
+    debugLoading.value = true;
+    debugResult.value = null;
+    try {
+        const csrfToken = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+        const response = await fetch(debugFilter.url(props.rateFilter), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                Accept: 'application/json',
+            },
+            body: JSON.stringify(debugInput),
+        });
+        debugResult.value = await response.json() as { matched: boolean };
+    } finally {
+        debugLoading.value = false;
+    }
 }
 </script>
 
@@ -154,5 +186,78 @@ function submit() {
                 </FormField>
             </template>
         </FormSection>
+
+        <!-- Debug panel (outside form submission) -->
+        <div class="card mt-2">
+            <div
+                class="card-header d-flex justify-content-between align-items-center"
+                style="cursor: pointer;"
+                @click="debugVisible = !debugVisible"
+            >
+                <span class="fw-semibold small">Probar filtro</span>
+                <span class="text-muted small">{{ debugVisible ? '▲ Ocultar' : '▼ Mostrar' }}</span>
+            </div>
+            <div v-show="debugVisible" class="card-body">
+                <p class="text-muted small mb-3">
+                    Ingresa los atributos de un predio para comprobar si este filtro (en su estado <em>guardado</em>) coincidiría con él.
+                </p>
+                <div class="row g-2 mb-3">
+                    <template v-if="rateFilter.type === PropertyTaxRateFilterType.STRATUM_MATCHES">
+                        <div class="col-md-3">
+                            <label class="form-label small mb-1">Estrato del predio</label>
+                            <input v-model.number="debugInput.stratum" type="number" class="form-control form-control-sm" :min="1" :max="6">
+                        </div>
+                    </template>
+                    <template v-else-if="rateFilter.type === PropertyTaxRateFilterType.PROPERTY_TYPE_MATCHES">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Tipo de predio</label>
+                            <select v-model.number="debugInput.property_type_id" class="form-select form-select-sm">
+                                <option :value="null">— Seleccionar —</option>
+                                <option v-for="pt in propertyTypes" :key="pt.id" :value="pt.id">{{ pt.name }} ({{ pt.code }})</option>
+                            </select>
+                        </div>
+                    </template>
+                    <template v-else-if="rateFilter.type === PropertyTaxRateFilterType.ECONOMIC_DESTINATION_MATCHES">
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1">Destino económico</label>
+                            <select v-model.number="debugInput.economic_destination_id" class="form-select form-select-sm">
+                                <option :value="null">— Seleccionar —</option>
+                                <option v-for="dest in economicDestinations" :key="dest.id" :value="dest.id">{{ dest.name }}</option>
+                            </select>
+                        </div>
+                    </template>
+                    <template v-else-if="rateFilter.type === PropertyTaxRateFilterType.ECONOMIC_DESTINATION_CODE_MATCHES">
+                        <div class="col-md-3">
+                            <label class="form-label small mb-1">Código destino</label>
+                            <select v-model="debugInput.economic_destination_code" class="form-select form-select-sm">
+                                <option value="">— Seleccionar —</option>
+                                <option value="R">R — Residencial</option>
+                                <option value="S">S — VIS</option>
+                            </select>
+                        </div>
+                    </template>
+                    <template v-else-if="rateFilter.type === PropertyTaxRateFilterType.APPRAISAL_IN_FISCAL_UNIT_RANGE">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Avalúo catastral</label>
+                            <input v-model.number="debugInput.appraisal_value" type="number" class="form-control form-control-sm" :min="0" step="1000">
+                        </div>
+                    </template>
+                </div>
+
+                <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    :disabled="debugLoading"
+                    @click="runDebug"
+                >
+                    {{ debugLoading ? 'Verificando…' : 'Probar filtro' }}
+                </button>
+
+                <div v-if="debugResult !== null" class="mt-3">
+                    <span v-if="debugResult.matched" class="badge bg-success fs-6 px-3 py-2">✓ Coincide</span>
+                    <span v-else class="badge bg-danger fs-6 px-3 py-2">✗ No coincide</span>
+                </div>
+            </div>
+        </div>
     </FormPage>
 </template>

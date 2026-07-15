@@ -8,6 +8,7 @@ import type { Tenant } from '@/shared/types/models/Tenant';
 import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
 import { index as propertyTaxIndex } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { index as legalNotificationsIndex } from '@/actions/App/Public/Http/Controllers/Page/LegalNotificationController';
+import { index as helpIndex } from '@/actions/App/Public/Http/Controllers/Page/HelpController';
 import { create as loginCreate, destroy as logout } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
 import { create as registerCreate } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
 
@@ -30,6 +31,7 @@ const navbarItems = [
             },
         ],
     },
+    { href: helpIndex(), label: 'Ayuda', icon: 'life-preserver', routeName: 'public.help.index' },
 ];
 
 const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();

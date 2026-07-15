@@ -184,6 +184,15 @@ Columns should be explicit:
 
 Use `_id` suffixes for foreign keys and keep the referenced concept visible.
 
+For identity-document data, use the `identification_type`/`identification_number`
+column pair, with `identification_type` cast to `App\Enums\IdType`. This is the
+standard replacement for legacy `documento`-style columns. Precedents:
+`PropertyOwner` (`app/Private/Models/Treasury/PropertyOwner.php`) and
+`PrivateUser` (`app/Private/Models/PrivateUser.php`, mirroring financiero's
+`usuarios.cc_usu`). Use `IdType::BLANK` when only a bare number is known with
+no real document type (e.g. syncing from a legacy source that doesn't track
+one).
+
 Avoid ambiguous old names in new tables:
 
 - `valor`;

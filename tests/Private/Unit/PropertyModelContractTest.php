@@ -15,7 +15,7 @@ use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\MassAccountGeneration;
+use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateCap;
 use App\Private\Models\Treasury\PropertyTax\RateFilter;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
@@ -55,7 +55,7 @@ class PropertyModelContractTest extends TestCase
             IncentiveDiscount::class => 'property_tax_incentive_discounts',
             InterestDiscount::class => 'property_tax_interest_discounts',
             Invoice::class => 'property_tax_invoices',
-            MassAccountGeneration::class => 'property_tax_mass_account_generations',
+            MassAccountStatementGeneration::class => 'property_tax_mass_account_statement_generations',
             ElectronicPayment::class => 'electronic_payments',
             RateCap::class => 'property_tax_rate_caps',
             RateFilter::class => 'property_tax_rate_filters',
