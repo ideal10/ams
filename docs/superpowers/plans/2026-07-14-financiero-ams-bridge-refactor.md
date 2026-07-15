@@ -545,28 +545,44 @@ SHA256 in `usuarios.pass_usu` vs whatever AMS's `password` cast/hasher does). To
 sync path at all — a username that's real in financiero but not yet mirrored in AMS 404s instead
 of being created on the fly.
 
-Decided direction (not yet implemented): when `EmbedTokenController` misses on `PrivateUser`
-lookup, AMS should challenge financiero for that user's credentials via a **new financiero-side
-bridge endpoint** (verify username/password against `usuarios`, same SHA256 check
-`LoginModel::loginUser()` already does, return success + the fields needed to mirror the user),
-then create the `PrivateUser` row from that response before proceeding — rather than either (a)
-AMS reading financiero's DB directly (the opposite direction of where this whole refactor is
-going), or (b) financiero handing AMS a bare username with no way to prove it.
+**Implemented this session**: the embed-token user-sync challenge flow.
 
-**Note**: while investigating this, also confirmed AMS still has a **live raw-SQL connection into
-financiero's own database** for the reverse direction — `config/database.php`'s `'financiero'`
-connection (`FINANCIERO_DB_*` env vars), predating this refactor, used by
-`App\Private\Services\Financiero\FinancieroAudit`/`FinancieroTreasuryParameters` per
-`Tenant::legacyDatabase()`. This is exactly the Phase 3 raw-DB-access-elimination work described
-above (`FinancieroApiClient`, financiero's own `api/audit-entries.php`/`api/treasury-parameters.php`
-entrypoints) — **not done yet**, tracked here as still-open, not newly discovered scope.
+- financiero: new `api/verify-credentials.php` bridge endpoint (same token-guard pattern as
+  `api/audit-entries.php`/`api/treasury-parameters.php`) — checks username/password against
+  `usuarios` with the same SHA256-or-legacy-plaintext-with-upgrade logic
+  `LoginModel::loginUser()` uses, returns `{username, name}` on success (never the password),
+  401s otherwise.
+- AMS: `EmbedTokenController::store()` now accepts an optional `password` alongside `username`.
+  On a `PrivateUser` miss it requires `password`, POSTs to financiero's `/verify-credentials` via
+  `FinancieroApiClient`, and creates the `PrivateUser` row from the verified response before
+  minting the embed token — no bare-username trust, no AMS-side DB access into financiero.
+- financiero: `Auth::issueEmbedToken()` needs the password at exactly the point
+  `Embed.php`/`Auth.php` fire (after login, session-only — no plaintext password in scope
+  anymore). Fixed by stashing it transiently in `$_SESSION['ams_pw']` at the moment
+  `Login.php`'s success branch runs, consuming and `unset()`-ing it in
+  `issueEmbedToken()` right before the call (so it never persists longer than one request, and
+  never touches the DB or a log).
+- Test coverage: `tests/Private/Feature/Api/Financiero/EmbedTokenControllerTest.php` — existing
+  mirrored user (no password needed), missing user without password (422), missing user +
+  verified password (syncs `PrivateUser`, mints token), missing user + rejected password (401,
+  no row created). All passing (`sail artisan test --filter=EmbedTokenControllerTest`), plus the
+  full `tests/Private/Feature/Api/Financiero` suite (15 passed) confirming no regression.
 
-**Next session should start with**: designing the embed-token user-sync challenge flow above
-(new financiero endpoint + AMS-side fallback-and-mirror logic in `EmbedTokenController`), since
-it's the most concrete, scoped, immediately-actionable gap identified so far. The
-`Agreement`/`PaymentPlan` model, `Statute` ambiental fields, and Phase 3's
-`FinancieroApiClient`/audit-entries/treasury-parameters work remain open but unstarted — none
-selected by the user yet this session.
+**Correction**: the previous "not done yet" note below about Phase 3 was stale. Investigation
+this session found `FinancieroApiClient`, `api/audit-entries.php`, and `api/treasury-parameters.php`
+already exist and are already wired up — `FinancieroAudit`/`FinancieroTreasuryParameters` call the
+API client, not a raw DB connection. However, `Tenant::legacyDatabase()`'s raw `'financiero'` DB
+connection is **still actively used** by several other call sites that were not part of that
+earlier migration: `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
+`PayrollSheetController`, `PrescripcionController`, `PazYSalvoController`,
+`FinancieroPropertyTaxAssessmentStorage`, `PropertyTaxBarcodeService`. Phase 3 is partially done,
+not finished — remaining raw-DB call sites are real, unstarted scope.
+
+**Next session should start with**: Phase 3's remaining raw-DB call sites (listed just above), if
+that's the priority — each needs its own financiero-side `api/*.php` endpoint plus an AMS-side
+`FinancieroApiClient` call, one call site at a time per the plan's existing migration style. The
+`Agreement`/`PaymentPlan` model and `Statute` ambiental fields also remain open/unstarted — none
+selected by the user yet.
 
 ## Verification
 
