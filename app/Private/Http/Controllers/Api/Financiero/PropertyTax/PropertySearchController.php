@@ -43,6 +43,50 @@ class PropertySearchController extends Controller
     }
 
     /**
+     * Deterministic property+owner+assessment lookup by cadastral code and
+     * owner identification number — for legacy call sites that need a single
+     * unambiguous match rather than the fuzzy OR-search `index()` provides.
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $request->user()->tokenCan('property-tax:read') || abort(403);
+
+        $validated = $request->validate([
+            'cadastral_code' => 'required|string',
+            'identification_number' => 'required|string',
+        ]);
+
+        $property = Property::query()
+            ->where('cadastral_code', $validated['cadastral_code'])
+            ->whereHas('owners', fn ($q) => $q->where('identification_number', $validated['identification_number']))
+            ->with([
+                'owners' => fn ($q) => $q->where('identification_number', $validated['identification_number']),
+                'records' => fn ($q) => $q->latest()->with(['property_type', 'economic_destination']),
+                'assessments' => fn ($q) => $q->orderByDesc('fiscal_year'),
+            ])
+            ->first();
+
+        if (! $property) {
+            return response()->json(['data' => null], 404);
+        }
+
+        $owner = $property->owners->first();
+        $record = $property->records->first();
+        $assessment = $property->assessments->first();
+
+        return response()->json([
+            'id' => $property->id,
+            'cadastral_code' => $property->cadastral_code,
+            'identification_number' => $owner?->identification_number,
+            'owner_name' => $owner?->name,
+            'rate_per_mille' => $record?->rate_per_mille,
+            'fiscal_year' => $assessment?->fiscal_year,
+            'economic_destination' => $record?->economic_destination?->name,
+            'property_type' => $record?->property_type?->name,
+        ]);
+    }
+
+    /**
      * Unpaginated property+assessment listing for batch processes (e.g.
      * yearly income accrual), which need to walk every property rather than
      * search a subset of them.

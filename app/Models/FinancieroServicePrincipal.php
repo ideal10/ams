@@ -23,6 +23,15 @@ class FinancieroServicePrincipal extends Authenticatable
 {
     use HasApiTokens, HasFactory;
 
+    /**
+     * This table lives in the central schema (FK to `tenants`), but every
+     * request that authenticates against it has tenancy already initialized,
+     * which swaps Eloquent's default connection to the tenant database.
+     * Force the central connection explicitly so lookups don't silently
+     * miss against the wrong database.
+     */
+    protected $connection = 'mysql';
+
     protected $table = 'financiero_service_principals';
 
     protected $fillable = [

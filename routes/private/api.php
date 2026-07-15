@@ -29,6 +29,7 @@ Route::name('financiero.')->prefix('financiero')->middleware('auth:financiero_se
     Route::prefix('property-tax')->name('property-tax.')->group(function () {
         Route::get('properties', [PropertySearchController::class, 'index'])->name('properties.index');
         Route::get('properties/bulk-assessments', [PropertySearchController::class, 'bulkAssessments'])->name('properties.bulk_assessments');
+        Route::get('properties/lookup', [PropertySearchController::class, 'lookup'])->name('properties.lookup');
         Route::get('account-statements/{consecutive}', [AccountStatementController::class, 'show'])->name('account-statements.show');
         Route::get('properties/{property}/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
         Route::get('properties/{property}/owners', [PropertyOwnerController::class, 'index'])->name('owners.index');
