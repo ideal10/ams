@@ -2,11 +2,11 @@
 
 namespace Tests\Private\Feature\Api\Financiero;
 
+use App\Enums\IdType;
 use App\Models\FinancieroServicePrincipal;
 use App\Private\Models\PrivateUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
@@ -37,12 +37,13 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $response = $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'existing',
+            'name' => 'Existing User',
         ]);
 
         $response->assertOk()->assertJsonStructure(['token']);
     }
 
-    public function test_requires_password_to_sync_unmirrored_user(): void
+    public function test_requires_username_and_name(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
 
@@ -50,23 +51,18 @@ class EmbedTokenControllerTest extends TenantTestCase
             'username' => 'unmirrored',
         ]);
 
-        $response->assertUnprocessable()->assertJsonValidationErrors('password');
+        $response->assertUnprocessable()->assertJsonValidationErrors('name');
     }
 
-    public function test_syncs_private_user_from_financiero_when_credentials_verify(): void
+    public function test_syncs_private_user_from_financiero_identity_fields(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
 
-        Http::fake([
-            '*/verify-credentials' => Http::response([
-                'username' => 'unmirrored',
-                'name' => 'Unmirrored User',
-            ]),
-        ]);
-
         $response = $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
-            'password' => 'correct-password',
+            'name' => 'Unmirrored User',
+            'identification_number' => '123456789',
+            'email' => 'unmirrored@example.com',
         ]);
 
         $response->assertOk()->assertJsonStructure(['token']);
@@ -74,23 +70,28 @@ class EmbedTokenControllerTest extends TenantTestCase
         $this->assertDatabaseHas('private_users', [
             'username' => 'unmirrored',
             'name' => 'Unmirrored User',
+            'identification_type' => IdType::BLANK->value,
+            'identification_number' => '123456789',
+            'email' => 'unmirrored@example.com',
         ]);
     }
 
-    public function test_rejects_sync_when_financiero_rejects_credentials(): void
+    public function test_syncs_private_user_without_optional_identity_fields(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
 
-        Http::fake([
-            '*/verify-credentials' => Http::response(['error' => 'Invalid credentials'], 401),
-        ]);
-
         $response = $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
-            'password' => 'wrong-password',
+            'name' => 'Unmirrored User',
         ]);
 
-        $response->assertUnauthorized();
-        $this->assertDatabaseMissing('private_users', ['username' => 'unmirrored']);
+        $response->assertOk()->assertJsonStructure(['token']);
+
+        $this->assertDatabaseHas('private_users', [
+            'username' => 'unmirrored',
+            'name' => 'Unmirrored User',
+            'identification_number' => null,
+            'email' => null,
+        ]);
     }
 }

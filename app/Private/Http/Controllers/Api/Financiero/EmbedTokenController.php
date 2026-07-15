@@ -2,13 +2,12 @@
 
 namespace App\Private\Http\Controllers\Api\Financiero;
 
+use App\Enums\IdType;
 use App\Http\Controllers\Controller;
 use App\Private\Models\PrivateUser;
-use App\Private\Services\Financiero\FinancieroApiClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class EmbedTokenController extends Controller
 {
@@ -17,48 +16,34 @@ class EmbedTokenController extends Controller
      * embed-login-bridge route) to establish an embedded `private` guard
      * session for the given legacy username.
      *
-     * financiero's `usuarios` table is authoritative for this identity;
-     * `private_users` is a mirror. If the mirror is missing the user, the
-     * caller must supply the password so we can challenge financiero's
-     * `/verify-credentials` endpoint and create the mirror row on success,
-     * rather than trusting a bare username.
+     * financiero's `usuarios` table is authoritative for this identity and
+     * for authentication itself; `private_users` is only a mirror kept for
+     * AMS's own logs and a future permissions scheme. financiero is already
+     * an authenticated server-to-server caller here (the `financiero_service`
+     * guard), so its assertion of who just logged in is trusted directly —
+     * no credential challenge back to financiero is needed.
      */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'username' => 'required|string',
-            'password' => 'nullable|string',
+            'name' => 'required|string',
+            'identification_number' => 'nullable|string',
+            'email' => 'nullable|string',
         ]);
 
         $user = PrivateUser::where('username', $validated['username'])->first()
-            ?? $this->syncFromFinanciero($validated['username'], $validated['password'] ?? null);
+            ?? PrivateUser::create([
+                'name' => $validated['name'],
+                'username' => $validated['username'],
+                'identification_type' => IdType::BLANK,
+                'identification_number' => $validated['identification_number'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'password' => Str::random(40),
+            ]);
 
         $token = $user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));
 
         return response()->json(['token' => $token->plainTextToken]);
-    }
-
-    private function syncFromFinanciero(string $username, ?string $password): PrivateUser
-    {
-        if (! $password) {
-            throw ValidationException::withMessages([
-                'password' => 'Required to sync an unmirrored user from financiero.',
-            ]);
-        }
-
-        try {
-            $verified = app(FinancieroApiClient::class)->post('/verify-credentials', [
-                'username' => $username,
-                'password' => $password,
-            ]);
-        } catch (\Throwable) {
-            abort(401, 'Unable to verify credentials with financiero.');
-        }
-
-        return PrivateUser::create([
-            'name' => $verified['name'],
-            'username' => $verified['username'],
-            'password' => Str::random(40),
-        ]);
     }
 }
