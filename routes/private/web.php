@@ -9,7 +9,9 @@ Route::get('/embed/login', EmbedLoginController::class)->name('embed.login');
 
 // Modules
 
-require __DIR__.'/web/treasury.php';
-require __DIR__.'/web/human_resources.php';
+Route::middleware('auth:private')->group(function () {
+    require __DIR__.'/web/treasury.php';
+    require __DIR__.'/web/human_resources.php';
 
-Route::get('/', fn () => redirect()->route('private.treasury.index'));
+    Route::get('/', fn () => redirect()->route('private.treasury.index'));
+});

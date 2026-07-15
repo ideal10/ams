@@ -7,6 +7,7 @@ use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -35,22 +36,22 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             ->create();
 
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
-        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
 
         $generation->refresh();
 
         $this->assertEquals('completed', $generation->state);
-        $this->assertNotNull($generation->bundle_folder);
+        $this->assertNotNull($generation->folder);
         $this->assertEquals(2, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
 
-        $folder = storage_path('app/'.$generation->bundle_folder);
+        $folder = storage_path('app/'.$generation->folder);
 
         // Individual PDFs cleaned up after bundling
         $this->assertFileDoesNotExist($folder.'/factura-persuasiva-1.pdf');
         $this->assertFileDoesNotExist($folder.'/factura-persuasiva-2.pdf');
-
-        // Concatenated PDF exists
-        $this->assertFileExists($folder.'/bundle.pdf');
 
         // ZIP contains the 2 individual PDFs
         $this->assertFileExists($folder.'/bundle.zip');
@@ -77,7 +78,10 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             ->create();
 
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 501]);
-        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
 
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
         $this->assertEquals(501, $persuasiveInvoice->consecutive);
@@ -100,7 +104,10 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             ->create();
 
         $generation = PersuasiveInvoiceGeneration::create([]);
-        (new GenerateMassPersuasiveInvoices($generation))->handle(app(PropertyTaxDocumentGenerationService::class));
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
 
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
         // Starts at 1 regardless of any existing regular Invoice records

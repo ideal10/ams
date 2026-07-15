@@ -4,6 +4,7 @@ namespace Tests\Private\Unit;
 
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
@@ -21,7 +22,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
     {
         Http::fake([
             '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'fake-session-token']),
-            '*/createTransactionPayment' => Http::response(['ReturnCode' => 'SUCCESS', 'TicketId' => 'TICKET-001']),
+            '*/createTransactionPayment' => Http::response(['ReturnCode' => 'SUCCESS', 'TicketId' => 'TICKET-001', 'eCollectUrl' => 'https://test1.e-collect.com/pay/TICKET-001']),
         ]);
 
         $property = PropertyFactory::new()
@@ -42,6 +43,13 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'has_interest' => false,
             'has_interest_discount' => false,
             'statute_id' => $statute->id,
+        ]);
+
+        InterestRate::create([
+            'applies_in_year' => 2026,
+            'applies_in_month' => 2,
+            'late_rate' => 1,
+            'current_rate' => 1,
         ]);
 
         $invoice_service = app(PropertyTaxDocumentGenerationService::class);

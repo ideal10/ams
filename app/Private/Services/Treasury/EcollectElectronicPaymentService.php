@@ -131,6 +131,9 @@ class EcollectElectronicPaymentService
                 throw new \RuntimeException('eCollect createTransactionPayment error: '.$validated_response['ReturnCode']);
             }
 
+            $payment->payment_url = $validated_response['eCollectUrl'];
+            $payment->service_transaction_id = $validated_response['TicketId'];
+            $payment->insertServiceData('create_transaction', $validated_response);
             $payment->updateStatus(TransactionStatus::PROCESSING);
 
             return true;

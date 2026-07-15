@@ -7,6 +7,8 @@ use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\InterestRate;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
@@ -44,6 +46,13 @@ class ElectronicPaymentTest extends TenantTestCase
             'has_interest' => false,
             'has_interest_discount' => false,
             'statute_id' => $statute->id,
+        ]);
+
+        InterestRate::create([
+            'applies_in_year' => now()->year,
+            'applies_in_month' => now()->month,
+            'late_rate' => 1,
+            'current_rate' => 1,
         ]);
 
         return $property;
@@ -104,6 +113,13 @@ class ElectronicPaymentTest extends TenantTestCase
             'statute_id' => $statute->id,
         ]);
 
+        InterestRate::create([
+            'applies_in_year' => now()->year,
+            'applies_in_month' => now()->month,
+            'late_rate' => 1,
+            'current_rate' => 1,
+        ]);
+
         // One property with a 2025 record; request only 2026 → no assessments match → empty invoice
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2025])
@@ -123,12 +139,19 @@ class ElectronicPaymentTest extends TenantTestCase
 
     public function test_webhook_marks_payment_as_paid(): void
     {
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 100,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
         $payment = ElectronicPayment::create([
             'status' => TransactionStatus::PROCESSING,
             'amount' => 100,
             'currency' => 'COP',
-            'payable_id' => '01JXXXXXXXXXXXXXXXXXXX',
-            'payable_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
         ]);
 
         $request = Request::create('/webhook', 'POST', [
@@ -219,12 +242,19 @@ class ElectronicPaymentTest extends TenantTestCase
             'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
         ]));
 
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 5000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
         $payment = ElectronicPayment::create([
             'status' => TransactionStatus::PROCESSING,
             'amount' => 5000,
             'currency' => 'COP',
-            'payable_id' => '01JXXXXXXXXXXXXXXXXXXX',
-            'payable_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
         ]);
         $payment->setServiceTransactionId('TICKET-HOOK-001');
 

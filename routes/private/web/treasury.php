@@ -100,6 +100,13 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('notifications', [PropertyTax\NotificationController::class, 'index'])
             ->name('notifications.index');
 
+        Route::get('properties/{property}/assessments', [PropertyTax\AssessmentController::class, 'index'])
+            ->name('properties.assessments.index');
+        Route::get('properties/{property}/assessments/create', [PropertyTax\AssessmentController::class, 'create'])
+            ->name('properties.assessments.create');
+        Route::get('assessments/{assessment}', [PropertyTax\AssessmentController::class, 'show'])
+            ->name('assessments.show');
+
         /* - Property Tax - */
 
         Route::name('property_tax.')->prefix('property_tax')->group(function () {

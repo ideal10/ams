@@ -21,4 +21,32 @@ class AccountStatementController extends Controller
 
         return response()->json($accountStatement->load('assessments'));
     }
+
+    /**
+     * Account statements not yet turned into an `AuthorizedInvoice` or
+     * `Agreement` — replaces legacy `selectEstadosCuentas()`/
+     * `filterCuentasRecientes()`, which listed statements still available to
+     * be picked up for one of those two exceptional flows.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $request->user()->tokenCan('property-tax:read') || abort(403);
+
+        $validated = $request->validate([
+            'unconverted' => 'nullable|boolean',
+            'created_today' => 'nullable|boolean',
+        ]);
+
+        $query = AccountStatement::query();
+
+        if ($validated['unconverted'] ?? false) {
+            $query->whereDoesntHave('authorizedInvoices')->whereDoesntHave('agreements');
+        }
+
+        if ($validated['created_today'] ?? false) {
+            $query->whereDate('created_at', now()->toDateString());
+        }
+
+        return response()->json($query->with(['property', 'assessments'])->latest()->get());
+    }
 }

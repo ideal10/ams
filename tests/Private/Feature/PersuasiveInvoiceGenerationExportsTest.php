@@ -7,6 +7,7 @@ use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;

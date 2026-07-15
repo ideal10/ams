@@ -419,7 +419,7 @@ Shared building blocks live in `resources/views/pdf/treasury/partials/`:
 Document templates under `resources/views/pdf/treasury/property-tax/`:
 `Invoice` (+ `InvoiceBundle` and the "Copia contribuyente / Copia banco"
 payment stubs with the GS1-128 barcode), `AccountStatement` (lettered A–D
-sections), `PersuasiveNotice`, and `OfficialLiquidationNotice`
+sections), `PersuasiveInvoice`, and `OfficialLiquidationNotice`
 (+ bundle) for the public legal notifications.
 
 Templates that render legal article references or the treasurer signature use
@@ -443,15 +443,12 @@ integration is unavailable).
   `routes/console.php`) soft-deletes unpaid invoices past their due date —
   they can no longer be paid and stop blocking regeneration.
 
-### Persuasive Notice Rules
+### Persuasive Invoice Rules
 
 - Fiscal years must be **consecutive and include the latest year with
   outstanding debt**; older debt is aggregated into the persisted
   "Años anteriores" fields (`prior_years_amount`, `prior_years_from/to`)
-  because it was detailed in a previous notice.
-- The Word export produces a real `.docx` via `phpoffice/phpword`
-  (`PersuasiveNoticeController::word()`), rendering the same Blade body used
-  by the PDF.
+  because it was detailed in a previous invoice.
 
 ### Public Legal Notifications
 

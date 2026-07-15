@@ -101,6 +101,12 @@ class ElectronicPayment extends Model
         $this->save();
     }
 
+    public function setServiceTransactionId(string $service_transaction_id): void
+    {
+        $this->service_transaction_id = $service_transaction_id;
+        $this->save();
+    }
+
     public function updateWithServiceData(
         string $action,
         mixed $data,

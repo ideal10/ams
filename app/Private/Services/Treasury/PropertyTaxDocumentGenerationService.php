@@ -7,6 +7,7 @@ use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
@@ -487,6 +488,85 @@ class PropertyTaxDocumentGenerationService
         });
 
         return $authorizedInvoice;
+    }
+
+    /**
+     * Create an Agreement (payment plan) by reusing assessments already
+     * listed on an existing AccountStatement, and financiero-supplied
+     * installment schedule. Like generateAuthorizedInvoiceFromAccountStatement(),
+     * this does not recalculate assessments; there is also no domain rule
+     * for the installment schedule itself — financiero/staff decide it, this
+     * only validates that it sums to the assessments' total.
+     *
+     * @param  array<string>|null  $assessmentIds  Subset of the statement's assessment IDs to include; null includes all of them.
+     * @param  array<array{due_date: CarbonInterface|string, amount: float}>  $installments
+     *
+     * @throws PropertyTaxCalculationException
+     */
+    public function createAgreementFromAccountStatement(
+        AccountStatement $accountStatement,
+        array $installments,
+        ?array $assessmentIds = null,
+        ?CarbonInterface $now = null,
+    ): Agreement {
+        $now ??= Carbon::now();
+
+        $assessments = $accountStatement->assessments()
+            ->when($assessmentIds !== null, fn ($q) => $q->whereIn('property_tax_assessments.id', $assessmentIds))
+            ->get()
+            ->all();
+
+        if ($assessments === []) {
+            throw new PropertyTaxCalculationException('El estado de cuenta no tiene vigencias seleccionadas para el acuerdo.');
+        }
+
+        $amount = array_reduce(
+            $assessments,
+            fn (float $carry, Assessment $a) => $carry + $a->total,
+            0.0,
+        );
+
+        $installmentsTotal = array_reduce(
+            $installments,
+            fn (float $carry, array $installment) => $carry + $installment['amount'],
+            0.0,
+        );
+
+        if (round($installmentsTotal, 2) !== round($amount, 2)) {
+            throw new PropertyTaxCalculationException(
+                "La suma de las cuotas ({$installmentsTotal}) no coincide con el total del acuerdo ({$amount})."
+            );
+        }
+
+        $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
+
+        $agreement = DB::transaction(function () use ($accountStatement, $amount, $years, $installments, $assessments, $now) {
+            $consecutive = Agreement::max('consecutive') + 1;
+
+            $agreement = Agreement::create([
+                'property_id' => $accountStatement->property_id,
+                'account_statement_id' => $accountStatement->id,
+                'consecutive' => $consecutive,
+                'total_amount' => $amount,
+                'years' => $years,
+                'agreed_at' => $now,
+                'ip' => request()?->ip(),
+            ]);
+
+            $agreement->assessments()->attach($assessments);
+
+            foreach ($installments as $index => $installment) {
+                $agreement->installments()->create([
+                    'number' => $index + 1,
+                    'due_date' => $installment['due_date'],
+                    'amount' => $installment['amount'],
+                ]);
+            }
+
+            return $agreement;
+        });
+
+        return $agreement;
     }
 
     public function generateAccountStatementForProperty(
