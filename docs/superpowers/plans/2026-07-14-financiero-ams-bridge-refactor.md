@@ -454,13 +454,6 @@ weren't eager-loaded/serialized. Extended (no new endpoint, no new migration):
   eager-load `records.property_type`/`records.economic_destination`.
 - `app/Private/Models/Treasury/Property.php` — `latestRecord()` accessor now reuses the eager-loaded
   `records` collection instead of re-querying (was silently ignoring eager loads/causing N+1).
-- Fixed two related latent bugs blocking any real use of the `auth:financiero_service` guard: (1)
-  `App\Models\FinancieroServicePrincipal` didn't implement `Authenticatable` (extended plain
-  `Model`, now extends `Illuminate\Foundation\Auth\User` like `PrivateUser`/`AdminUser`); (2)
-  Sanctum's default `PersonalAccessToken` model has no connection override, so token lookups broke
-  under the tenancy middleware's tenant-DB context even though `personal_access_tokens` only exists
-  centrally — added `App\Models\PersonalAccessToken` (uses stancl's `CentralConnection` trait) and
-  registered it via `Sanctum::usePersonalAccessTokenModel()` in `AppServiceProvider::boot()`.
 - financiero side: `tesoreria/predial_acuerdos/editar/teso-acuerdosPredialEditar.php` and
   `tesoreria/predial_otros/models/PredialAutorizadoModel.php`'s `selectInfoPredio()` now call
   `(new PropertyTax())->searchProperties($codcatastral)`, mirroring the established

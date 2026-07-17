@@ -47,6 +47,6 @@ class AccountStatementController extends Controller
             $query->whereDate('created_at', now()->toDateString());
         }
 
-        return response()->json($query->with(['property', 'assessments'])->latest()->get());
+        return response()->json($query->with(['property', 'assessments.details'])->latest()->get());
     }
 }
