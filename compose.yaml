@@ -21,7 +21,9 @@ services:
             - '.:/var/www/html'
             - './storage/app/public:/var/www/html/public/storage'
         networks:
-            - sail
+            sail:
+                aliases:
+                    - demo.localhost
         depends_on:
             - mariadb
             - valkey

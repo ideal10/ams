@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
 use Illuminate\Console\Command;
-use Illuminate\Support\Arr;
 
 class EnsureFinancieroServiceToken extends Command
 {
@@ -40,14 +39,6 @@ class EnsureFinancieroServiceToken extends Command
 
         $domain = $tenant->domains()->first()?->domain ?? $tenantIdOrDomain;
 
-        // Domains are stored as bare subdomain labels (e.g. "demo"); the
-        // tenancy middleware resolves the tenant by stripping the central
-        // domain suffix off the incoming Host header, so the Host financiero
-        // sends must be the full "{subdomain}.{central domain}" form.
-        if (! str_contains($domain, '.')) {
-            $domain .= '.'.Arr::first(config('tenancy.central_domains'));
-        }
-
         FinancieroServicePrincipal::where('tenant_id', $tenant->id)->get()->each->delete();
 
         $principal = FinancieroServicePrincipal::create([
@@ -64,11 +55,10 @@ class EnsureFinancieroServiceToken extends Command
         $this->info("Token minted for tenant [{$domain}]. Run this in financiero to write .env:");
         $this->newLine();
         $this->line(sprintf(
-            'php ams-configure --scheme="%s" --host="%s" --port="%s" --tenant-domain="%s" --token="%s"',
+            'php ams-configure --scheme="%s" --host="%s" --port="%s" --token="%s"',
             $this->option('scheme'),
             $this->option('host'),
             $this->option('port'),
-            $domain,
             $token,
         ));
 
