@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -179,6 +180,14 @@ class MigrateDFU extends Command
         $v1Tenants = DB::connection($centralConnection)->table('tenants')->get();
         $domains = DB::connection($centralConnection)->table('domains')->get()->groupBy('tenant_id');
 
+        // ── Detect whether this source install has 'firma'/'imagen' as real
+        // columns on `tenants`, or only ever stores them inside the `data`
+        // JSON column. This varies across legacy installs.
+        $imageColumns = [
+            'firma' => Schema::connection($centralConnection)->hasColumn('tenants', 'firma'),
+            'imagen' => Schema::connection($centralConnection)->hasColumn('tenants', 'imagen'),
+        ];
+
         $this->info("Found {$v1Tenants->count()} tenants in central DB.");
 
         $overallFailures = 0;
@@ -192,9 +201,9 @@ class MigrateDFU extends Command
 
             // ── Resolve source DB for this tenant ────────────────────────
             $sourceDb = $data['tenancy_db_name'] ?? null;
-            if ((! $sourceDb) && $prefix !== null) {
+            if (! $sourceDb && $prefix !== null) {
                 $sourceDb = $prefix.$v1Tenant->id;
-            } else {
+            } elseif (! $sourceDb) {
                 $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
                 $overallFailures++;
 
@@ -234,6 +243,8 @@ class MigrateDFU extends Command
 
                 continue;
             }
+
+            $this->migrateTenantImages($v2Tenant, $v1Tenant, $data, $imageColumns);
 
             // ── Create domains ────────────────────────────────────────────
             if (! $this->dryRun) {
@@ -328,6 +339,114 @@ class MigrateDFU extends Command
 
             return null;
         }
+    }
+
+    /**
+     * Migrate the v0.1 tenant's 'firma' (signature) and 'imagen' (logo) images
+     * onto the v0.2 tenant's public disk.
+     *
+     * Each field may live as a real column on `tenants` or as a key inside the
+     * `data` JSON column (varies per legacy install), and its value may be raw
+     * base64, a `data:image/...;base64,` URI, or a storage-relative path from
+     * the v0.1 app's own filesystem. Only DB credentials are available here, so
+     * storage-path values can't be fetched — they're recorded as a warning for
+     * manual follow-up instead.
+     *
+     * @param  array<string,mixed>  $data
+     * @param  array<string,bool>  $imageColumns  Whether each v0.1 field is a real column
+     */
+    private function migrateTenantImages(Tenant $v2Tenant, object $v1Tenant, array $data, array $imageColumns): void
+    {
+        foreach (['imagen' => 'logo', 'firma' => 'signature'] as $v1Key => $v2Key) {
+            $raw = $imageColumns[$v1Key] ? ($v1Tenant->{$v1Key} ?? null) : ($data[$v1Key] ?? null);
+
+            if (! $raw || ! is_string($raw)) {
+                continue;
+            }
+
+            $this->migrateTenantImage($v2Tenant, $v2Key, $raw);
+        }
+    }
+
+    private function migrateTenantImage(Tenant $v2Tenant, string $key, string $raw): void
+    {
+        if ($this->dryRun) {
+            $this->info("  [DRY RUN] Would migrate tenant {$key} image.");
+
+            return;
+        }
+
+        $binary = $this->decodeTenantImageBinary($raw);
+
+        if ($binary === null) {
+            $tenantData = $v2Tenant->data ?? [];
+            $tenantData[$key.'_legacy_path'] = $raw;
+            $v2Tenant->data = $tenantData;
+            $v2Tenant->save();
+
+            $this->warnings[] = "Tenant {$v2Tenant->id}: {$key} looks like a v0.1 storage path ({$raw}); "
+                .'DFU has no filesystem access to the source app, so it must be copied manually.';
+
+            return;
+        }
+
+        $extension = $this->detectImageExtension($binary) ?? 'bin';
+        $path = "tenants/{$v2Tenant->id}/{$key}.{$extension}";
+        Storage::disk('public')->put($path, $binary);
+
+        $tenantData = $v2Tenant->data ?? [];
+        $tenantData[$key.'_path'] = $path;
+        $v2Tenant->data = $tenantData;
+        $v2Tenant->save();
+
+        $this->info("  ✓ Migrated tenant {$key} image → {$path}");
+    }
+
+    /**
+     * Decode a v0.1 'firma'/'imagen' value into raw image bytes, or null if it
+     * isn't image data (most likely a storage path instead).
+     */
+    private function decodeTenantImageBinary(string $raw): ?string
+    {
+        if (preg_match('/^data:image\/[a-zA-Z]+;base64,(.+)$/', $raw, $matches)) {
+            $raw = $matches[1];
+        }
+
+        // A storage path (e.g. "tenants/abc123.png") contains a separator and
+        // isn't valid base64 — treat it as a path rather than attempt to decode it.
+        if (str_contains($raw, '/') && ! preg_match('/^[A-Za-z0-9+\/]+={0,2}$/', $raw)) {
+            return null;
+        }
+
+        $binary = base64_decode($raw, true);
+
+        if (! $binary) {
+            return null;
+        }
+
+        return $this->looksLikeImageBinary($binary) ? $binary : null;
+    }
+
+    private function looksLikeImageBinary(string $binary): bool
+    {
+        return str_starts_with($binary, "\xFF\xD8\xFF")
+            || str_starts_with($binary, "\x89PNG\r\n\x1a\n")
+            || str_starts_with($binary, 'GIF87a')
+            || str_starts_with($binary, 'GIF89a')
+            || str_starts_with($binary, 'BM')
+            || (str_starts_with($binary, 'RIFF') && str_contains(substr($binary, 8, 4), 'WEBP'));
+    }
+
+    private function detectImageExtension(string $binary): ?string
+    {
+        return match (true) {
+            str_starts_with($binary, "\xFF\xD8\xFF") => 'jpg',
+            str_starts_with($binary, "\x89PNG\r\n\x1a\n") => 'png',
+            str_starts_with($binary, 'GIF87a'), str_starts_with($binary, 'GIF89a') => 'gif',
+            str_starts_with($binary, 'BM') => 'bmp',
+            str_starts_with($binary, 'RIFF') => 'webp',
+            default => null,
+        };
     }
 
     /**
