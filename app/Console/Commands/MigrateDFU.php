@@ -91,6 +91,15 @@ class MigrateDFU extends Command
     /** @var array<string, array<int,int>> Cache: impliedRateMap[$tasa][$year] => rate_setting id */
     private array $impliedRateMap = [];
 
+    /** @var array<int, object|false> Cache: statuteByYearCache[$year] => statute row, or false if none */
+    private array $statuteByYearCache = [];
+
+    /** @var array<string, int|false> Cache: rateSettingIdCache["$type:$year"] => rate_setting id, or false if none */
+    private array $rateSettingIdCache = [];
+
+    /** @var array<string, object|false> Cache: propertyRecordCache["$propertyUlid:$year"] => property_records row, or false if none */
+    private array $propertyRecordCache = [];
+
     private CarbonInterface $migrationDate;
 
     private PropertyTaxDueDateResolver $dueDateResolver;
@@ -263,6 +272,9 @@ class MigrateDFU extends Command
             $this->stats = [];
             $this->warnings = [];
             $this->impliedRateMap = [];
+            $this->statuteByYearCache = [];
+            $this->rateSettingIdCache = [];
+            $this->propertyRecordCache = [];
 
             // ── Ensure migration log ──────────────────────────────────────
             if (! $this->dryRun) {
@@ -1643,11 +1655,7 @@ class MigrateDFU extends Command
                         $propertyIdForInvoice = $predioIdForInvoice > 0 ? ($this->predioIdMap[(string) $predioIdForInvoice] ?? null) : null;
 
                         $firstYear = $years[0] ?? 0;
-                        $statute = DB::table('property_tax_statutes')
-                            ->where('applies_from_year', '<=', $firstYear)
-                            ->where(fn ($q) => $q->where('applies_to_year', '>=', $firstYear)->orWhereNull('applies_to_year'))
-                            ->orderByDesc('applies_from_year')
-                            ->first();
+                        $statute = $this->statuteForYear($firstYear);
 
                         if (! $statute || $statute->administrative_charge === null) {
                             $this->addWarning('property_tax_invoices', $row->id, "No administrative_charge for statute covering year {$firstYear}");
@@ -1711,6 +1719,86 @@ class MigrateDFU extends Command
     }
 
     /**
+     * Statute covering a fiscal year, memoized per year. `property_tax_statutes`
+     * is small and fully migrated before invoices/assessments run, so the same
+     * query (and result) would otherwise repeat across every row/year sharing
+     * that year.
+     */
+    private function statuteForYear(int $year): ?object
+    {
+        if (array_key_exists($year, $this->statuteByYearCache)) {
+            return $this->statuteByYearCache[$year] ?: null;
+        }
+
+        $statute = DB::table('property_tax_statutes')
+            ->where('applies_from_year', '<=', $year)
+            ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
+            ->orderByDesc('applies_from_year')
+            ->first();
+
+        $this->statuteByYearCache[$year] = $statute ?? false;
+
+        return $statute;
+    }
+
+    /**
+     * property_tax_rate_settings id for a (type, year) pair. Only positive hits
+     * are memoized: the implied-rate fallback below this can insert new
+     * property_tax_rate_settings rows mid-run (one per distinct tasa_por_mil),
+     * so a cached miss would wrongly hide a row inserted by a later call for
+     * the same (type, year) with a different tasa — misses must always hit the DB.
+     */
+    private function rateSettingIdFor(string $type, int $year): ?int
+    {
+        $key = "{$type}:{$year}";
+
+        if (isset($this->rateSettingIdCache[$key])) {
+            return $this->rateSettingIdCache[$key];
+        }
+
+        $rateId = DB::table('property_tax_rate_settings')
+            ->where('type', $type)
+            ->where('applies_from_year', '<=', $year)
+            ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
+            ->value('id');
+
+        if ($rateId) {
+            $this->rateSettingIdCache[$key] = $rateId;
+        }
+
+        return $rateId;
+    }
+
+    /**
+     * property_records row for a (property, year) pair, memoized. Falls back to
+     * the closest fiscal year on a miss, same as the original inline lookup.
+     */
+    private function propertyRecordForYear(string $propertyUlid, int $year): ?object
+    {
+        $key = "{$propertyUlid}:{$year}";
+
+        if (array_key_exists($key, $this->propertyRecordCache)) {
+            return $this->propertyRecordCache[$key] ?: null;
+        }
+
+        $record = DB::table('property_records')
+            ->where('property_id', $propertyUlid)
+            ->where('fiscal_year', $year)
+            ->first();
+
+        if (! $record) {
+            $record = DB::table('property_records')
+                ->where('property_id', $propertyUlid)
+                ->orderByRaw('ABS(CAST(fiscal_year AS SIGNED) - ?)', [$year])
+                ->first();
+        }
+
+        $this->propertyRecordCache[$key] = $record ?? false;
+
+        return $record;
+    }
+
+    /**
      * Convert v0.1 liquidacion.vigencias into v0.2 property_tax_assessments + details.
      *
      * Each vigencia entry represents one fiscal year's calculation snapshot.
@@ -1757,30 +1845,15 @@ class MigrateDFU extends Command
             }
             $processedYears[$year] = true;
 
-            $record = DB::table('property_records')
-                ->where('property_id', $propertyUlid)
-                ->where('fiscal_year', $year)
-                ->first();
+            $record = $this->propertyRecordForYear($propertyUlid, $year);
 
             if (! $record) {
-                // No avaluo for this year — find the closest available record as a proxy
-                $record = DB::table('property_records')
-                    ->where('property_id', $propertyUlid)
-                    ->orderByRaw('ABS(CAST(fiscal_year AS SIGNED) - ?)', [$year])
-                    ->first();
+                $this->logInfo("No property_record for property={$propertyUlid} year={$year}; skipping.");
 
-                if (! $record) {
-                    $this->logInfo("No property_record for property={$propertyUlid} year={$year}; skipping.");
-
-                    continue;
-                }
+                continue;
             }
 
-            $statute = DB::table('property_tax_statutes')
-                ->where('applies_from_year', '<=', $year)
-                ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
-                ->orderByDesc('applies_from_year')
-                ->first();
+            $statute = $this->statuteForYear($year);
 
             if (! $statute) {
                 $this->logInfo("No statute for year={$year}; skipping assessment for predio_id={$predioId}.");
@@ -1834,11 +1907,7 @@ class MigrateDFU extends Command
                     continue;
                 }
 
-                $rateId = DB::table('property_tax_rate_settings')
-                    ->where('type', $type)
-                    ->where('applies_from_year', '<=', $year)
-                    ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
-                    ->value('id');
+                $rateId = $this->rateSettingIdFor($type, $year);
 
                 if (! $rateId) {
                     if ($type === 'property') {
@@ -1919,11 +1988,7 @@ class MigrateDFU extends Command
                     $years = array_values(array_map(fn ($v) => (int) $v['vigencia'], $stmtVigencias));
                     $firstYear = $years[0] ?? (int) ($row->created_at ? Carbon::parse($row->created_at)->year : now()->year);
 
-                    $statute = DB::table('property_tax_statutes')
-                        ->where('applies_from_year', '<=', $firstYear)
-                        ->where(fn ($q) => $q->where('applies_to_year', '>=', $firstYear)->orWhereNull('applies_to_year'))
-                        ->orderByDesc('applies_from_year')
-                        ->first();
+                    $statute = $this->statuteForYear($firstYear);
 
                     $validBefore = $row->created_at ?? now();
                     if ($statute !== null) {
