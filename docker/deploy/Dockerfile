@@ -21,6 +21,7 @@ RUN composer install \
     --prefer-dist \
     --no-interaction \
     --no-scripts
+COPY .env.build .env
 COPY . .
 RUN composer dump-autoload \
     --optimize
@@ -33,8 +34,6 @@ RUN apk add --no-cache \
 
 COPY package*.json ./
 RUN npm ci
-COPY .env.build .env
-COPY . .
 RUN npm run build
 
 FROM dunglas/frankenphp:php8.4-alpine
