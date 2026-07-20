@@ -66,7 +66,29 @@ Current responsibilities:
 - property tax assessment, invoice, and account statement flows;
 - treasury settings;
 - background jobs under tenant context;
-- human resources/payroll import code, while that module remains active.
+- human resources/payroll import code, while that module remains active;
+- a JSON API subtree for the Financiero bridge (see below) — this is the one
+  place Private intentionally serves a non-Inertia, server-to-server API
+  rather than staff-facing pages.
+
+#### Financiero Bridge
+
+financiero (this app's legacy predecessor, still running in parallel under
+`docker/dev/financiero/src` for domains not yet migrated into AMS 0.2)
+integrates with AMS over authenticated HTTP, not direct database access. This
+lives entirely inside Private:
+
+- guard `financiero_service` (`config/auth.php`), backed by the central-schema
+  `App\Models\FinancieroServicePrincipal` (Sanctum tokens, scoped abilities);
+- controllers under `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  routed under `/private/api/financiero/*` in `routes/private/api.php`;
+- an embed-login exception: `GET /private/embed/login` sits outside
+  `auth:private` (it establishes the session) but still inside the `private`
+  route group and `tenancy` middleware.
+
+See `docs/current-state.md` and `docs/gaps.md` §6 for the full route/controller
+inventory and remaining migration work (several legacy call sites still use
+raw `Tenant::legacyDatabase()` instead of the bridge).
 
 Private code may assume a tenant has been initialized when running under
 private routes. It should not assume a central admin user exists.

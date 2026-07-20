@@ -219,6 +219,16 @@ Be careful with:
 - tenant credentials;
 - legacy raw data.
 
+For owner identification numbers and names specifically, use
+`App\Shared\Services\PiiRedactor` — tag the model field with
+`HasPiiFields::piiFields()` (see `PropertyOwner` for the precedent) and call
+`$this->redactor->redact($data)` in the Public controller before sending the
+response. Redaction is automatically active on Public routes via the
+`RedactPiiOnPublicRoutes` middleware and a no-op elsewhere, so Private/Admin
+code never needs to opt out. See `gaps.md` §5 for the full mechanism and its
+one known limitation (it isn't automatic — a new controller must remember to
+call `redact()`).
+
 If a Public page needs property data, prefer a public DTO/resource/transformer
 over direct model serialization.
 

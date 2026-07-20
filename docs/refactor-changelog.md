@@ -98,10 +98,13 @@ throughout (`predios`, `avaluos`, `liquidacion`, `estatutos`, etc.).
 **v0.2:** The domain is restructured into distinct layers:
 
 - **Models:** `Property`, `PropertyRecord`, `PropertyOwner`, `Assessment`,
-  `AssessmentDetail`, `Invoice`, `AccountStatement`, `MassInvoiceGeneration`,
-  `MassAccountStatementGeneration`, `Statute`, `RateSetting`, `IncentiveDiscount`,
-  `InterestDiscount`, `PropertyType`, `FiscalUnit`, `FiscalUnitValue`,
-  `InterestRate`, `RateCap`, `RateFilter`.
+  `AssessmentDetail`, `Invoice`, `AccountStatement`,
+  `MassAccountStatementGeneration`, `PersuasiveInvoiceGeneration` (renamed
+  from `MassInvoiceGeneration` on 2026-07-08 — there is no separate "mass
+  regular invoice" feature; the model was always the persuasive/collection
+  invoice batch, just misnamed at first), `Statute`, `RateSetting`,
+  `IncentiveDiscount`, `InterestDiscount`, `PropertyType`, `FiscalUnit`,
+  `FiscalUnitValue`, `InterestRate`, `RateCap`, `RateFilter`.
 - **Calculators** (`app/Private/Calculators/Treasury/PropertyTax/`): pure,
   stateless, receive context objects and return result objects.
 - **Services** (`app/Private/Services/Treasury/`):
@@ -148,15 +151,22 @@ handled mass invoice batch generation. All PDF output used DomPDF.
   `pdf.treasury.property-tax.Invoice`.
 - `AccountStatementController::download()` streams DOMPDF-rendered
   `pdf.treasury.property-tax.AccountStatement`.
-- `MassInvoiceGenerationController` and `MassAccountStatementGenerationController`
-  handle batch generation with Excel exports and event logging.
+- `MassAccountStatementGenerationController` and
+  `PersuasiveInvoiceGenerationController` (renamed from
+  `MassInvoiceGenerationController` — see the Models list above) handle batch
+  generation with Excel exports and event logging. There is no separate
+  "mass regular invoice" controller in v0.2 — see `gaps.md` §2 for the
+  v0.1-mapping caveat this rename raises.
 - Public download routes: citizens can download invoices and account statements
   directly from `/predial/{property}/facturas/{invoice}/descargar` and
   `/predial/{property}/estados/{account_statement}/descargar`.
+- `PropertyTaxBarcodeService` generates the GS1-128 payment barcode (reading
+  bank configuration from financiero's `codigosbarras` table), persisted on
+  `Invoice` and rendered in the PDF via `DNS1DFacade::getBarcodePNG()`.
 
-**Remaining gaps:** GS1-128 barcode not yet implemented; CSV account statement
-export not yet ported; clearance certificate, persuasion invoice, and debt
-forgiveness flows are stubs.
+**Remaining gaps:** CSV account statement export not yet ported; clearance
+certificate and debt forgiveness flows are still stubs (persuasion invoice is
+no longer a gap — see "Persuasive Invoice / Collection Notices" above).
 
 ---
 
@@ -169,9 +179,104 @@ controllers and route wiring.
 
 - Nuvei intentionally dropped.
 - `WompiElectronicPaymentService` and `EcollectElectronicPaymentService`
-  exist but webhook controllers are not yet wired.
+  exist, consolidated behind a single `ElectronicPaymentWebhookController`
+  (`App\Private\Http\Controllers\Api`), wired to
+  `private.api.v1.electronic-payments.webhook`.
+- Ecollect's webhook path verifies `SessionToken` on every call and persists
+  `service_data` in the same write that transitions status (2026-07-15).
+  Wompi's `updateElectronicPayment()` is still an empty stub — see `gaps.md` §3.
 - Public payment flow UI exists (`ElectronicPaymentController::initiate()` and
   `result()`).
+
+---
+
+## Persuasive Invoice / Collection Notices
+
+**v0.1:** `NotificacionesController` served single and mass PDF routes under
+`/notificaciones`, reading a `facturas_masivas` table populated externally
+(no v0.1 writer code). `FacturaPersuasivaController` handled collection
+letters.
+
+**v0.2 (2026-07-09, 2026-07-15):** Rebuilt per v0.2 patterns instead of
+uncommented from the legacy controller. An earlier `PersuasiveNotice` model
+was tried and then deleted outright in favor of reading `PersuasiveInvoice`
+directly. Current shape:
+
+- `PersuasiveInvoice`/`PersuasiveInvoiceGeneration` models, `GenerateMassPersuasiveInvoices`
+  job, inline `MassPersuasiveInvoiceExport` (XLSX produced alongside the PDF
+  bundle in the same job — no separate export step).
+- `PersuasiveInvoiceGenerationController` (staff-facing) and
+  `App\Public\Http\Controllers\Page\LegalNotificationController` (public,
+  under `/notificaciones`) replace the v0.1 controllers.
+- All generated files unified under `private/persuasive-invoices/{id}/` via
+  `Storage::disk('local')`, so the storage backend can change without
+  touching application code.
+
+---
+
+## Financiero Bridge
+
+**v0.1 / early v0.2:** financiero (this app's legacy predecessor, still
+running in parallel under `docker/dev/financiero/src` for domains not yet
+migrated) and AMS integrated by reaching directly into each other's
+databases: financiero ran raw `mysqli` SQL against AMS's tenant databases via
+`Laravel\DB`, and embedded AMS pages in iframes by passing the legacy user's
+**plaintext password as a GET query parameter**. AMS read financiero's own
+database via `Tenant::legacyDatabase()`, consumed by `FinancieroAudit` and
+`FinancieroTreasuryParameters`.
+
+**v0.2 (2026-07-14 onward):** Replaced with authenticated HTTP APIs in both
+directions. Full design record:
+`docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
+
+- New guard `financiero_service` (`config/auth.php`), backed by
+  `App\Models\FinancieroServicePrincipal` (central schema, Sanctum tokens
+  scoped with abilities like `property-tax:read`/`property-tax:write`/`payroll:read`).
+- New AMS-side API surface under `/private/api/financiero/*`
+  (`app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`),
+  covering property search, account statements, assessments, invoices,
+  payment receipts, authorized invoices, agreements, exógena reports,
+  environmental rate settings, and payroll operator settings/raw sheets.
+- Embed login no longer passes a password over the wire: financiero calls
+  `POST /private/api/financiero/embed-tokens` to mint a short-TTL Sanctum
+  token, then `GET /private/embed/login` exchanges it for a real AMS session
+  and redirects with `?embedded=1` (AMS's existing `isEmbedded` Inertia prop
+  convention, previously unused by financiero).
+- financiero's `usuarios` table remains the authority on staff identity; AMS's
+  `PrivateUser` is a mirror. The embed-token flow syncs a missing
+  `PrivateUser` on first embed by verifying the password against financiero's
+  own `/verify-credentials` endpoint — no plaintext password ever reaches
+  AMS's database or logs, and the earlier "AMS credential challenge" round
+  trip was dropped once it was confirmed financiero is already an
+  authenticated server-to-server caller (commit `7500b28d`).
+- AMS's outbound direction (`FinancieroApiClient`, HTTP) replaced
+  `Tenant::legacyDatabase()` for `FinancieroAudit` and
+  `FinancieroTreasuryParameters`. Several other legacy call sites
+  (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`,
+  `PayrollSheetController`, `PredialTransactionContabilidad`,
+  `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage`) still
+  use raw `legacyDatabase()` access — this migration is not finished; see
+  `gaps.md` §6.
+- The custom `App\Models\PersonalAccessToken` model was removed in favor of
+  Sanctum's default, as part of wiring the embed-token flow (commit `9e3d3ce6`).
+
+---
+
+## Agreement / Payment-Plan Domain
+
+**v0.1:** `predial_acuerdos`/`predial_abonos` — installment payment
+agreements spanning multiple properties and fiscal years — lived entirely in
+financiero (`ReciboTrait.php`/`LiquidacionTrait.php`), with no AMS-side
+concept at all.
+
+**v0.2 (2026-07-15):** New `Agreement`/`AgreementInstallment`/`AgreementPayment`
+models (`app/Private/Models/Treasury/PropertyTax/`), following the same
+polymorphic `document`/`property_tax_assessments_documents` pivot pattern
+already used by `Invoice`/`AccountStatement`/`PersuasiveInvoice`.
+`PropertyTaxDocumentGenerationService::createAgreementFromAccountStatement()`
+builds an agreement and its installments from an existing account statement.
+Currently wired only to the Financiero API bridge (`AgreementController`,
+`AgreementPaymentController`) — no staff-facing Inertia UI exists yet.
 
 ---
 
@@ -192,8 +297,10 @@ the frontend tree. Ziggy `route()` helper used for all navigation.
   extracted to `resources/js/public/components/`.
 - Flash message keys namespaced per subapp; `raw_error` removed from shared
   Inertia props.
-- Assessment pages removed; assessment data is embedded in invoice and account
-  statement create/show pages.
+- Assessment pages (`resources/js/private/pages/treasury/assessments/{Index,Show}.vue`)
+  were reintroduced as real staff-facing pages (2026-07-15), reversing an
+  earlier decision to embed assessment data only in invoice/account-statement
+  flows.
 - Number formatting utilities extracted to `resources/js/shared/formatting/numbers.ts`.
 
 ---

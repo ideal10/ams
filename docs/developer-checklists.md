@@ -68,7 +68,8 @@ Use these checklists when implementing or reviewing AMS work.
 
 ## Adding a Treasury Setting
 
-1. Create the model under `app/Private/Models/Treasury/Settings`.
+1. Create the model under `app/Private/Models/Treasury/PropertyTax` (unprefixed
+   class name — see `docs/naming-and-language.md`).
 2. Add date range traits if the setting is time-bound.
 3. Add relationships to dependent settings.
 4. Add controller under

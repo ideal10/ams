@@ -55,8 +55,9 @@ changes, especially:
 - `docs/README.md`;
 - `docs/project-orientation.md`;
 - `docs/architecture.md`;
-- `docs/refactor-playbook.md`;
-- `docs/naming-and-language.md`;
+- `docs/naming-and-language.md` (see `docs/refactor-changelog.md` for historical
+  v0.1→v0.2 decisions; migration classification guidance lives in
+  `docs/developer-checklists.md`);
 - `docs/backend-guide.md`;
 - `docs/frontend-guide.md`;
 - `docs/treasury-property-tax.md`;
@@ -64,6 +65,9 @@ changes, especially:
 - `docs/testing-and-verification.md`;
 - `docs/local-development.md`;
 - `docs/developer-checklists.md`.
+
+This mirrors `.ai/guidelines/ams-internal-docs.md`, which is the actual source
+Boost reads — keep the two in sync when either changes.
 
 ## Expected Agent Workflow
 

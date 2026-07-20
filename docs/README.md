@@ -92,9 +92,11 @@ Use the new domain language:
 - `Property`, not `Predio`;
 - `PropertyRecord`, not `PredioInformacion` or `Avaluo`;
 - `PropertyOwner`, not `PredioPropietario`;
-- `PropertyTaxAssessment`, not ad hoc `Liquidacion` arrays for new work;
-- `PropertyTaxInvoice`, `PropertyTaxAccountStatement`, and
-  `PropertyTaxClearanceCertificate` for explicit documents and outcomes.
+- `Assessment` (`App\Private\Models\Treasury\PropertyTax\Assessment`), not ad
+  hoc `Liquidacion` arrays for new work;
+- `Invoice`, `AccountStatement`, and `ClearanceCertificate` (all namespaced
+  under `Treasury\PropertyTax`, hence unprefixed — see
+  `docs/naming-and-language.md`) for explicit documents and outcomes.
 
 Legacy terms may still exist in code that has not been migrated. Do not copy
 those names into new code unless the task is an explicit compatibility adapter.

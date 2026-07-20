@@ -10,7 +10,7 @@ Read the relevant internal docs first:
 1. [docs/README.md](docs/README.md)
 2. [docs/project-orientation.md](docs/project-orientation.md)
 3. [docs/architecture.md](docs/architecture.md)
-4. [docs/refactor-playbook.md](docs/refactor-playbook.md)
+4. [docs/refactor-changelog.md](docs/refactor-changelog.md)
 5. [docs/naming-and-language.md](docs/naming-and-language.md)
 6. [docs/testing-and-verification.md](docs/testing-and-verification.md)
 

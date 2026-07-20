@@ -56,38 +56,62 @@ Use `HumanResources` for the refactored human resources module. The old
 
 New domain names should be explicit and boring.
 
-Preferred property-tax names:
+Preferred property-tax names. Models namespaced under
+`App\Private\Models\Treasury\PropertyTax` use short, unprefixed class names —
+the namespace itself carries the `PropertyTax` context, so the class is
+`Invoice`, not `PropertyTaxInvoice`. Models directly under
+`App\Private\Models\Treasury` (no `PropertyTax` sub-namespace) keep an
+explicit prefix where needed to stay unambiguous:
 
 - `Property`;
 - `PropertyRecord`;
 - `PropertyOwner`;
 - `PropertyType`;
-- `PropertyTaxStatute`;
-- `PropertyTaxRateSetting`;
-- `PropertyTaxRateFilter`;
-- `PropertyTaxRateCap`;
-- `PropertyTaxEconomicDestination`;
-- `PropertyTaxIncentiveDiscount`;
-- `PropertyTaxInterestDiscount`;
-- `InterestRate`;
-- `CurrencyUnit`;
-- `CurrencyUnitRange`;
-- `CurrencyUnitValue`;
-- `PropertyTaxAssessment`;
-- `PropertyTaxAssessmentDetail`;
-- `PropertyTaxInvoice`;
-- `PropertyTaxAccountStatement`;
-- `PropertyTaxClearanceCertificate`;
-- `PropertyTaxForgiveness`;
-- `ElectronicPayment`;
+- `Statute` (`Treasury\PropertyTax\Statute`);
+- `RateSetting`;
+- `RateFilter`;
+- `RateCap`;
+- `EconomicDestination`;
+- `IncentiveDiscount`;
+- `InterestDiscount`;
+- `InterestRate` (`Treasury\InterestRate`, not under `PropertyTax`);
+- `FiscalUnit`;
+- `FiscalUnitRange`;
+- `FiscalUnitValue`;
+- `Assessment`;
+- `AssessmentDetail`;
+- `Invoice`;
+- `AccountStatement`;
+- `ClearanceCertificate`;
+- `Forgiveness`;
+- `Agreement`, `AgreementInstallment`, `AgreementPayment`;
+- `AuthorizedInvoice`;
+- `PaymentReceipt`;
+- `PersuasiveInvoice`, `PersuasiveInvoiceGeneration`;
+- `ElectronicPayment` (`Treasury\ElectronicPayment`, not under `PropertyTax`);
 - `ElectronicPaymentSetting`;
 - `PropertyDataImportResult`;
 - `PropertyDataImportResultDetail`.
 
+Frontend TypeScript types are a partial exception — they keep the
+`PropertyTax` prefix even for these namespace-qualified backend models (e.g.
+`resources/js/private/types/treasury/PropertyTaxAssessment.ts` mirrors backend
+`Assessment`), since the frontend types folder isn't namespaced the same way.
+Don't infer the backend class name from the frontend type name or vice versa.
+
+Non-model classes stay prefixed regardless of namespace when they name a
+domain-wide workflow rather than a document/setting: services
+(`PropertyTaxCalculationService`, `PropertyTaxDocumentGenerationService`,
+`PropertyTaxDueDateResolver`, `PropertyTaxBarcodeService`), the top-level
+calculator (`PropertyTaxCalculator`, as distinct from the unprefixed
+`FiscalYearAssessmentCalculator`/`AssessmentDetailCalculator` it composes),
+and enums (`RateSettingType`, `RateFilterType`, `RateCapType` — these are
+unprefixed too, matching the model convention, not the service one).
+
 `PropertyTaxPaymentTransaction` and `PropertyTaxEconomicDestinationCode` have
 been retired during the property-tax refactor. Use `ElectronicPayment` for
 new payment transactions and fold economic-destination code data into
-`PropertyTaxEconomicDestination`.
+`EconomicDestination`.
 
 Avoid overloaded generic names:
 
@@ -101,7 +125,7 @@ Avoid overloaded generic names:
 
 Use Laravel conventions:
 
-- models are singular nouns: `PropertyTaxAssessment`;
+- models are singular nouns: `Assessment` (`Treasury\PropertyTax\Assessment`);
 - controllers end in `Controller`: `PropertyController`;
 - jobs use imperative or event/process names: `GenerateFacturaMasiva` currently
   exists, but new jobs should prefer English domain names where practical;
@@ -112,8 +136,8 @@ Use Laravel conventions:
 - policies end in `Policy`;
 - form requests describe the action:
   `StoreTenantRequest`, `UpdateTenantRequest`;
-- enums describe the value set:
-  `PropertyTaxRateSettingType`.
+- enums describe the value set: `RateSettingType`, `RateFilterType`,
+  `RateCapType` (unprefixed, matching the model convention above).
 
 For new code, keep namespaces aligned with the path.
 
@@ -242,7 +266,9 @@ Rename as part of an intentional migration boundary.
 Acceptable:
 
 - keep `PrescripcionController` temporarily if the route/page is still legacy;
-- add a new `PropertyTaxForgiveness` service when migrating the behavior.
+- build out the `Forgiveness` model (currently a stub, see `gaps.md` §2) when
+  migrating the behavior, rather than extending `PrescripcionController` in
+  place.
 
 Not acceptable:
 
@@ -259,7 +285,7 @@ legal domain are Spanish-speaking.
 
 Internal code:
 
-- `PropertyTaxClearanceCertificate`.
+- `ClearanceCertificate`.
 
 UI text:
 
@@ -267,7 +293,7 @@ UI text:
 
 Internal code:
 
-- `PropertyTaxAssessment`.
+- `Assessment`.
 
 UI text:
 

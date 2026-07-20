@@ -65,7 +65,31 @@ Responsabilidades actuales:
 - generación masiva de facturas y estados de cuenta;
 - configuración de tesorería;
 - jobs de fondo bajo contexto tenant;
-- importación de nóminas de Recursos Humanos.
+- importación de nóminas de Recursos Humanos, mientras ese módulo siga activo;
+- un subárbol de API JSON para el Financiero Bridge (ver abajo) — este es el
+  único lugar donde Private sirve intencionalmente una API servidor-a-servidor
+  que no es Inertia, en lugar de páginas para el funcionario.
+
+#### Financiero Bridge
+
+financiero (el predecesor legacy de esta app, que sigue corriendo en paralelo
+bajo `docker/dev/financiero/src` para los dominios aún no migrados a AMS 0.2)
+se integra con AMS mediante HTTP autenticado, no acceso directo a base de
+datos. Esto vive enteramente dentro de Private:
+
+- el guard `financiero_service` (`config/auth.php`), respaldado por
+  `App\Models\FinancieroServicePrincipal` del esquema central (tokens de
+  Sanctum con abilities delimitadas);
+- controladores bajo
+  `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  enrutados bajo `/private/api/financiero/*` en `routes/private/api.php`;
+- una excepción de embed-login: `GET /private/embed/login` queda fuera de
+  `auth:private` (porque es la ruta que establece la sesión) pero sigue dentro
+  del grupo de rutas `private` y del middleware `tenancy`.
+
+Ver `../gaps.md` §6 para el inventario completo de rutas/controladores y el
+trabajo de migración restante (varios puntos de código legacy todavía usan
+`Tenant::legacyDatabase()` directamente en lugar del bridge).
 
 El código Private puede asumir que un tenant está inicializado cuando corre bajo
 rutas Private. No debe asumir que existe un AdminUser.

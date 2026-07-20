@@ -3,13 +3,18 @@
 This document records the state of the 0.2 branch as observed during the
 documentation pass. It is meant to help developers understand what is stable,
 what is transitional, and where not to overfit assumptions. Last updated
-2026-07-02. See `refactor-changelog.md` for a structured v0.1 → v0.2 diff.
+2026-07-20 (re-audited against code as of commit `ebd800db`; several claims
+below were corrected — most notably, assessment pages were reintroduced, not
+removed, and a new Financiero HTTP bridge subsystem now exists). See
+`refactor-changelog.md` for a structured v0.1 → v0.2 diff and `gaps.md` for
+the outstanding-work tracker.
 
 ## Branch Context
 
 Current working branch:
 
-- `feature/ui` (long-running feature branch off `develop/v0.2`).
+- `develop/v0.2`. The earlier long-running `feature/ui` branch has since been
+  merged into it.
 
 Historical baseline:
 
@@ -42,10 +47,21 @@ The 0.2 branch is significantly different from `main`. It introduces:
 - flash message keys namespaced per subapp (`admin.`, `private.`, `public.`)
   to prevent cross-subapp session leakage; `raw_error` removed from shared
   Inertia flash props;
-- mass invoice and account statement generation pipelines (controllers,
-  routes, frontend pages, Excel exports, event logging);
+- mass account statement and persuasive/collection invoice generation
+  pipelines (controllers, routes, frontend pages, Excel exports, event
+  logging) — no separate "mass regular invoice" pipeline exists;
 - public portal redesigned with an emerald design system and atomic component
-  library (`resources/js/public/components/`).
+  library (`resources/js/public/components/`);
+- a **Financiero HTTP bridge**: financiero (this app's legacy predecessor,
+  still running in parallel under `docker/dev/financiero/src` for domains not
+  yet migrated) and AMS now integrate over authenticated HTTP APIs instead of
+  reaching directly into each other's databases. See "Financiero Bridge"
+  below and `gaps.md` §6 for the full inventory;
+- an `Agreement`/`AgreementInstallment`/`AgreementPayment` payment-plan domain
+  (installment agreements against property tax debt), wired to the Financiero
+  bridge — see `gaps.md` §7;
+- Sanctum's default `PersonalAccessToken` is now used directly; the earlier
+  custom `App\Models\PersonalAccessToken` model was removed.
 
 ## Working Tree Caveat
 
@@ -101,12 +117,15 @@ Current files:
 Active private web route inclusion:
 
 - auth routes;
-- Treasury routes.
+- Treasury routes;
+- `GET /private/embed/login` (`EmbedLoginController`) — outside `auth:private`
+  by design, since it establishes the session (see "Financiero Bridge" below).
 
 Private API currently exposes:
 
 - `private.api.v1.ziggy`;
-- an empty `auth:private:api` group.
+- an empty `auth:private:api` group;
+- `private.api.financiero.*` — see "Financiero Bridge" below.
 
 Active private Treasury routes (under prefix `private.treasury.`):
 
@@ -116,17 +135,51 @@ Active private Treasury routes (under prefix `private.treasury.`):
 - FiscalUnitValue store/update/destroy/activeToggle;
 - InterestRate CRUD (no show) + activeToggle;
 - Property index/show + trashedToggle + mainOwnerToggle;
+- PropertyDataImportResult CRUD-style resource + `.file`;
 - Invoice index (flat) + nested `properties.invoices.*` (index, create, store,
   show, destroy, trashedToggle, download);
 - AccountStatement index (flat) + nested `properties.account_statements.*`
   (index, create, store, show, download);
-- MassInvoiceGeneration index/create/store/show/download;
 - MassAccountStatementGeneration index/create/store/show/download;
+- PersuasiveInvoiceGeneration index/create/store/show + downloadXlsx +
+  downloadBundle;
+- Notification index (staff counterpart to the public legal-notification
+  flow);
+- Assessment: `properties.assessments.index`, `properties.assessments.create`
+  (calculation preview), `assessments.show` — real Inertia pages, not removed
+  (see "Private Frontend" below);
 - Settings group (`property_tax_settings.*`): PropertyType, InterestDiscount,
-  Statute, RateSetting, IncentiveDiscount — all except show + activeToggle.
+  Statute, RateSetting, RateFilter, RateCap, IncentiveDiscount — all except
+  show + activeToggle; Statute/RateFilter/RateCap/RateSetting additionally
+  expose a `.debug` endpoint for previewing evaluation against sample input.
+
+Stub-only routes rendering `treasury/ComingSoon` (no real controller behind
+them yet): `predial_igac_updates`, `update_igac`, `cartera_predials` (debt
+forgiveness), `paz_y_salvos` (clearance certificate). `EconomicDestinationController`
+exists but is wired to no route at all.
 
 The file retains a large commented legacy route block. Treat that block as
 reference material only.
+
+### Financiero Bridge
+
+New since 2026-07-14 (see `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`
+and `gaps.md` §6 for full detail). financiero (this app's legacy predecessor)
+and AMS now integrate over authenticated HTTP APIs instead of reaching
+directly into each other's databases:
+
+- Guard `financiero_service` (`config/auth.php`), backed by
+  `App\Models\FinancieroServicePrincipal` (central schema, Sanctum tokens with
+  scoped abilities).
+- `routes/private/api.php`, prefix `/private/api/financiero`: property-tax and
+  payroll endpoints under `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+- Embed-login flow: financiero mints a short-TTL token via
+  `EmbedTokenController`, then `GET /private/embed/login` establishes the AMS
+  session and redirects with `?embedded=1`.
+- AMS-to-financiero direction (`FinancieroApiClient`, HTTP) backs
+  `FinancieroAudit` and `FinancieroTreasuryParameters`; several other legacy
+  call sites still use raw `Tenant::legacyDatabase()` (see `gaps.md` §6 for the
+  list) — the bridge migration is not finished.
 
 ### Public
 
@@ -179,14 +232,24 @@ Current migrated pages include:
 - Invoice index (flat) and nested property invoices (create, show);
 - Account statement index (flat) and nested property account statements
   (create, show);
-- Mass invoice generation (index, create, show);
 - Mass account statement generation (index, create, show);
+- Persuasive invoice generation (index, create, show) — note: this page tree
+  was renamed from "mass invoice generation" on 2026-07-08; there is no
+  separate mass-regular-invoice feature (see `gaps.md` §2);
+- Assessment pages (`resources/js/private/pages/treasury/assessments/{Index,Show}.vue`);
 - Treasury settings pages: fiscal units, interest rates, interest discounts,
-  property types, statutes, rate settings, incentive discounts.
+  property types, statutes, rate settings, rate filters, rate caps, incentive
+  discounts.
 
-Note: Assessment pages (`AssessmentController`, assessment Vue pages, and legacy
-assessment PDF blades) were removed. Assessments are now embedded in the invoice
-and account statement create/show flows.
+Note: assessment pages were reintroduced as real staff-facing pages (commit
+`6fee31ab`, 2026-07-15) — an earlier version of this document said they had
+been removed and folded into invoice/account-statement flows; that is no
+longer accurate. `AssessmentController` under
+`app/Private/Http/Controllers/Treasury/PropertyTax/` renders `Index.vue`
+(list + calculation preview) and `Show.vue` (detail breakdown). A second,
+separate `AssessmentController` exists under
+`app/Private/Http/Controllers/Api/Financiero/PropertyTax/` — a JSON endpoint
+for the Financiero bridge, not a page controller. Do not confuse the two.
 
 Current transitional pages:
 
@@ -241,9 +304,15 @@ Current Private backend contains:
 
 - tenant users;
 - Treasury models, controllers, jobs, helpers, services, policies;
-- Human Resources payroll sheet parsing models/controllers;
+- Human Resources payroll sheet parsing models/controllers (thin — full
+  payroll parsing/approval stays in financiero; see `gaps.md` §0);
 - payment processing controllers;
-- Treasury calculation services.
+- Treasury calculation services;
+- Agreement/payment-plan models (`Agreement`, `AgreementInstallment`,
+  `AgreementPayment`) — see `gaps.md` §7;
+- a Financiero API bridge subtree (`app/Private/Http/Controllers/Api/Financiero/`)
+  — JSON controllers consumed by financiero, not by AMS's own Vue pages; see
+  "Financiero Bridge" above.
 
 Private Treasury is the most important WIP surface.
 
@@ -274,20 +343,43 @@ These inconsistencies are known and should not be copied into new work:
 - some old Spanish class names remain in policies, jobs, helpers, and
   transitional pages;
 - legacy controllers (`FacturaMasivaController`, `CarteraPredialController`,
-  `NotificacionesController`, `PrescripcionController`, `PazYSalvoController`,
-  `UpdateIgacController`, `PredialIgacUpdateController`) still exist in the
-  codebase but are not wired in v0.2 routes;
-- payment controllers (`EcollectWebhookController`, `WompiWebhookController`)
-  have incorrect namespaces and are not wired to any route;
+  `PrescripcionController`, `PazYSalvoController`, `UpdateIgacController`,
+  `PredialIgacUpdateController`) still exist in the codebase; their v0.2
+  routes (`cartera_predials`, `paz_y_salvos`, `update_igac`,
+  `predial_igac_updates`) render a `treasury/ComingSoon` placeholder instead
+  of calling them — do not wire a route directly to one of these controllers
+  as a shortcut, build the v0.2-native replacement instead (`NotificacionesController`
+  has already been fully replaced this way — see `gaps.md` §2 — treat it as
+  the model to follow, not a still-open example);
+- webhook handling has been consolidated into a single
+  `App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController`,
+  correctly namespaced and wired to `private.api.v1.electronic-payments.webhook`
+  — the earlier wrong-namespace/unwired state is resolved, but
+  `WompiElectronicPaymentService::updateElectronicPayment()` is still an
+  empty stub (see `gaps.md` §3);
+- several legacy call sites still use `tenant()->legacyDatabase()` directly
+  instead of the new Financiero HTTP bridge (`PropertyTaxBarcodeService`,
+  `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
+  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
+  `FinancieroPropertyTaxAssessmentStorage` — see `gaps.md` §6);
 - tests are partially covered — see `gaps.md` testing section for specifics.
 
 ## Current High-Risk Areas
 
 ### Public Data Exposure
 
-Public property routes work with Private Treasury models and currently have no
-systematic PII redaction. Any change that adds fields to serialized models can
-affect public exposure. See `gaps.md` PII section.
+Public property routes work with Private Treasury models. Systematic PII
+redaction does exist (`App\Shared\Services\PiiRedactor`, `HasPiiFields`,
+`PiiMaskType`, auto-activated on Public routes via
+`RedactPiiOnPublicRoutes` middleware — see `gaps.md` §5 for the full
+mechanism), and `PropertyOwner` is tagged and redacted on the property
+search/detail and legal-notification listing pages. But it is **not
+automatic for every field on every model** — it requires each controller to
+explicitly call `$this->redactor->redact(...)` on what it returns. Any change
+that adds a new public code path serializing `Property`/`PropertyOwner` (or
+adds new sensitive fields to `PropertyOwner::piiFields()`) must remember to
+do the same redact step; there is no compile-time or automatic guarantee.
+See `gaps.md` §5.
 
 ### Property Tax Calculation Boundaries
 

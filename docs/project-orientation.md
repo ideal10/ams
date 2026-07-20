@@ -33,14 +33,30 @@ Primary product capabilities currently visible in the codebase:
 - property records, owners, and yearly records;
 - property tax settings: statutes, rate settings, rate filters, rate caps,
   property types, economic destinations, incentives, interest discounts,
-  interest rates, and currency units;
-- property tax assessment calculation;
-- account statement creation and display surfaces;
-- invoice and payment-processing scaffolding;
+  interest rates, and fiscal units (formerly "currency units" — renamed
+  stack-wide);
+- property tax assessment calculation, including rate caps and discount
+  interactions (see `treasury-property-tax.md`, `gaps.md` §1);
+- invoice, account statement, mass-generation, and persuasive-invoice
+  (collection notice) document flows, including GS1-128 barcodes;
+- electronic payment processing (Ecollect fully wired; Wompi partially — see
+  `gaps.md` §3);
+- an `Agreement`/`AgreementInstallment`/`AgreementPayment` payment-plan domain
+  (installment agreements against property tax debt), currently reachable
+  only through the Financiero API bridge (`gaps.md` §7);
+- a Financiero HTTP bridge (`gaps.md` §6) replacing direct cross-database
+  access between AMS and financiero (this app's legacy predecessor, still
+  running in parallel under `docker/dev/financiero/src` for domains not yet
+  migrated) — property-tax reads/writes, payroll reads, embed-token login;
 - PDF templates for financial documents;
-- raw payroll sheet parsing for the Human Resources module, currently less
-  central than Treasury;
+- raw payroll sheet parsing/settings for the Human Resources module via the
+  Financiero bridge — full payroll parsing/approval intentionally stays in
+  financiero rather than being ported into AMS 0.2 (see `gaps.md` §0);
 - migration support from the DFU work area when present under `ams-dfu/`.
+
+Still stub-only (routed to a placeholder page, not real functionality):
+clearance certificates (Paz y Salvo) and debt forgiveness (Prescripción) —
+see `gaps.md` §2.
 
 ## Current Branch State
 
