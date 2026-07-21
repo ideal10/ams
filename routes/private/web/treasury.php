@@ -172,5 +172,12 @@ Route::name('treasury.')->prefix('treasury')
                 ->except(['show']);
             Route::patch('incentive_discounts/{incentive_discount}/active_toggle', [PropertyTax\IncentiveDiscountController::class, 'activeToggle'])
                 ->name('incentive_discounts.active_toggle');
+
+            Route::resource('economic_destinations', PropertyTax\EconomicDestinationController::class)
+                ->withTrashed()
+                ->except(['show', 'destroy']);
+            Route::patch('economic_destinations/{economic_destination}/trashed_toggle', [PropertyTax\EconomicDestinationController::class, 'trashedToggle'])
+                ->withTrashed()
+                ->name('economic_destinations.trashed_toggle');
         });
     });

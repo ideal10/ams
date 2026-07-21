@@ -2,8 +2,8 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -13,14 +13,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property int $id
  * @property string $name
- * @property Collection $codes
+ * @property bool $is_trashed
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class EconomicDestination extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, TrashedAttribute;
 
     protected $table = 'property_tax_economic_destinations';
 
