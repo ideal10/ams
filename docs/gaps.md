@@ -8,46 +8,71 @@ and 2026-07-19 (GS1-128 barcode, PersuasiveInvoice rebuild, Ecollect webhook
 hardening) and a new Financiero bridge integration + Agreement/payment-plan
 domain were added that this report did not previously track (see §6 and §7).
 
-## NEXT SESSION — Migration-Blocking Gaps (highest priority, verified 2026-07-20)
+## Migration-Blocking Gaps — closed 2026-07-20
 
-These four open items are the only ones confirmed to require an actual schema
-migration, not just service/controller code. Do these first, in one session
-if possible, since the first two block real staff-facing features and the
-schemas involved are genuinely near-empty stubs (verified by reading the
-tenant migration directly, not inferred):
+The four items flagged in the prior session as needing a schema migration are
+now resolved (verified by direct code/test inspection, not inferred):
 
-1. **Clearance certificate (`property_tax_clearance_certificates`)** — current
-   columns are only `id`, `ip`, `private_user_id`, soft-deletes, timestamps.
-   No property/assessment reference, no consecutive number, no issued-date,
-   no signature reference. A real migration is needed before the model,
-   service, or controller can be built out (see §2).
-2. **Debt forgiveness (`property_tax_forgiveness`)** — current columns are
-   `id`, `reason`, a literal `// ...` placeholder comment (the migration
-   itself was left unfinished), `ip`, `forgiven_at`, soft-deletes,
-   timestamps. No property/assessment reference, no consecutive number, no
-   accounting linkage. Same situation as clearance certificates (see §2).
-3. **`Statute` ambiental fields** — `property_tax_statutes` has no
-   `ambiental_predial`/`ambiental_tarifa`/`ambiental_tasa`/`vigencia_hasta`
-   columns at all (confirmed absent from the migration). Needed to unblock
-   `teso-reconocimientoPredial.php`'s Financiero-bridge migration (see §6/§7
-   checklist — this was already tracked but not previously flagged as a
-   migration item specifically).
-4. **`PayrollOperatorSetting` — new finding, not previously tracked.** The
-   2026-07-14 bridge plan explicitly decided this should become a proper
-   tenant-scoped model/table ("reimplement as a proper tenant-scoped concept
-   now rather than perpetuating the central placement... new migration in
-   the tenant schema, not central"). That migration was **never done** —
-   `PayrollOperatorSettingController::show()`/`update()`
-   (`app/Private/Http/Controllers/Api/Financiero/HumanResources/PayrollOperatorSettingController.php`)
-   still reads/writes `tenant()->payroll_operator`, which is stored in the
-   **central** `tenants.data` JSON blob (`app/Models/Tenant.php:52`) —
-   exactly the anti-pattern the plan said to fix. Needs: a new tenant-schema
-   migration + model (e.g. `PayrollOperatorSetting`), the controller
-   switched to read/write it instead of `tenant()->payroll_operator`, and a
-   data migration/cutover plan for any tenant that already has a value set
-   in the central JSON blob.
+1. **Clearance certificate (`property_tax_clearance_certificates`)** — DONE.
+   Migration extended with `property_id` (FK → `properties`), `consecutive`,
+   `valid_until`, `purpose`. Full build: `ClearanceCertificate` model
+   (`property()`/`issuer()` relations), `ClearanceCertificateController`
+   (index/create/store/show/download/trashedToggle, nested under
+   `properties.clearance_certificates`), Vue pages under
+   `resources/js/private/pages/treasury/properties/clearance-certificates/`,
+   PDF view (`pdf.treasury.property-tax.ClearanceCertificate`). Signer
+   name/title come from the Financiero bridge (`FinancieroTreasuryParameters`
+   → financiero's `firmaspdf_det WHERE idfirmas = 8`), not a new AMS field —
+   Financiero already owned that data. `MigrateDFU::migrateClearanceCertificates()`
+   updated to populate the new columns from v0.1's `paz_y_salvos.data` JSON
+   blob. Tests: `tests/Private/Feature/ClearanceCertificateControllerTest.php`.
+2. **Debt forgiveness (`property_tax_forgiveness`)** — DONE, with one addition
+   beyond the original scope: every new forgiveness now **requires an
+   uploaded audit-proof document** (PDF/image, stored via `Storage`,
+   `document_path`/`document_filename` columns — nullable at the DB level so
+   DFU-migrated historical rows, which never had one, don't violate a NOT
+   NULL constraint; `MigrateDFU` logs an info note per migrated row instead of
+   a blocking warning). Migration extended with `property_id` (FK →
+   `properties`, **not** `invoice_id` — v0.1 itself dropped that FK in a
+   later migration in favor of a decoupled shape), `years` (json),
+   `amount`, `resolution_number`, `consecutive`, the two document columns.
+   `forgiven_at` was **dropped** (redundant with `created_at`). Full build:
+   `Forgiveness` model, `ForgivenessController` (adds `downloadDocument()`),
+   Vue pages with a required file input, PDF view. The accounting voucher
+   now pushes to Financiero via a new dedicated endpoint
+   (`api/forgiveness-vouchers.php` + `FinancieroForgivenessVoucher` service),
+   non-blocking. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
+3. **`Statute` ambiental fields** — **already resolved before this session
+   started; the prior "NEXT SESSION" note was stale.** `RateSetting`
+   (`type=environmental`) plus the bridge endpoint
+   `RateSettingController::environmental()` already replace the legacy
+   `estatutos.ambiental_*`/`vigencia_hasta` lookup — confirmed tested
+   (`tests/Private/Feature/Api/Financiero/RateSettingControllerTest.php`) and
+   confirmed in active use by
+   `docker/dev/financiero/src/tesoreria/reconocimiento_predial/buscar/teso-reconocimientoPredial.php`
+   via `AMS\PropertyTax::getEnvironmentalRateSetting()`. No `Statute` schema
+   change was ever needed — the ambiental surtax lives on `RateSetting`, same
+   as `fire_department`/`street_lighting`.
+4. **`PayrollOperatorSetting`** — **dropped by explicit decision**, not
+   built. Re-evaluated this session: keeping `payroll_operator` on the
+   central `tenants.data` JSON blob (current behavior) was judged simpler
+   than standing up a new tenant-scoped table for a single low-traffic
+   setting. No migration, no model, no controller change. If this is
+   revisited later, start from `PayrollOperatorSettingController`
+   (`app/Private/Http/Controllers/Api/Financiero/HumanResources/PayrollOperatorSettingController.php`).
 
-Lower-confidence candidate, worth a quick look but not confirmed: migrating
+Unrelated cleanup done in the same session: the generic
+`FinancieroAudit`/`api/audit-entries.php` bridge (only used by
+`PayrollSheetController` for "payroll sheet uploaded/voided" audit entries)
+was replaced with a narrow, purpose-built `api/payroll-sheet-audit.php` +
+`FinancieroPayrollSheetAudit` service, matching the single-purpose-endpoint
+convention used everywhere else in the bridge. Also discovered but **not**
+fixed (pre-existing, unrelated): `app/Private/Models/HumanResources/PayrollSheet.php`
+points at a `raw_planillas` table that doesn't exist anywhere in the tenant
+schema migrations — `PayrollSheetController` is currently non-functional
+end-to-end. Flagged for a future session, not touched here.
+
+Lower-confidence candidate, still not confirmed: migrating
 `PropertyTaxBarcodeService`'s bank/barcode config off `codigosbarras`
 (legacy DB) *might* need a new AMS-side settings table if the fix direction
 is "v0.2-native setting" rather than "read via the bridge" — check which
@@ -216,15 +241,22 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 ---
 
-### OPEN — HIGH PRIORITY — Clearance certificate (Paz y Salvo)
+### CLOSED — Clearance certificate (Paz y Salvo)
 
 **v0.1:** Full CRUD + DomPDF output with signature query from legacy DB.
 
-**v0.2:** `ClearanceCertificate` model exists as an empty stub (no fillable, no relationships). `PazYSalvoController` still exists and is still legacy (unwired to it). The route (`private.treasury.paz_y_salvos.index`) now renders a `treasury/ComingSoon` placeholder page rather than being entirely absent, but no real clearance-certificate functionality is reachable.
-
-**Priority raised 2026-07-20** (was tracked alongside debt forgiveness at the same priority; flagged as higher-priority in review). **Confirmed migration-blocked**: the `property_tax_clearance_certificates` table (verified in `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`) has only `id`, `ip`, `private_user_id`, soft-deletes, and timestamps — no property/assessment reference, consecutive number, issued-date, or signature reference. A schema migration must land before the model/service/controller work can start. See the "NEXT SESSION" section at the top of this file.
-
-**Fix:** Implement full clearance certificate flow: model → service → controller → route → PDF.
+**v0.2 (closed 2026-07-20):** Full v0.2-native implementation built: `ClearanceCertificate`
+model (`property_id`, `consecutive`, `valid_until`, `purpose`, `property()`/`issuer()`
+relations), `ClearanceCertificateController` (nested under `properties.clearance_certificates`:
+index/create/store/show/download/trashedToggle), Vue pages under
+`resources/js/private/pages/treasury/properties/clearance-certificates/`, PDF view
+(`resources/views/pdf/treasury/property-tax/ClearanceCertificate.blade.php`). The signer
+name/title shown on the PDF are fetched live from Financiero (`FinancieroTreasuryParameters`
+→ `firmaspdf_det WHERE idfirmas = 8`) rather than stored as a new AMS field, since Financiero
+already owns that data — same pattern as the existing `treasurer_name` lookup.
+`PazYSalvoController` (the old legacy controller referencing non-existent model classes,
+`routes/public/web.php:31-96`) remains dead/commented-out code, untouched. Tests:
+`tests/Private/Feature/ClearanceCertificateControllerTest.php`.
 
 ---
 
@@ -243,15 +275,24 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 ---
 
-### OPEN — HIGH PRIORITY — Debt forgiveness (Prescripción)
+### CLOSED — Debt forgiveness (Prescripción)
 
 **v0.1:** Full CRUD + import + accounting entries via `ContabilidadPrescripcion`.
 
-**v0.2:** `Forgiveness` model is still a bare stub. `PrescripcionController` and `ContabilidadPrescripcion` still exist and still call `tenant()->legacyDatabase()` directly — unmigrated. The route (`private.treasury.cartera_predials.index`) now renders a `treasury/ComingSoon` placeholder page instead of being fully unwired, but no real forgiveness functionality is reachable.
-
-**Priority raised 2026-07-20** (alongside clearance certificate — both flagged higher-priority in review). **Confirmed migration-blocked**: the `property_tax_forgiveness` table (verified in `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`) has only `id`, `reason`, a literal unfinished `// ...` placeholder comment left in the migration itself, `ip`, `forgiven_at`, soft-deletes, and timestamps — no property/assessment reference, consecutive number, or accounting linkage. A schema migration must land before the model/service/controller work can start. See the "NEXT SESSION" section at the top of this file.
-
-**Fix:** Full v0.2 implementation: build out `Forgiveness` from stub → service → controller → route, migrating away from legacy models.
+**v0.2 (closed 2026-07-20):** Full v0.2-native implementation built: `Forgiveness` model
+(`property_id` — not `invoice_id`; v0.1 itself dropped that FK in a later migration in
+favor of a decoupled shape — `years` json, `amount`, `resolution_number`, `consecutive`,
+`document_path`/`document_filename`), `ForgivenessController` (nested under
+`properties.forgiveness`: index/create/store/show/download/downloadDocument/trashedToggle),
+Vue pages, PDF view. **New requirement beyond the original v0.1 behavior**: every forgiveness
+now requires an uploaded audit-proof document (PDF/image) at creation time — the columns are
+nullable at the DB level only so DFU-migrated historical rows (which never had one) don't
+violate a constraint. The accounting voucher (previously written directly into Financiero's
+`comprobante_cab`/`comprobante_det` from the controller) now pushes through a dedicated
+bridge endpoint (`api/forgiveness-vouchers.php` + `FinancieroForgivenessVoucher` service),
+non-blocking. `PrescripcionController`/`ContabilidadPrescripcion` (the old legacy controller
+referencing non-existent model classes, `routes/public/web.php:31-96`) remain dead/commented-out
+code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 ---
 
@@ -481,14 +522,14 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 - [x] Fix `AccountStatementController::store()` to use `PropertyTaxDocumentGenerationService` — fixed
 - [x] Implement account statement PDF download — DOMPDF streaming implemented
 - [ ] Add XLSX export to `AccountStatementController` (not CSV — follow `MassPersuasiveInvoiceExport`'s pattern)
-- [ ] **HIGH PRIORITY, MIGRATION NEEDED** — Implement clearance certificate generation (model → service → controller → route → PDF) — route now a `ComingSoon` stub; `property_tax_clearance_certificates` is a near-empty stub table, needs real columns first (see "NEXT SESSION" section at the top of this file)
+- [x] Implement clearance certificate generation (model → service → controller → route → PDF) — closed 2026-07-20, see §2
 - [x] Wire Ecollect webhook controller (namespace fixed, route wired, token verification + service_data persistence added 2026-07-15)
 - [ ] Implement `WompiElectronicPaymentService::updateElectronicPayment()` (still an empty stub — only remaining webhook item)
 - [ ] Remove Nuvei controllers and `Review.vue` (intentionally dropped)
 - [x] Remove legacy `FacturaMasivaController` and `CarteraPredialController` — already gone from this codebase
 - [x] Confirm whether v0.1's plain mass-invoice-generation behavior was intentionally folded into `PersuasiveInvoiceGenerationController` — confirmed intentional, not a gap
 - [x] Rebuild persuasion invoice (cobro persuasivo) per v0.2 patterns — `PersuasiveInvoice` + `PersuasiveInvoiceGenerationController` + `LegalNotificationController`
-- [ ] **HIGH PRIORITY, MIGRATION NEEDED** — Implement debt forgiveness (Prescripción) — model → service → controller → route — route now a `ComingSoon` stub; `property_tax_forgiveness` is a near-empty stub table with a literal unfinished `// ...` placeholder in the migration, needs real columns first (see "NEXT SESSION" section at the top of this file)
+- [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [ ] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain (currently Financiero-API-only, see §7)
 - [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `PredialTransactionContabilidad`, `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage` — see §6)
@@ -502,8 +543,8 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 ### Financiero bridge / Agreement domain
 - [ ] Add a dedicated unit test for `PropertyTaxDocumentGenerationService::createAgreementFromAccountStatement()`'s installment-splitting logic
 - [ ] Decide whether `Agreement`/`AgreementPayment` need a staff-facing Inertia UI, or whether Financiero-mediated management is the permanent product direction
-- [ ] **MIGRATION NEEDED** — Extend `Statute` with ambiental fields (`ambiental_predial`/`ambiental_tarifa`/`ambiental_tasa`/`vigencia_hasta`) to unblock `teso-reconocimientoPredial.php`'s bridge migration (see "NEXT SESSION" section at the top of this file)
-- [ ] **MIGRATION NEEDED** — Build a proper tenant-scoped `PayrollOperatorSetting` model/migration and switch `PayrollOperatorSettingController` off the central `tenants.data` JSON blob (`tenant()->payroll_operator`) — the 2026-07-14 bridge plan decided this explicitly and it was never done (see "NEXT SESSION" section at the top of this file)
+- [x] `Statute` ambiental fields — no migration was ever needed; `teso-reconocimientoPredial.php` already bridges via `RateSettingController::environmental()` (confirmed 2026-07-20, see the "Migration-Blocking Gaps" section at the top of this file)
+- [x] `PayrollOperatorSetting` tenant-scoped migration — dropped by explicit decision 2026-07-20; keeping it on the central `tenants.data` JSON blob (see the "Migration-Blocking Gaps" section at the top of this file)
 
 ### Testing
 - [x] Direct unit test for `FiscalYearAssessmentCalculator`
