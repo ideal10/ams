@@ -1,0 +1,27 @@
+export type PayrollSheetEntry = {
+    id?: number;
+    payroll_sheet_id?: number;
+    identification_number?: string;
+    identification_type?: string;
+    start_day?: number | null;
+    end_day?: number | null;
+    days?: number;
+    is_vacation?: boolean;
+    is_sick_leave?: boolean;
+    ibc?: number;
+    arl?: number;
+    ibc_arl?: number;
+    employee_pension?: number;
+    employer_pension?: number;
+    total_pension?: number;
+    solidarity_fund?: number;
+    employee_health?: number;
+    employer_health?: number;
+    total_health?: number;
+    payroll_tax_ibc?: number;
+    cajacf?: number;
+    sena?: number;
+    icbf?: number;
+    technical_institutes?: number;
+    esap?: number;
+};

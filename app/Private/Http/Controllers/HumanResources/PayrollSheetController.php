@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\Storage;
 
 class PayrollSheetController extends Controller
 {
-    protected const INERTIA_PREFIX = 'HumanResources/PayrollSheets';
+    protected const INERTIA_PREFIX = 'human-resources/payroll-sheets';
 
-    protected const ROUTE_PREFIX = 'payroll_sheets';
+    protected const ROUTE_PREFIX = 'private.payroll_sheets';
 
     public function __construct(private FinancieroPayrollSheetAudit $auditoria) {}
 
@@ -47,8 +47,8 @@ class PayrollSheetController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'vigencia' => 'required|date_format:Y|after:1970|before:today',
-            'mes' => 'required|integer|min:1|max:12',
+            'fiscal_year' => 'required|date_format:Y|after:1970|before:today',
+            'month' => 'required|integer|min:1|max:12',
             'file' => 'required|file|mimes:xls,xlsx',
         ]);
 
@@ -59,10 +59,10 @@ class PayrollSheetController extends Controller
         $payrollSheet = PayrollSheet::create([
             'filename' => $filename,
             'path' => $path,
-            'vigencia' => $data['vigencia'],
-            'mes' => $data['mes'],
-            'operador' => $format,
-            'user_id' => $request->user()?->id,
+            'fiscal_year' => $data['fiscal_year'],
+            'month' => $data['month'],
+            'operator' => $format,
+            'private_user_id' => $request->user()?->id,
         ]);
 
         try {
@@ -90,7 +90,7 @@ class PayrollSheetController extends Controller
 
     public function destroy(Request $request, PayrollSheet $payrollSheet)
     {
-        if ($payrollSheet->is_aprobada ?? false) {
+        if ($payrollSheet->is_approved) {
             return redirect()->back()->withErrors(['delete' => 'This payroll sheet cannot be voided because it has already been approved.']);
         }
 
