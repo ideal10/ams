@@ -66,11 +66,36 @@ Unrelated cleanup done in the same session: the generic
 `PayrollSheetController` for "payroll sheet uploaded/voided" audit entries)
 was replaced with a narrow, purpose-built `api/payroll-sheet-audit.php` +
 `FinancieroPayrollSheetAudit` service, matching the single-purpose-endpoint
-convention used everywhere else in the bridge. Also discovered but **not**
-fixed (pre-existing, unrelated): `app/Private/Models/HumanResources/PayrollSheet.php`
-points at a `raw_planillas` table that doesn't exist anywhere in the tenant
-schema migrations — `PayrollSheetController` is currently non-functional
-end-to-end. Flagged for a future session, not touched here.
+convention used everywhere else in the bridge.
+
+**`raw_planillas` gap — closed 2026-07-21.** The previously-flagged missing
+table turned out to be a larger gap than "add a migration": the backing
+`raw_planillas`/`hum_operadores_planillas_det` tables were entirely absent
+from the tenant schema, and the Vue pages
+(`resources/js/private/pages_/HumanResources/PayrollSheets/*`) were dead —
+sitting in the orphaned `pages_/` holding area, referencing a layout and a
+`$meses` global helper that no longer exist. Full rebuild: new tables
+`payroll_sheets`/`payroll_sheet_entries` (English names throughout —
+`vigencia→fiscal_year`, `mes→month`, `operador→operator`,
+`aprobada→approved`, `documento` split into `identification_number` +
+`identification_type` defaulting to `'cc'`, matching the
+`identification_type`/`identification_number` pattern already used on
+`private_users`), all three parser classes (SOI/Asopagos/Aportes en Línea)
+updated to the new column names, live Vue pages rebuilt under
+`resources/js/private/pages/human-resources/payroll-sheets/`. Two real bugs
+found and fixed in the process: `PayrollSheet::user()` had no explicit FK
+argument (silently resolved to the wrong column), and
+`PayrollSheetController::destroy()`'s "already approved" guard read a
+non-existent `is_aprobada` attribute and never actually fired — replaced
+with a real `is_approved` accessor. The financiero↔AMS bridge contract
+(`RawPayrollSheetController`, financiero's `ams/Payroll.php`, and the
+payroll-validation consumer in `Validar.php`) was updated in lockstep since
+it was an active caller, not a stub. `MigrateDFU::migratePayrollSheets()`
+migrates historical rows (metadata only — DFU has no filesystem access to
+the source app, so original `.xlsx` files aren't copied, matching the
+existing tenant-logo/signature migration's documented limitation). Tests:
+`tests/Private/Feature/PayrollSheetControllerTest.php`,
+`tests/Private/Feature/Api/Financiero/RawPayrollSheetControllerTest.php`.
 
 Lower-confidence candidate, still not confirmed: migrating
 `PropertyTaxBarcodeService`'s bank/barcode config off `codigosbarras`
@@ -333,6 +358,16 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 ---
 
+### CLOSED — Tenant `payment_processors` / `test_payment_processors` JSON fields (superseded, removed 2026-07-21)
+
+**v0.1/early v0.2:** Per-tenant Wompi/Ecollect/Nuvei processor credentials were meant to live in the tenant `data` JSON column (`payment_processors`/`test_payment_processors`), edited via the admin tenant Create/Edit form.
+
+**Found:** this mechanism was already dead — `TenantController::store()`/`update()` build `$data` from `$request->safe()`, and neither `StoreTenantRequest` nor `UpdateTenantRequest` ever validated these two keys, so they were silently dropped on every tenant create/update. The real, live mechanism is the `electronic_payment_settings` table + `ElectronicPaymentSetting` model (one row per tenant per processor type, with its own Admin CRUD under `resources/js/admin/pages/electronic-payment-settings/`), which `ElectronicPaymentService` actually dispatches on.
+
+**Removed:** the orphaned frontend-only fields and their supporting code — `payment_processors`/`test_payment_processors` from `Tenant.ts`, the `useForm` defaults in `Create.vue`, and the tab-toggle UI (`processorTarget`/`togglePaymentProcessor`) plus Wompi/Ecollect fieldsets in `TenantForm.vue`. `resources/js/shared/types/PaymentProcessors.ts` had no other consumers after this and was deleted outright.
+
+---
+
 ## 4. Staff Routes (Private)
 
 ### CLOSED — Treasury settings routes
@@ -447,6 +482,21 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   clearance-certificate and debt-forgiveness gaps above — migrating them off
   legacy DB access and building their v0.2-native replacement can likely be
   done as one piece of work per feature.
+
+**Admin surface reduced (2026-07-21):** `legacy_database_credentials` was
+removed from `StoreTenantRequest`/`UpdateTenantRequest` and the admin
+Create/Edit tenant form (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) — staff can
+no longer view or edit raw Financiero DB host/username/password through the
+tenant admin UI. `Tenant::legacyDatabase()`/`legacyDatabaseClose()` and the
+seven call sites listed above are unchanged for now (`MigrateDFU` still writes
+`legacy_database_credentials` into the tenant `data` JSON during v0.1→v0.2
+migration, since that's a separate write path from the admin form). This is an
+intentional step toward the end state: **no AMS code should connect directly
+to Financiero's database** — all seven remaining call sites should migrate to
+`FinancieroApiClient` (HTTP) the same way `FinancieroAudit`/
+`FinancieroTreasuryParameters` already did, and once that's done
+`Tenant::legacyDatabase()`, `legacyDatabaseClose()`, and
+`legacy_database_credentials` itself can be deleted entirely.
 
 ---
 
