@@ -15,22 +15,20 @@ class PayrollSheet extends Model
 {
     use HasTimestamps, SoftDeletes;
 
-    protected $table = 'raw_planillas';
-
     protected $fillable = [
         'filename',
         'path',
-        'vigencia',
-        'mes',
-        'operador',
-        'user_id',
+        'fiscal_year',
+        'month',
+        'operator',
+        'private_user_id',
     ];
 
-    protected $appends = ['is_trashed'];
+    protected $appends = ['is_trashed', 'is_approved'];
 
     protected function casts(): array
     {
-        return ['operador' => PayrollSheetFormat::class];
+        return ['operator' => PayrollSheetFormat::class];
     }
 
     public function isTrashed(): Attribute
@@ -40,13 +38,20 @@ class PayrollSheet extends Model
         );
     }
 
+    public function isApproved(): Attribute
+    {
+        return new Attribute(
+            get: fn () => $this->approved,
+        );
+    }
+
     public function entries(): HasMany
     {
-        return $this->hasMany(PayrollSheetEntry::class, 'raw_planilla_id');
+        return $this->hasMany(PayrollSheetEntry::class);
     }
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class);
+        return $this->belongsTo(PrivateUser::class, 'private_user_id');
     }
 }
