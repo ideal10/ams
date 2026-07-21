@@ -89,7 +89,10 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, (int) $interestRate->applies_in_month);
         $this->assertSame('36.60', $interestRate->late_rate);
 
-        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
+        // descuentos seed has es_nacional=1, which is an interest discount
+        // (Descuento::getDescuentoIntereses, 'hasta' = year), not an incentive
+        // discount — so it contributes 0 incentive discounts here.
+        $this->assertSame(0, DB::table('property_tax_incentive_discounts')->count());
 
         // Statutes and rate settings
         $this->assertSame(1, DB::table('property_tax_statutes')->count());
@@ -101,6 +104,12 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
         $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
 
+        // *_tarifa = 0 (false) in v0.1 means the rate is a percentage (divisor 100),
+        // not a per-mille rate (divisor 1000) — see Liquidacion::calculate_tarifa.
+        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'fire_department')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'environmental')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'street_lighting')->value('divisor'));
+
         // law44_of_1990 + law1995_of_2019 + norma_bomberil cap + norma_ambiental cap
         $this->assertSame(4, DB::table('property_tax_rate_caps')->count());
 
@@ -111,8 +120,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 1 filter per estratificacion dimension
         $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
 
-        // 1 interest discount from desc_intereses_bomberil
-        $this->assertSame(1, DB::table('property_tax_interest_discounts')->count());
+        // 1 interest discount from desc_intereses_bomberil + 1 from the
+        // es_nacional=1 descuentos row
+        $this->assertSame(2, DB::table('property_tax_interest_discounts')->count());
 
         // Users
         $this->assertSame(1, DB::table('private_users')->count());
@@ -339,7 +349,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('fiscal_unit_values')->count());
         $this->assertSame(1, DB::table('fiscal_unit_ranges')->count());
         $this->assertSame(1, DB::table('interest_rates')->count());
-        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
+        $this->assertSame(0, DB::table('property_tax_incentive_discounts')->count());
         $this->assertSame(1, DB::table('property_tax_statutes')->count());
         $this->assertSame(1, DB::table('properties')->count());
         $this->assertSame(1, DB::table('property_tax_invoices')->count());

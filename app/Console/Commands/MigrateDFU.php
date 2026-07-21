@@ -756,7 +756,21 @@ class MigrateDFU extends Command
         foreach ($rows as $row) {
             if (! $this->dryRun) {
                 if ($row->es_nacional) {
-                    // es_nacional=1: incentive discount — 'hasta' is a month deadline
+                    // es_nacional=1: interest discount (Descuento::getDescuentoIntereses) — 'hasta' is a year deadline.
+                    // Uses insertGetId (not the source `descuentos.id`): this table is also written by the
+                    // bomberil desc_intereses_bomberil branch below via autoincrement, so pinning the source id
+                    // here risks colliding with — and silently overwriting — an unrelated row from that branch.
+                    DB::table('property_tax_interest_discounts')->insertOrIgnore([[
+                        'value' => $row->porcentaje,
+                        'applies_from_year' => null,
+                        'applies_to_year' => $row->hasta,
+                        'deleted_at' => $row->deleted_at ?? null,
+                        'created_at' => $row->created_at ?? now(),
+                        'updated_at' => $row->updated_at ?? now(),
+                    ]]);
+                    $interestCount++;
+                } else {
+                    // es_nacional=0: incentive discount (Descuento::getDescuentoIncentivo) — 'hasta' is a month deadline
                     DB::table('property_tax_incentive_discounts')->updateOrInsert(
                         ['id' => $row->id],
                         [
@@ -771,20 +785,6 @@ class MigrateDFU extends Command
                         ]
                     );
                     $incentiveCount++;
-                } else {
-                    // es_nacional=0: interest discount — 'hasta' is a year deadline
-                    DB::table('property_tax_interest_discounts')->updateOrInsert(
-                        ['id' => $row->id],
-                        [
-                            'value' => $row->porcentaje,
-                            'applies_from_year' => null,
-                            'applies_to_year' => $row->hasta,
-                            'deleted_at' => $row->deleted_at ?? null,
-                            'created_at' => $row->created_at ?? now(),
-                            'updated_at' => $row->updated_at ?? now(),
-                        ]
-                    );
-                    $interestCount++;
                 }
             }
         }
@@ -872,7 +872,7 @@ class MigrateDFU extends Command
                     'type' => 'fire_department',
                     'value' => $estatuto->bomberil_tasa,
                     'min_value' => $estatuto->min_bomberil ?? null,
-                    'divisor' => ($estatuto->bomberil_tarifa ?? false) ? 100 : 1000,
+                    'divisor' => ($estatuto->bomberil_tarifa ?? false) ? 1000 : 100,
                     'applies_from_year' => $estatuto->vigencia_desde,
                     'applies_to_year' => $estatuto->vigencia_hasta,
                     'applies_from_month' => 1,
@@ -922,7 +922,7 @@ class MigrateDFU extends Command
                     'type' => 'environmental',
                     'value' => $estatuto->ambiental_tasa,
                     'min_value' => null,
-                    'divisor' => ($estatuto->ambiental_tarifa ?? false) ? 100 : 1000,
+                    'divisor' => ($estatuto->ambiental_tarifa ?? false) ? 1000 : 100,
                     'applies_from_year' => $estatuto->vigencia_desde,
                     'applies_to_year' => $estatuto->vigencia_hasta,
                     'applies_from_month' => 1,
@@ -957,7 +957,7 @@ class MigrateDFU extends Command
                     'type' => 'street_lighting',
                     'value' => $estatuto->alumbrado_tasa,
                     'min_value' => null,
-                    'divisor' => ($estatuto->alumbrado_tarifa ?? false) ? 100 : 1000,
+                    'divisor' => ($estatuto->alumbrado_tarifa ?? false) ? 1000 : 100,
                     'applies_from_year' => $estatuto->vigencia_desde,
                     'applies_to_year' => $estatuto->vigencia_hasta,
                     'applies_from_month' => 1,
