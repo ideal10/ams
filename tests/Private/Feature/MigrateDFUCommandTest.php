@@ -148,6 +148,23 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertEqualsWithDelta(500000, $forgiveness->amount, 0.01);
         $this->assertNull($forgiveness->document_path);
 
+        // Payroll
+        $this->assertSame(1, DB::table('payroll_sheets')->count());
+        $this->assertSame(1, DB::table('payroll_sheet_entries')->count());
+
+        $payrollSheet = DB::table('payroll_sheets')->first();
+        $this->assertSame('2026', (string) $payrollSheet->fiscal_year);
+        $this->assertSame(1, $payrollSheet->month);
+        $this->assertSame('SOI', $payrollSheet->operator);
+        $adminUserId = DB::table('private_users')->where('username', 'admin')->value('id');
+        $this->assertSame($adminUserId, $payrollSheet->private_user_id);
+
+        $payrollSheetEntry = DB::table('payroll_sheet_entries')->first();
+        $this->assertSame($payrollSheet->id, $payrollSheetEntry->payroll_sheet_id);
+        $this->assertSame('12345678', $payrollSheetEntry->identification_number);
+        $this->assertSame('cc', $payrollSheetEntry->identification_type);
+        $this->assertSame(30, $payrollSheetEntry->days);
+
         // Assessments: 1 per document (invoice + account statement) × 1 fiscal year each
         $this->assertSame(2, DB::table('property_tax_assessments')->count());
 
@@ -764,6 +781,46 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->timestamps();
         });
 
+        $s->create('raw_planillas', function (Blueprint $table) {
+            $table->id();
+            $table->string('filename');
+            $table->string('path');
+            $table->year('vigencia');
+            $table->integer('mes');
+            $table->string('operador');
+            $table->boolean('aprobada')->default(false);
+            $table->foreignId('user_id')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('hum_operadores_planillas_det', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('raw_planilla_id');
+            $table->string('documento');
+            $table->integer('dia_inicio')->nullable();
+            $table->integer('dia_fin')->nullable();
+            $table->integer('dias');
+            $table->boolean('vacaciones');
+            $table->boolean('incapacidad');
+            $table->double('ibc', 32, 2);
+            $table->double('arl', 32, 2);
+            $table->double('ibc_arl', 32, 2);
+            $table->double('pension_empleado', 32, 2);
+            $table->double('pension_empresa', 32, 2);
+            $table->double('pension_total', 32, 2);
+            $table->double('fondo_solidaridad', 32, 2);
+            $table->double('salud_empleado', 32, 2);
+            $table->double('salud_empresa', 32, 2);
+            $table->double('salud_total', 32, 2);
+            $table->double('ibc_parafiscales', 32, 2);
+            $table->double('cajacf', 32, 2);
+            $table->double('sena', 32, 2);
+            $table->double('icbf', 32, 2);
+            $table->double('instecnicos', 32, 2);
+            $table->double('esap', 32, 2);
+        });
+
         $s->create('predial_igac_updates', function (Blueprint $table) {
             $table->id();
             $table->string('type');
@@ -802,6 +859,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->seedOnePredioWithAvaluo();
         $this->seedDocuments();
         $this->seedImportResult();
+        $this->seedPayrollSheet();
     }
 
     private function seedReferenceData(): void
@@ -959,6 +1017,47 @@ class MigrateDFUCommandTest extends TenantTestCase
                 ],
             ]),
             'ip' => '192.168.1.1', 'fecha' => '2026-01-15', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function seedPayrollSheet(): void
+    {
+        $this->src()->table('raw_planillas')->insert([
+            'id' => 1,
+            'filename' => 'planilla.xlsx',
+            'path' => 'planillas/planilla.xlsx',
+            'vigencia' => 2026,
+            'mes' => 1,
+            'operador' => 'SOI',
+            'aprobada' => false,
+            'user_id' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('hum_operadores_planillas_det')->insert([
+            'id' => 1,
+            'raw_planilla_id' => 1,
+            'documento' => '12345678',
+            'dia_inicio' => null,
+            'dia_fin' => null,
+            'dias' => 30,
+            'vacaciones' => false,
+            'incapacidad' => false,
+            'ibc' => 1000000,
+            'arl' => 5220,
+            'ibc_arl' => 1000000,
+            'pension_empleado' => 40000,
+            'pension_empresa' => 120000,
+            'pension_total' => 160000,
+            'fondo_solidaridad' => 0,
+            'salud_empleado' => 40000,
+            'salud_empresa' => 85000,
+            'salud_total' => 125000,
+            'ibc_parafiscales' => 1000000,
+            'cajacf' => 40000,
+            'sena' => 20000,
+            'icbf' => 30000,
+            'instecnicos' => 0,
+            'esap' => 0,
         ]);
     }
 

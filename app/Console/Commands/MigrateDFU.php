@@ -480,6 +480,7 @@ class MigrateDFU extends Command
             'Property Destination Enrichment' => fn () => $this->enrichPropertyRecordDestinations($caps),
             'Documents' => fn () => $this->migrateDocuments(),
             'Import Results' => fn () => $this->migrateImportResults(),
+            'Payroll' => fn () => $this->migratePayrollSheets(),
         ];
 
         foreach ($sections as $label => $fn) {
@@ -2206,6 +2207,88 @@ class MigrateDFU extends Command
         $this->recordStat('property_data_import_results', $count);
         $this->recordStat('property_data_import_result_details', $detailCount);
         $this->info("    ✓ {$count} import results, {$detailCount} details");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PAYROLL
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private function migratePayrollSheets(): void
+    {
+        if (! $this->sourceHasTable('raw_planillas')) {
+            return;
+        }
+
+        $this->info('  → Migrating raw_planillas/hum_operadores_planillas_det → payroll_sheets/payroll_sheet_entries...');
+        $count = 0;
+        $detailCount = 0;
+
+        $rows = DB::connection($this->src)->table('raw_planillas')->get();
+        foreach ($rows as $row) {
+            if (! $this->dryRun) {
+                DB::table('payroll_sheets')->updateOrInsert(
+                    ['id' => $row->id],
+                    [
+                        'filename' => $row->filename,
+                        'path' => $row->path,
+                        'fiscal_year' => $row->vigencia,
+                        'month' => $row->mes,
+                        'operator' => $row->operador,
+                        'approved' => $row->aprobada ?? false,
+                        'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
+                        'created_at' => $row->created_at ?? now(),
+                        'updated_at' => $row->updated_at ?? now(),
+                        'deleted_at' => $row->deleted_at ?? null,
+                    ]
+                );
+            }
+            $count++;
+        }
+
+        DB::connection($this->src)
+            ->table('hum_operadores_planillas_det')
+            ->orderBy('id')
+            ->chunk($this->batchSize, function ($details) use (&$detailCount) {
+                $inserts = [];
+                foreach ($details as $detail) {
+                    $inserts[] = [
+                        'id' => $detail->id,
+                        'payroll_sheet_id' => $detail->raw_planilla_id,
+                        'identification_number' => $detail->documento,
+                        'identification_type' => 'cc',
+                        'start_day' => $detail->dia_inicio,
+                        'end_day' => $detail->dia_fin,
+                        'days' => $detail->dias,
+                        'is_vacation' => $detail->vacaciones,
+                        'is_sick_leave' => $detail->incapacidad,
+                        'ibc' => $detail->ibc,
+                        'arl' => $detail->arl,
+                        'ibc_arl' => $detail->ibc_arl,
+                        'employee_pension' => $detail->pension_empleado,
+                        'employer_pension' => $detail->pension_empresa,
+                        'total_pension' => $detail->pension_total,
+                        'solidarity_fund' => $detail->fondo_solidaridad,
+                        'employee_health' => $detail->salud_empleado,
+                        'employer_health' => $detail->salud_empresa,
+                        'total_health' => $detail->salud_total,
+                        'payroll_tax_ibc' => $detail->ibc_parafiscales,
+                        'cajacf' => $detail->cajacf,
+                        'sena' => $detail->sena,
+                        'icbf' => $detail->icbf,
+                        'technical_institutes' => $detail->instecnicos,
+                        'esap' => $detail->esap,
+                    ];
+                    $detailCount++;
+                }
+                if (! $this->dryRun && count($inserts)) {
+                    DB::table('payroll_sheet_entries')->insertOrIgnore($inserts);
+                }
+            });
+
+        $this->logInfo("Migrated {$count} payroll sheets; original .xlsx files were not copied (DFU has no filesystem access to the source app)");
+        $this->recordStat('payroll_sheets', $count);
+        $this->recordStat('payroll_sheet_entries', $detailCount);
+        $this->info("    ✓ {$count} payroll sheets, {$detailCount} entries");
     }
 
     // ═══════════════════════════════════════════════════════════════════════
