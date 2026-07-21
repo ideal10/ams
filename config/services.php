@@ -41,11 +41,6 @@ return [
         'endpoint_local' => env('ECOLLECT_ENDPOINT_LOCAL'),
     ],
 
-    'nuvei' => [
-        'endpoint' => env('NUVEI_ENDPOINT'),
-        'endpoint_local' => env('NUVEI_ENDPOINT_LOCAL'),
-    ],
-
     'financiero' => [
         'scheme' => env('FINANCIERO_APP_SCHEME', 'http'),
         'host' => env('FINANCIERO_APP_HOST', 'localhost'),
