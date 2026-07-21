@@ -309,11 +309,16 @@ return new class extends Migration
 
         Schema::create('property_tax_clearance_certificates', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->integer('consecutive')->nullable();
+            $table->timestamp('valid_until')->nullable();
+            $table->string('purpose')->nullable();
             $table->string('ip')->nullable();
             $table->ulid('private_user_id')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
             $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
         });
 
@@ -374,12 +379,19 @@ return new class extends Migration
 
         Schema::create('property_tax_forgiveness', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
             $table->string('reason');
-            // ...
+            $table->json('years')->nullable();
+            $table->decimal('amount', 29, 2)->nullable();
+            $table->string('resolution_number')->nullable();
+            $table->integer('consecutive')->nullable();
+            $table->string('document_path')->nullable();
+            $table->string('document_filename')->nullable();
             $table->string('ip')->nullable();
-            $table->timestamp('forgiven_at')->nullable();
             $table->softDeletes();
             $table->timestamps();
+
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
         });
 
         Schema::create('property_data_import_results', function (Blueprint $table) {

@@ -2052,15 +2052,21 @@ class MigrateDFU extends Command
             ->chunk($this->batchSize, function ($rows) use (&$count) {
                 $inserts = [];
                 foreach ($rows as $row) {
+                    $data = json_decode($row->data ?? '{}', true) ?? [];
+                    $predioId = $data['id'] ?? null;
+
                     $inserts[] = [
                         'id' => $this->ulid(),
+                        'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
+                        'consecutive' => ++$count,
+                        'valid_until' => $data['hasta'] ?? null,
+                        'purpose' => $data['concepto'] ?? null,
                         'ip' => $row->ip ?? null,
                         'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
                         'deleted_at' => $row->deleted_at ?? null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ];
-                    $count++;
                 }
 
                 if (! $this->dryRun && $inserts) {
@@ -2080,16 +2086,31 @@ class MigrateDFU extends Command
         $rows = DB::connection($this->src)->table('prescripcions')->get();
         $inserts = [];
         foreach ($rows as $row) {
+            $data = json_decode($row->data ?? '{}', true) ?? [];
+            $predioId = $data['id'] ?? null;
+
+            $years = array_values(array_map(
+                fn ($v) => (int) $v['vigencia'],
+                array_filter($data['liquidacion']['vigencias'] ?? [], fn ($v) => $v['selected'] ?? $v['isSelected'] ?? false),
+            ));
+
+            $count++;
+
             $inserts[] = [
                 'id' => $this->ulid(),
+                'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                 'reason' => $row->resolucion,
+                'years' => $years !== [] ? json_encode($years) : null,
+                'amount' => $data['totales']['liquidacion'] ?? null,
+                'resolution_number' => $row->resolucion,
+                'consecutive' => $count,
                 'ip' => $row->ip ?? null,
-                'forgiven_at' => $row->fecha ?? null,
                 'deleted_at' => $row->deleted_at ?? null,
                 'created_at' => $row->created_at ?? now(),
                 'updated_at' => $row->updated_at ?? now(),
             ];
-            $count++;
+
+            $this->logInfo('Migrated forgiveness has no proof document (v0.1 never captured one)', ['v0_1_id' => $row->id]);
         }
 
         if (! $this->dryRun && $inserts) {
@@ -2097,7 +2118,8 @@ class MigrateDFU extends Command
         }
 
         $this->recordStat('property_tax_forgiveness', $count);
-        $this->info("    ✓ {$count} forgiveness records");
+        $this->recordStat('property_tax_forgiveness_missing_document', $count);
+        $this->info("    ✓ {$count} forgiveness records ({$count} missing a proof document — migrated from v0.1)");
     }
 
     // ═══════════════════════════════════════════════════════════════════════

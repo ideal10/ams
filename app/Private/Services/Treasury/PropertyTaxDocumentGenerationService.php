@@ -10,11 +10,15 @@ use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
 use Carbon\CarbonInterface;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -705,5 +709,60 @@ class PropertyTaxDocumentGenerationService
         });
 
         return $account_statement;
+    }
+
+    /**
+     * @param  array{purpose?: string|null}  $attrs
+     */
+    public function createClearanceCertificateForProperty(
+        Property $property,
+        array $attrs,
+        ?string $issuerId,
+        ?CarbonInterface $now = null,
+    ): ClearanceCertificate {
+        $now ??= Carbon::now();
+
+        return DB::transaction(function () use ($property, $attrs, $issuerId, $now) {
+            return ClearanceCertificate::create([
+                'property_id' => $property->id,
+                'consecutive' => ClearanceCertificate::max('consecutive') + 1,
+                'valid_until' => $now->copy()->endOfYear(),
+                'purpose' => $attrs['purpose'] ?? null,
+                'private_user_id' => $issuerId,
+                'ip' => request()?->ip(),
+            ]);
+        });
+    }
+
+    /**
+     * @param  array<int>  $years
+     */
+    public function createForgivenessForProperty(
+        Property $property,
+        array $years,
+        string $reason,
+        string $resolutionNumber,
+        float $amount,
+        UploadedFile $document,
+    ): Forgiveness {
+        $documentPath = $document->store('forgiveness-proofs');
+
+        $forgiveness = DB::transaction(function () use ($property, $years, $reason, $resolutionNumber, $amount, $document, $documentPath) {
+            return Forgiveness::create([
+                'property_id' => $property->id,
+                'years' => $years,
+                'reason' => $reason,
+                'resolution_number' => $resolutionNumber,
+                'amount' => $amount,
+                'consecutive' => Forgiveness::max('consecutive') + 1,
+                'document_path' => $documentPath,
+                'document_filename' => $document->getClientOriginalName(),
+                'ip' => request()?->ip(),
+            ]);
+        });
+
+        app(FinancieroForgivenessVoucher::class)->post($forgiveness, $property);
+
+        return $forgiveness;
     }
 }

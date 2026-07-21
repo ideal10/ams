@@ -132,6 +132,22 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_tax_clearance_certificates')->count());
         $this->assertSame(1, DB::table('property_tax_forgiveness')->count());
 
+        $propertyId = DB::table('properties')->value('id');
+
+        $certificate = DB::table('property_tax_clearance_certificates')->first();
+        $this->assertSame($propertyId, $certificate->property_id);
+        $this->assertSame(1, $certificate->consecutive);
+        $this->assertSame('Venta del predio', $certificate->purpose);
+        $this->assertNotNull($certificate->valid_until);
+
+        $forgiveness = DB::table('property_tax_forgiveness')->first();
+        $this->assertSame($propertyId, $forgiveness->property_id);
+        $this->assertSame(1, $forgiveness->consecutive);
+        $this->assertSame('Resolución 001 de 2026', $forgiveness->resolution_number);
+        $this->assertSame([2024, 2026], json_decode($forgiveness->years, true));
+        $this->assertEqualsWithDelta(500000, $forgiveness->amount, 0.01);
+        $this->assertNull($forgiveness->document_path);
+
         // Assessments: 1 per document (invoice + account statement) × 1 fiscal year each
         $this->assertSame(2, DB::table('property_tax_assessments')->count());
 
@@ -731,6 +747,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $s->create('paz_y_salvos', function (Blueprint $table) {
             $table->id();
+            $table->text('data')->nullable();
             $table->string('ip')->nullable();
             $table->foreignId('user_id')->nullable();
             $table->timestamp('deleted_at')->nullable();
@@ -740,6 +757,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $s->create('prescripcions', function (Blueprint $table) {
             $table->id();
             $table->string('resolucion');
+            $table->text('data')->nullable();
             $table->string('ip')->nullable();
             $table->date('fecha')->nullable();
             $table->timestamp('deleted_at')->nullable();
@@ -915,10 +933,32 @@ class MigrateDFUCommandTest extends TenantTestCase
             'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('paz_y_salvos')->insert([
-            'id' => 1, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'id' => 1,
+            'data' => json_encode([
+                'id' => 1,
+                'codigo_catastro' => '01-02-0001-0000-000',
+                'documento' => '12345678',
+                'nombre_propietario' => 'Juan Pérez',
+                'hasta' => '2026-12-31T05:00:00.000000Z',
+                'concepto' => 'Venta del predio',
+            ]),
+            'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('prescripcions')->insert([
-            'id' => 1, 'resolucion' => 'Resolución 001 de 2026', 'ip' => '192.168.1.1', 'fecha' => '2026-01-15', 'created_at' => now(), 'updated_at' => now(),
+            'id' => 1,
+            'resolucion' => 'Resolución 001 de 2026',
+            'data' => json_encode([
+                'id' => 1,
+                'totales' => ['liquidacion' => 500000],
+                'liquidacion' => [
+                    'vigencias' => [
+                        ['vigencia' => '2024', 'selected' => true],
+                        ['vigencia' => '2025', 'selected' => false],
+                        ['vigencia' => '2026', 'selected' => true],
+                    ],
+                ],
+            ]),
+            'ip' => '192.168.1.1', 'fecha' => '2026-01-15', 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 

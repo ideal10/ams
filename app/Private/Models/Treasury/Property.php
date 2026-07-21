@@ -6,6 +6,8 @@ use App\Helpers\Censor;
 use App\Private\Helpers\Treasury\Liquidacion;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use Carbon\CarbonInterface;
@@ -57,6 +59,16 @@ class Property extends Model
     public function persuasiveInvoices(): HasMany
     {
         return $this->hasMany(PersuasiveInvoice::class, 'property_id');
+    }
+
+    public function clearanceCertificates(): HasMany
+    {
+        return $this->hasMany(ClearanceCertificate::class);
+    }
+
+    public function forgiveness(): HasMany
+    {
+        return $this->hasMany(Forgiveness::class);
     }
 
     public function assessments(): HasManyThrough

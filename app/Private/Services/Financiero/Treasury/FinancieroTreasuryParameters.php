@@ -8,13 +8,13 @@ use Throwable;
 /**
  * Read-only adapter for treasury parameters that live in the Financiero
  * system's database (a separate product AMS integrates with): statute
- * article references used by legal documents and the treasurer
- * identification for signature blocks.
+ * article references used by legal documents, the treasurer identification
+ * for signature blocks, and the clearance certificate signer.
  */
 class FinancieroTreasuryParameters
 {
     /**
-     * @return array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null}
+     * @return array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null, clearance_certificate_signer_name: string|null, clearance_certificate_signer_title: string|null}
      */
     public function get(): array
     {
@@ -22,6 +22,8 @@ class FinancieroTreasuryParameters
             'art_predial' => null,
             'art_notificacion' => null,
             'treasurer_name' => null,
+            'clearance_certificate_signer_name' => null,
+            'clearance_certificate_signer_title' => null,
         ];
 
         try {
