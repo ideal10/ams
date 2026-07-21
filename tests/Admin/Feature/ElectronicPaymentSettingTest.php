@@ -13,9 +13,25 @@ class ElectronicPaymentSettingTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** @var list<Tenant> */
+    private array $tenants = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->tenants as $tenant) {
+            $tenant->delete();
+        }
+
+        parent::tearDown();
+    }
+
     private function makeTenant(): Tenant
     {
-        return Tenant::create(['id' => (string) Str::ulid(), 'name' => 'Test Tenant']);
+        $tenant = Tenant::create(['id' => (string) Str::ulid(), 'name' => 'Test Tenant']);
+
+        $this->tenants[] = $tenant;
+
+        return $tenant;
     }
 
     private function makeSetting(array $overrides = []): ElectronicPaymentSetting
