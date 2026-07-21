@@ -20,8 +20,6 @@ Route::name('treasury.')->prefix('treasury')
             ->name('update_igac.index');
         Route::get('cartera_predials', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Cartera predial']))
             ->name('cartera_predials.index');
-        Route::get('paz_y_salvos', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Paz y salvos']))
-            ->name('paz_y_salvos.index');
 
         Route::resource('fiscal_units', Treasury\FiscalUnitController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
@@ -82,6 +80,29 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('properties/{property}/invoices/{invoice}/download', [PropertyTax\InvoiceController::class, 'download'])
             ->withTrashed()
             ->name('properties.invoices.download');
+
+        Route::resource('properties.clearance_certificates', PropertyTax\ClearanceCertificateController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show']);
+        Route::patch('properties/{property}/clearance_certificates/{clearance_certificate}/trashed_toggle', [PropertyTax\ClearanceCertificateController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.clearance_certificates.trashed_toggle');
+        Route::get('properties/{property}/clearance_certificates/{clearance_certificate}/download', [PropertyTax\ClearanceCertificateController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.clearance_certificates.download');
+
+        Route::resource('properties.forgiveness', PropertyTax\ForgivenessController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show']);
+        Route::patch('properties/{property}/forgiveness/{forgiveness}/trashed_toggle', [PropertyTax\ForgivenessController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.forgiveness.trashed_toggle');
+        Route::get('properties/{property}/forgiveness/{forgiveness}/download', [PropertyTax\ForgivenessController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.forgiveness.download');
+        Route::get('properties/{property}/forgiveness/{forgiveness}/document/download', [PropertyTax\ForgivenessController::class, 'downloadDocument'])
+            ->withTrashed()
+            ->name('properties.forgiveness.document.download');
 
         Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
             ->only(['index', 'create', 'store', 'show']);
@@ -151,5 +172,12 @@ Route::name('treasury.')->prefix('treasury')
                 ->except(['show']);
             Route::patch('incentive_discounts/{incentive_discount}/active_toggle', [PropertyTax\IncentiveDiscountController::class, 'activeToggle'])
                 ->name('incentive_discounts.active_toggle');
+
+            Route::resource('economic_destinations', PropertyTax\EconomicDestinationController::class)
+                ->withTrashed()
+                ->except(['show', 'destroy']);
+            Route::patch('economic_destinations/{economic_destination}/trashed_toggle', [PropertyTax\EconomicDestinationController::class, 'trashedToggle'])
+                ->withTrashed()
+                ->name('economic_destinations.trashed_toggle');
         });
     });

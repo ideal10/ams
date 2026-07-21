@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.12] - 2026-07-21
+
+feat(treasury): clearance certificates, payroll sheets and image migration
+
+- Clearance certificate and debt forgiveness in the Private treasury UI.
+- Payroll sheet schema, models, CRUD and Vue pages; historical payroll sheets migrated in migrate:dfu.
+- v0.1 tenant firma and imagen images migrated; statute, rate setting and property-record lookups memoised in migrate:dfu.
+- Financiero tenant host resolved through a network alias; dedicated audit bridge endpoint.
+
 ## [0.2.11] - 2026-07-15
 
 feat: financiero bridge API and public help centre

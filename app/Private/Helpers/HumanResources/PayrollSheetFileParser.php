@@ -15,7 +15,7 @@ class PayrollSheetFileParser
 
     public function resolveAndParse(): void
     {
-        $parser = new ($this->payrollSheet->operador->parser())($this->path, $this->payrollSheet);
+        $parser = new ($this->payrollSheet->operator->parser())($this->path, $this->payrollSheet);
         $parser->parse();
     }
 

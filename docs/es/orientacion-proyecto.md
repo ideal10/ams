@@ -23,19 +23,40 @@ Grupos de usuarios:
 Capacidades actuales en el código:
 
 - aprovisionamiento de tenants y asignación de dominios;
+- aislamiento de base de datos por tenant;
 - inicio de sesión de Admin y gestión de tenants;
 - inicio de sesión de funcionarios y puntos de entrada al panel Private;
 - portal ciudadano y búsqueda pública de predios;
 - registros de predios, propietarios y vigencias anuales;
 - configuración tributaria: estatutos, tarifas, filtros, topes, tipos de predio,
-  destinos económicos, descuentos de incentivo, descuentos de interés, tasas de
-  interés y unidades monetarias;
-- liquidación del impuesto predial;
-- estados de cuenta, facturas y scaffolding de pagos;
+  destinos económicos, incentivos, descuentos de interés, tasas de interés y
+  unidades fiscales (antes "unidades monetarias" — renombradas en todo el stack);
+- cálculo de la liquidación del impuesto predial, incluyendo topes de tarifa e
+  interacciones con descuentos (ver `tesoreria-impuesto-predial.md`, `../gaps.md` §1);
+- flujos de facturas, estados de cuenta, generación masiva y factura de cobro
+  persuasivo (aviso de cobro), incluyendo códigos de barras GS1-128;
+- procesamiento de pagos electrónicos (Ecollect completamente conectado; Wompi
+  parcialmente — ver `../gaps.md` §3);
+- un dominio de acuerdos de pago `Agreement`/`AgreementInstallment`/
+  `AgreementPayment` (acuerdos de pago por cuotas contra deuda de impuesto
+  predial), alcanzable por ahora solo a través del Financiero API bridge
+  (`../gaps.md` §7);
+- un Financiero HTTP bridge (`../gaps.md` §6) que reemplaza el acceso directo
+  entre bases de datos de AMS y financiero (el predecesor legacy de esta app,
+  que sigue corriendo en paralelo bajo `docker/dev/financiero/src` para los
+  dominios aún no migrados) — lecturas/escrituras de impuesto predial, lecturas
+  de nómina, login por embed-token;
 - plantillas PDF para documentos financieros;
-- generación masiva de facturas y estados de cuenta;
-- análisis de nóminas para el módulo de Recursos Humanos (secundario frente a Tesorería);
-- soporte de migración desde el área de trabajo DFU.
+- análisis y configuración de hojas de nómina en bruto para el módulo de
+  Recursos Humanos a través del Financiero bridge — el análisis y aprobación
+  completos de nómina permanecen intencionalmente en financiero en lugar de
+  portarse a AMS 0.2 (ver `../gaps.md` §0);
+- soporte de migración desde el área de trabajo DFU cuando está presente bajo
+  `ams-dfu/`.
+
+Todavía solo stub (enrutado a una página de marcador, sin funcionalidad real):
+paz y salvo (`ClearanceCertificate`) y condonación de deuda/prescripción
+(`Forgiveness`) — ver `../gaps.md` §2.
 
 ## Estado de la Rama Actual
 

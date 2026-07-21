@@ -26,14 +26,12 @@ class PropertySearchControllerTest extends TenantTestCase
             ])
             ->create();
 
-        $token = tenancy()->central(function () {
-            $principal = FinancieroServicePrincipal::create([
-                'tenant_id' => $this->tenant->id,
-                'name' => 'test-principal',
-            ]);
+        $principal = tenancy()->central(fn () => FinancieroServicePrincipal::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'test-principal',
+        ]));
 
-            return $principal->createToken('test', ['property-tax:read'])->plainTextToken;
-        });
+        $token = $principal->createToken('test', ['property-tax:read'])->plainTextToken;
 
         $response = $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson('/private/api/financiero/property-tax/properties?search='.$property->cadastral_code);

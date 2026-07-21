@@ -11,9 +11,9 @@ use Inertia\Response;
 
 class EconomicDestinationController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/settings/EconomicDestination';
+    protected const INERTIA_PREFIX = 'treasury/settings/economic-destinations';
 
-    protected const ROUTE_PREFIX = 'org.treasury.property_tax_settings.economic_destinations';
+    protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.economic_destinations';
 
     public function index(): Response
     {
@@ -22,42 +22,40 @@ class EconomicDestinationController extends Controller
             ->paginate(15);
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', [
-            'destinoEconomicos' => $economicDestinations,
+            'economicDestinations' => $economicDestinations,
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create');
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'codes' => 'required|array',
-            'codes.*.id' => 'required|exists:property_tax_economic_destination_codes,id',
         ]);
 
-        $economicDestination = EconomicDestination::create(['name' => $validated['name']]);
+        EconomicDestination::create($validated);
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
 
-    public function edit(EconomicDestination $economicDestination)
+    public function edit(EconomicDestination $economicDestination): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
-            'economicDestination' => $economicDestination
+            'economicDestination' => $economicDestination,
         ]);
     }
 
-    public function update(Request $request, EconomicDestination $economicDestination)
+    public function update(Request $request, EconomicDestination $economicDestination): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
         ]);
 
-        $economicDestination->update(['name' => $validated['name']]);
+        $economicDestination->update($validated);
 
         return to_route(static::ROUTE_PREFIX.'.index');
     }
@@ -71,13 +69,5 @@ class EconomicDestinationController extends Controller
         }
 
         return back();
-    }
-
-    public function destroy(EconomicDestination $economicDestination)
-    {
-        $economicDestination->codes()->update(['destination_id' => null]);
-        $economicDestination->forceDelete();
-
-        return to_route(static::ROUTE_PREFIX.'.index');
     }
 }

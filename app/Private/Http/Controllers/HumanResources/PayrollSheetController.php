@@ -6,20 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Private\Enums\HumanResources\PayrollSheetFormat;
 use App\Private\Helpers\HumanResources\PayrollSheetFileParser;
 use App\Private\Models\HumanResources\PayrollSheet;
-use App\Private\Services\Financiero\FinancieroAudit;
+use App\Private\Services\Financiero\HumanResources\FinancieroPayrollSheetAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class PayrollSheetController extends Controller
 {
-    protected const INERTIA_PREFIX = 'HumanResources/PayrollSheets';
+    protected const INERTIA_PREFIX = 'human-resources/payroll-sheets';
 
-    protected const ROUTE_PREFIX = 'payroll_sheets';
+    protected const ROUTE_PREFIX = 'private.payroll_sheets';
 
-    public function __construct(private ?FinancieroAudit $auditoria = null)
-    {
-        $this->auditoria ??= new FinancieroAudit('hum_auditoria', 'hum_funciones', 'hum_funciones_id');
-    }
+    public function __construct(private FinancieroPayrollSheetAudit $auditoria) {}
 
     public function index()
     {
@@ -50,8 +47,8 @@ class PayrollSheetController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'vigencia' => 'required|date_format:Y|after:1970|before:today',
-            'mes' => 'required|integer|min:1|max:12',
+            'fiscal_year' => 'required|date_format:Y|after:1970|before:today',
+            'month' => 'required|integer|min:1|max:12',
             'file' => 'required|file|mimes:xls,xlsx',
         ]);
 
@@ -62,17 +59,17 @@ class PayrollSheetController extends Controller
         $payrollSheet = PayrollSheet::create([
             'filename' => $filename,
             'path' => $path,
-            'vigencia' => $data['vigencia'],
-            'mes' => $data['mes'],
-            'operador' => $format,
-            'user_id' => $request->user()?->id,
+            'fiscal_year' => $data['fiscal_year'],
+            'month' => $data['month'],
+            'operator' => $format,
+            'private_user_id' => $request->user()?->id,
         ]);
 
         try {
             $parser = new PayrollSheetFileParser($path, $payrollSheet);
             $parser->resolveAndParse();
 
-            $this->auditoria->insert($request, 'Create', $payrollSheet->id, 'Payroll sheet upload');
+            $this->auditoria->post($request, 'Create', $payrollSheet);
         } catch (\Exception $e) {
             Storage::delete($path);
             $payrollSheet->entries()->delete();
@@ -93,11 +90,11 @@ class PayrollSheetController extends Controller
 
     public function destroy(Request $request, PayrollSheet $payrollSheet)
     {
-        if ($payrollSheet->is_aprobada ?? false) {
+        if ($payrollSheet->is_approved) {
             return redirect()->back()->withErrors(['delete' => 'This payroll sheet cannot be voided because it has already been approved.']);
         }
 
-        $this->auditoria->insert($request, 'Void', $payrollSheet->id, 'Payroll sheet upload');
+        $this->auditoria->post($request, 'Void', $payrollSheet);
 
         Storage::delete($payrollSheet->path);
         $payrollSheet->delete();

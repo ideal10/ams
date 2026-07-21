@@ -17,9 +17,6 @@ const form = useForm<Tenant>({
     website: '',
     phone_number: '',
     bank_account: '',
-    payment_processors: { wompi: null, ecollect: null, nuvei: null },
-    test_payment_processors: { wompi: null, ecollect: null, nuvei: null },
-    legacy_database_credentials: { database: null, username: null, password: null, host: null },
     domains: [{ domain: '' }],
 });
 </script>

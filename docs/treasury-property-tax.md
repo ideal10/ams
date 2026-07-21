@@ -16,8 +16,8 @@ At a high level:
 3. A `Property` has `PropertyOwner` entries.
 4. A yearly `PropertyRecord` is assessed using statutes, rates, filters,
    discounts, and interest.
-5. The assessment result is a `PropertyTaxAssessment`.
-6. Each applied rate creates a `PropertyTaxAssessmentDetail`.
+5. The assessment result is an `Assessment` (`Treasury\PropertyTax\Assessment`).
+6. Each applied rate creates an `AssessmentDetail`.
 7. Assessments can be attached to account statements or invoices through the
    `assessable` morph relation.
 8. Invoices can move into payment flows.
@@ -103,11 +103,20 @@ Purpose:
 Public pages must be careful with owner fields. Private pages can show more
 detail subject to authorization.
 
-### PropertyTaxAssessment
+### Assessment
+
+Class: `App\Private\Models\Treasury\PropertyTax\Assessment`. Models namespaced
+under `Treasury\PropertyTax` use short, unprefixed class names — the
+namespace itself provides the `PropertyTax` context (`Invoice`,
+`AccountStatement`, `Assessment`, `Statute`, `RateSetting`, `ClearanceCertificate`,
+`Forgiveness`, etc. — not `PropertyTaxInvoice`/`PropertyTaxAssessment`/etc.).
+This differs from `naming-and-language.md`'s "Preferred property-tax names"
+list, which shows the fully-prefixed form; treat the unprefixed,
+namespace-qualified form below as the actual convention in code.
 
 Path:
 
-- `app/Private/Models/Treasury/PropertyTaxAssessment.php`
+- `app/Private/Models/Treasury/PropertyTax/Assessment.php`
 
 Purpose:
 
@@ -131,7 +140,9 @@ Important method:
 
 Assessments are not just presentation data. They are persisted domain results.
 
-### PropertyTaxAssessmentDetail
+### AssessmentDetail
+
+Class: `App\Private\Models\Treasury\PropertyTax\AssessmentDetail`.
 
 Purpose:
 
@@ -140,64 +151,71 @@ Purpose:
 
 Each detail is produced by `AssessmentDetailCalculator`.
 
-### Account Statements and Invoices
+### Account Statements, Invoices, and Related Documents
 
-Current models:
+Current models, all under `App\Private\Models\Treasury\PropertyTax\` (see the
+naming note on `Assessment` above — none of these carry a `PropertyTax`
+prefix in the class name itself):
 
-- `PropertyTaxAccountStatement`;
-- `PropertyTaxInvoice`;
-- `PropertyTaxClearanceCertificate`;
-- `PropertyTaxForgiveness`;
-- `PropertyTaxMassAccountGeneration`;
-- `ElectronicPayment` (replaces the earlier `PropertyTaxPaymentTransaction`
-  during the electronic-payment refactor).
+- `AccountStatement`;
+- `Invoice`;
+- `ClearanceCertificate` (stub — see `gaps.md` §2);
+- `Forgiveness` (stub — see `gaps.md` §2);
+- `MassAccountStatementGeneration`;
+- `PersuasiveInvoice`/`PersuasiveInvoiceGeneration`;
+- `AuthorizedInvoice` (exceptional invoice reusing an account statement's
+  assessments — Financiero-bridge-only, see `gaps.md` §6/§7);
+- `PaymentReceipt` (cash-desk receipt reconciliation — Financiero-bridge-only);
+- `Agreement`/`AgreementInstallment`/`AgreementPayment` (payment-plan domain,
+  see `gaps.md` §7);
+- `App\Private\Models\Treasury\ElectronicPayment` (not under `PropertyTax` —
+  replaces the earlier `PropertyTaxPaymentTransaction` from the
+  electronic-payment refactor).
 
 These represent distinct business outcomes. Do not collapse them into a generic
 document model unless the product explicitly chooses that abstraction.
 
-Assessments may need to appear in more than one tax document over time. For
-example, one yearly assessment can be included in a partial invoice, a later
-full invoice, and an account statement. If that behavior is implemented as a
-shared document relationship, use an explicit polymorphic many-to-many pivot
-such as `assessment_tax_document` with:
-
-- `property_tax_assessment_id`;
-- `tax_document_id`;
-- `tax_document_type`;
-- timestamps.
-
-Keep the relationship names domain-specific on concrete models. A generic
-`TaxDocument` abstraction is optional and should be introduced only if invoices,
-account statements, and certificates truly share enough behavior to justify it.
+Assessments can appear in more than one tax document over time (a partial
+invoice, a later full invoice, an account statement, an agreement). This is
+already implemented as a shared polymorphic many-to-many pivot,
+`property_tax_assessments_documents` (`assessment_id`, `document_type`,
+`document_id`), exposed as `assessments(): MorphToMany` on `Invoice`,
+`AccountStatement`, `PersuasiveInvoice`, `AuthorizedInvoice`, and `Agreement`.
+Follow this existing pattern for any new document type rather than inventing
+a new relation shape.
 
 ## Settings Models
 
-Settings live under:
+Settings live under `app/Private/Models/Treasury/PropertyTax/` (the
+`Settings` subdirectory this section previously described does not exist —
+these models sit directly in the `PropertyTax` namespace alongside
+`Invoice`/`AccountStatement`/etc.), with a few tenant-wide, non-PropertyTax
+settings at `app/Private/Models/Treasury/`:
 
-- `app/Private/Models/Treasury/Settings`.
+- `Statute`: legal/rule period and interest start behavior. The factory is
+  `database/factories/.../PropertyTax/StatuteFactory.php`; the legacy
+  `EstatutoFactory` has been removed.
+- `RateSetting`: one configured rate to apply.
+- `RateFilter`: conditions deciding if a rate applies.
+- `RateCap`: cap configuration, implemented and wired in
+  `AssessmentDetailCalculator` via `RateCapCallables` (see "Known Calculation
+  TODOs" above — this is no longer a TODO).
+- `EconomicDestination`;
+- `IncentiveDiscount`;
+- `InterestDiscount`.
 
-Important settings:
+Tenant-wide (not under `PropertyTax`):
 
-- `PropertyTaxStatute`: legal/rule period and interest start behavior. The
-  factory is `database/factories/.../PropertyTax/StatuteFactory.php`; the
-  legacy `EstatutoFactory` has been removed.
-- `PropertyTaxRateSetting`: one configured rate to apply.
-- `PropertyTaxRateFilter`: conditions deciding if a rate applies.
-- `PropertyTaxRateCap`: cap configuration, currently still TODO in detail
-  calculation.
-- `PropertyTaxEconomicDestination`;
-- `PropertyTaxIncentiveDiscount`;
-- `PropertyTaxInterestDiscount`;
-- `InterestRate`;
-- `CurrencyUnit`;
-- `CurrencyUnitRange`;
-- `CurrencyUnitValue`;
-- `PropertyType`.
+- `App\Private\Models\Treasury\InterestRate`;
+- `App\Private\Models\Treasury\FiscalUnit`;
+- `App\Private\Models\Treasury\FiscalUnitRange`;
+- `App\Private\Models\Treasury\FiscalUnitValue`;
+- `App\Private\Models\Treasury\PropertyType`.
 
 Note: the earlier `EconomicDestinationCode` model and its factory have been
 removed during the property tax refactor. Economic destination codes are now
-folded into `PropertyTaxEconomicDestination`. Do not reintroduce a separate
-code model in new code.
+folded into `EconomicDestination`. Do not reintroduce a separate code model in
+new code.
 
 Electronic payment settings live in the Admin namespace because they configure
 provider credentials shared across the platform:
@@ -269,7 +287,7 @@ Statute resolution:
 
 Rate resolution:
 
-- loads time-applicable `PropertyTaxRateSetting` rows;
+- loads time-applicable `RateSetting` rows;
 - applies each setting's filters;
 - rejects multiple settings of the same type in one calculation.
 
@@ -294,8 +312,7 @@ business hierarchy where one property contains multiple fiscal years of debt.
 `FiscalYearAssessmentCalculator` calculates one fiscal year's assessment. It
 does not load models, persist records, or mutate shared calculator state.
 
-Each `AssessmentCalculationResult` can create a `PropertyTaxAssessment` model
-with:
+Each `AssessmentCalculationResult` can create an `Assessment` model with:
 
 - `record_id`;
 - `fiscal_year`;
@@ -333,8 +350,13 @@ Minimum value:
 
 Caps:
 
-- rate caps are still TODO. Do not claim caps are enforced until implemented
-  and tested.
+- rate caps are implemented and wired: `AssessmentDetailCalculator` iterates
+  `$rate_setting->caps`, resolves each `RateCapType`'s callable, and applies
+  it. `RateCapCallables::law44of1990()`/`law1995of2019()` implement the
+  property-change and economic-destination-exemption guards; see `gaps.md`
+  §1 for the detailed v0.1 parity notes and `tests/Private/Unit` for
+  `prevAmountPercentage`/`prevAmountPercentageIncrease`/no-prior-assessment
+  coverage.
 
 ### Step 5: Accumulate Totals
 
@@ -358,37 +380,49 @@ Calculators must not save models. They return deterministic result objects.
 
 ## Known Calculation TODOs
 
-Do not ignore these when touching calculator code:
+This list is smaller than it used to be — most items below were resolved
+during the calculator refactor (see `gaps.md` §1 for the closed-item detail).
+The one remaining open item:
 
-- use specific domain exceptions or explicit redirect flash payloads instead of
-  generic runtime exceptions;
-- reimplement `getDueDate()`;
-- implement rate caps in `AssessmentDetailCalculator`;
-- review whether `resolveInterestCalculator()` should swallow all exceptions;
-- verify the `parent` relation and foreign key naming in
-  `PropertyTaxRateSetting`;
-- compare remaining 0.1 `Liquidacion` behaviors against the current schema
-  before claiming parity.
+- `recibo_caja` (a one-time document-generation fee from the statute) is not
+  yet accumulated anywhere. It must not go in `FiscalYearAssessmentCalculator`
+  — it belongs in the document-aggregation layer (invoice/account-statement
+  generation), not the recurring fiscal-year calculation. See `gaps.md` §1.
+
+Resolved (kept here as a pointer, not a checklist — see `gaps.md` for the
+authoritative status): `getDueDate()` is implemented via
+`PropertyTaxDueDateResolver`; rate caps are implemented in
+`AssessmentDetailCalculator` via `RateCapCallables`; the bare
+`catch (\Exception)` in `resolveInterestCalculator()` was removed; duplicate
+rate-setting-type resolution throws `PropertyTaxCalculationException` instead
+of a generic `\RuntimeException`.
 
 ## Legacy Calculation Discrepancies
 
-The v0.1 behavioral reference is
-`main:app/Helpers/Tesoreria/Liquidacion.php`. During the calculator refactor,
-these legacy behaviors were identified as not fully represented in the current
-0.2 calculator/schema:
+The v0.1 behavioral reference is `main:app/Helpers/Tesoreria/Liquidacion.php`.
+During the calculator refactor these legacy behaviors were identified as not
+fully represented in the 0.2 calculator/schema. As of 2026-07-20, all but one
+are closed — see `gaps.md` §1 for file-level detail on each:
 
-- paid fiscal years are skipped in v0.1 via `pagado`;
+- paid fiscal years are skipped in v0.1 via `pagado` — **closed**
+  (`resolveContexts()` queries `whereNull('paid_at')`);
 - v0.1 detects previous-year debt to decide whether current-year incentive
-  discounts are allowed;
+  discounts are allowed — **closed**
+  (`hasPriorDebtBlockingIncentiveDiscount()`);
 - statutory cap/norm rules limit predial, environmental, and fire-department
-  increases based on previous-year liquidation values;
-- receipt or administrative charges are aggregated into the total liquidation;
-- public-lighting behavior depends on rural/urban flags;
-- legacy interest and interest-discount behavior has concept-specific flags.
+  increases based on previous-year liquidation values — **closed**
+  (`RateCapCallables::law44of1990()`/`law1995of2019()`);
+- public-lighting behavior depends on rural/urban flags — **closed**
+  (`RateFilterCallables::propertyTypeMatches()`);
+- legacy interest and interest-discount behavior has concept-specific flags —
+  **closed** (`PropertyTaxCalculationService::calculate()` accepts
+  `$interest_enabled`/`$incentive_discount_enabled`/`$interest_discount_enabled`);
+- receipt or administrative charges (`recibo_caja`) are aggregated into the
+  total liquidation — **still open**, see "Known Calculation TODOs" above.
 
-Do not reintroduce those rules as ad hoc calculator state. Port them by adding
-explicit settings, context fields, result fields, migrations, and tests when the
-0.2 product decision is clear.
+Do not reintroduce closed rules as ad hoc calculator state if you touch this
+area again — the settings/context fields/tests already exist; extend them
+instead of duplicating logic inline.
 
 ## Property Tax Document Generation
 
@@ -523,10 +557,13 @@ pages instead of uncommenting old route groups.
 
 When adding a setting:
 
-1. Create a model under `Settings`.
+1. Create a model under `app/Private/Models/Treasury/PropertyTax/` (unprefixed
+   class name — there is no separate `Settings` subdirectory).
 2. Add scopes/traits for year/month applicability when relevant.
 3. Create a controller under
-   `App\Private\Http\Controllers\Treasury\Settings`.
+   `App\Private\Http\Controllers\Treasury\PropertyTax` (e.g.
+   `StatuteController`, `RateSettingController` — same namespace as the
+   model, not a separate `Settings` namespace).
 4. Create pages under
    `resources/js/private/pages/treasury/settings/<resource>`.
 5. Add TypeScript types under

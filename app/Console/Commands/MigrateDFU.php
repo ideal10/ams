@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -89,6 +90,15 @@ class MigrateDFU extends Command
 
     /** @var array<string, array<int,int>> Cache: impliedRateMap[$tasa][$year] => rate_setting id */
     private array $impliedRateMap = [];
+
+    /** @var array<int, object|false> Cache: statuteByYearCache[$year] => statute row, or false if none */
+    private array $statuteByYearCache = [];
+
+    /** @var array<string, int|false> Cache: rateSettingIdCache["$type:$year"] => rate_setting id, or false if none */
+    private array $rateSettingIdCache = [];
+
+    /** @var array<string, object|false> Cache: propertyRecordCache["$propertyUlid:$year"] => property_records row, or false if none */
+    private array $propertyRecordCache = [];
 
     private CarbonInterface $migrationDate;
 
@@ -179,6 +189,14 @@ class MigrateDFU extends Command
         $v1Tenants = DB::connection($centralConnection)->table('tenants')->get();
         $domains = DB::connection($centralConnection)->table('domains')->get()->groupBy('tenant_id');
 
+        // ── Detect whether this source install has 'firma'/'imagen' as real
+        // columns on `tenants`, or only ever stores them inside the `data`
+        // JSON column. This varies across legacy installs.
+        $imageColumns = [
+            'firma' => Schema::connection($centralConnection)->hasColumn('tenants', 'firma'),
+            'imagen' => Schema::connection($centralConnection)->hasColumn('tenants', 'imagen'),
+        ];
+
         $this->info("Found {$v1Tenants->count()} tenants in central DB.");
 
         $overallFailures = 0;
@@ -192,9 +210,9 @@ class MigrateDFU extends Command
 
             // ── Resolve source DB for this tenant ────────────────────────
             $sourceDb = $data['tenancy_db_name'] ?? null;
-            if ((! $sourceDb) && $prefix !== null) {
+            if (! $sourceDb && $prefix !== null) {
                 $sourceDb = $prefix.$v1Tenant->id;
-            } else {
+            } elseif (! $sourceDb) {
                 $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
                 $overallFailures++;
 
@@ -235,6 +253,8 @@ class MigrateDFU extends Command
                 continue;
             }
 
+            $this->migrateTenantImages($v2Tenant, $v1Tenant, $data, $imageColumns);
+
             // ── Create domains ────────────────────────────────────────────
             if (! $this->dryRun) {
                 foreach ($domains[$v1Tenant->id] ?? [] as $domain) {
@@ -252,6 +272,9 @@ class MigrateDFU extends Command
             $this->stats = [];
             $this->warnings = [];
             $this->impliedRateMap = [];
+            $this->statuteByYearCache = [];
+            $this->rateSettingIdCache = [];
+            $this->propertyRecordCache = [];
 
             // ── Ensure migration log ──────────────────────────────────────
             if (! $this->dryRun) {
@@ -331,6 +354,114 @@ class MigrateDFU extends Command
     }
 
     /**
+     * Migrate the v0.1 tenant's 'firma' (signature) and 'imagen' (logo) images
+     * onto the v0.2 tenant's public disk.
+     *
+     * Each field may live as a real column on `tenants` or as a key inside the
+     * `data` JSON column (varies per legacy install), and its value may be raw
+     * base64, a `data:image/...;base64,` URI, or a storage-relative path from
+     * the v0.1 app's own filesystem. Only DB credentials are available here, so
+     * storage-path values can't be fetched — they're recorded as a warning for
+     * manual follow-up instead.
+     *
+     * @param  array<string,mixed>  $data
+     * @param  array<string,bool>  $imageColumns  Whether each v0.1 field is a real column
+     */
+    private function migrateTenantImages(Tenant $v2Tenant, object $v1Tenant, array $data, array $imageColumns): void
+    {
+        foreach (['imagen' => 'logo', 'firma' => 'signature'] as $v1Key => $v2Key) {
+            $raw = $imageColumns[$v1Key] ? ($v1Tenant->{$v1Key} ?? null) : ($data[$v1Key] ?? null);
+
+            if (! $raw || ! is_string($raw)) {
+                continue;
+            }
+
+            $this->migrateTenantImage($v2Tenant, $v2Key, $raw);
+        }
+    }
+
+    private function migrateTenantImage(Tenant $v2Tenant, string $key, string $raw): void
+    {
+        if ($this->dryRun) {
+            $this->info("  [DRY RUN] Would migrate tenant {$key} image.");
+
+            return;
+        }
+
+        $binary = $this->decodeTenantImageBinary($raw);
+
+        if ($binary === null) {
+            $tenantData = $v2Tenant->data ?? [];
+            $tenantData[$key.'_legacy_path'] = $raw;
+            $v2Tenant->data = $tenantData;
+            $v2Tenant->save();
+
+            $this->warnings[] = "Tenant {$v2Tenant->id}: {$key} looks like a v0.1 storage path ({$raw}); "
+                .'DFU has no filesystem access to the source app, so it must be copied manually.';
+
+            return;
+        }
+
+        $extension = $this->detectImageExtension($binary) ?? 'bin';
+        $path = "tenants/{$v2Tenant->id}/{$key}.{$extension}";
+        Storage::disk('public')->put($path, $binary);
+
+        $tenantData = $v2Tenant->data ?? [];
+        $tenantData[$key.'_path'] = $path;
+        $v2Tenant->data = $tenantData;
+        $v2Tenant->save();
+
+        $this->info("  ✓ Migrated tenant {$key} image → {$path}");
+    }
+
+    /**
+     * Decode a v0.1 'firma'/'imagen' value into raw image bytes, or null if it
+     * isn't image data (most likely a storage path instead).
+     */
+    private function decodeTenantImageBinary(string $raw): ?string
+    {
+        if (preg_match('/^data:image\/[a-zA-Z]+;base64,(.+)$/', $raw, $matches)) {
+            $raw = $matches[1];
+        }
+
+        // A storage path (e.g. "tenants/abc123.png") contains a separator and
+        // isn't valid base64 — treat it as a path rather than attempt to decode it.
+        if (str_contains($raw, '/') && ! preg_match('/^[A-Za-z0-9+\/]+={0,2}$/', $raw)) {
+            return null;
+        }
+
+        $binary = base64_decode($raw, true);
+
+        if (! $binary) {
+            return null;
+        }
+
+        return $this->looksLikeImageBinary($binary) ? $binary : null;
+    }
+
+    private function looksLikeImageBinary(string $binary): bool
+    {
+        return str_starts_with($binary, "\xFF\xD8\xFF")
+            || str_starts_with($binary, "\x89PNG\r\n\x1a\n")
+            || str_starts_with($binary, 'GIF87a')
+            || str_starts_with($binary, 'GIF89a')
+            || str_starts_with($binary, 'BM')
+            || (str_starts_with($binary, 'RIFF') && str_contains(substr($binary, 8, 4), 'WEBP'));
+    }
+
+    private function detectImageExtension(string $binary): ?string
+    {
+        return match (true) {
+            str_starts_with($binary, "\xFF\xD8\xFF") => 'jpg',
+            str_starts_with($binary, "\x89PNG\r\n\x1a\n") => 'png',
+            str_starts_with($binary, 'GIF87a'), str_starts_with($binary, 'GIF89a') => 'gif',
+            str_starts_with($binary, 'BM') => 'bmp',
+            str_starts_with($binary, 'RIFF') => 'webp',
+            default => null,
+        };
+    }
+
+    /**
      * Detect capabilities, run all migration sections, and run integrity checks.
      * Extracted so both single-tenant and central modes share the same logic.
      */
@@ -349,6 +480,7 @@ class MigrateDFU extends Command
             'Property Destination Enrichment' => fn () => $this->enrichPropertyRecordDestinations($caps),
             'Documents' => fn () => $this->migrateDocuments(),
             'Import Results' => fn () => $this->migrateImportResults(),
+            'Payroll' => fn () => $this->migratePayrollSheets(),
         ];
 
         foreach ($sections as $label => $fn) {
@@ -624,7 +756,21 @@ class MigrateDFU extends Command
         foreach ($rows as $row) {
             if (! $this->dryRun) {
                 if ($row->es_nacional) {
-                    // es_nacional=1: incentive discount — 'hasta' is a month deadline
+                    // es_nacional=1: interest discount (Descuento::getDescuentoIntereses) — 'hasta' is a year deadline.
+                    // Uses insertGetId (not the source `descuentos.id`): this table is also written by the
+                    // bomberil desc_intereses_bomberil branch below via autoincrement, so pinning the source id
+                    // here risks colliding with — and silently overwriting — an unrelated row from that branch.
+                    DB::table('property_tax_interest_discounts')->insertOrIgnore([[
+                        'value' => $row->porcentaje,
+                        'applies_from_year' => null,
+                        'applies_to_year' => $row->hasta,
+                        'deleted_at' => $row->deleted_at ?? null,
+                        'created_at' => $row->created_at ?? now(),
+                        'updated_at' => $row->updated_at ?? now(),
+                    ]]);
+                    $interestCount++;
+                } else {
+                    // es_nacional=0: incentive discount (Descuento::getDescuentoIncentivo) — 'hasta' is a month deadline
                     DB::table('property_tax_incentive_discounts')->updateOrInsert(
                         ['id' => $row->id],
                         [
@@ -639,20 +785,6 @@ class MigrateDFU extends Command
                         ]
                     );
                     $incentiveCount++;
-                } else {
-                    // es_nacional=0: interest discount — 'hasta' is a year deadline
-                    DB::table('property_tax_interest_discounts')->updateOrInsert(
-                        ['id' => $row->id],
-                        [
-                            'value' => $row->porcentaje,
-                            'applies_from_year' => null,
-                            'applies_to_year' => $row->hasta,
-                            'deleted_at' => $row->deleted_at ?? null,
-                            'created_at' => $row->created_at ?? now(),
-                            'updated_at' => $row->updated_at ?? now(),
-                        ]
-                    );
-                    $interestCount++;
                 }
             }
         }
@@ -740,7 +872,7 @@ class MigrateDFU extends Command
                     'type' => 'fire_department',
                     'value' => $estatuto->bomberil_tasa,
                     'min_value' => $estatuto->min_bomberil ?? null,
-                    'divisor' => ($estatuto->bomberil_tarifa ?? false) ? 100 : 1000,
+                    'divisor' => ($estatuto->bomberil_tarifa ?? false) ? 1000 : 100,
                     'applies_from_year' => $estatuto->vigencia_desde,
                     'applies_to_year' => $estatuto->vigencia_hasta,
                     'applies_from_month' => 1,
@@ -790,7 +922,7 @@ class MigrateDFU extends Command
                     'type' => 'environmental',
                     'value' => $estatuto->ambiental_tasa,
                     'min_value' => null,
-                    'divisor' => ($estatuto->ambiental_tarifa ?? false) ? 100 : 1000,
+                    'divisor' => ($estatuto->ambiental_tarifa ?? false) ? 1000 : 100,
                     'applies_from_year' => $estatuto->vigencia_desde,
                     'applies_to_year' => $estatuto->vigencia_hasta,
                     'applies_from_month' => 1,
@@ -825,7 +957,7 @@ class MigrateDFU extends Command
                     'type' => 'street_lighting',
                     'value' => $estatuto->alumbrado_tasa,
                     'min_value' => null,
-                    'divisor' => ($estatuto->alumbrado_tarifa ?? false) ? 100 : 1000,
+                    'divisor' => ($estatuto->alumbrado_tarifa ?? false) ? 1000 : 100,
                     'applies_from_year' => $estatuto->vigencia_desde,
                     'applies_to_year' => $estatuto->vigencia_hasta,
                     'applies_from_month' => 1,
@@ -1524,11 +1656,7 @@ class MigrateDFU extends Command
                         $propertyIdForInvoice = $predioIdForInvoice > 0 ? ($this->predioIdMap[(string) $predioIdForInvoice] ?? null) : null;
 
                         $firstYear = $years[0] ?? 0;
-                        $statute = DB::table('property_tax_statutes')
-                            ->where('applies_from_year', '<=', $firstYear)
-                            ->where(fn ($q) => $q->where('applies_to_year', '>=', $firstYear)->orWhereNull('applies_to_year'))
-                            ->orderByDesc('applies_from_year')
-                            ->first();
+                        $statute = $this->statuteForYear($firstYear);
 
                         if (! $statute || $statute->administrative_charge === null) {
                             $this->addWarning('property_tax_invoices', $row->id, "No administrative_charge for statute covering year {$firstYear}");
@@ -1592,6 +1720,86 @@ class MigrateDFU extends Command
     }
 
     /**
+     * Statute covering a fiscal year, memoized per year. `property_tax_statutes`
+     * is small and fully migrated before invoices/assessments run, so the same
+     * query (and result) would otherwise repeat across every row/year sharing
+     * that year.
+     */
+    private function statuteForYear(int $year): ?object
+    {
+        if (array_key_exists($year, $this->statuteByYearCache)) {
+            return $this->statuteByYearCache[$year] ?: null;
+        }
+
+        $statute = DB::table('property_tax_statutes')
+            ->where('applies_from_year', '<=', $year)
+            ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
+            ->orderByDesc('applies_from_year')
+            ->first();
+
+        $this->statuteByYearCache[$year] = $statute ?? false;
+
+        return $statute;
+    }
+
+    /**
+     * property_tax_rate_settings id for a (type, year) pair. Only positive hits
+     * are memoized: the implied-rate fallback below this can insert new
+     * property_tax_rate_settings rows mid-run (one per distinct tasa_por_mil),
+     * so a cached miss would wrongly hide a row inserted by a later call for
+     * the same (type, year) with a different tasa — misses must always hit the DB.
+     */
+    private function rateSettingIdFor(string $type, int $year): ?int
+    {
+        $key = "{$type}:{$year}";
+
+        if (isset($this->rateSettingIdCache[$key])) {
+            return $this->rateSettingIdCache[$key];
+        }
+
+        $rateId = DB::table('property_tax_rate_settings')
+            ->where('type', $type)
+            ->where('applies_from_year', '<=', $year)
+            ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
+            ->value('id');
+
+        if ($rateId) {
+            $this->rateSettingIdCache[$key] = $rateId;
+        }
+
+        return $rateId;
+    }
+
+    /**
+     * property_records row for a (property, year) pair, memoized. Falls back to
+     * the closest fiscal year on a miss, same as the original inline lookup.
+     */
+    private function propertyRecordForYear(string $propertyUlid, int $year): ?object
+    {
+        $key = "{$propertyUlid}:{$year}";
+
+        if (array_key_exists($key, $this->propertyRecordCache)) {
+            return $this->propertyRecordCache[$key] ?: null;
+        }
+
+        $record = DB::table('property_records')
+            ->where('property_id', $propertyUlid)
+            ->where('fiscal_year', $year)
+            ->first();
+
+        if (! $record) {
+            $record = DB::table('property_records')
+                ->where('property_id', $propertyUlid)
+                ->orderByRaw('ABS(CAST(fiscal_year AS SIGNED) - ?)', [$year])
+                ->first();
+        }
+
+        $this->propertyRecordCache[$key] = $record ?? false;
+
+        return $record;
+    }
+
+    /**
      * Convert v0.1 liquidacion.vigencias into v0.2 property_tax_assessments + details.
      *
      * Each vigencia entry represents one fiscal year's calculation snapshot.
@@ -1638,30 +1846,15 @@ class MigrateDFU extends Command
             }
             $processedYears[$year] = true;
 
-            $record = DB::table('property_records')
-                ->where('property_id', $propertyUlid)
-                ->where('fiscal_year', $year)
-                ->first();
+            $record = $this->propertyRecordForYear($propertyUlid, $year);
 
             if (! $record) {
-                // No avaluo for this year — find the closest available record as a proxy
-                $record = DB::table('property_records')
-                    ->where('property_id', $propertyUlid)
-                    ->orderByRaw('ABS(CAST(fiscal_year AS SIGNED) - ?)', [$year])
-                    ->first();
+                $this->logInfo("No property_record for property={$propertyUlid} year={$year}; skipping.");
 
-                if (! $record) {
-                    $this->logInfo("No property_record for property={$propertyUlid} year={$year}; skipping.");
-
-                    continue;
-                }
+                continue;
             }
 
-            $statute = DB::table('property_tax_statutes')
-                ->where('applies_from_year', '<=', $year)
-                ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
-                ->orderByDesc('applies_from_year')
-                ->first();
+            $statute = $this->statuteForYear($year);
 
             if (! $statute) {
                 $this->logInfo("No statute for year={$year}; skipping assessment for predio_id={$predioId}.");
@@ -1715,11 +1908,7 @@ class MigrateDFU extends Command
                     continue;
                 }
 
-                $rateId = DB::table('property_tax_rate_settings')
-                    ->where('type', $type)
-                    ->where('applies_from_year', '<=', $year)
-                    ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
-                    ->value('id');
+                $rateId = $this->rateSettingIdFor($type, $year);
 
                 if (! $rateId) {
                     if ($type === 'property') {
@@ -1800,11 +1989,7 @@ class MigrateDFU extends Command
                     $years = array_values(array_map(fn ($v) => (int) $v['vigencia'], $stmtVigencias));
                     $firstYear = $years[0] ?? (int) ($row->created_at ? Carbon::parse($row->created_at)->year : now()->year);
 
-                    $statute = DB::table('property_tax_statutes')
-                        ->where('applies_from_year', '<=', $firstYear)
-                        ->where(fn ($q) => $q->where('applies_to_year', '>=', $firstYear)->orWhereNull('applies_to_year'))
-                        ->orderByDesc('applies_from_year')
-                        ->first();
+                    $statute = $this->statuteForYear($firstYear);
 
                     $validBefore = $row->created_at ?? now();
                     if ($statute !== null) {
@@ -1868,15 +2053,21 @@ class MigrateDFU extends Command
             ->chunk($this->batchSize, function ($rows) use (&$count) {
                 $inserts = [];
                 foreach ($rows as $row) {
+                    $data = json_decode($row->data ?? '{}', true) ?? [];
+                    $predioId = $data['id'] ?? null;
+
                     $inserts[] = [
                         'id' => $this->ulid(),
+                        'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
+                        'consecutive' => ++$count,
+                        'valid_until' => $data['hasta'] ?? null,
+                        'purpose' => $data['concepto'] ?? null,
                         'ip' => $row->ip ?? null,
                         'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
                         'deleted_at' => $row->deleted_at ?? null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ];
-                    $count++;
                 }
 
                 if (! $this->dryRun && $inserts) {
@@ -1896,16 +2087,31 @@ class MigrateDFU extends Command
         $rows = DB::connection($this->src)->table('prescripcions')->get();
         $inserts = [];
         foreach ($rows as $row) {
+            $data = json_decode($row->data ?? '{}', true) ?? [];
+            $predioId = $data['id'] ?? null;
+
+            $years = array_values(array_map(
+                fn ($v) => (int) $v['vigencia'],
+                array_filter($data['liquidacion']['vigencias'] ?? [], fn ($v) => $v['selected'] ?? $v['isSelected'] ?? false),
+            ));
+
+            $count++;
+
             $inserts[] = [
                 'id' => $this->ulid(),
+                'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                 'reason' => $row->resolucion,
+                'years' => $years !== [] ? json_encode($years) : null,
+                'amount' => $data['totales']['liquidacion'] ?? null,
+                'resolution_number' => $row->resolucion,
+                'consecutive' => $count,
                 'ip' => $row->ip ?? null,
-                'forgiven_at' => $row->fecha ?? null,
                 'deleted_at' => $row->deleted_at ?? null,
                 'created_at' => $row->created_at ?? now(),
                 'updated_at' => $row->updated_at ?? now(),
             ];
-            $count++;
+
+            $this->logInfo('Migrated forgiveness has no proof document (v0.1 never captured one)', ['v0_1_id' => $row->id]);
         }
 
         if (! $this->dryRun && $inserts) {
@@ -1913,7 +2119,8 @@ class MigrateDFU extends Command
         }
 
         $this->recordStat('property_tax_forgiveness', $count);
-        $this->info("    ✓ {$count} forgiveness records");
+        $this->recordStat('property_tax_forgiveness_missing_document', $count);
+        $this->info("    ✓ {$count} forgiveness records ({$count} missing a proof document — migrated from v0.1)");
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -2000,6 +2207,88 @@ class MigrateDFU extends Command
         $this->recordStat('property_data_import_results', $count);
         $this->recordStat('property_data_import_result_details', $detailCount);
         $this->info("    ✓ {$count} import results, {$detailCount} details");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PAYROLL
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private function migratePayrollSheets(): void
+    {
+        if (! $this->sourceHasTable('raw_planillas')) {
+            return;
+        }
+
+        $this->info('  → Migrating raw_planillas/hum_operadores_planillas_det → payroll_sheets/payroll_sheet_entries...');
+        $count = 0;
+        $detailCount = 0;
+
+        $rows = DB::connection($this->src)->table('raw_planillas')->get();
+        foreach ($rows as $row) {
+            if (! $this->dryRun) {
+                DB::table('payroll_sheets')->updateOrInsert(
+                    ['id' => $row->id],
+                    [
+                        'filename' => $row->filename,
+                        'path' => $row->path,
+                        'fiscal_year' => $row->vigencia,
+                        'month' => $row->mes,
+                        'operator' => $row->operador,
+                        'approved' => $row->aprobada ?? false,
+                        'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
+                        'created_at' => $row->created_at ?? now(),
+                        'updated_at' => $row->updated_at ?? now(),
+                        'deleted_at' => $row->deleted_at ?? null,
+                    ]
+                );
+            }
+            $count++;
+        }
+
+        DB::connection($this->src)
+            ->table('hum_operadores_planillas_det')
+            ->orderBy('id')
+            ->chunk($this->batchSize, function ($details) use (&$detailCount) {
+                $inserts = [];
+                foreach ($details as $detail) {
+                    $inserts[] = [
+                        'id' => $detail->id,
+                        'payroll_sheet_id' => $detail->raw_planilla_id,
+                        'identification_number' => $detail->documento,
+                        'identification_type' => 'cc',
+                        'start_day' => $detail->dia_inicio,
+                        'end_day' => $detail->dia_fin,
+                        'days' => $detail->dias,
+                        'is_vacation' => $detail->vacaciones,
+                        'is_sick_leave' => $detail->incapacidad,
+                        'ibc' => $detail->ibc,
+                        'arl' => $detail->arl,
+                        'ibc_arl' => $detail->ibc_arl,
+                        'employee_pension' => $detail->pension_empleado,
+                        'employer_pension' => $detail->pension_empresa,
+                        'total_pension' => $detail->pension_total,
+                        'solidarity_fund' => $detail->fondo_solidaridad,
+                        'employee_health' => $detail->salud_empleado,
+                        'employer_health' => $detail->salud_empresa,
+                        'total_health' => $detail->salud_total,
+                        'payroll_tax_ibc' => $detail->ibc_parafiscales,
+                        'cajacf' => $detail->cajacf,
+                        'sena' => $detail->sena,
+                        'icbf' => $detail->icbf,
+                        'technical_institutes' => $detail->instecnicos,
+                        'esap' => $detail->esap,
+                    ];
+                    $detailCount++;
+                }
+                if (! $this->dryRun && count($inserts)) {
+                    DB::table('payroll_sheet_entries')->insertOrIgnore($inserts);
+                }
+            });
+
+        $this->logInfo("Migrated {$count} payroll sheets; original .xlsx files were not copied (DFU has no filesystem access to the source app)");
+        $this->recordStat('payroll_sheets', $count);
+        $this->recordStat('payroll_sheet_entries', $detailCount);
+        $this->info("    ✓ {$count} payroll sheets, {$detailCount} entries");
     }
 
     // ═══════════════════════════════════════════════════════════════════════

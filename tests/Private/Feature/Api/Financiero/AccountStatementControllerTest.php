@@ -1,0 +1,81 @@
+<?php
+
+namespace Tests\Private\Feature\Api\Financiero;
+
+use App\Models\FinancieroServicePrincipal;
+use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
+use Database\Factories\FinancieroServicePrincipalFactory;
+use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\RateSettingFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TenantTestCase;
+
+class AccountStatementControllerTest extends TenantTestCase
+{
+    use RefreshDatabase;
+
+    private FinancieroServicePrincipal $principal;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->principal = FinancieroServicePrincipalFactory::new()->create([
+            'tenant_id' => $this->tenant->id,
+        ]);
+    }
+
+    /**
+     * financiero's payment-agreement creation UI groups assessment amounts
+     * by `type` client-side (property/fire_department/environmental/
+     * street_lighting) instead of AMS renaming them to legacy field names,
+     * so `assessments.details` must be present in this listing.
+     */
+    public function test_index_includes_assessment_details_for_the_frontend_to_group_by_type(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:read'], 'financiero_service');
+
+        $property = PropertyFactory::new()->create();
+        $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
+        $statute = StatuteFactory::new()->create();
+        $rate = RateSettingFactory::new()->for($statute, 'statute')->create();
+
+        $assessment = Assessment::forceCreate([
+            'fiscal_year' => 2024,
+            'total_value' => 1000,
+            'total' => 1000,
+            'record_id' => $record->id,
+            'statute_id' => $statute->id,
+        ]);
+
+        AssessmentDetail::forceCreate([
+            'type' => 'property',
+            'value' => 1000,
+            'net_value' => 1000,
+            'total' => 1000,
+            'rate_id' => $rate->id,
+            'assessment_id' => $assessment->id,
+        ]);
+
+        $accountStatement = AccountStatement::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'years' => [2024],
+            'valid_before' => now()->addDays(30),
+        ]);
+        $accountStatement->assessments()->attach($assessment);
+
+        $response = $this->getJson(route('private.api.financiero.property-tax.account-statements.index', [
+            'unconverted' => true,
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonPath('0.assessments.0.details.0.type', 'property');
+        $response->assertJsonPath('0.assessments.0.details.0.net_value', '1000.00');
+    }
+}

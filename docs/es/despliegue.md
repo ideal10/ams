@@ -149,7 +149,7 @@ de servicio).
 |---|---|---|
 | Web | `/entrypoints/app.sh` | 1+ (escalar según carga) |
 | Worker de colas | `/entrypoints/queue.sh` | 1+ (escalar según throughput) |
-| Scheduler | `/entrypoints/scheduler.sh` | **exactamente 1 — no escalar** |
+| Worker de schedule | `/entrypoints/schedule.sh` | **exactamente 1 — no escalar** |
 
 Cada entrypoint llama a `base.sh` primero, que:
 
@@ -165,7 +165,7 @@ usando la misma imagen y sobreescribiendo el comando de inicio:
 
 - **Web:** sin override (usa el `ENTRYPOINT` del Dockerfile)
 - **Queue:** override con `/entrypoints/queue.sh`
-- **Scheduler:** override con `/entrypoints/scheduler.sh`
+- **Schedule:** override con `/entrypoints/schedule.sh`
 
 Alternativamente, usar un despliegue de Docker Compose en Coolify con tres
 servicios que compartan la misma imagen compilada.

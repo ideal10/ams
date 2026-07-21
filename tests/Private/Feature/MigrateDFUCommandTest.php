@@ -89,7 +89,10 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, (int) $interestRate->applies_in_month);
         $this->assertSame('36.60', $interestRate->late_rate);
 
-        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
+        // descuentos seed has es_nacional=1, which is an interest discount
+        // (Descuento::getDescuentoIntereses, 'hasta' = year), not an incentive
+        // discount — so it contributes 0 incentive discounts here.
+        $this->assertSame(0, DB::table('property_tax_incentive_discounts')->count());
 
         // Statutes and rate settings
         $this->assertSame(1, DB::table('property_tax_statutes')->count());
@@ -101,6 +104,12 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
         $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
 
+        // *_tarifa = 0 (false) in v0.1 means the rate is a percentage (divisor 100),
+        // not a per-mille rate (divisor 1000) — see Liquidacion::calculate_tarifa.
+        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'fire_department')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'environmental')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'street_lighting')->value('divisor'));
+
         // law44_of_1990 + law1995_of_2019 + norma_bomberil cap + norma_ambiental cap
         $this->assertSame(4, DB::table('property_tax_rate_caps')->count());
 
@@ -111,8 +120,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 1 filter per estratificacion dimension
         $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
 
-        // 1 interest discount from desc_intereses_bomberil
-        $this->assertSame(1, DB::table('property_tax_interest_discounts')->count());
+        // 1 interest discount from desc_intereses_bomberil + 1 from the
+        // es_nacional=1 descuentos row
+        $this->assertSame(2, DB::table('property_tax_interest_discounts')->count());
 
         // Users
         $this->assertSame(1, DB::table('private_users')->count());
@@ -131,6 +141,39 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_tax_account_statements')->count());
         $this->assertSame(1, DB::table('property_tax_clearance_certificates')->count());
         $this->assertSame(1, DB::table('property_tax_forgiveness')->count());
+
+        $propertyId = DB::table('properties')->value('id');
+
+        $certificate = DB::table('property_tax_clearance_certificates')->first();
+        $this->assertSame($propertyId, $certificate->property_id);
+        $this->assertSame(1, $certificate->consecutive);
+        $this->assertSame('Venta del predio', $certificate->purpose);
+        $this->assertNotNull($certificate->valid_until);
+
+        $forgiveness = DB::table('property_tax_forgiveness')->first();
+        $this->assertSame($propertyId, $forgiveness->property_id);
+        $this->assertSame(1, $forgiveness->consecutive);
+        $this->assertSame('Resolución 001 de 2026', $forgiveness->resolution_number);
+        $this->assertSame([2024, 2026], json_decode($forgiveness->years, true));
+        $this->assertEqualsWithDelta(500000, $forgiveness->amount, 0.01);
+        $this->assertNull($forgiveness->document_path);
+
+        // Payroll
+        $this->assertSame(1, DB::table('payroll_sheets')->count());
+        $this->assertSame(1, DB::table('payroll_sheet_entries')->count());
+
+        $payrollSheet = DB::table('payroll_sheets')->first();
+        $this->assertSame('2026', (string) $payrollSheet->fiscal_year);
+        $this->assertSame(1, $payrollSheet->month);
+        $this->assertSame('SOI', $payrollSheet->operator);
+        $adminUserId = DB::table('private_users')->where('username', 'admin')->value('id');
+        $this->assertSame($adminUserId, $payrollSheet->private_user_id);
+
+        $payrollSheetEntry = DB::table('payroll_sheet_entries')->first();
+        $this->assertSame($payrollSheet->id, $payrollSheetEntry->payroll_sheet_id);
+        $this->assertSame('12345678', $payrollSheetEntry->identification_number);
+        $this->assertSame('cc', $payrollSheetEntry->identification_type);
+        $this->assertSame(30, $payrollSheetEntry->days);
 
         // Assessments: 1 per document (invoice + account statement) × 1 fiscal year each
         $this->assertSame(2, DB::table('property_tax_assessments')->count());
@@ -306,7 +349,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('fiscal_unit_values')->count());
         $this->assertSame(1, DB::table('fiscal_unit_ranges')->count());
         $this->assertSame(1, DB::table('interest_rates')->count());
-        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->count());
+        $this->assertSame(0, DB::table('property_tax_incentive_discounts')->count());
         $this->assertSame(1, DB::table('property_tax_statutes')->count());
         $this->assertSame(1, DB::table('properties')->count());
         $this->assertSame(1, DB::table('property_tax_invoices')->count());
@@ -731,6 +774,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $s->create('paz_y_salvos', function (Blueprint $table) {
             $table->id();
+            $table->text('data')->nullable();
             $table->string('ip')->nullable();
             $table->foreignId('user_id')->nullable();
             $table->timestamp('deleted_at')->nullable();
@@ -740,10 +784,51 @@ class MigrateDFUCommandTest extends TenantTestCase
         $s->create('prescripcions', function (Blueprint $table) {
             $table->id();
             $table->string('resolucion');
+            $table->text('data')->nullable();
             $table->string('ip')->nullable();
             $table->date('fecha')->nullable();
             $table->timestamp('deleted_at')->nullable();
             $table->timestamps();
+        });
+
+        $s->create('raw_planillas', function (Blueprint $table) {
+            $table->id();
+            $table->string('filename');
+            $table->string('path');
+            $table->year('vigencia');
+            $table->integer('mes');
+            $table->string('operador');
+            $table->boolean('aprobada')->default(false);
+            $table->foreignId('user_id')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('hum_operadores_planillas_det', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('raw_planilla_id');
+            $table->string('documento');
+            $table->integer('dia_inicio')->nullable();
+            $table->integer('dia_fin')->nullable();
+            $table->integer('dias');
+            $table->boolean('vacaciones');
+            $table->boolean('incapacidad');
+            $table->double('ibc', 32, 2);
+            $table->double('arl', 32, 2);
+            $table->double('ibc_arl', 32, 2);
+            $table->double('pension_empleado', 32, 2);
+            $table->double('pension_empresa', 32, 2);
+            $table->double('pension_total', 32, 2);
+            $table->double('fondo_solidaridad', 32, 2);
+            $table->double('salud_empleado', 32, 2);
+            $table->double('salud_empresa', 32, 2);
+            $table->double('salud_total', 32, 2);
+            $table->double('ibc_parafiscales', 32, 2);
+            $table->double('cajacf', 32, 2);
+            $table->double('sena', 32, 2);
+            $table->double('icbf', 32, 2);
+            $table->double('instecnicos', 32, 2);
+            $table->double('esap', 32, 2);
         });
 
         $s->create('predial_igac_updates', function (Blueprint $table) {
@@ -784,6 +869,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->seedOnePredioWithAvaluo();
         $this->seedDocuments();
         $this->seedImportResult();
+        $this->seedPayrollSheet();
     }
 
     private function seedReferenceData(): void
@@ -915,10 +1001,73 @@ class MigrateDFUCommandTest extends TenantTestCase
             'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('paz_y_salvos')->insert([
-            'id' => 1, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'id' => 1,
+            'data' => json_encode([
+                'id' => 1,
+                'codigo_catastro' => '01-02-0001-0000-000',
+                'documento' => '12345678',
+                'nombre_propietario' => 'Juan Pérez',
+                'hasta' => '2026-12-31T05:00:00.000000Z',
+                'concepto' => 'Venta del predio',
+            ]),
+            'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('prescripcions')->insert([
-            'id' => 1, 'resolucion' => 'Resolución 001 de 2026', 'ip' => '192.168.1.1', 'fecha' => '2026-01-15', 'created_at' => now(), 'updated_at' => now(),
+            'id' => 1,
+            'resolucion' => 'Resolución 001 de 2026',
+            'data' => json_encode([
+                'id' => 1,
+                'totales' => ['liquidacion' => 500000],
+                'liquidacion' => [
+                    'vigencias' => [
+                        ['vigencia' => '2024', 'selected' => true],
+                        ['vigencia' => '2025', 'selected' => false],
+                        ['vigencia' => '2026', 'selected' => true],
+                    ],
+                ],
+            ]),
+            'ip' => '192.168.1.1', 'fecha' => '2026-01-15', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function seedPayrollSheet(): void
+    {
+        $this->src()->table('raw_planillas')->insert([
+            'id' => 1,
+            'filename' => 'planilla.xlsx',
+            'path' => 'planillas/planilla.xlsx',
+            'vigencia' => 2026,
+            'mes' => 1,
+            'operador' => 'SOI',
+            'aprobada' => false,
+            'user_id' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('hum_operadores_planillas_det')->insert([
+            'id' => 1,
+            'raw_planilla_id' => 1,
+            'documento' => '12345678',
+            'dia_inicio' => null,
+            'dia_fin' => null,
+            'dias' => 30,
+            'vacaciones' => false,
+            'incapacidad' => false,
+            'ibc' => 1000000,
+            'arl' => 5220,
+            'ibc_arl' => 1000000,
+            'pension_empleado' => 40000,
+            'pension_empresa' => 120000,
+            'pension_total' => 160000,
+            'fondo_solidaridad' => 0,
+            'salud_empleado' => 40000,
+            'salud_empresa' => 85000,
+            'salud_total' => 125000,
+            'ibc_parafiscales' => 1000000,
+            'cajacf' => 40000,
+            'sena' => 20000,
+            'icbf' => 30000,
+            'instecnicos' => 0,
+            'esap' => 0,
         ]);
     }
 

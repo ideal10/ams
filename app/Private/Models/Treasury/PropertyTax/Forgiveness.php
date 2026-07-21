@@ -2,7 +2,9 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,27 +16,38 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * This model represents a tax forgiveness record for property taxes.
  * It is used to manage and track tax forgiveness applications and their statuses.
  *
- * @property int $id
+ * @property string $id
+ * @property string|null $property_id
  * @property string $reason The reason for the tax forgiveness.
- * @property int $invoice_id The property tax invoice associated with this forgiveness.
+ * @property array<int>|null $years Fiscal years forgiven
+ * @property float|null $amount Total amount forgiven
+ * @property string|null $resolution_number The resolution/act number authorizing the forgiveness
+ * @property int|null $consecutive
+ * @property string|null $document_path Storage path of the audit-proof document
+ * @property string|null $document_filename Original filename of the audit-proof document
  * @property string|null $ip The IP address from which the forgiveness was requested.
- * @property CarbonInterface|null $forgiven_at
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class Forgiveness extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected $table = 'property_tax_forgiveness';
 
     protected $guarded = ['ip'];
 
-    protected $casts = ['forgiven_at' => 'datetime'];
-
-    public function invoice(): BelongsTo
+    protected function casts(): array
     {
-        return $this->belongsTo(Invoice::class, 'invoice_id');
+        return [
+            'years' => 'array',
+            'amount' => 'decimal:2',
+        ];
+    }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
     }
 }

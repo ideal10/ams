@@ -50,7 +50,7 @@ return new class extends Migration
         Schema::create('personal_access_tokens', function (Blueprint $table) {
             $table->id();
             $table->string('tokenable_type');
-            $table->unsignedBigInteger('tokenable_id');
+            $table->string('tokenable_id');
             $table->string('name');
             $table->string('token', 64)->unique();
             $table->text('abilities')->nullable();
@@ -309,11 +309,16 @@ return new class extends Migration
 
         Schema::create('property_tax_clearance_certificates', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->integer('consecutive')->nullable();
+            $table->timestamp('valid_until')->nullable();
+            $table->string('purpose')->nullable();
             $table->string('ip')->nullable();
             $table->ulid('private_user_id')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
             $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
         });
 
@@ -374,12 +379,19 @@ return new class extends Migration
 
         Schema::create('property_tax_forgiveness', function (Blueprint $table) {
             $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
             $table->string('reason');
-            // ...
+            $table->json('years')->nullable();
+            $table->decimal('amount', 29, 2)->nullable();
+            $table->string('resolution_number')->nullable();
+            $table->integer('consecutive')->nullable();
+            $table->string('document_path')->nullable();
+            $table->string('document_filename')->nullable();
             $table->string('ip')->nullable();
-            $table->timestamp('forgiven_at')->nullable();
             $table->softDeletes();
             $table->timestamps();
+
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
         });
 
         Schema::create('property_data_import_results', function (Blueprint $table) {
@@ -433,10 +445,55 @@ return new class extends Migration
 
             $table->foreign('assessment_id')->references('id')->on('property_tax_assessments')->cascadeOnUpdate()->cascadeOnDelete();
         });
+
+        Schema::create('payroll_sheets', function (Blueprint $table) {
+            $table->id();
+            $table->string('filename');
+            $table->string('path');
+            $table->year('fiscal_year');
+            $table->integer('month');
+            $table->string('operator');
+            $table->boolean('approved')->default(false);
+            $table->ulid('private_user_id')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+
+            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
+        });
+
+        Schema::create('payroll_sheet_entries', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('payroll_sheet_id')->constrained('payroll_sheets')->cascadeOnDelete();
+            $table->string('identification_number');
+            $table->string('identification_type')->default('cc');
+            $table->integer('start_day')->nullable();
+            $table->integer('end_day')->nullable();
+            $table->integer('days');
+            $table->boolean('is_vacation');
+            $table->boolean('is_sick_leave');
+            $table->double('ibc', 32, 2);
+            $table->double('arl', 32, 2);
+            $table->double('ibc_arl', 32, 2);
+            $table->double('employee_pension', 32, 2);
+            $table->double('employer_pension', 32, 2);
+            $table->double('total_pension', 32, 2);
+            $table->double('solidarity_fund', 32, 2);
+            $table->double('employee_health', 32, 2);
+            $table->double('employer_health', 32, 2);
+            $table->double('total_health', 32, 2);
+            $table->double('payroll_tax_ibc', 32, 2);
+            $table->double('cajacf', 32, 2);
+            $table->double('sena', 32, 2);
+            $table->double('icbf', 32, 2);
+            $table->double('technical_institutes', 32, 2);
+            $table->double('esap', 32, 2);
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('payroll_sheet_entries');
+        Schema::dropIfExists('payroll_sheets');
         Schema::dropIfExists('property_tax_assessments_documents');
         Schema::dropIfExists('property_data_import_result_details');
         Schema::dropIfExists('property_data_import_results');

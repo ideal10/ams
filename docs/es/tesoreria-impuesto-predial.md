@@ -16,8 +16,8 @@ De forma resumida:
 3. Un `Property` tiene propietarios `PropertyOwner`.
 4. Un `PropertyRecord` anual se liquida usando estatutos, tarifas, filtros,
    descuentos e intereses.
-5. El resultado de la liquidación es un `PropertyTaxAssessment`.
-6. Cada tarifa aplicada genera un `PropertyTaxAssessmentDetail`.
+5. El resultado de la liquidación es un `Assessment`.
+6. Cada tarifa aplicada genera un `AssessmentDetail`.
 7. Los avalúos pueden adjuntarse a estados de cuenta o facturas mediante la
    relación morph `assessable`.
 8. Las facturas pueden pasar a flujos de pago electrónico.
@@ -65,9 +65,19 @@ Ruta: `app/Private/Models/Treasury/PropertyOwner.php`
 Las páginas públicas deben ser cuidadosas con los campos del propietario
 (número de documento, nombre completo).
 
-### PropertyTaxAssessment
+### Assessment
 
-Ruta: `app/Private/Models/Treasury/PropertyTaxAssessment.php`
+Clase: `App\Private\Models\Treasury\PropertyTax\Assessment`. Los modelos bajo
+el namespace `Treasury\PropertyTax` usan nombres de clase cortos, sin prefijo
+— el namespace mismo aporta el contexto `PropertyTax` (`Invoice`,
+`AccountStatement`, `Assessment`, `Statute`, `RateSetting`,
+`ClearanceCertificate`, `Forgiveness`, etc. — no
+`PropertyTaxInvoice`/`PropertyTaxAssessment`/etc.). Esto difiere de la lista
+de "nombres preferidos de impuesto predial" de `nomenclatura.md`, que muestra
+la forma con prefijo completo; tratar la forma sin prefijo, calificada por
+namespace, de abajo como la convención real en el código.
+
+Ruta: `app/Private/Models/Treasury/PropertyTax/Assessment.php`
 
 - almacena el resultado de la liquidación anual como monto a cobrar;
 - registra qué estatuto y descuentos se usaron;
@@ -76,53 +86,102 @@ Ruta: `app/Private/Models/Treasury/PropertyTaxAssessment.php`
 Relaciones: `details()`, `record()`, `statute()`, `incentive_discount()`,
 `interest_discount()`, `assessable()`.
 
+Método importante: `getPreviousAssessment()`.
+
 Los avalúos no son solo datos de presentación — son resultados de dominio
 persistidos.
 
-### PropertyTaxAssessmentDetail
+### AssessmentDetail
+
+Clase: `App\Private\Models\Treasury\PropertyTax\AssessmentDetail`.
 
 - almacena el monto generado por una tarifa aplicada;
 - rastrea valor, descuento, interés y total de línea.
 
 Cada detalle es producido por `AssessmentDetailCalculator`.
 
-### Estados de Cuenta, Facturas y Certificados
+### Estados de Cuenta, Facturas y Documentos Relacionados
 
-Modelos actuales:
+Modelos actuales, todos bajo `App\Private\Models\Treasury\PropertyTax\` (ver
+la nota de nomenclatura sobre `Assessment` arriba — ninguno de estos lleva
+prefijo `PropertyTax` en el nombre de clase mismo):
 
-| Modelo | Concepto |
-|---|---|
-| `Invoice` | Factura predial |
-| `AccountStatement` | Estado de cuenta |
-| `MassInvoiceGeneration` | Generación masiva de facturas |
-| `MassAccountStatementGeneration` | Generación masiva de estados de cuenta |
-| `ClearanceCertificate` | Paz y Salvo (stub) |
-| `Forgiveness` | Prescripción (stub) |
-| `ElectronicPayment` | Transacción de pago electrónico |
+- `AccountStatement`;
+- `Invoice`;
+- `ClearanceCertificate` (stub — ver `gaps.md` §2);
+- `Forgiveness` (stub — ver `gaps.md` §2);
+- `MassAccountStatementGeneration`;
+- `PersuasiveInvoice`/`PersuasiveInvoiceGeneration`;
+- `AuthorizedInvoice` (factura excepcional que reutiliza los avalúos de un
+  estado de cuenta — solo vía Financiero bridge, ver `gaps.md` §6/§7);
+- `PaymentReceipt` (conciliación de recibos de caja — solo vía Financiero bridge);
+- `Agreement`/`AgreementInstallment`/`AgreementPayment` (dominio de acuerdos
+  de pago, ver `gaps.md` §7);
+- `App\Private\Models\Treasury\ElectronicPayment` (no bajo `PropertyTax` —
+  reemplaza al antiguo `PropertyTaxPaymentTransaction` desde el refactor de
+  pagos electrónicos).
 
 No colapsar estos en un modelo genérico de documento salvo que el producto lo
 decida explícitamente.
 
+Los avalúos pueden aparecer en más de un documento tributario a lo largo del
+tiempo (una factura parcial, una factura completa posterior, un estado de
+cuenta, un acuerdo de pago). Esto ya está implementado como una tabla pivote
+polimórfica many-to-many compartida, `property_tax_assessments_documents`
+(`assessment_id`, `document_type`, `document_id`), expuesta como
+`assessments(): MorphToMany` en `Invoice`, `AccountStatement`,
+`PersuasiveInvoice`, `AuthorizedInvoice` y `Agreement`. Seguir este patrón
+existente para cualquier tipo de documento nuevo en lugar de inventar una
+forma de relación distinta.
+
 ## Modelos de Configuración
 
-Viven bajo `app/Private/Models/Treasury/Settings`:
+Viven bajo `app/Private/Models/Treasury/PropertyTax/` (el subdirectorio
+`Settings` que esta sección describía antes no existe — estos modelos están
+directamente en el namespace `PropertyTax`, junto a
+`Invoice`/`AccountStatement`/etc.), con algunas configuraciones tenant-wide
+que no son de `PropertyTax` en `app/Private/Models/Treasury/`:
 
-| Modelo | Propósito |
-|---|---|
-| `Statute` | Estatuto / período legal y comportamiento de interés |
-| `RateSetting` | Una tarifa configurada a aplicar |
-| `RateFilter` | Condiciones que deciden si una tarifa aplica |
-| `RateCap` | Configuración de topes (Ley 44/1990, Ley 1995/2019) |
-| `PropertyType` | Tipo de predio |
-| `EconomicDestination` | Destino económico y su código |
-| `IncentiveDiscount` | Descuento de incentivo por pronto pago |
-| `InterestDiscount` | Descuento sobre intereses |
-| `InterestRate` | Tasa de interés por período |
-| `FiscalUnit` | Unidad monetaria (ej. UVT, salario mínimo) |
-| `FiscalUnitValue` | Valor de la unidad monetaria por vigencia |
+- `Statute`: período legal/de la regla y comportamiento de inicio de interés.
+  El factory es `database/factories/.../PropertyTax/StatuteFactory.php`; el
+  `EstatutoFactory` legacy fue eliminado.
+- `RateSetting`: una tarifa configurada a aplicar.
+- `RateFilter`: condiciones que deciden si una tarifa aplica.
+- `RateCap`: configuración de topes, implementada y conectada en
+  `AssessmentDetailCalculator` vía `RateCapCallables` (ver "TODOs de Cálculo
+  Conocidos" más abajo — esto ya no es un TODO).
+- `EconomicDestination`;
+- `IncentiveDiscount`;
+- `InterestDiscount`.
+
+Tenant-wide (no bajo `PropertyTax`):
+
+- `App\Private\Models\Treasury\InterestRate`;
+- `App\Private\Models\Treasury\FiscalUnit`;
+- `App\Private\Models\Treasury\FiscalUnitRange`;
+- `App\Private\Models\Treasury\FiscalUnitValue`;
+- `App\Private\Models\Treasury\PropertyType`.
+
+Nota: el antiguo modelo `EconomicDestinationCode` y su factory fueron
+eliminados durante el refactor de impuesto predial. Los códigos de destino
+económico ahora están plegados dentro de `EconomicDestination`. No reintroducir
+un modelo de código separado en código nuevo.
+
+Las configuraciones de pago electrónico viven en el namespace Admin porque
+configuran credenciales de proveedor compartidas entre toda la plataforma:
+
+- `App\Admin\Models\ElectronicPaymentSetting`.
 
 Las configuraciones son dependientes del tiempo. Usar `InYearRangeScope` y
 `InMonthRangeScope` en vez de reimplementar el filtrado por fecha.
+
+Los modelos de impuesto predial viven bajo el namespace `PropertyTax` mientras
+que sus tablas tenant usan el prefijo `property_tax_`. La inferencia de nombre
+de tabla por defecto de Laravel no incluye namespaces, así que estos modelos
+deben declarar su nombre de tabla explícitamente. Mantener
+`tests/Private/Unit/PropertyModelContractTest.php` actualizado al agregar o
+renombrar un modelo de Impuesto Predial, para detectar regresiones de nombre
+de tabla antes de runtime.
 
 ## Flujo de Cálculo del Avalúo
 
@@ -325,22 +384,59 @@ Estos servicios son dueños de los detalles del protocolo del proveedor
 persistencia a través de la abstracción compartida. El estado persistido vive
 en el modelo `ElectronicPayment`.
 
-**Pendiente:** los controladores de webhook de Wompi y Ecollect tienen
-namespaces incorrectos y no están conectados a ninguna ruta.
+El webhook de Ecollect está completamente conectado; el de Wompi está
+parcialmente conectado — ver `gaps.md` §3.
 
-## Brechas Conocidas (ver `gaps.md` para lista completa)
+## TODOs de Cálculo Conocidos
 
-Funcionalidades pendientes de implementar:
+Esta lista es más corta que antes — la mayoría de los ítems de abajo se
+resolvieron durante el refactor del calculador (ver `gaps.md` §1 para el
+detalle de los ítems cerrados). El único ítem abierto que queda:
 
-- `recibo_caja` (cargo por emisión de documento) en el estatuto;
-- código de barras GS1-128 en las facturas (PDF funciona, barcode no);
-- exportación CSV de estados de cuenta;
-- Paz y Salvo (modelo es stub, sin controlador ni servicio);
-- cobro persuasivo (requiere reconstrucción en patrones 0.2);
-- prescripción/condonación (modelo es stub);
-- webhooks de Wompi y Ecollect (namespace incorrecto, sin rutas);
-- servicio de redacción de PII para rutas públicas;
-- validación de consistencia de `interest_start_month` vs. período de descuento de incentivo.
+- `recibo_caja` (un cargo único de generación de documento definido en el
+  estatuto) todavía no se acumula en ningún lado. No debe ir en
+  `FiscalYearAssessmentCalculator` — pertenece a la capa de agregación de
+  documentos (generación de factura/estado de cuenta), no al cálculo fiscal
+  anual recurrente. Ver `gaps.md` §1.
+
+Resuelto (se mantiene aquí solo como referencia, no como checklist — ver
+`gaps.md` para el estado autoritativo): `getDueDate()` está implementado vía
+`PropertyTaxDueDateResolver`; los topes de tarifa están implementados en
+`AssessmentDetailCalculator` vía `RateCapCallables`; el `catch (\Exception)`
+genérico en `resolveInterestCalculator()` fue eliminado; la resolución
+duplicada de tipo de tarifa lanza `PropertyTaxCalculationException` en lugar
+de un `\RuntimeException` genérico.
+
+## Discrepancias de Cálculo Legacy
+
+La referencia de comportamiento v0.1 es
+`main:app/Helpers/Tesoreria/Liquidacion.php`. Durante el refactor del
+calculador se identificaron estos comportamientos legacy como no
+completamente representados en el calculador/esquema 0.2. Al 2026-07-20,
+todos menos uno están cerrados — ver `gaps.md` §1 para el detalle a nivel de
+archivo de cada uno:
+
+- las vigencias fiscales pagadas se omiten en v0.1 vía `pagado` —
+  **cerrado** (`resolveContexts()` filtra con `whereNull('paid_at')`);
+- v0.1 detecta deuda del año anterior para decidir si se permiten los
+  descuentos de incentivo del año actual — **cerrado**
+  (`hasPriorDebtBlockingIncentiveDiscount()`);
+- las reglas de tope/norma estatutarias limitan los incrementos de predial,
+  ambiental y bomberil según los valores de liquidación del año anterior —
+  **cerrado** (`RateCapCallables::law44of1990()`/`law1995of2019()`);
+- el comportamiento de alumbrado público depende de flags rural/urbano —
+  **cerrado** (`RateFilterCallables::propertyTypeMatches()`);
+- el comportamiento legacy de interés y descuento de interés tiene flags
+  específicos por concepto — **cerrado**
+  (`PropertyTaxCalculationService::calculate()` acepta
+  `$interest_enabled`/`$incentive_discount_enabled`/`$interest_discount_enabled`);
+- los cargos por recibo de caja o administrativos (`recibo_caja`) se agregan
+  al total de la liquidación — **todavía abierto**, ver "TODOs de Cálculo
+  Conocidos" arriba.
+
+No reintroducir reglas ya cerradas como estado ad hoc del calculador si se
+vuelve a tocar esta área — las configuraciones/campos de contexto/pruebas ya
+existen; extenderlos en lugar de duplicar lógica inline.
 
 ## Notas sobre el Módulo Legacy `Liquidacion`
 

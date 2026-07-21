@@ -44,50 +44,96 @@ nombre `GestionHumana` puede permanecer en código no migrado.
 
 ## Nombres de Dominio
 
-Los nombres de dominio 0.2 deben ser explícitos.
+Los nombres de dominio 0.2 deben ser explícitos y directos.
 
-### Tabla de Migración de Nombres (0.1 → 0.2)
+Nombres preferidos de impuesto predial. Los modelos bajo el namespace
+`App\Private\Models\Treasury\PropertyTax` usan nombres de clase cortos, **sin
+prefijo** — el namespace mismo aporta el contexto `PropertyTax`, así que la
+clase es `Invoice`, no `PropertyTaxInvoice`. Los modelos que viven
+directamente bajo `App\Private\Models\Treasury` (sin sub-namespace
+`PropertyTax`) mantienen un prefijo explícito donde sea necesario para no ser
+ambiguos:
 
-| Nombre 0.1 | Nombre 0.2 |
-|---|---|
-| Financiero | AMS, Accounting Management System |
-| Tesoreria | Treasury |
-| Predio | Property |
-| PredioInformacion / Avaluo | PropertyRecord |
-| PredioPropietario | PropertyOwner |
-| PredioTipo | PropertyType |
-| HistorialPredio | PropertyRecord o concepto de historial explícito |
-| Estatuto | PropertyTaxStatute |
-| Interes (tasa) | InterestRate |
-| Descuento (incentivo) | PropertyTaxIncentiveDiscount |
-| Descuento (interés) | PropertyTaxInterestDiscount |
-| DestinoEconomico | PropertyTaxEconomicDestination |
-| RangoAvaluo | CurrencyUnitRange o configuración de filtro |
-| UnidadMonetaria | CurrencyUnit / FiscalUnit |
-| VigenciaUnidadMonetaria | CurrencyUnitValue / FiscalUnitValue |
-| FacturaPredial | PropertyTaxInvoice / Invoice |
-| EstadoCuenta | PropertyTaxAccountStatement / AccountStatement |
-| PazYSalvo | PropertyTaxClearanceCertificate |
-| Prescripcion | PropertyTaxForgiveness |
-| Liquidacion | PropertyTaxAssessment o resultado del calculador |
-| FacturaMasiva | MassInvoiceGeneration |
-| CarteraPredial | MassAccountStatementGeneration |
+- `Property`;
+- `PropertyRecord`;
+- `PropertyOwner`;
+- `PropertyType`;
+- `Statute` (`Treasury\PropertyTax\Statute`);
+- `RateSetting`;
+- `RateFilter`;
+- `RateCap`;
+- `EconomicDestination`;
+- `IncentiveDiscount`;
+- `InterestDiscount`;
+- `InterestRate` (`Treasury\InterestRate`, no bajo `PropertyTax`);
+- `FiscalUnit`;
+- `FiscalUnitRange`;
+- `FiscalUnitValue`;
+- `Assessment`;
+- `AssessmentDetail`;
+- `Invoice`;
+- `AccountStatement`;
+- `ClearanceCertificate`;
+- `Forgiveness`;
+- `Agreement`, `AgreementInstallment`, `AgreementPayment`;
+- `AuthorizedInvoice`;
+- `PaymentReceipt`;
+- `PersuasiveInvoice`, `PersuasiveInvoiceGeneration`;
+- `ElectronicPayment` (`Treasury\ElectronicPayment`, no bajo `PropertyTax`);
+- `ElectronicPaymentSetting`;
+- `PropertyDataImportResult`;
+- `PropertyDataImportResultDetail`.
 
-No renombrar mecánicamente si el concepto viejo tenía múltiples
-responsabilidades. Dividirlo en conceptos 0.2 explícitos.
+Los tipos TypeScript del frontend son una excepción parcial — mantienen el
+prefijo `PropertyTax` incluso para estos modelos backend calificados por
+namespace (ej. `resources/js/private/types/treasury/PropertyTaxAssessment.ts`
+refleja el modelo backend `Assessment`), ya que la carpeta de tipos del
+frontend no está namespaced de la misma forma. No inferir el nombre de la
+clase backend a partir del nombre del tipo frontend, ni viceversa.
+
+Las clases que no son modelos mantienen el prefijo sin importar el namespace
+cuando nombran un flujo de trabajo a nivel de dominio en lugar de un
+documento/configuración: servicios (`PropertyTaxCalculationService`,
+`PropertyTaxDocumentGenerationService`, `PropertyTaxDueDateResolver`,
+`PropertyTaxBarcodeService`), el calculador de nivel superior
+(`PropertyTaxCalculator`, distinto de los sin prefijo
+`FiscalYearAssessmentCalculator`/`AssessmentDetailCalculator` que compone), y
+los enums (`RateSettingType`, `RateFilterType`, `RateCapType` — estos también
+van sin prefijo, siguiendo la convención de los modelos, no la de los
+servicios).
+
+`PropertyTaxPaymentTransaction` y `PropertyTaxEconomicDestinationCode` fueron
+retirados durante el refactor de impuesto predial. Usar `ElectronicPayment`
+para las nuevas transacciones de pago, y los datos de código de destino
+económico ahora están plegados dentro de `EconomicDestination`.
+
+Evitar nombres genéricos sobrecargados:
+
+- `Record` sin contexto;
+- `Detail` sin contexto del padre;
+- `Document` cuando el documento tiene un tipo de dominio conocido;
+- `Process` como nombre de modelo;
+- `Data` como sufijo de modelo salvo que realmente almacene datos
+  importados/en bruto.
 
 ## Nombres de Clase
 
 Seguir las convenciones de Laravel:
 
-- **Modelos:** sustantivo singular → `PropertyTaxAssessment`
+- **Modelos:** sustantivo singular → `Assessment` (`Treasury\PropertyTax\Assessment`)
 - **Controladores:** terminan en `Controller` → `PropertyController`
-- **Jobs:** imperativo o nombre de proceso → `GenerateMassInvoice`
+- **Jobs:** imperativo o nombre de proceso/evento → hoy existe
+  `GenerateFacturaMasiva`, pero los jobs nuevos deben preferir nombres de
+  dominio en inglés cuando sea práctico
 - **Servicios:** nombre del flujo de trabajo → `PropertyTaxCalculationService`
-- **Calculadores:** nivel que calculan → `FiscalYearAssessmentCalculator`
+- **Calculadores:** nivel que calculan → `PropertyTaxCalculator`,
+  `FiscalYearAssessmentCalculator`, `AssessmentDetailCalculator`
 - **Policies:** terminan en `Policy`
-- **Form Requests:** describen la acción → `StoreTenantRequest`
-- **Enums:** describen el conjunto de valores → `PropertyTaxRateSettingType`
+- **Form Requests:** describen la acción → `StoreTenantRequest`,
+  `UpdateTenantRequest`
+- **Enums:** describen el conjunto de valores → `RateSettingType`,
+  `RateFilterType`, `RateCapType` (sin prefijo, igual que la convención de
+  modelos anterior)
 
 Para código nuevo, mantener el namespace alineado con la ruta:
 
@@ -181,7 +227,9 @@ Renombrar como parte de un límite de migración intencional.
 
 **Aceptable:**
 - mantener `PrescripcionController` temporalmente si la ruta/página aún es legacy;
-- agregar un servicio nuevo `PropertyTaxForgiveness` al migrar el comportamiento.
+- construir el modelo `Forgiveness` (hoy un stub, ver `gaps.md` §2) al migrar
+  el comportamiento, en lugar de seguir extendiendo `PrescripcionController`
+  tal cual.
 
 **No aceptable:**
 - crear una feature 0.2 nueva bajo `Prescripcions` porque esa carpeta ya existe;
@@ -195,14 +243,11 @@ Muchas etiquetas públicas y del funcionario son naturalmente en español porque
 los usuarios y el dominio legal son hispanohablantes.
 
 ```
-Código interno:   PropertyTaxClearanceCertificate
+Código interno:   ClearanceCertificate
 Texto en UI:      Paz y Salvo
 
-Código interno:   PropertyTaxAssessment
-Texto en UI:      Liquidación
-
-Código interno:   FiscalUnit
-Texto en UI:      Unidad Monetaria
+Código interno:   Assessment
+Texto en UI:      Liquidación (si es lo que los usuarios esperan)
 ```
 
 No forzar inglés literal en la UI de cara al usuario en español.

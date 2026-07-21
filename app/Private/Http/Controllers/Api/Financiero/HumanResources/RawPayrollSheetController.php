@@ -14,12 +14,12 @@ class RawPayrollSheetController extends Controller
         $request->user()->tokenCan('payroll:read') || abort(403);
 
         $validated = $request->validate([
-            'vigencia' => 'required|integer',
-            'mes' => 'required|integer',
+            'fiscal_year' => 'required|integer',
+            'month' => 'required|integer',
         ]);
 
-        $sheet = PayrollSheet::where('vigencia', $validated['vigencia'])
-            ->where('mes', $validated['mes'])
+        $sheet = PayrollSheet::where('fiscal_year', $validated['fiscal_year'])
+            ->where('month', $validated['month'])
             ->with('entries')
             ->first();
 
