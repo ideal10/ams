@@ -13,28 +13,11 @@ const appName = useAppName();
 const flash = useFlashMessages();
 const hasFlash = computed(() => Boolean(flash.error || flash.warning || flash.success || flash.info));
 
-defineProps<{ pages: TenantPage[] }>();
+const props = defineProps<{ pages: TenantPage[] }>();
 
-const capabilities = [
-    {
-        icon: 'building',
-        title: 'Gestión institucional',
-        description:
-            'Administración multi-entidad con separación lógica de datos, usuarios y procesos por tenant.',
-    },
-    {
-        icon: 'cash-coin',
-        title: 'Recaudo en línea',
-        description:
-            'Pagos electrónicos integrados, conciliación bancaria y trazabilidad completa de transacciones.',
-    },
-    {
-        icon: 'people',
-        title: 'Atención al ciudadano',
-        description:
-            'Portales públicos para consulta de obligaciones, descarga de paz y salvos y pagos en línea.',
-    },
-];
+const sortedPages = computed<TenantPage[]>(() =>
+    [...props.pages].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+);
 
 function initialOf(name: string): string {
     return (name?.trim()?.[0] ?? '?').toUpperCase();
@@ -47,82 +30,80 @@ function initialOf(name: string): string {
     <div id="ams-welcome" class="d-flex flex-column">
         <BrandBar :title="appName" subtitle="Plataforma central" initial="A" />
 
-        <main class="flex-grow-1">
+        <main class="flex-grow-1 welcome-main">
             <div v-if="hasFlash" class="container pt-4">
                 <FlashMessages></FlashMessages>
             </div>
 
-            <section class="welcome-hero">
-                <div class="container position-relative">
-                    <div class="welcome-eyebrow">
-                        <span class="welcome-eyebrow-dot"></span>
-                        Sistema AMS · Administración financiera
-                    </div>
-                    <h1 class="welcome-title mt-3">
-                        Plataforma para la gestión financiera de
-                        <span class="welcome-title-accent">entidades públicas</span>
-                    </h1>
-                    <p class="welcome-lead mt-3">
-                        AMS centraliza los módulos de impuestos, tesorería y atención al ciudadano de cada entidad
-                        vinculada. Selecciona la entidad a la que deseas acceder para continuar.
-                    </p>
-                </div>
-            </section>
+            <div class="split">
+                <aside class="split__aside">
+                    <div class="split__aside-inner">
+                        <span class="split__eyebrow">Plataforma AMS</span>
+                        <h1 class="split__title">
+                            Gestión financiera pública<br />
+                            <em class="split__title-em">multi-entidad.</em>
+                        </h1>
+                        <p class="split__lead">
+                            AMS centraliza la operación tributaria y de tesorería de las entidades vinculadas
+                            bajo una misma consola administrativa.
+                        </p>
 
-            <section class="container pb-5">
-                <div class="d-flex align-items-end justify-content-between mb-4 flex-wrap gap-2">
-                    <div>
-                        <div class="welcome-kicker">Acceso a portales</div>
-                        <h2 class="welcome-section mt-1">Entidades disponibles</h2>
-                    </div>
-                    <span class="welcome-count">
-                        <i class="bi bi-buildings"></i>
-                        {{ pages.length }} {{ pages.length === 1 ? 'entidad' : 'entidades' }}
-                    </span>
-                </div>
-
-                <div v-if="pages.length === 0" class="welcome-empty">
-                    <i class="bi bi-buildings"></i>
-                    <p class="mb-0">Aún no hay entidades configuradas en esta instancia.</p>
-                </div>
-
-                <div v-else class="row g-4">
-                    <div v-for="page in pages" :key="page.name" class="col-md-6 col-lg-4">
-                        <a :href="page.href" class="welcome-card h-100">
-                            <div class="welcome-card-head">
-                                <span class="welcome-card-avatar">{{ initialOf(page.name) }}</span>
-                                <div class="flex-grow-1 min-w-0">
-                                    <div v-if="page.department" class="welcome-card-eyebrow">{{ page.department }}</div>
-                                    <h3 class="welcome-card-title">{{ page.name }}</h3>
-                                </div>
+                        <dl class="split__facts">
+                            <div>
+                                <dt>Entidades vinculadas</dt>
+                                <dd>{{ pages.length.toString().padStart(2, '0') }}</dd>
                             </div>
-                            <p v-if="page.slogan" class="welcome-card-slogan">{{ page.slogan }}</p>
-                            <span class="welcome-card-cta">
-                                <span>Acceder al portal</span>
-                                <i class="bi bi-arrow-right"></i>
+                        </dl>
+                    </div>
+                </aside>
+
+                <section class="split__content">
+                    <header class="split__content-head">
+                        <div>
+                            <span class="split__section-kicker">
+                                <span class="split__section-kicker-dot"></span>
+                                Portales
                             </span>
-                        </a>
-                    </div>
-                </div>
-            </section>
-
-            <section class="container pb-5">
-                <div class="mb-4">
-                    <div class="welcome-kicker">Capacidades</div>
-                    <h2 class="welcome-section mt-1">Sobre el sistema</h2>
-                </div>
-                <div class="row g-3 row-cols-1 row-cols-md-3">
-                    <div v-for="capability in capabilities" :key="capability.title" class="col">
-                        <div class="welcome-feature h-100">
-                            <div class="welcome-feature-icon">
-                                <i :class="`bi bi-${capability.icon}`"></i>
-                            </div>
-                            <h3 class="welcome-feature-title">{{ capability.title }}</h3>
-                            <p class="welcome-feature-desc">{{ capability.description }}</p>
+                            <h2 class="split__section-title">Selecciona una entidad</h2>
                         </div>
+                    </header>
+
+                    <div v-if="pages.length === 0" class="entity-empty">
+                        <div class="entity-empty__ring">
+                            <i class="bi bi-buildings"></i>
+                        </div>
+                        <p class="entity-empty__title">Sin entidades configuradas</p>
+                        <p class="entity-empty__desc">
+                            Cuando se registre una entidad en esta instancia aparecerá listada aquí.
+                        </p>
                     </div>
-                </div>
-            </section>
+
+                    <ul v-else class="entity-list">
+                        <li v-for="page in sortedPages" :key="page.name">
+                            <a :href="page.href" class="entity-row">
+                                <span class="entity-row__logo">
+                                    <img
+                                        v-if="page.logo"
+                                        :src="page.logo"
+                                        :alt="page.name"
+                                        loading="lazy"
+                                    />
+                                    <template v-else>{{ initialOf(page.name) }}</template>
+                                </span>
+                                <div class="entity-row__ident">
+                                    <span class="entity-row__name">{{ page.name }}</span>
+                                    <span v-if="page.entity" class="entity-row__entity">
+                                        {{ page.entity }}
+                                    </span>
+                                </div>
+                                <span class="entity-row__go" aria-hidden="true">
+                                    <i class="bi bi-arrow-right-short"></i>
+                                </span>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+            </div>
         </main>
 
         <footer class="welcome-footer">
@@ -144,7 +125,6 @@ function initialOf(name: string): string {
     --ams-emerald-50:  #ecfdf5;
     --ams-emerald-100: #d1fae5;
     --ams-emerald-200: #a7f3d0;
-    --ams-emerald-300: #6ee7b7;
     --ams-emerald-400: #34d399;
     --ams-emerald-500: #10b981;
     --ams-emerald-600: #059669;
@@ -162,10 +142,7 @@ function initialOf(name: string): string {
     --ams-slate-800: #1e293b;
     --ams-slate-900: #0f172a;
 
-    --ams-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
-    --ams-shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.10), 0 4px 8px -4px rgba(15, 23, 42, 0.06);
-    --ams-shadow-lg: 0 18px 40px -18px rgba(5, 150, 105, 0.30), 0 8px 16px -8px rgba(15, 23, 42, 0.08);
-    --ams-shadow-emerald: 0 6px 16px -6px rgba(5, 150, 105, 0.45);
+    --ams-border: #e2e8f0;
 
     width: 100%;
     height: 100%;
@@ -179,289 +156,364 @@ function initialOf(name: string): string {
         color: var(--ams-slate-900);
     }
 
-    // Hero
-    .welcome-hero {
-        position: relative;
-        overflow: hidden;
-        padding: 3.5rem 0 4rem;
-        background:
-            radial-gradient(60rem 28rem at 15% -10%, rgba(16, 185, 129, 0.18), transparent 60%),
-            radial-gradient(48rem 24rem at 90% 10%, rgba(4, 120, 87, 0.12), transparent 65%),
-            linear-gradient(180deg, #ffffff 0%, var(--ams-slate-50) 100%);
+    .welcome-main {
+        display: flex;
+        flex-direction: column;
     }
 
-    .welcome-hero::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background-image:
-            linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
-        background-size: 32px 32px;
-        mask-image: radial-gradient(closest-side at 50% 0%, black 0%, transparent 70%);
-        opacity: 0.45;
-        pointer-events: none;
-    }
+    // Layout partido — aside editorial + lista
+    .split {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        min-height: calc(100vh - 3.5rem - 3.5rem); // brandbar + footer aprox
+        border-top: 1px solid var(--ams-border);
 
-    .welcome-eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--ams-emerald-700);
-        background-color: rgba(255, 255, 255, 0.7);
-        border: 1px solid var(--ams-emerald-100);
-        padding: 0.35rem 0.7rem;
-        border-radius: 999px;
-        box-shadow: var(--ams-shadow-sm);
-    }
-
-    .welcome-eyebrow-dot {
-        width: 0.4rem;
-        height: 0.4rem;
-        border-radius: 999px;
-        background-color: var(--ams-emerald-500);
-    }
-
-    .welcome-title {
-        font-size: clamp(1.75rem, 3vw + 0.5rem, 2.5rem);
-        font-weight: 800;
-        line-height: 1.15;
-        letter-spacing: -0.02em;
-        color: var(--ams-slate-900);
-        max-width: 52rem;
-        margin: 0;
-    }
-
-    .welcome-title-accent {
-        background: linear-gradient(135deg, var(--ams-emerald-600), var(--ams-emerald-800));
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    .welcome-lead {
-        font-size: 1.0625rem;
-        line-height: 1.65;
-        color: var(--ams-slate-600);
-        max-width: 44rem;
-        margin: 0;
-    }
-
-    // Section structure
-    .welcome-kicker {
-        font-size: 0.7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: var(--ams-emerald-700);
-    }
-
-    .welcome-section {
-        font-size: 1.5rem;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        color: var(--ams-slate-900);
-        margin: 0;
-    }
-
-    .welcome-count {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: var(--ams-slate-600);
-        background-color: #ffffff;
-        border: 1px solid var(--ams-slate-200);
-        padding: 0.4rem 0.8rem;
-        border-radius: 999px;
-        box-shadow: var(--ams-shadow-sm);
-
-        i {
-            color: var(--ams-emerald-600);
-            font-size: 0.85rem;
+        @media (max-width: 991.98px) {
+            grid-template-columns: 1fr;
+            min-height: 0;
         }
     }
 
-    // Tenant cards — the centerpiece
-    .welcome-card {
+    // Columna izquierda: contexto + branding, con lavado esmeralda
+    .split__aside {
+        background:
+            radial-gradient(48rem 26rem at 18% 100%, rgba(16, 185, 129, 0.18), transparent 65%),
+            radial-gradient(38rem 22rem at 90% 0%, rgba(4, 120, 87, 0.10), transparent 60%),
+            linear-gradient(180deg, var(--ams-emerald-50) 0%, #ecfdf5 100%);
+        border-right: 1px solid var(--ams-emerald-100);
+        padding: 3.5rem 3rem;
+        display: flex;
+        align-items: flex-start;
         position: relative;
+        overflow: hidden;
+
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(4, 120, 87, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(4, 120, 87, 0.05) 1px, transparent 1px);
+            background-size: 32px 32px;
+            mask-image: radial-gradient(closest-side at 30% 40%, black 0%, transparent 85%);
+            pointer-events: none;
+        }
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 3.5rem;
+            left: 0;
+            width: 4px;
+            height: 3.5rem;
+            background: linear-gradient(180deg, var(--ams-emerald-500), var(--ams-emerald-700));
+            border-radius: 0 2px 2px 0;
+            z-index: 1;
+        }
+
+        @media (max-width: 991.98px) {
+            border-right: none;
+            border-bottom: 1px solid var(--ams-emerald-100);
+            padding: 2.5rem 1.5rem;
+
+            &::before {
+                top: 2.5rem;
+                height: 2.5rem;
+            }
+        }
+    }
+
+
+    .split__aside-inner {
+        max-width: 30rem;
+        width: 100%;
+        position: relative;
+        z-index: 1;
+    }
+
+    .split__eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ams-emerald-800);
+        background: rgba(255, 255, 255, 0.7);
+        border: 1px solid var(--ams-emerald-200);
+        padding: 0.3rem 0.75rem;
+        border-radius: 999px;
+        margin-bottom: 1rem;
+        backdrop-filter: saturate(140%) blur(6px);
+    }
+
+    .split__title {
+        font-size: clamp(1.75rem, 2.6vw + 0.5rem, 2.4rem);
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        color: var(--ams-slate-900);
+        margin: 0 0 1.15rem;
+    }
+
+    .split__title-em {
+        font-style: italic;
+        font-weight: 500;
+        color: var(--ams-slate-500);
+    }
+
+    .split__lead {
+        font-size: 1rem;
+        line-height: 1.6;
+        color: var(--ams-slate-600);
+        margin: 0 0 2rem;
+    }
+
+    .split__facts {
+        display: flex;
+        margin: 0 0 2rem;
+        border-top: 1px solid var(--ams-emerald-100);
+        border-bottom: 1px solid var(--ams-emerald-100);
+
+        > div {
+            padding: 1rem 0;
+            display: flex;
+            align-items: baseline;
+            gap: 0.85rem;
+            flex: 1;
+        }
+
+        dt {
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--ams-emerald-800);
+            margin: 0;
+            order: 2;
+        }
+
+        dd {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: var(--ams-emerald-700);
+            letter-spacing: -0.02em;
+            line-height: 1;
+            margin: 0;
+            font-variant-numeric: tabular-nums;
+            order: 1;
+        }
+    }
+
+    .split__footnote {
+        display: flex;
+        gap: 0.55rem;
+        font-size: 0.82rem;
+        line-height: 1.55;
+        color: var(--ams-slate-500);
+
+        i {
+            color: var(--ams-emerald-600);
+            font-size: 1rem;
+            flex-shrink: 0;
+            margin-top: 0.1rem;
+        }
+    }
+
+    // Columna derecha: lista de entidades agrupada
+    .split__content {
+        padding: 3.5rem 3rem;
+        background: #ffffff;
         display: flex;
         flex-direction: column;
-        background-color: #ffffff;
-        border: 1px solid var(--ams-slate-200);
-        border-radius: 16px;
-        padding: 1.5rem 1.5rem 1.25rem;
+        gap: 1.5rem;
+        box-shadow: inset 1px 0 0 var(--ams-slate-100);
+
+        @media (max-width: 991.98px) {
+            padding: 2.5rem 1.5rem;
+            box-shadow: none;
+        }
+    }
+
+    .split__content-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 1rem;
+    }
+
+    .split__section-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ams-slate-500);
+    }
+
+    .split__section-kicker-dot {
+        width: 0.4rem;
+        height: 0.4rem;
+        border-radius: 999px;
+        background: var(--ams-emerald-500);
+        box-shadow: 0 0 0 3px var(--ams-emerald-100);
+    }
+
+    .split__section-title {
+        font-size: 1.35rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        color: var(--ams-slate-900);
+        margin: 0.35rem 0 0;
+    }
+
+    .entity-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .entity-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.85rem 0.75rem;
+        border-radius: 8px;
         color: var(--ams-slate-800);
         text-decoration: none;
-        box-shadow: var(--ams-shadow-sm);
-        overflow: hidden;
-        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        transition: background 0.12s ease, box-shadow 0.12s ease;
+
+        + .entity-row {
+            border-top: 1px solid var(--ams-slate-100);
+        }
+
+        &:hover {
+            text-decoration: none;
+            background: var(--ams-emerald-50);
+            box-shadow: inset 3px 0 0 var(--ams-emerald-600);
+
+            .entity-row__logo {
+                border-color: var(--ams-emerald-400);
+                background: #ffffff;
+            }
+
+            .entity-row__name {
+                color: var(--ams-emerald-800);
+            }
+
+            .entity-row__go {
+                color: var(--ams-emerald-700);
+                transform: translateX(4px);
+            }
+        }
     }
 
-    .welcome-card:hover {
-        text-decoration: none;
-        border-color: var(--ams-emerald-200);
-        box-shadow: var(--ams-shadow-lg);
-        transform: translateY(-3px);
-    }
-
-    .welcome-card-head {
-        display: flex;
-        align-items: center;
-        gap: 0.85rem;
-        margin-bottom: 0.9rem;
-    }
-
-    .welcome-card-avatar {
-        flex-shrink: 0;
+    .entity-row__logo {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         width: 2.75rem;
         height: 2.75rem;
-        border-radius: 12px;
-        background: linear-gradient(135deg, var(--ams-emerald-500), var(--ams-emerald-700));
-        color: #ffffff;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid var(--ams-border);
+        color: var(--ams-slate-700);
         font-weight: 700;
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         letter-spacing: 0.02em;
-        box-shadow: var(--ams-shadow-emerald);
+        flex-shrink: 0;
+        overflow: hidden;
+        transition: border-color 0.12s ease;
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            padding: 3px;
+        }
     }
 
-    .min-w-0 {
+    .entity-row__ident {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
         min-width: 0;
     }
 
-    .welcome-card-eyebrow {
-        font-size: 0.7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.07em;
+    .entity-row__name {
+        font-size: 0.98rem;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--ams-slate-900);
+        letter-spacing: -0.005em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        transition: color 0.12s ease;
+    }
+
+    .entity-row__entity {
+        font-size: 0.8rem;
         color: var(--ams-slate-500);
-        margin-bottom: 0.2rem;
+        font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .welcome-card-title {
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: var(--ams-slate-900);
-        margin: 0;
-        line-height: 1.3;
-        letter-spacing: -0.01em;
-    }
-
-    .welcome-card-slogan {
-        font-size: 0.875rem;
-        color: var(--ams-slate-600);
-        margin: 0 0 1.25rem;
-        line-height: 1.55;
-        flex-grow: 1;
-    }
-
-    .welcome-card-cta {
+    .entity-row__go {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.45rem;
-        width: 100%;
-        background: linear-gradient(135deg, var(--ams-emerald-600), var(--ams-emerald-700));
-        color: #ffffff;
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 0.625rem 1rem;
-        border-radius: 10px;
-        box-shadow: var(--ams-shadow-emerald);
-        transition: background 0.2s ease, transform 0.2s ease;
-
-        i {
-            font-size: 0.95rem;
-            transition: transform 0.2s ease;
-        }
-    }
-
-    .welcome-card:hover .welcome-card-cta {
-        background: linear-gradient(135deg, var(--ams-emerald-700), var(--ams-emerald-800));
-    }
-
-    .welcome-card:hover .welcome-card-cta i {
-        transform: translateX(3px);
+        width: 1.75rem;
+        height: 1.75rem;
+        color: var(--ams-slate-400);
+        font-size: 1.35rem;
+        transition: color 0.12s ease, transform 0.12s ease;
     }
 
     // Empty state
-    .welcome-empty {
+    .entity-empty {
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        gap: 0.75rem;
-        background-color: #ffffff;
-        border: 1px dashed var(--ams-slate-300);
-        border-radius: 16px;
-        padding: 3rem 1rem;
-        color: var(--ams-slate-500);
-        font-size: 0.9rem;
-
-        i {
-            font-size: 2rem;
-            color: var(--ams-slate-400);
-        }
+        text-align: center;
+        gap: 0.6rem;
+        padding: 3rem 1.5rem;
     }
 
-    // Capabilities
-    .welcome-feature {
-        position: relative;
-        background-color: #ffffff;
-        border: 1px solid var(--ams-slate-200);
-        border-radius: 14px;
-        padding: 1.5rem;
-        box-shadow: var(--ams-shadow-sm);
-        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-    }
-
-    .welcome-feature:hover {
-        border-color: var(--ams-emerald-200);
-        box-shadow: var(--ams-shadow-md);
-        transform: translateY(-2px);
-    }
-
-    .welcome-feature-icon {
+    .entity-empty__ring {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 2.75rem;
-        height: 2.75rem;
-        border-radius: 12px;
-        background: linear-gradient(135deg, var(--ams-emerald-50), var(--ams-emerald-100));
-        color: var(--ams-emerald-700);
-        margin-bottom: 1rem;
-        border: 1px solid var(--ams-emerald-100);
-
-        i {
-            font-size: 1.25rem;
-        }
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 999px;
+        background: var(--ams-slate-50);
+        border: 1px solid var(--ams-border);
+        color: var(--ams-slate-400);
+        font-size: 1.35rem;
+        margin-bottom: 0.35rem;
     }
 
-    .welcome-feature-title {
-        font-size: 1rem;
+    .entity-empty__title {
+        font-size: 0.98rem;
         font-weight: 700;
         color: var(--ams-slate-900);
-        margin: 0 0 0.4rem;
-        letter-spacing: -0.01em;
+        margin: 0;
     }
 
-    .welcome-feature-desc {
-        font-size: 0.875rem;
-        color: var(--ams-slate-600);
-        line-height: 1.6;
+    .entity-empty__desc {
+        font-size: 0.87rem;
+        color: var(--ams-slate-500);
         margin: 0;
+        max-width: 24rem;
     }
 
     // Footer
