@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
+import PageContainer from '@/public/components/PageContainer.vue';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { RouteDefinition } from '@/wayfinder';
@@ -10,289 +12,539 @@ import { index as legalNotificationsIndex } from '@/actions/App/Public/Http/Cont
 const tenant = useTenant() as Tenant;
 const title = 'Inicio';
 
-type ServiceAction = {
+type ModuleAction = {
     icon: string;
     label: string;
-    description: string;
     href: RouteDefinition<'get'>;
 };
 
-type Service = {
+type Module = {
+    code: string;
     icon: string;
     title: string;
     description: string;
     available: boolean;
-    actions?: ServiceAction[];
+    actions?: ModuleAction[];
     upcomingItems?: string[];
 };
 
-const services: Service[] = [
+const modules: Module[] = [
     {
+        code: 'PRE',
         icon: 'journals',
         title: 'Impuesto Predial',
-        description: 'Consulta predios, avalúos, vigencias pendientes y realiza pagos en línea.',
+        description: 'Consulta de predios, estado de cuenta, vigencias y pago electrónico.',
         available: true,
         actions: [
             {
                 icon: 'search',
                 label: 'Consultar y pagar predios',
-                description: 'Busca tu predio por matrícula inmobiliaria, cédula catastral o dirección, revisa el estado de cuenta y realiza el pago en línea.',
                 href: propertyTaxIndex(),
             },
             {
                 icon: 'envelope-paper',
                 label: 'Notificaciones jurídicas',
-                description: 'Consulta y descarga los actos administrativos publicados por la entidad para el cobro de vigencias vencidas.',
                 href: legalNotificationsIndex(),
             },
         ],
     },
     {
+        code: 'ICA',
         icon: 'shop',
         title: 'Industria y Comercio',
-        description: 'Consulta declaraciones, obligaciones vigentes y realiza pagos del impuesto ICA.',
+        description: 'Declaraciones, obligaciones vigentes y pago del impuesto ICA.',
         available: false,
         upcomingItems: [
-            'Consulta de declaraciones y obligaciones vigentes del impuesto ICA.',
+            'Consulta de declaraciones y obligaciones vigentes.',
             'Pago electrónico del impuesto ICA.',
         ],
     },
     {
+        code: 'VEH',
         icon: 'car-front',
         title: 'Impuesto Vehicular',
-        description: 'Consulta vehículos matriculados, liquidaciones y realiza pagos en línea.',
+        description: 'Vehículos matriculados, liquidaciones vigentes y pago en línea.',
         available: false,
         upcomingItems: [
-            'Consulta de vehículos matriculados y sus liquidaciones vigentes.',
+            'Consulta de vehículos matriculados y liquidaciones.',
             'Pago electrónico del impuesto vehicular.',
         ],
     },
 ];
 
-const steps = [
-    {
-        num: '01',
-        icon: 'search',
-        title: 'Consulta',
-        desc: 'Ingresa al módulo del trámite y busca por matrícula inmobiliaria, cédula catastral o dirección.',
-    },
-    {
-        num: '02',
-        icon: 'clipboard-check',
-        title: 'Revisa',
-        desc: 'Verifica el detalle de las obligaciones vigentes, vigencias pendientes y el valor liquidado por la entidad.',
-    },
-    {
-        num: '03',
-        icon: 'credit-card-2-front',
-        title: 'Paga en línea',
-        desc: 'Realiza el pago por medios electrónicos y descarga el comprobante al terminar la transacción.',
-    },
-];
+const availableCount = computed(() => modules.filter((m) => m.available).length);
+
+type ContactItem = { icon: string; label: string; value: string; href?: string; external?: boolean };
+
+const contactItems = computed<ContactItem[]>(() => {
+    const items: ContactItem[] = [];
+    if (tenant.address) {
+        items.push({ icon: 'geo-alt', label: 'Dirección', value: tenant.address });
+    }
+    if (tenant.phone_number) {
+        items.push({
+            icon: 'telephone',
+            label: 'Teléfono',
+            value: tenant.phone_number,
+            href: `tel:${tenant.phone_number}`,
+        });
+    }
+    if (tenant.email) {
+        items.push({
+            icon: 'envelope',
+            label: 'Correo',
+            value: tenant.email,
+            href: `mailto:${tenant.email}`,
+        });
+    }
+    if (tenant.website) {
+        items.push({
+            icon: 'globe',
+            label: 'Sitio web',
+            value: tenant.website,
+            href: tenant.website,
+            external: true,
+        });
+    }
+    return items;
+});
 </script>
 
 <template>
     <Layout :title>
-        <section class="home-hero">
-            <div class="container">
-                <div class="row align-items-center g-5">
-                    <div class="col-lg-7">
-                        <div class="d-flex flex-column gap-3">
-                            <span class="home-hero-badge">
-                                <span class="dot"></span>
-                                Portal de servicios en línea
+        <PageContainer>
+            <header class="console-header">
+                <div class="console-header__ident">
+                    <span class="console-eyebrow">Portal de trámites</span>
+                    <h1 class="console-title">
+                        {{ tenant.entity }} <span class="console-title__accent">{{ tenant.name }}</span>
+                    </h1>
+                    <div class="console-meta">
+                        <span><i class="bi bi-geo-alt"></i>{{ tenant.department }}</span>
+                        <span v-if="tenant.identification_number">
+                            <i class="bi bi-hash"></i>NIT {{ tenant.identification_number }}
+                        </span>
+                    </div>
+                </div>
+            </header>
+
+            <section class="console-section">
+                <div class="console-section__head">
+                    <div>
+                        <h2 class="console-section__title">Módulos</h2>
+                        <p class="console-section__lead">
+                            Selecciona un módulo para iniciar una consulta o pago.
+                        </p>
+                    </div>
+                    <span class="console-counter">
+                        {{ availableCount }} de {{ modules.length }} disponibles
+                    </span>
+                </div>
+
+                <div class="module-grid">
+                    <article
+                        v-for="module in modules"
+                        :key="module.code"
+                        class="module"
+                        :class="{ 'module--muted': !module.available }"
+                    >
+                        <header class="module__head">
+                            <span class="module__icon">
+                                <i :class="`bi bi-${module.icon}`"></i>
                             </span>
-                            <div>
-                                <h1 class="home-hero-title">
-                                    {{ tenant.entity }} <br> <span class="text-accent">{{ tenant.name }}</span>
-                                </h1>
-                                <div class="home-hero-meta">
-                                    <span><i class="bi bi-geo-alt"></i><strong>{{ tenant.department }}</strong></span>
-                                </div>
+                            <div class="module__ident">
+                                <span class="module__code">{{ module.code }}</span>
+                                <h3 class="module__title">{{ module.title }}</h3>
                             </div>
-                            <p class="home-hero-lead">
-                                Consulta el estado de tus obligaciones y realiza el pago de tus trámites municipales
-                                desde un solo lugar, en cualquier momento y sin desplazamientos.
-                            </p>
-                            <div class="d-flex flex-wrap gap-2 mt-2">
-                                <Link :href="propertyTaxIndex()" class="btn btn-emerald d-inline-flex align-items-center gap-2">
-                                    <i class="bi bi-journals"></i>
-                                    Consultar y pagar impuesto predial
-                                </Link>
-                                <a href="#home-steps" class="btn home-btn-ghost d-inline-flex align-items-center gap-2">
-                                    <i class="bi bi-info-circle"></i>
-                                    Cómo funciona
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-lg-5">
-                        <div class="home-feature-card">
-                            <span class="home-feature-kicker">
-                                <i class="bi bi-stars"></i>
-                                Módulo destacado
+                            <span v-if="module.available" class="module__status module__status--on">
+                                Disponible
                             </span>
-                            <div class="home-feature-head">
-                                <span class="home-feature-icon"><i class="bi bi-journals"></i></span>
-                                <div class="home-feature-head-body">
-                                    <span class="home-feature-title">Impuesto Predial</span>
-                                    <span class="badge-emerald">
-                                        <span class="dot"></span>
-                                        Disponible
-                                    </span>
-                                </div>
-                            </div>
-                            <ul class="home-feature-list">
-                                <li>
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    <span>Búsqueda por matrícula inmobiliaria, cédula catastral o dirección.</span>
-                                </li>
-                                <li>
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    <span>Estado de cuenta y vigencias por liquidar al instante.</span>
-                                </li>
-                                <li>
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    <span>Pago electrónico con descarga inmediata del comprobante.</span>
-                                </li>
-                            </ul>
+                            <span v-else class="module__status module__status--off">
+                                Próximamente
+                            </span>
+                        </header>
+
+                        <p class="module__desc">{{ module.description }}</p>
+
+                        <div v-if="module.actions?.length" class="module__actions">
+                            <Link
+                                v-for="action in module.actions"
+                                :key="action.label"
+                                :href="action.href"
+                                class="module-action"
+                            >
+                                <i :class="`bi bi-${action.icon}`"></i>
+                                <span>{{ action.label }}</span>
+                                <i class="bi bi-chevron-right module-action__arrow"></i>
+                            </Link>
                         </div>
+
+                        <ul v-else-if="module.upcomingItems?.length" class="module__pending">
+                            <li v-for="(item, index) in module.upcomingItems" :key="index">
+                                <i class="bi bi-dash"></i><span>{{ item }}</span>
+                            </li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+
+            <section v-if="contactItems.length" class="console-section">
+                <div class="console-section__head">
+                    <div>
+                        <h2 class="console-section__title">Atención al ciudadano</h2>
+                        <p class="console-section__lead">
+                            Canales oficiales de la entidad para soporte y contacto directo.
+                        </p>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <section class="home-section">
-            <div class="container">
-                <div class="mb-4">
-                    <div class="kicker">Servicios disponibles</div>
-                    <h2 class="home-section-title mt-2">Módulos habilitados en el portal</h2>
-                    <p class="home-section-lead mt-2">
-                        Selecciona el trámite que deseas consultar o pagar. Nuevos módulos se irán habilitando de forma progresiva.
-                    </p>
-                </div>
-
-                <div class="row g-3">
-                    <div v-for="service in services" :key="service.title" class="col-md-6 col-lg-4">
-                        <div class="home-service-card" :class="{ 'home-service-card-muted': !service.available }">
-                            <div class="home-service-head">
-                                <span class="home-service-icon">
-                                    <i :class="`bi bi-${service.icon}`"></i>
-                                </span>
-                                <span v-if="service.available" class="badge-emerald">
-                                    <span class="dot"></span>
-                                    Disponible
-                                </span>
-                                <span v-else class="badge-neutral">Próximamente</span>
-                            </div>
-                            <h3 class="home-service-title">{{ service.title }}</h3>
-                            <p class="home-service-desc">{{ service.description }}</p>
-                            <div v-if="service.actions?.length" class="home-service-actions">
-                                <Link
-                                    v-for="action in service.actions"
-                                    :key="action.label"
-                                    :href="action.href"
-                                    class="home-service-extra"
-                                >
-                                    <span class="home-service-extra-icon">
-                                        <i :class="`bi bi-${action.icon}`"></i>
-                                    </span>
-                                    <span class="home-service-extra-body">
-                                        <span class="home-service-extra-label">{{ action.label }}</span>
-                                        <span class="home-service-extra-desc">{{ action.description }}</span>
-                                    </span>
-                                    <i class="bi bi-arrow-right home-service-extra-arrow"></i>
-                                </Link>
-                            </div>
-                            <div v-else-if="service.upcomingItems?.length" class="home-service-actions">
-                                <div
-                                    v-for="(desc, index) in service.upcomingItems"
-                                    :key="index"
-                                    class="home-service-upcoming"
-                                >
-                                    <span class="home-service-upcoming-icon">
-                                        <i class="bi bi-hourglass-split"></i>
-                                    </span>
-                                    <div class="home-service-upcoming-body">
-                                        <span class="home-service-upcoming-title">Próximamente</span>
-                                        <span class="home-service-upcoming-desc">{{ desc }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                <dl class="contact-grid">
+                    <div v-for="item in contactItems" :key="item.label" class="contact-row">
+                        <dt>
+                            <i :class="`bi bi-${item.icon}`"></i>{{ item.label }}
+                        </dt>
+                        <dd>
+                            <a
+                                v-if="item.href && item.external"
+                                :href="item.href"
+                                target="_blank"
+                                rel="noreferrer noopener"
+                            >{{ item.value }}</a>
+                            <a v-else-if="item.href" :href="item.href">{{ item.value }}</a>
+                            <span v-else>{{ item.value }}</span>
+                        </dd>
                     </div>
-                </div>
-            </div>
-        </section>
-
-        <section id="home-steps" class="home-section home-section-alt">
-            <div class="container">
-                <div class="mb-4">
-                    <div class="kicker">Uso del portal</div>
-                    <h2 class="home-section-title mt-2">Cómo funciona</h2>
-                    <p class="home-section-lead mt-2">Tres pasos para completar cualquier trámite habilitado en el portal.</p>
-                </div>
-
-                <div class="row g-3">
-                    <div v-for="step in steps" :key="step.num" class="col-md-4">
-                        <div class="home-step-card">
-                            <span class="home-step-num">{{ step.num }}</span>
-                            <span class="home-step-icon"><i :class="`bi bi-${step.icon}`"></i></span>
-                            <h3 class="home-step-title">{{ step.title }}</h3>
-                            <p class="home-step-desc">{{ step.desc }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="home-section">
-            <div class="container">
-                <div class="mb-4">
-                    <div class="kicker">Atención al ciudadano</div>
-                    <h2 class="home-section-title mt-2">Canales de contacto</h2>
-                </div>
-
-                <div class="home-contact-card">
-                    <div class="home-contact-grid">
-                        <div v-if="tenant.address" class="home-contact-item">
-                            <span class="home-contact-icon"><i class="bi bi-geo-alt-fill"></i></span>
-                            <div>
-                                <div class="home-contact-label">Dirección</div>
-                                <div class="home-contact-value">{{ tenant.address }}</div>
-                            </div>
-                        </div>
-                        <div v-if="tenant.phone_number" class="home-contact-item">
-                            <span class="home-contact-icon"><i class="bi bi-telephone-fill"></i></span>
-                            <div>
-                                <div class="home-contact-label">Teléfono</div>
-                                <div class="home-contact-value">
-                                    <a :href="`tel:${tenant.phone_number}`">{{ tenant.phone_number }}</a>
-                                </div>
-                            </div>
-                        </div>
-                        <div v-if="tenant.email" class="home-contact-item">
-                            <span class="home-contact-icon"><i class="bi bi-envelope-fill"></i></span>
-                            <div>
-                                <div class="home-contact-label">Correo</div>
-                                <div class="home-contact-value">
-                                    <a :href="`mailto:${tenant.email}`">{{ tenant.email }}</a>
-                                </div>
-                            </div>
-                        </div>
-                        <div v-if="tenant.website" class="home-contact-item">
-                            <span class="home-contact-icon"><i class="bi bi-globe"></i></span>
-                            <div>
-                                <div class="home-contact-label">Sitio web</div>
-                                <div class="home-contact-value">
-                                    <a :href="tenant.website" target="_blank" rel="noreferrer noopener">{{ tenant.website }}</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
+                </dl>
+            </section>
+        </PageContainer>
     </Layout>
 </template>
+
+<style scoped lang="scss">
+.console-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.75rem;
+    border-bottom: 1px solid var(--pub-border);
+}
+
+.console-eyebrow {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pub-slate-500);
+    margin-bottom: 0.35rem;
+}
+
+.console-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    color: var(--pub-slate-900);
+    margin: 0;
+}
+
+.console-title__accent {
+    color: var(--pub-emerald-700);
+    font-weight: 700;
+}
+
+.console-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 0.55rem;
+    font-size: 0.8125rem;
+    color: var(--pub-slate-500);
+
+    span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    i {
+        color: var(--pub-slate-400);
+    }
+}
+
+.console-section {
+    margin-bottom: 2rem;
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+}
+
+.console-section__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.console-section__title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--pub-slate-900);
+    margin: 0;
+}
+
+.console-section__lead {
+    font-size: 0.8125rem;
+    color: var(--pub-slate-500);
+    margin: 0.15rem 0 0;
+}
+
+.console-counter {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--pub-slate-500);
+    background: var(--pub-slate-50);
+    border: 1px solid var(--pub-border);
+    border-radius: 6px;
+    padding: 0.25rem 0.6rem;
+    white-space: nowrap;
+    align-self: center;
+}
+
+.module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+    gap: 0.75rem;
+}
+
+.module {
+    display: flex;
+    flex-direction: column;
+    background: var(--pub-surface);
+    border: 1px solid var(--pub-border);
+    border-radius: 10px;
+    padding: 1rem 1.1rem 0.85rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+        border-color: var(--pub-slate-300);
+        box-shadow: var(--pub-shadow-sm);
+    }
+
+    &.module--muted {
+        background: var(--pub-slate-50);
+
+        .module__icon {
+            background: var(--pub-slate-100);
+            color: var(--pub-slate-500);
+        }
+
+        .module__code,
+        .module__title {
+            color: var(--pub-slate-500);
+        }
+    }
+}
+
+.module__head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+}
+
+.module__icon {
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 6px;
+    background: var(--pub-emerald-50);
+    color: var(--pub-emerald-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.module__ident {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.module__code {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--pub-slate-400);
+    line-height: 1;
+}
+
+.module__title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--pub-slate-900);
+    margin: 0.2rem 0 0;
+    line-height: 1.2;
+}
+
+.module__status {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    white-space: nowrap;
+
+    &.module__status--on {
+        color: var(--pub-emerald-800);
+        background: var(--pub-emerald-50);
+        border: 1px solid var(--pub-emerald-200);
+    }
+
+    &.module__status--off {
+        color: var(--pub-slate-600);
+        background: var(--pub-surface);
+        border: 1px solid var(--pub-border);
+    }
+}
+
+.module__desc {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--pub-slate-600);
+    margin: 0 0 0.75rem;
+}
+
+.module__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: auto;
+    border-top: 1px solid var(--pub-slate-100);
+    padding-top: 0.5rem;
+}
+
+.module-action {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--pub-slate-700);
+    text-decoration: none;
+    transition: background-color 0.12s ease, color 0.12s ease;
+
+    > span {
+        flex: 1;
+    }
+
+    > i:first-child {
+        color: var(--pub-emerald-600);
+        font-size: 0.95rem;
+    }
+
+    &:hover {
+        background: var(--pub-emerald-50);
+        color: var(--pub-emerald-800);
+        text-decoration: none;
+
+        .module-action__arrow {
+            color: var(--pub-emerald-700);
+            transform: translateX(2px);
+        }
+    }
+}
+
+.module-action__arrow {
+    font-size: 0.75rem;
+    color: var(--pub-slate-400);
+    transition: transform 0.12s ease, color 0.12s ease;
+}
+
+.module__pending {
+    list-style: none;
+    margin: auto 0 0;
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--pub-slate-100);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    li {
+        display: flex;
+        gap: 0.4rem;
+        font-size: 0.8125rem;
+        line-height: 1.4;
+        color: var(--pub-slate-500);
+
+        i {
+            color: var(--pub-slate-400);
+            flex-shrink: 0;
+            margin-top: 0.05rem;
+        }
+    }
+}
+
+.contact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 0;
+    margin: 0;
+    background: var(--pub-surface);
+    border: 1px solid var(--pub-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.contact-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.85rem 1.1rem;
+    border-right: 1px solid var(--pub-slate-100);
+    border-bottom: 1px solid var(--pub-slate-100);
+
+    dt {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--pub-slate-500);
+        margin: 0;
+
+        i {
+            color: var(--pub-slate-400);
+            font-size: 0.85rem;
+        }
+    }
+
+    dd {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--pub-slate-800);
+        margin: 0;
+        word-break: break-word;
+
+        a {
+            color: var(--pub-emerald-700);
+        }
+    }
+}
+
+@media (max-width: 767.98px) {
+    .console-header {
+        flex-direction: column;
+    }
+}
+</style>
