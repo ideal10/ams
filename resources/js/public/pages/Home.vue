@@ -19,7 +19,6 @@ type ModuleAction = {
 };
 
 type Module = {
-    code: string;
     icon: string;
     title: string;
     description: string;
@@ -30,7 +29,6 @@ type Module = {
 
 const modules: Module[] = [
     {
-        code: 'PRE',
         icon: 'journals',
         title: 'Impuesto Predial',
         description: 'Consulta de predios, estado de cuenta, vigencias y pago electrónico.',
@@ -49,7 +47,6 @@ const modules: Module[] = [
         ],
     },
     {
-        code: 'ICA',
         icon: 'shop',
         title: 'Industria y Comercio',
         description: 'Declaraciones, obligaciones vigentes y pago del impuesto ICA.',
@@ -60,7 +57,6 @@ const modules: Module[] = [
         ],
     },
     {
-        code: 'VEH',
         icon: 'car-front',
         title: 'Impuesto Vehicular',
         description: 'Vehículos matriculados, liquidaciones vigentes y pago en línea.',
@@ -144,7 +140,6 @@ const contactItems = computed<ContactItem[]>(() => {
                 <div class="module-grid">
                     <article
                         v-for="module in modules"
-                        :key="module.code"
                         class="module"
                         :class="{ 'module--muted': !module.available }"
                     >
@@ -153,7 +148,6 @@ const contactItems = computed<ContactItem[]>(() => {
                                 <i :class="`bi bi-${module.icon}`"></i>
                             </span>
                             <div class="module__ident">
-                                <span class="module__code">{{ module.code }}</span>
                                 <h3 class="module__title">{{ module.title }}</h3>
                             </div>
                             <span v-if="module.available" class="module__status module__status--on">
@@ -317,7 +311,7 @@ const contactItems = computed<ContactItem[]>(() => {
 
 .module-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
     gap: 0.75rem;
 }
 
@@ -480,15 +474,17 @@ const contactItems = computed<ContactItem[]>(() => {
 
     li {
         display: flex;
-        gap: 0.4rem;
-        font-size: 0.8125rem;
+        align-items: flex-start;
+        gap: 0.55rem;
+        padding: 0.45rem 0.55rem;
+        font-size: 0.85rem;
         line-height: 1.4;
         color: var(--pub-slate-500);
 
         i {
             color: var(--pub-slate-400);
             flex-shrink: 0;
-            margin-top: 0.05rem;
+            margin-top: 0.2rem;
         }
     }
 }
