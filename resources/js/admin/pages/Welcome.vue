@@ -28,7 +28,7 @@ function initialOf(name: string): string {
     <Head :title="appName"></Head>
 
     <div id="ams-welcome" class="d-flex flex-column">
-        <BrandBar :title="appName" subtitle="Plataforma central" initial="A" />
+        <BrandBar :title="appName" subtitle="Plataforma central" initial="A" :sticky="false" />
 
         <main class="flex-grow-1 welcome-main">
             <div v-if="hasFlash" class="container pt-4">
@@ -145,8 +145,8 @@ function initialOf(name: string): string {
     --ams-border: #e2e8f0;
 
     width: 100%;
-    height: 100%;
-    overflow-y: auto;
+    height: 100dvh;
+    overflow: hidden;
     background-color: var(--ams-slate-50);
     color: var(--ams-slate-800);
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -159,18 +159,25 @@ function initialOf(name: string): string {
     .welcome-main {
         display: flex;
         flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+
+        @media (max-width: 991.98px) {
+            overflow-y: auto;
+        }
     }
 
     // Layout partido — aside editorial + lista
     .split {
         display: grid;
         grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-        min-height: calc(100vh - 3.5rem - 3.5rem); // brandbar + footer aprox
         border-top: 1px solid var(--ams-border);
+        flex: 1 1 auto;
+        min-height: 0;
 
         @media (max-width: 991.98px) {
             grid-template-columns: 1fr;
-            min-height: 0;
+            flex: 0 0 auto;
         }
     }
 
@@ -329,6 +336,11 @@ function initialOf(name: string): string {
         flex-direction: column;
         gap: 1.5rem;
         box-shadow: inset 1px 0 0 var(--ams-slate-100);
+        min-height: 0;
+
+        @media (min-width: 992px) {
+            overflow: hidden;
+        }
 
         @media (max-width: 991.98px) {
             padding: 2.5rem 1.5rem;
@@ -376,6 +388,15 @@ function initialOf(name: string): string {
         padding: 0;
         display: flex;
         flex-direction: column;
+
+        @media (min-width: 992px) {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            margin-right: -0.5rem;
+            padding-right: 0.5rem;
+            scrollbar-gutter: stable;
+        }
     }
 
     .entity-row {
