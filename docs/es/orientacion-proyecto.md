@@ -43,7 +43,7 @@ Capacidades actuales en el código:
   (`../gaps.md` §7);
 - un Financiero HTTP bridge (`../gaps.md` §6) que reemplaza el acceso directo
   entre bases de datos de AMS y financiero (el predecesor legacy de esta app,
-  que sigue corriendo en paralelo bajo `docker/dev/financiero/src` para los
+  que sigue corriendo en paralelo bajo `financiero` para los
   dominios aún no migrados) — lecturas/escrituras de impuesto predial, lecturas
   de nómina, login por embed-token;
 - plantillas PDF para documentos financieros;

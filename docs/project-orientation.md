@@ -46,7 +46,7 @@ Primary product capabilities currently visible in the codebase:
   only through the Financiero API bridge (`gaps.md` §7);
 - a Financiero HTTP bridge (`gaps.md` §6) replacing direct cross-database
   access between AMS and financiero (this app's legacy predecessor, still
-  running in parallel under `docker/dev/financiero/src` for domains not yet
+  running in parallel under `financiero` for domains not yet
   migrated) — property-tax reads/writes, payroll reads, embed-token login;
 - PDF templates for financial documents;
 - raw payroll sheet parsing/settings for the Human Resources module via the

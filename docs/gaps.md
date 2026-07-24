@@ -49,7 +49,7 @@ now resolved (verified by direct code/test inspection, not inferred):
    `estatutos.ambiental_*`/`vigencia_hasta` lookup — confirmed tested
    (`tests/Private/Feature/Api/Financiero/RateSettingControllerTest.php`) and
    confirmed in active use by
-   `docker/dev/financiero/src/tesoreria/reconocimiento_predial/buscar/teso-reconocimientoPredial.php`
+   `financiero/tesoreria/reconocimiento_predial/buscar/teso-reconocimientoPredial.php`
    via `AMS\PropertyTax::getEnvironmentalRateSetting()`. No `Statute` schema
    change was ever needed — the ambiental surtax lives on `RateSetting`, same
    as `fire_department`/`street_lighting`.
