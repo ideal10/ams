@@ -189,6 +189,17 @@ Classes to introduce (each a single, obvious place to get that concern — no ot
 
 This phase ships the classes and swaps in the small, low-risk call sites first (`Librerias/core/Helpers.php`, `Controladores/General/TinymceImagenes.php`, and `ams/Helpers.php:50`'s `ams_current_tenant_subdomain()` — see "Additional anti-patterns found (round 2)" above) as a low-risk proof the abstraction works, before tenancy/DB rewiring and the larger storage migration begin.
 
+### Implementation progress — **Phase 1 landed 2026-07-24, not yet runtime-verified**
+
+`servicios_publicos` only (not yet applied to `alcaldia`). What shipped:
+- `App/Request.php`, `App/Tenancy.php`, `App/CentralDatabase.php`, `App/Storage.php` added; `composer.json` autoload gained `"App\\": "App/"` alongside `"AMS\\": "ams/"`.
+- Call sites swapped as planned: `Librerias/core/Helpers.php` now builds `URL` via `App\Request::baseUrl()` (after fixing load order so `vendor/autoload.php` runs first); `Controladores/General/TinymceImagenes.php`'s dead duplicate scheme-check line removed; `ams/Helpers.php`'s `ams_current_tenant_subdomain()` now delegates to `App\Request::tenantSubdomain()`.
+- `.env.example` gained the central-DB `DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` block (Laravel-standard names, per the "Decisions confirmed" note above).
+- Verified via `php -l` and autoload-map inspection only (host PHP is 8.5.8, too new for this app's `illuminate/database ^5.4`/`phpoffice/phpexcel` constraints, so a real `composer install`/runtime boot isn't possible outside a container yet). **Not yet exercised against a real request or a real central DB** — `App\Tenancy`/`App\CentralDatabase` are unverified beyond syntax checking.
+- Also built (separately from this plan, but what makes the above verification possible going forward): a Laravel-Sail-style local dev Docker environment (`compose.yaml`, `docker/dev/{Dockerfile,php.ini,xdebug.ini,start-container}`, `./sail` CLI wrapper) — PHP 7.4 + Apache + MariaDB, UID-mapped bind mount, reuses `docker/deploy/entrypoints/app.sh`'s `zxy.inc.php` generation. Fully built/booted/tested once (composer install, npm, php -l, HTTP round-trip, then torn down) but not yet used to runtime-verify the Phase 1 classes themselves.
+
+**Next step for Phase 1**: bring the dev Docker stack up, point `App\CentralDatabase` at a real (even if empty/dev) central DB, and exercise `App\Tenancy::current()`/`App\Request` end-to-end before calling Phase 1 done — then apply the same call-site swaps to `alcaldia`.
+
 ## Phase 2 — Central tenant registry + resolution
 
 - New dedicated central DB for financiero, with a `tenants` table: `id`, `domain` (unique — the subdomain label resolved via `Request::host()`), `db_host`, `db_port`, `db_database`, `db_username`, `db_password`, `active` flag, timestamps.
