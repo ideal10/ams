@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Private\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AuthenticatedSessionController extends Controller
+{
+    /**
+     * Show the login page.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('auth/Login');
+    }
+
+    /**
+     * Handle an incoming authentication request.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'username' => 'required|string',
+            'password' => 'required|string',
+            'remember' => 'nullable|boolean',
+        ]);
+
+        if (! Auth::guard('private')->attempt([
+            'username' => $validated['username'],
+            'password' => $validated['password'],
+        ], $validated['remember'] ?? false)) {
+            return back()->with('private.error', 'The provided credentials do not match our records');
+        }
+
+        $request->session()->regenerate();
+
+        return to_route('private.treasury.index');
+    }
+
+    /**
+     * Destroy an authenticated session.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('private')->logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return to_route('private.login')->with('private.success', 'Logged out');
+    }
+}
