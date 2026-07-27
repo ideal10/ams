@@ -56,6 +56,28 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(30.0, $calculator->calculate(1000));
     }
 
+    public function test_late_interest_calculator_returns_zero_days_when_to_is_before_from(): void
+    {
+        // Regression test: diffInDays() defaults to absolute mode, so a `to` date
+        // earlier than `from` used to silently produce a positive day count instead
+        // of being clipped to zero by the max(0.0, ...) guard.
+        $interestRate = new InterestRate([
+            'applies_in_year' => 2024,
+            'applies_in_month' => 1,
+            'late_rate' => 36.6,
+            'current_rate' => 0,
+        ]);
+
+        $calculator = new LateInterestCalculator(
+            Carbon::parse('2024-01-31'),
+            Carbon::parse('2024-01-01'),
+            $interestRate,
+        );
+
+        $this->assertSame(0.0, $calculator->getDaysOfDelay());
+        $this->assertSame(0.0, $calculator->calculate(1000));
+    }
+
     public function test_assessment_detail_calculator_calculates_base_rate_without_optional_adjustments(): void
     {
         $record = new PropertyRecord([
