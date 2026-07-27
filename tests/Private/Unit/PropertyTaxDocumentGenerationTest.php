@@ -86,7 +86,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         $this->assertDatabaseHas('property_tax_account_statements', ['id' => $statement->id]);
     }
 
-    public function test_administrative_charge_is_summed_from_statute_and_added_to_invoice_amount(): void
+    public function test_administrative_charge_from_single_statute_is_added_to_invoice_amount(): void
     {
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
@@ -115,6 +115,53 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         // Tax total = 100. Admin charge = 500. Amount stored in DB = 600.
         $this->assertDatabaseHas('property_tax_invoices', [
             'id' => $invoice->id,
+            'administrative_charge' => 500.00,
+        ]);
+    }
+
+    public function test_administrative_charge_is_charged_once_from_latest_statute_when_spanning_multiple_statutes(): void
+    {
+        // Regression test: resolveAdministrativeCharge() used to SUM administrative_charge
+        // across every distinct statute covering the document's assessments. A document
+        // spanning a 2025 fiscal year (old statute, charge 300) and a 2026 fiscal year
+        // (new statute, charge 500) must charge only the latest statute's 500 once, not
+        // 800 (300 + 500) — matching resolveLatestStatute()'s single-statute pattern
+        // already used for due-date resolution.
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        Statute::create([
+            'name' => 'Old statute',
+            'applies_from_year' => 2020,
+            'applies_to_year' => 2025,
+            'administrative_charge' => 300.00,
+        ]);
+
+        $newStatute = Statute::create([
+            'name' => 'New statute',
+            'applies_from_year' => 2026,
+            'administrative_charge' => 500.00,
+        ]);
+
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $newStatute->id,
+        ]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+        $statement = $service->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertEqualsCanonicalizing([2025, 2026], $statement->years);
+        $this->assertDatabaseHas('property_tax_account_statements', [
+            'id' => $statement->id,
             'administrative_charge' => 500.00,
         ]);
     }
