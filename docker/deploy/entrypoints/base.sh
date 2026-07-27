@@ -1,16 +1,13 @@
 #!/bin/sh
+WORKDIR="/app"
 set -e
+cd $WORKDIR
 
-if [ $PWD != "/app" ]; then
-    echo "WARNING: Changing working directory to /app"
-    cd /app
-fi
-
-if [ ! -L public/storage ]; then
+if [ ! -L "$WORKDIR/public/storage" ]; then
     php artisan storage:link
 fi
 
-php artisan config:clear
+php artisan optimize:clear
 php artisan config:cache
 
 exec "$@"

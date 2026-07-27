@@ -43,6 +43,13 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
                 ->create();
         }
 
+        for ($i = 3; $i <= $propertyCount; $i++) {
+            PropertyFactory::new()
+                ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => "OWNER {$i}", 'identification_number' => (string) (1000 + $i)])
+                ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000 + $i, 'address' => "CALLE {$i}"])
+                ->create();
+        }
+
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
@@ -164,5 +171,26 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
 
         $spreadsheet = IOFactory::load(storage_path('app/'.$path));
         $this->assertEquals('Facturación', $spreadsheet->getSheet(0)->getTitle());
+    }
+
+    public function test_generates_a_larger_batch_without_exhausting_memory(): void
+    {
+        // Regression test for the mass-export OOM: this used to build the entire
+        // workbook in PhpSpreadsheet's in-memory-only cell cache. Not large enough to
+        // reproduce a 128MB OOM by itself, but exercises the disk-backed
+        // SpreadsheetCellCache wiring end-to-end and guards against re-introducing an
+        // unbounded in-memory design.
+        $propertyCount = 25;
+        $generation = $this->setupGenerationWithInvoices($propertyCount);
+
+        $memoryBefore = memory_get_peak_usage(true);
+        $path = (new MassPersuasiveInvoiceExport)->generate($generation);
+        $memoryAfter = memory_get_peak_usage(true);
+
+        $spreadsheet = IOFactory::load(storage_path('app/'.$path));
+        $sheet = $spreadsheet->getSheetByName('Facturación');
+
+        $this->assertEquals($propertyCount + 1, $sheet->getHighestRow());
+        $this->assertLessThan(100 * 1024 * 1024, $memoryAfter - $memoryBefore);
     }
 }
