@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -42,5 +43,14 @@ class FinancieroServicePrincipal extends Authenticatable
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /**
+     * Explicitly use FinancieroServiceToken (forced central connection)
+     * instead of Sanctum's shared, tenant-connection-following default.
+     */
+    public function tokens(): MorphMany
+    {
+        return $this->morphMany(FinancieroServiceToken::class, 'tokenable');
     }
 }

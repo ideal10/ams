@@ -57,7 +57,7 @@ return [
         ],
 
         'financiero_service' => [
-            'driver' => 'sanctum',
+            'driver' => 'financiero_sanctum',
             'provider' => 'financiero_service_principals',
         ],
     ],
