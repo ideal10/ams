@@ -1059,6 +1059,102 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertDatabaseHas('property_tax_assessment_details', ['assessment_id' => $assessments[0]->id]);
     }
 
+    public function test_calculation_service_bulk_inserts_assessment_details_in_a_single_query(): void
+    {
+        // Regression test: persistAssessment() used to save() each detail in its own
+        // per-row query. With three rate settings (three details on one assessment),
+        // assert only one INSERT hits property_tax_assessment_details, not three.
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10_000])
+            ->create();
+
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2026, 'applies_to_year' => 2026]);
+        foreach (['property', 'fire_department', 'street_lighting'] as $type) {
+            RateSetting::create([
+                'type' => $type, 'value' => 10, 'divisor' => 1000,
+                'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+                'statute_id' => $statute->id,
+            ]);
+        }
+        InterestRate::create([
+            'applies_in_year' => 2026,
+            'applies_in_month' => 2,
+            'late_rate' => 36.6,
+            'current_rate' => 0,
+        ]);
+
+        $detailInserts = 0;
+        DB::listen(function ($query) use (&$detailInserts) {
+            if (str_contains($query->sql, 'insert') && str_contains($query->sql, 'property_tax_assessment_details')) {
+                $detailInserts++;
+            }
+        });
+
+        $service = app(PropertyTaxCalculationService::class);
+        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01'));
+
+        $this->assertCount(1, $assessments);
+        $this->assertCount(3, $assessments[0]->details);
+        $this->assertSame(1, $detailInserts);
+
+        foreach ($assessments[0]->details as $detail) {
+            $this->assertDatabaseHas('property_tax_assessment_details', [
+                'id' => $detail->id,
+                'assessment_id' => $assessments[0]->id,
+            ]);
+        }
+    }
+
+    public function test_context_resolver_caches_statute_and_rate_settings_across_a_batch(): void
+    {
+        // Regression test: resolveStatute()/resolveRateSettings() used to re-query on every
+        // property record, even when many properties in the same batch share a fiscal year.
+        // Since the resolver instance is reused across a whole mass-generation batch (the
+        // job resolves PropertyTaxDocumentGenerationService once via method injection), the
+        // second property below must not trigger new Statute/RateSetting SELECT queries.
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2026,
+            'applies_to_year' => 2026,
+            'interest_start_year' => null,
+            'interest_start_month' => null,
+        ]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $propertyA = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10_000])
+            ->create();
+        $propertyB = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 20_000])
+            ->create();
+
+        $service = app(PropertyTaxCalculationService::class);
+        $service->calculate($propertyA, interest_enabled: false, now: Carbon::parse('2026-02-01'));
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+
+        $service->calculate($propertyB, interest_enabled: false, now: Carbon::parse('2026-02-01'));
+
+        $statuteQueries = collect($queries)->filter(
+            fn (string $sql) => str_contains($sql, 'select') && str_contains($sql, 'property_tax_statutes')
+        );
+        $rateSettingQueries = collect($queries)->filter(
+            fn (string $sql) => str_contains($sql, 'select') && str_contains($sql, 'property_tax_rate_settings')
+        );
+
+        $this->assertCount(0, $statuteQueries, 'Expected no repeat Statute query for property B: '.$statuteQueries->implode(' | '));
+        $this->assertCount(0, $rateSettingQueries, 'Expected no repeat RateSetting query for property B: '.$rateSettingQueries->implode(' | '));
+    }
+
     private function createPropertyWithStatuteAndRate(): Property
     {
         $property = PropertyFactory::new()
