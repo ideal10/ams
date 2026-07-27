@@ -12,6 +12,9 @@ use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
 use App\Private\Callables\Treasury\PropertyTax\RateCapCallables;
 use App\Private\Callables\Treasury\PropertyTax\RateFilterCallables;
 use App\Private\Enums\Treasury\PropertyTax\RateCapType;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\FiscalUnit;
+use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
@@ -621,6 +624,48 @@ class TreasuryCalculationTest extends TenantTestCase
         $record = new PropertyRecord(['economic_destination_code' => 'R']);
         $this->assertTrue(RateFilterCallables::economicDestinationCodeMatches(['R', 'S'], $record));
         $this->assertFalse(RateFilterCallables::economicDestinationCodeMatches(['U'], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_matches_single_range(): void
+    {
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $range = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 500]);
+
+        $this->assertTrue(RateFilterCallables::appraisalInFiscalUnitRange([$range->id], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_matches_second_of_multiple_ranges(): void
+    {
+        // Regression test: the callable used to return on the FIRST range it found,
+        // regardless of whether it matched, so a property only matching the second
+        // configured range would incorrectly evaluate to false.
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $low = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $high = FiscalUnitRange::create(['name' => 'High', 'start' => 1001, 'end' => 5000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 2000]);
+
+        $this->assertTrue(RateFilterCallables::appraisalInFiscalUnitRange([$low->id, $high->id], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_returns_false_when_no_range_matches(): void
+    {
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $range = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 5000]);
+
+        $this->assertFalse(RateFilterCallables::appraisalInFiscalUnitRange([$range->id], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_skips_unknown_id_and_checks_the_rest(): void
+    {
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $range = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 500]);
+
+        $unknownId = $range->id + 1000;
+
+        $this->assertTrue(RateFilterCallables::appraisalInFiscalUnitRange([$unknownId, $range->id], $record));
     }
 
     // ═══════════════════════════════════════════════════════════════════════

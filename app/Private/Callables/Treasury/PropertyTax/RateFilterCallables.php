@@ -33,11 +33,9 @@ class RateFilterCallables
             /** @var ?FiscalUnitRange $fiscalUnitRange */
             $fiscalUnitRange = FiscalUnitRange::find($id);
 
-            if ($fiscalUnitRange === null) {
-                continue;
+            if ($fiscalUnitRange !== null && $fiscalUnitRange->isInRange($record->appraisal_value)) {
+                return true;
             }
-
-            return $fiscalUnitRange->isInRange($record->appraisal_value);
         }
 
         return false;
