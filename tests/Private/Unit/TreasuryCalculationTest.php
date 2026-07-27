@@ -228,6 +228,32 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(1000.0, $detail->total);
     }
 
+    public function test_assessment_detail_calculator_throws_on_zero_divisor(): void
+    {
+        $record = new PropertyRecord([
+            'fiscal_year' => 2026,
+            'appraisal_value' => 100000,
+        ]);
+
+        $rate = new RateSetting([
+            'type' => 'property',
+            'value' => 10,
+            'divisor' => 0,
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        (new AssessmentDetailCalculator)->calculate($rate, $this->context(
+            record: $record,
+            interest_enabled: false,
+            incentive_discount_enabled: false,
+            interest_discount_enabled: false,
+        ));
+    }
+
     public function test_property_tax_calculator_delegates_to_fiscal_year_calculator_and_threads_results(): void
     {
         // Two consecutive fiscal years — the earlier must flow into the later as previousAssessment.
