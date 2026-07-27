@@ -25,6 +25,8 @@ class EmbedTokenController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $request->user()->tokenCan('embed-login:write') || abort(403);
+
         $validated = $request->validate([
             'username' => 'required|string',
             'name' => 'required|string',

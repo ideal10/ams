@@ -50,6 +50,7 @@ class EnsureFinancieroServiceToken extends Command
             'property-tax:read',
             'property-tax:write',
             'payroll:read',
+            'embed-login:write',
         ])->plainTextToken;
 
         $this->info("Token minted for tenant [{$domain}]. Run this in financiero to write .env:");
