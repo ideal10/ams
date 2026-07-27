@@ -53,7 +53,7 @@ The 0.2 branch is significantly different from `main`. It introduces:
 - public portal redesigned with an emerald design system and atomic component
   library (`resources/js/public/components/`);
 - a **Financiero HTTP bridge**: financiero (this app's legacy predecessor,
-  still running in parallel under `docker/dev/financiero/src` for domains not
+  still running in parallel under `financiero` for domains not
   yet migrated) and AMS now integrate over authenticated HTTP APIs instead of
   reaching directly into each other's databases. See "Financiero Bridge"
   below and `gaps.md` §6 for the full inventory;

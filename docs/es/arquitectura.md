@@ -73,7 +73,7 @@ Responsabilidades actuales:
 #### Financiero Bridge
 
 financiero (el predecesor legacy de esta app, que sigue corriendo en paralelo
-bajo `docker/dev/financiero/src` para los dominios aún no migrados a AMS 0.2)
+bajo `financiero` para los dominios aún no migrados a AMS 0.2)
 se integra con AMS mediante HTTP autenticado, no acceso directo a base de
 datos. Esto vive enteramente dentro de Private:
 

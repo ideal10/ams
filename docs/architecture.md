@@ -74,7 +74,7 @@ Current responsibilities:
 #### Financiero Bridge
 
 financiero (this app's legacy predecessor, still running in parallel under
-`docker/dev/financiero/src` for domains not yet migrated into AMS 0.2)
+`financiero` for domains not yet migrated into AMS 0.2)
 integrates with AMS over authenticated HTTP, not direct database access. This
 lives entirely inside Private:
 

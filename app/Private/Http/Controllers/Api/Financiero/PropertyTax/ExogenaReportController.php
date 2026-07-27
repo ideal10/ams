@@ -36,6 +36,10 @@ class ExogenaReportController extends Controller
 
                 $assessment = $record->property->assessments->first();
 
+                $ownerCount = PropertyOwner::where('property_id', $record->property_id)
+                    ->where('fiscal_year', $validated['fiscal_year'])
+                    ->count();
+
                 return [
                     'cadastral_code' => $record->property->cadastral_code,
                     'owner_identification_number' => $mainOwner?->identification_number,
@@ -46,6 +50,7 @@ class ExogenaReportController extends Controller
                     'economic_destination_code' => $record->economic_destination_code,
                     'property_type_id' => $record->property_type_id,
                     'stratum' => $record->stratum,
+                    'owner_count' => max($ownerCount, 1),
                 ];
             });
 

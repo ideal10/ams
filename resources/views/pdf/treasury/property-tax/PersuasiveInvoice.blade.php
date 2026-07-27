@@ -136,7 +136,7 @@
                 <tr>
                     <td class="border-none">
                         <p>
-                            La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y '.$financiero['art_predial'] : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $latest_record?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $main_owner?->name }} identificado con la C.C./Nit. No. {{ $main_owner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 2, ',', '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                            La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y '.$financiero['art_predial'] : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $latest_record?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $main_owner?->name }} identificado con la C.C./Nit. No. {{ $main_owner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 2, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                         </p>
                     </td>
                 </tr>
@@ -217,13 +217,13 @@
                         <tr>
                             <td class="fs-s-1 text-center">{{ $assessment->fiscal_year }}</td>
                             <td class="fs-s-1 text-center">PREDIAL</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->record?->appraisal_value ?? 0, 0, ',', '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->record?->appraisal_value ?? 0, 0, thousands_separator: '.') }}</td>
                             <td class="fs-s-1 text-center">{{ $propertyDetail?->rate?->value }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($grossPredial, 0, ',', '.') }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->interest ?? 0, 0, ',', '.') }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($sobretasa, 0, ',', '.') }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">{{ $descuento > 0 ? '$'.number_format($descuento, 0, ',', '.') : '' }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->total, 0, ',', '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($grossPredial, 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->interest ?? 0, 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($sobretasa, 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">{{ $descuento > 0 ? '$'.number_format($descuento, 0, thousands_separator: '.') : '' }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->total, 0, thousands_separator: '.') }}</td>
                         </tr>
                     @endforeach
 
@@ -240,31 +240,31 @@
                             <td class="fs-s-1"></td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_predial !== null)
-                                    ${{ number_format($invoice->prior_years_predial, 0, ',', '.') }}
+                                    ${{ number_format($invoice->prior_years_predial, 0, thousands_separator: '.') }}
                                 @endif
                             </td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_interest !== null)
-                                    ${{ number_format($invoice->prior_years_interest, 0, ',', '.') }}
+                                    ${{ number_format($invoice->prior_years_interest, 0, thousands_separator: '.') }}
                                 @endif
                             </td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_sobretasa !== null)
-                                    ${{ number_format($invoice->prior_years_sobretasa, 0, ',', '.') }}
+                                    ${{ number_format($invoice->prior_years_sobretasa, 0, thousands_separator: '.') }}
                                 @endif
                             </td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_descuento !== null && $invoice->prior_years_descuento > 0)
-                                    ${{ number_format($invoice->prior_years_descuento, 0, ',', '.') }}
+                                    ${{ number_format($invoice->prior_years_descuento, 0, thousands_separator: '.') }}
                                 @endif
                             </td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($invoice->prior_years_amount, 0, ',', '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($invoice->prior_years_amount, 0, thousands_separator: '.') }}</td>
                         </tr>
                     @endif
 
                     <tr>
                         <td class="fs-0 fw-bold text-right" colspan="8">TOTAL</td>
-                        <td class="fs-0 fw-bold" style="white-space: nowrap;">${{ number_format($grandTotal, 0, ',', '.') }}</td>
+                        <td class="fs-0 fw-bold" style="white-space: nowrap;">${{ number_format($grandTotal, 0, thousands_separator: '.') }}</td>
                     </tr>
                 </tbody>
             </table>

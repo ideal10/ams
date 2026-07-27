@@ -14,9 +14,15 @@ class AssessmentController extends Controller
         $request->user()->tokenCan('property-tax:read') || abort(403);
 
         $validated = $request->validate([
-            'fiscal_year' => 'required|integer',
+            'fiscal_year' => 'sometimes|integer',
         ]);
 
-        return response()->json($property->assessments()->inYear($validated['fiscal_year'])->get());
+        $assessments = $property->assessments();
+
+        if (isset($validated['fiscal_year'])) {
+            $assessments->inYear($validated['fiscal_year']);
+        }
+
+        return response()->json($assessments->get());
     }
 }

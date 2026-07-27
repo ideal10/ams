@@ -108,17 +108,14 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * Sum administrative_charge from all unique statutes covering the given assessments.
+     * Resolve the administrative_charge for the given assessment batch, charged once
+     * per document from the latest applicable statute (see resolveLatestStatute()).
      *
      * @param  array<Assessment>  $assessments
      */
     protected function resolveAdministrativeCharge(array $assessments): float
     {
-        return collect($assessments)
-            ->map(fn (Assessment $a) => $a->statute)
-            ->filter()
-            ->unique('id')
-            ->sum(fn (Statute $s) => (float) ($s->administrative_charge ?? 0));
+        return (float) ($this->resolveLatestStatute($assessments)?->administrative_charge ?? 0);
     }
 
     /**

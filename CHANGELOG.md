@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.13] - 2026-07-27
+
+feat(public): module console home, welcome redesign and Private login
+
+- Public home redesigned as a functional module console; central welcome page redesigned as a split editorial layout.
+- Private login page and authentication flow.
+- Financiero bridge assessments accept an optional fiscal year and report owner count.
+
 ## [0.2.12] - 2026-07-21
 
 feat(treasury): clearance certificates, payroll sheets and image migration
