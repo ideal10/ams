@@ -31,6 +31,7 @@ return new class extends Migration
             $table->string('website')->nullable();
             $table->string('phone_number')->nullable();
             $table->string('bank_account')->nullable();
+            $table->string('payroll_operator')->nullable();
             $table->timestamps();
             $table->json('data')->nullable();
         });
@@ -52,6 +53,15 @@ return new class extends Migration
             $table->json('settings');
             $table->softDeletes();
             $table->timestamps();
+        });
+
+        Schema::create('financiero_service_principals', function (Blueprint $table) {
+            $table->increments('id');
+            $table->ulid('tenant_id');
+            $table->string('name');
+            $table->timestamps();
+
+            $table->foreign('tenant_id')->references('id')->on('tenants')->cascadeOnUpdate()->cascadeOnDelete();
         });
 
         Schema::create('failed_jobs', function (Blueprint $table) {
@@ -105,6 +115,7 @@ return new class extends Migration
         Schema::dropIfExists('jobs');
         Schema::dropIfExists('features');
         Schema::dropIfExists('failed_jobs');
+        Schema::dropIfExists('financiero_service_principals');
         Schema::dropIfExists('electronic_payment_settings');
         Schema::dropIfExists('domains');
         Schema::dropIfExists('tenants');
