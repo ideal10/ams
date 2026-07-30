@@ -176,6 +176,7 @@ const form = useForm<RegisterForm>({
                                     v-model="form.password_confirmation"
                                     type="password"
                                     class="form-control"
+                                    :class="{ 'is-invalid': form.errors.password }"
                                     placeholder="Confirmar contraseña"
                                     required
                                 >
