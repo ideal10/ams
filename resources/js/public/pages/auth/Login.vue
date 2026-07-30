@@ -6,9 +6,12 @@ import type { Tenant } from '@/shared/types/models/Tenant';
 import { store } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
 import { create as registerCreate } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
 import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
+import InlineAlert from '@/public/components/InlineAlert.vue';
+import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import type { LoginForm } from '@/public/types/models/PublicUser';
 
 const tenant = useTenant() as Tenant;
+const flash = useFlashMessages();
 
 const form = useForm<LoginForm>({
     email: '',
@@ -72,6 +75,8 @@ const form = useForm<LoginForm>({
 
                 <h1 class="heading-card mb-1" style="font-size: 1.5rem; font-weight: 800;">Iniciar sesión</h1>
                 <p class="text-muted-pub mb-4">Ingresa tus credenciales para acceder a tu cuenta.</p>
+
+                <InlineAlert v-if="flash.error" variant="danger" :message="flash.error" />
 
                 <form @submit.prevent="form.post(store())" novalidate>
                     <div class="form-floating mb-3">
