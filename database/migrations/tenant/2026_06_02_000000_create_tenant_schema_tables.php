@@ -536,6 +536,7 @@ return new class extends Migration
             $table->decimal('incentive_discount', 29, 2)->nullable();
             $table->decimal('interest_discount', 29, 2)->nullable();
             $table->decimal('total', 29, 2);
+            $table->json('applied_caps')->nullable();
             $table->foreignId('rate_id')->nullable()->constrained('property_tax_rate_settings')->cascadeOnUpdate()->nullOnDelete();
             $table->ulid('assessment_id');
             $table->softDeletes();

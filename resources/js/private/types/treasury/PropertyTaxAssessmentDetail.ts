@@ -13,6 +13,7 @@ export type PropertyTaxAssessmentDetail = {
     incentive_discount: number | null;
     interest_discount: number | null;
     total: number;
+    applied_caps: { type: string; values: number[] }[] | null;
     rate: PropertyTaxRateSetting;
     assessment: PropertyTaxAssessment;
     rate_id: number;

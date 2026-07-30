@@ -58,6 +58,34 @@ const filters = ref({
 
 const selectedYears = ref<number[]>([]);
 const paymentError = ref<string | null>(null);
+
+const capTypeLabels: Record<string, string> = {
+    prev_amount_percentage: 'Tope de % sobre el monto anterior',
+    prev_amount_percentage_increase: 'Tope de % de incremento',
+    law44_of_1990: 'Tope Ley 44 de 1990',
+    law1995_of_2019: 'Tope Ley 1995 de 2019',
+};
+
+function capDescription(cap: { type: string; values: number[] }): string {
+    const label = capTypeLabels[cap.type] ?? cap.type;
+    if (cap.type === 'prev_amount_percentage' || cap.type === 'prev_amount_percentage_increase') {
+        const percentage = cap.values[0] ?? '—';
+        return `${label}: el valor no puede superar un ${percentage}% respecto al año anterior.`;
+    }
+    return `${label}: límite legal aplicado a este cálculo.`;
+}
+
+const hoveredCaps = ref<{ type: string; values: number[] }[] | null>(null);
+const capPopoverPos = ref({ x: 0, y: 0 });
+
+function showCapPopover(e: MouseEvent, caps: { type: string; values: number[] }[]) {
+    hoveredCaps.value = caps;
+    capPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
+}
+
+function hideCapPopover() {
+    hoveredCaps.value = null;
+}
 const navigatingToGateway = ref(false);
 
 const paymentHttp = useHttp({ years: [] as number[], service_type: '' });
@@ -368,9 +396,23 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                             <td class="text-end">
                                                 <div v-if="detail.gross_value !== null">
                                                     <span class="opacity-75">Bruto:</span> {{ formatCurrency(detail.gross_value) }}
+                                                    <i
+                                                        v-if="detail.applied_caps?.length"
+                                                        class="bi bi-info-circle opacity-75"
+                                                        style="cursor: help; font-size: 0.7rem;"
+                                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail.applied_caps!)"
+                                                        @mouseleave="hideCapPopover"
+                                                    ></i>
                                                 </div>
                                                 <div v-if="detail.net_value !== null">
                                                     <span class="opacity-75">Neto:</span> {{ formatCurrency(detail.net_value) }}
+                                                    <i
+                                                        v-if="detail.applied_caps?.length"
+                                                        class="bi bi-info-circle opacity-75"
+                                                        style="cursor: help; font-size: 0.7rem;"
+                                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail.applied_caps!)"
+                                                        @mouseleave="hideCapPopover"
+                                                    ></i>
                                                 </div>
                                             </td>
                                             <td class="text-end">{{ formatCurrency(detail.interest) }}</td>
@@ -439,4 +481,18 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
             </div>
         </PageContainer>
     </Layout>
+
+    <Teleport to="body">
+        <div
+            v-if="hoveredCaps"
+            class="card shadow border small p-2"
+            style="position: fixed; z-index: 9999; pointer-events: none; max-width: 260px;"
+            :style="{ top: capPopoverPos.y + 'px', left: capPopoverPos.x + 'px' }"
+        >
+            <div class="fw-semibold mb-1">Topes aplicados</div>
+            <div v-for="(cap, index) in hoveredCaps" :key="index" class="text-muted mb-1">
+                {{ capDescription(cap) }}
+            </div>
+        </div>
+    </Teleport>
 </template>

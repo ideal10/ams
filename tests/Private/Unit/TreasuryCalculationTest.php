@@ -563,6 +563,12 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // total = capped discounted_value + interest = 1 000 + 31 = 1 031.
         $this->assertSame(1031.0, $detail->total);
+
+        // Applied caps are snapshotted onto the model for historical accuracy.
+        $model = $detail->toModel();
+        $this->assertSame([
+            ['type' => 'prev_amount_percentage', 'values' => [100]],
+        ], $model->applied_caps);
     }
 
     /**

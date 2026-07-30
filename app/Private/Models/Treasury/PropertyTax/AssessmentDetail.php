@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float|null $interest The late interest calculated on net_value.
  * @property float|null $interest_discount The discount applied to interest.
  * @property float $total Final amount owed: net_value + interest - interest_discount.
+ * @property array<int, array{type: string, values: array}>|null $applied_caps The rate caps that fired for this detail, snapshotted at calculation time.
  * @property-read float $net_amount The net taxable amount (net_value, or value minus incentive discount for legacy rows without one).
  * @property RateSetting $rate The property tax rate used when calculating this assessment.
  * @property Assessment $assessment The property tax assessment this detail is associated with.
@@ -46,6 +47,11 @@ class AssessmentDetail extends Model
         'interest',
         'interest_discount',
         'total',
+        'applied_caps',
+    ];
+
+    protected $casts = [
+        'applied_caps' => 'array',
     ];
 
     protected $with = ['rate'];
