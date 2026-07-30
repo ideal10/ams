@@ -50,6 +50,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
         $this->assertGuest('private');
         $response->assertRedirect();
+        $response->assertSessionHas('private.error');
     }
 
     public function test_users_can_logout(): void
