@@ -126,7 +126,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
         if (! empty($pdfPaths)) {
             $bundleAbsolute = $disk->path($folder.'/bundle.pdf');
-            //$this->concatenatePdfs($pdfPaths, $bundleAbsolute);
+            $this->concatenatePdfs($pdfPaths, $bundleAbsolute);
 
             $zipAbsolute = $disk->path($folder.'/bundle.zip');
             $zip = new ZipArchive;
@@ -166,28 +166,55 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
     /**
      * Concatenate PDFs page-by-page via FPDI so dompdf never renders all invoices at once.
      *
+     * Source files are merged in small chunks, each chunk flushed to a fresh
+     * intermediate file on disk before the next chunk starts. A single long-lived
+     * Fpdi instance would otherwise (a) keep a file handle open per source PDF for
+     * the whole run, exhausting the process' file descriptor limit on large
+     * batches, and (b) accumulate every page of every invoice in memory before the
+     * final Output() call, exhausting available memory.
+     *
      * @param  string[]  $pdfPaths
      */
     private function concatenatePdfs(array $pdfPaths, string $outputPath): void
     {
-        $fpdi = new Fpdi;
+        $chunkSize = 50;
+        $previousOutput = null;
 
-        foreach ($pdfPaths as $pdfPath) {
-            $pageCount = $fpdi->setSourceFile($pdfPath);
+        foreach (array_chunk($pdfPaths, $chunkSize) as $chunk) {
+            $fpdi = new Fpdi;
 
-            for ($page = 1; $page <= $pageCount; $page++) {
-                $template = $fpdi->importPage($page);
-                $size = $fpdi->getTemplateSize($template);
-
-                $fpdi->AddPage(
-                    ($size['width'] > $size['height']) ? 'L' : 'P',
-                    [$size['width'], $size['height']]
-                );
-
-                $fpdi->useTemplate($template);
+            if ($previousOutput !== null) {
+                $chunk = [$previousOutput, ...$chunk];
             }
+
+            foreach ($chunk as $pdfPath) {
+                $pageCount = $fpdi->setSourceFile($pdfPath);
+
+                for ($page = 1; $page <= $pageCount; $page++) {
+                    $template = $fpdi->importPage($page);
+                    $size = $fpdi->getTemplateSize($template);
+
+                    $fpdi->AddPage(
+                        ($size['width'] > $size['height']) ? 'L' : 'P',
+                        [$size['width'], $size['height']]
+                    );
+
+                    $fpdi->useTemplate($template);
+                }
+            }
+
+            $chunkOutput = $outputPath.'.part';
+            $fpdi->Output($chunkOutput, 'F');
+            unset($fpdi);
+
+            if ($previousOutput !== null) {
+                unlink($previousOutput);
+            }
+
+            $previousOutput = $chunkOutput;
+            gc_collect_cycles();
         }
 
-        $fpdi->Output($outputPath, 'F');
+        rename($previousOutput, $outputPath);
     }
 }
