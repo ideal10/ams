@@ -9,6 +9,7 @@ use App\Shared\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -114,11 +115,23 @@ class LegalNotificationController extends Controller
     }
 
     /**
-     * Only mass-generated invoices are published as legal notifications.
+     * Only mass-generated invoices are published as legal notifications, and
+     * only the latest invoice per consecutive is shown when a consecutive was
+     * regenerated more than once.
      */
     protected function notificationQuery(): Builder
     {
+        $latestIds = DB::table('property_tax_persuasive_invoices')
+            ->selectRaw('id')
+            ->fromSub(function ($query) {
+                $query->from('property_tax_persuasive_invoices')
+                    ->whereNull('deleted_at')
+                    ->selectRaw('id, ROW_NUMBER() OVER (PARTITION BY consecutive ORDER BY created_at DESC, id DESC) as rn');
+            }, 'ranked')
+            ->where('rn', 1);
+
         return PersuasiveInvoice::query()
+            ->whereIn('id', $latestIds)
             ->with('property');
     }
 }

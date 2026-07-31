@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -26,12 +27,16 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
     public int $timeout = 10800;
 
-    public function __construct(public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration) {}
+    public function __construct(
+        public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
+        public ?CarbonInterface $now = null,
+    ) {}
 
     public function handle(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
     {
         $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
+        $now = $this->now ?? now();
         $disk = Storage::disk('local');
 
         $query = Property::query()
@@ -57,7 +62,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
         $pdfPaths = [];
 
         $query->lazy()->each(function (Property $property) use (
-            $documentService, $batch, $filterYears, $folder, $disk, $financiero,
+            $documentService, $batch, $filterYears, $folder, $disk, $financiero, $now,
             &$log, &$i, &$errors, &$consecutiveCounter, &$pdfPaths
         ) {
             try {
@@ -70,9 +75,11 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
                     filter_years: $filterYears,
                     minimum_debt: $batch->minimum_debt !== null ? (float) $batch->minimum_debt : null,
                     maximum_debt: $batch->maximum_debt !== null ? (float) $batch->maximum_debt : null,
+                    now: $now,
                 );
 
                 $persuasiveInvoice->persuasive_invoice_generation_id = $batch->id;
+                $persuasiveInvoice->created_at = $now;
                 $persuasiveInvoice->save();
 
                 $entry = [
