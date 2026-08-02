@@ -5,6 +5,9 @@ import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
+import InfoCard from '@/private/components/layout/InfoCard.vue';
+import FieldGrid from '@/private/components/layout/FieldGrid.vue';
+import FieldGroup from '@/private/components/layout/FieldGroup.vue';
 import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import {
     formatCurrency,
@@ -51,21 +54,7 @@ function reloadOwners() {
 </script>
 
 <template>
-    <div class="mb-3 px-3 row">
-        <div class="col">
-            <label class="col-form-label" for="registration_number">Matrícula Inmobiliaria</label>
-            <input class="form-control" type="text" id="registration_number" disabled readonly
-                :value="property.registration_number ?? 'N/A'">
-        </div>
-
-        <div class="col">
-            <label class="col-form-label" for="cadastral_code">Cédula Catastral</label>
-            <input class="form-control" type="text" id="cadastral_code" disabled readonly
-                :value="property.cadastral_code">
-        </div>
-    </div>
-
-    <ul class="nav nav-tabs">
+    <ul class="nav nav-tabs-priv mb-4">
         <li class="nav-item">
             <button class="nav-link" :class="{ active: tab === 'general' }" @click="tab = 'general'">
                 General
@@ -73,87 +62,65 @@ function reloadOwners() {
         </li>
         <li class="nav-item">
             <button class="nav-link" :class="{ active: tab === 'records' }" @click="tab = 'records'">
-                Avalúos
+                Histórico Predial
             </button>
         </li>
         <li class="nav-item">
             <button class="nav-link" :class="{ active: tab === 'owners' }" @click="tab = 'owners'">
-                Propietarios
+                Histórico de Propietarios
             </button>
         </li>
     </ul>
 
     <template v-if="tab === 'general'">
-        <h3 class="org-title-sm">Información vigente</h3>
-
-        <div v-if="property.latest_record" class="mb-3 px-3">
-            <div class="row">
-                <div class="col">
-                    <label class="col-form-label">Dirección</label>
-                    <input class="form-control text-center" type="text" disabled readonly
-                        :value="property.latest_record.address">
-                </div>
-                <div class="col">
-                    <label class="col-form-label">Avalúo</label>
-                    <input class="form-control text-center" type="text" disabled readonly
-                        :value="formatCurrency(property.latest_record.appraisal_value)">
-                </div>
+        <div class="row">
+            <div class="col-lg-7">
+                <InfoCard v-if="property.latest_record" title="Información vigente" icon="house-door">
+                    <FieldGrid>
+                        <FieldGroup label="Dirección" :cols="12">
+                            {{ property.latest_record.address }}
+                        </FieldGroup>
+                        <FieldGroup label="Avalúo" :cols="6">
+                            <span class="text-accent-priv">{{ formatCurrency(property.latest_record.appraisal_value) }}</span>
+                        </FieldGroup>
+                        <FieldGroup label="Tipo de predio" :cols="6">
+                            {{ property.latest_record.property_type?.name ?? '—' }}
+                        </FieldGroup>
+                        <FieldGroup label="Destino económico" :cols="6">
+                            {{ formatRecordEconomicDestination(property.latest_record) }}
+                        </FieldGroup>
+                        <FieldGroup label="Área del terreno" :cols="3">
+                            {{ formatRecordArea(property.latest_record) }}
+                        </FieldGroup>
+                        <FieldGroup label="Área construida" :cols="3">
+                            {{ property.latest_record.built_area ? `${formatFloat(property.latest_record.built_area)} m²` : 'N/A' }}
+                        </FieldGroup>
+                    </FieldGrid>
+                </InfoCard>
+                <div v-else class="card-pub text-muted-priv">No hay información disponible.</div>
             </div>
 
-            <div class="row">
-                <div class="col">
-                    <label class="col-form-label">Tipo de predio</label>
-                    <input class="form-control text-center" type="text" disabled readonly
-                        :value="property.latest_record?.property_type?.name">
-                </div>
-                <div class="col">
-                    <label class="col-form-label">Destino económico</label>
-                    <input class="form-control text-center" type="text" disabled readonly
-                        :value="formatRecordEconomicDestination(property.latest_record)">
-                </div>
-                <div class="col">
-                    <label class="col-form-label">Área del terreno</label>
-                    <input class="form-control text-center" type="text" disabled readonly
-                        :value="formatRecordArea(property.latest_record)">
-                </div>
-                <div class="col">
-                    <label class="col-form-label">Área construida</label>
-                    <input class="form-control text-center" type="text" disabled readonly
-                        :value="`${formatFloat(property.latest_record.built_area)} m²`">
-                </div>
+            <div class="col-lg-5">
+                <InfoCard v-if="property.latest_main_owner" title="Propietario principal vigente" icon="person-vcard">
+                    <FieldGrid>
+                        <FieldGroup label="Nombre completo" :cols="12">
+                            {{ property.latest_main_owner.name }}
+                        </FieldGroup>
+                        <FieldGroup label="Documento" :cols="8">
+                            {{ property.latest_main_owner.identification_type }}
+                            {{ property.latest_main_owner.identification_number }}
+                        </FieldGroup>
+                        <FieldGroup label="Orden" :cols="4">
+                            {{ property.latest_main_owner.order }}
+                        </FieldGroup>
+                    </FieldGrid>
+                </InfoCard>
+                <div v-else class="card-pub text-muted-priv">No hay información disponible.</div>
             </div>
         </div>
-        <div v-else class="mb-3 px-3">No hay información disponible.</div>
-
-        <h3 class="org-title-sm">Propietario principal vigente:</h3>
-
-        <div v-if="property.latest_main_owner" class="mb-3 px-3 row">
-            <div class="col-1">
-                <label class="col-form-label">Orden</label>
-                <input class="form-control text-center" type="text" disabled readonly
-                    :value="property.latest_main_owner.order">
-            </div>
-            <div class="col-1">
-                <label class="col-form-label">Total</label>
-                <input class="form-control text-center" type="text" disabled readonly :value="1">
-            </div>
-            <div class="col">
-                <label class="col-form-label">Nombre completo</label>
-                <input class="form-control text-center" type="text" disabled readonly
-                    :value="property.latest_main_owner.name">
-            </div>
-            <div class="col-3">
-                <label class="col-form-label">Documento</label>
-                <input class="form-control text-center" type="text" disabled readonly
-                    :value="`${property.latest_main_owner.identification_type} ${property.latest_main_owner.identification_number}`">
-            </div>
-        </div>
-        <div v-else class="mb-3 px-3">No hay información disponible.</div>
     </template>
 
     <template v-if="tab === 'records'">
-        <h3 class="org-title-sm">Histórico de información</h3>
-
         <ResourceFilters>
             <FilterField id="filter-record-year" v-model="recordYear" label="Vigencia" type="number" @change="reloadRecords"></FilterField>
         </ResourceFilters>
@@ -185,8 +152,6 @@ function reloadOwners() {
     </template>
 
     <template v-if="tab === 'owners'">
-        <h3 class="org-title-sm">Histórico de propietarios</h3>
-
         <ResourceFilters>
             <FilterField id="filter-owner-year" v-model="ownerYear" label="Vigencia" type="number" @change="reloadOwners"></FilterField>
             <FilterField id="filter-owner-order" v-model="ownerOrder" label="Orden" type="number" @change="reloadOwners"></FilterField>

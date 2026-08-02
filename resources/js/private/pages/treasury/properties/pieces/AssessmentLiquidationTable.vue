@@ -1,0 +1,205 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import { formatCurrency, formatFloat } from '@/private/formatting';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
+
+const rateTypeI18Key = 'treasury.property_tax_settings.property_tax_rate_setting_type';
+const divisorI18Key = 'treasury.property_tax_settings.property_tax_rate_setting_divisor';
+
+const { t } = useI18n();
+
+const { assessments } = defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment> }>();
+
+const capTypeLabels: Record<string, string> = {
+    prev_amount_percentage: 'Tope de % sobre el monto anterior',
+    prev_amount_percentage_increase: 'Tope de % de incremento',
+    law44_of_1990: 'Tope Ley 44 de 1990',
+    law1995_of_2019: 'Tope Ley 1995 de 2019',
+};
+
+function capDescription(cap: { type: string; values: number[] }): string {
+    const label = capTypeLabels[cap.type] ?? cap.type;
+    if (cap.type === 'prev_amount_percentage' || cap.type === 'prev_amount_percentage_increase') {
+        const percentage = cap.values[0] ?? '—';
+        return `${label}: el valor no puede superar un ${percentage}% respecto al año anterior.`;
+    }
+    return `${label}: límite legal aplicado a este cálculo.`;
+}
+
+const hoveredCaps = ref<{ type: string; values: number[] }[] | null>(null);
+const capPopoverPos = ref({ x: 0, y: 0 });
+
+function showCapPopover(e: MouseEvent, caps: { type: string; values: number[] }[]) {
+    hoveredCaps.value = caps;
+    capPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
+}
+
+function hideCapPopover() {
+    hoveredCaps.value = null;
+}
+
+const selectedYears = ref<number[]>([]);
+
+function toggleYear(year: number) {
+    const idx = selectedYears.value.indexOf(year);
+    if (idx === -1) {
+        selectedYears.value.push(year);
+    } else {
+        selectedYears.value.splice(idx, 1);
+    }
+}
+
+const allSelected = computed(() =>
+    assessments.data.length > 0 && assessments.data.every(a => selectedYears.value.includes(a.fiscal_year)),
+);
+
+function toggleAll() {
+    selectedYears.value = allSelected.value ? [] : assessments.data.map(a => a.fiscal_year);
+}
+</script>
+
+<template>
+    <div class="table-pub-wrapper assessment-liquidation-table">
+        <div class="table-responsive">
+            <table class="table table-pub table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 2.25rem;">
+                            <input
+                                type="checkbox"
+                                class="form-check-input"
+                                :checked="allSelected"
+                                @change="toggleAll"
+                            >
+                        </th>
+                        <th>Vigencia</th>
+                        <th>Tipo de tasa</th>
+                        <th class="text-end">Avalúo / Valor</th>
+                        <th class="text-end">Interés mora</th>
+                        <th class="text-end">Desc. interés</th>
+                        <th class="text-end">Desc. incentivo</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template v-for="assessment in assessments.data" :key="assessment.id">
+                        <tr>
+                            <td>
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input"
+                                    :checked="selectedYears.includes(assessment.fiscal_year)"
+                                    @change="toggleYear(assessment.fiscal_year)"
+                                >
+                            </td>
+                            <td>
+                                <div class="fw-semibold">{{ assessment.fiscal_year }}</div>
+                                <div class="text-muted-priv">
+                                    {{ assessment.details?.length ?? 0 }} tasa{{ (assessment.details?.length ?? 0) !== 1 ? 's' : '' }}
+                                    <template v-if="assessment.days_of_delay">
+                                        · {{ formatFloat(assessment.days_of_delay, false, 0, 0) }} días de mora
+                                    </template>
+                                </div>
+                            </td>
+                            <td class="text-muted-priv fst-italic">Resumen anual</td>
+                            <td class="text-end">{{ formatCurrency(assessment.record?.appraisal_value) }}</td>
+                            <td class="text-end">{{ formatCurrency(assessment.total_interest) }}</td>
+                            <td class="text-end">{{ formatCurrency(assessment.total_interest_discount) }}</td>
+                            <td class="text-end">{{ formatCurrency(assessment.total_incentive_discount) }}</td>
+                            <td class="text-end total-cell">{{ formatCurrency(assessment.total) }}</td>
+                        </tr>
+
+                        <tr
+                            v-for="detail in assessment.details"
+                            :key="detail.id"
+                            class="table-pub-row-detail"
+                        >
+                            <td></td>
+                            <td class="ps-3">
+                                <i class="bi bi-arrow-return-right opacity-50"></i>
+                            </td>
+                            <td>
+                                <div class="fw-medium">{{ t(`${rateTypeI18Key}.${detail.rate.type}`) }}</div>
+                                <div class="opacity-75">
+                                    {{ formatFloat(detail.rate.value) }}
+                                    <span v-if="detail.rate.divisor">
+                                        {{ t(`${divisorI18Key}.${detail.rate.divisor.toString().replace('.', '_')}`) }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <div v-if="detail.gross_value !== null">
+                                    <span class="opacity-75">Bruto:</span> {{ formatCurrency(detail.gross_value) }}
+                                </div>
+                                <div v-if="detail.net_value !== null">
+                                    <span class="opacity-75">Neto:</span> {{ formatCurrency(detail.net_value) }}
+                                    <i
+                                        v-if="detail.applied_caps?.length"
+                                        class="bi bi-info-circle opacity-75"
+                                        style="cursor: help;"
+                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail.applied_caps!)"
+                                        @mouseleave="hideCapPopover"
+                                    ></i>
+                                </div>
+                            </td>
+                            <td class="text-end">{{ formatCurrency(detail.interest) }}</td>
+                            <td class="text-end">{{ formatCurrency(detail.interest_discount) }}</td>
+                            <td class="text-end">{{ formatCurrency(detail.incentive_discount) }}</td>
+                            <td class="text-end">{{ formatCurrency(detail.total) }}</td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="pagination-priv mt-3">
+        <LengthAwarePaginatorLinks :paginator="assessments"></LengthAwarePaginatorLinks>
+    </div>
+
+    <Teleport to="body">
+        <div
+            v-if="hoveredCaps"
+            style="
+                position: fixed;
+                z-index: 9999;
+                pointer-events: none;
+                max-width: 260px;
+                font-size: 0.875rem;
+                background-color: #ffffff;
+                border: 1px solid #dde2ea;
+                border-radius: 10px;
+                box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+                padding: 0.7rem 0.85rem;
+                color: #1e293b;
+            "
+            :style="{ top: capPopoverPos.y + 'px', left: capPopoverPos.x + 'px' }"
+        >
+            <div class="fw-semibold mb-1">Topes aplicados</div>
+            <div v-for="(cap, index) in hoveredCaps" :key="index" class="mb-1" style="color: #64748b;">
+                {{ capDescription(cap) }}
+            </div>
+        </div>
+    </Teleport>
+</template>
+
+<style scoped>
+.assessment-liquidation-table :deep(table.table-pub) {
+    font-size: 1.2rem;
+}
+
+.assessment-liquidation-table :deep(table.table-pub thead th) {
+    font-size: 0.95rem;
+}
+
+.assessment-liquidation-table :deep(table.table-pub tbody tr.table-pub-row-detail td) {
+    font-size: 1em;
+}
+
+.assessment-liquidation-table :deep(.text-muted-priv) {
+    font-size: 0.95em;
+}
+</style>

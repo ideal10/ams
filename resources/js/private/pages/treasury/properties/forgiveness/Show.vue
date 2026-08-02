@@ -2,6 +2,8 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { download, downloadDocument, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
@@ -23,10 +25,12 @@ const { property, forgiveness } = defineProps<{
                 <a :href="downloadDocument({ property, forgiveness }).url" class="btn btn-outline-secondary btn-sm ms-2">
                     Descargar Soporte
                 </a>
-                <button class="btn btn-outline-warning btn-sm ms-2"
-                    @click="router.patch(trashedToggle({ property, forgiveness }).url)">
-                    {{ forgiveness.deleted_at ? 'Restaurar' : 'Anular' }}
-                </button>
+                <ConfirmAction
+                    :label="forgiveness.deleted_at ? 'Restaurar' : 'Anular'"
+                    :variant="forgiveness.deleted_at ? 'primary' : 'danger'"
+                    message="¿Confirmar?"
+                    @confirm="router.patch(trashedToggle({ property, forgiveness }).url)"
+                ></ConfirmAction>
             </ActionButtons>
         </template>
 
@@ -50,8 +54,10 @@ const { property, forgiveness } = defineProps<{
                             <dd class="col-sm-7">{{ formatDate(forgiveness.created_at) }}</dd>
                             <dt class="col-sm-5">Estado</dt>
                             <dd class="col-sm-7">
-                                <span v-if="forgiveness.deleted_at" class="badge bg-secondary">Anulada</span>
-                                <span v-else class="badge bg-primary">Activa</span>
+                                <StatusBadge
+                                    :label="forgiveness.deleted_at ? 'Anulada' : 'Activa'"
+                                    :variant="forgiveness.deleted_at ? 'secondary' : 'primary'"
+                                ></StatusBadge>
                             </dd>
                         </dl>
                     </div>

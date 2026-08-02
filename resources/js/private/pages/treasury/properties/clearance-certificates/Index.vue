@@ -2,7 +2,9 @@
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { create, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -21,46 +23,45 @@ const { property, clearanceCertificates } = defineProps<{
             <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
         </template>
 
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Propósito</th>
-                        <th>Válido hasta</th>
-                        <th>Expedido</th>
-                        <th>Estado</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="clearanceCertificates.data.length === 0">
-                        <td colspan="6" class="text-center text-muted">Sin paz y salvos generados</td>
-                    </tr>
-                    <tr v-for="certificate in clearanceCertificates.data" :key="certificate.id"
-                        :class="{ 'table-secondary': certificate.deleted_at }">
-                        <td>{{ certificate.consecutive }}</td>
-                        <td>{{ certificate.purpose ?? '—' }}</td>
-                        <td>{{ formatDate(certificate.valid_until) }}</td>
-                        <td>{{ formatDate(certificate.created_at) }}</td>
-                        <td>
-                            <span v-if="certificate.deleted_at" class="badge bg-secondary">Anulado</span>
-                            <span v-else class="badge bg-primary">Activo</span>
-                        </td>
-                        <td class="text-end">
-                            <Link :href="show({ property, clearance_certificate: certificate }).url" class="btn btn-sm btn-outline-secondary me-1">
-                                Ver
-                            </Link>
-                            <button class="btn btn-sm btn-outline-warning"
-                                @click="router.patch(trashedToggle({ property, clearance_certificate: certificate }).url)">
-                                {{ certificate.deleted_at ? 'Restaurar' : 'Anular' }}
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <LengthAwarePaginatorLinks :paginator="clearanceCertificates"></LengthAwarePaginatorLinks>
+        <ResourceTable
+            :paginator="clearanceCertificates"
+            empty-title="Sin paz y salvos generados"
+            empty-message="Genera un nuevo paz y salvo para este predio."
+        >
+            <template #headers>
+                <th>#</th>
+                <th>Propósito</th>
+                <th>Válido hasta</th>
+                <th>Expedido</th>
+                <th>Estado</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="certificate in items" :key="certificate.id"
+                    :class="{ 'table-secondary': certificate.deleted_at }">
+                    <td>{{ certificate.consecutive }}</td>
+                    <td>{{ certificate.purpose ?? '—' }}</td>
+                    <td>{{ formatDate(certificate.valid_until) }}</td>
+                    <td>{{ formatDate(certificate.created_at) }}</td>
+                    <td>
+                        <StatusBadge
+                            :label="certificate.deleted_at ? 'Anulado' : 'Activo'"
+                            :variant="certificate.deleted_at ? 'secondary' : 'primary'"
+                        ></StatusBadge>
+                    </td>
+                    <td class="text-end">
+                        <Link :href="show({ property, clearance_certificate: certificate }).url" class="btn btn-sm btn-outline-secondary me-1">
+                            Ver
+                        </Link>
+                        <ConfirmAction
+                            :label="certificate.deleted_at ? 'Restaurar' : 'Anular'"
+                            :variant="certificate.deleted_at ? 'primary' : 'danger'"
+                            message="¿Confirmar?"
+                            @confirm="router.patch(trashedToggle({ property, clearance_certificate: certificate }).url)"
+                        ></ConfirmAction>
+                    </td>
+                </tr>
+            </template>
+        </ResourceTable>
     </Layout>
 </template>

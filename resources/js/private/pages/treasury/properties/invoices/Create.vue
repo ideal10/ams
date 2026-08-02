@@ -1,36 +1,71 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import PropertyComponent from '@/private/pages/treasury/properties/pieces/PropertyComponent.vue';
+import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { formatDate } from '@/private/formatting';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 import type { Property } from '@/private/types/treasury/Property';
+import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
+import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
 const { property } = defineProps<{
+    assessments: LengthAwarePaginator<PropertyTaxAssessment>;
     property: Property;
+    records: LengthAwarePaginator<PropertyRecord>;
+    owners: LengthAwarePaginator<PropertyOwner>;
+    assessment_date: string;
 }>();
+
+const tab = ref<string>('assessment');
 </script>
 
 <template>
     <Layout title="Generar Factura Predial">
         <template #actions>
-            <ActionButtons enable-submit @submit="router.post(store(property).url)"></ActionButtons>
+            <ActionButtons enable-submit @submit="router.post(store(property))"></ActionButtons>
         </template>
 
-        <div class="alert alert-info">
-            <strong>Generar factura para el predio {{ property.cadastral_code }}</strong>
-            <p class="mb-0 mt-1">
-                Se calcularán todas las vigencias pendientes de pago y se generará una factura con los montos
-                actualizados al día de hoy, incluyendo intereses de mora e incentivos aplicables.
-            </p>
+        <div class="card-pub mb-3">
+            <FieldGrid>
+                <FieldGroup label="Matrícula Inmobiliaria" :cols="6">
+                    {{ property.registration_number ?? 'N/A' }}
+                </FieldGroup>
+                <FieldGroup label="Cédula Catastral" :cols="6">
+                    {{ property.cadastral_code }}
+                </FieldGroup>
+            </FieldGrid>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <p class="mb-0 text-muted">
-                    Al confirmar, el sistema calculará y persistirá automáticamente los impuestos prediales
-                    para este predio y generará una factura de pago.
-                </p>
+        <ul class="nav nav-tabs-priv mb-4">
+            <li class="nav-item">
+                <button class="nav-link" :class="{ active: tab === 'assessment' }" @click="tab = 'assessment'">
+                    Liquidación
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" :class="{ active: tab === 'property' }" @click="tab = 'property'">
+                    Información Predio
+                </button>
+            </li>
+        </ul>
+
+        <template v-if="tab === 'assessment'">
+            <div class="card-pub">
+                <label class="field-label" for="assessment_date">Fecha</label>
+                <input class="form-control" type="text" id="assessment_date" disabled readonly
+                    :value="formatDate(assessment_date)">
             </div>
-        </div>
+
+            <AssessmentLiquidationTable :assessments></AssessmentLiquidationTable>
+        </template>
+
+        <template v-if="tab === 'property'">
+            <PropertyComponent :property :records :owners></PropertyComponent>
+        </template>
     </Layout>
 </template>

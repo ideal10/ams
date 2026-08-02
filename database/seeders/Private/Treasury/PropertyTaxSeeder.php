@@ -16,6 +16,7 @@ class PropertyTaxSeeder extends Seeder
     {
         $this->call([
             PropertySeeder::class,
+            InterestRateSeeder::class,
         ]);
 
         // Settings

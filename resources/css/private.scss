@@ -6,20 +6,523 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    background-color: #ffffff;
+
+    // Design tokens ported from public.scss (#public-app), same emerald/slate scale
+    // and shadow system, kept light-only and denser (smaller radii/paddings/type)
+    // to suit private's data-heavy staff screens.
+    --priv-emerald-50:  #ecfdf5;
+    --priv-emerald-100: #d1fae5;
+    --priv-emerald-200: #a7f3d0;
+    --priv-emerald-500: #10b981;
+    --priv-emerald-600: #059669;
+    --priv-emerald-700: #047857;
+    --priv-emerald-800: #065f46;
+
+    --priv-slate-50:  #f8fafc;
+    --priv-slate-100: #f1f5f9;
+    --priv-slate-400: #94a3b8;
+    --priv-slate-500: #64748b;
+    --priv-slate-600: #475569;
+    --priv-slate-700: #334155;
+    --priv-slate-900: #0f172a;
+
+    --priv-surface: #ffffff;
+    --priv-border: #dde2ea;
+
+    --priv-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --priv-shadow-md: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    --priv-shadow-emerald: 0 4px 10px -4px rgba(5, 150, 105, 0.4);
+
+    // Cards
+    .card-pub {
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        border-radius: 10px;
+        padding: 0.8rem 1rem;
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    .card-pub-interactive {
+        cursor: pointer;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .card-pub-interactive:hover {
+        border-color: var(--priv-emerald-200);
+        box-shadow: var(--priv-shadow-md);
+    }
+
+    // Typography
+    .field-label {
+        display: block;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--priv-slate-700);
+        margin-bottom: 0.3rem;
+    }
+
+    .page-eyebrow {
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--priv-emerald-700);
+        margin-bottom: 0.2rem;
+    }
+
+    .heading-card {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .text-muted-priv {
+        color: var(--priv-slate-500) !important;
+    }
+
+    .text-accent-priv {
+        color: var(--priv-emerald-700) !important;
+    }
+
+    // Forms — reuse public's focus ring, tighter padding
+    .form-control,
+    .form-select {
+        border-color: var(--priv-border);
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: var(--priv-emerald-500);
+        box-shadow: 0 0 0 0.15rem rgba(5, 150, 105, 0.16);
+    }
+
+    // Badges
+    .badge-emerald {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background-color: var(--priv-emerald-50);
+        color: var(--priv-emerald-800);
+        border: 1px solid var(--priv-emerald-200);
+        border-radius: 999px;
+        padding: 0.15rem 0.55rem;
+        font-size: 0.74rem;
+        font-weight: 600;
+    }
+
+    .badge-emerald .dot {
+        width: 0.4rem;
+        height: 0.4rem;
+        border-radius: 999px;
+        background-color: var(--priv-emerald-500);
+    }
+
+    .badge-neutral {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background-color: var(--priv-slate-100);
+        color: var(--priv-slate-700);
+        border: 1px solid var(--priv-border);
+        border-radius: 999px;
+        padding: 0.15rem 0.55rem;
+        font-size: 0.74rem;
+        font-weight: 500;
+    }
+
+    // Tables — same wrapper/header treatment as public, tighter row padding
+    .table-pub-wrapper {
+        border: 1px solid var(--priv-border);
+        border-radius: 10px;
+        overflow: hidden;
+        background-color: var(--priv-surface);
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    .table-pub {
+        margin-bottom: 0;
+        font-size: 0.85rem;
+    }
+
+    .table-pub thead th {
+        background-color: var(--priv-slate-50);
+        color: var(--priv-slate-600);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.045em;
+        border-bottom: 1px solid var(--priv-border);
+        padding: 0.5rem 0.7rem;
+        white-space: nowrap;
+    }
+
+    .table-pub tbody td {
+        border-top: 1px solid var(--priv-slate-100);
+        padding: 0.5rem 0.7rem;
+        vertical-align: middle;
+        color: var(--priv-slate-900);
+    }
+
+    .table-pub.table-hover tbody tr:hover td {
+        background-color: var(--priv-emerald-50);
+    }
+
+    .table-pub tbody tr.table-pub-row-detail td {
+        color: var(--priv-slate-500);
+        font-size: 0.8em;
+        padding-top: 0.3rem;
+        padding-bottom: 0.3rem;
+    }
+
+    .table-pub .total-cell {
+        color: var(--priv-emerald-700);
+        font-weight: 700;
+    }
+
+    // Pagination
+    .pagination-priv .page-link {
+        color: var(--priv-slate-700);
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        margin: 0 0.15rem;
+        border-radius: 7px !important;
+        font-weight: 500;
+        font-size: 0.8rem;
+        padding: 0.3rem 0.7rem;
+    }
+
+    .pagination-priv .page-item.active .page-link {
+        background-color: var(--priv-emerald-600);
+        border-color: var(--priv-emerald-600);
+        color: #ffffff;
+    }
+
+    .pagination-priv .page-item.disabled .page-link {
+        color: var(--priv-slate-400);
+    }
+
+    // Inline tabs — underlined, mirrors public's .nav-pills-pub
+    .nav-tabs-priv {
+        border-bottom: 1px solid var(--priv-border);
+        gap: 0;
+    }
+
+    .nav-tabs-priv .nav-link {
+        color: var(--priv-slate-600);
+        border: none;
+        border-radius: 0;
+        padding: 0.45rem 0.9rem;
+        font-weight: 500;
+        font-size: 0.85rem;
+        background-color: transparent;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+    }
+
+    .nav-tabs-priv .nav-link:hover {
+        color: var(--priv-emerald-700);
+    }
+
+    .nav-tabs-priv .nav-link.active {
+        background-color: transparent;
+        color: var(--priv-emerald-700);
+        border-bottom-color: var(--priv-emerald-600);
+        font-weight: 600;
+    }
+
+    // ---------------------------------------------------------------------
+    // Global cascade: reskin the raw Bootstrap primitives every private page
+    // already uses (card, table, badge, alert, buttons other than the
+    // .btn-action toolbar, pagination, nav-tabs, dropdowns, list-group,
+    // form controls) so the design applies app-wide without rewriting every
+    // page's markup. Anything using the explicit `-pub`-derived classes
+    // above (.card-pub, .table-pub, .nav-tabs-priv…) still takes priority
+    // where a page has been fully ported.
+    // ---------------------------------------------------------------------
+
+    .card {
+        border-color: var(--priv-border);
+        border-radius: 10px;
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    .card-header {
+        background: linear-gradient(180deg, var(--priv-slate-50) 0%, #ffffff 100%);
+        border-bottom-color: var(--priv-border);
+    }
+
+    // Legacy shared <Table> component (class table-blue) + any raw `.table`
+    .table-responsive {
+        border: 1px solid var(--priv-border);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    table.table-blue,
+    table.table:not(.table-pub) {
+        --bs-table-bg: transparent;
+        font-size: 0.85rem;
+        margin-bottom: 0;
+    }
+
+    table.table-blue thead,
+    table.table:not(.table-pub) thead {
+        --bs-table-bg: var(--priv-slate-50) !important;
+    }
+
+    table.table-blue thead th,
+    table.table:not(.table-pub) thead th {
+        color: var(--priv-slate-600);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid var(--priv-border);
+        padding: 0.5rem 0.7rem;
+    }
+
+    table.table-blue td,
+    table.table:not(.table-pub) td {
+        padding: 0.5rem 0.7rem;
+        vertical-align: middle;
+    }
+
+    table.table-blue.table-hover tbody tr:hover td,
+    table.table:not(.table-pub).table-hover tbody tr:hover td {
+        --bs-table-hover-bg: var(--priv-emerald-50);
+    }
+
+    // Badges — soften bootstrap's solid variants into pill tints
+    .badge {
+        border-radius: 999px;
+        font-weight: 600;
+        padding: 0.25em 0.65em;
+    }
+
+    .badge.text-bg-success, .badge.bg-success {
+        background-color: var(--priv-emerald-50) !important;
+        color: var(--priv-emerald-800) !important;
+        border: 1px solid var(--priv-emerald-200);
+    }
+
+    .badge.text-bg-secondary, .badge.bg-secondary {
+        background-color: var(--priv-slate-100) !important;
+        color: var(--priv-slate-700) !important;
+        border: 1px solid var(--priv-border);
+    }
+
+    .badge.text-bg-danger, .badge.bg-danger {
+        background-color: #fef2f2 !important;
+        color: #b91c1c !important;
+        border: 1px solid #fecaca;
+    }
+
+    .badge.text-bg-warning, .badge.bg-warning {
+        background-color: #fffbeb !important;
+        color: #b45309 !important;
+        border: 1px solid #fde68a;
+    }
+
+    .badge.text-bg-primary, .badge.bg-primary {
+        background-color: #eff6ff !important;
+        color: #1d4ed8 !important;
+        border: 1px solid #bfdbfe;
+    }
+
+    // Alerts — softened borders/radius, same semantic colors
+    .alert {
+        border-radius: 10px;
+        font-size: 0.875rem;
+    }
+
+    // Buttons — every variant except the toolbar's .btn-action, which is
+    // explicitly left untouched (ActionButtons.vue and FormPage.vue both
+    // use it).
+    .btn:not(.btn-action) {
+        border-radius: 7px;
+        font-weight: 500;
+        font-size: 0.8125rem;
+    }
+
+    .btn-outline-secondary:not(.btn-action) {
+        --bs-btn-color: var(--priv-slate-700);
+        --bs-btn-border-color: var(--priv-border);
+        --bs-btn-hover-color: var(--priv-slate-900);
+        --bs-btn-hover-bg: var(--priv-slate-50);
+        --bs-btn-hover-border-color: var(--priv-slate-400);
+    }
+
+    .btn-primary:not(.btn-action) {
+        --bs-btn-color: #fff;
+        --bs-btn-bg: var(--priv-emerald-600);
+        --bs-btn-border-color: var(--priv-emerald-600);
+        --bs-btn-hover-bg: var(--priv-emerald-700);
+        --bs-btn-hover-border-color: var(--priv-emerald-700);
+        --bs-btn-active-bg: var(--priv-emerald-800);
+        --bs-btn-active-border-color: var(--priv-emerald-800);
+    }
+
+    .btn-outline-primary:not(.btn-action) {
+        --bs-btn-color: var(--priv-emerald-700);
+        --bs-btn-border-color: var(--priv-emerald-200);
+        --bs-btn-hover-color: #fff;
+        --bs-btn-hover-bg: var(--priv-emerald-600);
+        --bs-btn-hover-border-color: var(--priv-emerald-600);
+    }
+
+    .btn-outline-danger:not(.btn-action),
+    .btn-danger:not(.btn-action) {
+        border-radius: 7px;
+    }
+
+    // Dropdowns
+    .dropdown-menu {
+        border-color: var(--priv-border);
+        border-radius: 10px;
+        box-shadow: var(--priv-shadow-md);
+        padding: 0.4rem;
+    }
+
+    .dropdown-item {
+        border-radius: 6px;
+        font-size: 0.875rem;
+        padding: 0.4rem 0.6rem;
+    }
+
+    .dropdown-item:hover, .dropdown-item:focus {
+        background-color: var(--priv-emerald-50);
+        color: var(--priv-emerald-800);
+    }
+
+    // Pagination (applies globally, no wrapper class required)
+    .pagination .page-link {
+        color: var(--priv-slate-700);
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        margin: 0 0.15rem;
+        border-radius: 7px !important;
+        font-weight: 500;
+        font-size: 0.8rem;
+        padding: 0.3rem 0.7rem;
+    }
+
+    .pagination .page-item.active .page-link {
+        background-color: var(--priv-emerald-600);
+        border-color: var(--priv-emerald-600);
+        color: #ffffff;
+    }
+
+    .pagination .page-item.disabled .page-link {
+        color: var(--priv-slate-400);
+    }
+
+    // Nav tabs (raw bootstrap `.nav-tabs`, not the explicit `-priv` variant)
+    .nav-tabs {
+        border-bottom-color: var(--priv-border);
+    }
+
+    .nav-tabs .nav-link {
+        color: var(--priv-slate-600);
+        border: none;
+        border-bottom: 2px solid transparent;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+
+    .nav-tabs .nav-link:hover {
+        color: var(--priv-emerald-700);
+        border-color: transparent;
+    }
+
+    .nav-tabs .nav-link.active {
+        background-color: transparent;
+        color: var(--priv-emerald-700);
+        border-color: transparent transparent var(--priv-emerald-600);
+        font-weight: 600;
+    }
+
+    // List groups (e.g. treasury module nav)
+    .list-group-item {
+        border-color: var(--priv-border);
+    }
+
+    .list-group-item-action:hover {
+        background-color: var(--priv-emerald-50);
+        color: var(--priv-emerald-800);
+    }
+
+    // Form checks (toggles, checkboxes) — emerald accent
+    .form-check-input:checked {
+        background-color: var(--priv-emerald-600);
+        border-color: var(--priv-emerald-600);
+    }
+
+    .form-check-input:focus {
+        border-color: var(--priv-emerald-500);
+        box-shadow: 0 0 0 0.15rem rgba(5, 150, 105, 0.16);
+    }
+
+    .input-group-text {
+        background-color: var(--priv-slate-50);
+        border-color: var(--priv-border);
+        color: var(--priv-slate-600);
+    }
+
+    // Filter/toolbar bar
+    .page-toolbar {
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        border-radius: 10px;
+        box-shadow: var(--priv-shadow-sm);
+        margin-bottom: 0.9rem;
+    }
+
+    // Empty/loading state panels
+    .border.rounded.bg-light-subtle {
+        border-color: var(--priv-border) !important;
+        border-radius: 10px !important;
+        background-color: var(--priv-slate-50) !important;
+    }
 }
 
-.org-title, .org-title-sm {
-    margin-bottom: 1rem !important;
-    width: 100% !important;
-    background-color: var(--org-title-blue) !important;
-    padding: 2px 10px !important;
-    color: white !important;
-}
+#private-app {
+    .org-title {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100% !important;
+        margin: 0 0 1rem !important;
+        padding: 0.55rem 1rem !important;
+        background-color: transparent !important;
+        border-bottom: 1px solid var(--priv-border);
+        color: var(--priv-slate-900) !important;
+        font-size: 1.25rem !important;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
 
-.org-title {
-    font-size: calc(1.275rem + 0.3vw) !important;
-}
+    .org-title::before {
+        content: '';
+        width: 0.32rem;
+        height: 1.15rem;
+        border-radius: 999px;
+        background: linear-gradient(180deg, var(--priv-emerald-500), var(--priv-emerald-700));
+        flex-shrink: 0;
+    }
 
-.org-title-sm {
-    font-size: calc(14px + 0.3vw) !important;
+    .org-title-sm {
+        display: block;
+        width: 100% !important;
+        margin: 0 0 0.6rem !important;
+        padding: 0 !important;
+        background-color: transparent !important;
+        color: var(--priv-slate-500) !important;
+        font-size: 0.72rem !important;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
 }

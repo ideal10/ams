@@ -2,6 +2,8 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { index, destroy } from '@/actions/App/Private/Http/Controllers/HumanResources/PayrollSheetController';
 import { formatDatetime, formatMonth, formatFloat } from '@/private/formatting';
 import type { PayrollSheet } from '@/private/types/human-resources/PayrollSheet';
@@ -15,11 +17,12 @@ const { payrollSheet } = defineProps<{
     <Layout title="Planilla de Nómina">
         <template #actions>
             <ActionButtons>
-                <button v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"
-                    class="btn btn-outline-warning btn-sm"
-                    @click="router.delete(destroy(payrollSheet).url, { onSuccess: () => router.get(index().url) })">
-                    Anular
-                </button>
+                <ConfirmAction
+                    v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"
+                    label="Anular"
+                    message="¿Confirmar anulación?"
+                    @confirm="router.delete(destroy(payrollSheet).url, { onSuccess: () => router.get(index().url) })"
+                ></ConfirmAction>
             </ActionButtons>
         </template>
 
@@ -53,34 +56,31 @@ const { payrollSheet } = defineProps<{
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-sm table-hover">
-                <thead>
-                    <tr>
-                        <th>Identificación</th>
-                        <th>Días</th>
-                        <th>Vacaciones</th>
-                        <th>Incapacidad</th>
-                        <th>IBC</th>
-                        <th>Salud total</th>
-                        <th>Pensión total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!payrollSheet.entries?.length">
-                        <td colspan="7" class="text-center text-muted">Sin registros</td>
-                    </tr>
-                    <tr v-for="entry in payrollSheet.entries" :key="entry.id">
-                        <td>{{ entry.identification_number }}</td>
-                        <td>{{ entry.days }}</td>
-                        <td>{{ entry.is_vacation ? 'Sí' : 'No' }}</td>
-                        <td>{{ entry.is_sick_leave ? 'Sí' : 'No' }}</td>
-                        <td>{{ formatFloat(entry.ibc) }}</td>
-                        <td>{{ formatFloat(entry.total_health) }}</td>
-                        <td>{{ formatFloat(entry.total_pension) }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <ResourceTable
+            :items="payrollSheet.entries ?? []"
+            empty-title="Sin registros"
+            empty-message="Esta planilla no tiene registros."
+        >
+            <template #headers>
+                <th>Identificación</th>
+                <th>Días</th>
+                <th>Vacaciones</th>
+                <th>Incapacidad</th>
+                <th>IBC</th>
+                <th>Salud total</th>
+                <th>Pensión total</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="entry in items" :key="entry.id">
+                    <td>{{ entry.identification_number }}</td>
+                    <td>{{ entry.days }}</td>
+                    <td>{{ entry.is_vacation ? 'Sí' : 'No' }}</td>
+                    <td>{{ entry.is_sick_leave ? 'Sí' : 'No' }}</td>
+                    <td>{{ formatFloat(entry.ibc) }}</td>
+                    <td>{{ formatFloat(entry.total_health) }}</td>
+                    <td>{{ formatFloat(entry.total_pension) }}</td>
+                </tr>
+            </template>
+        </ResourceTable>
     </Layout>
 </template>

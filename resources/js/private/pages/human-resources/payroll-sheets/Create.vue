@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/HumanResources/PayrollSheetController';
 import { monthList } from '@/private/formatting';
 
@@ -11,6 +13,9 @@ const { fiscalYears, format } = defineProps<{
 }>();
 
 const months = monthList();
+
+const fiscalYearOptions = fiscalYears.map((year) => ({ value: year.value, label: String(year.name) }));
+const monthOptions = months.map((month) => ({ value: month.value, label: month.name }));
 
 const form = useForm({
     fiscal_year: null as number | null,
@@ -24,48 +29,40 @@ function submit() {
 </script>
 
 <template>
-    <Layout title="Cargar Planilla de Nómina">
-        <template #actions>
-            <ActionButtons enable-submit @submit="submit"></ActionButtons>
-        </template>
-
+    <FormPage title="Cargar Planilla de Nómina" :form="form" @submit="submit">
         <div class="alert alert-info">
             <strong>Operador de planilla configurado: {{ format }}</strong>
         </div>
 
-        <form @submit.prevent="submit">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Vigencia (año de pensión)</label>
-                    <select class="form-select" :class="{ 'is-invalid': form.errors.fiscal_year }"
-                        v-model.number="form.fiscal_year">
-                        <option :value="null" disabled>Seleccione un año</option>
-                        <option v-for="year in fiscalYears" :key="year.value" :value="year.value">{{ year.name }}</option>
-                    </select>
-                    <div v-if="form.errors.fiscal_year" class="invalid-feedback">{{ form.errors.fiscal_year }}</div>
-                </div>
+        <FormSection>
+            <FormField id="fiscal_year" label="Vigencia (año de pensión)" :error="form.errors.fiscal_year" required>
+                <SelectInput
+                    id="fiscal_year"
+                    :model-value="form.fiscal_year"
+                    :options="fiscalYearOptions"
+                    :error="form.errors.fiscal_year"
+                    @update:model-value="(value) => (form.fiscal_year = value === null ? null : Number(value))"
+                ></SelectInput>
+            </FormField>
 
-                <div class="col-md-4">
-                    <label class="form-label">Mes de pensión</label>
-                    <select class="form-select" :class="{ 'is-invalid': form.errors.month }"
-                        v-model.number="form.month">
-                        <option :value="null" disabled>Seleccione un mes</option>
-                        <option v-for="month in months" :key="month.value" :value="month.value">{{ month.name }}</option>
-                    </select>
-                    <div v-if="form.errors.month" class="invalid-feedback">{{ form.errors.month }}</div>
-                </div>
+            <FormField id="month" label="Mes de pensión" :error="form.errors.month" required>
+                <SelectInput
+                    id="month"
+                    :model-value="form.month"
+                    :options="monthOptions"
+                    :error="form.errors.month"
+                    @update:model-value="(value) => (form.month = value === null ? null : Number(value))"
+                ></SelectInput>
+            </FormField>
 
-                <div class="col-md-4">
-                    <label class="form-label">Archivo Excel (.xls, .xlsx)</label>
-                    <input type="file" class="form-control" :class="{ 'is-invalid': form.errors.file }"
-                        @input="form.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
-                    <div v-if="form.errors.file" class="invalid-feedback">{{ form.errors.file }}</div>
-                </div>
-            </div>
+            <FormField id="file" label="Archivo Excel (.xls, .xlsx)" :error="form.errors.file" required>
+                <input id="file" type="file" class="form-control" :class="{ 'is-invalid': form.errors.file }"
+                    @input="form.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
+            </FormField>
+        </FormSection>
 
-            <div v-if="(form.errors as Record<string, string>).parse" class="alert alert-danger mt-3">
-                {{ (form.errors as Record<string, string>).parse }}
-            </div>
-        </form>
-    </Layout>
+        <div v-if="(form.errors as Record<string, string>).parse" class="alert alert-danger mt-3">
+            {{ (form.errors as Record<string, string>).parse }}
+        </div>
+    </FormPage>
 </template>

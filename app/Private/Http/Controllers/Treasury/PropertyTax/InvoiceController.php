@@ -7,10 +7,12 @@ use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -22,7 +24,8 @@ class InvoiceController extends Controller
     protected const ROUTE_PREFIX = 'private.treasury.properties.invoices';
 
     public function __construct(
-        protected PropertyTaxDocumentGenerationService $documentService
+        protected PropertyTaxCalculationService $taxService,
+        protected PropertyTaxDocumentGenerationService $documentService,
     ) {}
 
     public function index(?Property $property = null): Response
@@ -52,9 +55,58 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function create(Property $property): Response|RedirectResponse
+    public function create(Request $request, Property $property): Response|RedirectResponse
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create', ['property' => $property]);
+        try {
+            $assessments = collect($this->taxService->calculate($property));
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable. ('.$e->getMessage().')']);
+        }
+        $page = LengthAwarePaginator::resolveCurrentPage('page');
+
+        $assessment_paginator = new LengthAwarePaginator(
+            array_values($assessments->forPage($page, 10)->toArray()),
+            $assessments->count(),
+            10,
+            $page,
+            [
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+                'query' => $request->query(),
+            ]
+        );
+
+        $filter_record_year = $request->query('record_year');
+
+        // Property Information
+
+        $records = $property->records()
+            ->latest()
+            ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
+            ->paginate(5, pageName: 'records')
+            ->withQueryString();
+
+        $filter_owner_year = $request->query('owner_year');
+        $filter_owner_order = $request->query('owner_order');
+        $filter_owner_name = $request->query('owner_name');
+        $filter_owner_document = $request->query('owner_document');
+
+        $owners = $property->owners()
+            ->latest()
+            ->orderByDesc('order')
+            ->when($filter_owner_year, fn ($q) => $q->inYear($filter_owner_year))
+            ->when($filter_owner_order, fn ($q) => $q->where('order', $filter_owner_order))
+            ->when($filter_owner_name, fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
+            ->when($filter_owner_document, fn ($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
+            ->paginate(5, pageName: 'owners')
+            ->withQueryString();
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'property' => $property,
+            'records' => $records,
+            'owners' => $owners,
+            'assessments' => $assessment_paginator,
+            'assessment_date' => now(),
+        ]);
     }
 
     public function store(Request $request, Property $property): RedirectResponse

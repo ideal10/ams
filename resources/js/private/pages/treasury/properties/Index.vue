@@ -2,12 +2,10 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import FilterField from '@/private/components/filters/FilterField.vue';
-import InlineToggle from '@/private/components/status/InlineToggle.vue';
+import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import PropertyResultCard from '@/private/components/property/PropertyResultCard.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { index, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
+import { index, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/private/types/treasury/Property';
 import Alert from '@/shared/components/Alert.vue';
@@ -19,6 +17,10 @@ const { to_route } = defineProps<{
 }>();
 
 const { state } = useTableState();
+
+function open(property: Property) {
+    router.get(to_route ? route(to_route, property.id) : show(property));
+}
 </script>
 
 <template>
@@ -33,49 +35,45 @@ const { state } = useTableState();
 
         <Alert v-if="errors?.error" :message="errors.error" type="danger" dismissable></Alert>
 
-        <ResourceFilters>
-            <FilterField id="filter-search" v-model="state.search" label="Buscar" type="search"></FilterField>
-        </ResourceFilters>
-
-        <ResourceTable
-            :paginator="properties"
-            empty-title="No hay predios para la búsqueda actual."
-            empty-message="Ajusta la búsqueda para ver otros registros prediales."
-        >
-            <template #headers>
-                <th>Id</th>
-                <th>Matrícula Inmobiliaria</th>
-                <th>Cédula Catastral</th>
-                <th>Orden</th>
-                <th>Documento Propietario</th>
-                <th>Nombre Propietario</th>
-                <th>Dirección</th>
-                <th>Tipo de predio</th>
-                <th>Estado</th>
-            </template>
-            <template #rows="{ items }">
-                <tr
-                    v-for="property in items"
-                    :key="property.id"
-                    class="cursor-pointer"
-                    @dblclick="router.get(to_route ? route(to_route, property.id) : show(property))"
+        <div class="card-pub mb-3">
+            <label class="field-label" for="filter-search">Buscar predio</label>
+            <div class="position-relative">
+                <i
+                    class="bi bi-search"
+                    style="position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--priv-slate-400);"
+                ></i>
+                <input
+                    id="filter-search"
+                    v-model="state.search"
+                    type="search"
+                    class="form-control"
+                    style="padding-left: 2rem;"
+                    placeholder="Matrícula, cédula catastral, propietario o dirección"
                 >
-                    <td class="text-center">{{ property.id }}</td>
-                    <td>{{ property.registration_number ?? 'N/A' }}</td>
-                    <td>{{ property.cadastral_code }}</td>
-                    <td class="text-center">{{ property.latest_main_owner?.order }}</td>
-                    <td>{{ property.latest_main_owner?.document_type }} {{ property.latest_main_owner?.document_number }}</td>
-                    <td>{{ property.latest_main_owner?.name }}</td>
-                    <td>{{ property.latest_record?.address }}</td>
-                    <td class="text-center">{{ property.latest_record?.property_type?.name }}</td>
-                    <InlineToggle
-                        invert
-                        readonly
-                        v-model="property.is_trashed"
-                        @update:model-value="router.patch(trashedToggle(property))"
-                    ></InlineToggle>
-                </tr>
-            </template>
-        </ResourceTable>
+            </div>
+            <div class="form-text" style="font-size: 0.75rem;">
+                Busca por matrícula inmobiliaria, cédula catastral, nombre del propietario o dirección.
+            </div>
+        </div>
+
+        <div v-if="properties.data.length > 0" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+            <div v-for="property in properties.data" :key="property.id" class="col" @dblclick="open(property)">
+                <PropertyResultCard :property></PropertyResultCard>
+            </div>
+        </div>
+
+        <div v-else class="text-center py-5 text-muted-priv">
+            <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+            <p class="mb-0">No hay predios para la búsqueda actual.</p>
+        </div>
+
+        <div class="pagination-priv mt-3">
+            <LengthAwarePaginatorLinks :paginator="properties"></LengthAwarePaginatorLinks>
+        </div>
+
+        <p v-if="properties.data.length > 0" class="text-muted-priv small text-center mt-2 mb-0">
+            <i class="bi bi-info-circle me-1"></i>
+            Haz doble clic sobre un predio para ver su detalle.
+        </p>
     </Layout>
 </template>
