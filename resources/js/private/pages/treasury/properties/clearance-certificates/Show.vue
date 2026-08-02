@@ -2,6 +2,8 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { download, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import { formatDate } from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
@@ -20,10 +22,12 @@ const { property, clearanceCertificate } = defineProps<{
                 <a :href="download({ property, clearance_certificate: clearanceCertificate }).url" class="btn btn-outline-primary btn-sm">
                     Descargar PDF
                 </a>
-                <button class="btn btn-outline-warning btn-sm ms-2"
-                    @click="router.patch(trashedToggle({ property, clearance_certificate: clearanceCertificate }).url)">
-                    {{ clearanceCertificate.deleted_at ? 'Restaurar' : 'Anular' }}
-                </button>
+                <ConfirmAction
+                    :label="clearanceCertificate.deleted_at ? 'Restaurar' : 'Anular'"
+                    :variant="clearanceCertificate.deleted_at ? 'primary' : 'danger'"
+                    message="¿Confirmar?"
+                    @confirm="router.patch(trashedToggle({ property, clearance_certificate: clearanceCertificate }).url)"
+                ></ConfirmAction>
             </ActionButtons>
         </template>
 
@@ -43,8 +47,10 @@ const { property, clearanceCertificate } = defineProps<{
                             <dd class="col-sm-7">{{ formatDate(clearanceCertificate.created_at) }}</dd>
                             <dt class="col-sm-5">Estado</dt>
                             <dd class="col-sm-7">
-                                <span v-if="clearanceCertificate.deleted_at" class="badge bg-secondary">Anulado</span>
-                                <span v-else class="badge bg-primary">Activo</span>
+                                <StatusBadge
+                                    :label="clearanceCertificate.deleted_at ? 'Anulado' : 'Activo'"
+                                    :variant="clearanceCertificate.deleted_at ? 'secondary' : 'primary'"
+                                ></StatusBadge>
                             </dd>
                         </dl>
                     </div>

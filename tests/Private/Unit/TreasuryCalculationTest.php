@@ -12,6 +12,9 @@ use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
 use App\Private\Callables\Treasury\PropertyTax\RateCapCallables;
 use App\Private\Callables\Treasury\PropertyTax\RateFilterCallables;
 use App\Private\Enums\Treasury\PropertyTax\RateCapType;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\FiscalUnit;
+use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
@@ -51,6 +54,28 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(0.1, $calculator->getDailyRate());
         $this->assertSame(30.0, $calculator->getDaysOfDelay());
         $this->assertSame(30.0, $calculator->calculate(1000));
+    }
+
+    public function test_late_interest_calculator_returns_zero_days_when_to_is_before_from(): void
+    {
+        // Regression test: diffInDays() defaults to absolute mode, so a `to` date
+        // earlier than `from` used to silently produce a positive day count instead
+        // of being clipped to zero by the max(0.0, ...) guard.
+        $interestRate = new InterestRate([
+            'applies_in_year' => 2024,
+            'applies_in_month' => 1,
+            'late_rate' => 36.6,
+            'current_rate' => 0,
+        ]);
+
+        $calculator = new LateInterestCalculator(
+            Carbon::parse('2024-01-31'),
+            Carbon::parse('2024-01-01'),
+            $interestRate,
+        );
+
+        $this->assertSame(0.0, $calculator->getDaysOfDelay());
+        $this->assertSame(0.0, $calculator->calculate(1000));
     }
 
     public function test_assessment_detail_calculator_calculates_base_rate_without_optional_adjustments(): void
@@ -201,6 +226,32 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertNull($detail->interest);
         $this->assertNull($detail->interest_discount);
         $this->assertSame(1000.0, $detail->total);
+    }
+
+    public function test_assessment_detail_calculator_throws_on_zero_divisor(): void
+    {
+        $record = new PropertyRecord([
+            'fiscal_year' => 2026,
+            'appraisal_value' => 100000,
+        ]);
+
+        $rate = new RateSetting([
+            'type' => 'property',
+            'value' => 10,
+            'divisor' => 0,
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        (new AssessmentDetailCalculator)->calculate($rate, $this->context(
+            record: $record,
+            interest_enabled: false,
+            incentive_discount_enabled: false,
+            interest_discount_enabled: false,
+        ));
     }
 
     public function test_property_tax_calculator_delegates_to_fiscal_year_calculator_and_threads_results(): void
@@ -512,6 +563,12 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // total = capped discounted_value + interest = 1 000 + 31 = 1 031.
         $this->assertSame(1031.0, $detail->total);
+
+        // Applied caps are snapshotted onto the model for historical accuracy.
+        $model = $detail->toModel();
+        $this->assertSame([
+            ['type' => 'prev_amount_percentage', 'values' => [100]],
+        ], $model->applied_caps);
     }
 
     /**
@@ -621,6 +678,48 @@ class TreasuryCalculationTest extends TenantTestCase
         $record = new PropertyRecord(['economic_destination_code' => 'R']);
         $this->assertTrue(RateFilterCallables::economicDestinationCodeMatches(['R', 'S'], $record));
         $this->assertFalse(RateFilterCallables::economicDestinationCodeMatches(['U'], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_matches_single_range(): void
+    {
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $range = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 500]);
+
+        $this->assertTrue(RateFilterCallables::appraisalInFiscalUnitRange([$range->id], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_matches_second_of_multiple_ranges(): void
+    {
+        // Regression test: the callable used to return on the FIRST range it found,
+        // regardless of whether it matched, so a property only matching the second
+        // configured range would incorrectly evaluate to false.
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $low = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $high = FiscalUnitRange::create(['name' => 'High', 'start' => 1001, 'end' => 5000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 2000]);
+
+        $this->assertTrue(RateFilterCallables::appraisalInFiscalUnitRange([$low->id, $high->id], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_returns_false_when_no_range_matches(): void
+    {
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $range = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 5000]);
+
+        $this->assertFalse(RateFilterCallables::appraisalInFiscalUnitRange([$range->id], $record));
+    }
+
+    public function test_appraisal_in_fiscal_unit_range_skips_unknown_id_and_checks_the_rest(): void
+    {
+        $unit = FiscalUnit::create(['name' => 'Decimal']);
+        $range = FiscalUnitRange::create(['name' => 'Low', 'start' => 0, 'end' => 1000, 'unit_id' => $unit->id]);
+        $record = new PropertyRecord(['appraisal_value' => 500]);
+
+        $unknownId = $range->id + 1000;
+
+        $this->assertTrue(RateFilterCallables::appraisalInFiscalUnitRange([$unknownId, $range->id], $record));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -964,6 +1063,102 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertNotNull($assessments[0]->id);
         $this->assertDatabaseHas('property_tax_assessments', ['id' => $assessments[0]->id]);
         $this->assertDatabaseHas('property_tax_assessment_details', ['assessment_id' => $assessments[0]->id]);
+    }
+
+    public function test_calculation_service_bulk_inserts_assessment_details_in_a_single_query(): void
+    {
+        // Regression test: persistAssessment() used to save() each detail in its own
+        // per-row query. With three rate settings (three details on one assessment),
+        // assert only one INSERT hits property_tax_assessment_details, not three.
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10_000])
+            ->create();
+
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2026, 'applies_to_year' => 2026]);
+        foreach (['property', 'fire_department', 'street_lighting'] as $type) {
+            RateSetting::create([
+                'type' => $type, 'value' => 10, 'divisor' => 1000,
+                'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+                'statute_id' => $statute->id,
+            ]);
+        }
+        InterestRate::create([
+            'applies_in_year' => 2026,
+            'applies_in_month' => 2,
+            'late_rate' => 36.6,
+            'current_rate' => 0,
+        ]);
+
+        $detailInserts = 0;
+        DB::listen(function ($query) use (&$detailInserts) {
+            if (str_contains($query->sql, 'insert') && str_contains($query->sql, 'property_tax_assessment_details')) {
+                $detailInserts++;
+            }
+        });
+
+        $service = app(PropertyTaxCalculationService::class);
+        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01'));
+
+        $this->assertCount(1, $assessments);
+        $this->assertCount(3, $assessments[0]->details);
+        $this->assertSame(1, $detailInserts);
+
+        foreach ($assessments[0]->details as $detail) {
+            $this->assertDatabaseHas('property_tax_assessment_details', [
+                'id' => $detail->id,
+                'assessment_id' => $assessments[0]->id,
+            ]);
+        }
+    }
+
+    public function test_context_resolver_caches_statute_and_rate_settings_across_a_batch(): void
+    {
+        // Regression test: resolveStatute()/resolveRateSettings() used to re-query on every
+        // property record, even when many properties in the same batch share a fiscal year.
+        // Since the resolver instance is reused across a whole mass-generation batch (the
+        // job resolves PropertyTaxDocumentGenerationService once via method injection), the
+        // second property below must not trigger new Statute/RateSetting SELECT queries.
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2026,
+            'applies_to_year' => 2026,
+            'interest_start_year' => null,
+            'interest_start_month' => null,
+        ]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $propertyA = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10_000])
+            ->create();
+        $propertyB = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 20_000])
+            ->create();
+
+        $service = app(PropertyTaxCalculationService::class);
+        $service->calculate($propertyA, interest_enabled: false, now: Carbon::parse('2026-02-01'));
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+
+        $service->calculate($propertyB, interest_enabled: false, now: Carbon::parse('2026-02-01'));
+
+        $statuteQueries = collect($queries)->filter(
+            fn (string $sql) => str_contains($sql, 'select') && str_contains($sql, 'property_tax_statutes')
+        );
+        $rateSettingQueries = collect($queries)->filter(
+            fn (string $sql) => str_contains($sql, 'select') && str_contains($sql, 'property_tax_rate_settings')
+        );
+
+        $this->assertCount(0, $statuteQueries, 'Expected no repeat Statute query for property B: '.$statuteQueries->implode(' | '));
+        $this->assertCount(0, $rateSettingQueries, 'Expected no repeat RateSetting query for property B: '.$rateSettingQueries->implode(' | '));
     }
 
     private function createPropertyWithStatuteAndRate(): Property

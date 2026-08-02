@@ -13,13 +13,13 @@ class ElectronicPaymentSettingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @var list<Tenant> */
-    private array $tenants = [];
+    /** @var list<string> */
+    private array $tenantIds = [];
 
     protected function tearDown(): void
     {
-        foreach ($this->tenants as $tenant) {
-            $tenant->delete();
+        foreach ($this->tenantIds as $tenantId) {
+            Tenant::find($tenantId)?->delete();
         }
 
         parent::tearDown();
@@ -27,11 +27,10 @@ class ElectronicPaymentSettingTest extends TestCase
 
     private function makeTenant(): Tenant
     {
-        $tenant = Tenant::create(['id' => (string) Str::ulid(), 'name' => 'Test Tenant']);
+        $id = (string) Str::ulid();
+        $this->tenantIds[] = $id;
 
-        $this->tenants[] = $tenant;
-
-        return $tenant;
+        return Tenant::create(['id' => $id, 'name' => 'Test Tenant']);
     }
 
     private function makeSetting(array $overrides = []): ElectronicPaymentSetting

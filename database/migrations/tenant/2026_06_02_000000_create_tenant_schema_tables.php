@@ -15,6 +15,8 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('username')->unique();
             $table->string('name');
+            $table->string('identification_type')->nullable();
+            $table->string('identification_number')->nullable();
             $table->string('email')->nullable();
             $table->string('phone_number')->nullable();
             $table->string('address')->nullable();
@@ -134,6 +136,7 @@ return new class extends Migration
             $table->decimal('hectares', 11, 2);
             $table->decimal('square_meters', 11, 2);
             $table->decimal('built_area', 11, 2);
+            $table->decimal('rate_per_mille', 10, 4)->nullable();
             $table->char('property_id', 26);
             $table->foreignIdFor(PropertyType::class, 'property_type_id')
                 ->nullable()
@@ -289,6 +292,107 @@ return new class extends Migration
                 ->nullOnDelete();
         });
 
+        Schema::create('property_tax_authorized_invoices', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->ulid('account_statement_id');
+            $table->integer('consecutive');
+            $table->decimal('amount', 29, 2);
+            $table->decimal('administrative_charge', 10, 2)->nullable();
+            $table->json('years');
+            $table->timestamp('due_date');
+            $table->string('barcode_string')->nullable();
+            $table->binary('barcode_bytes')->nullable();
+            $table->string('ip')->nullable();
+            $table->timestamp('paid_at')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
+            $table->foreign('account_statement_id', 'pt_auth_invoices_acct_stmt_fk')
+                ->references('id')
+                ->on('property_tax_account_statements')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+        });
+
+        Schema::create('property_tax_agreements', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->ulid('account_statement_id')->nullable();
+            $table->integer('consecutive');
+            $table->decimal('total_amount', 29, 2);
+            $table->json('years');
+            $table->timestamp('agreed_at');
+            $table->timestamp('annulled_at')->nullable();
+            $table->timestamp('paid_at')->nullable();
+            $table->string('ip')->nullable();
+            $table->ulid('private_user_id')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+
+            $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
+            $table->foreign('account_statement_id', 'pt_agreements_acct_stmt_fk')
+                ->references('id')
+                ->on('property_tax_account_statements')
+                ->nullOnDelete()
+                ->cascadeOnUpdate();
+            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
+        });
+
+        Schema::create('property_tax_agreement_installments', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulid('agreement_id');
+            $table->unsignedInteger('number');
+            $table->date('due_date');
+            $table->decimal('amount', 29, 2);
+            $table->timestamp('paid_at')->nullable();
+            $table->timestamps();
+
+            $table->foreign('agreement_id', 'pt_agreement_installments_agreement_fk')
+                ->references('id')
+                ->on('property_tax_agreements')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+        });
+
+        Schema::create('property_tax_agreement_payments', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulid('agreement_id');
+            $table->integer('consecutive');
+            $table->decimal('amount', 29, 2);
+            $table->string('ip')->nullable();
+            $table->ulid('private_user_id')->nullable();
+            $table->timestamp('reversed_at')->nullable();
+            $table->timestamps();
+
+            $table->foreign('agreement_id', 'pt_agreement_payments_agreement_fk')
+                ->references('id')
+                ->on('property_tax_agreements')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
+        });
+
+        Schema::create('property_tax_agreement_payment_installments', function (Blueprint $table) {
+            $table->id();
+            $table->ulid('agreement_payment_id');
+            $table->ulid('agreement_installment_id');
+            $table->decimal('amount', 29, 2);
+            $table->timestamps();
+
+            $table->foreign('agreement_payment_id', 'pt_agreement_pay_installments_payment_fk')
+                ->references('id')
+                ->on('property_tax_agreement_payments')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+            $table->foreign('agreement_installment_id', 'pt_agreement_pay_installments_installment_fk')
+                ->references('id')
+                ->on('property_tax_agreement_installments')
+                ->cascadeOnUpdate()
+                ->cascadeOnDelete();
+        });
+
         Schema::create('property_tax_invoices', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
@@ -305,6 +409,69 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
+        });
+
+        Schema::create('property_tax_persuasive_invoice_generations', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->string('name')->nullable();
+            $table->unsignedInteger('from_consecutive')->default(1);
+            $table->string('state')->default('pending');
+            $table->decimal('minimum_debt', 29, 2)->nullable();
+            $table->decimal('maximum_debt', 29, 2)->nullable();
+            $table->year('from_year')->nullable();
+            $table->year('to_year')->nullable();
+            $table->json('property_type_ids')->nullable();
+            $table->string('folder')->nullable();
+            $table->unsignedInteger('total_count')->default(0);
+            $table->unsignedInteger('processed_count')->default(0);
+            $table->json('log_entries')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('property_tax_persuasive_invoices', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->ulid('property_id')->nullable();
+            $table->ulid('persuasive_invoice_generation_id');
+            $table->integer('consecutive');
+            $table->decimal('amount', 29, 2);
+            $table->decimal('administrative_charge', 10, 2)->nullable();
+            $table->decimal('prior_years_amount', 29, 2)->nullable();
+            $table->integer('prior_years_from')->nullable();
+            $table->integer('prior_years_to')->nullable();
+            $table->decimal('prior_years_predial', 29, 2)->nullable();
+            $table->decimal('prior_years_interest', 29, 2)->nullable();
+            $table->decimal('prior_years_sobretasa', 29, 2)->nullable();
+            $table->decimal('prior_years_descuento', 29, 2)->nullable();
+            $table->json('years');
+            $table->timestamp('due_date');
+            $table->string('barcode_string')->nullable();
+            $table->binary('barcode_bytes')->nullable();
+            $table->string('ip')->nullable();
+            $table->timestamp('paid_at')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+
+            $table->foreign('property_id')
+                ->references('id')->on('properties')
+                ->nullOnDelete()->cascadeOnUpdate();
+
+            $table->foreign('persuasive_invoice_generation_id', 'pt_persuasive_invs_gen_fk')
+                ->references('id')->on('property_tax_persuasive_invoice_generations')
+                ->cascadeOnDelete();
+        });
+
+        Schema::create('property_tax_payment_receipts', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->integer('consecutive');
+            $table->ulidMorphs('payable');
+            $table->decimal('amount', 29, 2);
+            $table->string('ip')->nullable();
+            $table->ulid('private_user_id')->nullable();
+            $table->timestamp('reversed_at')->nullable();
+            $table->timestamps();
+
+            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
         });
 
         Schema::create('property_tax_clearance_certificates', function (Blueprint $table) {
@@ -369,7 +536,8 @@ return new class extends Migration
             $table->decimal('incentive_discount', 29, 2)->nullable();
             $table->decimal('interest_discount', 29, 2)->nullable();
             $table->decimal('total', 29, 2);
-            $table->foreignId('rate_id')->constrained('property_tax_rate_settings')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->json('applied_caps')->nullable();
+            $table->foreignId('rate_id')->nullable()->constrained('property_tax_rate_settings')->cascadeOnUpdate()->nullOnDelete();
             $table->ulid('assessment_id');
             $table->softDeletes();
             $table->timestamps();
@@ -502,7 +670,15 @@ return new class extends Migration
         Schema::dropIfExists('property_tax_assessments');
         Schema::dropIfExists('electronic_payments');
         Schema::dropIfExists('property_tax_clearance_certificates');
+        Schema::dropIfExists('property_tax_payment_receipts');
+        Schema::dropIfExists('property_tax_persuasive_invoices');
+        Schema::dropIfExists('property_tax_persuasive_invoice_generations');
         Schema::dropIfExists('property_tax_invoices');
+        Schema::dropIfExists('property_tax_agreement_payment_installments');
+        Schema::dropIfExists('property_tax_agreement_payments');
+        Schema::dropIfExists('property_tax_agreement_installments');
+        Schema::dropIfExists('property_tax_agreements');
+        Schema::dropIfExists('property_tax_authorized_invoices');
         Schema::dropIfExists('property_tax_account_statements');
         Schema::dropIfExists('property_tax_mass_account_statement_generations');
         Schema::dropIfExists('property_tax_rate_modifiers');

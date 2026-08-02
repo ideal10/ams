@@ -35,7 +35,7 @@ class AuthenticatedSessionController extends Controller
         if (! Auth::guard('admin')->attempt([
             'username' => $validated['username'],
             'password' => $validated['password'],
-        ], $validated['remember'])) {
+        ], $validated['remember'] ?? false)) {
             return back()->with('admin.error', 'The provided credentials do not match our records');
         }
 

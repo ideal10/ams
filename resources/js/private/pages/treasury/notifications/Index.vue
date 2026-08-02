@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
-import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
+import { useTableState } from '@/private/composables/useTableState';
+import { formatDate, formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import { index } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/NotificationController';
 import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 
 interface NotificationInvoice {
@@ -21,67 +22,56 @@ interface NotificationInvoice {
     } | null;
 }
 
-const props = defineProps<{
+defineProps<{
     invoices: LengthAwarePaginator<NotificationInvoice>;
-    search: string;
 }>();
 
-const search = ref(props.search);
-
-function submitSearch() {
-    router.get(index().url, { search: search.value }, { preserveState: true, replace: true });
-}
+const { state } = useTableState();
 </script>
 
 <template>
     <Layout title="Notificaciones — Facturación Masiva">
-        <form class="mb-3" @submit.prevent="submitSearch">
-            <div class="input-group" style="max-width: 480px">
-                <input
-                    v-model="search"
-                    type="search"
-                    class="form-control"
-                    placeholder="Consecutivo, propietario, documento o código catastral"
-                >
-                <button class="btn btn-outline-primary" type="submit">Buscar</button>
-            </div>
-        </form>
+        <ResourceFilters>
+            <FilterField
+                id="filter-search"
+                v-model="state.search"
+                label="Buscar"
+                type="search"
+                placeholder="Consecutivo, propietario, documento o código catastral"
+            ></FilterField>
+        </ResourceFilters>
 
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Resolución</th>
-                    <th>Código Catastral</th>
-                    <th>Propietario</th>
-                    <th>Documento</th>
-                    <th>Dirección</th>
-                    <th>Vigencias</th>
-                    <th>Total</th>
-                    <th>Fecha</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="invoice in invoices.data" :key="invoice.id">
+        <ResourceTable :paginator="invoices" empty-title="No hay facturas para los filtros actuales.">
+            <template #headers>
+                <th>Resolución</th>
+                <th>Código Catastral</th>
+                <th>Propietario</th>
+                <th>Documento</th>
+                <th>Dirección</th>
+                <th>Vigencias</th>
+                <th>Total</th>
+                <th>Fecha</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="invoice in items" :key="invoice.id">
                     <td>{{ invoice.consecutive }}</td>
                     <td>{{ invoice.property?.cadastral_code }}</td>
                     <td>{{ invoice.property?.latest_main_owner?.name ?? '—' }}</td>
                     <td>{{ invoice.property?.latest_main_owner?.identification_number ?? '—' }}</td>
                     <td>{{ invoice.property?.latest_record?.address ?? '—' }}</td>
                     <td>{{ invoice.years.join(', ') }}</td>
-                    <td>{{ invoice.amount }}</td>
-                    <td>{{ invoice.created_at }}</td>
+                    <td>{{ formatCurrency(invoice.amount) }}</td>
+                    <td>{{ formatDate(invoice.created_at) }}</td>
                     <td class="text-end">
                         <a
                             v-if="invoice.property"
                             class="btn btn-sm btn-outline-secondary"
-                            :href="download([invoice.property.id, invoice.id]).url"
+                            :href="download({ property: invoice.property, invoice }).url"
                         >PDF</a>
                     </td>
                 </tr>
-            </tbody>
-        </table>
-
-        <LengthAwarePaginatorLinks :paginator="invoices" />
+            </template>
+        </ResourceTable>
     </Layout>
 </template>

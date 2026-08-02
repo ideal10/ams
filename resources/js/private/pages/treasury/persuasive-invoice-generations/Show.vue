@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import { usePoll } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
@@ -13,11 +14,11 @@ const { generation, property_types } = defineProps<{
     property_types: PropertyType[];
 }>();
 
-const stateBadge: Record<string, string> = {
-    pending: 'bg-secondary',
-    processing: 'bg-warning text-dark',
-    completed: 'bg-success',
-    failed: 'bg-danger',
+const stateVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
+    pending: 'secondary',
+    processing: 'warning',
+    completed: 'success',
+    failed: 'danger',
 };
 
 const stateLabel: Record<string, string> = {
@@ -27,10 +28,10 @@ const stateLabel: Record<string, string> = {
     failed: 'Error',
 };
 
-const logBadge: Record<string, string> = {
-    success: 'bg-success',
-    skipped: 'bg-warning text-dark',
-    error: 'bg-danger',
+const logVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
+    success: 'success',
+    skipped: 'warning',
+    error: 'danger',
 };
 
 const logLabel: Record<string, string> = {
@@ -56,16 +57,10 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
 <template>
     <Layout title="Generación de Facturas Persuasivas">
-        <template #actions>
-            <ActionButtons></ActionButtons>
-        </template>
-
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>{{ generation.name ?? 'Sin nombre' }}</span>
-                <span class="badge" :class="stateBadge[generation.state ?? 'pending']">
-                    {{ stateLabel[generation.state ?? 'pending'] }}
-                </span>
+                <StatusBadge :label="stateLabel[generation.state ?? 'pending']" :variant="stateVariant[generation.state ?? 'pending']"></StatusBadge>
             </div>
             <div class="card-body">
                 <dl class="row mb-0">
@@ -138,21 +133,25 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
         <div v-if="reversedLog.length > 0" class="card mt-3">
             <div class="card-header">Registro de eventos</div>
-            <div class="card-body p-0" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm mb-0">
-                    <tbody>
-                        <tr v-for="(entry, idx) in reversedLog" :key="idx">
+            <div class="card-body p-0">
+                <ResourceTable :items="reversedLog">
+                    <template #headers>
+                        <th>Estado</th>
+                        <th>Código catastral</th>
+                        <th>Mensaje</th>
+                        <th>Fecha</th>
+                    </template>
+                    <template #rows="{ items }">
+                        <tr v-for="(entry, idx) in items" :key="idx">
                             <td class="ps-3" style="width: 1%">
-                                <span class="badge" :class="logBadge[entry.type] ?? 'bg-secondary'">
-                                    {{ logLabel[entry.type] ?? entry.type }}
-                                </span>
+                                <StatusBadge :label="logLabel[entry.type] ?? entry.type" :variant="logVariant[entry.type] ?? 'secondary'"></StatusBadge>
                             </td>
                             <td>{{ entry.cadastral_code }}</td>
                             <td>{{ entry.message }}</td>
                             <td class="text-muted text-nowrap pe-3" style="font-size: 0.8em">{{ entry.timestamp }}</td>
                         </tr>
-                    </tbody>
-                </table>
+                    </template>
+                </ResourceTable>
             </div>
         </div>
     </Layout>

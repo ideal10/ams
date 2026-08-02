@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Layout from '@/private/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { formatCurrency } from '@/private/formatting';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
@@ -10,6 +11,10 @@ const { assessment } = defineProps<{
 
 <template>
     <Layout title="Liquidación Predial">
+        <template #actions>
+            <ActionButtons></ActionButtons>
+        </template>
+
         <div class="card">
             <div class="card-header">Liquidación {{ assessment.fiscal_year }}</div>
             <div class="card-body">

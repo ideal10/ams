@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { store as loginStore } from '@/actions/App/Private/Http/Controllers/Auth/AuthenticatedSessionController';
 import Copyright from '@/shared/components/Copyright.vue';
+import Alerts from '@/shared/components/Alerts.vue';
 import type { LoginForm } from '@/private/types/models/PrivateUser';
 import { useAppName } from '@/shared/composables/useAppName';
 
@@ -38,14 +39,18 @@ const form = useForm<LoginForm>({
 
                 <h1 class="h3 mb-3 fw-normal">Please sign in</h1>
 
+                <Alerts></Alerts>
+
                 <div class="form-floating mb-3">
-                    <input type="text" id="inputUsername" placeholder="Username" required autofocus v-model="form.username" class="form-control">
+                    <input type="text" id="inputUsername" placeholder="Username" required autofocus v-model="form.username" class="form-control" :class="{ 'is-invalid': form.errors.username }">
                     <label for="inputUsername">Username</label>
+                    <div v-if="form.errors.username" class="invalid-feedback">{{ form.errors.username }}</div>
                 </div>
 
                 <div class="form-floating mb-3">
-                    <input type="password" id="inputPassword" placeholder="Password" required v-model="form.password" class="form-control">
+                    <input type="password" id="inputPassword" placeholder="Password" required v-model="form.password" class="form-control" :class="{ 'is-invalid': form.errors.password }">
                     <label for="inputPassword">Password</label>
+                    <div v-if="form.errors.password" class="invalid-feedback">{{ form.errors.password }}</div>
                 </div>
 
                 <div class="form-check mb-3 text-start">
@@ -55,7 +60,8 @@ const form = useForm<LoginForm>({
                     </label>
                 </div>
 
-                <button class="btn btn-primary w-100 btn-lg" type="submit">
+                <button class="btn btn-primary w-100 btn-lg" type="submit" :disabled="form.processing">
+                    <span v-if="form.processing" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                     Sign in
                 </button>
 

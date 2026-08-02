@@ -5,6 +5,7 @@ namespace App\Private\Exports\Treasury;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -13,6 +14,20 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class MassPersuasiveInvoiceExport
 {
     public function generate(PersuasiveInvoiceGeneration $generation): string
+    {
+        // Offload cell storage to disk instead of PhpSpreadsheet's in-memory-only
+        // default — a batch spanning thousands of properties across 3 sheets can
+        // otherwise exceed the queue worker's memory limit.
+        Settings::setCache(new SpreadsheetCellCache);
+
+        try {
+            return $this->buildWorkbook($generation);
+        } finally {
+            Settings::setCache(null);
+        }
+    }
+
+    private function buildWorkbook(PersuasiveInvoiceGeneration $generation): string
     {
         $spreadsheet = new Spreadsheet;
 

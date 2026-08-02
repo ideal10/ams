@@ -4,10 +4,13 @@ namespace Tests;
 
 use App\Models\Tenant;
 use Database\Factories\TenantFactory;
+use Illuminate\Support\Str;
 
 class TenantTestCase extends TestCase
 {
     protected ?Tenant $tenant = null;
+
+    protected ?string $tenantId = null;
 
     protected function setUp(): void
     {
@@ -20,11 +23,7 @@ class TenantTestCase extends TestCase
     {
         tenancy()->end();
 
-        config([
-            'tenancy.queue_database_deletion' => null,
-        ]);
-
-        $this->tenant?->delete();
+        Tenant::find($this->tenantId)?->delete();
 
         parent::tearDown();
     }
@@ -37,7 +36,9 @@ class TenantTestCase extends TestCase
             'tenancy.queue_database_creation' => false,
         ]);
 
-        $this->tenant = TenantFactory::new()->create();
+        $this->tenantId = (string) Str::ulid();
+
+        $this->tenant = TenantFactory::new()->create(['id' => $this->tenantId]);
 
         $this->tenant->domains()->create([
             'domain' => 'testing',

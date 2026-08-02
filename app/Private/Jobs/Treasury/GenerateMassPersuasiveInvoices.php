@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -26,12 +27,16 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
     public int $timeout = 10800;
 
-    public function __construct(public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration) {}
+    public function __construct(
+        public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
+        public ?CarbonInterface $now = null,
+    ) {}
 
     public function handle(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
     {
         $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
+        $now = $this->now ?? now();
         $disk = Storage::disk('local');
 
         $query = Property::query()
@@ -57,7 +62,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
         $pdfPaths = [];
 
         $query->lazy()->each(function (Property $property) use (
-            $documentService, $batch, $filterYears, $folder, $disk, $financiero,
+            $documentService, $batch, $filterYears, $folder, $disk, $financiero, $now,
             &$log, &$i, &$errors, &$consecutiveCounter, &$pdfPaths
         ) {
             try {
@@ -70,9 +75,11 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
                     filter_years: $filterYears,
                     minimum_debt: $batch->minimum_debt !== null ? (float) $batch->minimum_debt : null,
                     maximum_debt: $batch->maximum_debt !== null ? (float) $batch->maximum_debt : null,
+                    now: $now,
                 );
 
                 $persuasiveInvoice->persuasive_invoice_generation_id = $batch->id;
+                $persuasiveInvoice->created_at = $now;
                 $persuasiveInvoice->save();
 
                 $entry = [
@@ -126,7 +133,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
         if (! empty($pdfPaths)) {
             $bundleAbsolute = $disk->path($folder.'/bundle.pdf');
-            //$this->concatenatePdfs($pdfPaths, $bundleAbsolute);
+            $this->concatenatePdfs($pdfPaths, $bundleAbsolute);
 
             $zipAbsolute = $disk->path($folder.'/bundle.zip');
             $zip = new ZipArchive;
@@ -166,28 +173,55 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
     /**
      * Concatenate PDFs page-by-page via FPDI so dompdf never renders all invoices at once.
      *
+     * Source files are merged in small chunks, each chunk flushed to a fresh
+     * intermediate file on disk before the next chunk starts. A single long-lived
+     * Fpdi instance would otherwise (a) keep a file handle open per source PDF for
+     * the whole run, exhausting the process' file descriptor limit on large
+     * batches, and (b) accumulate every page of every invoice in memory before the
+     * final Output() call, exhausting available memory.
+     *
      * @param  string[]  $pdfPaths
      */
     private function concatenatePdfs(array $pdfPaths, string $outputPath): void
     {
-        $fpdi = new Fpdi;
+        $chunkSize = 50;
+        $previousOutput = null;
 
-        foreach ($pdfPaths as $pdfPath) {
-            $pageCount = $fpdi->setSourceFile($pdfPath);
+        foreach (array_chunk($pdfPaths, $chunkSize) as $chunk) {
+            $fpdi = new Fpdi;
 
-            for ($page = 1; $page <= $pageCount; $page++) {
-                $template = $fpdi->importPage($page);
-                $size = $fpdi->getTemplateSize($template);
-
-                $fpdi->AddPage(
-                    ($size['width'] > $size['height']) ? 'L' : 'P',
-                    [$size['width'], $size['height']]
-                );
-
-                $fpdi->useTemplate($template);
+            if ($previousOutput !== null) {
+                $chunk = [$previousOutput, ...$chunk];
             }
+
+            foreach ($chunk as $pdfPath) {
+                $pageCount = $fpdi->setSourceFile($pdfPath);
+
+                for ($page = 1; $page <= $pageCount; $page++) {
+                    $template = $fpdi->importPage($page);
+                    $size = $fpdi->getTemplateSize($template);
+
+                    $fpdi->AddPage(
+                        ($size['width'] > $size['height']) ? 'L' : 'P',
+                        [$size['width'], $size['height']]
+                    );
+
+                    $fpdi->useTemplate($template);
+                }
+            }
+
+            $chunkOutput = $outputPath.'.part';
+            $fpdi->Output($chunkOutput, 'F');
+            unset($fpdi);
+
+            if ($previousOutput !== null) {
+                unlink($previousOutput);
+            }
+
+            $previousOutput = $chunkOutput;
+            gc_collect_cycles();
         }
 
-        $fpdi->Output($outputPath, 'F');
+        rename($previousOutput, $outputPath);
     }
 }

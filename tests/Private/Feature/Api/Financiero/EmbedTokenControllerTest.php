@@ -27,7 +27,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
     public function test_mints_token_for_existing_private_user(): void
     {
-        Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
         PrivateUser::create([
             'name' => 'Existing User',
@@ -43,9 +43,48 @@ class EmbedTokenControllerTest extends TenantTestCase
         $response->assertOk()->assertJsonStructure(['token']);
     }
 
+    public function test_forbids_token_without_embed_login_ability(): void
+    {
+        // Regression test: any financiero_service token used to be able to mint an embed
+        // login for arbitrary/new PrivateUsers regardless of its granted abilities.
+        Sanctum::actingAs($this->principal, ['property-tax:read'], 'financiero_service');
+
+        PrivateUser::create([
+            'name' => 'Existing User',
+            'username' => 'existing',
+            'password' => 'irrelevant',
+        ]);
+
+        $response = $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'existing',
+            'name' => 'Existing User',
+        ]);
+
+        $response->assertForbidden();
+    }
+
+    public function test_financiero_api_routes_are_rate_limited(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        PrivateUser::create([
+            'name' => 'Existing User',
+            'username' => 'existing',
+            'password' => 'irrelevant',
+        ]);
+
+        $payload = ['username' => 'existing', 'name' => 'Existing User'];
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->postJson('/private/api/financiero/embed-tokens', $payload)->assertOk();
+        }
+
+        $this->postJson('/private/api/financiero/embed-tokens', $payload)->assertTooManyRequests();
+    }
+
     public function test_requires_username_and_name(): void
     {
-        Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
         $response = $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
@@ -56,7 +95,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
     public function test_syncs_private_user_from_financiero_identity_fields(): void
     {
-        Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
         $response = $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
@@ -78,7 +117,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
     public function test_syncs_private_user_without_optional_identity_fields(): void
     {
-        Sanctum::actingAs($this->principal, ['embed-login'], 'financiero_service');
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
         $response = $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'unmirrored',

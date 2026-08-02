@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import type { Property } from '@/private/types/treasury/Property';
 
@@ -30,55 +32,40 @@ function submit() {
 </script>
 
 <template>
-    <Layout title="Registrar Condonación">
-        <template #actions>
-            <ActionButtons enable-submit @submit="submit"></ActionButtons>
-        </template>
-
+    <FormPage title="Registrar Condonación" :form="form" @submit="submit">
         <div class="alert alert-info">
             <strong>Registrar condonación de deuda predial para el predio {{ property.cadastral_code }}</strong>
         </div>
 
-        <form @submit.prevent="submit">
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Vigencias (separadas por coma)</label>
-                    <input type="text" class="form-control" :class="{ 'is-invalid': form.errors.years }"
-                        v-model="form.years" placeholder="2023, 2024">
-                    <div v-if="form.errors.years" class="invalid-feedback">{{ form.errors.years }}</div>
-                </div>
+        <FormSection>
+            <FormField id="years" label="Vigencias (separadas por coma)" :error="form.errors.years">
+                <TextInput id="years" v-model="form.years" placeholder="2023, 2024"></TextInput>
+            </FormField>
 
-                <div class="col-md-6">
-                    <label class="form-label">Monto condonado</label>
-                    <input type="number" step="0.01" class="form-control" :class="{ 'is-invalid': form.errors.amount }"
-                        v-model.number="form.amount">
-                    <div v-if="form.errors.amount" class="invalid-feedback">{{ form.errors.amount }}</div>
-                </div>
+            <FormField id="amount" label="Monto condonado" :error="form.errors.amount">
+                <input id="amount" type="number" step="0.01" class="form-control form-control-sm"
+                    :class="{ 'is-invalid': form.errors.amount }" v-model.number="form.amount">
+            </FormField>
 
-                <div class="col-md-6">
-                    <label class="form-label">Número de resolución</label>
-                    <input type="text" class="form-control" :class="{ 'is-invalid': form.errors.resolution_number }"
-                        v-model="form.resolution_number">
-                    <div v-if="form.errors.resolution_number" class="invalid-feedback">{{ form.errors.resolution_number }}</div>
-                </div>
+            <FormField id="resolution_number" label="Número de resolución" :error="form.errors.resolution_number">
+                <TextInput id="resolution_number" v-model="form.resolution_number"></TextInput>
+            </FormField>
 
-                <div class="col-md-12">
-                    <label class="form-label">Motivo</label>
-                    <textarea class="form-control" :class="{ 'is-invalid': form.errors.reason }"
-                        v-model="form.reason"></textarea>
-                    <div v-if="form.errors.reason" class="invalid-feedback">{{ form.errors.reason }}</div>
-                </div>
+            <FormField id="reason" label="Motivo" :error="form.errors.reason" :span="3">
+                <textarea id="reason" class="form-control" :class="{ 'is-invalid': form.errors.reason }"
+                    v-model="form.reason"></textarea>
+            </FormField>
 
-                <div class="col-md-6">
-                    <label class="form-label">Documento soporte (obligatorio)</label>
-                    <input type="file" class="form-control" :class="{ 'is-invalid': form.errors.document }"
-                        @input="form.document = ($event.target as HTMLInputElement).files?.[0] ?? null">
-                    <div v-if="form.errors.document" class="invalid-feedback">{{ form.errors.document }}</div>
-                    <div class="form-text">
-                        Resolución u otro documento que soporte la condonación (PDF o imagen, máx. 10 MB).
-                    </div>
-                </div>
-            </div>
-        </form>
-    </Layout>
+            <FormField
+                id="document"
+                label="Documento soporte (obligatorio)"
+                :error="form.errors.document"
+                hint="Resolución u otro documento que soporte la condonación (PDF o imagen, máx. 10 MB)."
+            >
+                <input id="document" type="file" class="form-control form-control-sm"
+                    :class="{ 'is-invalid': form.errors.document }"
+                    @input="form.document = ($event.target as HTMLInputElement).files?.[0] ?? null">
+            </FormField>
+        </FormSection>
+    </FormPage>
 </template>

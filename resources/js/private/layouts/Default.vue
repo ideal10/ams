@@ -38,7 +38,9 @@ function goToModuleIndex() {
         <section id="content" class="overflow-x-hidden overflow-y-auto" scroll-region="">
             <h1 v-if="title" class="org-title">{{ title }}</h1>
 
-            <slot></slot>
+            <div class="px-3 pb-3">
+                <slot></slot>
+            </div>
         </section>
     </main>
 </template>

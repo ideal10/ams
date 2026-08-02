@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
 import type { Property } from '@/private/types/treasury/Property';
+import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 
 type InvoiceWithProperty = PropertyTaxInvoice & { property?: Property };
@@ -13,10 +16,20 @@ type InvoiceWithProperty = PropertyTaxInvoice & { property?: Property };
 defineProps<{
     invoices: LengthAwarePaginator<InvoiceWithProperty>;
 }>();
+
+const subRoutePrefix = 'private.treasury.properties.invoices';
 </script>
 
 <template>
     <Layout title="Facturas Prediales">
+        <template #actions>
+            <ActionButtons
+                enable-create
+                disable-go-back
+                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
+            ></ActionButtons>
+        </template>
+
         <ResourceTable
             :paginator="invoices"
             empty-title="No hay facturas registradas."
@@ -39,16 +52,24 @@ defineProps<{
                     <td>{{ formatCurrency(invoice.amount) }}</td>
                     <td>{{ formatDate(invoice.due_date) }}</td>
                     <td>
-                        <span v-if="invoice.paid_at" class="badge bg-success">Pagada</span>
-                        <span v-else-if="invoice.deleted_at" class="badge bg-secondary">Anulada</span>
-                        <span v-else class="badge bg-primary">Activa</span>
+                        <StatusBadge
+                            v-if="invoice.paid_at"
+                            label="Pagada"
+                            variant="success"
+                        ></StatusBadge>
+                        <StatusBadge
+                            v-else-if="invoice.deleted_at"
+                            label="Anulada"
+                            variant="secondary"
+                        ></StatusBadge>
+                        <StatusBadge v-else label="Activa" variant="primary"></StatusBadge>
                     </td>
                     <td class="text-end text-nowrap">
                         <template v-if="invoice.property">
-                            <button
+                            <Link
+                                :href="show({ property: invoice.property!, invoice }).url"
                                 class="btn btn-sm btn-outline-secondary"
-                                @click="router.get(show({ property: invoice.property!, invoice }).url)"
-                            >Ver</button>
+                            >Ver</Link>
                             <a
                                 :href="download({ property: invoice.property!, invoice }).url"
                                 class="btn btn-sm btn-outline-primary ms-1"

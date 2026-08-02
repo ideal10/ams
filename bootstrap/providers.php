@@ -1,10 +1,19 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthServiceProvider;
+use App\Providers\BroadcastServiceProvider;
+use App\Providers\RouteServiceProvider;
+use App\Providers\TelescopeServiceProvider;
+use App\Providers\TenancyServiceProvider;
+use Milon\Barcode\BarcodeServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\AuthServiceProvider::class,
-    App\Providers\BroadcastServiceProvider::class,
-    App\Providers\TelescopeServiceProvider::class,
-    App\Providers\TenancyServiceProvider::class,
-    Milon\Barcode\BarcodeServiceProvider::class,
+    AppServiceProvider::class,
+    AuthServiceProvider::class,
+    BroadcastServiceProvider::class,
+    RouteServiceProvider::class,
+    TelescopeServiceProvider::class,
+    TenancyServiceProvider::class,
+    BarcodeServiceProvider::class,
 ];

@@ -7,6 +7,19 @@ code as of commit `ebd800db` — several items below closed between 2026-07-07
 and 2026-07-19 (GS1-128 barcode, PersuasiveInvoice rebuild, Ecollect webhook
 hardening) and a new Financiero bridge integration + Agreement/payment-plan
 domain were added that this report did not previously track (see §6 and §7).
+Re-audited 2026-07-27 with a full backend QA pass (calculation engine,
+document generation, payment flows, Financiero bridge, public/staff routes,
+PII, and the live test suite) — several new security and correctness findings
+not previously tracked were added (see §9), one prior conclusion in §5 was
+corrected (the PII redaction section's claim about `downloadBatch()` was
+wrong), and two stale checklist/table items were confirmed closed and
+checked off (§1, §8). Same-day follow-up (2026-07-27): all §9 findings were
+fixed, including one more serious bug found only while root-causing a test
+failure during the fix — `financiero_service` bearer-token auth was
+completely non-functional for real HTTP requests (see §9's "newly discovered
+during the fix pass" entry). The two `LegalNotificationController` PII items
+were product-confirmed as intentional (public-domain legal-notice data), not
+gaps, and §5 was corrected accordingly.
 
 ## Migration-Blocking Gaps — closed 2026-07-20
 
@@ -426,7 +439,9 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 - **Masking**: `App\Shared\Enums\PiiMaskType` (`FULL`, `PARTIAL_END`, `PARTIAL_START`) and `App\Shared\Services\PiiRedactor::mask()`/`redact()` — `redact()` handles models, `Collection`s, paginators, and arrays recursively, cloning the model and masking tagged fields via `mask()`.
 - **Opt-in scoping (Public vs. Private/Admin)**: `PiiRedactor` only redacts when `startRedacting()` has flipped an internal flag (default off); `App\Http\Middleware\RedactPiiOnPublicRoutes` (registered in `bootstrap/app.php`) flips it automatically for all Public requests. Private/Admin routes never trigger the middleware, so staff always see unredacted data by construction, not by remembering to opt out.
 - **Applied on**: `PropertyTaxController::index()`/`show()` (property search/detail — owner data goes through `$this->redactor->redact($owner)`), `LegalNotificationController::index()` (public notification search/listing — same pattern).
-- **Deliberately NOT applied on**: `LegalNotificationController::download()`/`downloadBatch()` — these render the actual official PDF document for a specific already-identified notification/invoice, which legitimately needs the real owner name (same pattern as `InvoiceController::download()` elsewhere — a specific document download shows full data; a public search/listing redacts). This is consistent, intentional behavior, not a leak.
+- **Deliberately NOT applied on**: `LegalNotificationController::download()`/`downloadBatch()` — these render the actual official PDF document for a specific already-identified notification/invoice, which legitimately needs the real owner name (same pattern as `InvoiceController::download()` elsewhere — a specific document download shows full data; a public search/listing redacts).
+
+**2026-07-27 audit note, then product-confirmed as intentional.** This audit initially flagged `downloadBatch()` as a bulk-PII-enumeration bug, since — unlike `download()` (single, specific `consecutive`) — it accepts an arbitrary `from`/`to` range with no authentication, returning up to 200 unredacted official notices per request; and separately flagged that `LegalNotificationController::index()`'s public search-by-`identification_number`/name (unlike `PropertyTaxController`, which had this capability deliberately removed for PII reasons) reintroduces an identity-confirmation oracle. **Product decision (2026-07-27): both are intentional, not gaps.** Persuasive/legal collection notices and the account debt they publicize are public-domain legal acts once issued (the entire point of a legal notification is that it's a public record), unlike the non-notified property/ownership data the rest of `PiiRedactor` protects — so full-name/ID visibility and range/search lookup on *this specific* dataset are acceptable by design. No code change made; recorded here so a future audit doesn't re-flag it without this context.
 
 **Remaining residual risk (why this is CLOSED, not "no gap at all"):** the mechanism is **not fully automatic** — it requires each controller to explicitly call `$this->redactor->redact(...)` on whatever it returns; there is no global serialization hook (e.g. a cast, a `toArray()` override, or a required API Resource) that would catch a *future* public controller that passes a raw `Property`/`PropertyOwner` model to Inertia without the redact dance. `Property::$appends` includes `latest_main_owner` unconditionally, so any new public code path serializing a `Property` model must remember to `makeHidden(['latest_main_owner'])` + redact manually, same as `PropertyTaxController` already does — there's no enforcement if a future PR forgets.
 
@@ -547,11 +562,197 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 | `EmbedTokenController` (mirrored user, missing user + password sync/reject) | Covered (`tests/Private/Feature/Api/Financiero/EmbedTokenControllerTest.php`) |
 | Financiero API bridge controllers (`AgreementControllerTest`, `PropertySearchControllerTest`, `AccountStatementControllerTest`, full `tests/Private/Feature/Api/Financiero` suite) | Covered |
 | Ecollect webhook token verification + service_data persistence | Covered (`tests/Public/Feature/ElectronicPaymentTest.php`) |
-| Multi-statute year range spanning | **No test** |
-| `appraisalInFiscalUnitRange` filter callable | **No test** |
-| Wompi/Ecollect HTTP interaction (mocked) | **No test** — existing live-call test is flaky |
+| Multi-statute year range spanning | Covered (2026-07-27) — `PropertyTaxDocumentGenerationTest::test_administrative_charge_is_charged_once_from_latest_statute_when_spanning_multiple_statutes`, see §9 |
+| `appraisalInFiscalUnitRange` filter callable | Covered (2026-07-27) — `TreasuryCalculationTest`, also fixed a real bug in the callable itself, see §9 |
+| Ecollect HTTP interaction (mocked) | Covered — `ElectronicPaymentServiceTest`/`ElectronicPaymentTest` now use `Http::fake()`, confirmed 2026-07-27 (this row previously, incorrectly, said "no test — flaky live call" for both processors) |
+| Wompi HTTP interaction (mocked) | **No test** — only constructor-validation is covered; still a real gap, confirmed still open 2026-07-27 |
 | Wompi webhook `updateElectronicPayment()` | **No test** — method itself is an empty stub, see §3 |
-| `Agreement`/`AgreementInstallment`/`AgreementPayment` calculation and annulment behavior | **Only covered via the Financiero API feature test** — no dedicated unit test for the installment-splitting logic in `createAgreementFromAccountStatement()` |
+| `Agreement`/`AgreementInstallment`/`AgreementPayment` calculation and annulment behavior | **Only covered via the Financiero API feature test** — no dedicated unit test for the installment-splitting logic in `createAgreementFromAccountStatement()`. Note (2026-07-27): "installment-splitting" is a misnomer — installments are caller-supplied by financiero, not computed by AMS; see §9. |
+| `financiero_service` guard real bearer-token auth (not `Sanctum::actingAs()`) | Covered (2026-07-27) — `tests/Private/Feature/PropertySearchControllerTest.php`, see §9 for the real bug this caught |
+| `EmbedTokenController` ability check | Covered (2026-07-27) — `EmbedTokenControllerTest::test_forbids_token_without_embed_login_ability` |
+| Financiero-api rate limiting | Covered (2026-07-27) — `EmbedTokenControllerTest::test_financiero_api_routes_are_rate_limited` |
+| Consecutive-number assignment uses a row lock | Covered (2026-07-27) — `PropertyTaxDocumentGenerationTest::test_consecutive_assignment_locks_the_row_scan_to_prevent_a_race` |
+| `PropertyTaxCalculationContextResolver` caches Statute/RateSettings across a batch | Covered (2026-07-27) — `TreasuryCalculationTest::test_context_resolver_caches_statute_and_rate_settings_across_a_batch` |
+| `persistAssessment()` bulk-inserts assessment details | Covered (2026-07-27) — `TreasuryCalculationTest::test_calculation_service_bulk_inserts_assessment_details_in_a_single_query` |
+| `LateInterestCalculator` zero-delay when `to < from` | Covered (2026-07-27) — `TreasuryCalculationTest::test_late_interest_calculator_returns_zero_days_when_to_is_before_from` |
+| `AssessmentDetailCalculator` zero-divisor guard | Covered (2026-07-27) — `TreasuryCalculationTest::test_assessment_detail_calculator_throws_on_zero_divisor`, `RateSettingControllerTest` |
+
+---
+
+## 9. 2026-07-27 Backend QA Audit — New Findings
+
+Fresh read-only audit of the full Treasury/PropertyTax backend (calculation
+engine, document generation, payment flows, Financiero bridge, public/staff
+routes, PII, and the actual test suite — not just this doc). Findings below
+were not previously tracked anywhere in this report. Severity is about
+real-world impact if left unfixed, not effort to fix.
+
+**Status: all items below are FIXED as of 2026-07-27** (same-day follow-up
+pass). The two PII items originally flagged here (`downloadBatch()` and the
+public identification search) were re-classified as intentional, not gaps —
+see the corrected §5 entry above; no code change was made for those two.
+
+### Security — HIGH, FIXED
+
+- **`EmbedTokenController::store()` had no token-ability check.**
+  (`app/Private/Http/Controllers/Api/Financiero/EmbedTokenController.php`)
+  Every other Financiero-bridge controller explicitly calls
+  `tokenCan('property-tax:read'|'write'|'payroll:read')` per action; this one
+  didn't call `tokenCan()` at all — any authenticated `financiero_service`
+  Sanctum principal, **regardless of which ability its token held** (even a
+  `payroll:read`-only token), could mint a short-TTL embed-login session for
+  *any* `PrivateUser` by username, or silently create a new mirrored user for
+  an unknown username and log in as it. **Fix:** added
+  `$request->user()->tokenCan('embed-login:write') || abort(403);` matching
+  the sibling convention; added `embed-login:write` to the ability list
+  `EnsureFinancieroServiceToken` mints. Test:
+  `EmbedTokenControllerTest::test_forbids_token_without_embed_login_ability`.
+  **Rollout note:** existing production tokens for the 9 live tenants don't
+  have this new ability yet — each needs
+  `php artisan financiero:ensure-service-token {tenant} --scheme=... --host=... --port=...`
+  re-run and the new token forwarded to financiero's `ams-configure`, or
+  embed-login will 403 for that tenant until reissued. This reissuance was
+  **not** performed as part of this fix — it's a separate, explicitly-approved
+  operational step.
+
+### Security — MEDIUM, FIXED
+
+- **No rate limiting anywhere under `private.api`.** Root cause turned out to
+  be one level deeper than first suspected: it's not just that
+  `$middleware->throttleApi()` was never called — **`App\Providers\RouteServiceProvider`
+  (which defines the named rate limiters) was never registered in
+  `bootstrap/providers.php` at all**, so `RateLimiter::for('api', ...)` never
+  ran and no named limiter existed to attach regardless. **Fix:** registered
+  `RouteServiceProvider` in `bootstrap/providers.php`; added a dedicated
+  `financiero-api` named limiter (kept separate from the pre-existing `api`
+  limiter, which stays intentionally unattached — enabling it app-wide would
+  also throttle `admin.api`/`public.api` traffic outside this audit's scope);
+  attached `throttle:financiero-api` to the webhook route and the
+  `financiero.*` route group in `routes/private/api.php`. Test:
+  `EmbedTokenControllerTest::test_financiero_api_routes_are_rate_limited`.
+
+- **Consecutive-document-number race condition.** `Invoice`, `AuthorizedInvoice`,
+  `Agreement`, `AccountStatement` (a 6th site this audit's first pass missed),
+  `ClearanceCertificate`, and `Forgiveness` all computed their next
+  `consecutive` via `Model::max('consecutive') + 1` inside a `DB::transaction()`
+  without a row lock. **Fix:** all 6 sites now use
+  `Model::lockForUpdate()->max('consecutive') + 1`. Test:
+  `PropertyTaxDocumentGenerationTest::test_consecutive_assignment_locks_the_row_scan_to_prevent_a_race`
+  (asserts the query SQL contains `for update`).
+
+### Security — HIGH, newly discovered during the fix pass (not in the original audit)
+
+- **`financiero_service` bearer-token auth was fundamentally broken for real HTTP requests.**
+  Found while root-causing `tests/Private/Feature/PropertySearchControllerTest.php`'s
+  401 (originally, incorrectly, assumed to be a stale duplicate test — it is
+  not; it's the *only* test in the suite using a real `Authorization: Bearer`
+  header instead of `Sanctum::actingAs()`, and it caught a genuine bug).
+  Root cause: `Laravel\Sanctum\Guard::__invoke()` authenticates via a
+  **static** `Sanctum::$personalAccessTokenModel::findToken()` call with no
+  tenancy awareness. `FinancieroServicePrincipal` forces its own connection to
+  central (`mysql`) — correct for *creating* tokens, since Eloquent's
+  `newRelatedInstance()` propagates the parent's forced connection onto the
+  related token row — but token **lookup** at request time runs after the
+  `tenancy` middleware has already switched the default connection to the
+  tenant database, so it silently looked in the wrong database and always
+  401'd. Since `EnsureFinancieroServiceToken` (the real token-minting command)
+  creates tokens the identical way, **any real financiero → AMS
+  server-to-server call using this guard was affected** — not an edge case.
+  A blanket fix (forcing `Sanctum::$personalAccessTokenModel` to central)
+  was considered and rejected: that model is shared by every guard in the
+  app, including `PrivateUser`'s embed-login tokens, which are correctly
+  tenant-scoped today — forcing it centrally would break embed-login instead.
+  **Fix:** added a dedicated `App\Models\FinancieroServiceToken` (Sanctum
+  `PersonalAccessToken` subclass forced to the `mysql` connection, reusing
+  the same `personal_access_tokens` table), a matching
+  `App\Auth\FinancieroServiceGuard` (copy of Sanctum's guard resolving tokens
+  via that dedicated model), registered as the `financiero_sanctum` driver in
+  `AuthServiceProvider` and wired as the `financiero_service` guard's driver
+  in `config/auth.php`. `FinancieroServicePrincipal::tokens()` now explicitly
+  returns the dedicated token model. No other guard's behavior changed.
+  Verified: the previously-failing test now passes with **no test changes**;
+  the full Financiero bridge suite (`Sanctum::actingAs()`-based, unaffected
+  by construction) and the embed-login tests both stayed green.
+
+### Correctness — MEDIUM, FIXED
+
+- **`RateFilterCallables::appraisalInFiscalUnitRange()` had a real OR-logic
+  bug.** The loop returned on the *first* non-null `FiscalUnitRange` it
+  found, regardless of whether that specific range matched, instead of
+  checking all configured range IDs and returning `true` on any match. A rate
+  filter configured with two range IDs where the property only fell in the
+  *second* range incorrectly evaluated to `false`. **Fix:** loop now returns
+  `true` on the first actual match, `false` only after exhausting the list.
+  Tests added in `TreasuryCalculationTest` (single match, second-of-two match
+  — the actual bug scenario, no match, unknown ID mixed with a valid one).
+
+- **Mass-export OOM risk in `MassPersuasiveInvoiceExport`/`MassAccountStatementExport`
+  was real, previously only partially mitigated.** Both built 2-3
+  `PhpSpreadsheet` worksheets entirely in memory with no cell caching. **Fix:**
+  both `generate()` methods now call
+  `PhpSpreadsheet\Settings::setCache(new SpreadsheetCellCache)` (a new PSR-16
+  adapter, `app/Private/Exports/Treasury/SpreadsheetCellCache.php`, backed by
+  a dedicated `spreadsheet` file cache store added in `config/cache.php` —
+  isolated from the app's general-purpose cache since PhpSpreadsheet may call
+  `clear()` when disposing of a workbook) inside a try/finally that resets
+  the global setting afterward, so cells are offloaded to disk instead of
+  held in PHP memory for the whole batch. The previously-uncommitted
+  `memory_limit=1G` queue/schedule entrypoint change is kept as a
+  complementary safety net, not a replacement. Test:
+  `MassPersuasiveInvoiceExportTest::test_generates_a_larger_batch_without_exhausting_memory`
+  (25 properties, asserts correct row count and a bounded memory delta).
+
+### Correctness — LOW/LOW-MEDIUM, FIXED (rounding consistency deferred)
+
+- **`LateInterestCalculator::calculateDaysOfDelay()` silently discarded sign.**
+  Used Carbon's `diffInDays()` with its default `$absolute = true`, so a `$to`
+  date earlier than `$from` still returned a positive day count. **Fix:**
+  passes `absolute: false` so a negative diff is correctly clipped to zero by
+  the existing `max(0.0, ...)` guard. Test:
+  `test_late_interest_calculator_returns_zero_days_when_to_is_before_from`.
+- **Unguarded division by `rate_setting->divisor`.** **Fix:**
+  `AssessmentDetailCalculator::calculateValue()` now throws
+  `PropertyTaxCalculationException` on an explicit `0.0` divisor (a bare
+  `?? 1.0` only caught `null`); `RateSettingController`'s validation for
+  `divisor` tightened from `min:0` to `min:0.01` so one can't be saved in the
+  first place. Tests: `test_assessment_detail_calculator_throws_on_zero_divisor`,
+  `RateSettingControllerTest` (new file).
+- **`PropertyTaxCalculationContextResolver`'s N+1 pattern.** **Fix:** added
+  per-instance memoization of `resolveStatute()` (keyed by fiscal year + month
+  for current-year lookups) and the candidate query underlying
+  `resolveRateSettings()` (keyed by fiscal year only — the per-record
+  applicability filter still runs fresh every time, since it depends on the
+  record's own attributes, not just the year). Safe because the resolver is
+  constructed once and reused across an entire mass-generation batch. Left
+  `InterestRate::forDate()` (inside `LateInterestCalculator::fromDates()`)
+  un-memoized to avoid duplicating that class's not-found-exception logic —
+  smaller table, smaller win. Test:
+  `test_context_resolver_caches_statute_and_rate_settings_across_a_batch`
+  (asserts zero repeat Statute/RateSetting queries for a second property
+  sharing the same fiscal year).
+- **`PropertyTaxCalculationService::persistAssessment()`'s per-row save loop.**
+  **Fix:** now bulk-inserts all of an assessment's details in one query
+  (manually generating ULIDs/timestamps to replace what `Model::save()` would
+  have done per row). Test:
+  `test_calculation_service_bulk_inserts_assessment_details_in_a_single_query`
+  (3 rate settings → 3 details → asserts exactly 1 INSERT).
+- **Inconsistent money rounding** (`currency_round()` applied only to
+  interest, not `value`/`net_value`/`total` elsewhere) — **not changed**.
+  Changing rounding behavior alters real historical/future tax totals and
+  needs explicit business sign-off first, unlike the other items above; left
+  as a known, documented inconsistency rather than fixed speculatively.
+
+### Test suite
+
+Full suite after all fixes: **273 passed, 1 failed** (up from 251/2 at the
+start of this session) — the one remaining failure
+(`Tests\Private\Unit\PrivateUserModelTest`) is the same pre-existing,
+genuinely unrelated stale fillable-array assertion identified earlier.
+`tests/Private/Feature/PropertySearchControllerTest.php` is now green (see
+the auth-guard finding above) — it was **not** deleted; the original "stale
+duplicate" read on it was itself wrong; it and its sibling under
+`Api/Financiero/` cover two different controller actions
+(`index`/search vs. `lookup`) with no overlap.
 
 ---
 
@@ -596,6 +797,20 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 - [x] `Statute` ambiental fields — no migration was ever needed; `teso-reconocimientoPredial.php` already bridges via `RateSettingController::environmental()` (confirmed 2026-07-20, see the "Migration-Blocking Gaps" section at the top of this file)
 - [x] `PayrollOperatorSetting` tenant-scoped migration — dropped by explicit decision 2026-07-20; keeping it on the central `tenants.data` JSON blob (see the "Migration-Blocking Gaps" section at the top of this file)
 
+### Security (2026-07-27 audit — see §9, all fixed same-day)
+- [x] Add `tokenCan('...')` guard to `EmbedTokenController::store()` — fixed, `embed-login:write`; production token reissuance for the 9 live tenants is a separate, not-yet-executed operational step (see §9)
+- [x] ~~Fix `LegalNotificationController::downloadBatch()`~~ — re-classified as intentional (public-domain legal notices), not a gap; see corrected §5 entry
+- [x] ~~Reconcile public `LegalNotificationController::index()` identification-number/name search~~ — same as above, intentional
+- [x] Enable named rate limiting on the Financiero bridge — root cause was actually that `RouteServiceProvider` was never registered in `bootstrap/providers.php` at all; fixed, plus a dedicated `financiero-api` limiter attached to the webhook + `financiero.*` routes
+- [x] Add `lockForUpdate()` to the `consecutive` assignment in `Invoice`/`AuthorizedInvoice`/`Agreement`/`AccountStatement`/`ClearanceCertificate`/`Forgiveness` generation (6 sites, one more than originally counted) — fixed
+- [x] **(found during the fix, not originally listed)** `financiero_service` bearer-token auth was completely broken for real HTTP requests — fixed via a dedicated `FinancieroServiceToken`/`FinancieroServiceGuard`, see §9
+
+### Correctness (2026-07-27 audit — see §9, all fixed same-day)
+- [x] Fix `RateFilterCallables::appraisalInFiscalUnitRange()` — fixed, now checks all configured range IDs
+- [x] Address mass-export OOM risk in `MassPersuasiveInvoiceExport`/`MassAccountStatementExport` — fixed via `PhpSpreadsheet::setCache()` + a dedicated disk-backed PSR-16 adapter; the `memory_limit=1G` queue config change is kept as a complementary safety net
+- [x] Guard `LateInterestCalculator::calculateDaysOfDelay()` against `to < from` — fixed
+- [x] ~~Delete the stale duplicate `tests/Private/Feature/PropertySearchControllerTest.php`~~ — correction: it is not a duplicate, don't delete it; it's the only real-bearer-token regression test and caught the auth-guard bug above
+
 ### Testing
 - [x] Direct unit test for `FiscalYearAssessmentCalculator`
 - [x] Tests for `RateFilterCallables` (stratum, property type, destination, destination code)
@@ -603,6 +818,6 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 - [x] Tests for `PropertyTaxCalculationService` (calculate returns unsaved, calculateAndPersist saves to DB)
 - [x] Test for `generateAccountStatementForProperty()`
 - [x] Constructor type-validation tests for `WompiElectronicPaymentService` and `EcollectElectronicPaymentService`
-- [ ] Tests for `RateCapCallables` property-change detection and 'R'/'S' destination exemption
-- [ ] Test for `appraisalInFiscalUnitRange` filter callable
-- [ ] Replace live-call `test_ecollect_can_create_electronic_payment` with `Http::fake()` mock
+- [x] Tests for `RateCapCallables` property-change detection and 'R'/'S' destination exemption — `tests/Private/Unit/TreasuryCalculationTest.php` (`test_law44_returns_false_when_new_construction`, `test_law1995_returns_false_for_residential_destination_code`, `test_law1995_returns_false_when_new_construction`), confirmed 2026-07-27
+- [ ] Test for `appraisalInFiscalUnitRange` filter callable — now also blocked on a real bug in the callable itself, see §9
+- [x] Replace live-call `test_ecollect_can_create_electronic_payment` with `Http::fake()` mock — done, confirmed 2026-07-27 (`ElectronicPaymentServiceTest`/`ElectronicPaymentTest` both use `Http::fake()`). Wompi still has no mocked HTTP test — only constructor validation, see §9.

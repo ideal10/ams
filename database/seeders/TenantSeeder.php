@@ -14,17 +14,18 @@ class TenantSeeder extends Seeder
     public function run(): void
     {
         PrivateUser::factory()->create([
+            'username' => 'prueba',
             'name' => 'Funcionario de Prueba',
-            'email' => 'funcionario@ams.com'
+            'email' => 'funcionario@ams.com',
         ]);
 
         PublicUser::factory()->create([
             'name' => 'Contribuyente de Prueba',
-            'email' => 'contribuyente@ams.com'
+            'email' => 'contribuyente@ams.com',
         ]);
 
         $this->call([
-            Private\Treasury\PropertyTaxSeeder::class
+            Private\Treasury\PropertyTaxSeeder::class,
         ]);
     }
 }

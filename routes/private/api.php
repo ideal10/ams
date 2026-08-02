@@ -21,12 +21,14 @@ use Tighten\Ziggy\Ziggy;
 Route::name('v1.')->prefix('v1')->group(function () {
     Route::get('ziggy', fn () => response()->json(new Ziggy))->name('ziggy');
 
-    Route::post('electronic-payments/webhook', ElectronicPaymentWebhookController::class)->name('electronic-payments.webhook');
+    Route::post('electronic-payments/webhook', ElectronicPaymentWebhookController::class)
+        ->middleware('throttle:financiero-api')
+        ->name('electronic-payments.webhook');
 });
 
 // financiero bridge: server-to-server API consumed by the legacy financiero
 // application, replacing its previous direct tenant-database access.
-Route::name('financiero.')->prefix('financiero')->middleware('auth:financiero_service')->group(function () {
+Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])->group(function () {
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
 
     Route::prefix('property-tax')->name('property-tax.')->group(function () {

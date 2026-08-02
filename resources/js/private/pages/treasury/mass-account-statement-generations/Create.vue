@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import TextInput from '@/private/components/forms/inputs/TextInput.vue';
+import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 
@@ -18,10 +21,6 @@ const form = useForm({
     property_type_ids: [] as number[],
 });
 
-function submit() {
-    form.post(store().url);
-}
-
 function togglePropertyType(id: number) {
     const idx = form.property_type_ids.indexOf(id);
     if (idx >= 0) {
@@ -33,63 +32,36 @@ function togglePropertyType(id: number) {
 </script>
 
 <template>
-    <Layout title="Nueva Generación Masiva de Estados de Cuenta">
-        <template #actions>
-            <ActionButtons enable-submit @submit="submit"></ActionButtons>
-        </template>
+    <FormPage title="Nueva Generación Masiva de Estados de Cuenta" :form="form" @submit="form.post(store().url)">
+        <FormSection>
+            <FormField id="name" label="Nombre (opcional)" :error="form.errors.name" :span="2">
+                <TextInput id="name" v-model="form.name" placeholder="Ej: Facturas 2025"></TextInput>
+            </FormField>
+            <FormField id="from_year" label="Vigencia desde" :error="form.errors.from_year">
+                <NumberInput id="from_year" v-model="form.from_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="to_year" label="Vigencia hasta" :error="form.errors.to_year">
+                <NumberInput id="to_year" v-model="form.to_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="minimum_debt" label="Deuda mínima" :error="form.errors.minimum_debt">
+                <NumberInput id="minimum_debt" v-model="form.minimum_debt" :min="0"></NumberInput>
+            </FormField>
+            <FormField id="maximum_debt" label="Deuda máxima" :error="form.errors.maximum_debt">
+                <NumberInput id="maximum_debt" v-model="form.maximum_debt" :min="0"></NumberInput>
+            </FormField>
+        </FormSection>
 
-        <form @submit.prevent="submit">
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Nombre (opcional)</label>
-                    <input v-model="form.name" type="text" class="form-control"
-                        :class="{ 'is-invalid': form.errors.name }" placeholder="Ej: Facturas 2025">
-                    <div v-if="form.errors.name" class="invalid-feedback">{{ form.errors.name }}</div>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Vigencia desde</label>
-                    <input v-model.number="form.from_year" type="number" class="form-control"
-                        :class="{ 'is-invalid': form.errors.from_year }" min="2000" max="2100">
-                    <div v-if="form.errors.from_year" class="invalid-feedback">{{ form.errors.from_year }}</div>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Vigencia hasta</label>
-                    <input v-model.number="form.to_year" type="number" class="form-control"
-                        :class="{ 'is-invalid': form.errors.to_year }" min="2000" max="2100">
-                    <div v-if="form.errors.to_year" class="invalid-feedback">{{ form.errors.to_year }}</div>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Deuda mínima</label>
-                    <input v-model.number="form.minimum_debt" type="number" class="form-control"
-                        :class="{ 'is-invalid': form.errors.minimum_debt }" min="0">
-                    <div v-if="form.errors.minimum_debt" class="invalid-feedback">{{ form.errors.minimum_debt }}</div>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Deuda máxima</label>
-                    <input v-model.number="form.maximum_debt" type="number" class="form-control"
-                        :class="{ 'is-invalid': form.errors.maximum_debt }" min="0">
-                    <div v-if="form.errors.maximum_debt" class="invalid-feedback">{{ form.errors.maximum_debt }}</div>
-                </div>
-
-                <div class="col-12">
-                    <label class="form-label">Tipos de predio (dejar vacío para todos)</label>
-                    <div class="d-flex flex-wrap gap-2">
-                        <div v-for="pt in property_types" :key="pt.id" class="form-check form-check-inline m-0">
-                            <input class="form-check-input" type="checkbox" :id="`pt-${pt.id}`"
-                                :value="pt.id" :checked="form.property_type_ids.includes(pt.id as number)"
-                                @change="togglePropertyType(pt.id as number)">
-                            <label class="form-check-label" :for="`pt-${pt.id}`">{{ pt.code }}</label>
-                        </div>
-                    </div>
-                    <div v-if="form.errors.property_type_ids" class="text-danger small mt-1">
-                        {{ form.errors.property_type_ids }}
+        <FormSection>
+            <FormField id="property_type_ids" label="Tipos de predio (dejar vacío para todos)" :error="form.errors.property_type_ids" :span="3">
+                <div class="d-flex flex-wrap gap-2">
+                    <div v-for="pt in property_types" :key="pt.id" class="form-check form-check-inline m-0">
+                        <input class="form-check-input" type="checkbox" :id="`pt-${pt.id}`"
+                            :value="pt.id" :checked="form.property_type_ids.includes(pt.id as number)"
+                            @change="togglePropertyType(pt.id as number)">
+                        <label class="form-check-label" :for="`pt-${pt.id}`">{{ pt.code }}</label>
                     </div>
                 </div>
-            </div>
-        </form>
-    </Layout>
+            </FormField>
+        </FormSection>
+    </FormPage>
 </template>

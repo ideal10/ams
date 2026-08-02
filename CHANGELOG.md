@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.14] - 2026-08-02
+
+feat(treasury): applied rate caps snapshot and treasury property tax pages
+
+- Applied rate caps are snapshotted on assessment details; lookups memoised and details bulk-inserted.
+- Treasury property tax pages rebuilt with the Private redesign layout.
+- Persuasive invoice generation date pinned and legal notifications deduplicated by consecutive.
+- Flash errors on the admin and Private login pages; public registration validates email and collects identification details.
+
 ## [0.2.13] - 2026-07-27
 
 feat(public): module console home, welcome redesign and Private login

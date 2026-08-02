@@ -12,11 +12,28 @@ use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 // TODO: Reimplement `getDueDate()`
 
 class PropertyTaxCalculationContextResolver
 {
+    /**
+     * Per-instance memoization of resolveStatute()/resolveRateSettings()'s underlying
+     * queries, keyed by fiscal year (+ month for the current-year statute lookup).
+     * Safe because this resolver is constructed once and reused across every property
+     * record in a calculation batch (e.g. mass persuasive invoice/account statement
+     * generation), where the same fiscal years repeat across many properties.
+     *
+     * @var array<string, Statute>
+     */
+    protected array $statuteCache = [];
+
+    /**
+     * @var array<int, Collection<int, RateSetting>>
+     */
+    protected array $rateSettingCandidatesCache = [];
+
     public function resolve(
         PropertyRecord $record,
         bool $interest_enabled = true,
@@ -108,9 +125,16 @@ class PropertyTaxCalculationContextResolver
 
     public function resolveStatute(PropertyRecord $record, CarbonInterface $now): Statute
     {
+        $isCurrentFiscalYear = $this->isCurrentFiscalYear($record, $now);
+        $cacheKey = $record->fiscal_year.':'.($isCurrentFiscalYear ? $now->month : '*');
+
+        if (array_key_exists($cacheKey, $this->statuteCache)) {
+            return $this->statuteCache[$cacheKey];
+        }
+
         $statute = Statute::query()
             ->inYearRange($record->fiscal_year)
-            ->when($this->isCurrentFiscalYear($record, $now), fn ($q) => $q->inMonthRange($now->month))
+            ->when($isCurrentFiscalYear, fn ($q) => $q->inMonthRange($now->month))
             ->orderByDesc('created_at')
             ->first();
 
@@ -121,7 +145,7 @@ class PropertyTaxCalculationContextResolver
             );
         }
 
-        return $statute;
+        return $this->statuteCache[$cacheKey] = $statute;
     }
 
     /**
@@ -129,7 +153,11 @@ class PropertyTaxCalculationContextResolver
      */
     public function resolveRateSettings(PropertyRecord $record): array
     {
-        $rate_settings = RateSetting::query()
+        // Only the candidate query (which rate settings exist for this fiscal year) is
+        // cached — which of those candidates actually applies still depends on the
+        // record's own attributes (stratum, property type, etc. via rateSettingApplies())
+        // and must be re-evaluated per record.
+        $rate_settings = $this->rateSettingCandidatesCache[$record->fiscal_year] ??= RateSetting::query()
             ->inYearRange($record->fiscal_year)
             ->orderBy('created_at')
             ->orderBy('id')

@@ -2,6 +2,7 @@
 
 namespace App\Private\Calculators\Treasury\PropertyTax;
 
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
 
 class AssessmentDetailCalculator
@@ -58,8 +59,16 @@ class AssessmentDetailCalculator
     protected function calculateValue(RateSetting $rate_setting, CalculationContext $context): float
     {
         $amount = $this->getBaseAmount($rate_setting, $context);
+        $divisor = (float) ($rate_setting->divisor ?? 1.0);
 
-        return ($rate_setting->value * $amount) / ($rate_setting->divisor ?? 1.0);
+        if ($divisor === 0.0) {
+            throw new PropertyTaxCalculationException(
+                "Rate setting of type '{$rate_setting->type}' has a zero divisor.",
+                'exceptions.org.treasury.zero_rate_setting_divisor'
+            );
+        }
+
+        return ($rate_setting->value * $amount) / $divisor;
     }
 
     protected function getBaseAmount(RateSetting $rate_setting, CalculationContext $context): float

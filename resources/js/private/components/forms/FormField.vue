@@ -13,7 +13,7 @@ withDefaults(defineProps<{
 
 <template>
     <div :class="['col', span > 1 ? `col-md-${Math.min(span * 4, 12)}` : '']">
-        <label class="form-label form-label-sm mb-1" :for="id">
+        <label class="field-label" :for="id">
             {{ label }}
             <span v-if="required" class="text-danger ms-1" aria-hidden="true">*</span>
         </label>

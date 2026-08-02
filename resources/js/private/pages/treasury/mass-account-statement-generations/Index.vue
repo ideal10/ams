@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -12,11 +13,11 @@ const { generations } = defineProps<{
     generations: LengthAwarePaginator<PropertyTaxMassAccountStatementGeneration>;
 }>();
 
-const stateBadge: Record<string, string> = {
-    pending: 'bg-secondary',
-    processing: 'bg-warning text-dark',
-    completed: 'bg-success',
-    failed: 'bg-danger',
+const stateVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
+    pending: 'secondary',
+    processing: 'warning',
+    completed: 'success',
+    failed: 'danger',
 };
 
 const stateLabel: Record<string, string> = {
@@ -33,41 +34,33 @@ const stateLabel: Record<string, string> = {
             <ActionButtons enable-create @create="router.get(create().url)"></ActionButtons>
         </template>
 
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Nombre</th>
-                        <th>Vigencias</th>
-                        <th>Estado</th>
-                        <th>Creado</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="generations.data.length === 0">
-                        <td colspan="5" class="text-center text-muted">Sin generaciones</td>
-                    </tr>
-                    <tr v-for="g in generations.data" :key="g.id">
-                        <td>{{ g.name ?? '—' }}</td>
-                        <td>{{ g.from_year ?? '—' }} – {{ g.to_year ?? '—' }}</td>
-                        <td>
-                            <span class="badge" :class="stateBadge[g.state ?? 'pending']">
-                                {{ stateLabel[g.state ?? 'pending'] }}
-                            </span>
-                        </td>
-                        <td>{{ formatDate(g.created_at) }}</td>
-                        <td class="text-end">
-                            <button class="btn btn-sm btn-outline-secondary"
-                                @click="router.get(show(g).url)">
-                                Ver
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <LengthAwarePaginatorLinks :paginator="generations"></LengthAwarePaginatorLinks>
+        <ResourceTable
+            :paginator="generations"
+            empty-title="Sin generaciones"
+            empty-message="Crea una nueva generación masiva de estados de cuenta."
+        >
+            <template #headers>
+                <th>Nombre</th>
+                <th>Vigencias</th>
+                <th>Estado</th>
+                <th>Creado</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="g in items" :key="g.id">
+                    <td>{{ g.name ?? '—' }}</td>
+                    <td>{{ g.from_year ?? '—' }} – {{ g.to_year ?? '—' }}</td>
+                    <td>
+                        <StatusBadge :label="stateLabel[g.state ?? 'pending']" :variant="stateVariant[g.state ?? 'pending']"></StatusBadge>
+                    </td>
+                    <td>{{ formatDate(g.created_at) }}</td>
+                    <td class="text-end">
+                        <Link :href="show(g).url" class="btn btn-sm btn-outline-secondary">
+                            Ver
+                        </Link>
+                    </td>
+                </tr>
+            </template>
+        </ResourceTable>
     </Layout>
 </template>

@@ -60,6 +60,24 @@ class LegalNotificationTest extends TenantTestCase
         );
     }
 
+    public function test_index_shows_only_the_latest_invoice_per_consecutive(): void
+    {
+        $older = $this->makeNotifiedInvoice(1);
+        $older->created_at = now()->subDay();
+        $older->save();
+
+        $newer = $this->makeNotifiedInvoice(1);
+        $newer->created_at = now();
+        $newer->save();
+
+        $response = $this->get(route('public.legal-notifications.index', absolute: false));
+
+        $response->assertInertia(fn ($page) => $page
+            ->has('notifications.data', 1)
+            ->where('notifications.data.0.id', $newer->id)
+        );
+    }
+
     public function test_index_search_finds_notification_by_owner_name(): void
     {
         $this->makeNotifiedInvoice();

@@ -4,6 +4,7 @@ namespace App\Private\Exports\Treasury;
 
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
+use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -12,6 +13,20 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class MassAccountStatementExport
 {
     public function generate(MassAccountStatementGeneration $generation): string
+    {
+        // Offload cell storage to disk instead of PhpSpreadsheet's in-memory-only
+        // default — a batch spanning thousands of properties across 3 sheets can
+        // otherwise exceed the queue worker's memory limit.
+        Settings::setCache(new SpreadsheetCellCache);
+
+        try {
+            return $this->buildWorkbook($generation);
+        } finally {
+            Settings::setCache(null);
+        }
+    }
+
+    private function buildWorkbook(MassAccountStatementGeneration $generation): string
     {
         $spreadsheet = new Spreadsheet;
 

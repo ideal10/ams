@@ -12,6 +12,7 @@ use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TenantTestCase;
 
 class PropertyTaxDocumentGenerationTest extends TenantTestCase
@@ -50,6 +51,42 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $this->assertEquals(100, $invoice->amount);
         $this->assertEquals([2026], $invoice->years);
+    }
+
+    public function test_consecutive_assignment_locks_the_row_scan_to_prevent_a_race(): void
+    {
+        // Regression test: Invoice::max('consecutive') used to run without a row lock inside
+        // the enclosing DB::transaction(), so two concurrent generations could both read the
+        // same max and persist duplicate consecutive numbers. Assert the query is now locked.
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        RateSetting::create([
+            'type' => 'property', 'value' => 10, 'divisor' => 1000,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+
+        app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $consecutiveQuery = collect($queries)->first(
+            fn (string $sql) => str_contains($sql, 'max(`consecutive`)') || str_contains($sql, 'max("consecutive")')
+        );
+
+        $this->assertNotNull($consecutiveQuery, 'Expected a consecutive MAX() query to run.');
+        $this->assertStringContainsStringIgnoringCase('for update', $consecutiveQuery);
     }
 
     public function test_can_generate_account_statement_for_property(): void
@@ -379,5 +416,4 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
     }
-
 }

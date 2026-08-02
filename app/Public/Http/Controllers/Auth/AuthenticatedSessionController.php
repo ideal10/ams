@@ -24,19 +24,19 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        //$request->authenticate();
+        // $request->authenticate();
 
         $validated = $request->validate([
             'email' => 'required|string',
             'password' => 'required|string',
-            'remember' => 'nullable|boolean'
+            'remember' => 'nullable|boolean',
         ]);
 
         if (! Auth::guard('public')->attempt([
             'email' => $validated['email'],
-            'password' => $validated['password']
-        ], $validated['remember'])) {
-            return back();
+            'password' => $validated['password'],
+        ], $validated['remember'] ?? false)) {
+            return back()->with('public.error', 'The provided credentials do not match our records');
         }
 
         $request->session()->regenerate();

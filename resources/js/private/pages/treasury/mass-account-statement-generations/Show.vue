@@ -2,21 +2,23 @@
 import { computed } from 'vue';
 import { usePoll } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { formatDate } from '@/private/formatting';
 import type { PropertyTaxMassAccountStatementGeneration } from '@/private/types/treasury/PropertyTaxMassAccountStatementGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
+import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 
 const { generation, property_types } = defineProps<{
     generation: PropertyTaxMassAccountStatementGeneration;
     property_types: PropertyType[];
 }>();
 
-const stateBadge: Record<string, string> = {
-    pending: 'bg-secondary',
-    processing: 'bg-warning text-dark',
-    completed: 'bg-success',
-    failed: 'bg-danger',
+const stateVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
+    pending: 'secondary',
+    processing: 'warning',
+    completed: 'success',
+    failed: 'danger',
 };
 
 const stateLabel: Record<string, string> = {
@@ -36,8 +38,6 @@ const progressPercent = computed(() => {
 
 const reversedLog = computed(() => [...(generation.log_entries ?? [])].reverse());
 
-const downloadUrl = computed(() => route('private.treasury.mass_account_statement_generations.download', { generation: generation.id }));
-
 if (generation.state === 'pending' || generation.state === 'processing') {
     usePoll(5000, { only: ['generation'] });
 }
@@ -45,16 +45,10 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
 <template>
     <Layout title="Generación Masiva de Estados de Cuenta">
-        <template #actions>
-            <ActionButtons></ActionButtons>
-        </template>
-
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>{{ generation.name ?? 'Sin nombre' }}</span>
-                <span class="badge" :class="stateBadge[generation.state ?? 'pending']">
-                    {{ stateLabel[generation.state ?? 'pending'] }}
-                </span>
+                <StatusBadge :label="stateLabel[generation.state ?? 'pending']" :variant="stateVariant[generation.state ?? 'pending']"></StatusBadge>
             </div>
             <div class="card-body">
                 <dl class="row mb-0">
@@ -100,7 +94,7 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
         <div v-if="generation.state === 'completed'" class="alert alert-success d-flex align-items-center justify-content-between">
             <span>Generación completada.</span>
-            <a v-if="generation.path" :href="downloadUrl" class="btn btn-sm btn-success ms-3">
+            <a v-if="generation.path" :href="download(generation.id).url" class="btn btn-sm btn-success ms-3">
                 Descargar Excel
             </a>
         </div>
@@ -111,21 +105,28 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
         <div v-if="reversedLog.length > 0" class="card mt-3">
             <div class="card-header">Registro de eventos</div>
-            <div class="card-body p-0" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm mb-0">
-                    <tbody>
-                        <tr v-for="(entry, idx) in reversedLog" :key="idx">
+            <div class="card-body p-0">
+                <ResourceTable :items="reversedLog">
+                    <template #headers>
+                        <th>Estado</th>
+                        <th>Código catastral</th>
+                        <th>Mensaje</th>
+                        <th>Fecha</th>
+                    </template>
+                    <template #rows="{ items }">
+                        <tr v-for="(entry, idx) in items" :key="idx">
                             <td class="ps-3" style="width: 1%">
-                                <span class="badge" :class="entry.type === 'success' ? 'bg-success' : 'bg-danger'">
-                                    {{ entry.type === 'success' ? 'OK' : 'Error' }}
-                                </span>
+                                <StatusBadge
+                                    :label="entry.type === 'success' ? 'OK' : 'Error'"
+                                    :variant="entry.type === 'success' ? 'success' : 'danger'"
+                                ></StatusBadge>
                             </td>
                             <td>{{ entry.cadastral_code }}</td>
                             <td>{{ entry.message }}</td>
                             <td class="text-muted text-nowrap pe-3" style="font-size: 0.8em">{{ entry.timestamp }}</td>
                         </tr>
-                    </tbody>
-                </table>
+                    </template>
+                </ResourceTable>
             </div>
         </div>
     </Layout>

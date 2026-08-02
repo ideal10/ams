@@ -20,7 +20,7 @@ defineEmits<{
 
 <template>
     <div class="col-12 col-sm-auto">
-        <label class="form-label form-label-sm mb-1" :for="id">{{ label }}</label>
+        <label class="field-label" :for="id">{{ label }}</label>
         <input
             :id="id"
             class="form-control form-control-sm"

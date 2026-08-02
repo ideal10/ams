@@ -8,8 +8,10 @@ use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PropertyTaxCalculationService
 {
@@ -109,9 +111,36 @@ class PropertyTaxCalculationService
         $assessment = $result->toModel();
         $assessment->save();
 
+        $now = now();
+        $rows = [];
+
         foreach ($assessment->details as $detail) {
+            $detail->id = (string) Str::ulid();
             $detail->assessment_id = $assessment->id;
-            $detail->save();
+            $detail->created_at = $now;
+            $detail->updated_at = $now;
+            $detail->exists = true;
+            $detail->syncOriginal();
+
+            $rows[] = [
+                'id' => $detail->id,
+                'type' => $detail->type,
+                'gross_value' => $detail->gross_value,
+                'value' => $detail->value,
+                'incentive_discount' => $detail->incentive_discount,
+                'net_value' => $detail->net_value,
+                'interest' => $detail->interest,
+                'interest_discount' => $detail->interest_discount,
+                'total' => $detail->total,
+                'rate_id' => $detail->rate_id,
+                'assessment_id' => $detail->assessment_id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($rows !== []) {
+            AssessmentDetail::insert($rows);
         }
 
         return $assessment;
