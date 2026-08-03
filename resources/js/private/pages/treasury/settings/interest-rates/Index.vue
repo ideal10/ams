@@ -83,6 +83,14 @@ function deleteCell(cell: InterestRate) {
 }
 </script>
 
+<style scoped>
+.rate-cell-clickable { cursor: pointer; }
+.rate-cell-text { font-size: 0.7rem; line-height: 1.2; }
+.rate-input-label { font-size: 0.7rem; }
+.rate-error-text { font-size: 0.65rem; }
+.rate-action-btn { font-size: 0.6rem; padding: 1px 4px; }
+</style>
+
 <template>
     <Layout title="Tasas de Interés">
         <p class="text-muted small mt-2">
@@ -122,7 +130,7 @@ function deleteCell(cell: InterestRate) {
                             <template v-if="isEditing(year, month)">
                                 <div class="d-flex flex-column gap-1">
                                     <div class="input-group input-group-sm">
-                                        <span class="input-group-text" style="font-size: 0.7rem;">Mor.</span>
+                                        <span class="input-group-text rate-input-label">Mor.</span>
                                         <input
                                             v-model.number="editForm.late_rate"
                                             class="form-control form-control-sm"
@@ -133,7 +141,7 @@ function deleteCell(cell: InterestRate) {
                                         >
                                     </div>
                                     <div class="input-group input-group-sm">
-                                        <span class="input-group-text" style="font-size: 0.7rem;">Cor.</span>
+                                        <span class="input-group-text rate-input-label">Cor.</span>
                                         <input
                                             v-model.number="editForm.current_rate"
                                             class="form-control form-control-sm"
@@ -144,14 +152,14 @@ function deleteCell(cell: InterestRate) {
                                         >
                                     </div>
                                     <div class="d-flex gap-1">
-                                        <button type="button" class="btn btn-xs btn-primary flex-fill" style="font-size: 0.7rem; padding: 2px 6px;" :disabled="editForm.processing" @click="saveEdit()">
+                                        <button type="button" class="btn btn-xs btn-primary flex-fill badge-xs" :disabled="editForm.processing" @click="saveEdit()">
                                             Guardar
                                         </button>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary" style="font-size: 0.7rem; padding: 2px 6px;" @click="cancelEdit()">
+                                        <button type="button" class="btn btn-xs btn-outline-secondary badge-xs" @click="cancelEdit()">
                                             X
                                         </button>
                                     </div>
-                                    <div v-if="editForm.errors.late_rate || editForm.errors.current_rate" class="text-danger" style="font-size: 0.65rem;">
+                                    <div v-if="editForm.errors.late_rate || editForm.errors.current_rate" class="text-danger rate-error-text">
                                         {{ editForm.errors.late_rate ?? editForm.errors.current_rate }}
                                     </div>
                                 </div>
@@ -162,8 +170,7 @@ function deleteCell(cell: InterestRate) {
                                 <div class="text-center">
                                     <button
                                         type="button"
-                                        class="btn btn-sm btn-outline-secondary"
-                                        style="font-size: 0.7rem; padding: 2px 8px;"
+                                        class="btn btn-sm btn-outline-secondary badge-xs"
                                         @click="startEdit(year, month)"
                                     >+</button>
                                 </div>
@@ -171,25 +178,23 @@ function deleteCell(cell: InterestRate) {
 
                             <!-- Filled cell -->
                             <template v-else>
-                                <div class="position-relative" style="cursor: pointer;" @click="startEdit(year, month)">
+                                <div class="position-relative rate-cell-clickable" @click="startEdit(year, month)">
                                     <div class="d-flex align-items-center gap-1 mb-1">
                                         <span
-                                            :class="['rounded-circle', 'd-inline-block', getCell(year, month)!.is_active ? 'bg-success' : 'bg-secondary']"
-                                            style="width: 6px; height: 6px; flex-shrink: 0;"
+                                            :class="['status-dot--xs', getCell(year, month)!.is_active ? 'bg-success' : 'bg-secondary']"
                                         ></span>
-                                        <span style="font-size: 0.7rem; line-height: 1.2;">
+                                        <span class="rate-cell-text">
                                             {{ formatFloat(getCell(year, month)!.late_rate) }}% mor.
                                         </span>
                                     </div>
-                                    <div style="font-size: 0.7rem; line-height: 1.2; padding-left: 10px;">
+                                    <div class="rate-cell-text" style="padding-left: 10px;">
                                         {{ formatFloat(getCell(year, month)!.current_rate) }}% cor.
                                     </div>
                                 </div>
                                 <div class="d-flex gap-1 mt-1" @click.stop>
                                     <button
                                         type="button"
-                                        class="btn btn-outline-secondary"
-                                        style="font-size: 0.6rem; padding: 1px 4px;"
+                                        class="btn btn-outline-secondary rate-action-btn"
                                         :title="getCell(year, month)!.is_active ? 'Desactivar' : 'Activar'"
                                         @click="toggleCellActive(getCell(year, month)!)"
                                     >

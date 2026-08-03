@@ -20,14 +20,13 @@ defineProps<{ property: Property }>();
             <span v-else class="badge-emerald flex-shrink-0"><span class="dot"></span>Activo</span>
         </div>
 
-        <p v-if="property.latest_record?.address" class="text-muted-priv mb-2" style="font-size: 0.8125rem;">
+        <p v-if="property.latest_record?.address" class="priv-card-meta mb-2">
             <i class="bi bi-geo-alt me-1"></i>{{ property.latest_record.address }}
         </p>
 
         <div
             v-if="property.latest_main_owner?.name"
-            class="text-muted-priv text-truncate pt-2"
-            style="font-size: 0.8125rem; border-top: 1px solid var(--priv-slate-100);"
+            class="priv-card-footer text-truncate"
         >
             <i class="bi bi-person me-1"></i>{{ property.latest_main_owner.name }}
         </div>

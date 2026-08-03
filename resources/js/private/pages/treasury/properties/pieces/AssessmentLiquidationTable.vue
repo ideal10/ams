@@ -149,23 +149,11 @@ function toggleAll() {
     <Teleport to="body">
         <div
             v-if="hoveredCaps"
-            style="
-                position: fixed;
-                z-index: 9999;
-                pointer-events: none;
-                max-width: 260px;
-                font-size: 0.875rem;
-                background-color: #ffffff;
-                border: 1px solid #dde2ea;
-                border-radius: 10px;
-                box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
-                padding: 0.7rem 0.85rem;
-                color: #1e293b;
-            "
+            class="priv-cap-tooltip"
             :style="{ top: capPopoverPos.y + 'px', left: capPopoverPos.x + 'px' }"
         >
             <div class="fw-semibold mb-1">Topes aplicados</div>
-            <div v-for="(cap, index) in hoveredCaps" :key="index" class="mb-1" style="color: #64748b;">
+            <div v-for="(cap, index) in hoveredCaps" :key="index" class="mb-1 text-muted-priv">
                 {{ capDescription(cap) }}
             </div>
         </div>

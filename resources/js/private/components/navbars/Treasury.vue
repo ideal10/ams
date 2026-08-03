@@ -33,14 +33,17 @@ const logoutUrl = '/private/logout';
 </script>
 
 <template>
-    <nav class="navbar navbar-expand-lg bg-dark navbar-dark border-bottom border-secondary px-3 py-1">
-        <span class="navbar-brand mb-0 fs-6 fw-semibold">{{ appName }}</span>
+    <nav class="priv-navbar">
+        <div class="priv-navbar__left">
+            <span class="priv-navbar__brand">
+                <span class="priv-navbar__mark">A</span>
+                <span class="priv-navbar__name">{{ appName }}</span>
+            </span>
 
-        <div class="collapse navbar-collapse">
-            <ul class="navbar-nav me-auto">
+            <ul class="priv-navbar__nav">
                 <li class="nav-item dropdown">
                     <button
-                        class="nav-link dropdown-toggle btn btn-link text-white"
+                        class="priv-nav-btn dropdown-toggle"
                         data-bs-toggle="dropdown"
                         data-bs-auto-close="outside"
                         aria-expanded="false"
@@ -50,121 +53,50 @@ const logoutUrl = '/private/logout';
 
                     <div class="dropdown-menu p-3" style="min-width: 580px;">
                         <div class="row g-0">
-                            <!-- Principal -->
                             <div class="col-4">
-                                <p class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.08em;">Principal</p>
-                                <span class="dropdown-item text-muted disabled px-1">Pagos Electrónicos</span>
+                                <span class="priv-nav-section-label">Principal</span>
+                                <span class="dropdown-item text-muted-priv disabled px-1">Pagos Electrónicos</span>
                             </div>
 
-                            <!-- Predial -->
                             <div class="col-4">
-                                <p class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.08em;">Predial</p>
-                                <Link
-                                    :href="propertiesIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(propertiesIndex()) }"
-                                >Predios</Link>
-                                <Link
-                                    :href="invoicesIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(invoicesIndex()) }"
-                                >Facturas</Link>
-                                <Link
-                                    :href="accountStatementsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(accountStatementsIndex()) }"
-                                >Estados de Cuenta</Link>
-                                <Link
-                                    :href="massInvoiceIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(massInvoiceIndex()) }"
-                                >Facturación Masiva</Link>
-                                <Link
-                                    :href="massAccountStatementIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(massAccountStatementIndex()) }"
-                                >Carteras</Link>
-                                <Link
-                                    :href="propertyDataImportsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(propertyDataImportsIndex()) }"
-                                >Importaciones IGAC</Link>
-                                <Link
-                                    :href="notificationsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(notificationsIndex()) }"
-                                >Notificaciones</Link>
-                                <Link
-                                    :href="propertyTaxIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(propertyTaxIndex()) }"
-                                >Impuesto Predial</Link>
+                                <span class="priv-nav-section-label">Predial</span>
+                                <Link :href="propertiesIndex()" class="dropdown-item px-1" :class="{ active: isActive(propertiesIndex()) }">Predios</Link>
+                                <Link :href="invoicesIndex()" class="dropdown-item px-1" :class="{ active: isActive(invoicesIndex()) }">Facturas</Link>
+                                <Link :href="accountStatementsIndex()" class="dropdown-item px-1" :class="{ active: isActive(accountStatementsIndex()) }">Estados de Cuenta</Link>
+                                <Link :href="massInvoiceIndex()" class="dropdown-item px-1" :class="{ active: isActive(massInvoiceIndex()) }">Facturación Masiva</Link>
+                                <Link :href="massAccountStatementIndex()" class="dropdown-item px-1" :class="{ active: isActive(massAccountStatementIndex()) }">Carteras</Link>
+                                <Link :href="propertyDataImportsIndex()" class="dropdown-item px-1" :class="{ active: isActive(propertyDataImportsIndex()) }">Importaciones IGAC</Link>
+                                <Link :href="notificationsIndex()" class="dropdown-item px-1" :class="{ active: isActive(notificationsIndex()) }">Notificaciones</Link>
+                                <Link :href="propertyTaxIndex()" class="dropdown-item px-1" :class="{ active: isActive(propertyTaxIndex()) }">Impuesto Predial</Link>
                             </div>
 
-                            <!-- Parámetros -->
                             <div class="col-4">
-                                <p class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.08em;">Parámetros</p>
-                                <Link
-                                    :href="fiscalUnitsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(fiscalUnitsIndex()) }"
-                                >Unidades Fiscales</Link>
-                                <Link
-                                    :href="propertyTypesIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(propertyTypesIndex()) }"
-                                >Tipos de Predio</Link>
-                                <Link
-                                    :href="interestRatesIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(interestRatesIndex()) }"
-                                >Tasas de Interés</Link>
-                                <Link
-                                    :href="incentiveDiscountsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(incentiveDiscountsIndex()) }"
-                                >Desc. Incentivo</Link>
-                                <Link
-                                    :href="interestDiscountsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(interestDiscountsIndex()) }"
-                                >Desc. Mora</Link>
-                                <span class="dropdown-item text-muted disabled px-1">Destinos Económicos</span>
-                                <Link
-                                    :href="statutesIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(statutesIndex()) }"
-                                >Estatutos</Link>
-                                <Link
-                                    :href="rateSettingsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(rateSettingsIndex()) }"
-                                >Tarifas</Link>
-                                <Link
-                                    :href="rateFiltersIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(rateFiltersIndex()) }"
-                                >Filtros de Tarifa</Link>
-                                <Link
-                                    :href="rateCapsIndex()"
-                                    class="dropdown-item px-1"
-                                    :class="{ active: isActive(rateCapsIndex()) }"
-                                >Topes de Tarifa</Link>
+                                <span class="priv-nav-section-label">Parámetros</span>
+                                <Link :href="fiscalUnitsIndex()" class="dropdown-item px-1" :class="{ active: isActive(fiscalUnitsIndex()) }">Unidades Fiscales</Link>
+                                <Link :href="propertyTypesIndex()" class="dropdown-item px-1" :class="{ active: isActive(propertyTypesIndex()) }">Tipos de Predio</Link>
+                                <Link :href="interestRatesIndex()" class="dropdown-item px-1" :class="{ active: isActive(interestRatesIndex()) }">Tasas de Interés</Link>
+                                <Link :href="incentiveDiscountsIndex()" class="dropdown-item px-1" :class="{ active: isActive(incentiveDiscountsIndex()) }">Desc. Incentivo</Link>
+                                <Link :href="interestDiscountsIndex()" class="dropdown-item px-1" :class="{ active: isActive(interestDiscountsIndex()) }">Desc. Mora</Link>
+                                <span class="dropdown-item text-muted-priv disabled px-1">Destinos Económicos</span>
+                                <Link :href="statutesIndex()" class="dropdown-item px-1" :class="{ active: isActive(statutesIndex()) }">Estatutos</Link>
+                                <Link :href="rateSettingsIndex()" class="dropdown-item px-1" :class="{ active: isActive(rateSettingsIndex()) }">Tarifas</Link>
+                                <Link :href="rateFiltersIndex()" class="dropdown-item px-1" :class="{ active: isActive(rateFiltersIndex()) }">Filtros de Tarifa</Link>
+                                <Link :href="rateCapsIndex()" class="dropdown-item px-1" :class="{ active: isActive(rateCapsIndex()) }">Topes de Tarifa</Link>
                             </div>
                         </div>
                     </div>
                 </li>
             </ul>
+        </div>
 
-            <div class="d-flex align-items-center gap-2 ms-auto">
-                <span class="text-white-50 small">{{ user?.name }}</span>
-                <Link
-                    :href="logoutUrl"
-                    method="post"
-                    as="button"
-                    class="btn btn-sm btn-outline-secondary text-white"
-                >Cerrar sesión</Link>
-            </div>
+        <div class="priv-navbar__right">
+            <span v-if="user?.name" class="priv-navbar__user">{{ user.name }}</span>
+            <Link
+                :href="logoutUrl"
+                method="post"
+                as="button"
+                class="btn btn-sm btn-outline-secondary"
+            >Cerrar sesión</Link>
         </div>
     </nav>
 </template>

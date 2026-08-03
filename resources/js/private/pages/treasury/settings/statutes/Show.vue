@@ -174,6 +174,10 @@ async function runDebug() {
 }
 </script>
 
+<style scoped>
+.badge-cursor-default { cursor: default; }
+</style>
+
 <template>
     <Layout :title="statute.name">
         <template #actions>
@@ -287,8 +291,7 @@ async function runDebug() {
                                 <span
                                     v-for="f in rate.filters"
                                     :key="f.id"
-                                    class="badge bg-info text-dark me-1"
-                                    style="font-size: 0.7rem; cursor: default;"
+                                    class="badge bg-info text-dark me-1 badge-xs badge-cursor-default"
                                     @mouseenter="(e) => showPopover(e, filterTypeLabels[f.type] ?? f.type, buildFilterDetail(f))"
                                     @mouseleave="hoveredModifier = null"
                                 >{{ filterTypeShortLabels[f.type] ?? f.type }}</span>
@@ -298,16 +301,15 @@ async function runDebug() {
                                 <span
                                     v-for="c in rate.caps"
                                     :key="c.id"
-                                    class="badge bg-warning text-dark me-1"
-                                    style="font-size: 0.7rem; cursor: default;"
+                                    class="badge bg-warning text-dark me-1 badge-xs badge-cursor-default"
                                     @mouseenter="(e) => showPopover(e, capTypeLabels[c.type] ?? c.type, buildCapDetail(c))"
                                     @mouseleave="hoveredModifier = null"
                                 >{{ capTypeShortLabels[c.type] ?? c.type }}</span>
                                 <span v-if="!rate.caps?.length" class="text-muted small">—</span>
                             </td>
                             <td class="text-center small">
-                                <span v-if="rate.has_interest" class="badge bg-light text-dark border me-1" style="font-size: 0.65rem;">Interés</span>
-                                <span v-if="rate.has_incentive_discount" class="badge bg-light text-dark border" style="font-size: 0.65rem;">Desc.</span>
+                                <span v-if="rate.has_interest" class="badge bg-light text-dark border me-1 badge-xs">Interés</span>
+                                <span v-if="rate.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc.</span>
                             </td>
                             <ActiveToggle
                                 v-model="rate.is_active"
@@ -328,7 +330,7 @@ async function runDebug() {
 
         <!-- Debug panel -->
         <div class="card mt-2">
-            <div class="card-header d-flex justify-content-between align-items-center" style="cursor: pointer;" @click="debugVisible = !debugVisible">
+            <div class="card-header card-header-toggle d-flex justify-content-between align-items-center" @click="debugVisible = !debugVisible">
                 <span class="fw-semibold small">Probar tarifas</span>
                 <span class="text-muted small">{{ debugVisible ? '▲ Ocultar' : '▼ Mostrar' }}</span>
             </div>
@@ -421,12 +423,11 @@ async function runDebug() {
     <Teleport to="body">
         <div
             v-if="hoveredModifier"
-            class="card shadow border small p-2"
-            style="position: fixed; z-index: 9999; pointer-events: none; max-width: 240px;"
+            class="priv-cap-tooltip"
             :style="{ top: popoverPos.y + 'px', left: popoverPos.x + 'px' }"
         >
             <div class="fw-semibold mb-1">{{ hoveredModifier.label }}</div>
-            <div class="text-muted">{{ hoveredModifier.detail }}</div>
+            <div class="text-muted-priv">{{ hoveredModifier.detail }}</div>
         </div>
     </Teleport>
 </template>

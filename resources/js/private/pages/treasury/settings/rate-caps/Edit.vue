@@ -75,8 +75,7 @@ async function runDebug() {
         <!-- Debug panel (outside form submission) -->
         <div class="card mt-2">
             <div
-                class="card-header d-flex justify-content-between align-items-center"
-                style="cursor: pointer;"
+                class="card-header card-header-toggle d-flex justify-content-between align-items-center"
                 @click="debugVisible = !debugVisible"
             >
                 <span class="fw-semibold small">Probar tope</span>
