@@ -19,6 +19,13 @@ class AccountStatementController extends Controller
 
         $accountStatement = AccountStatement::where('consecutive', $consecutive)->firstOrFail();
 
+        // FIXME: unlike index() below, this doesn't eager-load
+        // `assessments.details`. financiero's PredialAutorizadoController
+        // (create-authorized-invoice screen) needs each AssessmentDetail
+        // (predial/bomberil/ambiental/alumbrado, with rate caps and per-type
+        // interest/discount already applied) to rebuild its `liquidacion.
+        // vigencias` breakdown, and currently can't do so safely without it
+        // — see financiero's PredialAutorizadoController::getData().
         return response()->json($accountStatement->load('assessments'));
     }
 

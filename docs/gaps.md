@@ -454,7 +454,9 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 Not a v0.1→v0.2 parity gap in the usual sense — this is a new subsystem, added
 to replace v0.1's pattern of financiero (this app's legacy predecessor,
 `docker/dev/financiero/src`, still running in parallel for unmigrated
-domains) and AMS reaching directly into each other's databases. Full design
+domains) and AMS reaching directly into each other's databases. See
+`docs/financiero-bridge.md` for the feature guide (architecture, both
+directions, and how to add a new endpoint on either side). Full design
 context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
 
 **Current state (verified 2026-07-20):**
@@ -497,6 +499,54 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   clearance-certificate and debt-forgiveness gaps above — migrating them off
   legacy DB access and building their v0.2-native replacement can likely be
   done as one piece of work per feature.
+
+**financiero-side client hardening (2026-07-27 to 2026-07-30, in the
+`ams/financiero` repo):**
+
+- `ams/Client.php`: fixed a `TypeError` where a non-JSON response body made
+  `request()` return `null` against a declared `array` return type; now
+  throws `ApiException` instead. Guzzle calls have finite `connect_timeout`
+  (5s) / `timeout` (30s), and both `RequestException` (has a response) and
+  bare `GuzzleException` (connection-level failure, no response) are caught
+  and normalized into `ApiException`.
+- `ams/Helpers.php`: `ams_env()` reads `$_ENV`/`$_SERVER`/`getenv()` in that
+  order and throws on any missing required bridge config (no silent
+  defaults). `ams_require_inbound_token()` (guards financiero's own
+  `api/*.php` inbound surface) now falls back to
+  `$_SERVER['REDIRECT_HTTP_AUTHORIZATION']`/`getallheaders()` when
+  `HTTP_AUTHORIZATION` is absent, since financiero's Apache+mod_php stack
+  doesn't populate it by default; `.htaccess` now also enables
+  `CGIPassAuth` so the header reaches PHP in the first place.
+- Call sites hardened with `try { ... } catch (\AMS\ApiException $e)`
+  (friendly degradation instead of an uncaught fatal): both embed pages plus
+  `teso-buscapredial.php`, `teso-causacionpredial.php`,
+  `teso-exogena1476.php`/`teso-exogena1476excel.php`,
+  `teso-gestionclasificacionpredial.php`, `teso-historicoPredialPdf.php`,
+  `teso-paz-y-salvo.php`,
+  `tesoreria/historico_predial/buscar/teso-historicoBuscar.php`,
+  `tesoreria/predial_abonos/crear/teso-abonosPredialCrear.php`,
+  `tesoreria/predial_acuerdos/editar/teso-acuerdosPredialEditar.php`,
+  `tesoreria/reconocimiento_predial/buscar/teso-reconocimientoPredial.php`,
+  and `Controladores/GestionHumana/Procesos/Nomina/Validar/Validar.php`
+  (falls back to an empty format array on `ApiException` in `validData()`).
+  `teso-buscapredial.php`'s invoice soft-delete was also reordered to call
+  AMS before mutating local state, closing a split-brain risk on failure.
+- **Still unguarded (confirmed 2026-08-03, no try/catch around an `\AMS\...`
+  call — any AMS outage/500 surfaces as an uncaught fatal on these pages)**:
+  `hum-ams-raw_planillas.php`, `teso-amd-updateigac.php`,
+  `teso-ams-cartera_predials.php`, `teso-ams-estadocuentas.php`,
+  `teso-ams-estatutos.php`, `teso-ams-facturapredials.php`,
+  `teso-ams-facturasmasivas.php`, `teso-ams-facturaspersuasivas.php`,
+  `teso-ams-prescripcion.php`, `teso-ams-updateigac.php`,
+  `teso-ams-uploadigac.php`, `tesoreria/predial_abonos/crear/LiquidacionTrait.php`.
+  `teso-anularecibocaja.php`, `teso-recibocaja.php`,
+  `tesoreria/predial_acuerdos/crear/teso-acuerdosPredialCrear.php`,
+  `tesoreria/predial_otros/models/PredialAutorizadoModel.php`, and
+  `vue/herramientas_mipg/entidad/mipg-infoEntidad.php` already catch
+  `ApiException` and were not part of this pass.
+- No automated tests exist yet on the financiero side for the `\AMS`
+  namespace itself (no PHPUnit setup in that repo as of this writing) — the
+  hardening above is unverified by anything beyond manual review/use.
 
 **Admin surface reduced (2026-07-21):** `legacy_database_credentials` was
 removed from `StoreTenantRequest`/`UpdateTenantRequest` and the admin

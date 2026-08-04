@@ -328,8 +328,11 @@ Los bloques compartidos de plantillas viven en
   (programado diariamente) hace soft-delete de facturas sin pagar pasada su
   fecha de vencimiento.
 - **Código de barras GS1-128:** generado por `PropertyTaxBarcodeService` al
-  crear la factura, leyendo la configuración bancaria desde Financiero
-  (`codigosbarras`). Null-safe cuando Financiero no está configurado.
+  crear la factura, leyendo la configuración bancaria (`codigo`, `codini`)
+  desde Financiero (`codigosbarras`). Null-safe cuando Financiero no está
+  configurado. Existe un único formato de código de barras fijo; se eliminó
+  la ramificación de formatos basada en `tipo_barras`, ya que solo un
+  formato está en uso.
 
 ### Reglas de la Factura de Cobro Persuasivo
 

@@ -465,9 +465,12 @@ integration is unavailable).
 
 - **Barcode**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`
   builds the GS1-128 payment barcode (`barcode_bytes` raw, `barcode_string`
-  human-readable) at invoice creation, reading the bank configuration from
-  the Financiero `codigosbarras` table. Null-safe when Financiero is not
-  configured for the tenant.
+  human-readable) at invoice creation, reading the bank configuration
+  (`codigo`, `codini`) from the Financiero `codigosbarras` table. Null-safe
+  when Financiero is not configured for the tenant. There is a single fixed
+  barcode format (AI 8020 consecutive segment `1` + 7-digit consecutive, AI
+  3900 8-digit amount, AI 96 due date); the legacy `tipo_barras`-based
+  format branching was removed since only one format is in use.
 - **Pending-invoice overlap**: a normal invoice cannot be generated when any
   of its fiscal years appears on a pending (unpaid, unexpired, not annulled)
   invoice of the same property. The mass-generation job bypasses the check.
