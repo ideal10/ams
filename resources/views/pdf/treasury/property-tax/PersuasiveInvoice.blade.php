@@ -1,12 +1,13 @@
 @php
     use App\Private\Helpers\Treasury\TreasuryLogoHelper;
     use App\Private\Helpers\Treasury\TreasurySignatureHelper;
+    use App\Private\Support\Money\MoneyFactory;
     use Illuminate\Support\Number;
 
     $assessments = $invoice->assessments->sortByDesc('fiscal_year')->values();
 
-    $grandTotal = (float) $invoice->amount;
-    $debtInWords = Number::spell((int) round($grandTotal), locale: 'es').' pesos';
+    $grandTotal = (int) MoneyFactory::toWholeUnitDecimalString($invoice->amount);
+    $debtInWords = Number::spell($grandTotal, locale: 'es').' pesos';
     $formalDate = 'a los '.Number::spell($invoice->created_at->day, locale: 'es')
         .' ('.$invoice->created_at->day.') días de '.$invoice->created_at->locale('es')->translatedFormat('F')
         .' del ('.$invoice->created_at->year.')';
@@ -198,32 +199,32 @@
                             $fireDetail = $assessment->fire_department_detail;
                             $environmentalDetail = $assessment->environmental_detail;
 
-                            $grossPredial = ($propertyDetail?->net_amount ?? 0)
-                                + ($propertyDetail?->incentive_discount ?? 0)
-                                + ($propertyDetail?->interest_discount ?? 0)
-                                + ($fireDetail?->interest_discount ?? 0)
-                                + ($environmentalDetail?->interest_discount ?? 0);
+                            $grossPredial = ($propertyDetail?->net_amount ?? MoneyFactory::zero())
+                                ->add($propertyDetail?->incentive_discount ?? MoneyFactory::zero())
+                                ->add($propertyDetail?->interest_discount ?? MoneyFactory::zero())
+                                ->add($fireDetail?->interest_discount ?? MoneyFactory::zero())
+                                ->add($environmentalDetail?->interest_discount ?? MoneyFactory::zero());
 
-                            $sobretasa = ($fireDetail?->net_amount ?? 0)
-                                + ($fireDetail?->interest ?? 0)
-                                + ($environmentalDetail?->net_amount ?? 0)
-                                + ($environmentalDetail?->interest ?? 0);
+                            $sobretasa = ($fireDetail?->net_amount ?? MoneyFactory::zero())
+                                ->add($fireDetail?->interest ?? MoneyFactory::zero())
+                                ->add($environmentalDetail?->net_amount ?? MoneyFactory::zero())
+                                ->add($environmentalDetail?->interest ?? MoneyFactory::zero());
 
-                            $descuento = ($propertyDetail?->incentive_discount ?? 0)
-                                + ($propertyDetail?->interest_discount ?? 0)
-                                + ($fireDetail?->interest_discount ?? 0)
-                                + ($environmentalDetail?->interest_discount ?? 0);
+                            $descuento = ($propertyDetail?->incentive_discount ?? MoneyFactory::zero())
+                                ->add($propertyDetail?->interest_discount ?? MoneyFactory::zero())
+                                ->add($fireDetail?->interest_discount ?? MoneyFactory::zero())
+                                ->add($environmentalDetail?->interest_discount ?? MoneyFactory::zero());
                         @endphp
                         <tr>
                             <td class="fs-s-1 text-center">{{ $assessment->fiscal_year }}</td>
                             <td class="fs-s-1 text-center">PREDIAL</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->record?->appraisal_value ?? 0, 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? MoneyFactory::zero()), 0, thousands_separator: '.') }}</td>
                             <td class="fs-s-1 text-center">{{ $propertyDetail?->rate?->value }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($grossPredial, 0, thousands_separator: '.') }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->interest ?? 0, 0, thousands_separator: '.') }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($sobretasa, 0, thousands_separator: '.') }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">{{ $descuento > 0 ? '$'.number_format($descuento, 0, thousands_separator: '.') : '' }}</td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->total, 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($grossPredial), 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest ?? MoneyFactory::zero()), 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($sobretasa), 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">{{ $descuento->isPositive() ? '$'.number_format(MoneyFactory::toWholeUnitDecimalString($descuento), 0, thousands_separator: '.') : '' }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->total), 0, thousands_separator: '.') }}</td>
                         </tr>
                     @endforeach
 
@@ -240,25 +241,25 @@
                             <td class="fs-s-1"></td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_predial !== null)
-                                    ${{ number_format($invoice->prior_years_predial, 0, thousands_separator: '.') }}
+                                    ${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_predial), 0, thousands_separator: '.') }}
                                 @endif
                             </td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_interest !== null)
-                                    ${{ number_format($invoice->prior_years_interest, 0, thousands_separator: '.') }}
+                                    ${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_interest), 0, thousands_separator: '.') }}
                                 @endif
                             </td>
                             <td class="fs-s-1" style="white-space: nowrap;">
                                 @if($invoice->prior_years_sobretasa !== null)
-                                    ${{ number_format($invoice->prior_years_sobretasa, 0, thousands_separator: '.') }}
+                                    ${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_sobretasa), 0, thousands_separator: '.') }}
                                 @endif
                             </td>
                             <td class="fs-s-1" style="white-space: nowrap;">
-                                @if($invoice->prior_years_descuento !== null && $invoice->prior_years_descuento > 0)
-                                    ${{ number_format($invoice->prior_years_descuento, 0, thousands_separator: '.') }}
+                                @if($invoice->prior_years_descuento !== null && $invoice->prior_years_descuento->isPositive())
+                                    ${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_descuento), 0, thousands_separator: '.') }}
                                 @endif
                             </td>
-                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($invoice->prior_years_amount, 0, thousands_separator: '.') }}</td>
+                            <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_amount), 0, thousands_separator: '.') }}</td>
                         </tr>
                     @endif
 

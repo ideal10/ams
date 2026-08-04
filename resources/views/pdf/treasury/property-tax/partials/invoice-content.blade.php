@@ -1,5 +1,6 @@
 @php
     use App\Private\Helpers\Treasury\AssessmentLiquidationTable;
+    use App\Private\Support\Money\MoneyFactory;
     use Milon\Barcode\Facades\DNS1DFacade;
 
     // v0.1 pagination: 27 vigencia rows per page, stubs fit under a table of <= 7 rows.
@@ -115,13 +116,13 @@
                 </td>
                 <td class="text-right">
                     <p class="fs-0 vertical-top fw-bold">Valor</p>
-                    <p class="fs-0">${{ number_format($invoice->amount, 0, ',', '.') }}</p>
+                    <p class="fs-0">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0, ',', '.') }}</p>
                 </td>
             </tr>
-            @if($invoice->administrative_charge)
+            @if($invoice->administrative_charge && ! $invoice->administrative_charge->isZero())
                 <tr>
                     <td class="fs-0 fw-bold" colspan="2">Cargo administrativo (incluido en el valor)</td>
-                    <td class="fs-0 text-right">${{ number_format($invoice->administrative_charge, 0, ',', '.') }}</td>
+                    <td class="fs-0 text-right">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->administrative_charge), 0, ',', '.') }}</td>
                 </tr>
             @endif
             @if($invoice->paid_at)

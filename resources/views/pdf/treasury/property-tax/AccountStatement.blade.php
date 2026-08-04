@@ -1,5 +1,6 @@
 @php
     use App\Private\Helpers\Treasury\AssessmentLiquidationTable;
+    use App\Private\Support\Money\MoneyFactory;
 
     // v0.1 pagination: 10 vigencia rows per page (limite 9, zero-based).
     $rowsPerPage = 10;
@@ -89,7 +90,7 @@
                             </td>
                             <td>
                                 <p class="fs-1 vertical-top fw-bold">Avaluo vigente</p>
-                                <p>${{ number_format($latestRecord?->appraisal_value ?? 0, 0, ',', '.') }}</p>
+                                <p>${{ number_format(MoneyFactory::toWholeUnitDecimalString($latestRecord?->appraisal_value ?? MoneyFactory::zero()), 0, ',', '.') }}</p>
                             </td>
                         </tr>
                         <tr class="bg-primary">
@@ -175,20 +176,20 @@
                 </tr>
                 <tbody>
                     <tr>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['predial'], 0, ',', '.') }}</td>
+                        <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['predial']), 0, ',', '.') }}</td>
                         @if($flags['bomberil'])
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['bomberil'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['bomberil']), 0, ',', '.') }}</td>
                         @endif
                         @if($flags['ambiental'])
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['ambiental'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['ambiental']), 0, ',', '.') }}</td>
                         @endif
                         @if($flags['alumbrado'])
-                            <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['alumbrado'], 0, ',', '.') }}</td>
+                            <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['alumbrado']), 0, ',', '.') }}</td>
                         @endif
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['predial_intereses'], 0, ',', '.') }}</td>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['predial_descuento_intereses'], 0, ',', '.') }}</td>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['sobretasas_intereses'], 0, ',', '.') }}</td>
-                        <td class="fs-0" style="white-space: nowrap;">${{ number_format($totals['total'], 0, ',', '.') }}</td>
+                        <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['predial_intereses']), 0, ',', '.') }}</td>
+                        <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['predial_descuento_intereses']), 0, ',', '.') }}</td>
+                        <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['sobretasas_intereses']), 0, ',', '.') }}</td>
+                        <td class="fs-0" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($totals['total']), 0, ',', '.') }}</td>
                     </tr>
                 </tbody>
             </table>

@@ -1,3 +1,7 @@
+@php
+    use App\Private\Support\Money\MoneyFactory;
+@endphp
+
 @include('pdf.treasury.partials.tenant-footer', [
     'document_created_at' => $clearanceCertificate->created_at,
     'document_ip' => $clearanceCertificate->ip,
@@ -32,7 +36,7 @@
                     de documento {{ $main_owner?->identification_number }}, denominado
                     {{ $latest_record?->address }}, con una extensión de {{ $latest_record?->hectares }}
                     hectáreas, {{ $latest_record?->square_meters }} metros y {{ $latest_record?->built_area }}
-                    m2 construidos, avalúo de ${{ number_format($latest_record?->appraisal_value ?? 0, 0, ',', '.') }},
+                    m2 construidos, avalúo de ${{ number_format(MoneyFactory::toWholeUnitDecimalString($latest_record?->appraisal_value ?? MoneyFactory::zero()), 0, ',', '.') }},
                     se halla a PAZ Y SALVO con el Tesoro Municipal por concepto de IMPUESTO PREDIAL hasta el
                     {{ $clearanceCertificate->valid_until?->locale('es')->isoFormat('D \d\e MMMM \d\e YYYY') }}.
                     No se genera cobro por valorización para la vigencia actual ni vigencias anteriores.
