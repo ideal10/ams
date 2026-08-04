@@ -8,7 +8,7 @@ export type PropertyTaxRateSetting = {
     id?: number;
     type: string;
     value: number;
-    min_value: number | null;
+    min_value: string | null;
     divisor: number | null;
     applies_from_year: number;
     applies_to_year: number | null;
