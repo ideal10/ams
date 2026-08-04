@@ -3,6 +3,8 @@
 namespace App\Private\Helpers\Treasury;
 
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Support\Money\MoneyFactory;
+use Money\Money;
 
 /**
  * Column flags and totals for the v0.1-style liquidation tables rendered by
@@ -39,9 +41,9 @@ class AssessmentLiquidationTable
 
             // v0.1 triggered these columns on the predial discounts only.
             $flags['descuento_interes'] = $flags['descuento_interes']
-                || ($assessment->property_detail?->interest_discount ?? 0) > 0;
+                || ($assessment->property_detail?->interest_discount?->isPositive() ?? false);
             $flags['descuento_incentivo'] = $flags['descuento_incentivo']
-                || ($assessment->property_detail?->incentive_discount ?? 0) > 0;
+                || ($assessment->property_detail?->incentive_discount?->isPositive() ?? false);
         }
 
         return $flags;
@@ -51,24 +53,24 @@ class AssessmentLiquidationTable
      * Column totals across all assessments, keyed by the printed column.
      *
      * @param  iterable<Assessment>  $assessments
-     * @return array{predial: float, predial_descuento: float, predial_intereses: float, predial_descuento_intereses: float, bomberil: float, bomberil_intereses: float, bomberil_descuento_intereses: float, ambiental: float, ambiental_intereses: float, ambiental_descuento_intereses: float, alumbrado: float, sobretasas_intereses: float, total: float}
+     * @return array{predial: Money, predial_descuento: Money, predial_intereses: Money, predial_descuento_intereses: Money, bomberil: Money, bomberil_intereses: Money, bomberil_descuento_intereses: Money, ambiental: Money, ambiental_intereses: Money, ambiental_descuento_intereses: Money, alumbrado: Money, sobretasas_intereses: Money, total: Money}
      */
     public static function totals(iterable $assessments): array
     {
         $totals = [
-            'predial' => 0.0,
-            'predial_descuento' => 0.0,
-            'predial_intereses' => 0.0,
-            'predial_descuento_intereses' => 0.0,
-            'bomberil' => 0.0,
-            'bomberil_intereses' => 0.0,
-            'bomberil_descuento_intereses' => 0.0,
-            'ambiental' => 0.0,
-            'ambiental_intereses' => 0.0,
-            'ambiental_descuento_intereses' => 0.0,
-            'alumbrado' => 0.0,
-            'sobretasas_intereses' => 0.0,
-            'total' => 0.0,
+            'predial' => MoneyFactory::zero(),
+            'predial_descuento' => MoneyFactory::zero(),
+            'predial_intereses' => MoneyFactory::zero(),
+            'predial_descuento_intereses' => MoneyFactory::zero(),
+            'bomberil' => MoneyFactory::zero(),
+            'bomberil_intereses' => MoneyFactory::zero(),
+            'bomberil_descuento_intereses' => MoneyFactory::zero(),
+            'ambiental' => MoneyFactory::zero(),
+            'ambiental_intereses' => MoneyFactory::zero(),
+            'ambiental_descuento_intereses' => MoneyFactory::zero(),
+            'alumbrado' => MoneyFactory::zero(),
+            'sobretasas_intereses' => MoneyFactory::zero(),
+            'total' => MoneyFactory::zero(),
         ];
 
         foreach ($assessments as $assessment) {
@@ -77,19 +79,19 @@ class AssessmentLiquidationTable
             $environmental = $assessment->environmental_detail;
             $lighting = $assessment->street_lighting_detail;
 
-            $totals['predial'] += $property?->net_amount ?? 0;
-            $totals['predial_descuento'] += (float) ($property?->incentive_discount ?? 0);
-            $totals['predial_intereses'] += (float) ($property?->interest ?? 0);
-            $totals['predial_descuento_intereses'] += (float) ($property?->interest_discount ?? 0);
-            $totals['bomberil'] += $fire?->net_amount ?? 0;
-            $totals['bomberil_intereses'] += (float) ($fire?->interest ?? 0);
-            $totals['bomberil_descuento_intereses'] += (float) ($fire?->interest_discount ?? 0);
-            $totals['ambiental'] += $environmental?->net_amount ?? 0;
-            $totals['ambiental_intereses'] += (float) ($environmental?->interest ?? 0);
-            $totals['ambiental_descuento_intereses'] += (float) ($environmental?->interest_discount ?? 0);
-            $totals['alumbrado'] += $lighting?->net_amount ?? 0;
-            $totals['sobretasas_intereses'] += $assessment->surcharge_interest;
-            $totals['total'] += (float) $assessment->total;
+            $totals['predial'] = $totals['predial']->add($property?->net_amount ?? MoneyFactory::zero());
+            $totals['predial_descuento'] = $totals['predial_descuento']->add($property?->incentive_discount ?? MoneyFactory::zero());
+            $totals['predial_intereses'] = $totals['predial_intereses']->add($property?->interest ?? MoneyFactory::zero());
+            $totals['predial_descuento_intereses'] = $totals['predial_descuento_intereses']->add($property?->interest_discount ?? MoneyFactory::zero());
+            $totals['bomberil'] = $totals['bomberil']->add($fire?->net_amount ?? MoneyFactory::zero());
+            $totals['bomberil_intereses'] = $totals['bomberil_intereses']->add($fire?->interest ?? MoneyFactory::zero());
+            $totals['bomberil_descuento_intereses'] = $totals['bomberil_descuento_intereses']->add($fire?->interest_discount ?? MoneyFactory::zero());
+            $totals['ambiental'] = $totals['ambiental']->add($environmental?->net_amount ?? MoneyFactory::zero());
+            $totals['ambiental_intereses'] = $totals['ambiental_intereses']->add($environmental?->interest ?? MoneyFactory::zero());
+            $totals['ambiental_descuento_intereses'] = $totals['ambiental_descuento_intereses']->add($environmental?->interest_discount ?? MoneyFactory::zero());
+            $totals['alumbrado'] = $totals['alumbrado']->add($lighting?->net_amount ?? MoneyFactory::zero());
+            $totals['sobretasas_intereses'] = $totals['sobretasas_intereses']->add($assessment->surcharge_interest);
+            $totals['total'] = $totals['total']->add($assessment->total);
         }
 
         return $totals;

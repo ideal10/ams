@@ -6,7 +6,8 @@ use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
 use App\Private\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
-use PHPUnit\Framework\TestCase;
+use App\Private\Support\Money\MoneyFactory;
+use Tests\TestCase;
 
 class AssessmentLiquidationTableTest extends TestCase
 {
@@ -32,9 +33,9 @@ class AssessmentLiquidationTableTest extends TestCase
         $withoutNetValue = new AssessmentDetail(['value' => 100, 'incentive_discount' => 10]);
         $withoutDiscount = new AssessmentDetail(['value' => 100]);
 
-        $this->assertSame(85.0, $withNetValue->net_amount);
-        $this->assertSame(90.0, $withoutNetValue->net_amount);
-        $this->assertSame(100.0, $withoutDiscount->net_amount);
+        $this->assertSame('85.00', MoneyFactory::toDecimalString($withNetValue->net_amount));
+        $this->assertSame('90.00', MoneyFactory::toDecimalString($withoutNetValue->net_amount));
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($withoutDiscount->net_amount));
     }
 
     public function test_detail_accessors_resolve_by_rate_setting_type(): void
@@ -45,11 +46,11 @@ class AssessmentLiquidationTableTest extends TestCase
             ['type' => RateSettingType::ENVIRONMENTAL->value, 'value' => 10, 'interest' => 2],
         ]);
 
-        $this->assertSame(100.0, $assessment->property_detail->net_amount);
-        $this->assertSame(20.0, $assessment->fire_department_detail->net_amount);
-        $this->assertSame(10.0, $assessment->environmental_detail->net_amount);
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($assessment->property_detail->net_amount));
+        $this->assertSame('20.00', MoneyFactory::toDecimalString($assessment->fire_department_detail->net_amount));
+        $this->assertSame('10.00', MoneyFactory::toDecimalString($assessment->environmental_detail->net_amount));
         $this->assertNull($assessment->street_lighting_detail);
-        $this->assertSame(5.0, $assessment->surcharge_interest);
+        $this->assertSame('5.00', MoneyFactory::toDecimalString($assessment->surcharge_interest));
     }
 
     public function test_flags_trigger_on_predial_discounts_only(): void
@@ -94,18 +95,18 @@ class AssessmentLiquidationTableTest extends TestCase
 
         $totals = AssessmentLiquidationTable::totals($assessments);
 
-        $this->assertSame(140.0, $totals['predial']);
-        $this->assertSame(10.0, $totals['predial_descuento']);
-        $this->assertSame(12.0, $totals['predial_intereses']);
-        $this->assertSame(2.0, $totals['predial_descuento_intereses']);
-        $this->assertSame(20.0, $totals['bomberil']);
-        $this->assertSame(3.0, $totals['bomberil_intereses']);
-        $this->assertSame(1.0, $totals['bomberil_descuento_intereses']);
-        $this->assertSame(10.0, $totals['ambiental']);
-        $this->assertSame(2.0, $totals['ambiental_intereses']);
-        $this->assertSame(1.0, $totals['ambiental_descuento_intereses']);
-        $this->assertSame(15.0, $totals['alumbrado']);
-        $this->assertSame(5.0, $totals['sobretasas_intereses']);
-        $this->assertSame(200.0, $totals['total']);
+        $this->assertSame('140.00', MoneyFactory::toDecimalString($totals['predial']));
+        $this->assertSame('10.00', MoneyFactory::toDecimalString($totals['predial_descuento']));
+        $this->assertSame('12.00', MoneyFactory::toDecimalString($totals['predial_intereses']));
+        $this->assertSame('2.00', MoneyFactory::toDecimalString($totals['predial_descuento_intereses']));
+        $this->assertSame('20.00', MoneyFactory::toDecimalString($totals['bomberil']));
+        $this->assertSame('3.00', MoneyFactory::toDecimalString($totals['bomberil_intereses']));
+        $this->assertSame('1.00', MoneyFactory::toDecimalString($totals['bomberil_descuento_intereses']));
+        $this->assertSame('10.00', MoneyFactory::toDecimalString($totals['ambiental']));
+        $this->assertSame('2.00', MoneyFactory::toDecimalString($totals['ambiental_intereses']));
+        $this->assertSame('1.00', MoneyFactory::toDecimalString($totals['ambiental_descuento_intereses']));
+        $this->assertSame('15.00', MoneyFactory::toDecimalString($totals['alumbrado']));
+        $this->assertSame('5.00', MoneyFactory::toDecimalString($totals['sobretasas_intereses']));
+        $this->assertSame('200.00', MoneyFactory::toDecimalString($totals['total']));
     }
 }
