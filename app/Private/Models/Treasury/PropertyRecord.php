@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use Carbon\CarbonInterface;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Money\Money;
 
 /**
  * Property Record
@@ -21,7 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $legacy_avaluo_id
  * @property int $fiscal_year
  * @property string $address
- * @property float $appraisal_value
+ * @property Money $appraisal_value
  * @property int $stratum
  * @property float|null $hectares
  * @property float|null $square_meters
@@ -62,6 +64,7 @@ class PropertyRecord extends Model
     {
         return [
             'fiscal_year' => 'integer',
+            'appraisal_value' => MoneyCast::class,
             'paid_at' => 'datetime',
         ];
     }

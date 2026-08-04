@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\PrivateUser;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
@@ -40,7 +41,7 @@ class PaymentReceipt extends Model
     protected function casts(): array
     {
         return [
-            'amount' => 'decimal:2',
+            'amount' => MoneyCast::class,
             'reversed_at' => 'datetime',
         ];
     }

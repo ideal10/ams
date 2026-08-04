@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -38,7 +39,7 @@ class AgreementInstallment extends Model
         return [
             'due_date' => 'date',
             'paid_at' => 'datetime',
-            'amount' => 'decimal:2',
+            'amount' => MoneyCast::class,
         ];
     }
 

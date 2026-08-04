@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Traits\HasActiveState;
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Collection;
+use Money\Money;
 
 /**
  * Property Tax Rate Setting
@@ -19,7 +21,7 @@ use Illuminate\Support\Collection;
  * @property bool $is_active
  * @property string $type The type of tax (e.g., property, fire_department, environmental, street_lightning)
  * @property float $value The tax rate value
- * @property float|null $min_value The minimum result value for the rate
+ * @property Money|null $min_value The minimum result value for the rate
  * @property float $divisor A divisor for the rate, e.g., 100 for percentage rates
  * @property int $applies_from_year
  * @property int|null $applies_to_year
@@ -60,6 +62,13 @@ class RateSetting extends Model
         'parent_rate_id',
         'parent_rate_type',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'min_value' => MoneyCast::class,
+        ];
+    }
 
     public function statute(): BelongsTo
     {

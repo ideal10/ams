@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Money\Money;
 
 /**
  * Property Tax Persuasive Invoice
@@ -23,21 +25,21 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $property_id
  * @property string $persuasive_invoice_generation_id
  * @property int $consecutive
- * @property float $amount
- * @property float|null $administrative_charge
+ * @property Money $amount
+ * @property Money|null $administrative_charge
  * @property array<int> $years
  * @property CarbonInterface $due_date
  * @property string|null $barcode_string
  * @property string|null $barcode_bytes
  * @property string|null $ip
  * @property CarbonInterface|null $paid_at
- * @property float|null $prior_years_amount
+ * @property Money|null $prior_years_amount
  * @property int|null $prior_years_from
  * @property int|null $prior_years_to
- * @property float|null $prior_years_predial
- * @property float|null $prior_years_interest
- * @property float|null $prior_years_sobretasa
- * @property float|null $prior_years_descuento
+ * @property Money|null $prior_years_predial
+ * @property Money|null $prior_years_interest
+ * @property Money|null $prior_years_sobretasa
+ * @property Money|null $prior_years_descuento
  * @property Collection $assessments
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -57,12 +59,13 @@ class PersuasiveInvoice extends Model
             'years' => 'array',
             'due_date' => 'datetime',
             'paid_at' => 'datetime',
-            'administrative_charge' => 'decimal:2',
-            'prior_years_amount' => 'decimal:2',
-            'prior_years_predial' => 'decimal:2',
-            'prior_years_interest' => 'decimal:2',
-            'prior_years_sobretasa' => 'decimal:2',
-            'prior_years_descuento' => 'decimal:2',
+            'amount' => MoneyCast::class,
+            'administrative_charge' => MoneyCast::class,
+            'prior_years_amount' => MoneyCast::class,
+            'prior_years_predial' => MoneyCast::class,
+            'prior_years_interest' => MoneyCast::class,
+            'prior_years_sobretasa' => MoneyCast::class,
+            'prior_years_descuento' => MoneyCast::class,
         ];
     }
 

@@ -4,7 +4,9 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\InterestRate;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
+use Money\Money;
 
 class LateInterestCalculator
 {
@@ -84,13 +86,16 @@ class LateInterestCalculator
     /**
      * Calculate the late interest for a given value, using the specified dates.
      *
-     * @param  float  $value  The amount to calculate interest for.
-     * @return float The calculated late interest.
+     * @param  Money  $value  The amount to calculate interest for.
+     * @return Money The calculated late interest.
      */
-    public function calculate(float $value): float
+    public function calculate(Money $value): Money
     {
-        return currency_round(
-            ($value * $this->getDailyRate() * $this->getDaysOfDelay()) / 100.0
-        );
+        $interest = $value
+            ->multiply((string) $this->getDailyRate(), Money::ROUND_HALF_UP)
+            ->multiply((string) $this->getDaysOfDelay(), Money::ROUND_HALF_UP)
+            ->divide(100, Money::ROUND_HALF_UP);
+
+        return MoneyFactory::ceilToMajorUnit($interest);
     }
 }

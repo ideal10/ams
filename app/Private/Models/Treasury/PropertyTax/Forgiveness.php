@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -42,7 +43,7 @@ class Forgiveness extends Model
     {
         return [
             'years' => 'array',
-            'amount' => 'decimal:2',
+            'amount' => MoneyCast::class,
         ];
     }
 

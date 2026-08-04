@@ -4,6 +4,7 @@ namespace App\Private\Callables\Treasury\PropertyTax;
 
 use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Support\Money\MoneyFactory;
 
 class RateFilterCallables
 {
@@ -33,7 +34,9 @@ class RateFilterCallables
             /** @var ?FiscalUnitRange $fiscalUnitRange */
             $fiscalUnitRange = FiscalUnitRange::find($id);
 
-            if ($fiscalUnitRange !== null && $fiscalUnitRange->isInRange($record->appraisal_value)) {
+            $appraisalValue = (float) MoneyFactory::toDecimalString($record->appraisal_value);
+
+            if ($fiscalUnitRange !== null && $fiscalUnitRange->isInRange($appraisalValue)) {
                 return true;
             }
         }

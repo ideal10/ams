@@ -9,9 +9,11 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Money\Money;
 
 class PropertyTaxCalculationService
 {
@@ -125,13 +127,13 @@ class PropertyTaxCalculationService
             $rows[] = [
                 'id' => $detail->id,
                 'type' => $detail->type,
-                'gross_value' => $detail->gross_value,
-                'value' => $detail->value,
-                'incentive_discount' => $detail->incentive_discount,
-                'net_value' => $detail->net_value,
-                'interest' => $detail->interest,
-                'interest_discount' => $detail->interest_discount,
-                'total' => $detail->total,
+                'gross_value' => $this->toNullableDecimalString($detail->gross_value),
+                'value' => $this->toNullableDecimalString($detail->value),
+                'incentive_discount' => $this->toNullableDecimalString($detail->incentive_discount),
+                'net_value' => $this->toNullableDecimalString($detail->net_value),
+                'interest' => $this->toNullableDecimalString($detail->interest),
+                'interest_discount' => $this->toNullableDecimalString($detail->interest_discount),
+                'total' => $this->toNullableDecimalString($detail->total),
                 'rate_id' => $detail->rate_id,
                 'assessment_id' => $detail->assessment_id,
                 'created_at' => $now,
@@ -144,5 +146,15 @@ class PropertyTaxCalculationService
         }
 
         return $assessment;
+    }
+
+    /**
+     * `AssessmentDetail::insert()` is a raw query-builder bulk insert, which
+     * bypasses `MoneyCast` — so Money values must be converted to decimal
+     * strings before reaching it.
+     */
+    protected function toNullableDecimalString(?Money $money): ?string
+    {
+        return $money === null ? null : MoneyFactory::toDecimalString($money);
     }
 }
