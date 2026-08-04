@@ -2,14 +2,17 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\PrivateUser;
 use App\Private\Services\Treasury\PaymentReconciliationService;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Money\Money;
 
 /**
  * Property Tax Agreement Payment ("abono")
@@ -23,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $id
  * @property string $agreement_id
  * @property int $consecutive
- * @property float $amount
+ * @property Money $amount
  * @property string|null $ip
  * @property string|null $private_user_id
  * @property CarbonInterface|null $reversed_at
@@ -41,7 +44,7 @@ class AgreementPayment extends Model
     protected function casts(): array
     {
         return [
-            'amount' => 'decimal:2',
+            'amount' => MoneyCast::class,
             'reversed_at' => 'datetime',
         ];
     }
@@ -97,7 +100,7 @@ class AgreementPayment extends Model
                 ->whereNull('property_tax_agreement_payments.reversed_at')
                 ->sum('property_tax_agreement_payment_installments.amount');
 
-            if (bccomp((string) $covered, (string) $installment->amount, 2) >= 0) {
+            if (bccomp((string) $covered, MoneyFactory::toDecimalString($installment->amount), 2) >= 0) {
                 $installment->forceFill(['paid_at' => $installment->paid_at ?? now()])->save();
             }
         }
