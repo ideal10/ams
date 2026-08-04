@@ -17,10 +17,12 @@ use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Money\Money;
 
 /**
  * Property Tax Document Generation Service
@@ -52,8 +54,8 @@ class PropertyTaxDocumentGenerationService
 
         $amount = array_reduce(
             $assessments,
-            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
-            0.0,
+            fn (Money $carry, Assessment $assessment) => $carry->add($assessment->total),
+            MoneyFactory::zero(),
         );
 
         $years = array_map(
@@ -72,36 +74,38 @@ class PropertyTaxDocumentGenerationService
      * Compute per-column totals for a set of prior-year assessments.
      *
      * @param  array<Assessment>  $assessments
-     * @return array{float, float, float, float} [predial, interest, sobretasa, descuento]
+     * @return array{Money, Money, Money, Money} [predial, interest, sobretasa, descuento]
      */
     protected function sumPriorYearsBreakdown(array $assessments): array
     {
-        $predial = 0.0;
-        $interest = 0.0;
-        $sobretasa = 0.0;
-        $descuento = 0.0;
+        $predial = MoneyFactory::zero();
+        $interest = MoneyFactory::zero();
+        $sobretasa = MoneyFactory::zero();
+        $descuento = MoneyFactory::zero();
 
         foreach ($assessments as $a) {
             $pd = $a->property_detail;
             $fd = $a->fire_department_detail;
             $ed = $a->environmental_detail;
 
-            $grossPredial = (float) ($pd?->net_amount ?? 0)
-                + (float) ($pd?->incentive_discount ?? 0)
-                + (float) ($pd?->interest_discount ?? 0)
-                + (float) ($fd?->interest_discount ?? 0)
-                + (float) ($ed?->interest_discount ?? 0);
+            $grossPredial = ($pd?->net_amount ?? MoneyFactory::zero())
+                ->add($pd?->incentive_discount ?? MoneyFactory::zero())
+                ->add($pd?->interest_discount ?? MoneyFactory::zero())
+                ->add($fd?->interest_discount ?? MoneyFactory::zero())
+                ->add($ed?->interest_discount ?? MoneyFactory::zero());
 
-            $predial += $grossPredial;
-            $interest += (float) ($pd?->interest ?? 0);
-            $sobretasa += (float) ($fd?->net_amount ?? 0)
-                + (float) ($fd?->interest ?? 0)
-                + (float) ($ed?->net_amount ?? 0)
-                + (float) ($ed?->interest ?? 0);
-            $descuento += (float) ($pd?->incentive_discount ?? 0)
-                + (float) ($pd?->interest_discount ?? 0)
-                + (float) ($fd?->interest_discount ?? 0)
-                + (float) ($ed?->interest_discount ?? 0);
+            $predial = $predial->add($grossPredial);
+            $interest = $interest->add($pd?->interest ?? MoneyFactory::zero());
+            $sobretasa = $sobretasa
+                ->add($fd?->net_amount ?? MoneyFactory::zero())
+                ->add($fd?->interest ?? MoneyFactory::zero())
+                ->add($ed?->net_amount ?? MoneyFactory::zero())
+                ->add($ed?->interest ?? MoneyFactory::zero());
+            $descuento = $descuento
+                ->add($pd?->incentive_discount ?? MoneyFactory::zero())
+                ->add($pd?->interest_discount ?? MoneyFactory::zero())
+                ->add($fd?->interest_discount ?? MoneyFactory::zero())
+                ->add($ed?->interest_discount ?? MoneyFactory::zero());
         }
 
         return [$predial, $interest, $sobretasa, $descuento];
@@ -113,9 +117,9 @@ class PropertyTaxDocumentGenerationService
      *
      * @param  array<Assessment>  $assessments
      */
-    protected function resolveAdministrativeCharge(array $assessments): float
+    protected function resolveAdministrativeCharge(array $assessments): Money
     {
-        return (float) ($this->resolveLatestStatute($assessments)?->administrative_charge ?? 0);
+        return $this->resolveLatestStatute($assessments)?->administrative_charge ?? MoneyFactory::zero();
     }
 
     /**
@@ -132,17 +136,17 @@ class PropertyTaxDocumentGenerationService
             ->first();
     }
 
-    protected function assertDebtWithinRange(float $total, ?float $minimum_debt, ?float $maximum_debt): void
+    protected function assertDebtWithinRange(Money $total, ?float $minimum_debt, ?float $maximum_debt): void
     {
-        if ($minimum_debt !== null && $total < $minimum_debt) {
+        if ($minimum_debt !== null && $total->lessThan(MoneyFactory::fromDecimalString((string) $minimum_debt))) {
             throw new PropertyTaxDebtOutOfRangeException(
-                "Deuda total ({$total}) inferior al mínimo requerido ({$minimum_debt})."
+                'Deuda total ('.MoneyFactory::toDecimalString($total).") inferior al mínimo requerido ({$minimum_debt})."
             );
         }
 
-        if ($maximum_debt !== null && $total > $maximum_debt) {
+        if ($maximum_debt !== null && $total->greaterThan(MoneyFactory::fromDecimalString((string) $maximum_debt))) {
             throw new PropertyTaxDebtOutOfRangeException(
-                "Deuda total ({$total}) superior al máximo permitido ({$maximum_debt})."
+                'Deuda total ('.MoneyFactory::toDecimalString($total).") superior al máximo permitido ({$maximum_debt})."
             );
         }
     }
@@ -213,11 +217,11 @@ class PropertyTaxDocumentGenerationService
             : $preview_assessments;
         $preview_amount = array_reduce(
             $preview_filtered,
-            fn (float $carry, Assessment $a) => $carry + $a->total,
-            0.0,
+            fn (Money $carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
         );
         $preview_admin_charge = $this->resolveAdministrativeCharge($preview_filtered);
-        $this->assertDebtWithinRange($preview_amount + $preview_admin_charge, $minimum_debt, $maximum_debt);
+        $this->assertDebtWithinRange($preview_amount->add($preview_admin_charge), $minimum_debt, $maximum_debt);
 
         $calculation_result = $this->calculateAssessments(
             property: $property,
@@ -242,8 +246,8 @@ class PropertyTaxDocumentGenerationService
 
         $amount = array_reduce(
             $assessments,
-            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
-            0.0,
+            fn (Money $carry, Assessment $assessment) => $carry->add($assessment->total),
+            MoneyFactory::zero(),
         );
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
@@ -254,13 +258,14 @@ class PropertyTaxDocumentGenerationService
 
         $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate) {
             $consecutive = Invoice::lockForUpdate()->max('consecutive') + 1;
-            $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
+            $total = $amount->add($adminCharge);
+            $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
             return Invoice::create([
                 'property_id' => $property->id,
                 'consecutive' => $consecutive,
-                'amount' => $amount + $adminCharge,
-                'administrative_charge' => $adminCharge ?: null,
+                'amount' => $total,
+                'administrative_charge' => $adminCharge->isZero() ? null : $adminCharge,
                 'years' => $years,
                 'due_date' => $dueDate,
                 'barcode_string' => $barcode['human'] ?? null,
@@ -343,11 +348,11 @@ class PropertyTaxDocumentGenerationService
             : $preview_assessments;
         $preview_amount = array_reduce(
             $preview_filtered,
-            fn (float $carry, Assessment $a) => $carry + $a->total,
-            0.0,
+            fn (Money $carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
         );
         $preview_admin_charge = $this->resolveAdministrativeCharge($preview_filtered);
-        $this->assertDebtWithinRange($preview_amount + $preview_admin_charge, $minimum_debt, $maximum_debt);
+        $this->assertDebtWithinRange($preview_amount->add($preview_admin_charge), $minimum_debt, $maximum_debt);
 
         $calculation_result = $this->calculateAssessments(
             property: $property,
@@ -386,16 +391,17 @@ class PropertyTaxDocumentGenerationService
 
         $amount = array_reduce(
             $assessments,
-            fn (float $carry, Assessment $a) => $carry + $a->total,
-            0.0,
+            fn (Money $carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
         );
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
-        $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
+        $total = $amount->add($adminCharge);
+        $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
         $prior_fiscal_years = array_map(fn (Assessment $a) => $a->fiscal_year, $prior_assessments);
         $prior_amount = $prior_assessments !== []
-            ? array_reduce($prior_assessments, fn (float $carry, Assessment $a) => $carry + $a->total, 0.0)
+            ? array_reduce($prior_assessments, fn (Money $carry, Assessment $a) => $carry->add($a->total), MoneyFactory::zero())
             : null;
 
         [$prior_predial, $prior_interest, $prior_sobretasa, $prior_descuento] = $prior_assessments !== []
@@ -405,8 +411,8 @@ class PropertyTaxDocumentGenerationService
         $persuasiveInvoice = $batch->persuasiveInvoices()->create([
             'property_id' => $property->id,
             'consecutive' => $consecutive,
-            'amount' => $amount + $adminCharge,
-            'administrative_charge' => $adminCharge ?: null,
+            'amount' => $total,
+            'administrative_charge' => $adminCharge->isZero() ? null : $adminCharge,
             'years' => $years,
             'due_date' => $dueDate,
             'barcode_string' => $barcode['human'] ?? null,
@@ -460,22 +466,23 @@ class PropertyTaxDocumentGenerationService
 
         $amount = array_reduce(
             $assessments,
-            fn (float $carry, Assessment $a) => $carry + $a->total,
-            0.0,
+            fn (Money $carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
         );
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments) {
             $consecutive = AuthorizedInvoice::lockForUpdate()->max('consecutive') + 1;
-            $barcode = $this->barcode_service->generate($consecutive, $amount + $adminCharge, $dueDate);
+            $total = $amount->add($adminCharge);
+            $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
             $authorizedInvoice = AuthorizedInvoice::create([
                 'property_id' => $accountStatement->property_id,
                 'account_statement_id' => $accountStatement->id,
                 'consecutive' => $consecutive,
-                'amount' => $amount + $adminCharge,
-                'administrative_charge' => $adminCharge ?: null,
+                'amount' => $total,
+                'administrative_charge' => $adminCharge->isZero() ? null : $adminCharge,
                 'years' => $years,
                 'due_date' => $dueDate,
                 'barcode_string' => $barcode['human'] ?? null,
@@ -523,19 +530,20 @@ class PropertyTaxDocumentGenerationService
 
         $amount = array_reduce(
             $assessments,
-            fn (float $carry, Assessment $a) => $carry + $a->total,
-            0.0,
+            fn (Money $carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
         );
 
         $installmentsTotal = array_reduce(
             $installments,
-            fn (float $carry, array $installment) => $carry + $installment['amount'],
-            0.0,
+            fn (Money $carry, array $installment) => $carry->add(MoneyFactory::fromDecimalString((string) $installment['amount'])),
+            MoneyFactory::zero(),
         );
 
-        if (round($installmentsTotal, 2) !== round($amount, 2)) {
+        if (! $installmentsTotal->equals($amount)) {
             throw new PropertyTaxCalculationException(
-                "La suma de las cuotas ({$installmentsTotal}) no coincide con el total del acuerdo ({$amount})."
+                'La suma de las cuotas ('.MoneyFactory::toDecimalString($installmentsTotal).
+                ') no coincide con el total del acuerdo ('.MoneyFactory::toDecimalString($amount).').'
             );
         }
 
@@ -627,11 +635,11 @@ class PropertyTaxDocumentGenerationService
             : $preview_assessments;
         $preview_total = array_reduce(
             $preview_filtered,
-            fn (float $carry, Assessment $a) => $carry + $a->total,
-            0.0,
+            fn (Money $carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
         );
         $preview_admin_charge = $this->resolveAdministrativeCharge($preview_filtered);
-        $this->assertDebtWithinRange($preview_total + $preview_admin_charge, $minimum_debt, $maximum_debt);
+        $this->assertDebtWithinRange($preview_total->add($preview_admin_charge), $minimum_debt, $maximum_debt);
 
         $calculation_result = $this->calculateAssessments(
             property: $property,
@@ -653,8 +661,8 @@ class PropertyTaxDocumentGenerationService
 
         $total = array_reduce(
             $assessments,
-            fn (float $carry, Assessment $assessment) => $carry + $assessment->total,
-            0.0,
+            fn (Money $carry, Assessment $assessment) => $carry->add($assessment->total),
+            MoneyFactory::zero(),
         );
 
         $adminCharge = $this->resolveAdministrativeCharge($assessments);
@@ -667,7 +675,7 @@ class PropertyTaxDocumentGenerationService
             'property_id' => $property->id,
             'years' => array_map(fn (Assessment $a) => $a->fiscal_year, $assessments),
             'valid_before' => $validBefore,
-            'administrative_charge' => $adminCharge ?: null,
+            'administrative_charge' => $adminCharge->isZero() ? null : $adminCharge,
         ]);
 
         return ['account_statement' => $account_statement, 'assessments' => $assessments];

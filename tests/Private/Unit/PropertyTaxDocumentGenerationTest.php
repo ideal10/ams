@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,7 +50,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $this->assertEquals(100, $invoice->amount);
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($invoice->amount));
         $this->assertEquals([2026], $invoice->years);
     }
 
