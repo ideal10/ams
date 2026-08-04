@@ -26,11 +26,13 @@ use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxCalculationContextResolver;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Money\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
@@ -53,7 +55,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $this->assertSame(0.1, $calculator->getDailyRate());
         $this->assertSame(30.0, $calculator->getDaysOfDelay());
-        $this->assertSame(30.0, $calculator->calculate(1000));
+        $this->assertSame('30.00', MoneyFactory::toDecimalString($calculator->calculate($this->money(1000))));
     }
 
     public function test_late_interest_calculator_returns_zero_days_when_to_is_before_from(): void
@@ -75,7 +77,7 @@ class TreasuryCalculationTest extends TenantTestCase
         );
 
         $this->assertSame(0.0, $calculator->getDaysOfDelay());
-        $this->assertSame(0.0, $calculator->calculate(1000));
+        $this->assertSame('0.00', MoneyFactory::toDecimalString($calculator->calculate($this->money(1000))));
     }
 
     public function test_assessment_detail_calculator_calculates_base_rate_without_optional_adjustments(): void
@@ -104,8 +106,8 @@ class TreasuryCalculationTest extends TenantTestCase
         ))->toModel(new Assessment);
 
         $this->assertSame('property', $detail->type);
-        $this->assertSame(2000.0, $detail->value);
-        $this->assertSame(2000.0, $detail->total);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($detail->value));
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($detail->total));
         $this->assertNull($detail->interest);
         $this->assertNull($detail->incentive_discount);
         $this->assertNull($detail->interest_discount);
@@ -151,17 +153,17 @@ class TreasuryCalculationTest extends TenantTestCase
         ))->toModel(new Assessment);
 
         // value is the post-cap gross (no cap applied here, so it equals the raw 1 000).
-        $this->assertSame(1000.0, $detail->value);
-        $this->assertSame(100.0, $detail->incentive_discount);
-        $this->assertSame(900.0, $detail->net_value);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($detail->value));
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($detail->incentive_discount));
+        $this->assertSame('900.00', MoneyFactory::toDecimalString($detail->net_value));
 
         // Interest is now calculated on netValue (1 000 - 100 = 900), not on the full value.
         // 2024 is a leap year, so daily rate = 36.6/366 = 0.1 exactly: 900 * 0.1 * 30 / 100 = 27.0
-        $this->assertSame(27.0, $detail->interest);
-        $this->assertSame(13.5, $detail->interest_discount);
+        $this->assertSame('27.00', MoneyFactory::toDecimalString($detail->interest));
+        $this->assertSame('13.50', MoneyFactory::toDecimalString($detail->interest_discount));
 
         // total = netValue + interest - interestDiscount = 900 + 27 - 13.5 = 913.5
-        $this->assertSame(913.5, $detail->total);
+        $this->assertSame('913.50', MoneyFactory::toDecimalString($detail->total));
     }
 
     public function test_assessment_detail_calculator_applies_minimum_to_discounted_value(): void
@@ -190,12 +192,12 @@ class TreasuryCalculationTest extends TenantTestCase
         ))->toModel(new Assessment);
 
         // value is the post-cap gross (pre-incentive): 100 000 * 1 / 1000 = 100.0.
-        $this->assertSame(20.0, $detail->incentive_discount);
-        $this->assertSame(100.0, $detail->value);
+        $this->assertSame('20.00', MoneyFactory::toDecimalString($detail->incentive_discount));
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($detail->value));
 
         // net_value: 100 - 20 = 80, floored to min_value 90.
-        $this->assertSame(90.0, $detail->net_value);
-        $this->assertSame(90.0, $detail->total);
+        $this->assertSame('90.00', MoneyFactory::toDecimalString($detail->net_value));
+        $this->assertSame('90.00', MoneyFactory::toDecimalString($detail->total));
     }
 
     public function test_assessment_detail_calculator_does_not_apply_interest_discount_when_interest_is_disabled(): void
@@ -222,10 +224,10 @@ class TreasuryCalculationTest extends TenantTestCase
             interest_discount: new InterestDiscount(['value' => 50]),
         ))->toModel(new Assessment);
 
-        $this->assertSame(1000.0, $detail->value);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($detail->value));
         $this->assertNull($detail->interest);
         $this->assertNull($detail->interest_discount);
-        $this->assertSame(1000.0, $detail->total);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($detail->total));
     }
 
     public function test_assessment_detail_calculator_throws_on_zero_divisor(): void
@@ -268,8 +270,8 @@ class TreasuryCalculationTest extends TenantTestCase
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
         $context_2026 = $this->context(record: $record_2026, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
 
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], 1000.0, 0.0, 0.0, 0.0, 1000.0);
-        $result_2026 = new AssessmentCalculationResult($context_2026, [], 2000.0, 0.0, 0.0, 0.0, 2000.0);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0));
+        $result_2026 = new AssessmentCalculationResult($context_2026, [], $this->money(2000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2000.0));
 
         /** @var array<CalculationContext> $received */
         $received = [];
@@ -325,7 +327,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
         $record_2025->setRelation('property', $property);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
 
         /** @var CalculationContext|null $received */
         $received = null;
@@ -366,7 +368,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
         $record_2025->setRelation('property', $property);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
 
         /** @var CalculationContext|null $received */
         $received = null;
@@ -416,7 +418,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
 
         // Attach context to the target property's record (simulates what resolveContexts does).
         $record_2025->property_id = $target_property->id;
@@ -467,8 +469,8 @@ class TreasuryCalculationTest extends TenantTestCase
         $context_2024 = $this->context(record: $record_2024, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
         $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
 
-        $result_2024 = new AssessmentCalculationResult($context_2024, [], 1_000.0, 0.0, 0.0, 0.0, 1_000.0);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], 2_000.0, 0.0, 0.0, 0.0, 2_000.0);
+        $result_2024 = new AssessmentCalculationResult($context_2024, [], $this->money(1_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1_000.0));
+        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
 
         $received = [];
         $this->mock(FiscalYearAssessmentCalculator::class)
@@ -517,11 +519,11 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_interest_discount' => false,
         ]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $interest_calculator = new LateInterestCalculator(
@@ -552,17 +554,17 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // Cap must have fired — value should be 1 000 (capped from 2 000).
         $this->assertCount(1, $detail->appliedCaps);
-        $this->assertSame(1000.0, $detail->value);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($detail->value));
 
         // grossValue recorded for transparency.
-        $this->assertSame(2000.0, $detail->grossValue);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($detail->grossValue));
 
         // Interest calculated on capped base (1 000), not pre-cap (2 000).
         // 1 000 * 36.6/365 * 30 / 100 = 30.0822..., currency_round (ceil) = 31.0
-        $this->assertSame(31.0, $detail->interest);
+        $this->assertSame('31.00', MoneyFactory::toDecimalString($detail->interest));
 
         // total = capped discounted_value + interest = 1 000 + 31 = 1 031.
-        $this->assertSame(1031.0, $detail->total);
+        $this->assertSame('1031.00', MoneyFactory::toDecimalString($detail->total));
 
         // Applied caps are snapshotted onto the model for historical accuracy.
         $model = $detail->toModel();
@@ -595,11 +597,11 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_interest_discount' => false,
         ]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $interest_calculator = new LateInterestCalculator(
@@ -629,23 +631,23 @@ class TreasuryCalculationTest extends TenantTestCase
         $detail = (new AssessmentDetailCalculator)->calculate($rate, $context);
 
         // grossValue: 100 000 * 10 / 1000 = 1 000, before any cap.
-        $this->assertSame(1000.0, $detail->grossValue);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($detail->grossValue));
 
         // Cap fires — value capped to 500 (50% of prev total 1 000).
         $this->assertCount(1, $detail->appliedCaps);
-        $this->assertSame(500.0, $detail->value);
+        $this->assertSame('500.00', MoneyFactory::toDecimalString($detail->value));
 
         // No incentive discount: interest is enabled, so incentive is mutually exclusive.
         $this->assertNull($detail->incentiveDiscount);
 
         // netValue = capped value, no incentive applied.
-        $this->assertSame(500.0, $detail->netValue);
+        $this->assertSame('500.00', MoneyFactory::toDecimalString($detail->netValue));
 
         // Interest is calculated on netValue (500), not gross or pre-cap values.
         $this->assertNotNull($detail->interest);
 
         // total = netValue + interest (no interest discount applied).
-        $this->assertSame($detail->netValue + $detail->interest, $detail->total);
+        $this->assertTrue($detail->netValue->add($detail->interest)->equals($detail->total));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -732,11 +734,11 @@ class TreasuryCalculationTest extends TenantTestCase
         // Current value 1500 must be capped to 1200.
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = $this->context(
@@ -750,22 +752,22 @@ class TreasuryCalculationTest extends TenantTestCase
             now: $context->now, to: null, previousAssessment: $prevResult,
         );
 
-        $value = 1500.0;
+        $value = $this->money(1500.0);
         $capped = RateCapCallables::prevAmountPercentage($value, [120], $rate, $context);
 
         $this->assertTrue($capped);
-        $this->assertSame(1200.0, $value);
+        $this->assertSame('1200.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_rate_cap_prev_amount_percentage_does_not_cap_when_below_limit(): void
     {
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -776,11 +778,11 @@ class TreasuryCalculationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
         );
 
-        $value = 1100.0; // under 120% cap of 1200
+        $value = $this->money(1100.0); // under 120% cap of 1200
         $capped = RateCapCallables::prevAmountPercentage($value, [120], $rate, $context);
 
         $this->assertFalse($capped);
-        $this->assertSame(1100.0, $value); // unchanged
+        $this->assertSame('1100.00', MoneyFactory::toDecimalString($value)); // unchanged
     }
 
     public function test_rate_cap_prev_amount_percentage_increase_applies_cap(): void
@@ -789,11 +791,11 @@ class TreasuryCalculationTest extends TenantTestCase
         // prevTotal=1000, pct=20 → cap=1200. value=1500 → capped to 1200.
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -804,11 +806,11 @@ class TreasuryCalculationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
         );
 
-        $value = 1500.0;
+        $value = $this->money(1500.0);
         $capped = RateCapCallables::prevAmountPercentageIncrease($value, [20], $rate, $context);
 
         $this->assertTrue($capped);
-        $this->assertSame(1200.0, $value);
+        $this->assertSame('1200.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_rate_cap_does_not_apply_without_previous_assessment(): void
@@ -823,12 +825,12 @@ class TreasuryCalculationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: null,
         );
 
-        $value = 1500.0;
+        $value = $this->money(1500.0);
         // No previousAssessment → callable returns early (falsy), value unchanged
         $result = RateCapCallables::prevAmountPercentage($value, [120], $rate, $context);
 
         $this->assertFalse((bool) $result);
-        $this->assertSame(1500.0, $value);
+        $this->assertSame('1500.00', MoneyFactory::toDecimalString($value));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -844,11 +846,11 @@ class TreasuryCalculationTest extends TenantTestCase
             interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false,
         );
 
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law44of1990($value, [80], $rate, $context);
 
         $this->assertFalse($result);
-        $this->assertSame(2000.0, $value);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law44_returns_false_when_new_construction(): void
@@ -856,11 +858,11 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -871,11 +873,11 @@ class TreasuryCalculationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
         );
 
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law44of1990($value, [80], $rate, $context);
 
         $this->assertFalse($result);
-        $this->assertSame(2000.0, $value);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law44_applies_cap_when_guards_pass(): void
@@ -883,11 +885,11 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -899,11 +901,11 @@ class TreasuryCalculationTest extends TenantTestCase
         );
 
         // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law44of1990($value, [80], $rate, $context);
 
         $this->assertTrue($result);
-        $this->assertSame(1800.0, $value);
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -919,11 +921,11 @@ class TreasuryCalculationTest extends TenantTestCase
             interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false,
         );
 
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
 
         $this->assertFalse($result);
-        $this->assertSame(2000.0, $value);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
     #[DataProvider('residentialDestinationCodes')]
@@ -932,11 +934,11 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -947,11 +949,11 @@ class TreasuryCalculationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
         );
 
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
 
         $this->assertFalse($result);
-        $this->assertSame(2000.0, $value);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
     public static function residentialDestinationCodes(): array
@@ -964,11 +966,11 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -979,11 +981,11 @@ class TreasuryCalculationTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
         );
 
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
 
         $this->assertFalse($result);
-        $this->assertSame(2000.0, $value);
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law1995_applies_cap_when_guards_pass(): void
@@ -991,11 +993,11 @@ class TreasuryCalculationTest extends TenantTestCase
         $rate = new RateSetting(['type' => 'property', 'value' => 10, 'divisor' => 1000,
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]);
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', 1000.0, 1000.0, null, 1000.0, null, null, 1000.0);
+        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], 1000.0, 0.0, 0.0, 0.0, 1000.0,
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
         $context = new CalculationContext(
@@ -1007,11 +1009,11 @@ class TreasuryCalculationTest extends TenantTestCase
         );
 
         // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
-        $value = 2000.0;
+        $value = $this->money(2000.0);
         $result = RateCapCallables::law1995of2019($value, [80], $rate, $context);
 
         $this->assertTrue($result);
-        $this->assertSame(1800.0, $value);
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1031,7 +1033,7 @@ class TreasuryCalculationTest extends TenantTestCase
             $callable = $case->callable();
             $this->assertIsCallable($callable);
 
-            $value = 1000.0;
+            $value = $this->money(1000.0);
             ($callable)($value, [0], $rate, $context);
         }
     }
@@ -1049,7 +1051,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $this->assertCount(1, $assessments);
         $this->assertNull($assessments[0]->id); // not persisted
-        $this->assertSame(100.0, $assessments[0]->total_value); // 10000 * 10 / 1000
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($assessments[0]->total_value)); // 10000 * 10 / 1000
     }
 
     public function test_calculation_service_calculate_and_persist_saves_to_database(): void
@@ -1235,20 +1237,20 @@ class TreasuryCalculationTest extends TenantTestCase
         $result = (new FiscalYearAssessmentCalculator(new AssessmentDetailCalculator))->calculate($context);
 
         // rate_a: 100_000 * 10 / 1000 = 1000 value; rate_b: 100_000 * 5 / 1000 = 500
-        $this->assertSame(1500.0, $result->totalValue);
+        $this->assertSame('1500.00', MoneyFactory::toDecimalString($result->totalValue));
         $this->assertCount(2, $result->details);
 
         // Both detail totals must add up to the result total
-        $detail_sum = array_sum(array_map(fn ($d) => $d->total, $result->details));
-        $this->assertSame($result->total, $detail_sum);
+        $detail_sum = array_reduce($result->details, fn (Money $carry, $d) => $carry->add($d->total), MoneyFactory::zero());
+        $this->assertTrue($result->total->equals($detail_sum));
 
         // Incentive discounts accumulated (10% of 1000 + 10% of 500)
-        $this->assertSame(150.0, $result->totalIncentiveDiscount);
+        $this->assertSame('150.00', MoneyFactory::toDecimalString($result->totalIncentiveDiscount));
 
         // Interest now uses the post-incentive net value and currency_round (ceil):
         // rate_a: net = 1000 - 100 = 900 → ceil(900*36.6/365*30/100) = 28
         // rate_b: net = 500 - 50 = 450 → ceil(450*36.6/365*30/100) = 14
-        $this->assertSame(42.0, $result->totalInterest);
+        $this->assertSame('42.00', MoneyFactory::toDecimalString($result->totalInterest));
     }
 
     /**
@@ -1268,11 +1270,11 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $result = (new FiscalYearAssessmentCalculator(new AssessmentDetailCalculator))->calculate($context);
 
-        $this->assertSame(0.0, $result->totalValue);
-        $this->assertSame(0.0, $result->totalIncentiveDiscount);
-        $this->assertSame(0.0, $result->totalInterest);
-        $this->assertSame(0.0, $result->totalInterestDiscount);
-        $this->assertSame(0.0, $result->total);
+        $this->assertTrue($result->totalValue->isZero());
+        $this->assertTrue($result->totalIncentiveDiscount->isZero());
+        $this->assertTrue($result->totalInterest->isZero());
+        $this->assertTrue($result->totalInterestDiscount->isZero());
+        $this->assertTrue($result->total->isZero());
         $this->assertCount(0, $result->details);
     }
 
@@ -1420,6 +1422,11 @@ class TreasuryCalculationTest extends TenantTestCase
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
+
+    private function money(float|string $amount): Money
+    {
+        return MoneyFactory::fromDecimalString((string) $amount);
+    }
 
     /**
      * Insert a minimal assessment into the DB and return it as an Eloquent model.
