@@ -101,7 +101,7 @@ class EcollectElectronicPaymentService
      *
      * @throws \Exception
      */
-    public function createTransaction(ElectronicPayment $payment, ?string $webhook_url = null): bool
+    public function createTransaction(ElectronicPayment $payment): bool
     {
         try {
             $sessionToken = $this->getSessionToken();
@@ -112,7 +112,7 @@ class EcollectElectronicPaymentService
                 'TransValue' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
                 'SrvCurrency' => $payment->currency ?? 'COP',
                 'URLRedirect' => $payment->redirect_url,
-                'URLResponse' => $webhook_url,
+                'URLResponse' => route('private.api.v1.electronic-payments.ecollect.webhook', ['electronicPayment' => $payment]),
                 'ReferenceArray' => [
                     $payment->payable?->consecutive ?? 0,
                     $payment->id,

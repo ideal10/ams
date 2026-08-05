@@ -62,6 +62,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $payment = ElectronicPayment::fromPayable($invoice, [
             'currency' => 'COP',
         ]);
+        $payment->save();
 
         $settings = new ElectronicPaymentSetting([
             'type' => 'ecollect',

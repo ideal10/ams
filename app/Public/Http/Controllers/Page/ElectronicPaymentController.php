@@ -34,8 +34,6 @@ class ElectronicPaymentController extends Controller
             return response()->json(['error' => 'Tipo de servicio de pago no disponible.'], 422);
         }
 
-        $webhook_url = route('private.api.v1.electronic-payments.webhook');
-
         // A pending invoice that already covers the requested years is reused
         // instead of blocking the citizen with an overlap error.
         $pending = $this->documentService->findPendingInvoiceOverlappingYears($property, $validated['years']);
@@ -60,7 +58,7 @@ class ElectronicPaymentController extends Controller
         $payment->setRedirectUrl(route('public.property-tax.payment.result', [$property, $payment]));
 
         $service = $this->paymentService->resolveService($setting);
-        $success = $service->createTransaction(payment: $payment, webhook_url: $webhook_url);
+        $success = $service->createTransaction(payment: $payment);
 
         if (! $success || empty($payment->payment_url)) {
             return response()->json(['error' => 'El servicio de pago no respondió correctamente.'], 502);

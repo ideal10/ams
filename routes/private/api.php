@@ -1,6 +1,6 @@
 <?php
 
-use App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController;
+use App\Private\Http\Controllers\Api\EcollectWebhookController;
 use App\Private\Http\Controllers\Api\Financiero\EmbedTokenController;
 use App\Private\Http\Controllers\Api\Financiero\HumanResources\PayrollOperatorSettingController;
 use App\Private\Http\Controllers\Api\Financiero\HumanResources\RawPayrollSheetController;
@@ -15,15 +15,17 @@ use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PaymentReceiptContro
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\RateSettingController;
+use App\Private\Http\Controllers\Api\WompiWebhookController;
 use Illuminate\Support\Facades\Route;
 use Tighten\Ziggy\Ziggy;
 
 Route::name('v1.')->prefix('v1')->group(function () {
     Route::get('ziggy', fn () => response()->json(new Ziggy))->name('ziggy');
 
-    Route::post('electronic-payments/webhook', ElectronicPaymentWebhookController::class)
-        ->middleware('throttle:financiero-api')
-        ->name('electronic-payments.webhook');
+    Route::prefix('electronic-payments')->name('electronic-payments.')->middleware('throttle:financiero-api')->group(function () {
+        Route::post('ecollect/{electronicPayment}/webhook', EcollectWebhookController::class)->name('ecollect.webhook');
+        Route::post('wompi/{electronicPayment}/webhook', WompiWebhookController::class)->name('wompi.webhook');
+    });
 });
 
 // financiero bridge: server-to-server API consumed by the legacy financiero

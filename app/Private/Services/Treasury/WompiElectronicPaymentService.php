@@ -120,8 +120,7 @@ class WompiElectronicPaymentService
 
                 'TransValue' => MoneyFactory::toWholeUnitCentsString($payment->amount),
 
-                // 'URLRedirect' => route(static::ROUTE_PREFIX.'.review', $payment->id),
-                // 'URLResponse' => route(static::ROUTE_PREFIX.'.webhook'),
+                'URLResponse' => route('private.api.v1.electronic-payments.wompi.webhook', ['electronicPayment' => $payment]),
             ];
 
             $response = Http::post($this->getEndpoint().'/createTransactionPayment', $request_data);

@@ -8,15 +8,10 @@ use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-class ElectronicPaymentWebhookController extends Controller
+class EcollectWebhookController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, ElectronicPayment $electronicPayment): JsonResponse
     {
-        $ticketId = $request->input('TicketId');
-        $payment = $ticketId
-            ? ElectronicPayment::where('service_transaction_id', $ticketId)->first()
-            : null;
-
         $setting = tenant()
             ->electronicPaymentSettings()
             ->where('type', 'ecollect')
@@ -30,6 +25,6 @@ class ElectronicPaymentWebhookController extends Controller
 
         $service = app(EcollectElectronicPaymentService::class, ['settings' => $setting]);
 
-        return $service->updateTransaction($payment, $request);
+        return $service->updateTransaction($electronicPayment, $request);
     }
 }

@@ -509,6 +509,21 @@ The persisted state lives in the `ElectronicPayment` model.
 
 Unit tests live at `tests/Private/Unit/ElectronicPaymentServiceTest.php`.
 
+### Outbound checkout flow
+
+`ElectronicPaymentController::initiate()` (Public) redirects a citizen to
+the provider's hosted checkout page. Each provider service builds its own
+webhook callback URL when it creates the transaction, keyed by the
+`ElectronicPayment`'s own ULID (`{electronicPayment}` route parameter) as a
+redundancy measure — the callback doesn't depend solely on the provider
+echoing back the right ticket/reference. Webhook controllers are
+provider-specific (`EcollectWebhookController`, `WompiWebhookController`
+under `App\Private\Http\Controllers\Api`), each resolving its
+`ElectronicPayment` via route-model binding rather than scanning by
+`service_transaction_id`. Routes live under
+`private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`
+in `routes/private/api.php`.
+
 ## Public Property Tax Flow
 
 Public routes:

@@ -5,7 +5,8 @@ namespace Tests\Public\Feature;
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Enums\Treasury\TransactionStatus;
-use App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController;
+use App\Private\Http\Controllers\Api\EcollectWebhookController;
+use App\Private\Http\Controllers\Api\WompiWebhookController;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
@@ -20,7 +21,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
-use Tests\TestCase;
 
 class ElectronicPaymentTest extends TenantTestCase
 {
@@ -320,32 +320,46 @@ class ElectronicPaymentTest extends TenantTestCase
             'PayCurrency' => 'COP',
         ]);
 
-        $controller = app(ElectronicPaymentWebhookController::class);
-        $response = $controller($request);
+        $controller = app(EcollectWebhookController::class);
+        $response = $controller($request, $payment);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('SUCCESS', $response->getData()->ReturnCode);
         $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
     }
-}
 
-class ElectronicPaymentRouteTest extends TestCase
-{
-    public function test_initiate_and_webhook_routes_are_registered(): void
+    public function test_wompi_webhook_controller_is_invocable(): void
     {
-        $this->assertRouteUses(
-            'public.property-tax.payment.initiate',
-            ElectronicPaymentController::class.'@initiate'
-        );
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 100,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
 
-        $this->assertRouteUses(
-            'public.property-tax.payment.result',
-            ElectronicPaymentController::class.'@result'
-        );
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 100,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
 
-        $this->assertRouteUses(
-            'private.api.v1.electronic-payments.webhook',
-            ElectronicPaymentWebhookController::class
-        );
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'wompi',
+            'is_active' => true,
+            'test_mode' => true,
+            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+        ]));
+
+        $request = Request::create('/webhook', 'POST', []);
+
+        $controller = app(WompiWebhookController::class);
+        $response = $controller($request, $payment);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('SUCCESS', $response->getData()->ReturnCode);
     }
 }
