@@ -524,6 +524,58 @@ under `App\Private\Http\Controllers\Api`), each resolving its
 `private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`
 in `routes/private/api.php`.
 
+### eCollect ERP Agent (inbound)
+
+Separate from the outbound checkout flow above: eCollect's ERP Agent
+integration lets their own collection network (bank tellers, ATMs, apps)
+query and pay AMS invoices without the citizen ever visiting eCollect's
+checkout page. Per eCollect's manual, exactly two methods are inbound
+(AMS exposes them for eCollect to call) — every other method in that
+manual (`getSessionToken`, `GetUserExternalLogin`, `SendRecordsForPayment`,
+recurring-payment commands) is outbound, called *by* AMS.
+
+- `App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController@store`
+  (`POST private/api/v1/ecollect/invoices/query`) — "Consulta de Factura",
+  eCollect's `GetRecordsForPayment`. Resolves outstanding `Invoice` rows by
+  `Reference1` (owner identification number) and/or `Reference2` (invoice
+  `consecutive`).
+- `App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController@store`
+  (`POST private/api/v1/ecollect/payments`) — "Pago de Factura", eCollect's
+  `NotifyPayments`. Idempotent on `TicketId` (a repeat short-circuits to
+  `SUCCESS` without reprocessing, per the manual's retry requirement),
+  creates an `ElectronicPayment` and reconciles it through the same
+  `updateStatus()`/`PaymentReconciliationService` path the outbound webhook
+  uses.
+
+Both endpoints share reference-resolution logic via
+`App\Private\Services\Treasury\EcollectAgentInvoiceLookupService`, since
+the manual specifies the same `ReferenceArray` identifies a document in
+both the query and the payment notification.
+
+**Known gap — these two endpoints have no request authentication.** This
+is an explicit, deliberate decision, not an oversight: eCollect's own ERP
+Agent manual documents no merchant-exposed login/token-issuance endpoint at
+all (the only `Password` field in the whole manual is a stray optional
+field on `GetRecordsForPayment`'s request, with no accompanying username).
+Rather than build speculative auth infrastructure for a mechanism that
+isn't documented, the decision was to ship unsecured for eCollect's
+QA/testing cycle and flag it here. Two options were discussed and
+deliberately deferred, to be revisited before any production traffic
+touches these routes:
+
+- *HTTP Basic Auth, static per-tenant credentials* — reuse
+  `ElectronicPaymentSetting`'s existing per-tenant `settings` JSON (add
+  `agent_username`/`agent_password`), checked via a small middleware.
+  Matches eCollect's "usuario y contraseña" wording literally; minimal new
+  code.
+- *Sanctum bearer-token pattern*, mirroring the Financiero bridge
+  (`FinancieroServicePrincipal`/`FinancieroServiceToken`/
+  `FinancieroServiceGuard`) — more infrastructure, doesn't match "usuario y
+  contraseña" as literally (a single opaque token, not a credential pair),
+  but gives Sanctum's built-in expiry/ability-scoping/revocation.
+
+Tests live at `tests/Private/Feature/Api/Ecollect/`.
+
 ## Public Property Tax Flow
 
 Public routes:

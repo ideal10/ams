@@ -1,5 +1,7 @@
 <?php
 
+use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
+use App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Private\Http\Controllers\Api\EcollectWebhookController;
 use App\Private\Http\Controllers\Api\Financiero\EmbedTokenController;
 use App\Private\Http\Controllers\Api\Financiero\HumanResources\PayrollOperatorSettingController;
@@ -25,6 +27,14 @@ Route::name('v1.')->prefix('v1')->group(function () {
     Route::prefix('electronic-payments')->name('electronic-payments.')->middleware('throttle:financiero-api')->group(function () {
         Route::post('ecollect/{electronicPayment}/webhook', EcollectWebhookController::class)->name('ecollect.webhook');
         Route::post('wompi/{electronicPayment}/webhook', WompiWebhookController::class)->name('wompi.webhook');
+    });
+
+    // eCollect ERP Agent (inbound): unauthenticated by explicit, documented
+    // decision — see docs/treasury-property-tax.md "eCollect ERP Agent
+    // (inbound)" for the deferred security decision and options considered.
+    Route::prefix('ecollect')->name('ecollect.')->middleware('throttle:financiero-api')->group(function () {
+        Route::post('invoices/query', [InvoiceQueryController::class, 'store'])->name('invoices.query');
+        Route::post('payments', [PaymentNotificationController::class, 'store'])->name('payments.store');
     });
 });
 

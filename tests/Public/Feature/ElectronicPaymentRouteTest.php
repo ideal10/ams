@@ -2,6 +2,8 @@
 
 namespace Tests\Public\Feature;
 
+use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
+use App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Private\Http\Controllers\Api\EcollectWebhookController;
 use App\Private\Http\Controllers\Api\WompiWebhookController;
 use App\Public\Http\Controllers\Page\ElectronicPaymentController;
@@ -29,6 +31,16 @@ class ElectronicPaymentRouteTest extends TestCase
         $this->assertRouteUses(
             'private.api.v1.electronic-payments.wompi.webhook',
             WompiWebhookController::class
+        );
+
+        $this->assertRouteUses(
+            'private.api.v1.ecollect.invoices.query',
+            InvoiceQueryController::class.'@store'
+        );
+
+        $this->assertRouteUses(
+            'private.api.v1.ecollect.payments.store',
+            PaymentNotificationController::class.'@store'
         );
     }
 }
