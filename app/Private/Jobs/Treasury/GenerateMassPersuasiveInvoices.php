@@ -27,6 +27,8 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
     public int $timeout = 10800;
 
+    public int $concatenationChunkSize = 50;
+
     public function __construct(
         public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
         public ?CarbonInterface $now = null,
@@ -184,10 +186,12 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
      */
     private function concatenatePdfs(array $pdfPaths, string $outputPath): void
     {
-        $chunkSize = 50;
+        $chunkSize = $this->concatenationChunkSize;
         $previousOutput = null;
+        $chunkIndex = 0;
 
         foreach (array_chunk($pdfPaths, $chunkSize) as $chunk) {
+            $chunkIndex++;
             $fpdi = new Fpdi;
 
             if ($previousOutput !== null) {
@@ -210,7 +214,7 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
                 }
             }
 
-            $chunkOutput = $outputPath.'.part';
+            $chunkOutput = $outputPath.'.part'.$chunkIndex;
             $fpdi->Output($chunkOutput, 'F');
             unset($fpdi);
 
