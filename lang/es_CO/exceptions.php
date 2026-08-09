@@ -1,0 +1,29 @@
+<?php
+
+return [
+
+    'private' => [
+        'treasury' => [
+            'no_applicable_interest_rate' => 'No se encontró una tasa de interés aplicable para la fecha indicada.',
+            'no_applicable_statute' => 'No se encontró un estatuto aplicable para la vigencia fiscal indicada.',
+            'multiple_applicable_rate_settings' => "Se encontraron múltiples tarifas aplicables de tipo ':type' para la vigencia fiscal :fiscal_year.",
+            'zero_rate_setting_divisor' => "La tarifa de tipo ':type' tiene un divisor igual a cero.",
+
+            'property_tax' => [
+                'debt_below_minimum' => 'Deuda total (:total) inferior al mínimo requerido (:minimum).',
+                'debt_above_maximum' => 'Deuda total (:total) superior al máximo permitido (:maximum).',
+                'pending_invoice_overlap' => 'Ya existe una factura pendiente de pago (#:consecutive) que incluye una o más de las vigencias solicitadas.',
+                'no_pending_debt' => 'El predio no tiene deuda pendiente.',
+                'no_fiscal_years_for_invoice' => 'El estado de cuenta no tiene vigencias seleccionadas para facturar.',
+                'no_fiscal_years_for_agreement' => 'El estado de cuenta no tiene vigencias seleccionadas para el acuerdo.',
+                'installments_total_mismatch' => 'La suma de las cuotas (:installments_total) no coincide con el total del acuerdo (:agreement_total).',
+            ],
+        ],
+    ],
+
+    'generic' => [
+        'private' => 'Ocurrió un error inesperado. Intente nuevamente o comuníquese con soporte.',
+        'public' => 'No fue posible completar la operación en este momento. Intente más tarde o comuníquese con la oficina de tesorería.',
+    ],
+
+];
