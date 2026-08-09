@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -39,7 +40,7 @@ class AccountStatement extends Model
         return [
             'years' => 'array',
             'valid_before' => 'datetime',
-            'administrative_charge' => 'decimal:2',
+            'administrative_charge' => MoneyCast::class,
         ];
     }
 

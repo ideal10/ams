@@ -8,6 +8,7 @@ use App\Private\Services\Treasury\PropertyDataImport\IgacMutationApplier;
 use App\Private\Services\Treasury\PropertyDataImport\IgacR1Data;
 use App\Private\Services\Treasury\PropertyDataImport\IgacR2Data;
 use App\Private\Services\Treasury\PropertyDataImport\IgacResData;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,7 +48,7 @@ class IgacMutationApplierTest extends TenantTestCase
 
         $record = $property->records()->where('fiscal_year', 2026)->firstOrFail();
         $this->assertEquals('CALLE 1 # 2-3', $record->address);
-        $this->assertEquals(10000000.0, (float) $record->appraisal_value);
+        $this->assertSame('10000000.00', MoneyFactory::toDecimalString($record->appraisal_value));
         $this->assertEquals('A', $record->economic_destination_code);
 
         $owner = $property->owners()->where('fiscal_year', 2026)->firstOrFail();

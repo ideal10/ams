@@ -2,8 +2,10 @@
 
 namespace Tests\Public\Feature;
 
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -130,5 +132,23 @@ class PropertyTaxControllerTest extends TenantTestCase
         ], false));
 
         $response->assertStatus(404);
+    }
+
+    public function test_show_flashes_generic_message_and_no_raw_exception_detail_on_calculation_failure(): void
+    {
+        $property = PropertyFactory::new()->create();
+
+        $this->mock(PropertyTaxCalculationService::class)
+            ->shouldReceive('calculate')
+            ->andThrow(new PropertyTaxCalculationException('exceptions.private.treasury.no_applicable_interest_rate'));
+
+        $response = $this->get(route('public.property-tax.show', ['property' => $property->id], false));
+
+        $response->assertStatus(200);
+        $response->assertSessionHas('public.error', __('exceptions.generic.public'));
+
+        $flash = session('public.error');
+        $this->assertStringNotContainsString('Exception', $flash);
+        $this->assertStringNotContainsString('interés', $flash);
     }
 }

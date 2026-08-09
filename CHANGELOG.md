@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.15] - 2026-08-09
+
+feat(treasury): add Money value object and eCollect ERP Agent
+
+- Money value-object cast and factory; PropertyTax calculators and models converted to Money; currency display rounded up to whole pesos.
+- TranslatableException with i18n-backed messages; rate setting, cap and filter labels served from backend i18n.
+- Per-provider electronic payment webhook controllers and the first eCollect ERP Agent inbound endpoints.
+- Dismissable FlashMessages replace Alerts.
+
 ## [0.2.14] - 2026-08-02
 
 feat(treasury): applied rate caps snapshot and treasury property tax pages

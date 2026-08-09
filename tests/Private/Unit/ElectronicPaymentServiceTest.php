@@ -62,6 +62,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $payment = ElectronicPayment::fromPayable($invoice, [
             'currency' => 'COP',
         ]);
+        $payment->save();
 
         $settings = new ElectronicPaymentSetting([
             'type' => 'ecollect',
@@ -78,7 +79,17 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $this->assertNotEmpty($payment->service_data);
         $this->assertSame('create_transaction', $payment->service_data[0]['action']);
         $this->assertSame('SUCCESS', $payment->service_data[0]['data']['ReturnCode']);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'createTransactionPayment')
+            && $request['TransValue'] === '100');
     }
+
+    // Note: WompiElectronicPaymentService::PRODUCTION_ENDPOINT/TEST_ENDPOINT are
+    // still empty-string placeholders (pre-existing, unrelated to Money handling)
+    // — the service cannot make a real or faked HTTP call yet, so its TransValue
+    // payload (App\Private\Services\Treasury\WompiElectronicPaymentService::createElectronicPayment())
+    // can't be exercised end-to-end here. The conversion itself
+    // (MoneyFactory::toWholeUnitCentsString()) is covered by MoneyFactoryTest.
 
     public function test_ecollect_service_throws_on_wrong_settings_type(): void
     {

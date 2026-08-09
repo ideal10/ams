@@ -1,0 +1,183 @@
+# Financiero Bridge
+
+This is the feature guide for the AMS↔financiero HTTP bridge: what it is, how
+each side is built, and how to extend it. For point-in-time status (what's
+done, what's missing) see `current-state.md` ("Financiero Bridge" under
+Private) and `gaps.md` §6/§7 — this file documents the pattern, those files
+track progress against it.
+
+## What It Replaces
+
+financiero is this app's legacy predecessor (PHP, no framework, lives in its
+own `ams/financiero` repo). Under v0.1, financiero and AMS shared data by
+reaching directly into each other's MySQL databases
+(`Tenant::legacyDatabase()` on the AMS side). That coupling is being replaced,
+domain by domain, with authenticated HTTP APIs — each side owns its own
+database and the other calls it over the network. See
+`docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md` for the
+original design rationale.
+
+Two independent directions exist, each with its own auth:
+
+1. **financiero → AMS** (the main direction so far): financiero calls AMS's
+   `/private/api/financiero/*` JSON API for property-tax and payroll data
+   that now lives in AMS.
+2. **AMS → financiero**: AMS calls a small set of endpoints financiero still
+   exposes, for data that hasn't migrated yet (e.g. `FinancieroAudit`,
+   `FinancieroTreasuryParameters`).
+
+There is also an **embed flow**: financiero renders AMS pages inside an
+iframe so staff don't need two separate UIs during the migration.
+
+## AMS Side (this repo)
+
+### Auth
+
+- Guard `financiero_service` (`config/auth.php`), backed by
+  `App\Models\FinancieroServicePrincipal` — a **central**-schema model, one
+  row per tenant, using Sanctum's `HasApiTokens`. Tokens carry scoped
+  abilities: `property-tax:read`, `property-tax:write`, `payroll:read`.
+- Every bridge controller action checks its ability explicitly, e.g.
+  `$request->user()->tokenCan('property-tax:read') || abort(403);` — the
+  guard alone does not imply an ability.
+
+### Routes and controllers
+
+- All routes live in `routes/private/api.php`, under
+  `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])`.
+- Controllers live under
+  `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  one class per resource (`PropertySearchController`,
+  `AccountStatementController`, `AgreementController`, etc. — see
+  `routes/private/api.php` for the full current list).
+- Pattern for a typical read endpoint (`PropertyOwnerController::index()`):
+  1. check the token ability;
+  2. `$request->validate([...])`;
+  3. query through normal Eloquent models/scopes — no bridge-specific
+     persistence layer, these are plain Laravel resource controllers;
+  4. `response()->json(...)` (plain arrays/collections, not API Resources, is
+     the convention here — follow the existing controllers rather than
+     introducing `JsonResource` classes for this surface unless asked).
+- Rate limiting: `throttle:financiero-api` on the whole route group.
+
+### Adding a new financiero-facing endpoint
+
+1. Add the route under the existing `financiero.` group in
+   `routes/private/api.php`, inside the right `property-tax`/`payroll`
+   prefix.
+2. Add a controller under
+   `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+   Check `tokenCan()` for the right ability first (add a new ability string
+   only if none of the existing three fit — that's a config change in
+   `config/auth.php` provider tokens, coordinate with whoever mints
+   financiero's token).
+3. Write a feature test under `tests/Private/Feature/Api/Financiero/` — see
+   `tests/Private/Feature/PropertySearchControllerTest.php` for the pattern of
+   authenticating as a real `FinancieroServicePrincipal` bearer token (not
+   `Sanctum::actingAs()`), which is what caught a real auth bug during the
+   2026-07-27 audit (`gaps.md` §9).
+4. Add the corresponding method to the financiero-side client (see below) —
+   the AMS route is useless to financiero until something in `ams/` calls it.
+5. Update `gaps.md` §6/§8 (or the relevant test-coverage table) so status
+   tracking stays accurate — don't leave new endpoints undocumented there.
+
+### AMS → financiero direction
+
+- `FinancieroApiClient` (HTTP client, not raw DB) is the AMS-side equivalent
+  for calls going the other way. It currently backs `FinancieroAudit` and
+  `FinancieroTreasuryParameters`. Follow the same client-wrapper pattern used
+  there for any new AMS → financiero call — do not add a new
+  `Tenant::legacyDatabase()` call site; that mechanism is being phased out
+  (see `gaps.md` §6 for the remaining call sites still on it).
+
+### Embed login
+
+- financiero mints a short-TTL (2-minute) Sanctum token via
+  `EmbedTokenController::store()` (`POST /private/api/financiero/embed-tokens`,
+  ability `embed-login`).
+- `GET /private/embed/login` (`EmbedLoginController`, outside `auth:private`
+  by design) redeems that token, logs the mapped `PrivateUser` in, and
+  redirects to `{redirect}?embedded=1`.
+- financiero's `usuarios` table is still the identity source of truth;
+  `PrivateUser` is a mirror. If AMS hasn't seen the user before,
+  `EmbedTokenController` creates the mirror row directly from the identity
+  fields financiero asserts in the request body (`identification_number`,
+  `email`, `name`) — no credential challenge, since financiero is already an
+  authenticated server-to-server caller at that point.
+
+## financiero Side (`ams/financiero` repo)
+
+All bridge code on this side lives under the `\AMS` PHP namespace in `ams/`:
+
+| File | Purpose |
+|---|---|
+| `ams/Client.php` | Low-level HTTP wrapper (Guzzle). Adds the bearer token, JSON-decodes responses, normalizes any failure into `ApiException`. |
+| `ams/ApiException.php` | Thrown by `Client` on transport failure, non-2xx, or non-JSON body. Carries `statusCode` and decoded error body when available. |
+| `ams/PropertyTax.php` | One method per property-tax endpoint (`searchProperties()`, `getAccountStatement()`, `createAgreement()`, etc.) — thin wrappers over `Client::get/post/put/delete()`. |
+| `ams/Payroll.php` | Same pattern for payroll endpoints. |
+| `ams/Auth.php` | `issueEmbedToken()` — calls `POST /embed-tokens` to mint the token used by the embed flow. |
+| `ams/Embed.php` | Builds the embed iframe/URL, wraps the embed page shell, and renders a friendly fallback error page if AMS is unreachable (catches `ApiException`). |
+| `ams/Helpers.php` | Config plumbing (`ams_env()`, `ams_api()`, `ams_tenant_host()`, `ams_service_token()`) and `ams_require_inbound_token()`, the guard for financiero's own inbound API surface. |
+
+### Config
+
+Bridge config lives in its own `.env` (see `.env.example`), loaded once by
+`ams_load_env()` — separate from the legacy DB-credentials config path
+(`zxy.inc.php`/`funcion_empalme()`). Required keys: `AMS_SCHEME`, `AMS_HOST`,
+`AMS_PORT`, `AMS_TOKEN` (outbound bearer token financiero presents to AMS),
+`AMS_INBOUND_TOKEN` (bearer token AMS must present back to financiero's
+`api/*.php` surface). `ams_env()` throws immediately if any required key is
+missing — there are no silent defaults.
+
+Tenant resolution is provisional: `ams_tenant_host()` derives the tenant
+subdomain from the current request's `Host` header and prefixes `AMS_HOST`
+with it (e.g. `demo.` + `AMS_HOST`). This is a stand-in until AMS/financiero
+have a real shared tenant-identification scheme.
+
+### Calling a bridge endpoint from financiero code
+
+```php
+use AMS\PropertyTax;
+use AMS\ApiException;
+
+try {
+    $result = (new PropertyTax)->getAccountStatement($consecutive);
+} catch (ApiException $e) {
+    // Degrade gracefully — log and show a friendly message, don't let this
+    // propagate as an uncaught fatal. See gaps.md §6 for call sites that
+    // still don't do this.
+    error_log('AMS bridge call failed: ' . $e->getMessage());
+    // ... friendly fallback UI ...
+}
+```
+
+Every call into `\AMS\PropertyTax`/`\AMS\Payroll` can throw `ApiException`
+(network failure, AMS 4xx/5xx, or malformed response) and **must** be wrapped
+in a `try/catch` at the call site — `Client` does not swallow failures itself.
+`gaps.md` §6 lists the pages still missing this; don't add a new unguarded
+call site.
+
+### Adding a new financiero-side bridge call
+
+1. Add the AMS endpoint first (see "Adding a new financiero-facing endpoint"
+   above) and confirm it with a request against a running AMS instance.
+2. Add a method to `ams/PropertyTax.php` or `ams/Payroll.php` that calls
+   `$this->client->get/post/put/delete()` with the right path — keep it a
+   thin wrapper, no business logic in this class.
+3. Wrap every call site that uses the new method in
+   `try { ... } catch (\AMS\ApiException $e) { ... }`, matching the
+   degradation style already used in `teso-buscapredial.php` or
+   `Validar.php`'s `validData()` (fall back to an empty/default value and log,
+   rather than letting the exception propagate).
+4. There is no PHPUnit setup in the financiero repo yet, so this can't be
+   covered by an automated test today — that's a known gap (`gaps.md` §6).
+   Manually exercise the page/flow before considering the change done.
+
+### Exposing a new financiero endpoint to AMS (the other direction)
+
+1. Add a plain PHP script under `api/` (see `api/treasury-parameters.php` for
+   the current pattern) that calls `ams_require_inbound_token()` first, before
+   touching any request data.
+2. Have `FinancieroApiClient` (AMS side) call it, following the existing
+   `FinancieroAudit`/`FinancieroTreasuryParameters` pattern rather than adding
+   a new raw `Tenant::legacyDatabase()` read.

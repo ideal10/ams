@@ -4,6 +4,8 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use App\Private\Support\Money\MoneyFactory;
+use Money\Money;
 
 class AssessmentDetailCalculator
 {
@@ -26,7 +28,7 @@ class AssessmentDetailCalculator
 
         $interest = $this->calculateInterest($rate_setting, $context, $net_value);
         $interest_discount = $this->calculateInterestDiscount($rate_setting, $context, $interest);
-        $discounted_interest = ($interest ?? 0.0) - ($interest_discount ?? 0.0);
+        $discounted_interest = ($interest ?? MoneyFactory::zero())->subtract($interest_discount ?? MoneyFactory::zero());
 
         return new DetailCalculationResult(
             rateSetting: $rate_setting,
@@ -38,11 +40,11 @@ class AssessmentDetailCalculator
             netValue: $net_value,
             interest: $interest,
             interestDiscount: $interest_discount,
-            total: $net_value + $discounted_interest,
+            total: $net_value->add($discounted_interest),
         );
     }
 
-    public function calculateDiscounted(RateSetting $rate_setting, CalculationContext $context): float
+    public function calculateDiscounted(RateSetting $rate_setting, CalculationContext $context): Money
     {
         $value = $this->calculateValue($rate_setting, $context);
 
@@ -56,22 +58,24 @@ class AssessmentDetailCalculator
         return $this->applyMinValue($rate_setting, $value, $incentive_discount);
     }
 
-    protected function calculateValue(RateSetting $rate_setting, CalculationContext $context): float
+    protected function calculateValue(RateSetting $rate_setting, CalculationContext $context): Money
     {
         $amount = $this->getBaseAmount($rate_setting, $context);
         $divisor = (float) ($rate_setting->divisor ?? 1.0);
 
         if ($divisor === 0.0) {
             throw new PropertyTaxCalculationException(
-                "Rate setting of type '{$rate_setting->type}' has a zero divisor.",
-                'exceptions.org.treasury.zero_rate_setting_divisor'
+                'exceptions.private.treasury.zero_rate_setting_divisor',
+                ['type' => $rate_setting->type]
             );
         }
 
-        return ($rate_setting->value * $amount) / $divisor;
+        return $amount
+            ->multiply((string) $rate_setting->value, Money::ROUND_HALF_UP)
+            ->divide((string) $rate_setting->divisor, Money::ROUND_HALF_UP);
     }
 
-    protected function getBaseAmount(RateSetting $rate_setting, CalculationContext $context): float
+    protected function getBaseAmount(RateSetting $rate_setting, CalculationContext $context): Money
     {
         if ($rate_setting->parent !== null) {
             return $this->calculateDiscounted($rate_setting->parent, $context);
@@ -92,8 +96,8 @@ class AssessmentDetailCalculator
     protected function calculateIncentiveDiscount(
         RateSetting $rate_setting,
         CalculationContext $context,
-        float $value,
-    ): ?float {
+        Money $value,
+    ): ?Money {
         if (! $rate_setting->has_incentive_discount ||
             ! $context->incentiveDiscountEnabled ||
             $context->incentiveDiscount === null
@@ -101,14 +105,16 @@ class AssessmentDetailCalculator
             return null;
         }
 
-        return ($context->incentiveDiscount->value * $value) / 100.0;
+        return $value
+            ->multiply((string) $context->incentiveDiscount->value, Money::ROUND_HALF_UP)
+            ->divide(100, Money::ROUND_HALF_UP);
     }
 
     protected function calculateInterest(
         RateSetting $rate_setting,
         CalculationContext $context,
-        float $net_value,
-    ): ?float {
+        Money $net_value,
+    ): ?Money {
         if (! $rate_setting->has_interest ||
             ! $context->interestEnabled ||
             $context->interestCalculator === null
@@ -122,8 +128,8 @@ class AssessmentDetailCalculator
     protected function calculateInterestDiscount(
         RateSetting $rate_setting,
         CalculationContext $context,
-        ?float $interest,
-    ): ?float {
+        ?Money $interest,
+    ): ?Money {
         if (! $rate_setting->has_interest_discount ||
             ! $context->interestEnabled ||
             ! $context->interestDiscountEnabled ||
@@ -132,15 +138,17 @@ class AssessmentDetailCalculator
             return null;
         }
 
-        return ($context->interestDiscount->value * ($interest ?? 0.0)) / 100.0;
+        return ($interest ?? MoneyFactory::zero())
+            ->multiply((string) $context->interestDiscount->value, Money::ROUND_HALF_UP)
+            ->divide(100, Money::ROUND_HALF_UP);
     }
 
-    protected function applyMinValue(RateSetting $rate_setting, float $value, ?float $incentive_discount): float
+    protected function applyMinValue(RateSetting $rate_setting, Money $value, ?Money $incentive_discount): Money
     {
-        $net = $value - ($incentive_discount ?? 0.0);
+        $net = $value->subtract($incentive_discount ?? MoneyFactory::zero());
 
-        if ($rate_setting->min_value !== null && $net <= $rate_setting->min_value) {
-            return (float) $rate_setting->min_value;
+        if ($rate_setting->min_value !== null && $net->lessThanOrEqual($rate_setting->min_value)) {
+            return $rate_setting->min_value;
         }
 
         return $net;

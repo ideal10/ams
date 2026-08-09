@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
@@ -55,7 +56,7 @@ class Agreement extends Model
             'agreed_at' => 'datetime',
             'annulled_at' => 'datetime',
             'paid_at' => 'datetime',
-            'total_amount' => 'decimal:2',
+            'total_amount' => MoneyCast::class,
         ];
     }
 

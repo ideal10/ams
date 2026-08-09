@@ -93,6 +93,23 @@ class ForgivenessControllerTest extends TenantTestCase
         Storage::disk('local')->assertExists($forgiveness->document_path);
     }
 
+    public function test_store_posts_the_real_amount_to_the_financiero_voucher_bridge(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.forgiveness.store', $this->property), [
+                'years' => [2024],
+                'reason' => 'Error catastral',
+                'resolution_number' => 'RES-001',
+                'amount' => 1500.50,
+                'document' => UploadedFile::fake()->create('resolucion.pdf', 100),
+            ]);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'forgiveness-vouchers')
+            && $request['amount'] === 1500.50);
+    }
+
     public function test_store_succeeds_even_if_financiero_bridge_is_unreachable(): void
     {
         Http::fake(['*' => Http::response(null, 500)]);

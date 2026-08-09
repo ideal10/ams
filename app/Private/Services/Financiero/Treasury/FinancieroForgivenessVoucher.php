@@ -5,6 +5,7 @@ namespace App\Private\Services\Financiero\Treasury;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Services\Financiero\FinancieroApiClient;
+use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -21,7 +22,7 @@ class FinancieroForgivenessVoucher
                 'codigo_catastro' => $property->cadastral_code,
                 'resolution_number' => $forgiveness->resolution_number,
                 'years' => $forgiveness->years,
-                'amount' => (float) $forgiveness->amount,
+                'amount' => MoneyFactory::toDecimalString($forgiveness->amount),
             ]);
         } catch (Throwable $e) {
             Log::error('FinancieroForgivenessVoucher post exception: '.$e->getMessage());

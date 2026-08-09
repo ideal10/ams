@@ -163,8 +163,11 @@ reference material only.
 
 ### Financiero Bridge
 
-New since 2026-07-14 (see `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`
-and `gaps.md` §6 for full detail). financiero (this app's legacy predecessor)
+New since 2026-07-14 (see `docs/financiero-bridge.md` for the feature guide —
+architecture and how to extend it — and `gaps.md` §6 for point-in-time
+progress/gaps; the original design doc is
+`docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`).
+financiero (this app's legacy predecessor)
 and AMS now integrate over authenticated HTTP APIs instead of reaching
 directly into each other's databases:
 
@@ -180,6 +183,17 @@ directly into each other's databases:
   `FinancieroAudit` and `FinancieroTreasuryParameters`; several other legacy
   call sites still use raw `Tenant::legacyDatabase()` (see `gaps.md` §6 for the
   list) — the bridge migration is not finished.
+- financiero-side client (in the `ams/financiero` repo, not this one): a
+  `\AMS` namespace (`ams/Client.php`, `ams/Auth.php`, `ams/Embed.php`,
+  `ams/PropertyTax.php`, `ams/Payroll.php`, `ams/ApiException.php`,
+  `ams/Helpers.php`) wraps Guzzle calls to `/private/api/financiero/*` with a
+  bearer token (`ams_service_token()`/`AMS_TOKEN`) and raises `ApiException`
+  on any transport failure, non-2xx response, or non-JSON body. financiero
+  also exposes a small inbound surface back to AMS
+  (`api/forgiveness-vouchers.php`, `api/payroll-sheet-audit.php`,
+  `api/treasury-parameters.php`), guarded by `ams_require_inbound_token()`
+  checking a shared `AMS_INBOUND_TOKEN` bearer token. See `gaps.md` §6 for
+  current hardening progress and the call sites still missing error handling.
 
 ### Public
 

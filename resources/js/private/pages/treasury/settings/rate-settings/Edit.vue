@@ -45,7 +45,7 @@ const rateTypeOptions = [
 const form = useForm({
     type: props.rateSetting.type,
     value: props.rateSetting.value,
-    min_value: props.rateSetting.min_value,
+    min_value: props.rateSetting.min_value !== null ? Number(props.rateSetting.min_value) : null,
     divisor: props.rateSetting.divisor,
     applies_from_year: props.rateSetting.applies_from_year,
     applies_to_year: props.rateSetting.applies_to_year,

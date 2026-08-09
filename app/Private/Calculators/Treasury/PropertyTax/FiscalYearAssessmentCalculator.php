@@ -2,6 +2,9 @@
 
 namespace App\Private\Calculators\Treasury\PropertyTax;
 
+use App\Private\Support\Money\MoneyFactory;
+use Money\Money;
+
 class FiscalYearAssessmentCalculator
 {
     public function __construct(
@@ -18,11 +21,23 @@ class FiscalYearAssessmentCalculator
         return new AssessmentCalculationResult(
             context: $context,
             details: $details,
-            totalValue: array_sum(array_map(fn (DetailCalculationResult $detail): float => $detail->value, $details)),
-            totalIncentiveDiscount: array_sum(array_map(fn (DetailCalculationResult $detail): float => $detail->incentiveDiscount ?? 0.0, $details)),
-            totalInterest: array_sum(array_map(fn (DetailCalculationResult $detail): float => $detail->interest ?? 0.0, $details)),
-            totalInterestDiscount: array_sum(array_map(fn (DetailCalculationResult $detail): float => $detail->interestDiscount ?? 0.0, $details)),
-            total: array_sum(array_map(fn (DetailCalculationResult $detail): float => $detail->total, $details)),
+            totalValue: $this->sum($details, fn (DetailCalculationResult $detail): Money => $detail->value),
+            totalIncentiveDiscount: $this->sum($details, fn (DetailCalculationResult $detail): ?Money => $detail->incentiveDiscount),
+            totalInterest: $this->sum($details, fn (DetailCalculationResult $detail): ?Money => $detail->interest),
+            totalInterestDiscount: $this->sum($details, fn (DetailCalculationResult $detail): ?Money => $detail->interestDiscount),
+            total: $this->sum($details, fn (DetailCalculationResult $detail): Money => $detail->total),
+        );
+    }
+
+    /**
+     * @param  array<int, DetailCalculationResult>  $details
+     */
+    private function sum(array $details, callable $extractor): Money
+    {
+        return array_reduce(
+            $details,
+            fn (Money $carry, DetailCalculationResult $detail): Money => $carry->add($extractor($detail) ?? MoneyFactory::zero()),
+            MoneyFactory::zero(),
         );
     }
 }

@@ -4,6 +4,7 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use Illuminate\Support\Collection;
+use Money\Money;
 
 readonly class AssessmentCalculationResult
 {
@@ -13,11 +14,11 @@ readonly class AssessmentCalculationResult
     public function __construct(
         public CalculationContext $context,
         public array $details,
-        public float $totalValue,
-        public float $totalIncentiveDiscount,
-        public float $totalInterest,
-        public float $totalInterestDiscount,
-        public float $total,
+        public Money $totalValue,
+        public Money $totalIncentiveDiscount,
+        public Money $totalInterest,
+        public Money $totalInterestDiscount,
+        public Money $total,
     ) {}
 
     public function toModel(): Assessment

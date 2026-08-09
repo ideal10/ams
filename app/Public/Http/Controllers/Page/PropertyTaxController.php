@@ -74,7 +74,8 @@ class PropertyTaxController extends Controller
                 ->sortByDesc('fiscal_year')
                 ->values();
         } catch (PropertyTaxCalculationException) {
-            session()->flash('public.error', 'No fue posible calcular el impuesto predial en este momento. Por favor intente más tarde o comuníquese con la oficina de tesorería.');
+            // Public never shows raw exception detail; always a generic message.
+            session()->flash('public.error', __('exceptions.generic.public'));
             $assessmentsCollection = collect();
         }
         $assessments = new LengthAwarePaginator(

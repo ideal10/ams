@@ -153,7 +153,7 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
         $generation = $this->setupGenerationWithInvoices(1);
 
         $invoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
-        $this->assertEquals(0.0, (float) $invoice->prior_years_amount);
+        $this->assertNull($invoice->prior_years_amount);
 
         $path = (new MassPersuasiveInvoiceExport)->generate($generation);
 
@@ -162,6 +162,25 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
 
         // Header + 1 current-year row only
         $this->assertEquals(2, $sheet->getHighestRow());
+    }
+
+    public function test_money_cells_contain_whole_peso_values_not_raw_money_objects(): void
+    {
+        // Property 1: appraisal_value 10000, rate 10, divisor 1000 -> predial 100.00,
+        // no interest/discounts enabled, so total_value == total == 100.
+        $generation = $this->setupGenerationWithInvoices(1);
+
+        $path = (new MassPersuasiveInvoiceExport)->generate($generation);
+        $spreadsheet = IOFactory::load(storage_path('app/'.$path));
+
+        $facturacion = $spreadsheet->getSheetByName('Facturación');
+        $this->assertEquals(100, $facturacion->getCell('I2')->getValue());
+        $this->assertEquals(100, $facturacion->getCell('M2')->getValue());
+
+        $porEdades = $spreadsheet->getSheetByName('Facturación por edades');
+        $this->assertEquals(10000, $porEdades->getCell('H2')->getValue());
+        $this->assertEquals(100, $porEdades->getCell('I2')->getValue());
+        $this->assertEquals(100, $porEdades->getCell('U2')->getValue());
     }
 
     public function test_facturacion_is_first_sheet(): void

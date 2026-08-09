@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Money\Money;
 
 /**
  * Property Tax Forgiveness
@@ -20,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $property_id
  * @property string $reason The reason for the tax forgiveness.
  * @property array<int>|null $years Fiscal years forgiven
- * @property float|null $amount Total amount forgiven
+ * @property Money|null $amount Total amount forgiven
  * @property string|null $resolution_number The resolution/act number authorizing the forgiveness
  * @property int|null $consecutive
  * @property string|null $document_path Storage path of the audit-proof document
@@ -42,7 +44,7 @@ class Forgiveness extends Model
     {
         return [
             'years' => 'array',
-            'amount' => 'decimal:2',
+            'amount' => MoneyCast::class,
         ];
     }
 

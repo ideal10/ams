@@ -140,8 +140,7 @@ class PropertyTaxCalculationContextResolver
 
         if ($statute === null) {
             throw new PropertyTaxCalculationException(
-                'No applicable statute found for the specified fiscal year.',
-                'exceptions.org.treasury.no_applicable_statute'
+                'exceptions.private.treasury.no_applicable_statute'
             );
         }
 
@@ -171,8 +170,8 @@ class PropertyTaxCalculationContextResolver
 
                 if ($duplicate !== null) {
                     throw new PropertyTaxCalculationException(
-                        "Multiple applicable rate settings of type '{$rate_setting->type}' found for fiscal year {$record->fiscal_year}.",
-                        'exceptions.org.treasury.multiple_applicable_rate_settings'
+                        'exceptions.private.treasury.multiple_applicable_rate_settings',
+                        ['type' => $rate_setting->type, 'fiscal_year' => $record->fiscal_year]
                     );
                 }
 

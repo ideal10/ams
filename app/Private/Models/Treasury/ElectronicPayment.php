@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury;
 
 use App\Events\ElectronicPaymentStatusUpdated;
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Money\Money;
 
 /**
  * Electronic Payment
@@ -23,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $payment_url Gateway-provided URL where the citizen completes payment (service info)
  * @property string|null $service_transaction_id Internal transaction ID assigned by the payment service (service info)
  * @property string|null $cus Government-regulated transaction identifier (CUS), provided by some services (service info)
- * @property int $amount The amount of the payment (service info)
+ * @property Money $amount The amount of the payment (service info)
  * @property string|null $currency The requested currency of the payment
  * @property string|null $service_currency The currency of the payment (service info)
  * @property string|null $service_currency_rate The exchange rate used for the payment, if applicable (service info)
@@ -54,6 +56,7 @@ class ElectronicPayment extends Model
     {
         return [
             'status' => TransactionStatus::class,
+            'amount' => MoneyCast::class,
             'service_data' => 'array',
             'processed_at' => 'datetime',
         ];

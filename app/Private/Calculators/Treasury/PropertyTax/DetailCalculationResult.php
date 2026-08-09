@@ -6,6 +6,7 @@ use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\RateCap;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use Money\Money;
 
 readonly class DetailCalculationResult
 {
@@ -13,13 +14,13 @@ readonly class DetailCalculationResult
         public RateSetting $rateSetting,
         public array $appliedCaps,
         public string $type,
-        public float $grossValue,
-        public float $value,
-        public ?float $incentiveDiscount,
-        public float $netValue,
-        public ?float $interest,
-        public ?float $interestDiscount,
-        public float $total,
+        public Money $grossValue,
+        public Money $value,
+        public ?Money $incentiveDiscount,
+        public Money $netValue,
+        public ?Money $interest,
+        public ?Money $interestDiscount,
+        public Money $total,
     ) {}
 
     public function toModel(?Assessment $assessment = null): AssessmentDetail
@@ -34,7 +35,7 @@ readonly class DetailCalculationResult
         $detail->interest_discount = $this->interestDiscount;
         $detail->total = $this->total;
         $detail->applied_caps = collect($this->appliedCaps)
-            ->map(fn (RateCap $cap): array => ['type' => $cap->type->value, 'values' => $cap->values])
+            ->map(fn (RateCap $cap): array => ['type' => $cap->type->value, 'label' => $cap->type->label(), 'values' => $cap->values])
             ->all();
 
         $detail->rate()->associate($this->rateSetting);

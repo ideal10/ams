@@ -36,31 +36,33 @@
         @foreach($assessments as $assessment)
             @php
                 $propertyDetail = $assessment->property_detail;
+                $grossPredial = ($propertyDetail?->net_amount ?? \App\Private\Support\Money\MoneyFactory::zero())
+                    ->add($propertyDetail?->incentive_discount ?? \App\Private\Support\Money\MoneyFactory::zero());
             @endphp
             <tr>
                 <td class="fs-s-1">{{ $assessment->fiscal_year }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->record?->appraisal_value ?? 0, 0, ',', '.') }} </td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }} </td>
                 <td class="fs-s-1">{{ $propertyDetail?->rate?->value }}</td>
                 @if($flags['descuento_incentivo'])
-                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(($propertyDetail?->net_amount ?? 0) + ($propertyDetail?->incentive_discount ?? 0), 0, ',', '.') }} </td>
-                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->incentive_discount ?? 0, 0, ',', '.') }}</td>
+                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($grossPredial), 0, ',', '.') }} </td>
+                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($propertyDetail?->incentive_discount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>
                 @endif
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->net_amount ?? 0, 0, ',', '.') }}  </td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->interest ?? 0, 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($propertyDetail?->net_amount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}  </td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>
                 @if($flags['descuento_interes'])
-                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->interest_discount ?? 0, 0, ',', '.') }}</td>
+                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest_discount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>
                 @endif
                 @if($flags['bomberil'])
-                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->fire_department_detail?->net_amount ?? 0, 0, ',', '.') }}</td>
+                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->fire_department_detail?->net_amount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>
                 @endif
                 @if($flags['ambiental'])
-                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->environmental_detail?->net_amount ?? 0, 0, ',', '.') }}</td>
+                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->environmental_detail?->net_amount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>
                 @endif
                 @if($flags['alumbrado'])
-                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->street_lighting_detail?->net_amount ?? 0, 0, ',', '.') }}</td>
+                    <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->street_lighting_detail?->net_amount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>
                 @endif
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->surcharge_interest, 0, ',', '.') }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->total, 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->surcharge_interest), 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->total), 0, ',', '.') }}</td>
             </tr>
         @endforeach
 
@@ -70,25 +72,25 @@
                     Total
                 </td>
                 @if($flags['descuento_incentivo'])
-                    <td class="fs-0">${{ number_format($totals['predial'] + $totals['predial_descuento'], 0, ',', '.') }}</td>
-                    <td class="fs-0">${{ number_format($totals['predial_descuento'], 0, ',', '.') }}</td>
+                    <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['predial']->add($totals['predial_descuento'])), 0, ',', '.') }}</td>
+                    <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['predial_descuento']), 0, ',', '.') }}</td>
                 @endif
-                <td class="fs-0">${{ number_format($totals['predial'], 0, ',', '.') }}</td>
-                <td class="fs-0">${{ number_format($totals['predial_intereses'], 0, ',', '.') }}</td>
+                <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['predial']), 0, ',', '.') }}</td>
+                <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['predial_intereses']), 0, ',', '.') }}</td>
                 @if($flags['descuento_interes'])
-                    <td class="fs-0">${{ number_format($totals['predial_descuento_intereses'], 0, ',', '.') }}</td>
+                    <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['predial_descuento_intereses']), 0, ',', '.') }}</td>
                 @endif
                 @if($flags['bomberil'])
-                    <td class="fs-0">${{ number_format($totals['bomberil'], 0, ',', '.') }}</td>
+                    <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['bomberil']), 0, ',', '.') }}</td>
                 @endif
                 @if($flags['ambiental'])
-                    <td class="fs-0">${{ number_format($totals['ambiental'], 0, ',', '.') }}</td>
+                    <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['ambiental']), 0, ',', '.') }}</td>
                 @endif
                 @if($flags['alumbrado'])
-                    <td class="fs-0">${{ number_format($totals['alumbrado'], 0, ',', '.') }}</td>
+                    <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['alumbrado']), 0, ',', '.') }}</td>
                 @endif
-                <td class="fs-0">${{ number_format($totals['sobretasas_intereses'], 0, ',', '.') }}</td>
-                <td class="fs-0">${{ number_format($totals['total'], 0, ',', '.') }}</td>
+                <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['sobretasas_intereses']), 0, ',', '.') }}</td>
+                <td class="fs-0">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($totals['total']), 0, ',', '.') }}</td>
             </tr>
         @endisset
     </tbody>

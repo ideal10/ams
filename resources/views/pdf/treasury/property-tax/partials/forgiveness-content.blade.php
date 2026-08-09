@@ -1,3 +1,7 @@
+@php
+    use App\Private\Support\Money\MoneyFactory;
+@endphp
+
 @include('pdf.treasury.partials.tenant-footer', [
     'document_created_at' => $forgiveness->created_at,
     'document_ip' => $forgiveness->ip,
@@ -60,7 +64,7 @@
         </tr>
         <tr>
             <td class="fs-0">{{ collect($forgiveness->years)->join(', ') }}</td>
-            <td class="fs-0">${{ number_format($forgiveness->amount, 0, ',', '.') }}</td>
+            <td class="fs-0">${{ number_format(MoneyFactory::toWholeUnitDecimalString($forgiveness->amount), 0, ',', '.') }}</td>
         </tr>
     </table>
 </main>

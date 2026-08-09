@@ -2,8 +2,10 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
+use Money\Money;
 
 /**
  * Property Tax Assessment
@@ -23,19 +26,18 @@ use Illuminate\Support\Collection;
  *
  * @property string $id
  * @property int $fiscal_year
- * @property float $total_value The total calculated value for the assessment
- * @property float $total_interest The total calculated interest for the assessment
- * @property float $total_incentive_discount The total calculated incentive discount for the assessment
- * @property float $total_interest_discount The total calculated interest discount for the assessment
- * @property float $administrative_charge Administrative or receipt charge applied to the assessment
- * @property float $total The total amount of the assessment. ($total_value + ($total_interest - $total_interest_discount) - $total_incentive_discount)
+ * @property Money $total_value The total calculated value for the assessment
+ * @property Money $total_interest The total calculated interest for the assessment
+ * @property Money $total_incentive_discount The total calculated incentive discount for the assessment
+ * @property Money $total_interest_discount The total calculated interest discount for the assessment
+ * @property Money $total The total amount of the assessment. ($total_value + ($total_interest - $total_interest_discount) - $total_incentive_discount)
  * @property float|null $days_of_delay Amount of days of late interest applied
  * @property Collection<AssessmentDetail>|null $details The details of the assessment, including the amounts for each tax type
  * @property-read AssessmentDetail|null $property_detail The unified property tax ("predial") detail
  * @property-read AssessmentDetail|null $fire_department_detail The fire department surcharge ("sobretasa bomberil") detail
  * @property-read AssessmentDetail|null $environmental_detail The environmental surcharge ("sobretasa ambiental") detail
  * @property-read AssessmentDetail|null $street_lighting_detail The street lighting ("alumbrado") detail
- * @property-read float $surcharge_interest Combined late interest of the fire department and environmental surcharges
+ * @property-read Money $surcharge_interest Combined late interest of the fire department and environmental surcharges
  * @property PropertyRecord $record The property record used when calculating this assessment
  * @property Statute $statute The statute used when calculating this assessment
  * @property IncentiveDiscount|null $incentive_discount The incentive discount used when calculating this assessment
@@ -61,6 +63,17 @@ class Assessment extends Model
         'incentive_discount',
         'interest_discount',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'total_value' => MoneyCast::class,
+            'total_interest' => MoneyCast::class,
+            'total_incentive_discount' => MoneyCast::class,
+            'total_interest_discount' => MoneyCast::class,
+            'total' => MoneyCast::class,
+        ];
+    }
 
     #[Scope]
     protected function inYear(Builder $query, int $year): void
@@ -110,8 +123,8 @@ class Assessment extends Model
     protected function surchargeInterest(): Attribute
     {
         return Attribute::make(
-            get: fn (): float => (float) ($this->fire_department_detail?->interest ?? 0)
-                + (float) ($this->environmental_detail?->interest ?? 0),
+            get: fn (): Money => ($this->fire_department_detail?->interest ?? MoneyFactory::zero())
+                ->add($this->environmental_detail?->interest ?? MoneyFactory::zero()),
         );
     }
 

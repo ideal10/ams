@@ -7,9 +7,11 @@ import type { PropertyTaxRateCap } from '@/private/types/treasury/settings/Prope
 export type PropertyTaxRateSetting = {
     id?: number;
     type: string;
+    type_label: string;
     value: number;
-    min_value: number | null;
+    min_value: string | null;
     divisor: number | null;
+    divisor_label: string | null;
     applies_from_year: number;
     applies_to_year: number | null;
     applies_from_month: number;

@@ -59,7 +59,7 @@ class AccountStatementController extends Controller
         try {
             $assessments = collect($this->taxService->calculate($property));
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable. ('.$e->getMessage().')']);
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
         $page = LengthAwarePaginator::resolveCurrentPage('page');
 
@@ -113,7 +113,7 @@ class AccountStatementController extends Controller
         try {
             $account_statement = $this->documentService->generateAndPersistAccountStatementForProperty($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => 'No se pudo generar el estado de cuenta. Verifique que la configuración tributaria esté completa. ('.$e->getMessage().')']);
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $account_statement]);

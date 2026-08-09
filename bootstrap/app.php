@@ -1,6 +1,7 @@
 <?php
 
 use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
+use App\Exceptions\TranslatableException;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -143,6 +145,43 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->report(function (Throwable $e) {
+            if ($e instanceof TranslatableException) {
+                return;
+            }
+
+            Log::error('Unhandled exception', [
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+                'tenant_id' => function_exists('tenant') ? tenant('id') : null,
+                'user_id' => auth()->id(),
+                'path' => request()?->path(),
+            ]);
+        });
+
+        $exceptions->render(function (TranslatableException $e, Request $request) {
+            $routeName = $request->route()?->getName() ?? '';
+
+            if ($request->header('X-Inertia')) {
+                $prefix = match (true) {
+                    str_starts_with($routeName, 'admin.') => 'admin.',
+                    str_starts_with($routeName, 'private.') => 'private.',
+                    default => 'public.',
+                };
+
+                $request->session()->flash("{$prefix}error", $e->getMessage());
+
+                return back();
+            }
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'error' => $e->getMessage(),
+                    'error_key' => $e->translationKey(),
+                ], 422);
+            }
+
+            return response($e->getMessage(), 500);
+        });
     })
     ->create();

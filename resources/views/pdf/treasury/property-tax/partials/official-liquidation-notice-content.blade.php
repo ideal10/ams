@@ -8,6 +8,7 @@
     - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null} $financiero
 --}}
 @php
+    use App\Private\Support\Money\MoneyFactory;
     use Illuminate\Support\Number;
 
     $noticeAssessments = $invoice->assessments->sortByDesc('fiscal_year')->values();
@@ -65,7 +66,7 @@
         <tr>
             <td colspan="10" class="border-none">
                 <p>
-                    La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; {{ $financiero['art_predial'] }} Estatuto Tributario Municipal profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cedula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $noticeLatestRecord?->address }} zona {{ $noticeZone }}, del {{ tenant()->name }} , y con cargo al contribuyente {{ $noticeMainOwner?->name }} identificado con la C.C./Nit. No. {{ $noticeMainOwner?->identification_number }}, y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de  (${{ number_format($invoice->amount, 2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                    La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; {{ $financiero['art_predial'] }} Estatuto Tributario Municipal profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cedula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $noticeLatestRecord?->address }} zona {{ $noticeZone }}, del {{ tenant()->name }} , y con cargo al contribuyente {{ $noticeMainOwner?->name }} identificado con la C.C./Nit. No. {{ $noticeMainOwner?->identification_number }}, y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de  (${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                 </p>
             </td>
         </tr>
@@ -123,23 +124,23 @@
                 $environmentalDetail = $assessment->environmental_detail;
 
                 // v0.1 grouped every discount into a single "Descuentos" column.
-                $rowDiscounts = ($propertyDetail?->incentive_discount ?? 0)
-                    + ($propertyDetail?->interest_discount ?? 0)
-                    + ($fireDetail?->interest_discount ?? 0)
-                    + ($environmentalDetail?->interest_discount ?? 0);
+                $rowDiscounts = ($propertyDetail?->incentive_discount ?? MoneyFactory::zero())
+                    ->add($propertyDetail?->interest_discount ?? MoneyFactory::zero())
+                    ->add($fireDetail?->interest_discount ?? MoneyFactory::zero())
+                    ->add($environmentalDetail?->interest_discount ?? MoneyFactory::zero());
             @endphp
             <tr>
                 <td class="fs-s-1">{{ $assessment->fiscal_year }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->record?->appraisal_value ?? 0, 0, ',', '.') }} </td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? MoneyFactory::zero()), 0, ',', '.') }} </td>
                 <td class="fs-s-1">{{ $propertyDetail?->rate?->value }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->net_amount ?? 0, 0, ',', '.') }} </td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($propertyDetail?->interest ?? 0, 0, ',', '.') }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($fireDetail?->net_amount ?? 0, 0, ',', '.') }}  </td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($fireDetail?->interest ?? 0, 0, ',', '.') }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($environmentalDetail?->net_amount ?? 0, 0, ',', '.') }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($environmentalDetail?->interest ?? 0, 0, ',', '.') }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($rowDiscounts, 0, ',', '.') }}</td>
-                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($assessment->total, 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->net_amount ?? MoneyFactory::zero()), 0, ',', '.') }} </td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest ?? MoneyFactory::zero()), 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($fireDetail?->net_amount ?? MoneyFactory::zero()), 0, ',', '.') }}  </td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($fireDetail?->interest ?? MoneyFactory::zero()), 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($environmentalDetail?->net_amount ?? MoneyFactory::zero()), 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($environmentalDetail?->interest ?? MoneyFactory::zero()), 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($rowDiscounts), 0, ',', '.') }}</td>
+                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->total), 0, ',', '.') }}</td>
             </tr>
         @endforeach
     </tbody>

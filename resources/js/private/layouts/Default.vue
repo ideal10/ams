@@ -3,7 +3,7 @@ import { inject } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { useAppName } from '@/shared/composables/useAppName';
 import { useIsEmbedded } from '@/private/composables/useIsEmbedded';
-import Alerts from '@/shared/components/Alerts.vue';
+import FlashMessages from '@/shared/components/FlashMessages.vue';
 import TreasuryNav from '@/private/components/navbars/Treasury.vue';
 import type { Actions } from '@/shared/actions_plugin';
 
@@ -32,7 +32,7 @@ function goToModuleIndex() {
         </section>
 
         <section id="alerts" class="px-2">
-            <Alerts></Alerts>
+            <FlashMessages></FlashMessages>
         </section>
 
         <section id="content" class="overflow-x-hidden overflow-y-auto" scroll-region="">

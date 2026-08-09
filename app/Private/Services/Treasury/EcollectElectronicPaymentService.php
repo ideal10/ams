@@ -5,6 +5,7 @@ namespace App\Private\Services\Treasury;
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -100,7 +101,7 @@ class EcollectElectronicPaymentService
      *
      * @throws \Exception
      */
-    public function createTransaction(ElectronicPayment $payment, ?string $webhook_url = null): bool
+    public function createTransaction(ElectronicPayment $payment): bool
     {
         try {
             $sessionToken = $this->getSessionToken();
@@ -108,10 +109,10 @@ class EcollectElectronicPaymentService
                 'EntityCode' => $this->settings->entity_code,
                 'SessionToken' => $sessionToken,
                 'SrvCode' => $this->settings->service_code,
-                'TransValue' => $payment->amount,
+                'TransValue' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
                 'SrvCurrency' => $payment->currency ?? 'COP',
                 'URLRedirect' => $payment->redirect_url,
-                'URLResponse' => $webhook_url,
+                'URLResponse' => route('private.api.v1.electronic-payments.ecollect.webhook', ['electronicPayment' => $payment]),
                 'ReferenceArray' => [
                     $payment->payable?->consecutive ?? 0,
                     $payment->id,

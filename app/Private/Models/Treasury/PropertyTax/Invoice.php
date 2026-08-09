@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -11,13 +12,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Money\Money;
 
 /**
  * Property Tax Invoice
  *
  * @property string $id
  * @property int $consecutive The consecutive number of the invoice
- * @property int $amount The total amount of the invoice
+ * @property Money $amount The total amount of the invoice
  * @property array<int> $years Years for which the invoice was generated
  * @property CarbonInterface $due_date Due date for the invoice
  * @property string $barcode_string
@@ -41,7 +43,8 @@ class Invoice extends Model
             'years' => 'array',
             'due_date' => 'datetime',
             'paid_at' => 'datetime',
-            'administrative_charge' => 'decimal:2',
+            'amount' => MoneyCast::class,
+            'administrative_charge' => MoneyCast::class,
         ];
     }
 

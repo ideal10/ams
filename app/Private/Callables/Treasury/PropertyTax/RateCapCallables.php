@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use Money\Money;
 
 class RateCapCallables
 {
@@ -47,7 +48,7 @@ class RateCapCallables
             && ($context->record->built_area ?? 0) > 0;
     }
 
-    protected static function getPrevDetailTotal(RateSetting $rateSetting, CalculationContext $context): float|false
+    protected static function getPrevDetailTotal(RateSetting $rateSetting, CalculationContext $context): Money|false
     {
         if ($context->previousAssessment === null) {
             return false;
@@ -69,7 +70,7 @@ class RateCapCallables
      *
      * @param  array<string|int,float>  $values  The percentage of the amount of the previous detail to use as the cap amount (in $values[0]).
      */
-    public static function prevAmountPercentage(float &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
+    public static function prevAmountPercentage(Money &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
     {
         $prevDetailTotal = static::getPrevDetailTotal($rateSetting, $context);
 
@@ -77,11 +78,11 @@ class RateCapCallables
             return false;
         }
 
-        $capAmount = $prevDetailTotal * ((float) $values[0] / 100);
+        $capAmount = $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP);
 
-        $value = min($value, $capAmount);
+        $value = $value->greaterThan($capAmount) ? $capAmount : $value;
 
-        return $value == $capAmount;
+        return $value->equals($capAmount);
     }
 
     /**
@@ -89,7 +90,7 @@ class RateCapCallables
      *
      * @param  array<float>  $values  The percentage of the amount of the previous detail to use as the cap amount (in $values[0]).
      */
-    public static function prevAmountPercentageIncrease(float &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
+    public static function prevAmountPercentageIncrease(Money &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
     {
         $prevDetailTotal = static::getPrevDetailTotal($rateSetting, $context);
 
@@ -97,11 +98,13 @@ class RateCapCallables
             return false;
         }
 
-        $capAmount = $prevDetailTotal + ($prevDetailTotal * ((float) $values[0] / 100));
+        $capAmount = $prevDetailTotal->add(
+            $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        );
 
-        $value = min($value, $capAmount);
+        $value = $value->greaterThan($capAmount) ? $capAmount : $value;
 
-        return $value == $capAmount;
+        return $value->equals($capAmount);
     }
 
     /**
@@ -113,7 +116,7 @@ class RateCapCallables
      *
      * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
      */
-    public static function law44of1990(float &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
+    public static function law44of1990(Money &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
     {
         if ($context->previousAssessment === null) {
             return false;
@@ -129,11 +132,13 @@ class RateCapCallables
             return false;
         }
 
-        $capAmount = $prevDetailTotal + ($prevDetailTotal * ((float) $values[0] / 100));
+        $capAmount = $prevDetailTotal->add(
+            $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        );
 
-        $value = min($value, $capAmount);
+        $value = $value->greaterThan($capAmount) ? $capAmount : $value;
 
-        return $value == $capAmount;
+        return $value->equals($capAmount);
     }
 
     /**
@@ -145,7 +150,7 @@ class RateCapCallables
      *
      * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
      */
-    public static function law1995of2019(float &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
+    public static function law1995of2019(Money &$value, array $values, RateSetting $rateSetting, CalculationContext $context): bool
     {
         if ($context->previousAssessment === null) {
             return false;
@@ -165,10 +170,12 @@ class RateCapCallables
             return false;
         }
 
-        $capAmount = $prevDetailTotal + ($prevDetailTotal * ((float) $values[0] / 100));
+        $capAmount = $prevDetailTotal->add(
+            $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        );
 
-        $value = min($value, $capAmount);
+        $value = $value->greaterThan($capAmount) ? $capAmount : $value;
 
-        return $value == $capAmount;
+        return $value->equals($capAmount);
     }
 }

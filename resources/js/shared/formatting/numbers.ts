@@ -33,10 +33,15 @@ export function formatCurrency(
     currency: string = 'COP',
     currencyDisplay: keyof Intl.NumberFormatOptionsCurrencyDisplayRegistry = 'symbol',
     locales?: Intl.LocalesArgument,
+    // Whole-peso amounts round up (ceiling), matching the backend's
+    // MoneyFactory::toWholeUnitDecimalString() convention (v0.1-derived —
+    // see LateInterestCalculator) rather than the browser's default nearest
+    // rounding.
+    roundingMode: Intl.NumberFormatOptions['roundingMode'] = 'ceil',
 ): string {
     if (value === undefined || value === null) return 'N/A';
     return new Intl.NumberFormat(locales ?? locale(), {
-        style: 'currency', maximumFractionDigits: 0, useGrouping: true, currency, currencyDisplay,
+        style: 'currency', maximumFractionDigits: 0, useGrouping: true, currency, currencyDisplay, roundingMode,
     }).format(value);
 }
 
