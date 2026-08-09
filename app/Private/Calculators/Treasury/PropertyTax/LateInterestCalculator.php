@@ -33,8 +33,7 @@ class LateInterestCalculator
 
         if ($interest_rate === null) {
             throw new PropertyTaxCalculationException(
-                'No applicable interest rate found for the given date.',
-                'exceptions.org.treasury.no_applicable_interest_rate'
+                'exceptions.private.treasury.no_applicable_interest_rate'
             );
         }
 

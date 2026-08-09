@@ -5,6 +5,7 @@ namespace Tests\Public\Feature;
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Http\Controllers\Api\EcollectWebhookController;
 use App\Private\Http\Controllers\Api\WompiWebhookController;
 use App\Private\Models\Treasury\ElectronicPayment;
@@ -276,6 +277,36 @@ class ElectronicPaymentTest extends TenantTestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $this->assertArrayHasKey('error', $response->getData(true));
+    }
+
+    public function test_initiate_controller_returns_generic_json_error_on_calculation_failure(): void
+    {
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'test_mode' => true,
+            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+        ]));
+
+        $property = $this->makePropertyWithStatute();
+        $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'ecollect']);
+
+        $this->mock(PropertyTaxDocumentGenerationService::class)
+            ->shouldReceive('findPendingInvoiceOverlappingYears')
+            ->andReturn(null)
+            ->shouldReceive('generateAndPersistInvoiceForProperty')
+            ->andThrow(new PropertyTaxCalculationException('exceptions.private.treasury.no_applicable_interest_rate'));
+
+        $controller = app(ElectronicPaymentController::class);
+        $response = $controller->initiate($request, $property);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $body = $response->getData(true);
+        $this->assertSame(__('exceptions.generic.public'), $body['error']);
+        $this->assertStringNotContainsString('Exception', $body['error']);
+        $this->assertStringNotContainsString('interés', $body['error']);
     }
 
     public function test_webhook_controller_resolves_payment_by_service_transaction_id(): void

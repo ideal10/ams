@@ -569,7 +569,7 @@ class TreasuryCalculationTest extends TenantTestCase
         // Applied caps are snapshotted onto the model for historical accuracy.
         $model = $detail->toModel();
         $this->assertSame([
-            ['type' => 'prev_amount_percentage', 'values' => [100]],
+            ['type' => 'prev_amount_percentage', 'label' => 'Tope de % sobre el monto anterior', 'values' => [100]],
         ], $model->applied_caps);
     }
 

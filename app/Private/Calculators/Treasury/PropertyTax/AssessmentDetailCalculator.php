@@ -65,8 +65,8 @@ class AssessmentDetailCalculator
 
         if ($divisor === 0.0) {
             throw new PropertyTaxCalculationException(
-                "Rate setting of type '{$rate_setting->type}' has a zero divisor.",
-                'exceptions.org.treasury.zero_rate_setting_divisor'
+                'exceptions.private.treasury.zero_rate_setting_divisor',
+                ['type' => $rate_setting->type]
             );
         }
 

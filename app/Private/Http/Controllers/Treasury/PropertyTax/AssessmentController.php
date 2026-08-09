@@ -38,7 +38,7 @@ class AssessmentController extends Controller
         try {
             $assessments = $this->taxService->calculate($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable. ('.$e->getMessage().')']);
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', [

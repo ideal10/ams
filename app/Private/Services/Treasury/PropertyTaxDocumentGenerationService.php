@@ -140,13 +140,15 @@ class PropertyTaxDocumentGenerationService
     {
         if ($minimum_debt !== null && $total->lessThan(MoneyFactory::fromDecimalString((string) $minimum_debt))) {
             throw new PropertyTaxDebtOutOfRangeException(
-                'Deuda total ('.MoneyFactory::toDecimalString($total).") inferior al mínimo requerido ({$minimum_debt})."
+                'exceptions.private.treasury.property_tax.debt_below_minimum',
+                ['total' => MoneyFactory::toDecimalString($total), 'minimum' => $minimum_debt]
             );
         }
 
         if ($maximum_debt !== null && $total->greaterThan(MoneyFactory::fromDecimalString((string) $maximum_debt))) {
             throw new PropertyTaxDebtOutOfRangeException(
-                'Deuda total ('.MoneyFactory::toDecimalString($total).") superior al máximo permitido ({$maximum_debt})."
+                'exceptions.private.treasury.property_tax.debt_above_maximum',
+                ['total' => MoneyFactory::toDecimalString($total), 'maximum' => $maximum_debt]
             );
         }
     }
@@ -180,8 +182,8 @@ class PropertyTaxDocumentGenerationService
 
         if ($pending !== null) {
             throw new PropertyTaxPendingInvoiceOverlapException(
-                "A pending invoice (#{$pending->consecutive}) already covers one or more of the requested fiscal years",
-                'org.treasury.property_tax.errors.pending_invoice_overlap',
+                'exceptions.private.treasury.property_tax.pending_invoice_overlap',
+                ['consecutive' => $pending->consecutive],
             );
         }
     }
@@ -373,7 +375,7 @@ class PropertyTaxDocumentGenerationService
             : $allAssessments;
 
         if (empty($assessments)) {
-            throw new PropertyTaxDebtOutOfRangeException('El predio no tiene deuda pendiente.');
+            throw new PropertyTaxDebtOutOfRangeException('exceptions.private.treasury.property_tax.no_pending_debt');
         }
 
         $prior_assessments = $filter_years !== null && $filter_years !== []
@@ -455,7 +457,7 @@ class PropertyTaxDocumentGenerationService
             ->all();
 
         if ($assessments === []) {
-            throw new PropertyTaxCalculationException('El estado de cuenta no tiene vigencias seleccionadas para facturar.');
+            throw new PropertyTaxCalculationException('exceptions.private.treasury.property_tax.no_fiscal_years_for_invoice');
         }
 
         $adminCharge = $this->resolveAdministrativeCharge($assessments);
@@ -525,7 +527,7 @@ class PropertyTaxDocumentGenerationService
             ->all();
 
         if ($assessments === []) {
-            throw new PropertyTaxCalculationException('El estado de cuenta no tiene vigencias seleccionadas para el acuerdo.');
+            throw new PropertyTaxCalculationException('exceptions.private.treasury.property_tax.no_fiscal_years_for_agreement');
         }
 
         $amount = array_reduce(
@@ -542,8 +544,11 @@ class PropertyTaxDocumentGenerationService
 
         if (! $installmentsTotal->equals($amount)) {
             throw new PropertyTaxCalculationException(
-                'La suma de las cuotas ('.MoneyFactory::toDecimalString($installmentsTotal).
-                ') no coincide con el total del acuerdo ('.MoneyFactory::toDecimalString($amount).').'
+                'exceptions.private.treasury.property_tax.installments_total_mismatch',
+                [
+                    'installments_total' => MoneyFactory::toDecimalString($installmentsTotal),
+                    'agreement_total' => MoneyFactory::toDecimalString($amount),
+                ]
             );
         }
 

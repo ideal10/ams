@@ -60,7 +60,7 @@ class InvoiceController extends Controller
         try {
             $assessments = collect($this->taxService->calculate($property));
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => 'No se pudo calcular la liquidación. Verifique que la configuración tributaria esté completa: tasa de interés vigente y estatuto aplicable. ('.$e->getMessage().')']);
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
         $page = LengthAwarePaginator::resolveCurrentPage('page');
 
@@ -113,10 +113,10 @@ class InvoiceController extends Controller
     {
         try {
             $invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
-        } catch (PropertyTaxPendingInvoiceOverlapException) {
-            return back()->withErrors(['error' => 'Ya existe una factura pendiente de pago que incluye una o más de las vigencias del predio. Anúlela o espere su vencimiento antes de generar una nueva.']);
+        } catch (PropertyTaxPendingInvoiceOverlapException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => 'No se pudo generar la factura. Verifique que la configuración tributaria esté completa. ('.$e->getMessage().')']);
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $invoice]);

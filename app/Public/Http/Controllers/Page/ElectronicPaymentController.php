@@ -49,7 +49,8 @@ class ElectronicPaymentController extends Controller
                     filter_years: $validated['years'],
                 );
             } catch (PropertyTaxCalculationException) {
-                return response()->json(['error' => 'No fue posible generar la factura. Por favor intente más tarde.'], 422);
+                // Public never shows raw exception detail; always a generic message.
+                return response()->json(['error' => __('exceptions.generic.public')], 422);
             }
         }
 
