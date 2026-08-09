@@ -2,7 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { store as loginStore } from '@/actions/App/Private/Http/Controllers/Auth/AuthenticatedSessionController';
 import Copyright from '@/shared/components/Copyright.vue';
-import Alerts from '@/shared/components/Alerts.vue';
+import FlashMessages from '@/shared/components/FlashMessages.vue';
 import type { LoginForm } from '@/private/types/models/PrivateUser';
 import { useAppName } from '@/shared/composables/useAppName';
 
@@ -39,7 +39,7 @@ const form = useForm<LoginForm>({
 
                 <h1 class="h3 mb-3 fw-normal">Please sign in</h1>
 
-                <Alerts></Alerts>
+                <FlashMessages></FlashMessages>
 
                 <div class="form-floating mb-3">
                     <input type="text" id="inputUsername" placeholder="Username" required autofocus v-model="form.username" class="form-control" :class="{ 'is-invalid': form.errors.username }">
