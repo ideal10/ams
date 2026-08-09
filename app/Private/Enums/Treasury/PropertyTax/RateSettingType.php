@@ -8,7 +8,7 @@ enum RateSettingType: string
 {
     use HasEnumMaps;
 
-    protected const LABEL_PREFIX = 'org.treasury.property_tax_rate_setting_type';
+    protected const LABEL_PREFIX = 'private.treasury.property_tax_rate_setting_type';
 
     case PROPERTY = 'property';
     case FIRE_DEPARTMENT = 'fire_department';
@@ -19,11 +19,16 @@ enum RateSettingType: string
     {
         return [
             'labels' => [
-                self::PROPERTY => self::LABEL_PREFIX.'.property',
-                self::FIRE_DEPARTMENT => self::LABEL_PREFIX.'.fire_department',
-                self::ENVIRONMENTAL => self::LABEL_PREFIX.'.environmental',
-                self::STREET_LIGHTING => self::LABEL_PREFIX.'.street_lighting',
+                self::PROPERTY->value => self::LABEL_PREFIX.'.property',
+                self::FIRE_DEPARTMENT->value => self::LABEL_PREFIX.'.fire_department',
+                self::ENVIRONMENTAL->value => self::LABEL_PREFIX.'.environmental',
+                self::STREET_LIGHTING->value => self::LABEL_PREFIX.'.street_lighting',
             ],
         ];
+    }
+
+    public function label(): string
+    {
+        return __($this->map('labels'));
     }
 }

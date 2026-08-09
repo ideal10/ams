@@ -3,10 +3,13 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
+use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
+use App\Private\Support\Treasury\PropertyTax\DivisorLabeler;
 use App\Traits\HasActiveState;
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,6 +48,11 @@ class RateSetting extends Model
     use HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
 
     protected $table = 'property_tax_rate_settings';
+
+    protected $appends = [
+        'type_label',
+        'divisor_label',
+    ];
 
     protected $fillable = [
         'type',
@@ -100,5 +108,19 @@ class RateSetting extends Model
     public function parent(): BelongsTo
     {
         return $this->belongsTo(static::class, 'parent_rate_id');
+    }
+
+    protected function typeLabel(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): string => RateSettingType::tryFrom($this->type)?->label() ?? $this->type,
+        );
+    }
+
+    protected function divisorLabel(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): ?string => DivisorLabeler::label($this->divisor),
+        );
     }
 }

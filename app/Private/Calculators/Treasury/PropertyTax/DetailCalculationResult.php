@@ -35,7 +35,7 @@ readonly class DetailCalculationResult
         $detail->interest_discount = $this->interestDiscount;
         $detail->total = $this->total;
         $detail->applied_caps = collect($this->appliedCaps)
-            ->map(fn (RateCap $cap): array => ['type' => $cap->type->value, 'values' => $cap->values])
+            ->map(fn (RateCap $cap): array => ['type' => $cap->type->value, 'label' => $cap->type->label(), 'values' => $cap->values])
             ->all();
 
         $detail->rate()->associate($this->rateSetting);

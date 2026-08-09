@@ -9,7 +9,7 @@ enum RateCapType: string
 {
     use HasEnumMaps;
 
-    protected const LABEL_PREFIX = 'org.treasury.property_tax_rate_cap_type';
+    protected const LABEL_PREFIX = 'private.treasury.property_tax_rate_cap_type';
 
     case PREV_AMOUNT_PERCENTAGE = 'prev_amount_percentage';
     case PREV_AMOUNT_PERCENTAGE_INCREASE = 'prev_amount_percentage_increase';
@@ -36,7 +36,7 @@ enum RateCapType: string
 
     public function label(): string
     {
-        return $this->map('labels');
+        return __($this->map('labels'));
     }
 
     public function callable(): callable

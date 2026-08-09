@@ -1,38 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { formatCurrency, formatFloat } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
-const rateTypeI18Key = 'treasury.property_tax_settings.property_tax_rate_setting_type';
-const divisorI18Key = 'treasury.property_tax_settings.property_tax_rate_setting_divisor';
-
-const { t } = useI18n();
-
 const { assessments } = defineProps<{ assessments: LengthAwarePaginator<PropertyTaxAssessment> }>();
 
-const capTypeLabels: Record<string, string> = {
-    prev_amount_percentage: 'Tope de % sobre el monto anterior',
-    prev_amount_percentage_increase: 'Tope de % de incremento',
-    law44_of_1990: 'Tope Ley 44 de 1990',
-    law1995_of_2019: 'Tope Ley 1995 de 2019',
-};
-
-function capDescription(cap: { type: string; values: number[] }): string {
-    const label = capTypeLabels[cap.type] ?? cap.type;
+function capDescription(cap: { type: string; label: string; values: number[] }): string {
     if (cap.type === 'prev_amount_percentage' || cap.type === 'prev_amount_percentage_increase') {
         const percentage = cap.values[0] ?? '—';
-        return `${label}: el valor no puede superar un ${percentage}% respecto al año anterior.`;
+        return `${cap.label}: el valor no puede superar un ${percentage}% respecto al año anterior.`;
     }
-    return `${label}: límite legal aplicado a este cálculo.`;
+    return `${cap.label}: límite legal aplicado a este cálculo.`;
 }
 
-const hoveredCaps = ref<{ type: string; values: number[] }[] | null>(null);
+const hoveredCaps = ref<{ type: string; label: string; values: number[] }[] | null>(null);
 const capPopoverPos = ref({ x: 0, y: 0 });
 
-function showCapPopover(e: MouseEvent, caps: { type: string; values: number[] }[]) {
+function showCapPopover(e: MouseEvent, caps: { type: string; label: string; values: number[] }[]) {
     hoveredCaps.value = caps;
     capPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
 }
@@ -122,11 +108,11 @@ function toggleAll() {
                                 <i class="bi bi-arrow-return-right opacity-50"></i>
                             </td>
                             <td>
-                                <div class="fw-medium">{{ t(`${rateTypeI18Key}.${detail.rate.type}`) }}</div>
+                                <div class="fw-medium">{{ detail.rate.type_label }}</div>
                                 <div class="opacity-75">
                                     {{ formatFloat(detail.rate.value) }}
                                     <span v-if="detail.rate.divisor">
-                                        {{ t(`${divisorI18Key}.${detail.rate.divisor.toString().replace('.', '_')}`) }}
+                                        {{ detail.rate.divisor_label }}
                                     </span>
                                 </div>
                             </td>

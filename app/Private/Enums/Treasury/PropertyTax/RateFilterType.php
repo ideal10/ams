@@ -9,7 +9,7 @@ enum RateFilterType: string
 {
     use HasEnumMaps;
 
-    protected const LABEL_PREFIX = 'org.treasury.property_tax_rate_filter_type';
+    protected const LABEL_PREFIX = 'private.treasury.property_tax_rate_filter_type';
 
     case STRATUM_MATCHES = 'stratum_matches';
     case PROPERTY_TYPE_MATCHES = 'property_type_matches';
