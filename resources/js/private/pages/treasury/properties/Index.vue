@@ -53,7 +53,7 @@ function open(property: Property) {
         </div>
 
         <div v-if="properties.data.length > 0" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-            <div v-for="property in properties.data" :key="property.id" class="col" @dblclick="open(property)">
+            <div v-for="property in properties.data" :key="property.id" class="col" @click="open(property)">
                 <PropertyResultCard :property></PropertyResultCard>
             </div>
         </div>
@@ -67,9 +67,5 @@ function open(property: Property) {
             <LengthAwarePaginatorLinks :paginator="properties"></LengthAwarePaginatorLinks>
         </div>
 
-        <p v-if="properties.data.length > 0" class="text-muted-priv small text-center mt-2 mb-0">
-            <i class="bi bi-info-circle me-1"></i>
-            Haz doble clic sobre un predio para ver su detalle.
-        </p>
     </Layout>
 </template>
