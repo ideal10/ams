@@ -509,6 +509,12 @@
         color: var(--priv-slate-600);
     }
 
+    // Action buttons ribbon (layout section above content)
+    #actions {
+        background-color: var(--priv-surface);
+        border-bottom: 1px solid var(--priv-border);
+    }
+
     // Filter/toolbar bar
     .page-toolbar {
         background-color: var(--priv-surface);
