@@ -356,6 +356,43 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_data_import_results')->count());
     }
 
+    public function test_remigrate_drops_and_recreates_tenant_database_before_rerunning(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $this->assertSame(1, DB::table('properties')->count());
+
+        // Simulate drift that a re-migrate should wipe away.
+        DB::table('dfu_migration_log')->insert([
+            'section' => 'stray',
+            'entity' => 'stray',
+            'status' => 'ok',
+            'created_at' => now(),
+        ]);
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('section', 'stray')->count());
+
+        // TenantTestCase already holds an open tenant connection; release it so
+        // the command's DROP DATABASE isn't blocked by our own process.
+        tenancy()->end();
+
+        $this->artisan('migrate:dfu', $this->commandOptions([
+            '--tenant' => $this->tenantId,
+            '--remigrate' => true,
+        ]))->assertExitCode(0);
+
+        $this->assertSame(1, DB::table('properties')->count());
+        $this->assertSame(0, DB::table('dfu_migration_log')->where('section', 'stray')->count());
+    }
+
+    public function test_remigrate_requires_tenant_option(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--remigrate' => true]))
+            ->assertExitCode(1);
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // EDGE CASES AND WARNINGS
     // ═══════════════════════════════════════════════════════════════════════

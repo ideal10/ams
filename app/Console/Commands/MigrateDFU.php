@@ -17,6 +17,12 @@
  *     --dry-run          (validate only, no writes)
  *     --verbose          (extra logging)
  *     --batch-size=500   (records per batch, default 500)
+ *     --remigrate         (with --tenant: drop and recreate that tenant's
+ *                          v0.2 DB first, then re-run against --source-db)
+ *     --remigrate-all     (with --central-db: apply --remigrate to every
+ *                          already-migrated tenant, resolving each one's
+ *                          v0.1 source DB automatically — central DB and
+ *                          other tenants are never touched)
  *
  * REQUIREMENTS:
  *   - Laravel 13+
@@ -40,6 +46,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -65,6 +72,8 @@ class MigrateDFU extends Command
         {--skip-settings : Skip settings migration}
         {--skip-documents : Skip document migration}
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s v0.2 database}
+        {--remigrate : With --tenant, drop and recreate that tenant\'s v0.2 database before re-running the migration against --source-db. Leaves the central DB and other tenants untouched.}
+        {--remigrate-all : With --central-db, apply --remigrate to every already-migrated tenant, resolving each one\'s v0.1 source DB automatically. Leaves the central DB and unmigrated tenants untouched.}
     ';
 
     protected $description = 'Migrate v0.1 tenant database to v0.2 schema (DFU)';
@@ -118,8 +127,18 @@ class MigrateDFU extends Command
             $this->warn('[DRY RUN] No data will be written.');
         }
 
+        if ($this->option('remigrate-all')) {
+            return $this->remigrateAll();
+        }
+
         if ($this->option('central-db')) {
             return $this->migrateCentral();
+        }
+
+        if ($this->option('remigrate') && ! $this->option('tenant')) {
+            $this->error('--remigrate requires --tenant.');
+
+            return self::FAILURE;
         }
 
         // ── 0. Optional: initialize tenancy so writes go to tenant's v0.2 DB ─
@@ -130,6 +149,11 @@ class MigrateDFU extends Command
 
                 return self::FAILURE;
             }
+
+            if ($this->option('remigrate')) {
+                $this->resetTenantDatabase($tenant);
+            }
+
             tenancy()->initialize($tenant);
             $this->info("✓ Tenancy initialized for tenant: {$tenant->id} → DB: {$tenant->tenancy_db_name}");
         }
@@ -289,6 +313,179 @@ class MigrateDFU extends Command
         $this->info('');
         $this->info('═══════════════════════════════════════════════════════');
         $this->info("CENTRAL MIGRATION COMPLETE — {$v1Tenants->count()} tenants processed, {$overallFailures} with warnings.");
+        $this->info('═══════════════════════════════════════════════════════');
+
+        return $overallFailures > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // RE-MIGRATE — drop + recreate an already-migrated tenant's v0.2 DB, then
+    // re-run the migration against its still-known v0.1 source DB.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * Drop and recreate a single tenant's physical v0.2 database, then run
+     * its tenant migrations to restore a clean v0.2 schema. Only this
+     * tenant's database is touched — the central DB and every other tenant
+     * are left untouched.
+     */
+    private function resetTenantDatabase(Tenant $tenant): void
+    {
+        if ($this->dryRun) {
+            $this->warn("  [DRY RUN] Would drop and recreate database for tenant {$tenant->id} ({$tenant->tenancy_db_name}).");
+
+            return;
+        }
+
+        $this->warn("  ⚠ Dropping and recreating v0.2 database for tenant {$tenant->id} ({$tenant->tenancy_db_name})...");
+
+        // Release any open connection this process holds to the tenant's database
+        // first — most drivers (e.g. PostgreSQL) refuse to drop a database that
+        // still has active connections, including our own.
+        tenancy()->end();
+
+        $manager = $tenant->database()->manager();
+
+        if ($manager->databaseExists($tenant->database()->getName())) {
+            $manager->deleteDatabase($tenant);
+        }
+
+        $manager->createDatabase($tenant);
+
+        Artisan::call('tenants:migrate', ['--tenants' => [$tenant->id]]);
+
+        $this->info("  ✓ Recreated v0.2 database and ran tenant migrations for {$tenant->id}");
+    }
+
+    /**
+     * Apply {@see resetTenantDatabase()} + a full DFU re-run to every tenant
+     * that was already migrated (identified by a stored v0.1 UUID), resolving
+     * each one's v0.1 source DB from the v0.1 central DB, exactly like
+     * central mode does when first migrating it. The v0.1 central DB is only
+     * read from, and tenants with no stored v0.1 UUID are left untouched.
+     */
+    private function remigrateAll(): int
+    {
+        $centralDb = $this->option('central-db');
+        $prefix = $this->option('source-db-prefix');
+
+        if (! $centralDb) {
+            $this->error('--remigrate-all requires --central-db.');
+
+            return self::FAILURE;
+        }
+
+        $this->info("Connecting to v0.1 central DB: {$centralDb}");
+        $centralConnection = 'dfu_central';
+        config(['database.connections.'.$centralConnection => [
+            'driver' => $this->option('source-driver') ?? 'mysql',
+            'host' => $this->option('source-host'),
+            'port' => (int) $this->option('source-port'),
+            'database' => $centralDb,
+            'username' => $this->option('source-user'),
+            'password' => $this->option('source-password') ?? '',
+            'charset' => 'utf8',
+            'prefix' => '',
+        ]]);
+
+        try {
+            DB::connection($centralConnection)->getPdo();
+            $this->info("✓ Connected to central DB: {$centralDb}");
+        } catch (Throwable $e) {
+            $this->error("✗ Cannot connect to central DB: {$e->getMessage()}");
+
+            return self::FAILURE;
+        }
+
+        $v1Tenants = DB::connection($centralConnection)->table('tenants')->get()->keyBy('id');
+
+        tenancy()->end();
+
+        $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')->get();
+        $this->info("Found {$v2Tenants->count()} already-migrated v0.2 tenant(s).");
+
+        $overallFailures = 0;
+
+        foreach ($v2Tenants as $v2Tenant) {
+            $v1Id = $v2Tenant->v0_1_id;
+            $v1Tenant = $v1Tenants->get($v1Id);
+
+            $this->info('');
+            $this->info('══════════════════════════════════════════════════════');
+            $this->info("TENANT: {$v2Tenant->id} (v0.1 id: {$v1Id})");
+
+            if (! $v1Tenant) {
+                $this->error("  ✗ No v0.1 tenant {$v1Id} found in central DB; skipping.");
+                $overallFailures++;
+
+                continue;
+            }
+
+            $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
+
+            $sourceDb = $data['tenancy_db_name'] ?? null;
+            if (! $sourceDb && $prefix !== null) {
+                $sourceDb = $prefix.$v1Id;
+            } elseif (! $sourceDb) {
+                $this->error("  ✗ No tenancy_db_name for v0.1 tenant {$v1Id}; skipping.");
+                $overallFailures++;
+
+                continue;
+            }
+
+            config(['database.connections.'.$this->src => [
+                'driver' => $this->option('source-driver') ?? 'mysql',
+                'host' => $this->option('source-host'),
+                'port' => (int) $this->option('source-port'),
+                'database' => $sourceDb,
+                'username' => $this->option('source-user'),
+                'password' => $this->option('source-password') ?? '',
+                'charset' => 'utf8',
+                'prefix' => '',
+            ]]);
+            DB::purge($this->src);
+
+            try {
+                DB::connection($this->src)->getPdo();
+                $this->info("  ✓ Connected to source DB: {$sourceDb}");
+            } catch (Throwable $e) {
+                $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                $overallFailures++;
+
+                continue;
+            }
+
+            $this->resetTenantDatabase($v2Tenant);
+
+            tenancy()->initialize($v2Tenant);
+            $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+
+            // ── Reset per-tenant state ────────────────────────────────────
+            $this->predioIdMap = [];
+            $this->userIdMap = [];
+            $this->stats = [];
+            $this->warnings = [];
+            $this->statuteByYearCache = [];
+            $this->rateSettingIdCache = [];
+            $this->propertyRecordCache = [];
+
+            if (! $this->dryRun) {
+                $this->ensureMigrationLogTable();
+            }
+
+            $this->runAllSections();
+            $this->printSummary();
+
+            if (count($this->warnings) > 0) {
+                $overallFailures++;
+            }
+
+            tenancy()->end();
+        }
+
+        $this->info('');
+        $this->info('═══════════════════════════════════════════════════════');
+        $this->info("RE-MIGRATION COMPLETE — {$v2Tenants->count()} tenant(s) processed, {$overallFailures} with warnings.");
         $this->info('═══════════════════════════════════════════════════════');
 
         return $overallFailures > 0 ? self::FAILURE : self::SUCCESS;
