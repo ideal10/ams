@@ -645,6 +645,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->boolean('descuento_incentivo_deuda')->default(true);
             $table->integer('inicio_anio')->nullable();
             $table->boolean('redondeo_miles')->default(false);
+            $table->decimal('min_predial', 10, 2)->nullable();
             // bomberil
             $table->boolean('bomberil')->default(false);
             $table->decimal('bomberil_tasa', 8, 2)->nullable();
@@ -886,6 +887,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             'id' => 1, 'nombre' => 'Estatuto 2026',
             'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
             'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'min_predial' => 250000,
             'bomberil' => 1, 'bomberil_tasa' => 0.5, 'bomberil_tarifa' => 0, 'min_bomberil' => 1000,
             'intereses_bomberil' => 1, 'desc_intereses_bomberil' => 10, 'bomberil_predial' => 0,
             'norma_bomberil' => 1, 'norma_bomberil_tasa' => 80,
@@ -1150,6 +1152,172 @@ class MigrateDFUCommandTest extends TenantTestCase
                 "Cap id={$capId} does not link to the same rates as the other law cap"
             );
         }
+    }
+
+    public function test_property_rate_setting_min_value_migrated_from_min_predial(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $propertyRate = DB::table('property_tax_rate_settings')->where('type', 'property')->first();
+
+        $this->assertNotNull($propertyRate);
+        $this->assertSame('250000.00', $propertyRate->min_value);
+    }
+
+    public function test_law_caps_carry_norma_predial_tasa_as_percentage(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $caps = DB::table('property_tax_rate_caps')
+            ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
+            ->get();
+
+        $this->assertCount(2, $caps);
+
+        foreach ($caps as $cap) {
+            $this->assertEquals([100.0], json_decode($cap->values, true), "cap id={$cap->id} should carry norma_predial_tasa");
+        }
+    }
+
+    public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
+    {
+        // seedReferenceData() always sets norma_predial=1; build a minimal standalone
+        // source with norma_predial=0 to verify the cap is skipped entirely rather than
+        // attached with an empty (permanently no-op) percentage.
+        $this->src()->table('predio_tipos')->insert(['id' => 1, 'nombre' => 'Urbano', 'codigo' => 'URB', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 1, 'nombre' => 'Residencial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('unidad_monetarias')->insert(['id' => 1, 'nombre' => 'UVT', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('vigencia_unidad_monetarias')->insert(['id' => 1, 'valor' => 47065, 'vigencia' => 2026, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('rango_avaluos')->insert(['id' => 1, 'desde' => 0, 'hasta' => 1_000_000_000, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('interes')->insert(['id' => 1, 'vigencia' => 2026, 'mes' => 1, 'moratorio' => 36.6, 'corriente' => 20.0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estatutos')->insert([
+            'id' => 1, 'nombre' => 'Estatuto 2026',
+            'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
+            'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'min_predial' => null,
+            'bomberil' => 0, 'bomberil_tasa' => null, 'bomberil_tarifa' => 0, 'min_bomberil' => null,
+            'intereses_bomberil' => 0, 'desc_intereses_bomberil' => null, 'bomberil_predial' => 0,
+            'norma_bomberil' => 0, 'norma_bomberil_tasa' => null,
+            'ambiental' => 0, 'ambiental_tasa' => null, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
+            'desc_intereses_ambiental' => null, 'norma_ambiental' => 0, 'norma_ambiental_tasa' => null,
+            'alumbrado' => 0, 'alumbrado_tasa' => null, 'alumbrado_tarifa' => 0,
+            'norma_predial' => 0, 'norma_predial_tasa' => null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => 'R', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('estratificacions')->insert([
+            'id' => 1, 'vigencia' => 2026,
+            'predio_tipo_id' => 1, 'destino_economico_id' => 1,
+            'tarifa_type' => 'App\\Models\\Tesoreria\\PredioEstrato',
+            'tarifa_id' => 1, 'tasa' => 5.5,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(0, DB::table('property_tax_rate_caps')->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])->count());
+    }
+
+    public function test_historical_property_detail_migrates_without_rate_id_when_no_rate_setting_matches(): void
+    {
+        // No estratificacions row at all → no real property rate_setting exists for this
+        // year, and findOrCreateImpliedRateSetting() was removed — the detail must still
+        // migrate (its value/interest are already-resolved absolute amounts from v0.1)
+        // but with rate_id left null instead of a fabricated placeholder rate setting.
+        $this->src()->table('predio_tipos')->insert(['id' => 1, 'nombre' => 'Urbano', 'codigo' => 'URB', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 1, 'nombre' => 'Residencial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('unidad_monetarias')->insert(['id' => 1, 'nombre' => 'UVT', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('vigencia_unidad_monetarias')->insert(['id' => 1, 'valor' => 47065, 'vigencia' => 2026, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('rango_avaluos')->insert(['id' => 1, 'desde' => 0, 'hasta' => 1_000_000_000, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('interes')->insert(['id' => 1, 'vigencia' => 2026, 'mes' => 1, 'moratorio' => 36.6, 'corriente' => 20.0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estatutos')->insert([
+            'id' => 1, 'nombre' => 'Estatuto 2026',
+            'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
+            'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'min_predial' => null,
+            'bomberil' => 0, 'bomberil_tasa' => null, 'bomberil_tarifa' => 0, 'min_bomberil' => null,
+            'intereses_bomberil' => 0, 'desc_intereses_bomberil' => null, 'bomberil_predial' => 0,
+            'norma_bomberil' => 0, 'norma_bomberil_tasa' => null,
+            'ambiental' => 0, 'ambiental_tasa' => null, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
+            'desc_intereses_ambiental' => null, 'norma_ambiental' => 0, 'norma_ambiental_tasa' => null,
+            'alumbrado' => 0, 'alumbrado_tasa' => null, 'alumbrado_tarifa' => 0,
+            'norma_predial' => 0, 'norma_predial_tasa' => null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => 'R', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        // Intentionally no estratificacions row for this year/destino/predio_tipo.
+
+        $this->src()->table('predios')->insert([
+            'id' => 1, 'codigo_catastro' => '01-02-0003-0000-000',
+            'cancelado' => 0, 'main_propietario' => 1,
+            'deleted_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'tasa_por_mil' => 5.5, 'pagado' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_propietarios')->insert([
+            'id' => 1, 'predio_id' => 1, 'nombre_propietario' => 'Juan Pérez',
+            'tipo_documento' => 'CC', 'documento' => '12345678', 'orden' => 1,
+            'vigencia_anio' => 2026, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('factura_predials')->insert([
+            'id' => 1,
+            'data' => json_encode([
+                'liquidacion' => [
+                    'predio_id' => 1,
+                    'total_liquidacion' => 300000,
+                    'vigencias' => [[
+                        'vigencia' => '2026',
+                        'avaluo_id' => 1,
+                        'predial' => 300000,
+                        'predial_descuento' => 0,
+                        'predial_intereses' => 0,
+                        'predial_descuento_intereses' => 0,
+                        'bomberil' => 0,
+                        'bomberil_intereses' => 0,
+                        'bomberil_descuento_intereses' => 0,
+                        'ambiental' => 0,
+                        'ambiental_intereses' => 0,
+                        'ambiental_descuento_intereses' => 0,
+                        'alumbrado' => 0,
+                        'total_liquidacion' => 300000,
+                        'total_intereses' => 0,
+                        'descuento_intereses' => 0,
+                        'dias_mora' => 0,
+                    ]],
+                ],
+                'barcode' => ['human' => 'TEST-BAR-002'],
+                'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+                'factura_pagada' => false,
+            ]),
+            'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        // No real (or fabricated) property rate_setting exists for this year.
+        $this->assertSame(0, DB::table('property_tax_rate_settings')->where('type', 'property')->count());
+
+        $detail = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
+        $this->assertNotNull($detail, 'the historical predial detail must still be migrated');
+        $this->assertSame('300000.00', $detail->value);
+        $this->assertNull($detail->rate_id);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

@@ -19,7 +19,10 @@ failure during the fix — `financiero_service` bearer-token auth was
 completely non-functional for real HTTP requests (see §9's "newly discovered
 during the fix pass" entry). The two `LegalNotificationController` PII items
 were product-confirmed as intentional (public-domain legal-notice data), not
-gaps, and §5 was corrected accordingly.
+gaps, and §5 was corrected accordingly. Session 2026-08-12: a user-reported
+liquidation-total mismatch on a real `dorado`-tenant property was traced back
+to three `MigrateDFU.php` migration bugs affecting the "property" (predial)
+rate type specifically — all three fixed same-day (see §10).
 
 ## Migration-Blocking Gaps — closed 2026-07-20
 
@@ -806,6 +809,143 @@ duplicate" read on it was itself wrong; it and its sibling under
 
 ---
 
+## 10. 2026-08-12 MigrateDFU Predial Rate/Cap Migration Bugs — Found & Fixed
+
+Started from a user-supplied v0.1 API payload for one real property (`dorado`
+tenant, `01ky14s2v359g1a9adryqbxcda`; v0.1 predio id `4`; v0.2 property ULID
+`01ky14s46qaj5n9p687akstmfw`) — codastro `0001000000080004000000000`, owner
+"LA NACION", rural / FORESTAL destino económico, 11 ha / 1,944 m², current
+avalúo 90,446,000. The full per-vigencia liquidation from v0.1 (2000–2026):
+
+| Vigencia | Avalúo | Tasa ‰ | Predial | Bomberil | Días mora | Intereses | Total liquidación |
+|---|---|---|---|---|---|---|---|
+| 2026 | 90,446,000 | 3.0 | 188,260 | 3,766 | 223 | 32,452 | 224,478 |
+| 2025 | 87,812,000 | 7.5 | 94,130 | 1,883 | 588 | 42,784 | 138,797 |
+| 2024 | 6,975,000 | 6.0 | 47,065 | 942 | 954 | 34,708 | 82,715 |
+| 2023 | 6,802,000 | 6.0 | 47,065 | 942 | 1,319 | 47,986 | 95,993 |
+| 2022 | 6,604,000 | 6.0 | 47,065 | 942 | 1,684 | 61,265 | 109,272 |
+| 2021 | 6,412,000 | 6.0 | 47,065 | 942 | 2,049 | 74,544 | 122,551 |
+| 2020 | 6,225,000 | 6.0 | 47,065 | 1,412 | 2,415 | 88,719 | 137,196 |
+| 2019 | 6,044,000 | 6.0 | 47,065 | 1,412 | 2,780 | 102,128 | 150,605 |
+| 2018 | 5,868,000 | 6.0 | 47,065 | 1,412 | 3,145 | 115,537 | 164,014 |
+| 2017 | 5,849,000 | 6.0 | 47,065 | 1,412 | 3,510 | 128,945 | 177,422 |
+| 2016 | 5,679,000 | 6.0 | 47,065 | 1,412 | 3,876 | 142,391 | 190,868 |
+| 2015 | 5,514,000 | 6.0 | 47,065 | 1,412 | 4,241 | 155,799 | 204,276 |
+| 2014 | 5,353,000 | 6.0 | 47,065 | 1,412 | 4,606 | 169,208 | 217,685 |
+| 2013 | 5,353,000 | 6.0 | 47,065 | 1,412 | 4,971 | 182,617 | 231,094 |
+| 2012 | 5,353,000 | 6.0 | 47,065 | 1,412 | 5,337 | 196,062 | 244,539 |
+| 2011 | 5,197,000 | 6.0 | 47,065 | 1,412 | 5,702 | 209,471 | 257,948 |
+| 2010 | 3,637,000 | 5.0 | 47,065 | 1,412 | 6,067 | 222,880 | 271,357 |
+| 2009 | 3,637,000 | 5.0 | 47,065 | 1,412 | 6,432 | 236,289 | 284,766 |
+| 2008 | 3,464,000 | 5.0 | 47,065 | 1,412 | 6,798 | 249,735 | 298,212 |
+| 2007 | 3,404,000 | 5.0 | 47,065 | 1,412 | 7,163 | 263,143 | 311,620 |
+| 2006 | 3,273,000 | 5.0 | 47,065 | 1,412 | 7,528 | 276,552 | 325,029 |
+| 2005 | 3,132,000 | 5.0 | 47,065 | 1,412 | 7,893 | 289,960 | 338,437 |
+| 2004 | 3,056,000 | 5.0 | 47,065 | 1,412 | 8,259 | 303,406 | 351,883 |
+| 2003 | 3,047,000 | 5.0 | 47,065 | 1,412 | 8,624 | 316,814 | 365,291 |
+| 2002 | 2,944,000 | 5.0 | 47,065 | 1,412 | 8,989 | 330,223 | 378,700 |
+| 2001 | 2,886,000 | 5.0 | 47,065 | 1,412 | 9,354 | 343,633 | 392,110 |
+| 2000 | 2,886,000 | 5.0 | 47,065 | 1,412 | 9,720 | 357,077 | 405,554 |
+
+(v0.1 lifetime totals for this property: `total_liquidacion` 6,472,412 /
+`total_predial` 1,459,015 / `total_bomberil` 39,069 / `total_intereses`
+4,974,328.)
+
+**Investigation:** generated an unsaved `PropertyTaxCalculationService::calculate()`
+preview for the same property directly against the live `dorado` tenant DB and
+diffed it year-by-year against the table above (after first catching and
+correcting a self-inflicted error — an early debug script printed raw
+`Money::getAmount()` minor-unit integers and was misread as a 100x scaling
+bug; re-run with `MoneyFactory::toDecimalString()` and the false alarm
+disappeared). The real divergence was in the base predial amount for nearly
+every year, then traced back against the live v0.1 source DB
+(`tenant5109a3e1-0c23-4591-b41d-2af4a4bbc39a`, same MariaDB service) to three
+bugs in `MigrateDFU.php`, all specific to how the "property" rate type is
+migrated differently from `fire_department`/`environmental`:
+
+### Bug A — CLOSED — `estatutos.min_predial` never migrated to `RateSetting.min_value`
+
+v0.1's `estatutos.min_predial` (a flat statutory floor — 47,065 in this
+tenant, hence the constant `predial` for FY2011–2024 above, where the raw
+rate×avalúo computes lower than the floor) had no v0.2 destination at all.
+`migrateStratificacionRates()` (property-type settings from the estratificación
+table) and the now-removed `findOrCreateImpliedRateSetting()` (see Bug C)
+both hardcoded `'min_value' => null`, unlike the fire-department branch of
+`migrateRateSettingsFromStatutes()`, which already correctly read
+`min_bomberil`. **Fix:** `migrateStratificacionRates()` now looks up the
+source `estatutos` row by `statute_id` and sets `min_value` from
+`min_predial`.
+
+### Bug B — CLOSED — `estatutos.norma_predial_tasa` never migrated to `RateCap.values`
+
+`attachLawCaps()` inserted `law44_of_1990`/`law1995_of_2019` cap rows with
+`'values' => json_encode([])` — hardcoded empty, for every statute, always.
+`RateCapCallables::law44of1990()`/`law1995of2019()` both treat an empty
+`values` array as "cap not configured" and no-op immediately
+(`app/Private/Callables/Treasury/PropertyTax/RateCapCallables.php:131,169`).
+So even where the cap pivot row existed, the year-over-year growth cap never
+actually capped anything, tenant-wide, for any property, in any year — this
+is why FY2025's predial (94,130 = exactly 2× FY2024's 47,065) and FY2026's
+predial (188,260 = exactly 2× FY2025's 94,130) are both governed by v0.1's
+`norma_predial_tasa=100` ("can't grow more than 100%") cap, which v0.2 never
+enforced. **Fix:** `attachLawCaps()` now takes a `$percentage` parameter and
+writes it into both cap rows' `values`; `attachAllStatuteLawCaps()` sources
+it from `estatuto->norma_predial_tasa` and skips attaching caps entirely for
+a statute where `norma_predial` is disabled (matching how the bomberil/
+ambiental norma caps are already gated on their own flags), instead of
+attaching a permanently-inert empty cap.
+
+### Bug C — CLOSED — `findOrCreateImpliedRateSetting()` removed
+
+FY2026 additionally had its own bug on top of A/B: `estratificacions` (v0.1's
+real per-`(vigencia, predio_tipo, destino_economico)` rate table) has zero
+rows for vigencia 2026 and zero rows for `destino_economico_id=20`
+(FORESTAL — this property's destination) in *any* year. `migrateStratificacionRates()`
+correctly produced no real FY2026 property rate setting as a result. But
+`findOrCreateImpliedRateSetting()` — originally meant to give already-issued
+historical `AssessmentDetail` rows a valid `rate_id` FK, keyed only by
+`(tasa_por_mil, year)` — created an unfiltered catch-all `RateSetting` with no
+`RateFilter` rows at all. An unfiltered rate setting matches *every* property
+in `PropertyTaxCalculationContextResolver::resolveRateSettings()`, so
+whichever property's historical invoice happened to migrate first for 2026
+(value `3.80`) became a de facto default `RateSetting` that live calculation
+then wrongly matched for every other FY2026 property too, overriding the
+correct per-property `PropertyRecord.rate_per_mille` fallback (which is
+exactly what the resolver already falls back to correctly whenever no rate
+setting matches at all). Per explicit product decision this session: this
+mechanism was originally meant to replace the persisted `rate_per_mille`
+fallback, but that fallback was kept anyway, making the implied-rate-setting
+path redundant as well as wrong. **Fix:** `findOrCreateImpliedRateSetting()`
+and its `impliedRateMap` cache were removed entirely. The historical-detail
+migration loop now treats `property` the same as the other tax types when no
+rate setting matches: it records the detail (its `value`/`interest` are
+already-resolved absolute v0.1 amounts, not rate-dependent) with `rate_id`
+left `null` instead of fabricating a placeholder rate setting.
+
+**Not yet done:** these are migration-script fixes only. The `dorado` tenant
+(and the other 8 municipalities migrated 2026-07-20, see the top of this
+file) already has the bad data sitting in its live tenant DB — fixing
+`MigrateDFU.php` doesn't retroactively correct already-migrated tenants. A
+re-run against a fresh v0.1 snapshot, or a targeted backfill/patch script
+against `property_tax_rate_settings`/`property_tax_rate_caps` in the 9 live
+tenants, is still needed and was explicitly out of scope for this session.
+
+Also flagged, not fixed (unrelated to the above): the `dorado` tenant's
+`interest_rates` table has no row for the current month at the time of this
+session (August 2026; last row is July) — `LateInterestCalculator::fromDates()`
+throws `PropertyTaxCalculationException` for *any* property tax calculation
+run "today" in that tenant, for any property, until the month's rate is
+loaded. Operational data-freshness gap, not a code bug.
+
+**Tests:** `tests/Private/Feature/MigrateDFUCommandTest.php` —
+`test_property_rate_setting_min_value_migrated_from_min_predial`,
+`test_law_caps_carry_norma_predial_tasa_as_percentage`,
+`test_law_caps_are_skipped_when_norma_predial_disabled`,
+`test_historical_property_detail_migrates_without_rate_id_when_no_rate_setting_matches`
+(plus a `min_predial` column added to the test's mock v0.1 source schema).
+
+---
+
 ## Priority Checklist
 
 ### Critical for calculation correctness
@@ -871,3 +1011,10 @@ duplicate" read on it was itself wrong; it and its sibling under
 - [x] Tests for `RateCapCallables` property-change detection and 'R'/'S' destination exemption — `tests/Private/Unit/TreasuryCalculationTest.php` (`test_law44_returns_false_when_new_construction`, `test_law1995_returns_false_for_residential_destination_code`, `test_law1995_returns_false_when_new_construction`), confirmed 2026-07-27
 - [ ] Test for `appraisalInFiscalUnitRange` filter callable — now also blocked on a real bug in the callable itself, see §9
 - [x] Replace live-call `test_ecollect_can_create_electronic_payment` with `Http::fake()` mock — done, confirmed 2026-07-27 (`ElectronicPaymentServiceTest`/`ElectronicPaymentTest` both use `Http::fake()`). Wompi still has no mocked HTTP test — only constructor validation, see §9.
+
+### MigrateDFU predial rate/cap migration (2026-08-12 audit — see §10)
+- [x] Migrate `estatutos.min_predial` into the property `RateSetting.min_value` — fixed in `migrateStratificacionRates()`
+- [x] Migrate `estatutos.norma_predial_tasa` into the `law44_of_1990`/`law1995_of_2019` `RateCap.values` (previously always `[]`, a permanent no-op) — fixed in `attachLawCaps()`/`attachAllStatuteLawCaps()`, gated on `norma_predial`
+- [x] Remove `findOrCreateImpliedRateSetting()` — it fabricated unfiltered catch-all `RateSetting` rows that leaked into live calculation for any property sharing that fiscal year; removed entirely, historical details now migrate with `rate_id = null` when nothing matches
+- [ ] Backfill/re-migrate the 9 already-migrated tenants (from the 2026-07-20 run) — the above are migration-script fixes only and do not retroactively correct data already sitting in live tenant DBs
+- [ ] Load the current month's `interest_rates` row for `dorado` (and audit the other 8 tenants for the same gap) — unrelated operational data-freshness issue found during this session, not a code bug

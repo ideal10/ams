@@ -88,9 +88,6 @@ class MigrateDFU extends Command
     /** @var array Warnings/errors accumulated */
     private array $warnings = [];
 
-    /** @var array<string, array<int,int>> Cache: impliedRateMap[$tasa][$year] => rate_setting id */
-    private array $impliedRateMap = [];
-
     /** @var array<int, object|false> Cache: statuteByYearCache[$year] => statute row, or false if none */
     private array $statuteByYearCache = [];
 
@@ -271,7 +268,6 @@ class MigrateDFU extends Command
             $this->userIdMap = [];
             $this->stats = [];
             $this->warnings = [];
-            $this->impliedRateMap = [];
             $this->statuteByYearCache = [];
             $this->rateSettingIdCache = [];
             $this->propertyRecordCache = [];
@@ -1043,6 +1039,11 @@ class MigrateDFU extends Command
             }
         }
 
+        // v0.1's minimum predial floor (estatutos.min_predial) has no v0.2 equivalent on
+        // property_tax_statutes — it lives on the property RateSetting's min_value instead,
+        // same as bomberil already reads min_bomberil in migrateRateSettingsFromStatutes().
+        $sourceEstatutosById = DB::connection($this->src)->table('estatutos')->get()->keyBy('id');
+
         $rateCount = 0;
         $filterCount = 0;
         $skipCount = 0;
@@ -1154,10 +1155,12 @@ class MigrateDFU extends Command
             }
 
             if ($rateId === null) {
+                $sourceEstatuto = $sourceEstatutosById->get($bucket['statute']->id);
+
                 $rateId = DB::table('property_tax_rate_settings')->insertGetId([
                     'type' => 'property',
                     'value' => $bucket['tasa'],
-                    'min_value' => null,
+                    'min_value' => $sourceEstatuto->min_predial ?? null,
                     'divisor' => 1000,
                     'applies_from_year' => $minVigencia,
                     'applies_to_year' => $maxVigencia,
@@ -1911,29 +1914,18 @@ class MigrateDFU extends Command
                 $rateId = $this->rateSettingIdFor($type, $year);
 
                 if (! $rateId) {
-                    if ($type === 'property') {
-                        // Derive implied rate_setting from predio_avaluo.tasa_por_mil
-                        $tasa = DB::connection($this->src)
-                            ->table('predio_avaluos')
-                            ->where('predio_id', $predioId)
-                            ->where('vigencia', $year)
-                            ->whereNull('deleted_at')
-                            ->value('tasa_por_mil');
-
-                        if ($tasa !== null && $tasa > 0) {
-                            $tasaKey = (string) $tasa;
-                            $rateId = $this->impliedRateMap[$tasaKey][$year]
-                                ?? $this->findOrCreateImpliedRateSetting((float) $tasa, $year, $statute, $createdAt);
-                            $this->impliedRateMap[$tasaKey][$year] = $rateId;
-                        } else {
-                            // tasa_por_mil=-1 or missing — skip silently
-                            continue;
-                        }
-                    } else {
+                    if ($type !== 'property') {
                         $this->logInfo("No rate_setting for type={$type} year={$year}; skipping detail.");
 
                         continue;
                     }
+
+                    // No configured rate setting covers this property/year (expected for years without
+                    // full estratificacion coverage, e.g. an economic destination that was never given
+                    // its own rate table row). The detail's value/interest are already fully resolved
+                    // absolute amounts from v0.1, so record it with no rate_id link rather than
+                    // fabricating a placeholder rate setting that would leak into live calculations.
+                    $this->logInfo("No rate_setting for type=property year={$year}; recording detail without a rate_id link.");
                 }
 
                 $detailTotal = max(0.0,
@@ -2423,7 +2415,7 @@ class MigrateDFU extends Command
         ]);
     }
 
-    private function attachLawCaps(int $statuteId, mixed $createdAt, mixed $updatedAt): void
+    private function attachLawCaps(int $statuteId, float $percentage, mixed $createdAt, mixed $updatedAt): void
     {
         if ($this->dryRun) {
             return;
@@ -2431,7 +2423,7 @@ class MigrateDFU extends Command
 
         $law44Id = DB::table('property_tax_rate_caps')->insertGetId([
             'type' => 'law44_of_1990',
-            'values' => json_encode([]),
+            'values' => json_encode([$percentage]),
             'deleted_at' => null,
             'created_at' => $createdAt,
             'updated_at' => $updatedAt,
@@ -2439,7 +2431,7 @@ class MigrateDFU extends Command
 
         $law1995Id = DB::table('property_tax_rate_caps')->insertGetId([
             'type' => 'law1995_of_2019',
-            'values' => json_encode([]),
+            'values' => json_encode([$percentage]),
             'deleted_at' => null,
             'created_at' => $createdAt,
             'updated_at' => $updatedAt,
@@ -2482,9 +2474,23 @@ class MigrateDFU extends Command
         $this->info('  → Attaching law caps to all property rate settings...');
         $statutes = DB::table('property_tax_statutes')->get();
 
+        // norma_predial_tasa carries the allowed year-over-year increase percentage (e.g. 100
+        // for "can't more than double"). law44of1990()/law1995of2019() treat an empty `values`
+        // as "cap not configured" and no-op, so the percentage must be migrated — the pivot
+        // existing alone isn't enough. Statutes with norma_predial disabled get no cap at all,
+        // matching how the bomberil/ambiental norma caps are gated on their own flags.
+        $sourceEstatutosById = DB::connection($this->src)->table('estatutos')->get()->keyBy('id');
+
         foreach ($statutes as $statute) {
+            $sourceEstatuto = $sourceEstatutosById->get($statute->id);
+
+            if ($sourceEstatuto === null || ! $sourceEstatuto->norma_predial) {
+                continue;
+            }
+
             $this->attachLawCaps(
                 statuteId: $statute->id,
+                percentage: (float) $sourceEstatuto->norma_predial_tasa,
                 createdAt: $statute->created_at ?? now(),
                 updatedAt: $statute->updated_at ?? now(),
             );
@@ -2510,29 +2516,6 @@ class MigrateDFU extends Command
             'deleted_at' => null,
             'created_at' => $createdAt,
             'updated_at' => $updatedAt,
-        ]);
-    }
-
-    private function findOrCreateImpliedRateSetting(float $tasa, int $year, object $statute, mixed $createdAt): int
-    {
-        return DB::table('property_tax_rate_settings')->insertGetId([
-            'type' => 'property',
-            'value' => $tasa,
-            'min_value' => null,
-            'divisor' => 1000,
-            'applies_from_year' => $year,
-            'applies_to_year' => $year,
-            'applies_from_month' => 1,
-            'applies_to_month' => null,
-            'has_incentive_discount' => true,
-            'has_interest' => true,
-            'has_interest_discount' => true,
-            'statute_id' => $statute->id,
-            'parent_rate_id' => null,
-            'parent_rate_type' => null,
-            'deleted_at' => null,
-            'created_at' => $createdAt,
-            'updated_at' => now(),
         ]);
     }
 
