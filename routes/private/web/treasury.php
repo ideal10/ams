@@ -2,6 +2,7 @@
 
 use App\Private\Http\Controllers\ModuleIndexController;
 use App\Private\Http\Controllers\Treasury;
+use App\Private\Http\Controllers\Treasury\ICATax;
 use App\Private\Http\Controllers\Treasury\PropertyTax;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -283,5 +284,28 @@ Route::name('treasury.')->prefix('treasury')
                 ->name('persuasive_invoice_template.edit');
             Route::patch('persuasive_invoice_template', [PropertyTax\PersuasiveInvoiceTemplateSettingController::class, 'update'])
                 ->name('persuasive_invoice_template.update');
+        });
+
+        /* - ICA Tax - */
+
+        Route::name('ica_tax.')->prefix('ica_tax')->group(function () {
+            Route::get('/', fn () => Inertia::render('treasury/ica-tax/Index'))->name('index');
+        });
+
+        Route::name('ica_tax_settings.')->prefix('ica_tax/settings')->group(function () {
+            Route::resource('economic_activities', ICATax\EconomicActivityController::class)
+                ->except(['show']);
+            Route::patch('economic_activities/{economic_activity}/active_toggle', [ICATax\EconomicActivityController::class, 'activeToggle'])
+                ->name('economic_activities.active_toggle');
+
+            Route::resource('rate_settings', ICATax\RateSettingController::class)
+                ->except(['show']);
+            Route::patch('rate_settings/{rate_setting}/active_toggle', [ICATax\RateSettingController::class, 'activeToggle'])
+                ->name('rate_settings.active_toggle');
+
+            Route::resource('sanctions', ICATax\SanctionController::class)
+                ->except(['show']);
+            Route::patch('sanctions/{sanction}/active_toggle', [ICATax\SanctionController::class, 'activeToggle'])
+                ->name('sanctions.active_toggle');
         });
     });
