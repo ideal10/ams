@@ -101,15 +101,23 @@ report's §8 evidence that predial and ICA both key off it identically) —
 `Declaration.taxpayer_identification_number` — a plain string column, not a
 foreign key into an AMS table.
 
-**New financiero-side endpoint** (`financiero/api/terceros.php`), following
-`docs/financiero-bridge.md`'s "Exposing a new financiero endpoint to AMS"
-checklist:
-- Starts with `ams_require_inbound_token()`, matching `treasury-parameters.php`.
-- `GET /terceros/search?q=...` — typeahead lookup by NIT/cédula or name, for
-  the taxpayer-picker UI that replaces the `tercerosgral-ventana05.php` modal
-  iframe.
-- `GET /terceros/{cedulanit}` — single-record fetch (identification, name,
+**New financiero-side endpoints** (`financiero/api/terceros.php` and
+`financiero/api/terceros-search.php`), following `docs/financiero-bridge.md`'s
+"Exposing a new financiero endpoint to AMS" checklist. The existing bridge
+endpoints are one-file-per-purpose flat scripts with no path routing (e.g.
+`treasury-parameters.php`), so — matching that convention exactly rather than
+inventing REST-style sub-paths — this is two files, not one:
+- Both start with `ams_require_inbound_token()`, matching `treasury-parameters.php`.
+- `GET /terceros-search?q=...` — typeahead lookup by NIT/cédula or name
+  (`CONCAT_WS`-based `LIKE` match against `nombre1/nombre2/apellido1/apellido2/razonsocial/cedulanit`,
+  same predicate `tercerosgral-ventana05.php`'s modal iframe uses, capped at 20
+  rows), for the taxpayer-picker UI that replaces that modal.
+- `GET /terceros?cedulanit=...` — single-record fetch (identification, name,
   address, DANE geography, regime) for declaration view/PDF rendering.
+- Legal-entity vs. natural-person display name is resolved via `tipodoc = '31'`
+  (DIAN's standard NIT document-type code) → `razonsocial`, else the
+  concatenated `nombre1/nombre2/apellido1/apellido2`, mirroring the
+  `$row[11] == '31'` branch in `tercerosgral-ventana05.php`.
 
 **New AMS-side service**, mirroring `FinancieroTreasuryParameters` exactly:
 `App\Private\Services\Financiero\Treasury\FinancieroTaxpayer` with
