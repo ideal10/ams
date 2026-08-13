@@ -33,6 +33,12 @@ return [
             'economic_destination_code_matches' => 'Coincide con el código del destino económico',
             'appraisal_in_fiscal_unit_range' => 'Valor de avalúo en rango de unidad fiscal',
         ],
+
+        'ica_tax_rate_setting_type' => [
+            'commercial' => 'Actividades Comerciales',
+            'industrial' => 'Actividades Industriales',
+            'services' => 'Actividades de Servicios',
+        ],
     ],
 
 ];
