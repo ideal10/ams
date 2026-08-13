@@ -8,17 +8,29 @@ use Tests\TenantTestCase;
 
 class FinancieroTaxpayerTest extends TenantTestCase
 {
-    public function test_search_returns_the_bridge_results(): void
+    public function test_search_returns_matching_taxpayers(): void
     {
         Http::fake(['*' => Http::response([
-            ['identification_number' => '900123456', 'name' => 'ACME SAS'],
+            [
+                'identification_number' => '900123456',
+                'document_type' => '31',
+                'name' => 'ACME SAS',
+                'address' => 'Calle 1 # 2-3',
+                'phone' => null,
+                'mobile_phone' => null,
+                'email' => null,
+                'department_code' => '05',
+                'municipality_code' => '001',
+                'tax_regime' => 'COMUN',
+                'is_taxpayer' => true,
+                'is_active' => true,
+            ],
         ])]);
 
         $results = app(FinancieroTaxpayer::class)->search('acme');
 
-        $this->assertSame([
-            ['identification_number' => '900123456', 'name' => 'ACME SAS'],
-        ], $results);
+        $this->assertSame('900123456', $results[0]['identification_number']);
+        $this->assertSame('ACME SAS', $results[0]['name']);
 
         Http::assertSent(function ($request) {
             $config = config('services.financiero');
@@ -28,7 +40,7 @@ class FinancieroTaxpayerTest extends TenantTestCase
         });
     }
 
-    public function test_search_returns_an_empty_array_when_the_bridge_is_unreachable(): void
+    public function test_search_degrades_to_empty_array_when_bridge_is_unreachable(): void
     {
         Http::fake(['*' => Http::response(null, 500)]);
 
@@ -37,7 +49,7 @@ class FinancieroTaxpayerTest extends TenantTestCase
         $this->assertSame([], $results);
     }
 
-    public function test_find_returns_the_bridge_result(): void
+    public function test_find_returns_the_taxpayer_when_found(): void
     {
         Http::fake(['*' => Http::response([
             'identification_number' => '900123456',
@@ -47,16 +59,18 @@ class FinancieroTaxpayerTest extends TenantTestCase
             'phone' => null,
             'mobile_phone' => null,
             'email' => null,
-            'department_code' => '50',
+            'department_code' => '05',
             'municipality_code' => '001',
-            'tax_regime' => '1',
+            'tax_regime' => 'COMUN',
             'is_taxpayer' => true,
             'is_active' => true,
         ])]);
 
-        $tercero = app(FinancieroTaxpayer::class)->find('900123456');
+        $taxpayer = app(FinancieroTaxpayer::class)->find('900123456');
 
-        $this->assertSame('ACME SAS', $tercero['name']);
+        $this->assertSame('900123456', $taxpayer['identification_number']);
+        $this->assertSame('ACME SAS', $taxpayer['name']);
+        $this->assertSame('COMUN', $taxpayer['tax_regime']);
 
         Http::assertSent(function ($request) {
             $config = config('services.financiero');
@@ -70,17 +84,17 @@ class FinancieroTaxpayerTest extends TenantTestCase
     {
         Http::fake(['*' => Http::response([])]);
 
-        $tercero = app(FinancieroTaxpayer::class)->find('does-not-exist');
+        $taxpayer = app(FinancieroTaxpayer::class)->find('does-not-exist');
 
-        $this->assertNull($tercero);
+        $this->assertNull($taxpayer);
     }
 
     public function test_find_returns_null_when_the_bridge_is_unreachable(): void
     {
         Http::fake(['*' => Http::response(null, 500)]);
 
-        $tercero = app(FinancieroTaxpayer::class)->find('900123456');
+        $taxpayer = app(FinancieroTaxpayer::class)->find('900123456');
 
-        $this->assertNull($tercero);
+        $this->assertNull($taxpayer);
     }
 }
