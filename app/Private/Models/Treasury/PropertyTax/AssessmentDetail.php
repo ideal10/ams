@@ -27,9 +27,9 @@ use Money\Money;
  * @property Money $total Final amount owed: net_value + interest - interest_discount.
  * @property array<int, array{type: string, values: array}>|null $applied_caps The rate caps that fired for this detail, snapshotted at calculation time.
  * @property-read Money $net_amount The net taxable amount (net_value, or value minus incentive discount for legacy rows without one).
- * @property RateSetting $rate The property tax rate used when calculating this assessment.
+ * @property Concept $concept The property tax concept used when calculating this assessment.
  * @property Assessment $assessment The property tax assessment this detail is associated with.
- * @property int $rate_id The ID of the property tax rate setting used when calculating this assessment.
+ * @property int $concept_id The ID of the property tax concept used when calculating this assessment.
  * @property int $assessment_id The ID of the property tax assessment this detail is associated with.
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -67,7 +67,7 @@ class AssessmentDetail extends Model
         ];
     }
 
-    protected $with = ['rate'];
+    protected $with = ['concept'];
 
     protected function netAmount(): Attribute
     {
@@ -76,9 +76,9 @@ class AssessmentDetail extends Model
         );
     }
 
-    public function rate(): BelongsTo
+    public function concept(): BelongsTo
     {
-        return $this->belongsTo(RateSetting::class, 'rate_id');
+        return $this->belongsTo(Concept::class, 'concept_id');
     }
 
     public function assessment(): BelongsTo

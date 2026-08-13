@@ -3,12 +3,12 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use App\Private\Enums\Treasury\PropertyTax\RateFilterType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptRateFilterType;
 use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\ConceptRateFilter;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Private\Models\Treasury\PropertyTax\RateFilter;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +28,7 @@ class StatuteController extends Controller
         $filter_year = request('year');
 
         $statutes = Statute::query()
-            ->withCount('rates')
+            ->withCount('concepts')
             ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
             ->orderByDesc('applies_from_year')
             ->paginate(15)
@@ -40,7 +40,7 @@ class StatuteController extends Controller
     public function show(Statute $statute): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
-            'statute' => $statute->load(['rates.filters', 'rates.caps']),
+            'statute' => $statute->load(['concepts.caps', 'concepts.rates.filters']),
             'propertyTypes' => PropertyType::orderBy('name')->get(['id', 'name', 'code']),
             'economicDestinations' => EconomicDestination::orderBy('name')->get(['id', 'name']),
             'fiscalUnitRanges' => FiscalUnitRange::orderBy('name')->get(['id', 'name']),
@@ -108,16 +108,24 @@ class StatuteController extends Controller
             'appraisal_value' => $appraisal,
         ]);
 
-        $rates = $statute->rates()
-            ->with(['filters', 'caps'])
-            ->where('applies_from_year', '<=', $year)
-            ->where(fn ($q) => $q->whereNull('applies_to_year')->orWhere('applies_to_year', '>=', $year))
+        $concepts = $statute->concepts()
+            ->with(['caps', 'rates' => fn ($q) => $q
+                ->where('applies_from_year', '<=', $year)
+                ->where(fn ($q) => $q->whereNull('applies_to_year')->orWhere('applies_to_year', '>=', $year))
+                ->with('filters'),
+            ])
+            ->whereHas('rates', fn ($q) => $q
+                ->where('applies_from_year', '<=', $year)
+                ->where(fn ($q) => $q->whereNull('applies_to_year')->orWhere('applies_to_year', '>=', $year))
+            )
             ->orderBy('type')
             ->get();
 
-        $results = $rates->map(function (RateSetting $rate) use ($mockRecord, $appraisal) {
-            $filterResults = $rate->filters->map(function (RateFilter $filter) use ($mockRecord) {
-                $type = RateFilterType::from($filter->type);
+        $results = $concepts->map(function (Concept $concept) use ($mockRecord, $appraisal) {
+            $rate = $concept->rates->first();
+
+            $filterResults = $rate->filters->map(function (ConceptRateFilter $filter) use ($mockRecord) {
+                $type = ConceptRateFilterType::from($filter->type);
                 $matched = ($type->callable())($filter->values, $mockRecord);
 
                 return [
@@ -133,13 +141,13 @@ class StatuteController extends Controller
             $baseTax = $appraisal * $effectiveRate;
 
             return [
-                'id' => $rate->id,
-                'type' => $rate->type,
+                'id' => $concept->id,
+                'type' => $concept->type,
                 'value' => $rate->value,
                 'divisor' => $rate->divisor,
                 'effective_rate' => round($effectiveRate, 8),
                 'filters' => $filterResults,
-                'caps' => $rate->caps->map(fn ($c) => [
+                'caps' => $concept->caps->map(fn ($c) => [
                     'id' => $c->id,
                     'type' => $c->type,
                     'values' => $c->values,

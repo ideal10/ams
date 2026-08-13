@@ -4,8 +4,8 @@ namespace Tests\Private\Unit;
 
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -28,11 +28,14 @@ class InvoicePendingOverlapTest extends TenantTestCase
             'applies_from_year' => 2026,
         ]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         return $property;
     }

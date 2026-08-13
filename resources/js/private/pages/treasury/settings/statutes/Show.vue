@@ -6,20 +6,21 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import { index, edit as editStatute, debug as debugStatute } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
-import { create as createRate, edit as editRate, activeToggle as rateActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateSettingController';
+import { create as createRate, edit as editRate, activeToggle as rateActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatMonth, formatFloat } from '@/private/formatting';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
-import type { PropertyTaxRateSetting } from '@/private/types/treasury/settings/PropertyTaxRateSetting';
-import type { PropertyTaxRateFilter } from '@/private/types/treasury/settings/PropertyTaxRateFilter';
-import type { PropertyTaxRateCap } from '@/private/types/treasury/settings/PropertyTaxRateCap';
+import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
+import type { PropertyTaxConceptRate } from '@/private/types/treasury/settings/PropertyTaxConceptRate';
+import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';
+import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
 
-type RateSettingWithModifiers = PropertyTaxRateSetting & {
-    filters: PropertyTaxRateFilter[];
-    caps: PropertyTaxRateCap[];
+type ConceptWithModifiers = PropertyTaxConcept & {
+    caps: PropertyTaxConceptCap[];
+    rates: (PropertyTaxConceptRate & { filters: PropertyTaxConceptRateFilter[] })[];
 };
 
-type StatuteWithRates = PropertyTaxStatute & {
-    rates: RateSettingWithModifiers[];
+type StatuteWithConcepts = PropertyTaxStatute & {
+    concepts: ConceptWithModifiers[];
 };
 
 type DebugFilterResult = { id: number; type: string; values: (string | number)[]; matched: boolean };
@@ -38,7 +39,7 @@ type DebugRateResult = {
 type DebugResult = { year: number; appraisal: number; rates: DebugRateResult[] };
 
 const props = defineProps<{
-    statute: StatuteWithRates;
+    statute: StatuteWithConcepts;
     propertyTypes: { id: number; name: string; code: string }[];
     economicDestinations: { id: number; name: string }[];
     fiscalUnitRanges: { id: number; name: string }[];
@@ -81,19 +82,19 @@ const capTypeShortLabels: Record<string, string> = {
     law1995_of_2019: 'Ley 1995/19',
 };
 
-// Grouped + sorted rates
+// Grouped + sorted concepts
 const rateGroups = computed(() => {
     const order = ['property', 'fire_department', 'environmental', 'street_lighting'];
     return order
         .map((type) => ({
             type,
             label: rateTypeLabels[type] ?? type,
-            rates: props.statute.rates
-                .filter((r) => r.type === type)
+            concepts: props.statute.concepts
+                .filter((c) => c.type === type)
                 .slice()
-                .sort((a, b) => a.value - b.value),
+                .sort((a, b) => (a.rates?.[0]?.value ?? 0) - (b.rates?.[0]?.value ?? 0)),
         }))
-        .filter((g) => g.rates.length > 0);
+        .filter((g) => g.concepts.length > 0);
 });
 
 const activeTab = ref(rateGroups.value[0]?.type ?? 'property');
@@ -107,7 +108,7 @@ function showPopover(e: MouseEvent, label: string, detail: string) {
     popoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
 }
 
-function buildFilterDetail(f: PropertyTaxRateFilter): string {
+function buildFilterDetail(f: PropertyTaxConceptRateFilter): string {
     const values = f.values as (string | number)[];
     switch (f.type) {
         case 'stratum_matches':
@@ -131,7 +132,7 @@ function buildFilterDetail(f: PropertyTaxRateFilter): string {
     }
 }
 
-function buildCapDetail(c: PropertyTaxRateCap): string {
+function buildCapDetail(c: PropertyTaxConceptCap): string {
     const values = c.values as number[];
     if (c.type === 'prev_amount_percentage' || c.type === 'prev_amount_percentage_increase') {
         return 'Porcentaje: ' + (values[0] ?? '—') + '%';
@@ -226,9 +227,9 @@ async function runDebug() {
             </div>
         </div>
 
-        <!-- Rate settings section -->
+        <!-- Concepts section -->
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="mb-0 fw-semibold">Tarifas ({{ statute.rates.length }})</h6>
+            <h6 class="mb-0 fw-semibold">Tarifas ({{ statute.concepts.length }})</h6>
             <button
                 type="button"
                 class="btn btn-sm btn-primary"
@@ -248,7 +249,7 @@ async function runDebug() {
                         @click="activeTab = g.type"
                     >
                         {{ g.label }}
-                        <span class="badge bg-secondary ms-1">{{ g.rates.length }}</span>
+                        <span class="badge bg-secondary ms-1">{{ g.concepts.length }}</span>
                     </button>
                 </li>
             </ul>
@@ -257,7 +258,7 @@ async function runDebug() {
             <div class="border border-top-0 rounded-bottom mb-4">
                 <div v-for="g in rateGroups" v-show="activeTab === g.type" :key="g.type">
                 <ResourceTable
-                    :items="g.rates"
+                    :items="g.concepts"
                     empty-title="Sin tarifas."
                     empty-message=""
                 >
@@ -273,50 +274,50 @@ async function runDebug() {
                         <th>Acciones</th>
                     </template>
                     <template #rows="{ items }">
-                        <tr v-for="rate in items" :key="rate.id">
-                            <td class="text-end">{{ formatFloat(rate.value) }}</td>
-                            <td class="text-end">{{ rate.divisor ?? '—' }}</td>
+                        <tr v-for="concept in items" :key="concept.id">
+                            <td class="text-end">{{ formatFloat(concept.rates?.[0]?.value ?? 0) }}</td>
+                            <td class="text-end">{{ concept.rates?.[0]?.divisor ?? '—' }}</td>
                             <td class="text-end text-muted small">
-                                <template v-if="rate.divisor">
-                                    {{ formatFloat(rate.value / rate.divisor * 100) }}%
+                                <template v-if="concept.rates?.[0]?.divisor">
+                                    {{ formatFloat((concept.rates[0].value / concept.rates[0].divisor!) * 100) }}%
                                 </template>
                                 <template v-else>—</template>
                             </td>
                             <td class="text-center small">
-                                {{ rate.applies_from_year }}
-                                <template v-if="rate.applies_to_year"> – {{ rate.applies_to_year }}</template>
-                                <span class="text-muted"> ({{ formatMonth(rate.applies_from_month).slice(0, 3) }})</span>
+                                {{ concept.rates?.[0]?.applies_from_year }}
+                                <template v-if="concept.rates?.[0]?.applies_to_year"> – {{ concept.rates[0].applies_to_year }}</template>
+                                <span class="text-muted"> ({{ formatMonth(concept.rates?.[0]?.applies_from_month).slice(0, 3) }})</span>
                             </td>
                             <td>
                                 <span
-                                    v-for="f in rate.filters"
+                                    v-for="f in concept.rates?.[0]?.filters"
                                     :key="f.id"
                                     class="badge bg-info text-dark me-1 badge-xs badge-cursor-default"
                                     @mouseenter="(e) => showPopover(e, filterTypeLabels[f.type] ?? f.type, buildFilterDetail(f))"
                                     @mouseleave="hoveredModifier = null"
                                 >{{ filterTypeShortLabels[f.type] ?? f.type }}</span>
-                                <span v-if="!rate.filters?.length" class="text-muted small">—</span>
+                                <span v-if="!concept.rates?.[0]?.filters?.length" class="text-muted small">—</span>
                             </td>
                             <td>
                                 <span
-                                    v-for="c in rate.caps"
+                                    v-for="c in concept.caps"
                                     :key="c.id"
                                     class="badge bg-warning text-dark me-1 badge-xs badge-cursor-default"
                                     @mouseenter="(e) => showPopover(e, capTypeLabels[c.type] ?? c.type, buildCapDetail(c))"
                                     @mouseleave="hoveredModifier = null"
                                 >{{ capTypeShortLabels[c.type] ?? c.type }}</span>
-                                <span v-if="!rate.caps?.length" class="text-muted small">—</span>
+                                <span v-if="!concept.caps?.length" class="text-muted small">—</span>
                             </td>
                             <td class="text-center small">
-                                <span v-if="rate.has_interest" class="badge bg-light text-dark border me-1 badge-xs">Interés</span>
-                                <span v-if="rate.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc.</span>
+                                <span v-if="concept.has_interest" class="badge bg-light text-dark border me-1 badge-xs">Interés</span>
+                                <span v-if="concept.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc.</span>
                             </td>
                             <ActiveToggle
-                                v-model="rate.is_active"
-                                @update:model-value="router.patch(rateActiveToggle(rate))"
+                                v-model="concept.is_active"
+                                @update:model-value="router.patch(rateActiveToggle(concept))"
                             ></ActiveToggle>
                             <td>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(rate))">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(concept))">
                                     Editar
                                 </button>
                             </td>

@@ -10,8 +10,8 @@ use App\Private\Http\Controllers\Api\EcollectWebhookController;
 use App\Private\Http\Controllers\Api\WompiWebhookController;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\InterestRate;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -39,15 +39,14 @@ class ElectronicPaymentTest extends TenantTestCase
             'applies_from_year' => 2026,
         ]);
 
-        RateSetting::create([
+        $concept = Concept::create([
             'type' => 'property',
-            'value' => 10,
-            'divisor' => 1000,
             'has_incentive_discount' => false,
             'has_interest' => false,
             'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         InterestRate::create([
             'applies_in_year' => now()->year,
@@ -108,11 +107,14 @@ class ElectronicPaymentTest extends TenantTestCase
     {
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2024]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         InterestRate::create([
             'applies_in_year' => now()->year,

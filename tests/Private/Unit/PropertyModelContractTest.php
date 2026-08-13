@@ -2,23 +2,24 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyOwner;
 use App\Private\Models\Treasury\PropertyRecord;
-use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\ConceptCap;
+use App\Private\Models\Treasury\PropertyTax\ConceptRate;
+use App\Private\Models\Treasury\PropertyTax\ConceptRateFilter;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
-use App\Private\Models\Treasury\PropertyTax\RateCap;
-use App\Private\Models\Treasury\PropertyTax\RateFilter;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -57,9 +58,10 @@ class PropertyModelContractTest extends TestCase
             Invoice::class => 'property_tax_invoices',
             MassAccountStatementGeneration::class => 'property_tax_mass_account_statement_generations',
             ElectronicPayment::class => 'electronic_payments',
-            RateCap::class => 'property_tax_rate_caps',
-            RateFilter::class => 'property_tax_rate_filters',
-            RateSetting::class => 'property_tax_rate_settings',
+            Concept::class => 'property_tax_concepts',
+            ConceptRate::class => 'property_tax_concept_rates',
+            ConceptCap::class => 'property_tax_concept_caps',
+            ConceptRateFilter::class => 'property_tax_concept_rate_filters',
             Statute::class => 'property_tax_statutes',
         ];
 

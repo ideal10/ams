@@ -102,23 +102,31 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('5000.00', $statute->administrative_charge);
 
         // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
-        $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
+        $this->assertSame(4, DB::table('property_tax_concepts')->count());
 
         // *_tarifa = 0 (false) in v0.1 means the rate is a percentage (divisor 100),
         // not a per-mille rate (divisor 1000) — see Liquidacion::calculate_tarifa.
-        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'fire_department')->value('divisor'));
-        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'environmental')->value('divisor'));
-        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'street_lighting')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'fire_department')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'environmental')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'street_lighting')->value('divisor'));
 
         // law44_of_1990 + law1995_of_2019 + norma_bomberil cap + norma_ambiental cap
-        $this->assertSame(4, DB::table('property_tax_rate_caps')->count());
+        $this->assertSame(4, DB::table('property_tax_concept_caps')->count());
 
         // law44 → property (1) + law1995 → property (1) + norma_bomberil → fire_dept (1) + norma_ambiental → environmental (1)
-        // + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
-        $this->assertSame(7, DB::table('property_tax_rate_modifiers')->count());
+        $this->assertSame(4, DB::table('property_tax_concept_applied_caps')->count());
+
+        // 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
+        $this->assertSame(3, DB::table('property_tax_concept_rate_applied_filters')->count());
 
         // 1 filter per estratificacion dimension
-        $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
+        $this->assertSame(3, DB::table('property_tax_concept_rate_filters')->count());
 
         // 1 interest discount from desc_intereses_bomberil + 1 from the
         // es_nacional=1 descuentos row
@@ -260,16 +268,14 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions());
 
-        $capModifiers = DB::table('property_tax_rate_modifiers')
-            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
-            ->get();
+        $capModifiers = DB::table('property_tax_concept_applied_caps')->get();
 
         // law44 → property (1) + law1995 → property (1) + norma_bomberil → fire_dept (1) + norma_ambiental → environmental (1)
         $this->assertCount(4, $capModifiers);
 
-        // Each modifier points to a real rate_cap row of the correct types
-        $capTypes = DB::table('property_tax_rate_caps')
-            ->whereIn('id', $capModifiers->pluck('modifier_id')->unique())
+        // Each modifier points to a real concept_cap row of the correct types
+        $capTypes = DB::table('property_tax_concept_caps')
+            ->whereIn('id', $capModifiers->pluck('concept_cap_id')->unique())
             ->pluck('type')
             ->sort()
             ->values()
@@ -277,11 +283,11 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage', 'prev_amount_percentage'], $capTypes);
 
-        // Each modifier also points to a real rate_setting row
+        // Each modifier also points to a real concept row
         foreach ($capModifiers as $modifier) {
             $this->assertNotNull(
-                DB::table('property_tax_rate_settings')->find($modifier->rate_id),
-                "rate_setting id={$modifier->rate_id} referenced by rate_modifier is missing"
+                DB::table('property_tax_concepts')->find($modifier->concept_id),
+                "concept id={$modifier->concept_id} referenced by applied_cap is missing"
             );
         }
     }
@@ -292,14 +298,12 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions());
 
-        $filterModifiers = DB::table('property_tax_rate_modifiers')
-            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter')
-            ->get();
+        $filterModifiers = DB::table('property_tax_concept_rate_applied_filters')->get();
 
         $this->assertCount(3, $filterModifiers);
 
-        $filterTypes = DB::table('property_tax_rate_filters')
-            ->whereIn('id', $filterModifiers->pluck('modifier_id'))
+        $filterTypes = DB::table('property_tax_concept_rate_filters')
+            ->whereIn('id', $filterModifiers->pluck('concept_rate_filter_id'))
             ->pluck('type')
             ->sort()
             ->values()
@@ -324,7 +328,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(0, DB::table('property_types')->count());
         $this->assertSame(0, DB::table('properties')->count());
         $this->assertSame(0, DB::table('property_tax_statutes')->count());
-        $this->assertSame(0, DB::table('property_tax_rate_settings')->count());
+        $this->assertSame(0, DB::table('property_tax_concepts')->count());
         $this->assertSame(0, DB::table('property_tax_invoices')->count());
         $this->assertSame(0, DB::table('property_records')->count());
         $this->assertFalse(Schema::hasTable('dfu_migration_log'));
@@ -1148,45 +1152,43 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
         // Two cap rows must exist with the correct types
-        $this->assertSame(1, DB::table('property_tax_rate_caps')->where('type', 'law44_of_1990')->count());
-        $this->assertSame(1, DB::table('property_tax_rate_caps')->where('type', 'law1995_of_2019')->count());
+        $this->assertSame(1, DB::table('property_tax_concept_caps')->where('type', 'law44_of_1990')->count());
+        $this->assertSame(1, DB::table('property_tax_concept_caps')->where('type', 'law1995_of_2019')->count());
 
-        // Cap modifier rows must exist linking the law caps to rates
-        $capIds = DB::table('property_tax_rate_caps')
+        // Cap modifier rows must exist linking the law caps to concepts
+        $capIds = DB::table('property_tax_concept_caps')
             ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
             ->pluck('id');
 
-        $linkedRateIds = DB::table('property_tax_rate_modifiers')
-            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
-            ->whereIn('modifier_id', $capIds)
-            ->pluck('rate_id')
+        $linkedConceptIds = DB::table('property_tax_concept_applied_caps')
+            ->whereIn('concept_cap_id', $capIds)
+            ->pluck('concept_id')
             ->unique()
             ->values();
 
-        $this->assertNotEmpty($linkedRateIds, 'Law caps must be linked to at least one rate');
+        $this->assertNotEmpty($linkedConceptIds, 'Law caps must be linked to at least one concept');
 
-        // Every linked rate_id must point to a real rate_setting row
-        foreach ($linkedRateIds as $rateId) {
+        // Every linked concept_id must point to a real concept row
+        foreach ($linkedConceptIds as $conceptId) {
             $this->assertNotNull(
-                DB::table('property_tax_rate_settings')->find($rateId),
-                "rate_setting id={$rateId} referenced by law cap modifier is missing"
+                DB::table('property_tax_concepts')->find($conceptId),
+                "concept id={$conceptId} referenced by law cap modifier is missing"
             );
         }
 
-        // Both caps must link to the same set of rates
+        // Both caps must link to the same set of concepts
         foreach ($capIds as $capId) {
-            $ratesForCap = DB::table('property_tax_rate_modifiers')
-                ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
-                ->where('modifier_id', $capId)
-                ->pluck('rate_id')
+            $conceptsForCap = DB::table('property_tax_concept_applied_caps')
+                ->where('concept_cap_id', $capId)
+                ->pluck('concept_id')
                 ->sort()
                 ->values()
                 ->all();
 
             $this->assertSame(
-                $linkedRateIds->sort()->values()->all(),
-                $ratesForCap,
-                "Cap id={$capId} does not link to the same rates as the other law cap"
+                $linkedConceptIds->sort()->values()->all(),
+                $conceptsForCap,
+                "Cap id={$capId} does not link to the same concepts as the other law cap"
             );
         }
     }
@@ -1197,7 +1199,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
-        $propertyRate = DB::table('property_tax_rate_settings')->where('type', 'property')->first();
+        $propertyRate = DB::table('property_tax_concepts')->where('type', 'property')->first();
 
         $this->assertNotNull($propertyRate);
         $this->assertSame('250000.00', $propertyRate->min_value);
@@ -1209,7 +1211,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
-        $caps = DB::table('property_tax_rate_caps')
+        $caps = DB::table('property_tax_concept_caps')
             ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
             ->get();
 
@@ -1260,7 +1262,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
-        $this->assertSame(0, DB::table('property_tax_rate_caps')->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])->count());
+        $this->assertSame(0, DB::table('property_tax_concept_caps')->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])->count());
     }
 
     public function test_historical_property_detail_migrates_without_rate_id_when_no_rate_setting_matches(): void
@@ -1349,12 +1351,12 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
         // No real (or fabricated) property rate_setting exists for this year.
-        $this->assertSame(0, DB::table('property_tax_rate_settings')->where('type', 'property')->count());
+        $this->assertSame(0, DB::table('property_tax_concepts')->where('type', 'property')->count());
 
         $detail = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
         $this->assertNotNull($detail, 'the historical predial detail must still be migrated');
         $this->assertSame('300000.00', $detail->value);
-        $this->assertNull($detail->rate_id);
+        $this->assertNull($detail->concept_id);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

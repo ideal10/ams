@@ -14,8 +14,8 @@ class FiscalYearAssessmentCalculator
     public function calculate(CalculationContext $context): AssessmentCalculationResult
     {
         $details = array_map(
-            fn ($rate_setting): DetailCalculationResult => $this->detail_calculator->calculate($rate_setting, $context),
-            $context->rateSettings,
+            fn ($concept): DetailCalculationResult => $this->detail_calculator->calculate($concept, $context),
+            $context->concepts,
         );
 
         return new AssessmentCalculationResult(

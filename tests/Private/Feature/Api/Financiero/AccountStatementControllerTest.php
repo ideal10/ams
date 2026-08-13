@@ -9,7 +9,7 @@ use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Database\Factories\Private\Models\Treasury\PropertyTax\RateSettingFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -43,7 +43,7 @@ class AccountStatementControllerTest extends TenantTestCase
         $property = PropertyFactory::new()->create();
         $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
         $statute = StatuteFactory::new()->create();
-        $rate = RateSettingFactory::new()->for($statute, 'statute')->create();
+        $concept = ConceptFactory::new()->for($statute, 'statute')->create();
 
         $assessment = Assessment::forceCreate([
             'fiscal_year' => 2024,
@@ -58,7 +58,7 @@ class AccountStatementControllerTest extends TenantTestCase
             'value' => 1000,
             'net_value' => 1000,
             'total' => 1000,
-            'rate_id' => $rate->id,
+            'concept_id' => $concept->id,
             'assessment_id' => $assessment->id,
         ]);
 

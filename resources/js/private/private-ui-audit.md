@@ -131,7 +131,7 @@ These are settings/reference data with user-controlled enable/disable:
 | Model | Path | Currently |
 |-------|------|-----------|
 | Statute | `PropertyTax/Statute.php` | SoftDeletes + TrashedAttribute |
-| RateSetting | `PropertyTax/RateSetting.php` | SoftDeletes + TrashedAttribute |
+| Concept | `PropertyTax/Concept.php` | SoftDeletes + TrashedAttribute |
 | InterestRate | `Treasury/InterestRate.php` | SoftDeletes + TrashedAttribute |
 | InterestDiscount | `PropertyTax/InterestDiscount.php` | SoftDeletes + TrashedAttribute |
 | IncentiveDiscount | `PropertyTax/IncentiveDiscount.php` | SoftDeletes + TrashedAttribute |
@@ -155,8 +155,8 @@ These are operational records requiring historical integrity:
 | Invoice | `PropertyTax/Invoice.php` |
 | ClearanceCertificate | `PropertyTax/ClearanceCertificate.php` |
 | Forgiveness | `PropertyTax/Forgiveness.php` |
-| RateCap | `PropertyTax/RateCap.php` |
-| RateFilter | `PropertyTax/RateFilter.php` |
+| ConceptCap | `PropertyTax/ConceptCap.php` |
+| ConceptRateFilter | `PropertyTax/ConceptRateFilter.php` |
 | MassAccountGeneration | `PropertyTax/MassAccountGeneration.php` |
 | PayrollSheet | `HumanResources/PayrollSheet.php` |
 

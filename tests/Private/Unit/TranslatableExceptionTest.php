@@ -3,7 +3,7 @@
 namespace Tests\Private\Unit;
 
 use App\Exceptions\TranslatableException;
-use App\Private\Enums\Treasury\PropertyTax\RateCapType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
 use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
 use Tests\TestCase;
 
@@ -23,7 +23,7 @@ class TranslatableExceptionTest extends TestCase
     public function test_message_resolves_params(): void
     {
         $exception = new TranslatableException(
-            'exceptions.private.treasury.zero_rate_setting_divisor',
+            'exceptions.private.treasury.zero_concept_divisor',
             ['type' => 'property'],
         );
 
@@ -42,7 +42,7 @@ class TranslatableExceptionTest extends TestCase
 
     public function test_rate_cap_type_label_resolves_via_translation(): void
     {
-        $this->assertSame('Tope de % sobre el monto anterior', RateCapType::PREV_AMOUNT_PERCENTAGE->label());
-        $this->assertSame('Tope Ley 44 de 1990', RateCapType::LAW44_OF_1990->label());
+        $this->assertSame('Tope de % sobre el monto anterior', ConceptCapType::PREV_AMOUNT_PERCENTAGE->label());
+        $this->assertSame('Tope Ley 44 de 1990', ConceptCapType::LAW44_OF_1990->label());
     }
 }

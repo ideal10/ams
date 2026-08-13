@@ -70,7 +70,7 @@ Las páginas públicas deben ser cuidadosas con los campos del propietario
 Clase: `App\Private\Models\Treasury\PropertyTax\Assessment`. Los modelos bajo
 el namespace `Treasury\PropertyTax` usan nombres de clase cortos, sin prefijo
 — el namespace mismo aporta el contexto `PropertyTax` (`Invoice`,
-`AccountStatement`, `Assessment`, `Statute`, `RateSetting`,
+`AccountStatement`, `Assessment`, `Statute`, `Concept`,
 `ClearanceCertificate`, `Forgiveness`, etc. — no
 `PropertyTaxInvoice`/`PropertyTaxAssessment`/etc.). Esto difiere de la lista
 de "nombres preferidos de impuesto predial" de `nomenclatura.md`, que muestra
@@ -95,7 +95,7 @@ persistidos.
 
 Clase: `App\Private\Models\Treasury\PropertyTax\AssessmentDetail`.
 
-- almacena el monto generado por una tarifa aplicada;
+- almacena el monto generado por un concepto aplicado (`concept()`/`concept_id`);
 - rastrea valor, descuento, interés y total de línea.
 
 Cada detalle es producido por `AssessmentDetailCalculator`.
@@ -145,11 +145,23 @@ que no son de `PropertyTax` en `app/Private/Models/Treasury/`:
 - `Statute`: período legal/de la regla y comportamiento de inicio de interés.
   El factory es `database/factories/.../PropertyTax/StatuteFactory.php`; el
   `EstatutoFactory` legacy fue eliminado.
-- `RateSetting`: una tarifa configurada a aplicar.
-- `RateFilter`: condiciones que deciden si una tarifa aplica.
-- `RateCap`: configuración de topes, implementada y conectada en
-  `AssessmentDetailCalculator` vía `RateCapCallables` (ver "TODOs de Cálculo
-  Conocidos" más abajo — esto ya no es un TODO).
+- `Concept`: un concepto tributario (predial, bomberil, ambiental,
+  alumbrado público) — identidad, vínculo con el estatuto, banderas de
+  descuento/interés, vínculo con concepto padre, y topes (`caps()`,
+  `BelongsToMany` a `ConceptCap`). Un Concept ya no lleva su propio
+  valor/período directamente — ver `ConceptRate`.
+- `ConceptRate`: el valor con vigencia temporal de un Concept (`value`,
+  `divisor`, `applies_from/to_year`, `applies_from/to_month`) — un Concept
+  tiene `hasMany` `ConceptRate`s, de modo que su valor puede cambiar entre
+  períodos sin duplicar la identidad del Concept. Los filtros que deciden si
+  una tarifa aplica (`filters()`, `BelongsToMany` a `ConceptRateFilter`)
+  están asociados al `ConceptRate`, no al `Concept`, ya que la aplicabilidad
+  puede cambiar de un período a otro.
+- `ConceptRateFilter`: condiciones que deciden si una tarifa de concepto
+  aplica para un período fiscal dado.
+- `ConceptCap`: configuración de topes, implementada y conectada en
+  `AssessmentDetailCalculator` vía `ConceptCapCallables` (ver "TODOs de
+  Cálculo Conocidos" más abajo — esto ya no es un TODO).
 - `EconomicDestination`;
 - `IncentiveDiscount`;
 - `InterestDiscount`.
@@ -256,7 +268,7 @@ post-tope es la base para el cálculo de intereses.
 
 ### Topes de Tarifa (Rate Caps)
 
-`RateCapCallables` implementa los topes legales:
+`ConceptCapCallables` implementa los topes legales:
 
 - `law44of1990`: el incremento no puede superar el porcentaje configurado sobre
   el valor del año anterior. Se omite para construcciones nuevas
@@ -405,9 +417,9 @@ detalle de los ítems cerrados). El único ítem abierto que queda:
 Resuelto (se mantiene aquí solo como referencia, no como checklist — ver
 `gaps.md` para el estado autoritativo): `getDueDate()` está implementado vía
 `PropertyTaxDueDateResolver`; los topes de tarifa están implementados en
-`AssessmentDetailCalculator` vía `RateCapCallables`; el `catch (\Exception)`
+`AssessmentDetailCalculator` vía `ConceptCapCallables`; el `catch (\Exception)`
 genérico en `resolveInterestCalculator()` fue eliminado; la resolución
-duplicada de tipo de tarifa lanza `PropertyTaxCalculationException` en lugar
+duplicada de tipo de concepto lanza `PropertyTaxCalculationException` en lugar
 de un `\RuntimeException` genérico.
 
 ## Discrepancias de Cálculo Legacy
@@ -426,9 +438,9 @@ archivo de cada uno:
   (`hasPriorDebtBlockingIncentiveDiscount()`);
 - las reglas de tope/norma estatutarias limitan los incrementos de predial,
   ambiental y bomberil según los valores de liquidación del año anterior —
-  **cerrado** (`RateCapCallables::law44of1990()`/`law1995of2019()`);
+  **cerrado** (`ConceptCapCallables::law44of1990()`/`law1995of2019()`);
 - el comportamiento de alumbrado público depende de flags rural/urbano —
-  **cerrado** (`RateFilterCallables::propertyTypeMatches()`);
+  **cerrado** (`ConceptRateFilterCallables::propertyTypeMatches()`);
 - el comportamiento legacy de interés y descuento de interés tiene flags
   específicos por concepto — **cerrado**
   (`PropertyTaxCalculationService::calculate()` acepta

@@ -14,9 +14,9 @@ import { index as fiscalUnitsIndex } from '@/routes/private/treasury/fiscal_unit
 import { index as interestRatesIndex } from '@/routes/private/treasury/interest_rates/index';
 import { index as propertyTypesIndex } from '@/routes/private/treasury/property_tax_settings/property_types/index';
 import { index as statutesIndex } from '@/routes/private/treasury/property_tax_settings/statutes/index';
-import { index as rateSettingsIndex } from '@/routes/private/treasury/property_tax_settings/rate_settings/index';
-import { index as rateFiltersIndex } from '@/routes/private/treasury/property_tax_settings/rate_filters/index';
-import { index as rateCapsIndex } from '@/routes/private/treasury/property_tax_settings/rate_caps/index';
+import { index as conceptsIndex } from '@/routes/private/treasury/property_tax_settings/concepts/index';
+import { index as conceptRateFiltersIndex } from '@/routes/private/treasury/property_tax_settings/concept_rate_filters/index';
+import { index as conceptCapsIndex } from '@/routes/private/treasury/property_tax_settings/concept_caps/index';
 import { index as incentiveDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/incentive_discounts/index';
 import { index as interestDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/interest_discounts/index';
 
@@ -79,9 +79,9 @@ const logoutUrl = '/private/logout';
                                 <Link :href="interestDiscountsIndex()" class="dropdown-item px-1" :class="{ active: isActive(interestDiscountsIndex()) }">Desc. Mora</Link>
                                 <span class="dropdown-item text-muted-priv disabled px-1">Destinos Económicos</span>
                                 <Link :href="statutesIndex()" class="dropdown-item px-1" :class="{ active: isActive(statutesIndex()) }">Estatutos</Link>
-                                <Link :href="rateSettingsIndex()" class="dropdown-item px-1" :class="{ active: isActive(rateSettingsIndex()) }">Tarifas</Link>
-                                <Link :href="rateFiltersIndex()" class="dropdown-item px-1" :class="{ active: isActive(rateFiltersIndex()) }">Filtros de Tarifa</Link>
-                                <Link :href="rateCapsIndex()" class="dropdown-item px-1" :class="{ active: isActive(rateCapsIndex()) }">Topes de Tarifa</Link>
+                                <Link :href="conceptsIndex()" class="dropdown-item px-1" :class="{ active: isActive(conceptsIndex()) }">Tarifas</Link>
+                                <Link :href="conceptRateFiltersIndex()" class="dropdown-item px-1" :class="{ active: isActive(conceptRateFiltersIndex()) }">Filtros de Tarifa</Link>
+                                <Link :href="conceptCapsIndex()" class="dropdown-item px-1" :class="{ active: isActive(conceptCapsIndex()) }">Topes de Tarifa</Link>
                             </div>
                         </div>
                     </div>

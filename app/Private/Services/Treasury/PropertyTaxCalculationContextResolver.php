@@ -6,9 +6,10 @@ use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
 use App\Private\Calculators\Treasury\PropertyTax\LateInterestCalculator;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -19,7 +20,7 @@ use Illuminate\Support\Collection;
 class PropertyTaxCalculationContextResolver
 {
     /**
-     * Per-instance memoization of resolveStatute()/resolveRateSettings()'s underlying
+     * Per-instance memoization of resolveStatute()/resolveConcepts()'s underlying
      * queries, keyed by fiscal year (+ month for the current-year statute lookup).
      * Safe because this resolver is constructed once and reused across every property
      * record in a calculation batch (e.g. mass persuasive invoice/account statement
@@ -30,9 +31,9 @@ class PropertyTaxCalculationContextResolver
     protected array $statuteCache = [];
 
     /**
-     * @var array<int, Collection<int, RateSetting>>
+     * @var array<int, Collection<int, ConceptRate>>
      */
-    protected array $rateSettingCandidatesCache = [];
+    protected array $conceptRateCandidatesCache = [];
 
     public function resolve(
         PropertyRecord $record,
@@ -67,28 +68,34 @@ class PropertyTaxCalculationContextResolver
             $incentive_discount_enabled = false;
         }
 
-        $rate_settings = $this->resolveRateSettings($record);
+        $concepts = $this->resolveConcepts($record);
 
-        $property_rate = collect($rate_settings)->first(fn (RateSetting $r) => $r->type === 'property');
+        $property_concept = collect($concepts)->first(fn (Concept $c) => $c->type === 'property');
 
-        if ($property_rate === null && $record->rate_per_mille !== null) {
-            // No rate setting covers this fiscal year; synthesise one from the stored per-mille value.
-            // Filters and caps are pre-loaded as empty so the relation is never queried on an unsaved model.
-            $fallback = new RateSetting([
+        if ($property_concept === null && $record->rate_per_mille !== null) {
+            // No concept covers this fiscal year; synthesise one from the stored per-mille value.
+            // Caps/filters are pre-loaded as empty so their relations are never queried on unsaved models.
+            $fallback = new Concept([
                 'type' => 'property',
-                'value' => $record->rate_per_mille,
-                'divisor' => 1000,
                 'min_value' => null,
                 'has_incentive_discount' => true,
                 'has_interest' => true,
                 'has_interest_discount' => true,
             ]);
-            $fallback->setRelation('filters', collect());
             $fallback->setRelation('caps', collect());
-            $rate_settings[] = $fallback;
-        } elseif ($property_rate !== null && $record->rate_per_mille === null && $record->exists) {
+
+            $fallback_rate = new ConceptRate([
+                'value' => $record->rate_per_mille,
+                'divisor' => 1000,
+            ]);
+            $fallback_rate->setRelation('filters', collect());
+
+            $fallback->withResolvedRate($fallback_rate);
+            $concepts[] = $fallback;
+        } elseif ($property_concept !== null && $record->rate_per_mille === null && $record->exists) {
             // Cache the effective rate on the record so it can serve as fallback in future calculations.
-            $record->rate_per_mille = $property_rate->value / $property_rate->divisor * 1000;
+            $resolved = $property_concept->requireResolvedRate();
+            $record->rate_per_mille = $resolved->value / $resolved->divisor * 1000;
             $record->saveQuietly();
         }
 
@@ -111,7 +118,7 @@ class PropertyTaxCalculationContextResolver
         return new CalculationContext(
             record: $record,
             statute: $statute,
-            rateSettings: $rate_settings,
+            concepts: $concepts,
             interestEnabled: $interest_enabled,
             incentiveDiscountEnabled: $incentive_discount_enabled,
             interestDiscountEnabled: $interest_discount_enabled,
@@ -148,38 +155,41 @@ class PropertyTaxCalculationContextResolver
     }
 
     /**
-     * @return array<int, RateSetting>
+     * @return array<int, Concept>
      */
-    public function resolveRateSettings(PropertyRecord $record): array
+    public function resolveConcepts(PropertyRecord $record): array
     {
-        // Only the candidate query (which rate settings exist for this fiscal year) is
+        // Only the candidate query (which concept rates exist for this fiscal year) is
         // cached — which of those candidates actually applies still depends on the
-        // record's own attributes (stratum, property type, etc. via rateSettingApplies())
+        // record's own attributes (stratum, property type, etc. via conceptApplies())
         // and must be re-evaluated per record.
-        $rate_settings = $this->rateSettingCandidatesCache[$record->fiscal_year] ??= RateSetting::query()
+        $concept_rates = $this->conceptRateCandidatesCache[$record->fiscal_year] ??= ConceptRate::query()
             ->inYearRange($record->fiscal_year)
+            ->with(['concept', 'filters'])
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
 
-        $applicable_rate_settings = [];
+        $applicable_concepts = [];
 
-        foreach ($rate_settings as $rate_setting) {
-            if ($this->rateSettingApplies($rate_setting, $record)) {
-                $duplicate = collect($applicable_rate_settings)->first(fn ($r) => $r->type === $rate_setting->type);
+        foreach ($concept_rates as $concept_rate) {
+            $concept = $concept_rate->concept;
+
+            if ($this->conceptApplies($concept_rate, $record)) {
+                $duplicate = collect($applicable_concepts)->first(fn ($c) => $c->type === $concept->type);
 
                 if ($duplicate !== null) {
                     throw new PropertyTaxCalculationException(
-                        'exceptions.private.treasury.multiple_applicable_rate_settings',
-                        ['type' => $rate_setting->type, 'fiscal_year' => $record->fiscal_year]
+                        'exceptions.private.treasury.multiple_applicable_concepts',
+                        ['type' => $concept->type, 'fiscal_year' => $record->fiscal_year]
                     );
                 }
 
-                $applicable_rate_settings[] = $rate_setting;
+                $applicable_concepts[] = $concept->withResolvedRate($concept_rate);
             }
         }
 
-        return $applicable_rate_settings;
+        return $applicable_concepts;
     }
 
     public function resolveIncentiveDiscount(PropertyRecord $record, CarbonInterface $now): ?IncentiveDiscount
@@ -240,9 +250,9 @@ class PropertyTaxCalculationContextResolver
         return $date;
     }
 
-    protected function rateSettingApplies(RateSetting $rate_setting, PropertyRecord $record): bool
+    protected function conceptApplies(ConceptRate $concept_rate, PropertyRecord $record): bool
     {
-        foreach ($rate_setting->filters as $rate_filter) {
+        foreach ($concept_rate->filters as $rate_filter) {
             $callable = $rate_filter->type->callable();
             if (! $callable($rate_filter->values, $record)) {
                 return false;

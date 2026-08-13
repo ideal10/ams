@@ -100,8 +100,8 @@ class MigrateDFU extends Command
     /** @var array<int, object|false> Cache: statuteByYearCache[$year] => statute row, or false if none */
     private array $statuteByYearCache = [];
 
-    /** @var array<string, int|false> Cache: rateSettingIdCache["$type:$year"] => rate_setting id, or false if none */
-    private array $rateSettingIdCache = [];
+    /** @var array<string, int|false> Cache: conceptIdCache["$type:$year"] => concept id, or false if none */
+    private array $conceptIdCache = [];
 
     /** @var array<string, object|false> Cache: propertyRecordCache["$propertyUlid:$year"] => property_records row, or false if none */
     private array $propertyRecordCache = [];
@@ -293,7 +293,7 @@ class MigrateDFU extends Command
             $this->stats = [];
             $this->warnings = [];
             $this->statuteByYearCache = [];
-            $this->rateSettingIdCache = [];
+            $this->conceptIdCache = [];
             $this->propertyRecordCache = [];
 
             // ── Ensure migration log ──────────────────────────────────────
@@ -466,7 +466,7 @@ class MigrateDFU extends Command
             $this->stats = [];
             $this->warnings = [];
             $this->statuteByYearCache = [];
-            $this->rateSettingIdCache = [];
+            $this->conceptIdCache = [];
             $this->propertyRecordCache = [];
 
             if (! $this->dryRun) {
@@ -1061,7 +1061,7 @@ class MigrateDFU extends Command
                 $hasInterest = isset($estatuto->intereses_bomberil) ? (bool) $estatuto->intereses_bomberil : true;
                 $hasInterestDiscount = isset($estatuto->desc_intereses_bomberil) && $estatuto->desc_intereses_bomberil > 0;
 
-                $fireDepartmentRateId = $this->insertRateSetting([
+                $fireDepartmentRateId = $this->insertConcept([
                     'type' => 'fire_department',
                     'value' => $estatuto->bomberil_tasa,
                     'min_value' => $estatuto->min_bomberil ?? null,
@@ -1074,8 +1074,8 @@ class MigrateDFU extends Command
                     'has_interest' => $hasInterest,
                     'has_interest_discount' => $hasInterestDiscount,
                     'statute_id' => $estatuto->id,
-                    'parent_rate_id' => null,
-                    'parent_rate_type' => ($estatuto->bomberil_predial ?? false) ? 'property' : null,
+                    'parent_concept_id' => null,
+                    'parent_concept_type' => ($estatuto->bomberil_predial ?? false) ? 'property' : null,
                     'deleted_at' => null,
                     'created_at' => $createdAt,
                     'updated_at' => $updatedAt,
@@ -1111,7 +1111,7 @@ class MigrateDFU extends Command
             if ($estatuto->ambiental) {
                 $hasInterestDiscount = isset($estatuto->desc_intereses_ambiental) && $estatuto->desc_intereses_ambiental > 0;
 
-                $environmentalRateId = $this->insertRateSetting([
+                $environmentalRateId = $this->insertConcept([
                     'type' => 'environmental',
                     'value' => $estatuto->ambiental_tasa,
                     'min_value' => null,
@@ -1124,8 +1124,8 @@ class MigrateDFU extends Command
                     'has_interest' => true,
                     'has_interest_discount' => $hasInterestDiscount,
                     'statute_id' => $estatuto->id,
-                    'parent_rate_id' => null,
-                    'parent_rate_type' => ($estatuto->ambiental_predial ?? false) ? 'property' : null,
+                    'parent_concept_id' => null,
+                    'parent_concept_type' => ($estatuto->ambiental_predial ?? false) ? 'property' : null,
                     'deleted_at' => null,
                     'created_at' => $createdAt,
                     'updated_at' => $updatedAt,
@@ -1146,7 +1146,7 @@ class MigrateDFU extends Command
 
             // ─── Street lighting rate ─────────────────────────────────────
             if ($estatuto->alumbrado) {
-                $streetLightingRateId = $this->insertRateSetting([
+                $streetLightingRateId = $this->insertConcept([
                     'type' => 'street_lighting',
                     'value' => $estatuto->alumbrado_tasa,
                     'min_value' => null,
@@ -1159,7 +1159,7 @@ class MigrateDFU extends Command
                     'has_interest' => false,
                     'has_interest_discount' => false,
                     'statute_id' => $estatuto->id,
-                    'parent_rate_id' => null,
+                    'parent_concept_id' => null,
                     'deleted_at' => null,
                     'created_at' => $createdAt,
                     'updated_at' => $updatedAt,
@@ -1188,20 +1188,25 @@ class MigrateDFU extends Command
                                 $createdAt,
                                 $updatedAt
                             );
-                            DB::table('property_tax_rate_modifiers')->insertOrIgnore([
-                                'modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter',
-                                'modifier_id' => $alumbradoFilterId,
-                                'rate_id' => $streetLightingRateId,
-                                'created_at' => now(),
-                                'updated_at' => now(),
-                            ]);
+                            $streetLightingConceptRateId = DB::table('property_tax_concept_rates')
+                                ->where('concept_id', $streetLightingRateId)
+                                ->value('id');
+
+                            if ($streetLightingConceptRateId !== null) {
+                                DB::table('property_tax_concept_rate_applied_filters')->insertOrIgnore([
+                                    'concept_rate_filter_id' => $alumbradoFilterId,
+                                    'concept_rate_id' => $streetLightingConceptRateId,
+                                    'created_at' => now(),
+                                    'updated_at' => now(),
+                                ]);
+                            }
                         }
                     }
                 }
             }
         }
 
-        $this->recordStat('property_tax_rate_settings_from_estatutos', $rateCount);
+        $this->recordStat('property_tax_concepts_from_estatutos', $rateCount);
         $this->recordStat('property_tax_interest_discounts', $interestDiscountCount);
         $this->info("    ✓ {$rateCount} rate settings, {$interestDiscountCount} interest discounts");
     }
@@ -1213,11 +1218,12 @@ class MigrateDFU extends Command
         /**
          * v0.1 estratificaciones: each row = (vigencia, predio_tipo, destino_eco, tarifa_type, tarifa_id, tasa)
          * tarifa_type determines filter type:
-         *   PredioEstrato  → stratum_matches filter (grouped by tasa — each distinct tasa = one rate_setting)
+         *   PredioEstrato  → stratum_matches filter (grouped by tasa — each distinct tasa = one concept)
          *   RangoAvaluo    → appraisal_in_fiscal_unit_range filter (grouped by tarifa_id)
          *
          * Consolidation: group by (predio_tipo, destino, tarifa fingerprint, statute_id) across vigencias.
-         * All vigencias sharing the same rate+statute collapse into one rate_setting spanning min→max vigencia.
+         * All vigencias sharing the same rate+statute collapse into one concept (+ one concept rate)
+         * spanning min→max vigencia.
          */
         $estratificaciones = DB::connection($this->src)
             ->table('estratificacions')
@@ -1237,7 +1243,7 @@ class MigrateDFU extends Command
         }
 
         // v0.1's minimum predial floor (estatutos.min_predial) has no v0.2 equivalent on
-        // property_tax_statutes — it lives on the property RateSetting's min_value instead,
+        // property_tax_statutes — it lives on the property Concept's min_value instead,
         // same as bomberil already reads min_bomberil in migrateRateSettingsFromStatutes().
         $sourceEstatutosById = DB::connection($this->src)->table('estatutos')->get()->keyBy('id');
 
@@ -1324,63 +1330,69 @@ class MigrateDFU extends Command
             $propTypeFilterId = $this->findOrCreateFilter('property_type_matches', [$bucket['predio_tipo_id']], $createdAt, $updatedAt);
             $ecoFilterId = $this->findOrCreateFilter('economic_destination_matches', [$bucket['destino_economico_id']], $createdAt, $updatedAt);
 
-            // Idempotency: find an existing rate setting that already has these exact three filters attached.
+            // Idempotency: find an existing concept rate that already has these exact three filters attached.
             $filterIdsSorted = collect([$filterId, $propTypeFilterId, $ecoFilterId])->sort()->values()->all();
-            $rateId = null;
+            $conceptRateId = null;
 
-            $candidateIds = DB::table('property_tax_rate_settings')
-                ->where('type', 'property')
-                ->where('value', $bucket['tasa'])
-                ->where('applies_from_year', $minVigencia)
-                ->where('applies_to_year', $maxVigencia)
-                ->where('statute_id', $bucket['statute']->id)
-                ->pluck('id');
+            $candidateIds = DB::table('property_tax_concepts as c')
+                ->join('property_tax_concept_rates as cr', 'cr.concept_id', '=', 'c.id')
+                ->where('c.type', 'property')
+                ->where('c.statute_id', $bucket['statute']->id)
+                ->where('cr.value', $bucket['tasa'])
+                ->where('cr.applies_from_year', $minVigencia)
+                ->where('cr.applies_to_year', $maxVigencia)
+                ->pluck('cr.id');
 
             foreach ($candidateIds as $candidateId) {
-                $existingFilterIds = DB::table('property_tax_rate_modifiers')
-                    ->where('rate_id', $candidateId)
-                    ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter')
-                    ->pluck('modifier_id')
+                $existingFilterIds = DB::table('property_tax_concept_rate_applied_filters')
+                    ->where('concept_rate_id', $candidateId)
+                    ->pluck('concept_rate_filter_id')
                     ->sort()
                     ->values()
                     ->all();
 
                 if ($existingFilterIds === $filterIdsSorted) {
-                    $rateId = $candidateId;
+                    $conceptRateId = $candidateId;
                     break;
                 }
             }
 
-            if ($rateId === null) {
+            if ($conceptRateId === null) {
                 $sourceEstatuto = $sourceEstatutosById->get($bucket['statute']->id);
 
-                $rateId = DB::table('property_tax_rate_settings')->insertGetId([
+                $conceptId = DB::table('property_tax_concepts')->insertGetId([
                     'type' => 'property',
-                    'value' => $bucket['tasa'],
                     'min_value' => $sourceEstatuto->min_predial ?? null,
+                    'has_incentive_discount' => true,
+                    'has_interest' => true,
+                    'has_interest_discount' => true,
+                    'statute_id' => $bucket['statute']->id,
+                    'parent_concept_id' => null,
+                    'parent_concept_type' => null,
+                    'deleted_at' => null,
+                    'created_at' => $createdAt,
+                    'updated_at' => $updatedAt,
+                ]);
+
+                $conceptRateId = DB::table('property_tax_concept_rates')->insertGetId([
+                    'value' => $bucket['tasa'],
                     'divisor' => 1000,
                     'applies_from_year' => $minVigencia,
                     'applies_to_year' => $maxVigencia,
                     'applies_from_month' => 1,
                     'applies_to_month' => null,
-                    'has_incentive_discount' => true,
-                    'has_interest' => true,
-                    'has_interest_discount' => true,
-                    'statute_id' => $bucket['statute']->id,
-                    'parent_rate_id' => null,
-                    'parent_rate_type' => null,
-                    'deleted_at' => null,
+                    'concept_id' => $conceptId,
                     'created_at' => $createdAt,
                     'updated_at' => $updatedAt,
                 ]);
                 $rateCount++;
             }
 
-            // Attach all three filters via rate_modifiers
-            DB::table('property_tax_rate_modifiers')->insertOrIgnore([
-                ['modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter', 'modifier_id' => $filterId, 'rate_id' => $rateId, 'created_at' => now(), 'updated_at' => now()],
-                ['modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter', 'modifier_id' => $propTypeFilterId, 'rate_id' => $rateId, 'created_at' => now(), 'updated_at' => now()],
-                ['modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter', 'modifier_id' => $ecoFilterId, 'rate_id' => $rateId, 'created_at' => now(), 'updated_at' => now()],
+            // Attach all three filters, scoped to this concept rate
+            DB::table('property_tax_concept_rate_applied_filters')->insertOrIgnore([
+                ['concept_rate_filter_id' => $filterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
+                ['concept_rate_filter_id' => $propTypeFilterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
+                ['concept_rate_filter_id' => $ecoFilterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
             ]);
             $filterCount += 3;
         }
@@ -1943,28 +1955,29 @@ class MigrateDFU extends Command
     }
 
     /**
-     * property_tax_rate_settings id for a (type, year) pair. Only positive hits
+     * property_tax_concepts id for a (type, year) pair. Only positive hits
      * are memoized: the implied-rate fallback below this can insert new
-     * property_tax_rate_settings rows mid-run (one per distinct tasa_por_mil),
+     * property_tax_concepts rows mid-run (one per distinct tasa_por_mil),
      * so a cached miss would wrongly hide a row inserted by a later call for
      * the same (type, year) with a different tasa — misses must always hit the DB.
      */
-    private function rateSettingIdFor(string $type, int $year): ?int
+    private function conceptIdFor(string $type, int $year): ?int
     {
         $key = "{$type}:{$year}";
 
-        if (isset($this->rateSettingIdCache[$key])) {
-            return $this->rateSettingIdCache[$key];
+        if (isset($this->conceptIdCache[$key])) {
+            return $this->conceptIdCache[$key];
         }
 
-        $rateId = DB::table('property_tax_rate_settings')
-            ->where('type', $type)
-            ->where('applies_from_year', '<=', $year)
-            ->where(fn ($q) => $q->where('applies_to_year', '>=', $year)->orWhereNull('applies_to_year'))
-            ->value('id');
+        $rateId = DB::table('property_tax_concepts as c')
+            ->join('property_tax_concept_rates as cr', 'cr.concept_id', '=', 'c.id')
+            ->where('c.type', $type)
+            ->where('cr.applies_from_year', '<=', $year)
+            ->where(fn ($q) => $q->where('cr.applies_to_year', '>=', $year)->orWhereNull('cr.applies_to_year'))
+            ->value('c.id');
 
         if ($rateId) {
-            $this->rateSettingIdCache[$key] = $rateId;
+            $this->conceptIdCache[$key] = $rateId;
         }
 
         return $rateId;
@@ -2004,7 +2017,7 @@ class MigrateDFU extends Command
      *
      * Each vigencia entry represents one fiscal year's calculation snapshot.
      * The predioId is the v0.1 integer FK; rate_id is resolved from the migrated
-     * property_tax_rate_settings by type + year range.
+     * property_tax_concepts by type + year range.
      */
     private function createAssessmentsFromVigencias(
         array $vigencias,
@@ -2108,21 +2121,21 @@ class MigrateDFU extends Command
                     continue;
                 }
 
-                $rateId = $this->rateSettingIdFor($type, $year);
+                $conceptId = $this->conceptIdFor($type, $year);
 
-                if (! $rateId) {
+                if (! $conceptId) {
                     if ($type !== 'property') {
-                        $this->logInfo("No rate_setting for type={$type} year={$year}; skipping detail.");
+                        $this->logInfo("No concept for type={$type} year={$year}; skipping detail.");
 
                         continue;
                     }
 
-                    // No configured rate setting covers this property/year (expected for years without
+                    // No configured concept covers this property/year (expected for years without
                     // full estratificacion coverage, e.g. an economic destination that was never given
                     // its own rate table row). The detail's value/interest are already fully resolved
-                    // absolute amounts from v0.1, so record it with no rate_id link rather than
-                    // fabricating a placeholder rate setting that would leak into live calculations.
-                    $this->logInfo("No rate_setting for type=property year={$year}; recording detail without a rate_id link.");
+                    // absolute amounts from v0.1, so record it with no concept_id link rather than
+                    // fabricating a placeholder concept that would leak into live calculations.
+                    $this->logInfo("No concept for type=property year={$year}; recording detail without a concept_id link.");
                 }
 
                 $detailTotal = max(0.0,
@@ -2140,7 +2153,7 @@ class MigrateDFU extends Command
                     'incentive_discount' => $amounts['incentive_discount'] ?: null,
                     'interest_discount' => $amounts['interest_discount'] ?: null,
                     'total' => $detailTotal,
-                    'rate_id' => $rateId,
+                    'concept_id' => $conceptId,
                     'assessment_id' => $assessmentId,
                     'created_at' => $createdAt,
                     'updated_at' => now(),
@@ -2524,15 +2537,15 @@ class MigrateDFU extends Command
             $this->info('  ✓ All property_records have valid economic_destination_id values');
         }
 
-        // Check 4: All property_tax_rate_settings have valid statute_id
-        $missingStatutes = DB::table('property_tax_rate_settings as rs')
-            ->leftJoin('property_tax_statutes as s', 'rs.statute_id', '=', 's.id')
+        // Check 4: All property_tax_concepts have valid statute_id
+        $missingStatutes = DB::table('property_tax_concepts as c')
+            ->leftJoin('property_tax_statutes as s', 'c.statute_id', '=', 's.id')
             ->whereNull('s.id')
             ->count();
         if ($missingStatutes > 0) {
-            $this->addWarning('integrity', 'property_tax_rate_settings', "{$missingStatutes} settings with invalid statute_id");
+            $this->addWarning('integrity', 'property_tax_concepts', "{$missingStatutes} concepts with invalid statute_id");
         } else {
-            $this->info('  ✓ All rate settings have valid statute_id');
+            $this->info('  ✓ All concepts have valid statute_id');
         }
 
         // Check 5: properties count (exclude empty bulk-import shells that have no data)
@@ -2580,22 +2593,40 @@ class MigrateDFU extends Command
         }
     }
 
-    private function insertRateSetting(array $data): ?int
+    /**
+     * Inserts a Concept + its single ConceptRate from a flat array (identity
+     * fields alongside value/period fields). Returns the Concept id —
+     * callers attaching caps (Concept-scoped) can use it directly; callers
+     * attaching filters must look up the ConceptRate id via `concept_id`.
+     */
+    private function insertConcept(array $data): ?int
     {
         if ($this->dryRun) {
             return null;
         }
 
-        return DB::table('property_tax_rate_settings')->insertGetId($data);
+        $rateFields = ['value', 'divisor', 'applies_from_year', 'applies_to_year', 'applies_from_month', 'applies_to_month'];
+        $rateData = array_intersect_key($data, array_flip($rateFields));
+        $conceptData = array_diff_key($data, array_flip($rateFields));
+
+        $conceptId = DB::table('property_tax_concepts')->insertGetId($conceptData);
+
+        DB::table('property_tax_concept_rates')->insert($rateData + [
+            'concept_id' => $conceptId,
+            'created_at' => $conceptData['created_at'] ?? now(),
+            'updated_at' => $conceptData['updated_at'] ?? now(),
+        ]);
+
+        return $conceptId;
     }
 
-    private function attachLegacyNormCap(?int $rateId, bool $enabled, float $percentage, mixed $createdAt, mixed $updatedAt): void
+    private function attachLegacyNormCap(?int $conceptId, bool $enabled, float $percentage, mixed $createdAt, mixed $updatedAt): void
     {
-        if ($this->dryRun || ! $enabled || $rateId === null) {
+        if ($this->dryRun || ! $enabled || $conceptId === null) {
             return;
         }
 
-        $capId = DB::table('property_tax_rate_caps')->insertGetId([
+        $capId = DB::table('property_tax_concept_caps')->insertGetId([
             'type' => 'prev_amount_percentage',
             'values' => json_encode([$percentage]),
             'deleted_at' => null,
@@ -2603,10 +2634,9 @@ class MigrateDFU extends Command
             'updated_at' => $updatedAt,
         ]);
 
-        DB::table('property_tax_rate_modifiers')->insertOrIgnore([
-            'modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap',
-            'modifier_id' => $capId,
-            'rate_id' => $rateId,
+        DB::table('property_tax_concept_applied_caps')->insertOrIgnore([
+            'concept_cap_id' => $capId,
+            'concept_id' => $conceptId,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -2618,7 +2648,7 @@ class MigrateDFU extends Command
             return;
         }
 
-        $law44Id = DB::table('property_tax_rate_caps')->insertGetId([
+        $law44Id = DB::table('property_tax_concept_caps')->insertGetId([
             'type' => 'law44_of_1990',
             'values' => json_encode([$percentage]),
             'deleted_at' => null,
@@ -2626,7 +2656,7 @@ class MigrateDFU extends Command
             'updated_at' => $updatedAt,
         ]);
 
-        $law1995Id = DB::table('property_tax_rate_caps')->insertGetId([
+        $law1995Id = DB::table('property_tax_concept_caps')->insertGetId([
             'type' => 'law1995_of_2019',
             'values' => json_encode([$percentage]),
             'deleted_at' => null,
@@ -2634,31 +2664,29 @@ class MigrateDFU extends Command
             'updated_at' => $updatedAt,
         ]);
 
-        $rateIds = DB::table('property_tax_rate_settings')
+        $conceptIds = DB::table('property_tax_concepts')
             ->where('statute_id', $statuteId)
             ->where('type', 'property')
             ->pluck('id');
 
         $modifiers = [];
-        foreach ($rateIds as $rateId) {
+        foreach ($conceptIds as $conceptId) {
             $modifiers[] = [
-                'modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap',
-                'modifier_id' => $law44Id,
-                'rate_id' => $rateId,
+                'concept_cap_id' => $law44Id,
+                'concept_id' => $conceptId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
             $modifiers[] = [
-                'modifier_type' => 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap',
-                'modifier_id' => $law1995Id,
-                'rate_id' => $rateId,
+                'concept_cap_id' => $law1995Id,
+                'concept_id' => $conceptId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
         }
 
         if (! empty($modifiers)) {
-            DB::table('property_tax_rate_modifiers')->insertOrIgnore($modifiers);
+            DB::table('property_tax_concept_applied_caps')->insertOrIgnore($modifiers);
         }
     }
 
@@ -2698,7 +2726,7 @@ class MigrateDFU extends Command
     {
         $valuesJson = json_encode(array_values($values));
 
-        $existing = DB::table('property_tax_rate_filters')
+        $existing = DB::table('property_tax_concept_rate_filters')
             ->where('type', $type)
             ->where('values', $valuesJson)
             ->value('id');
@@ -2707,7 +2735,7 @@ class MigrateDFU extends Command
             return $existing;
         }
 
-        return DB::table('property_tax_rate_filters')->insertGetId([
+        return DB::table('property_tax_concept_rate_filters')->insertGetId([
             'type' => $type,
             'values' => $valuesJson,
             'deleted_at' => null,

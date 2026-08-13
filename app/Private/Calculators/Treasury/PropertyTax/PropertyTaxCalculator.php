@@ -44,7 +44,7 @@ class PropertyTaxCalculator
                 $context = new CalculationContext(
                     record: $context->record,
                     statute: $context->statute,
-                    rateSettings: $context->rateSettings,
+                    concepts: $context->concepts,
                     interestEnabled: $context->interestEnabled,
                     incentiveDiscountEnabled: $context->incentiveDiscountEnabled,
                     interestDiscountEnabled: $context->interestDiscountEnabled,

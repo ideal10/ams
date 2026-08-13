@@ -1,6 +1,6 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { PropertyTaxRateSetting } from '@/private/types/treasury/settings/PropertyTaxRateSetting';
+import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxAssessmentDetail = {
@@ -14,8 +14,8 @@ export type PropertyTaxAssessmentDetail = {
     interest_discount: number | null;
     total: number;
     applied_caps: { type: string; label: string; values: number[] }[] | null;
-    rate: PropertyTaxRateSetting;
+    concept: PropertyTaxConcept;
     assessment: PropertyTaxAssessment;
-    rate_id: number;
+    concept_id: number;
     assessment_id: number;
 } & Timestamps & SoftDeletes;
