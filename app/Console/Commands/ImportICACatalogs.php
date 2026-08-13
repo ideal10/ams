@@ -5,7 +5,7 @@
  *
  * Imports financiero's ICA (Industria y Comercio) catalog tables into AMS's
  * `ica_tax_*` tenant tables: economic activities (CIIU codes), the primary
- * commercial/industrial/services tax rate settings, and the sanction catalog.
+ * commercial/industrial/services tax concepts, and the sanction catalog.
  *
  * This command is a deliverable, not an operation: writing and testing it is
  * the implementation work. Actually running it against a tenant's legacy data
@@ -31,8 +31,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Private\Models\Treasury\ICATax\Concept;
 use App\Private\Models\Treasury\ICATax\EconomicActivity;
-use App\Private\Models\Treasury\ICATax\RateSetting;
 use App\Private\Models\Treasury\ICATax\Sanction;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +50,7 @@ class ImportICACatalogs extends Command
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s database}
     ';
 
-    protected $description = 'Import financiero\'s ICA catalog tables (CIIU activities, rate settings, sanctions) into AMS';
+    protected $description = 'Import financiero\'s ICA catalog tables (CIIU activities, concepts, sanctions) into AMS';
 
     /** Source DB connection name */
     private string $src = 'ica_catalog_import';
@@ -58,12 +58,12 @@ class ImportICACatalogs extends Command
     private bool $dryRun = false;
 
     /**
-     * Maps financiero's `tesoingresos_ica.codigo` to the AMS RateSettingType.
+     * Maps financiero's `tesoingresos_ica.codigo` to the AMS ConceptType.
      * Codigo '04' (accounting/GL-mapping concepts such as P11/P13 withholding)
      * is intentionally excluded — that concern is deferred to the accounting
      * voucher phase, not part of the catalog import.
      */
-    private const RATE_TYPE_BY_LEGACY_CODE = [
+    private const CONCEPT_TYPE_BY_LEGACY_CODE = [
         '01' => 'commercial',
         '02' => 'industrial',
         '03' => 'services',
@@ -94,14 +94,14 @@ class ImportICACatalogs extends Command
         }
 
         $activityCount = $this->importEconomicActivities();
-        $rateCount = $this->importRateSettings();
+        $conceptCount = $this->importConcepts();
         $sanctionCount = $this->importSanctions();
 
         $this->info('');
         $this->info('═══════════════════════════════════════════════════════');
         $this->info('IMPORT SUMMARY');
         $this->info(sprintf('  %-30s %d', 'Economic activities', $activityCount));
-        $this->info(sprintf('  %-30s %d', 'Rate settings', $rateCount));
+        $this->info(sprintf('  %-30s %d', 'Concepts', $conceptCount));
         $this->info(sprintf('  %-30s %d', 'Sanctions', $sanctionCount));
         $this->info('═══════════════════════════════════════════════════════');
 
@@ -174,27 +174,27 @@ class ImportICACatalogs extends Command
     /**
      * `tesoingresos_ica` (header: codigo → tipo/nombre) joined with
      * `tesoingresos_ica_det` (detail: codigo → concepto/porcentaje/vigencia)
-     * → `ica_tax_rate_settings`, restricted to the three primary tax-type
-     * codes (see RATE_TYPE_BY_LEGACY_CODE).
+     * → `ica_tax_concepts`, restricted to the three primary tax-type
+     * codes (see CONCEPT_TYPE_BY_LEGACY_CODE).
      */
-    private function importRateSettings(): int
+    private function importConcepts(): int
     {
-        $this->info('  → Importing rate settings (tesoingresos_ica_det)...');
+        $this->info('  → Importing concepts (tesoingresos_ica_det)...');
 
         $rows = DB::connection($this->src)
             ->table('tesoingresos_ica_det')
             ->join('tesoingresos_ica', 'tesoingresos_ica.codigo', '=', 'tesoingresos_ica_det.codigo')
-            ->whereIn('tesoingresos_ica.codigo', array_keys(self::RATE_TYPE_BY_LEGACY_CODE))
+            ->whereIn('tesoingresos_ica.codigo', array_keys(self::CONCEPT_TYPE_BY_LEGACY_CODE))
             ->select('tesoingresos_ica_det.*')
             ->get();
 
         $count = 0;
 
         foreach ($rows as $row) {
-            $type = self::RATE_TYPE_BY_LEGACY_CODE[$row->codigo];
+            $type = self::CONCEPT_TYPE_BY_LEGACY_CODE[$row->codigo];
 
             if (! $this->dryRun) {
-                RateSetting::query()->updateOrCreate(
+                Concept::query()->updateOrCreate(
                     [
                         'type' => $type,
                         'applies_from_year' => $row->vigencia,
@@ -206,7 +206,7 @@ class ImportICACatalogs extends Command
             $count++;
         }
 
-        $this->info("    ✓ {$count} rate settings");
+        $this->info("    ✓ {$count} concepts");
 
         return $count;
     }

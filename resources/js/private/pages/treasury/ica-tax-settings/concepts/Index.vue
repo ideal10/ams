@@ -8,12 +8,12 @@ import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/RateSettingController';
+import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/ConceptController';
 import { formatFloat } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import type { ICATaxRateSetting } from '@/private/types/treasury/settings/ICATaxRateSetting';
+import type { ICATaxConcept } from '@/private/types/treasury/settings/ICATaxConcept';
 
-defineProps<{ rateSettings: LengthAwarePaginator<ICATaxRateSetting> }>();
+defineProps<{ concepts: LengthAwarePaginator<ICATaxConcept> }>();
 
 const { state } = useTableState({ year: undefined });
 </script>
@@ -29,7 +29,7 @@ const { state } = useTableState({ year: undefined });
         </ResourceFilters>
 
         <ResourceTable
-            :paginator="rateSettings"
+            :paginator="concepts"
             empty-title="No hay tarifas ICA para los filtros actuales."
             empty-message="Ajusta los filtros o crea una nueva tarifa."
         >

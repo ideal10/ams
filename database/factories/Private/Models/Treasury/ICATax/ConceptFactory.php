@@ -2,16 +2,16 @@
 
 namespace Database\Factories\Private\Models\Treasury\ICATax;
 
-use App\Private\Enums\Treasury\ICATax\RateSettingType;
-use App\Private\Models\Treasury\ICATax\RateSetting;
+use App\Private\Enums\Treasury\ICATax\ConceptType;
+use App\Private\Models\Treasury\ICATax\Concept;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<RateSetting>
+ * @extends Factory<Concept>
  */
-class RateSettingFactory extends Factory
+class ConceptFactory extends Factory
 {
-    protected $model = RateSetting::class;
+    protected $model = Concept::class;
 
     /**
      * Define the model's default state.
@@ -21,7 +21,7 @@ class RateSettingFactory extends Factory
     public function definition(): array
     {
         return [
-            'type' => $this->faker->randomElement(RateSettingType::cases())->value,
+            'type' => $this->faker->randomElement(ConceptType::cases())->value,
             'value' => $this->faker->randomFloat(2, 2, 11.04),
             'applies_from_year' => now()->year,
             'applies_to_year' => null,

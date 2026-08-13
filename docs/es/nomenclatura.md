@@ -100,7 +100,7 @@ documento/configuración: servicios (`PropertyTaxCalculationService`,
 `PropertyTaxBarcodeService`), el calculador de nivel superior
 (`PropertyTaxCalculator`, distinto de los sin prefijo
 `FiscalYearAssessmentCalculator`/`AssessmentDetailCalculator` que compone), y
-los enums (`RateSettingType`, `ConceptRateFilterType`, `ConceptCapType` —
+los enums (`ConceptType`, `ConceptRateFilterType`, `ConceptCapType` —
 estos también van sin prefijo, siguiendo la convención de los modelos, no la
 de los servicios).
 
@@ -133,7 +133,7 @@ Seguir las convenciones de Laravel:
 - **Policies:** terminan en `Policy`
 - **Form Requests:** describen la acción → `StoreTenantRequest`,
   `UpdateTenantRequest`
-- **Enums:** describen el conjunto de valores → `RateSettingType`,
+- **Enums:** describen el conjunto de valores → `ConceptType`,
   `ConceptRateFilterType`, `ConceptCapType` (sin prefijo, igual que la
   convención de modelos anterior)
 

@@ -7,7 +7,7 @@ import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/RateSettingController';
+import { store } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/ConceptController';
 
 const rateTypeOptions = [
     { value: 'commercial', label: 'Actividades Comerciales' },

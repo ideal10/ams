@@ -7,10 +7,10 @@ import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/RateSettingController';
-import type { ICATaxRateSetting } from '@/private/types/treasury/settings/ICATaxRateSetting';
+import { update } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/ConceptController';
+import type { ICATaxConcept } from '@/private/types/treasury/settings/ICATaxConcept';
 
-const props = defineProps<{ rateSetting: ICATaxRateSetting }>();
+const props = defineProps<{ concept: ICATaxConcept }>();
 
 const rateTypeOptions = [
     { value: 'commercial', label: 'Actividades Comerciales' },
@@ -19,16 +19,16 @@ const rateTypeOptions = [
 ];
 
 const form = useForm({
-    type: props.rateSetting.type,
-    value: props.rateSetting.value,
-    applies_from_year: props.rateSetting.applies_from_year,
-    applies_to_year: props.rateSetting.applies_to_year,
-    legacy_concept_code: props.rateSetting.legacy_concept_code,
+    type: props.concept.type,
+    value: props.concept.value,
+    applies_from_year: props.concept.applies_from_year,
+    applies_to_year: props.concept.applies_to_year,
+    legacy_concept_code: props.concept.legacy_concept_code,
 });
 </script>
 
 <template>
-    <FormPage :layout="IcaTax" title="Editar Tarifa ICA" :form="form" @submit="form.put(update(rateSetting))">
+    <FormPage :layout="IcaTax" title="Editar Tarifa ICA" :form="form" @submit="form.put(update(concept))">
         <FormSection>
             <FormField id="type" label="Tipo" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="rateTypeOptions"></SelectInput>

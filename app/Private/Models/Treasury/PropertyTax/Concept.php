@@ -4,7 +4,7 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
-use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptType;
 use App\Traits\HasActiveState;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -106,7 +106,7 @@ class Concept extends Model
     protected function typeLabel(): Attribute
     {
         return Attribute::make(
-            get: fn (): string => RateSettingType::tryFrom($this->type)?->label() ?? $this->type,
+            get: fn (): string => ConceptType::tryFrom($this->type)?->label() ?? $this->type,
         );
     }
 

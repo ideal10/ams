@@ -2,7 +2,7 @@
 
 namespace App\Private\Models\Treasury\ICATax;
 
-use App\Private\Enums\Treasury\ICATax\RateSettingType;
+use App\Private\Enums\Treasury\ICATax\ConceptType;
 use App\Traits\HasActiveState;
 use App\Traits\InYearRangeScope;
 use Carbon\CarbonInterface;
@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * ICA Tax Rate Setting
+ * ICA Tax Concept
  *
  * @property int $id
  * @property bool $is_active
@@ -23,11 +23,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class RateSetting extends Model
+class Concept extends Model
 {
     use HasActiveState, HasFactory, InYearRangeScope;
 
-    protected $table = 'ica_tax_rate_settings';
+    protected $table = 'ica_tax_concepts';
 
     protected $appends = [
         'type_label',
@@ -45,7 +45,7 @@ class RateSetting extends Model
     protected function typeLabel(): Attribute
     {
         return Attribute::make(
-            get: fn (): string => RateSettingType::tryFrom($this->type)?->label() ?? $this->type,
+            get: fn (): string => ConceptType::tryFrom($this->type)?->label() ?? $this->type,
         );
     }
 }
