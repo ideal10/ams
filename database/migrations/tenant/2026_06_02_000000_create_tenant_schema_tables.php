@@ -638,6 +638,44 @@ return new class extends Migration
             $table->foreign('assessment_id')->references('id')->on('property_tax_assessments')->cascadeOnUpdate()->cascadeOnDelete();
         });
 
+        Schema::create('ica_tax_economic_activities', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('is_active')->default(true);
+            $table->string('code');
+            $table->string('name');
+            $table->decimal('rate', 8, 3);
+            $table->string('division_code')->nullable();
+            $table->string('group_code')->nullable();
+            $table->string('section_code')->nullable();
+            $table->unsignedInteger('version');
+            $table->softDeletes();
+            $table->timestamps();
+
+            $table->unique(['code', 'version']);
+        });
+
+        Schema::create('ica_tax_rate_settings', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('is_active')->default(true);
+            $table->string('type');
+            $table->decimal('value', 8, 2);
+            $table->year('applies_from_year');
+            $table->year('applies_to_year')->nullable();
+            $table->string('legacy_concept_code')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('ica_tax_sanctions', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('is_active')->default(true);
+            $table->string('name');
+            $table->decimal('rate', 8, 2);
+            $table->string('legacy_sanction_id')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
         Schema::create('payroll_sheets', function (Blueprint $table) {
             $table->id();
             $table->string('filename');
@@ -704,6 +742,9 @@ return new class extends Migration
         Schema::dropIfExists('activity_log');
         Schema::dropIfExists('payroll_sheet_entries');
         Schema::dropIfExists('payroll_sheets');
+        Schema::dropIfExists('ica_tax_sanctions');
+        Schema::dropIfExists('ica_tax_rate_settings');
+        Schema::dropIfExists('ica_tax_economic_activities');
         Schema::dropIfExists('property_tax_assessments_documents');
         Schema::dropIfExists('property_data_import_result_details');
         Schema::dropIfExists('property_data_import_results');
