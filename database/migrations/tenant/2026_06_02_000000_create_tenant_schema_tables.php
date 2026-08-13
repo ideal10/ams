@@ -654,7 +654,7 @@ return new class extends Migration
             $table->unique(['code', 'version']);
         });
 
-        Schema::create('ica_tax_rate_settings', function (Blueprint $table) {
+        Schema::create('ica_tax_concepts', function (Blueprint $table) {
             $table->id();
             $table->boolean('is_active')->default(true);
             $table->string('type');
@@ -743,7 +743,7 @@ return new class extends Migration
         Schema::dropIfExists('payroll_sheet_entries');
         Schema::dropIfExists('payroll_sheets');
         Schema::dropIfExists('ica_tax_sanctions');
-        Schema::dropIfExists('ica_tax_rate_settings');
+        Schema::dropIfExists('ica_tax_concepts');
         Schema::dropIfExists('ica_tax_economic_activities');
         Schema::dropIfExists('property_tax_assessments_documents');
         Schema::dropIfExists('property_data_import_result_details');

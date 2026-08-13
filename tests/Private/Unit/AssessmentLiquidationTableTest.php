@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Unit;
 
-use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptType;
 use App\Private\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
@@ -38,12 +38,12 @@ class AssessmentLiquidationTableTest extends TestCase
         $this->assertSame('100.00', MoneyFactory::toDecimalString($withoutDiscount->net_amount));
     }
 
-    public function test_detail_accessors_resolve_by_rate_setting_type(): void
+    public function test_detail_accessors_resolve_by_concept_type(): void
     {
         $assessment = $this->makeAssessment(['fiscal_year' => 2026, 'total' => 130], [
-            ['type' => RateSettingType::PROPERTY->value, 'value' => 100],
-            ['type' => RateSettingType::FIRE_DEPARTMENT->value, 'value' => 20, 'interest' => 3],
-            ['type' => RateSettingType::ENVIRONMENTAL->value, 'value' => 10, 'interest' => 2],
+            ['type' => ConceptType::PROPERTY->value, 'value' => 100],
+            ['type' => ConceptType::FIRE_DEPARTMENT->value, 'value' => 20, 'interest' => 3],
+            ['type' => ConceptType::ENVIRONMENTAL->value, 'value' => 10, 'interest' => 2],
         ]);
 
         $this->assertSame('100.00', MoneyFactory::toDecimalString($assessment->property_detail->net_amount));
@@ -57,8 +57,8 @@ class AssessmentLiquidationTableTest extends TestCase
     {
         // A surcharge-only interest discount must not enable the predial discount columns (v0.1 behavior).
         $assessment = $this->makeAssessment(['fiscal_year' => 2026, 'total' => 120], [
-            ['type' => RateSettingType::PROPERTY->value, 'value' => 100],
-            ['type' => RateSettingType::FIRE_DEPARTMENT->value, 'value' => 20, 'interest' => 4, 'interest_discount' => 4],
+            ['type' => ConceptType::PROPERTY->value, 'value' => 100],
+            ['type' => ConceptType::FIRE_DEPARTMENT->value, 'value' => 20, 'interest' => 4, 'interest_discount' => 4],
         ]);
 
         $flags = AssessmentLiquidationTable::flags([$assessment]);
@@ -70,7 +70,7 @@ class AssessmentLiquidationTableTest extends TestCase
         $this->assertFalse($flags['descuento_incentivo']);
 
         $discounted = $this->makeAssessment(['fiscal_year' => 2025, 'total' => 90], [
-            ['type' => RateSettingType::PROPERTY->value, 'value' => 100, 'incentive_discount' => 10, 'interest' => 5, 'interest_discount' => 5],
+            ['type' => ConceptType::PROPERTY->value, 'value' => 100, 'incentive_discount' => 10, 'interest' => 5, 'interest_discount' => 5],
         ]);
 
         $flags = AssessmentLiquidationTable::flags([$assessment, $discounted]);
@@ -83,13 +83,13 @@ class AssessmentLiquidationTableTest extends TestCase
     {
         $assessments = [
             $this->makeAssessment(['fiscal_year' => 2026, 'total' => 130], [
-                ['type' => RateSettingType::PROPERTY->value, 'value' => 100, 'incentive_discount' => 10, 'interest' => 8, 'interest_discount' => 2],
-                ['type' => RateSettingType::FIRE_DEPARTMENT->value, 'value' => 20, 'interest' => 3, 'interest_discount' => 1],
-                ['type' => RateSettingType::ENVIRONMENTAL->value, 'value' => 10, 'interest' => 2, 'interest_discount' => 1],
+                ['type' => ConceptType::PROPERTY->value, 'value' => 100, 'incentive_discount' => 10, 'interest' => 8, 'interest_discount' => 2],
+                ['type' => ConceptType::FIRE_DEPARTMENT->value, 'value' => 20, 'interest' => 3, 'interest_discount' => 1],
+                ['type' => ConceptType::ENVIRONMENTAL->value, 'value' => 10, 'interest' => 2, 'interest_discount' => 1],
             ]),
             $this->makeAssessment(['fiscal_year' => 2025, 'total' => 70], [
-                ['type' => RateSettingType::PROPERTY->value, 'value' => 50, 'interest' => 4],
-                ['type' => RateSettingType::STREET_LIGHTING->value, 'value' => 15],
+                ['type' => ConceptType::PROPERTY->value, 'value' => 50, 'interest' => 4],
+                ['type' => ConceptType::STREET_LIGHTING->value, 'value' => 15],
             ]),
         ];
 

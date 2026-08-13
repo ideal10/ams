@@ -179,7 +179,7 @@ return [
     ],
 
     'treasury' => [
-        'property_tax_rate_setting_type' => [
+        'property_tax_concept_type' => [
             'property' => 'Predial',
             'fire_department' => 'Bomberil',
             'environmental' => 'Ambiental',
@@ -206,7 +206,7 @@ return [
             'appraisal_in_fiscal_unit_range' => 'Valor de avalúo en rango de unidad fiscal',
         ],
 
-        'ica_tax_rate_setting_type' => [
+        'ica_tax_concept_type' => [
             'commercial' => 'Actividades Comerciales',
             'industrial' => 'Actividades Industriales',
             'services' => 'Actividades de Servicios',

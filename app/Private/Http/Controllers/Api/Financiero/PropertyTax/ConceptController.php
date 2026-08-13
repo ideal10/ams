@@ -3,7 +3,7 @@
 namespace App\Private\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptType;
 use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +28,7 @@ class ConceptController extends Controller
         ]);
 
         $conceptRate = ConceptRate::query()
-            ->whereHas('concept', fn ($q) => $q->where('type', RateSettingType::ENVIRONMENTAL->value))
+            ->whereHas('concept', fn ($q) => $q->where('type', ConceptType::ENVIRONMENTAL->value))
             ->inYearRange($validated['fiscal_year'])
             ->with('concept')
             ->first();
@@ -43,7 +43,7 @@ class ConceptController extends Controller
             // Legacy `ambiental_predial`: true means the rate applies as a
             // percentage of the already-computed property charge; false
             // means it applies as a per-mille of the appraisal value.
-            'basis' => $conceptRate->concept->parent_concept_type === RateSettingType::PROPERTY->value
+            'basis' => $conceptRate->concept->parent_concept_type === ConceptType::PROPERTY->value
                 ? 'property_charge'
                 : 'appraisal_value',
         ]);

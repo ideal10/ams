@@ -1,7 +1,7 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { ActiveState } from '@/shared/types/ActiveState';
 
-export type ICATaxRateSetting = {
+export type ICATaxConcept = {
     id?: number;
     type: string;
     type_label: string;

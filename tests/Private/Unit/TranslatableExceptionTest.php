@@ -4,7 +4,7 @@ namespace Tests\Private\Unit;
 
 use App\Exceptions\TranslatableException;
 use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
-use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptType;
 use Tests\TestCase;
 
 class TranslatableExceptionTest extends TestCase
@@ -37,10 +37,10 @@ class TranslatableExceptionTest extends TestCase
         $this->assertSame(['type' => 'property'], $exception->params());
     }
 
-    public function test_rate_setting_type_label_resolves_via_translation(): void
+    public function test_concept_type_label_resolves_via_translation(): void
     {
-        $this->assertSame('Predial', RateSettingType::PROPERTY->label());
-        $this->assertSame('Bomberil', RateSettingType::FIRE_DEPARTMENT->label());
+        $this->assertSame('Predial', ConceptType::PROPERTY->label());
+        $this->assertSame('Bomberil', ConceptType::FIRE_DEPARTMENT->label());
     }
 
     public function test_rate_cap_type_label_resolves_via_translation(): void

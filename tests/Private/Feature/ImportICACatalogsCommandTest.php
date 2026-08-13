@@ -2,8 +2,8 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Models\Treasury\ICATax\Concept;
 use App\Private\Models\Treasury\ICATax\EconomicActivity;
-use App\Private\Models\Treasury\ICATax\RateSetting;
 use App\Private\Models\Treasury\ICATax\Sanction;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -65,10 +65,10 @@ class ImportICACatalogsCommandTest extends TenantTestCase
         $this->assertSame('Comercio al por menor', $activity->name);
         $this->assertEquals(2.3, (float) $activity->rate);
 
-        // Only codigo 01/02/03 land as rate settings — codigo 04 (GL-mapping
+        // Only codigo 01/02/03 land as concepts — codigo 04 (GL-mapping
         // concepts) is out of scope for the catalog import.
-        $this->assertSame(3, RateSetting::count());
-        $commercial = RateSetting::where('type', 'commercial')->first();
+        $this->assertSame(3, Concept::count());
+        $commercial = Concept::where('type', 'commercial')->first();
         $this->assertEquals(9.66, (float) $commercial->value);
         $this->assertSame(2026, (int) $commercial->applies_from_year);
 
@@ -87,7 +87,7 @@ class ImportICACatalogsCommandTest extends TenantTestCase
             ->assertExitCode(0);
 
         $this->assertSame(0, EconomicActivity::count());
-        $this->assertSame(0, RateSetting::count());
+        $this->assertSame(0, Concept::count());
         $this->assertSame(0, Sanction::count());
     }
 
@@ -99,7 +99,7 @@ class ImportICACatalogsCommandTest extends TenantTestCase
         $this->artisan('treasury:import-ica-catalogs', $this->commandOptions())->assertExitCode(0);
 
         $this->assertSame(1, EconomicActivity::count());
-        $this->assertSame(3, RateSetting::count());
+        $this->assertSame(3, Concept::count());
         $this->assertSame(1, Sanction::count());
     }
 

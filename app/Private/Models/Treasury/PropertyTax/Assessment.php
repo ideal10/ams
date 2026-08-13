@@ -3,7 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
-use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
+use App\Private\Enums\Treasury\PropertyTax\ConceptType;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
@@ -95,29 +95,29 @@ class Assessment extends Model
         return $this->hasMany(AssessmentDetail::class, 'assessment_id');
     }
 
-    public function detailOfType(RateSettingType $type): ?AssessmentDetail
+    public function detailOfType(ConceptType $type): ?AssessmentDetail
     {
         return $this->details->firstWhere('type', $type->value);
     }
 
     protected function propertyDetail(): Attribute
     {
-        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::PROPERTY));
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(ConceptType::PROPERTY));
     }
 
     protected function fireDepartmentDetail(): Attribute
     {
-        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::FIRE_DEPARTMENT));
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(ConceptType::FIRE_DEPARTMENT));
     }
 
     protected function environmentalDetail(): Attribute
     {
-        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::ENVIRONMENTAL));
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(ConceptType::ENVIRONMENTAL));
     }
 
     protected function streetLightingDetail(): Attribute
     {
-        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(RateSettingType::STREET_LIGHTING));
+        return Attribute::make(get: fn (): ?AssessmentDetail => $this->detailOfType(ConceptType::STREET_LIGHTING));
     }
 
     protected function surchargeInterest(): Attribute

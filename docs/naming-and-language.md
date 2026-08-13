@@ -107,7 +107,7 @@ domain-wide workflow rather than a document/setting: services
 `PropertyTaxDueDateResolver`, `PropertyTaxBarcodeService`), the top-level
 calculator (`PropertyTaxCalculator`, as distinct from the unprefixed
 `FiscalYearAssessmentCalculator`/`AssessmentDetailCalculator` it composes),
-and enums (`RateSettingType`, `ConceptRateFilterType`, `ConceptCapType` — these
+and enums (`ConceptType`, `ConceptRateFilterType`, `ConceptCapType` — these
 are unprefixed too, matching the model convention, not the service one).
 
 `PropertyTaxPaymentTransaction` and `PropertyTaxEconomicDestinationCode` have
@@ -138,7 +138,7 @@ Use Laravel conventions:
 - policies end in `Policy`;
 - form requests describe the action:
   `StoreTenantRequest`, `UpdateTenantRequest`;
-- enums describe the value set: `RateSettingType`, `ConceptRateFilterType`,
+- enums describe the value set: `ConceptType`, `ConceptRateFilterType`,
   `ConceptCapType` (unprefixed, matching the model convention above).
 
 For new code, keep namespaces aligned with the path.
