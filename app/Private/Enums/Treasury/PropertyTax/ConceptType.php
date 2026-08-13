@@ -4,11 +4,11 @@ namespace App\Private\Enums\Treasury\PropertyTax;
 
 use App\Traits\HasEnumMaps;
 
-enum RateSettingType: string
+enum ConceptType: string
 {
     use HasEnumMaps;
 
-    protected const LABEL_PREFIX = 'private.treasury.property_tax_rate_setting_type';
+    protected const LABEL_PREFIX = 'private.treasury.property_tax_concept_type';
 
     case PROPERTY = 'property';
     case FIRE_DEPARTMENT = 'fire_department';

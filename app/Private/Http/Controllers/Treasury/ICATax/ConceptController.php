@@ -3,30 +3,30 @@
 namespace App\Private\Http\Controllers\Treasury\ICATax;
 
 use App\Http\Controllers\Controller;
-use App\Private\Models\Treasury\ICATax\RateSetting;
+use App\Private\Models\Treasury\ICATax\Concept;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class RateSettingController extends Controller
+class ConceptController extends Controller
 {
-    protected const INERTIA_PREFIX = 'treasury/ica-tax-settings/rate-settings';
+    protected const INERTIA_PREFIX = 'treasury/ica-tax-settings/concepts';
 
-    protected const ROUTE_PREFIX = 'private.treasury.ica_tax_settings.rate_settings';
+    protected const ROUTE_PREFIX = 'private.treasury.ica_tax_settings.concepts';
 
     public function index(): Response
     {
         $filter_year = request('year');
 
-        $rateSettings = RateSetting::query()
+        $concepts = Concept::query()
             ->when($filter_year, fn ($q) => $q->where('applies_from_year', $filter_year))
             ->orderByDesc('applies_from_year')
             ->orderBy('type')
             ->paginate(15)
             ->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['rateSettings' => $rateSettings]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['concepts' => $concepts]);
     }
 
     public function create(): Response
@@ -44,17 +44,17 @@ class RateSettingController extends Controller
             'legacy_concept_code' => 'nullable|string|max:255',
         ]);
 
-        RateSetting::create($validated);
+        Concept::create($validated);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa creada correctamente.');
     }
 
-    public function edit(RateSetting $rate_setting): Response
+    public function edit(Concept $concept): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['rateSetting' => $rate_setting]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', ['concept' => $concept]);
     }
 
-    public function update(Request $request, RateSetting $rate_setting): RedirectResponse
+    public function update(Request $request, Concept $concept): RedirectResponse
     {
         $validated = $request->validate([
             'type' => 'required|string|in:commercial,industrial,services',
@@ -64,21 +64,21 @@ class RateSettingController extends Controller
             'legacy_concept_code' => 'nullable|string|max:255',
         ]);
 
-        $rate_setting->update($validated);
+        $concept->update($validated);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa actualizada correctamente.');
     }
 
-    public function activeToggle(RateSetting $rate_setting): RedirectResponse
+    public function activeToggle(Concept $concept): RedirectResponse
     {
-        $rate_setting->toggleActive();
+        $concept->toggleActive();
 
         return back();
     }
 
-    public function destroy(RateSetting $rate_setting): RedirectResponse
+    public function destroy(Concept $concept): RedirectResponse
     {
-        $rate_setting->delete();
+        $concept->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tarifa eliminada correctamente.');
     }

@@ -256,10 +256,10 @@ Route::name('treasury.')->prefix('treasury')
             Route::patch('economic_activities/{economic_activity}/active_toggle', [ICATax\EconomicActivityController::class, 'activeToggle'])
                 ->name('economic_activities.active_toggle');
 
-            Route::resource('rate_settings', ICATax\RateSettingController::class)
+            Route::resource('concepts', ICATax\ConceptController::class)
                 ->except(['show']);
-            Route::patch('rate_settings/{rate_setting}/active_toggle', [ICATax\RateSettingController::class, 'activeToggle'])
-                ->name('rate_settings.active_toggle');
+            Route::patch('concepts/{concept}/active_toggle', [ICATax\ConceptController::class, 'activeToggle'])
+                ->name('concepts.active_toggle');
 
             Route::resource('sanctions', ICATax\SanctionController::class)
                 ->except(['show']);

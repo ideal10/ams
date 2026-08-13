@@ -4,11 +4,11 @@ namespace App\Private\Enums\Treasury\ICATax;
 
 use App\Traits\HasEnumMaps;
 
-enum RateSettingType: string
+enum ConceptType: string
 {
     use HasEnumMaps;
 
-    protected const LABEL_PREFIX = 'private.treasury.ica_tax_rate_setting_type';
+    protected const LABEL_PREFIX = 'private.treasury.ica_tax_concept_type';
 
     case COMMERCIAL = 'commercial';
     case INDUSTRIAL = 'industrial';

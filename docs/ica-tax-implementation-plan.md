@@ -72,12 +72,14 @@ are the reference for legacy behavior.
   Database Access" section still describes it as sanctioned for
   migration/import code — that guidance is stale and should be corrected the
   next time that doc is touched.
-- **`RateSetting`/`RateFilter`/`RateCap`** (`app/Private/Models/Treasury/PropertyTax/`)
+- **`Concept`/`ConceptRate`/`ConceptRateFilter`/`ConceptCap`** (`app/Private/Models/Treasury/PropertyTax/`,
+  formerly named `RateSetting`/`RateFilter`/`RateCap` before the property-tax
+  rate model was split into a Concept identity + time-windowed `ConceptRate`)
   are structurally generic (code + tariff + divisor + validity window +
-  filter/cap modifiers via a polymorphic pivot) but are hard-coupled to
-  PropertyTax: fixed table names (`property_tax_rate_*`), a PropertyTax-only
-  `RateSettingType` enum, and filter/cap callables keyed to property concepts
-  (stratum, economic destination). Confirms open question #1 below.
+  filter/cap modifiers) but are hard-coupled to PropertyTax: fixed table names
+  (`property_tax_concept*`), a PropertyTax-only `ConceptType` enum, and
+  filter/cap callables keyed to property concepts (stratum, economic
+  destination). Confirms open question #1 below.
 - **`P13`/`P13B`**: confirmed a real bug by reading `financiero/teso-industria.php:1713`
   against four other financiero files that all use `codigo='P13'` consistently
   (`cont-industriaver-reflejar.php:958`, `teso-industria1.php:980`,
@@ -175,7 +177,7 @@ target id, status, error detail, timestamp).
 
 **Phase 1 — Catalog import** (prerequisite; small, run first):
 - `codigosciiu` (all versions) → `EconomicActivity`.
-- `tesoingresos_ica_det` → `RateSetting` (+ `RateFilter`/`RateCap` if any
+- `tesoingresos_ica_det` → `Concept` (+ `ConceptRateFilter`/`ConceptCap` if any
   concept needs them — CIIU tariffs are flat percentages with a validity
   window, so likely no filters/caps are needed at all, unlike property tax's
   stratum/destination filters).
@@ -189,7 +191,7 @@ target id, status, error detail, timestamp).
   `tesoindustriaretencione_ppto`, which already have real migration files
   (source report §9) and are the most migration-ready of the group.
 - Target tables: `ica_tax_declarations` + related detail tables (§4 below).
-- Per declaration: resolve `EconomicActivity`/`RateSetting`/`Sanction` by
+- Per declaration: resolve `EconomicActivity`/`Concept`/`Sanction` by
   legacy code, carry `taxpayer_identification_number` through unchanged (no
   taxpayer resolution needed at import time — see §1), preserve `estado` as
   the new `SoftDeletes`/`HasActiveState` equivalent (voided declarations
@@ -221,20 +223,25 @@ owns the data and can calculate/persist declarations correctly."
 
 ## 3. Closing the three §12.5 open questions
 
-**Q1 — Generalize or fork `RateSetting`/`RateFilter`/`RateCap`?**
+**Q1 — Generalize or fork `Concept`/`ConceptRateFilter`/`ConceptCap`?**
 **Resolved: fork.** The PropertyTax classes are pattern-reusable but not
 code-reusable (hardcoded table names, a PropertyTax-only type enum, filter/cap
 callables tied to property concepts). Build parallel
-`App\Private\Models\Treasury\ICATax\{RateSetting,RateFilter,RateCap}` against
-new `ica_tax_rate_settings`/`ica_tax_rate_filters`/`ica_tax_rate_caps` tables,
-following the exact 7-step "Treasury Settings Implementation Rules" checklist
-in `docs/treasury-property-tax.md` (model → scopes/traits → controller under
-`App\Private\Http\Controllers\Treasury\ICATax` → pages under
-`resources/js/private/pages/treasury/settings/ica/...` → TS types → seed data
-→ tests). Given CIIU tariffs are flat percentage-of-income with just a
-validity window (no stratum/destination-style filtering), `RateFilter`/`RateCap`
-may end up unused for ICA at launch — build `RateSetting` first and add
-filters/caps only if a real concept needs them.
+`App\Private\Models\Treasury\ICATax\{Concept,ConceptRateFilter,ConceptCap}`
+against new `ica_tax_concepts`/`ica_tax_concept_rate_filters`/`ica_tax_concept_caps`
+tables, following the exact 7-step "Treasury Settings Implementation Rules"
+checklist in `docs/treasury-property-tax.md` (model → scopes/traits →
+controller under `App\Private\Http\Controllers\Treasury\ICATax` → pages under
+`resources/js/private/pages/treasury/ica-tax-settings/...` → TS types → seed
+data → tests). Given CIIU tariffs are flat percentage-of-income with just a
+validity window (no stratum/destination-style filtering), `ConceptRateFilter`/
+`ConceptCap` may end up unused for ICA at launch — build `Concept` first and
+add filters/caps only if a real concept needs them. Unlike PropertyTax's
+`Concept`, ICA's fork has not (yet) needed the identity/`ConceptRate`
+time-window split — `value`/`applies_from_year`/`applies_to_year` still live
+directly on ICA's `Concept` row, matching PropertyTax's pre-split shape. Adopt
+the same split for ICA only if a real need for multiple concurrent-period
+values per concept identity shows up; don't do it speculatively.
 
 **Q2 — Is the `P13`/`P13B` mismatch intentional or a bug?**
 **Resolved: confirmed bug.** Direct source comparison across 5 financiero
@@ -271,7 +278,7 @@ hard-coded branch next to the first.
 | Model (`App\Private\Models\Treasury\ICATax\…`) | Table | Maps from legacy |
 |---|---|---|
 | `EconomicActivity` | `ica_tax_economic_activities` | `codigosciiu` |
-| `RateSetting` / `RateFilter` / `RateCap` | `ica_tax_rate_*` | `tesoingresos_ica_det` |
+| `Concept` / `ConceptRateFilter` / `ConceptCap` | `ica_tax_concept*` | `tesoingresos_ica_det` |
 | `Declaration` | `ica_tax_declarations` | `tesoindustria` (+ `taxpayer_identification_number`, no local FK) |
 | `DeclarationTaxableBase` | `ica_tax_declaration_taxable_bases` | `tesoindustria_gra` |
 | `DeclarationActivityDetail` | `ica_tax_declaration_activity_details` | `tesoindustria_ciiu` |
@@ -311,7 +318,7 @@ from the start.
 ## Phased rollout (mirrors the source report's §12.1 sequencing, now includes migration)
 
 1. **Bridge + catalogs**: `terceros` read-through (§1), catalog import command
-   (§2 Phase 1), `EconomicActivity`/`RateSetting` models + settings UI (§3 Q1).
+   (§2 Phase 1), `EconomicActivity`/`Concept` models + settings UI (§3 Q1).
 2. **Declaration core**: `Declaration` + detail models, `ICATaxCalculationService`,
    staff CRUD pages (taxpayer picker calls `FinancieroTaxpayer::search()`
    instead of a local model picker), sanctions.

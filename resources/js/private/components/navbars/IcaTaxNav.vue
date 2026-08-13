@@ -7,7 +7,7 @@ import type { Actions } from '@/shared/actions_plugin';
 import type { RouteDefinition } from '@/wayfinder';
 import { index as icaTaxIndex } from '@/routes/private/treasury/ica_tax/index';
 import { index as icaEconomicActivitiesIndex } from '@/routes/private/treasury/ica_tax_settings/economic_activities/index';
-import { index as icaRateSettingsIndex } from '@/routes/private/treasury/ica_tax_settings/rate_settings/index';
+import { index as icaConceptsIndex } from '@/routes/private/treasury/ica_tax_settings/concepts/index';
 import { index as icaSanctionsIndex } from '@/routes/private/treasury/ica_tax_settings/sanctions/index';
 
 const page = usePage<PrivatePageProps>();
@@ -28,7 +28,7 @@ function goToModuleIndex() {
 
 const parametrizacionHrefs = [
     icaEconomicActivitiesIndex(),
-    icaRateSettingsIndex(),
+    icaConceptsIndex(),
     icaSanctionsIndex(),
 ];
 </script>
@@ -51,7 +51,7 @@ const parametrizacionHrefs = [
 
         <div class="dropdown-menu p-2">
             <Link :href="icaEconomicActivitiesIndex()" class="dropdown-item px-1" :class="{ active: isActive(icaEconomicActivitiesIndex()) }">Actividades CIIU</Link>
-            <Link :href="icaRateSettingsIndex()" class="dropdown-item px-1" :class="{ active: isActive(icaRateSettingsIndex()) }">Tarifas ICA</Link>
+            <Link :href="icaConceptsIndex()" class="dropdown-item px-1" :class="{ active: isActive(icaConceptsIndex()) }">Tarifas ICA</Link>
             <Link :href="icaSanctionsIndex()" class="dropdown-item px-1" :class="{ active: isActive(icaSanctionsIndex()) }">Sanciones ICA</Link>
         </div>
     </li>
