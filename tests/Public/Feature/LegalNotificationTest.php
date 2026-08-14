@@ -2,10 +2,15 @@
 
 namespace Tests\Public\Feature;
 
+use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -92,6 +97,50 @@ class LegalNotificationTest extends TenantTestCase
     public function test_download_returns_pdf_for_mass_generated_invoice(): void
     {
         $invoice = $this->makeNotifiedInvoice();
+
+        $response = $this->get(route('public.legal-notifications.download', $invoice, false));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    /**
+     * Regression test: makeNotifiedInvoice() creates a PersuasiveInvoice with
+     * no Assessment rows, so test_download_returns_pdf_for_mass_generated_invoice
+     * above never actually exercises the nested details.rate eager-load (Eloquent
+     * skips eager-loading entirely when the parent relation returns zero rows).
+     * AssessmentDetail::rate() was renamed to conceptRate() during the
+     * Concept/ConceptRate refactor, but this controller's eager-load was never
+     * updated, so downloading a persuasive invoice that actually has assessment
+     * data threw a RelationNotFoundException.
+     */
+    public function test_download_returns_pdf_for_persuasive_invoice_with_assessment_data(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+            property: $property,
+            consecutive: 1,
+            batch: $generation,
+            now: Carbon::parse('2026-02-01'),
+        );
 
         $response = $this->get(route('public.legal-notifications.download', $invoice, false));
 

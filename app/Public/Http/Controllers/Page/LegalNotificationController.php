@@ -69,7 +69,7 @@ class LegalNotificationController extends Controller
 
     public function download(PersuasiveInvoice $invoice, Request $request): HttpResponse
     {
-        $invoice->load('assessments.details.rate', 'assessments.record', 'property');
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
 
         return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
@@ -93,7 +93,7 @@ class LegalNotificationController extends Controller
 
         $invoices = $this->notificationQuery()
             ->whereBetween('consecutive', [$validated['from'], $validated['to']])
-            ->with('assessments.details.rate', 'assessments.record', 'property')
+            ->with('assessments.details.conceptRate.concept', 'assessments.record', 'property')
             ->orderBy('consecutive')
             ->limit(200)
             ->get();

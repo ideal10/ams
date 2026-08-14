@@ -708,21 +708,6 @@
         }
     }
 
-    // Utility: cap tooltip / popover panel
-    .priv-cap-tooltip {
-        position: fixed;
-        z-index: 9999;
-        pointer-events: none;
-        max-width: 260px;
-        font-size: 0.875rem;
-        background-color: var(--priv-surface);
-        border: 1px solid var(--priv-border);
-        border-radius: 10px;
-        box-shadow: var(--priv-shadow-md);
-        padding: 0.7rem 0.85rem;
-        color: var(--priv-slate-800);
-    }
-
     // Component: InfoCard internal classes
     .info-card__head {
         display: flex;
@@ -757,6 +742,31 @@
     .card-header-toggle {
         cursor: pointer;
         user-select: none;
+    }
+}
+
+// Utility: cap/rate tooltip popover panel. Unscoped (not nested inside
+// #private-app) because <Teleport to="body"> moves it OUT of #private-app —
+// a scoped selector or var(--priv-*) custom properties (only defined on
+// #private-app) would silently fail to apply to the teleported element,
+// leaving it unpositioned (renders in normal flow at the bottom of the page).
+.priv-cap-tooltip {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    max-width: 260px;
+    font-size: 0.875rem;
+    background-color: #ffffff;
+    border: 1px solid #dde2ea;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    padding: 0.7rem 0.85rem;
+    color: #1e293b;
+
+    // .text-muted-priv is itself scoped to #private-app, so it wouldn't
+    // apply here either — same fix as above, kept local to this component.
+    .text-muted-priv {
+        color: #64748b !important;
     }
 }
 
