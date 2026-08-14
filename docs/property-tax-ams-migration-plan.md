@@ -91,7 +91,7 @@ Done, each its own commit on `feat/native-agreements-redirect` (branched from `o
 
 ### Phase A.3 — Main predial workflow (`teso-predial.php` + `teso-predialver.php`)
 - Highest-traffic live pages; full Gen-1 rewrite onto the bridge. Biggest single pair in the migration, root of most other predial workflows.
-- **Converge the ambiental-rate computation here**: `teso-causacionpredial.php` and `teso-reconocimientoPredial.php` currently compute the same environmental-surcharge figure two different ways (one local, one via AMS's `getEnvironmentalRateSetting()`) — both should read the AMS method as the single source of truth once this phase lands.
+- **Converge the ambiental-rate computation here**: `teso-causacionpredial.php` and `teso-reconocimientoPredial.php` currently compute the same environmental-surcharge figure two different ways (one local, one via AMS's `getEnvironmentalRate()`) — both should read the AMS method as the single source of truth once this phase lands.
 
 ### Phase A.4 — Cash-receipt family (20 files) + cross-module HR coupling
 - `teso-recibocaja.php`/`teso-anularecibocaja.php`/`teso-buscapredial.php` already done; extend to the remaining 17.
