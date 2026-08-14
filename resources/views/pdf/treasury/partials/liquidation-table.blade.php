@@ -10,7 +10,7 @@
     <tr class="bg-primary p-1">
         <th class="fs-0">Vigencia</th>
         <th class="fs-0">Avaluo</th>
-        <th class="fs-0">Tasa x mil</th>
+        <th class="fs-0">Tasa</th>
         @if($flags['descuento_incentivo'])
             <th class="fs-0">Valor<br>Predial</th>
             <th class="fs-0">Descuento<br>Incentivo</th>
@@ -42,7 +42,7 @@
             <tr>
                 <td class="fs-s-1">{{ $assessment->fiscal_year }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }} </td>
-                <td class="fs-s-1">{{ $propertyDetail?->rate?->value }}</td>
+                <td class="fs-s-1">{{ $propertyDetail?->conceptRate?->value }} {{ $propertyDetail?->conceptRate?->divisor_label }}</td>
                 @if($flags['descuento_incentivo'])
                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($grossPredial), 0, ',', '.') }} </td>
                     <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(\App\Private\Support\Money\MoneyFactory::toWholeUnitDecimalString($propertyDetail?->incentive_discount ?? \App\Private\Support\Money\MoneyFactory::zero()), 0, ',', '.') }}</td>

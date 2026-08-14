@@ -185,7 +185,7 @@
                     <th class="fw-bold fs-0 bg-gray text-center" style="width:6%;">AÑO</th>
                     <th class="fw-bold fs-0 bg-gray text-center" style="width:9%;">CONCEPTO</th>
                     <th class="fw-bold fs-0 bg-gray text-center" style="width:14%;">AVALÚO</th>
-                    <th class="fw-bold fs-0 bg-gray text-center" style="width:9%;">TARIFA X MIL</th>
+                    <th class="fw-bold fs-0 bg-gray text-center" style="width:9%;">TARIFA</th>
                     <th class="fw-bold fs-0 bg-gray text-center" style="width:14%;">IMPUESTO PREDIAL</th>
                     <th class="fw-bold fs-0 bg-gray text-center" style="width:11%;">INTERÉS</th>
                     <th class="fw-bold fs-0 bg-gray text-center" style="width:14%;">SOBRETASA BOMBERIL</th>
@@ -219,7 +219,7 @@
                             <td class="fs-s-1 text-center">{{ $assessment->fiscal_year }}</td>
                             <td class="fs-s-1 text-center">PREDIAL</td>
                             <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? MoneyFactory::zero()), 0, thousands_separator: '.') }}</td>
-                            <td class="fs-s-1 text-center">{{ $propertyDetail?->rate?->value }}</td>
+                            <td class="fs-s-1 text-center">{{ $propertyDetail?->conceptRate?->value }} {{ $propertyDetail?->conceptRate?->divisor_label }}</td>
                             <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($grossPredial), 0, thousands_separator: '.') }}</td>
                             <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest ?? MoneyFactory::zero()), 0, thousands_separator: '.') }}</td>
                             <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($sobretasa), 0, thousands_separator: '.') }}</td>
