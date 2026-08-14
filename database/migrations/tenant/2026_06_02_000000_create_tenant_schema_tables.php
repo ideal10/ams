@@ -676,6 +676,81 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        Schema::create('ica_tax_declarations', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->year('fiscal_year');
+            $table->string('taxpayer_identification_number');
+            $table->string('calculation_mode')->default('automatic');
+            $table->decimal('industria_tax_value', 29, 2)->nullable();
+            $table->decimal('billboard_tax_value', 29, 2)->nullable();
+            $table->decimal('additional_financial_units_value', 29, 2)->nullable();
+            $table->decimal('fire_department_surcharge_value', 29, 2)->nullable();
+            $table->decimal('security_surcharge_value', 29, 2)->nullable();
+            $table->decimal('total_tax_due', 29, 2)->nullable();
+            $table->decimal('exemption_value', 29, 2)->nullable();
+            $table->decimal('withholdings_value', 29, 2)->nullable();
+            $table->decimal('self_withholdings_value', 29, 2)->nullable();
+            $table->decimal('prior_year_advance_value', 29, 2)->nullable();
+            $table->decimal('next_year_advance_value', 29, 2)->nullable();
+            $table->decimal('sanctions_value', 29, 2)->nullable();
+            $table->decimal('prior_favor_balance_value', 29, 2)->nullable();
+            $table->decimal('total_balance_due', 29, 2)->nullable();
+            $table->decimal('total_favor_balance', 29, 2)->nullable();
+            $table->decimal('amount_to_pay', 29, 2)->nullable();
+            $table->decimal('discount_percentage', 5, 2)->nullable();
+            $table->decimal('prompt_payment_discount_value', 29, 2)->nullable();
+            $table->decimal('interest_percentage', 5, 2)->nullable();
+            $table->decimal('late_payment_interest_value', 29, 2)->nullable();
+            $table->decimal('total_payable', 29, 2)->nullable();
+            $table->decimal('voluntary_payment_value', 29, 2)->nullable();
+            $table->decimal('total', 29, 2)->nullable();
+            $table->boolean('minimum_wage_floor_applied')->default(false);
+            $table->string('legacy_declaration_id')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('ica_tax_declaration_taxable_bases', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->decimal('gross_income', 29, 2)->default(0);
+            $table->decimal('income_outside_municipality', 29, 2)->default(0);
+            $table->decimal('income_in_municipality', 29, 2)->default(0);
+            $table->decimal('returns_rebates_discounts', 29, 2)->default(0);
+            $table->decimal('export_income', 29, 2)->default(0);
+            $table->decimal('fixed_asset_sales_income', 29, 2)->default(0);
+            $table->decimal('excluded_income', 29, 2)->default(0);
+            $table->decimal('exempt_income', 29, 2)->default(0);
+            $table->decimal('taxable_base', 29, 2)->default(0);
+            $table->decimal('installed_capacity_kw', 29, 2)->nullable();
+            $table->decimal('energy_law_56_tax_value', 29, 2)->nullable();
+            $table->ulid('declaration_id')->unique();
+            $table->timestamps();
+
+            $table->foreign('declaration_id')->references('id')->on('ica_tax_declarations')->cascadeOnUpdate()->cascadeOnDelete();
+        });
+
+        Schema::create('ica_tax_declaration_activity_details', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->decimal('income', 29, 2);
+            $table->decimal('rate', 8, 3);
+            $table->decimal('value', 29, 2);
+            $table->foreignId('economic_activity_id')->nullable()->constrained(table: 'ica_tax_economic_activities', indexName: 'ica_decl_activity_details_activity_id_fk')->nullOnDelete()->cascadeOnUpdate();
+            $table->ulid('declaration_id');
+            $table->timestamps();
+
+            $table->foreign('declaration_id')->references('id')->on('ica_tax_declarations')->cascadeOnUpdate()->cascadeOnDelete();
+        });
+
+        Schema::create('ica_tax_declaration_sanctions', function (Blueprint $table) {
+            $table->ulid('id')->primary();
+            $table->decimal('value', 29, 2);
+            $table->foreignId('sanction_id')->nullable()->constrained('ica_tax_sanctions')->nullOnDelete()->cascadeOnUpdate();
+            $table->ulid('declaration_id');
+            $table->timestamps();
+
+            $table->foreign('declaration_id')->references('id')->on('ica_tax_declarations')->cascadeOnUpdate()->cascadeOnDelete();
+        });
+
         Schema::create('payroll_sheets', function (Blueprint $table) {
             $table->id();
             $table->string('filename');
@@ -742,6 +817,10 @@ return new class extends Migration
         Schema::dropIfExists('activity_log');
         Schema::dropIfExists('payroll_sheet_entries');
         Schema::dropIfExists('payroll_sheets');
+        Schema::dropIfExists('ica_tax_declaration_sanctions');
+        Schema::dropIfExists('ica_tax_declaration_activity_details');
+        Schema::dropIfExists('ica_tax_declaration_taxable_bases');
+        Schema::dropIfExists('ica_tax_declarations');
         Schema::dropIfExists('ica_tax_sanctions');
         Schema::dropIfExists('ica_tax_concepts');
         Schema::dropIfExists('ica_tax_economic_activities');
