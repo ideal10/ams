@@ -13,6 +13,8 @@ enum ConceptType: string
     case COMMERCIAL = 'commercial';
     case INDUSTRIAL = 'industrial';
     case SERVICES = 'services';
+    case BILLBOARD = 'billboard';
+    case FIRE_DEPARTMENT = 'fire_department';
 
     protected static function maps(): array
     {
@@ -21,6 +23,8 @@ enum ConceptType: string
                 self::COMMERCIAL->value => self::LABEL_PREFIX.'.commercial',
                 self::INDUSTRIAL->value => self::LABEL_PREFIX.'.industrial',
                 self::SERVICES->value => self::LABEL_PREFIX.'.services',
+                self::BILLBOARD->value => self::LABEL_PREFIX.'.billboard',
+                self::FIRE_DEPARTMENT->value => self::LABEL_PREFIX.'.fire_department',
             ],
         ];
     }

@@ -4,8 +4,9 @@
  * ICA Tax Catalog Import
  *
  * Imports financiero's ICA (Industria y Comercio) catalog tables into AMS's
- * `ica_tax_*` tenant tables: economic activities (CIIU codes), the primary
- * commercial/industrial/services tax concepts, and the sanction catalog.
+ * `ica_tax_*` tenant tables: economic activities (CIIU codes), tax concepts
+ * (the primary commercial/industrial/services rates plus the avisos y
+ * tableros / bomberil surcharge rates), and the sanction catalog.
  *
  * This command is a deliverable, not an operation: writing and testing it is
  * the implementation work. Actually running it against a tenant's legacy data
@@ -58,15 +59,28 @@ class ImportICACatalogs extends Command
     private bool $dryRun = false;
 
     /**
-     * Maps financiero's `tesoingresos_ica.codigo` to the AMS ConceptType.
-     * Codigo '04' (accounting/GL-mapping concepts such as P11/P13 withholding)
-     * is intentionally excluded — that concern is deferred to the accounting
-     * voucher phase, not part of the catalog import.
+     * Maps financiero's `tesoingresos_ica.codigo` to the AMS ConceptType for
+     * the three primary tax-type rates.
      */
     private const CONCEPT_TYPE_BY_LEGACY_CODE = [
         '01' => 'commercial',
         '02' => 'industrial',
         '03' => 'services',
+    ];
+
+    /**
+     * `tesoingresos_ica_det` rows under codigo '04' ("OTROS CONCEPTOS") are a
+     * mixed bucket: sub-codes '05'/'06' are the avisos y tableros / sobretasa
+     * bomberil surcharge rates every declaration needs (see
+     * teso-industria.php's automatic-mode branch), while other `concepto`
+     * values under the same codigo (e.g. 'P11', 'P13') are accounting/GL
+     * account-mapping rows for the voucher/reflejar phase, not tax rates —
+     * those are intentionally excluded here since they're not in
+     * CONCEPT_TYPE_BY_LEGACY_CODE's `codigo` set and aren't in this map.
+     */
+    private const SURCHARGE_TYPE_BY_LEGACY_SUB_CODE = [
+        '05' => 'billboard',
+        '06' => 'fire_department',
     ];
 
     public function handle(): int
@@ -174,13 +188,23 @@ class ImportICACatalogs extends Command
     /**
      * `tesoingresos_ica` (header: codigo → tipo/nombre) joined with
      * `tesoingresos_ica_det` (detail: codigo → concepto/porcentaje/vigencia)
-     * → `ica_tax_concepts`, restricted to the three primary tax-type
-     * codes (see CONCEPT_TYPE_BY_LEGACY_CODE).
+     * → `ica_tax_concepts`: the three primary tax-type rates (see
+     * CONCEPT_TYPE_BY_LEGACY_CODE) plus the avisos/bomberil surcharge rates
+     * nested under codigo '04' (see SURCHARGE_TYPE_BY_LEGACY_SUB_CODE).
      */
     private function importConcepts(): int
     {
         $this->info('  → Importing concepts (tesoingresos_ica_det)...');
 
+        $count = $this->importPrimaryConcepts() + $this->importSurchargeConcepts();
+
+        $this->info("    ✓ {$count} concepts");
+
+        return $count;
+    }
+
+    private function importPrimaryConcepts(): int
+    {
         $rows = DB::connection($this->src)
             ->table('tesoingresos_ica_det')
             ->join('tesoingresos_ica', 'tesoingresos_ica.codigo', '=', 'tesoingresos_ica_det.codigo')
@@ -206,7 +230,34 @@ class ImportICACatalogs extends Command
             $count++;
         }
 
-        $this->info("    ✓ {$count} concepts");
+        return $count;
+    }
+
+    private function importSurchargeConcepts(): int
+    {
+        $rows = DB::connection($this->src)
+            ->table('tesoingresos_ica_det')
+            ->where('codigo', '04')
+            ->whereIn('concepto', array_keys(self::SURCHARGE_TYPE_BY_LEGACY_SUB_CODE))
+            ->get();
+
+        $count = 0;
+
+        foreach ($rows as $row) {
+            $type = self::SURCHARGE_TYPE_BY_LEGACY_SUB_CODE[$row->concepto];
+
+            if (! $this->dryRun) {
+                Concept::query()->updateOrCreate(
+                    [
+                        'type' => $type,
+                        'applies_from_year' => $row->vigencia,
+                        'legacy_concept_code' => $row->concepto,
+                    ],
+                    ['value' => $row->porcentaje],
+                );
+            }
+            $count++;
+        }
 
         return $count;
     }

@@ -65,12 +65,21 @@ class ImportICACatalogsCommandTest extends TenantTestCase
         $this->assertSame('Comercio al por menor', $activity->name);
         $this->assertEquals(2.3, (float) $activity->rate);
 
-        // Only codigo 01/02/03 land as concepts — codigo 04 (GL-mapping
-        // concepts) is out of scope for the catalog import.
-        $this->assertSame(3, Concept::count());
+        // codigo 01/02/03 land as the primary concepts; codigo 04's 05/06
+        // sub-codes land as the billboard/fire_department surcharges; P11
+        // (a GL account-mapping row, not a rate) stays excluded.
+        $this->assertSame(5, Concept::count());
         $commercial = Concept::where('type', 'commercial')->first();
         $this->assertEquals(9.66, (float) $commercial->value);
         $this->assertSame(2026, (int) $commercial->applies_from_year);
+
+        $billboard = Concept::where('type', 'billboard')->first();
+        $this->assertEquals(15.0, (float) $billboard->value);
+        $this->assertSame('05', $billboard->legacy_concept_code);
+
+        $fireDepartment = Concept::where('type', 'fire_department')->first();
+        $this->assertEquals(5.0, (float) $fireDepartment->value);
+        $this->assertSame('06', $fireDepartment->legacy_concept_code);
 
         $this->assertSame(1, Sanction::count());
         $sanction = Sanction::first();
@@ -99,7 +108,7 @@ class ImportICACatalogsCommandTest extends TenantTestCase
         $this->artisan('treasury:import-ica-catalogs', $this->commandOptions())->assertExitCode(0);
 
         $this->assertSame(1, EconomicActivity::count());
-        $this->assertSame(3, Concept::count());
+        $this->assertSame(5, Concept::count());
         $this->assertSame(1, Sanction::count());
     }
 
@@ -168,7 +177,13 @@ class ImportICACatalogsCommandTest extends TenantTestCase
             ['codigo' => '01', 'concepto' => '01', 'porcentaje' => 9.66, 'vigencia' => 2026],
             ['codigo' => '02', 'concepto' => '02', 'porcentaje' => 6.9, 'vigencia' => 2026],
             ['codigo' => '03', 'concepto' => '03', 'porcentaje' => 9.66, 'vigencia' => 2026],
-            // Not imported: codigo 04 is a GL-mapping concept, out of scope here.
+            // codigo 04 is a mixed bucket: sub-codes 05/06 are the avisos y
+            // tableros / bomberil surcharge rates every declaration needs
+            // (imported as Concept types 'billboard'/'fire_department'),
+            // while other concepto values (e.g. P11) are GL account-mapping
+            // rows for the voucher/reflejar phase and must stay excluded.
+            ['codigo' => '04', 'concepto' => '05', 'porcentaje' => 15.0, 'vigencia' => 2026],
+            ['codigo' => '04', 'concepto' => '06', 'porcentaje' => 5.0, 'vigencia' => 2026],
             ['codigo' => '04', 'concepto' => 'P11', 'porcentaje' => 100, 'vigencia' => 2026],
         ]);
 
