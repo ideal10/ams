@@ -89,6 +89,7 @@ class PropertyTaxCalculationContextResolver
                     'divisor' => 1000,
                 ]);
                 $fallback_rate->setRelation('filters', collect());
+                $fallback_rate->setRelation('concept', $property_concept);
             }
 
             if ($fallback_rate === null) {

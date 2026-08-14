@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { formatCurrency, formatFloat } from '@/private/formatting';
-import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/private/formatting/propertyTaxModifiers';
+import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
@@ -118,7 +118,7 @@ function toggleAll() {
                                 <i class="bi bi-arrow-return-right opacity-50"></i>
                             </td>
                             <td>
-                                <div class="fw-medium">{{ detail.concept_rate?.concept?.type_label }}</div>
+                                <div class="fw-medium">{{ rateSettingTypeLabels[detail.type] ?? detail.type }}</div>
                                 <div class="opacity-75">
                                     {{ formatRateValueWithDivisor(detail) }}
                                     <i

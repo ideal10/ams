@@ -388,7 +388,7 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                                 <i class="bi bi-arrow-return-right opacity-50"></i>
                                             </td>
                                             <td>
-                                                <div class="fw-medium">{{ formatRateType(detail.concept_rate?.concept?.type ?? '') }}</div>
+                                                <div class="fw-medium">{{ formatRateType(detail.type) }}</div>
                                                 <div class="opacity-75">
                                                     {{ formatRateValueWithDivisor(detail) }}
                                                     <i

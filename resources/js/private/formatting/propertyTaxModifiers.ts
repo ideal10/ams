@@ -6,6 +6,7 @@ export {
     filterTypeShortLabels,
     capTypeLabels,
     capTypeShortLabels,
+    rateSettingTypeLabels,
     buildFilterDetail,
     buildCapDetail,
     buildRateValueLabel,

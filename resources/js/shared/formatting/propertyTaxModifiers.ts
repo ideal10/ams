@@ -34,6 +34,13 @@ export const capTypeShortLabels: Record<string, string> = {
     law1995_of_2019: 'Ley 1995/19',
 };
 
+export const rateSettingTypeLabels: Record<string, string> = {
+    property: 'Predial',
+    fire_department: 'Bomberos',
+    environmental: 'Ambiental',
+    street_lighting: 'Alumbrado Público',
+};
+
 export type PropertyTaxModifierLookups = {
     propertyTypes: { id: number; name: string; code: string }[];
     economicDestinations: { id: number; name: string }[];
