@@ -213,6 +213,11 @@ return [
             'billboard' => 'Avisos y Tableros',
             'fire_department' => 'Sobretasa Bomberil',
         ],
+
+        'ica_tax_declaration_calculation_mode' => [
+            'automatic' => 'Automático',
+            'manual' => 'Manual',
+        ],
     ],
 
 ];
