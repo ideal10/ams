@@ -1411,6 +1411,12 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_incentive_discount_on_debt' => false,
         ]);
 
+        Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => true, 'has_interest' => true, 'has_interest_discount' => true,
+            'statute_id' => $statute->id,
+        ]);
+
         // An incentive discount that would apply to 2026 if not blocked by interest.
         IncentiveDiscount::create([
             'applies_from_year' => 2020,
@@ -1442,9 +1448,10 @@ class TreasuryCalculationTest extends TenantTestCase
     // ═══════════════════════════════════════════════════════════════════════
 
     /**
-     * When no 'property' rate setting covers the fiscal year but the record has
-     * rate_per_mille set, resolve() must synthesise a fallback rate setting from
-     * that value so the calculation can still proceed.
+     * When no 'property' rate covers the fiscal year but the record has rate_per_mille
+     * set, resolve() must synthesise a fallback rate from that value — attached to the
+     * real, persisted 'property' Concept for the statute (not a fabricated one), so
+     * config like min_value/caps/discount flags is never silently dropped.
      */
     public function test_rate_per_mille_is_used_as_fallback_when_no_property_rate_setting_applies(): void
     {
@@ -1460,8 +1467,8 @@ class TreasuryCalculationTest extends TenantTestCase
             'paid_at' => null,
         ]);
 
-        // Statute covers 2015 — but no rate_setting is created for that year.
-        StatuteFactory::new()->create([
+        // Statute covers 2015 — but no rate is created for that year.
+        $statute = StatuteFactory::new()->create([
             'applies_from_year' => 2010,
             'applies_to_year' => 2020,
             'applies_from_month' => 1,
@@ -1470,14 +1477,67 @@ class TreasuryCalculationTest extends TenantTestCase
         ]);
         InterestRate::create(['applies_in_year' => 2015, 'applies_in_month' => 6, 'late_rate' => 36.6, 'current_rate' => 0]);
 
+        $concept = Concept::create([
+            'type' => 'property',
+            'min_value' => 100,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
         $resolver = app(PropertyTaxCalculationContextResolver::class);
         $context = $resolver->resolve($record, now: Carbon::parse('2015-06-01'));
 
         $propertyConcept = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property');
-        $this->assertNotNull($propertyConcept, 'Expected a fallback property concept in the context');
+        $this->assertNotNull($propertyConcept, 'Expected a fallback rate attached to the real property concept');
         $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value);
         $this->assertSame(1000, (int) $propertyConcept->requireResolvedRate()->divisor);
-        $this->assertFalse($propertyConcept->exists, 'Fallback concept must not be persisted');
+        $this->assertTrue($propertyConcept->is($concept), 'Fallback rate must be attached to the real, persisted property concept, not a fabricated one');
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($propertyConcept->min_value));
+    }
+
+    /**
+     * Regression test for the bug this fix addresses: previously, when a fiscal year
+     * had no covering ConceptRate and calculation fell back to the record's cached
+     * rate_per_mille, the synthesised property concept always had min_value = null,
+     * silently dropping the floor. This proves the floor now survives that fallback
+     * path end-to-end through the real calculation service.
+     */
+    public function test_min_value_is_applied_when_falling_back_to_rate_per_mille(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2015])
+            ->hasRecords(1, fn () => [
+                'fiscal_year' => 2015,
+                'appraisal_value' => 10_000,
+                'rate_per_mille' => 1.0,
+            ])
+            ->create();
+
+        // Statute covers 2015 — but no ConceptRate is created for that year, forcing
+        // the rate_per_mille fallback.
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2010,
+            'applies_to_year' => 2020,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+        ]);
+        InterestRate::create(['applies_in_year' => 2015, 'applies_in_month' => 6, 'late_rate' => 36.6, 'current_rate' => 0]);
+
+        Concept::create([
+            'type' => 'property',
+            'min_value' => 50,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $service = app(PropertyTaxCalculationService::class);
+        $assessments = $service->calculate($property, now: Carbon::parse('2015-06-01'));
+
+        // Unfloored value would be 10 000 * 1.0 / 1000 = 10.00 — net/total must be floored to 50.00.
+        // (total_value stays the raw gross sum by design; the floor shows up in total.)
+        $this->assertSame('10.00', MoneyFactory::toDecimalString($assessments[0]->total_value));
+        $this->assertSame('50.00', MoneyFactory::toDecimalString($assessments[0]->total));
     }
 
     /**
@@ -1552,6 +1612,44 @@ class TreasuryCalculationTest extends TenantTestCase
         $resolver->resolve($record, now: Carbon::parse('2026-06-01'));
 
         $this->assertSame(8.0, (float) $record->fresh()->rate_per_mille);
+    }
+
+    /**
+     * resolveApplicablePropertyRate() guards against a misconfigured concept whose own
+     * rates are ambiguous for a fiscal year (e.g. two open-ended rates with no filters
+     * to distinguish them) — mirrors the equivalent guard already used generically in
+     * resolveConcepts() and in AssessmentDetailCalculator's bare-parent resolution.
+     */
+    public function test_resolve_applicable_property_rate_throws_on_ambiguous_rates(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record = $property->records()->create([
+            'fiscal_year' => 2026,
+            'address' => 'Calle 1',
+            'appraisal_value' => 10_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => null,
+            'paid_at' => null,
+        ]);
+
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2026,
+            'applies_to_year' => 2026,
+        ]);
+
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 8, 'divisor' => 1000]);
+        $concept->rates()->create(['value' => 9, 'divisor' => 1000]);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        app(PropertyTaxCalculationContextResolver::class)->resolveApplicablePropertyRate($concept, $record);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
