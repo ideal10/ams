@@ -199,15 +199,20 @@ settings at `app/Private/Models/Treasury/`:
   street_lighting) — identity, statute linkage, discount/interest flags,
   parent-concept linkage, and caps (`caps()`, `BelongsToMany` to `ConceptCap`).
   A Concept no longer carries its own value/period directly — see `ConceptRate`.
-- `ConceptRate`: the time-windowed value of a Concept (`value`, `divisor`,
-  `applies_from/to_year`, `applies_from/to_month`) — a Concept `hasMany`
-  `ConceptRate`s, so its value can change across periods without duplicating
-  the Concept's identity. Filters that decide whether a rate applies
-  (`filters()`, `BelongsToMany` to `ConceptRateFilter`) are scoped to the
-  `ConceptRate`, not the `Concept`, since applicability can change from one
-  period to the next.
-- `ConceptRateFilter`: conditions deciding if a concept rate applies for a
-  given fiscal period.
+- `ConceptRate`: a Concept's value (`value`, `divisor`) for one property
+  segment — a Concept `hasMany` `ConceptRate`s, and different rates typically
+  apply *at the same time* to different segments (e.g. residential vs.
+  commercial), not to different periods. Filters that decide which
+  properties a rate applies to (`filters()`, `BelongsToMany` to
+  `ConceptRateFilter`) are scoped to the `ConceptRate`, not the `Concept`,
+  since segmentation is what varies from one rate to the next. A rate also
+  carries an *optional* applicability window (`applies_from/to_year`,
+  `applies_from/to_month`) for the exceptional case where a value needs to
+  change mid-period — most rates leave it unset and apply indefinitely.
+- `ConceptRateFilter`: conditions deciding which properties a concept rate
+  applies to (property type, economic destination, stratum, fiscal unit
+  range, etc.) — the primary way a Concept ends up with more than one
+  `ConceptRate`.
 - `ConceptCap`: cap configuration, implemented and wired in
   `AssessmentDetailCalculator` via `ConceptCapCallables` (see "Known
   Calculation TODOs" above — this is no longer a TODO).
@@ -233,8 +238,11 @@ provider credentials shared across the platform:
 
 - `App\Admin\Models\ElectronicPaymentSetting`.
 
-Settings are time-bound. Use `InYearRangeScope` and `InMonthRangeScope` where
-available instead of reimplementing date filtering.
+Most settings are time-bound. Use `InYearRangeScope` and `InMonthRangeScope`
+where available instead of reimplementing date filtering. `ConceptRate` is
+the exception: its window is optional/exceptional config rather than its
+main purpose — see the `ConceptRate` note above — but both scopes already
+treat null bounds as open-ended, so the same traits apply unchanged.
 
 Property tax models live under the `PropertyTax` namespace while their tenant
 tables use the `property_tax_` prefix. Laravel's default table inference does
@@ -284,7 +292,8 @@ Use `calculate()` when a screen needs unsaved assessment previews. Use
 `CalculationContext` for one `PropertyRecord`. It resolves:
 
 1. the applicable statute;
-2. applicable concepts (via their time-applicable `ConceptRate`);
+2. applicable concepts (via the `ConceptRate` whose filters match this
+   property, if any of its rates carry an applicability window);
 3. incentive discount if enabled;
 4. late interest calculator if enabled;
 5. interest discount if enabled.
@@ -298,12 +307,17 @@ Statute resolution:
 
 Rate resolution:
 
-- loads time-applicable `ConceptRate` rows (via `inYearRange`/`inMonthRange`
-  on `ConceptRate`, joined to their parent `Concept`);
-- applies each `ConceptRate`'s filters — filter applicability is period-scoped,
-  not Concept-scoped;
+- loads candidate `ConceptRate` rows for the record's fiscal year (via
+  `inYearRange`/`inMonthRange` on `ConceptRate`, joined to their parent
+  `Concept`) — most rates have no window set, so this step is a no-op filter
+  for them and only narrows candidates down when a rate's window was
+  explicitly configured;
+- applies each candidate `ConceptRate`'s filters against the record — this is
+  the primary selection step: it is what picks, among a Concept's several
+  simultaneous rates, the one for this property's segment;
 - rejects multiple applicable rates of the same Concept type in one
-  calculation, and the resolved `ConceptRate` is attached to its `Concept` via
+  calculation (i.e. filters that aren't mutually exclusive for this record),
+  and the resolved `ConceptRate` is attached to its `Concept` via
   `Concept::withResolvedRate()` for the rest of the calculation.
 
 Incentive discount behavior:
