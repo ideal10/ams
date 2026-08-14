@@ -248,6 +248,11 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::name('ica_tax.')->prefix('ica_tax')->group(function () {
             Route::get('/', fn () => Inertia::render('treasury/ica-tax/Index'))->name('index');
+
+            Route::get('taxpayers/search', [ICATax\TaxpayerController::class, 'search'])->name('taxpayers.search');
+
+            Route::resource('declarations', ICATax\DeclarationController::class)
+                ->only(['index', 'create', 'store', 'show']);
         });
 
         Route::name('ica_tax_settings.')->prefix('ica_tax/settings')->group(function () {

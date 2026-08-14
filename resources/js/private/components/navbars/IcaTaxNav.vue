@@ -6,6 +6,7 @@ import type { PrivatePageProps } from '@/private/types/PrivatePageProps';
 import type { Actions } from '@/shared/actions_plugin';
 import type { RouteDefinition } from '@/wayfinder';
 import { index as icaTaxIndex } from '@/routes/private/treasury/ica_tax/index';
+import { index as icaDeclarationsIndex } from '@/routes/private/treasury/ica_tax/declarations/index';
 import { index as icaEconomicActivitiesIndex } from '@/routes/private/treasury/ica_tax_settings/economic_activities/index';
 import { index as icaConceptsIndex } from '@/routes/private/treasury/ica_tax_settings/concepts/index';
 import { index as icaSanctionsIndex } from '@/routes/private/treasury/ica_tax_settings/sanctions/index';
@@ -37,6 +38,10 @@ const parametrizacionHrefs = [
     <li class="nav-item">
         <Link v-if="!isEmbedded" :href="icaTaxIndex()" class="priv-nav-link" :class="{ active: isActive(icaTaxIndex()) }">Inicio</Link>
         <button v-else type="button" class="priv-nav-link" @click="goToModuleIndex">Inicio</button>
+    </li>
+
+    <li class="nav-item">
+        <Link :href="icaDeclarationsIndex()" class="priv-nav-link" :class="{ active: isActive(icaDeclarationsIndex()) }">Declaraciones ICA</Link>
     </li>
 
     <li class="nav-item dropdown">
