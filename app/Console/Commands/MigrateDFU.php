@@ -46,6 +46,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1045,7 +1046,6 @@ class MigrateDFU extends Command
         $caps = $this->detectSourceCapabilities();
         $estatutos = DB::connection($this->src)->table('estatutos')->whereNull('deleted_at')->get();
         $rateCount = 0;
-        $interestDiscountCount = 0;
 
         // Preload all predio_tipo IDs for alumbrado filter generation
         $allPredioTipoIds = DB::connection($this->src)->table('predio_tipos')->whereNull('deleted_at')->pluck('id');
@@ -1059,6 +1059,11 @@ class MigrateDFU extends Command
             // ─── Fire department rate ─────────────────────────────────────
             if ($estatuto->bomberil) {
                 $hasInterest = isset($estatuto->intereses_bomberil) ? (bool) $estatuto->intereses_bomberil : true;
+                // desc_intereses_bomberil is a boolean gate in v0.1 (Liquidacion::calculate()
+                // compares it `== 1`), not a discount percentage — the actual percentage always
+                // comes from the shared descuento_intereses (descuentos.es_nacional=1 row),
+                // already migrated by migrateDiscounts(). Only the flag propagates here; no
+                // separate property_tax_interest_discounts row is created for it.
                 $hasInterestDiscount = isset($estatuto->desc_intereses_bomberil) && $estatuto->desc_intereses_bomberil > 0;
 
                 $fireDepartmentRateId = $this->insertConcept([
@@ -1081,19 +1086,6 @@ class MigrateDFU extends Command
                     'updated_at' => $updatedAt,
                 ]);
                 $rateCount++;
-
-                // Create interest discount record for bomberil if applicable
-                if ($hasInterestDiscount && ! $this->dryRun) {
-                    DB::table('property_tax_interest_discounts')->insertOrIgnore([[
-                        'value' => $estatuto->desc_intereses_bomberil,
-                        'applies_from_year' => $estatuto->vigencia_desde,
-                        'applies_to_year' => $estatuto->vigencia_hasta,
-                        'deleted_at' => null,
-                        'created_at' => $createdAt,
-                        'updated_at' => $updatedAt,
-                    ]]);
-                    $interestDiscountCount++;
-                }
 
                 // Attach norma cap for fire_department if applicable
                 if (($caps['estatutos.norma_bomberil'] ?? false) && ($estatuto->norma_bomberil ?? false)) {
@@ -1207,8 +1199,7 @@ class MigrateDFU extends Command
         }
 
         $this->recordStat('property_tax_concepts_from_estatutos', $rateCount);
-        $this->recordStat('property_tax_interest_discounts', $interestDiscountCount);
-        $this->info("    ✓ {$rateCount} rate settings, {$interestDiscountCount} interest discounts");
+        $this->info("    ✓ {$rateCount} rate settings");
     }
 
     private function migrateStratificacionRates(): void
@@ -1218,12 +1209,15 @@ class MigrateDFU extends Command
         /**
          * v0.1 estratificaciones: each row = (vigencia, predio_tipo, destino_eco, tarifa_type, tarifa_id, tasa)
          * tarifa_type determines filter type:
-         *   PredioEstrato  → stratum_matches filter (grouped by tasa — each distinct tasa = one concept)
+         *   PredioEstrato  → stratum_matches filter (grouped by tasa — each distinct tasa = one concept rate)
          *   RangoAvaluo    → appraisal_in_fiscal_unit_range filter (grouped by tarifa_id)
          *
          * Consolidation: group by (predio_tipo, destino, tarifa fingerprint, statute_id) across vigencias.
-         * All vigencias sharing the same rate+statute collapse into one concept (+ one concept rate)
-         * spanning min→max vigencia.
+         * All vigencias sharing the same rate+statute collapse into one concept rate spanning
+         * min→max vigencia. Every bucket for a given statute shares the same single 'property'
+         * type Concept (one per statute, found-or-created below) — the buckets only ever differ
+         * by ConceptRate (value/filters), matching PropertyTaxCalculationContextResolver's
+         * expectation of exactly one applicable 'property' concept per record.
          */
         $estratificaciones = DB::connection($this->src)
             ->table('estratificacions')
@@ -1248,8 +1242,12 @@ class MigrateDFU extends Command
         $sourceEstatutosById = DB::connection($this->src)->table('estatutos')->get()->keyBy('id');
 
         $rateCount = 0;
+        $conceptCount = 0;
         $filterCount = 0;
         $skipCount = 0;
+
+        // Cache: statute_id → the single 'property' type concept id for that statute.
+        $propertyConceptByStatute = [];
 
         // Step 1: group each row into its (predio_tipo, destino, fingerprint, statute) bucket
         $consolidationBuckets = [];
@@ -1330,18 +1328,27 @@ class MigrateDFU extends Command
             $propTypeFilterId = $this->findOrCreateFilter('property_type_matches', [$bucket['predio_tipo_id']], $createdAt, $updatedAt);
             $ecoFilterId = $this->findOrCreateFilter('economic_destination_matches', [$bucket['destino_economico_id']], $createdAt, $updatedAt);
 
-            // Idempotency: find an existing concept rate that already has these exact three filters attached.
+            // One 'property' Concept per statute — shared across every bucket for that statute.
+            $conceptId = $this->findOrCreatePropertyConcept(
+                $bucket['statute'],
+                $sourceEstatutosById,
+                $propertyConceptByStatute,
+                $createdAt,
+                $updatedAt,
+                $conceptCount,
+            );
+
+            // Idempotency: find an existing concept rate under this concept that already has
+            // these exact three filters attached.
             $filterIdsSorted = collect([$filterId, $propTypeFilterId, $ecoFilterId])->sort()->values()->all();
             $conceptRateId = null;
 
-            $candidateIds = DB::table('property_tax_concepts as c')
-                ->join('property_tax_concept_rates as cr', 'cr.concept_id', '=', 'c.id')
-                ->where('c.type', 'property')
-                ->where('c.statute_id', $bucket['statute']->id)
-                ->where('cr.value', $bucket['tasa'])
-                ->where('cr.applies_from_year', $minVigencia)
-                ->where('cr.applies_to_year', $maxVigencia)
-                ->pluck('cr.id');
+            $candidateIds = DB::table('property_tax_concept_rates')
+                ->where('concept_id', $conceptId)
+                ->where('value', $bucket['tasa'])
+                ->where('applies_from_year', $minVigencia)
+                ->where('applies_to_year', $maxVigencia)
+                ->pluck('id');
 
             foreach ($candidateIds as $candidateId) {
                 $existingFilterIds = DB::table('property_tax_concept_rate_applied_filters')
@@ -1358,22 +1365,6 @@ class MigrateDFU extends Command
             }
 
             if ($conceptRateId === null) {
-                $sourceEstatuto = $sourceEstatutosById->get($bucket['statute']->id);
-
-                $conceptId = DB::table('property_tax_concepts')->insertGetId([
-                    'type' => 'property',
-                    'min_value' => $sourceEstatuto->min_predial ?? null,
-                    'has_incentive_discount' => true,
-                    'has_interest' => true,
-                    'has_interest_discount' => true,
-                    'statute_id' => $bucket['statute']->id,
-                    'parent_concept_id' => null,
-                    'parent_concept_type' => null,
-                    'deleted_at' => null,
-                    'created_at' => $createdAt,
-                    'updated_at' => $updatedAt,
-                ]);
-
                 $conceptRateId = DB::table('property_tax_concept_rates')->insertGetId([
                     'value' => $bucket['tasa'],
                     'divisor' => 1000,
@@ -1397,10 +1388,60 @@ class MigrateDFU extends Command
             $filterCount += 3;
         }
 
+        $this->recordStat('estratificacion_property_concepts', $conceptCount);
         $this->recordStat('estratificacion_rate_settings', $rateCount);
         $this->recordStat('estratificacion_filters', $filterCount);
         $this->recordStat('estratificacion_skipped', $skipCount);
-        $this->info("    ✓ {$rateCount} consolidated rate settings, {$filterCount} filter attachments, {$skipCount} skipped");
+        $this->info("    ✓ {$conceptCount} property concepts, {$rateCount} consolidated rate settings, {$filterCount} filter attachments, {$skipCount} skipped");
+    }
+
+    /**
+     * Find or create the single 'property' type Concept for a statute. All estratificacion
+     * buckets belonging to the same statute share this one Concept — they only ever differ
+     * by ConceptRate (value/years/filters), since PropertyTaxCalculationContextResolver
+     * expects exactly one applicable 'property' concept per record per fiscal year.
+     *
+     * @param  array<int, int>  $cache  statute_id → concept_id, memoized across the run
+     */
+    private function findOrCreatePropertyConcept(
+        object $statute,
+        Collection $sourceEstatutosById,
+        array &$cache,
+        mixed $createdAt,
+        mixed $updatedAt,
+        int &$createdCount,
+    ): int {
+        if (isset($cache[$statute->id])) {
+            return $cache[$statute->id];
+        }
+
+        $existing = DB::table('property_tax_concepts')
+            ->where('type', 'property')
+            ->where('statute_id', $statute->id)
+            ->value('id');
+
+        if ($existing !== null) {
+            return $cache[$statute->id] = $existing;
+        }
+
+        $sourceEstatuto = $sourceEstatutosById->get($statute->id);
+
+        $conceptId = DB::table('property_tax_concepts')->insertGetId([
+            'type' => 'property',
+            'min_value' => $sourceEstatuto->min_predial ?? null,
+            'has_incentive_discount' => true,
+            'has_interest' => true,
+            'has_interest_discount' => true,
+            'statute_id' => $statute->id,
+            'parent_concept_id' => null,
+            'parent_concept_type' => null,
+            'deleted_at' => null,
+            'created_at' => $createdAt,
+            'updated_at' => $updatedAt,
+        ]);
+        $createdCount++;
+
+        return $cache[$statute->id] = $conceptId;
     }
 
     // ═══════════════════════════════════════════════════════════════════════

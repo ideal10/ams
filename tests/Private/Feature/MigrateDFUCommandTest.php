@@ -128,9 +128,10 @@ class MigrateDFUCommandTest extends TenantTestCase
         // 1 filter per estratificacion dimension
         $this->assertSame(3, DB::table('property_tax_concept_rate_filters')->count());
 
-        // 1 interest discount from desc_intereses_bomberil + 1 from the
-        // es_nacional=1 descuentos row
-        $this->assertSame(2, DB::table('property_tax_interest_discounts')->count());
+        // Only the shared es_nacional=1 descuentos row — desc_intereses_bomberil/_ambiental
+        // are boolean gates on the concept's has_interest_discount flag, not their own
+        // percentage, so they must not create a separate property_tax_interest_discounts row.
+        $this->assertSame(1, DB::table('property_tax_interest_discounts')->count());
 
         // Users
         $this->assertSame(1, DB::table('private_users')->count());
@@ -313,6 +314,53 @@ class MigrateDFUCommandTest extends TenantTestCase
             ['economic_destination_matches', 'property_type_matches', 'stratum_matches'],
             $filterTypes
         );
+    }
+
+    public function test_multiple_estratificacion_buckets_share_one_property_concept_per_statute(): void
+    {
+        // Two estratificacion rows under the same statute with different rates (different
+        // strata) must collapse into a single 'property' Concept for that statute, each
+        // becoming its own ConceptRate — not two separate Concepts.
+        $this->seedFullSourceData();
+
+        $this->src()->table('predio_estratos')->insert(['id' => 2, 'estrato' => 5, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('estratificacions')->insert([
+            'id' => 2, 'vigencia' => 2026,
+            'predio_tipo_id' => 1, 'destino_economico_id' => 1,
+            'tarifa_type' => 'App\\Models\\Tesoreria\\PredioEstrato',
+            'tarifa_id' => 2, 'tasa' => 8.0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $propertyConcepts = DB::table('property_tax_concepts')->where('type', 'property')->get();
+        $this->assertCount(1, $propertyConcepts, 'both estratificacion rates must share one property concept per statute');
+
+        $conceptRates = DB::table('property_tax_concept_rates')
+            ->where('concept_id', $propertyConcepts->first()->id)
+            ->orderBy('value')
+            ->get();
+
+        $this->assertCount(2, $conceptRates);
+        $this->assertSame('5.50', $conceptRates[0]->value);
+        $this->assertSame('8.00', $conceptRates[1]->value);
+
+        // norma_predial_tasa (100, from seedReferenceData) must still reach the law caps,
+        // attached exactly once to the single shared property concept — not once per bucket.
+        $lawCaps = DB::table('property_tax_concept_caps')
+            ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
+            ->get();
+        $this->assertCount(2, $lawCaps);
+        foreach ($lawCaps as $cap) {
+            $this->assertEquals([100.0], json_decode($cap->values, true));
+        }
+
+        $appliedCaps = DB::table('property_tax_concept_applied_caps')
+            ->whereIn('concept_cap_id', $lawCaps->pluck('id'))
+            ->get();
+        $this->assertCount(2, $appliedCaps);
+        $this->assertTrue($appliedCaps->every(fn ($applied) => $applied->concept_id === $propertyConcepts->first()->id));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
