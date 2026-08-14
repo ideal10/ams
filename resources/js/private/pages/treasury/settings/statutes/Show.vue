@@ -6,8 +6,14 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import { index, edit as editStatute, debug as debugStatute } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
-import { create as createRate, edit as editRate, activeToggle as rateActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
-import { formatMonth, formatFloat } from '@/private/formatting';
+import { create as createConcept, edit as editConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { formatMonth, formatFloat, formatCurrency } from '@/private/formatting';
+import {
+    filterTypeShortLabels,
+    capTypeLabels,
+    capTypeShortLabels,
+    buildCapDetail,
+} from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxConceptRate } from '@/private/types/treasury/settings/PropertyTaxConceptRate';
@@ -52,92 +58,25 @@ const rateTypeLabels: Record<string, string> = {
     street_lighting: 'Alumbrado Público',
 };
 
-const filterTypeLabels: Record<string, string> = {
-    stratum_matches: 'Estrato coincide',
-    property_type_matches: 'Tipo de predio',
-    economic_destination_matches: 'Destino económico',
-    economic_destination_code_matches: 'Código de destino económico',
-    appraisal_in_fiscal_unit_range: 'Avalúo en rango de unidad fiscal',
-};
+// Concepts sorted by type (property, fire_department, environmental,
+// street_lighting), then by id — no more per-type tabs, this is a flat
+// directory of the statute's concepts.
+const conceptTypeOrder = ['property', 'fire_department', 'environmental', 'street_lighting'];
 
-const filterTypeShortLabels: Record<string, string> = {
-    stratum_matches: 'Estrato',
-    property_type_matches: 'Tipo predio',
-    economic_destination_matches: 'Destino econ.',
-    economic_destination_code_matches: 'Código destino',
-    appraisal_in_fiscal_unit_range: 'Rango UF',
-};
-
-const capTypeLabels: Record<string, string> = {
-    prev_amount_percentage: '% monto anterior',
-    prev_amount_percentage_increase: '% incremento',
-    law44_of_1990: 'Ley 44 de 1990',
-    law1995_of_2019: 'Ley 1995 de 2019',
-};
-
-const capTypeShortLabels: Record<string, string> = {
-    prev_amount_percentage: '% monto ant.',
-    prev_amount_percentage_increase: '% incremento',
-    law44_of_1990: 'Ley 44/90',
-    law1995_of_2019: 'Ley 1995/19',
-};
-
-// Grouped + sorted concepts
-const rateGroups = computed(() => {
-    const order = ['property', 'fire_department', 'environmental', 'street_lighting'];
-    return order
-        .map((type) => ({
-            type,
-            label: rateTypeLabels[type] ?? type,
-            concepts: props.statute.concepts
-                .filter((c) => c.type === type)
-                .slice()
-                .sort((a, b) => (a.rates?.[0]?.value ?? 0) - (b.rates?.[0]?.value ?? 0)),
-        }))
-        .filter((g) => g.concepts.length > 0);
+const sortedConcepts = computed(() => {
+    return props.statute.concepts.slice().sort((a, b) => {
+        const typeDiff = conceptTypeOrder.indexOf(a.type) - conceptTypeOrder.indexOf(b.type);
+        return typeDiff !== 0 ? typeDiff : (a.id ?? 0) - (b.id ?? 0);
+    });
 });
 
-const activeTab = ref(rateGroups.value[0]?.type ?? 'property');
-
-// Hover popover
+// Hover popover (caps)
 const hoveredModifier = ref<{ label: string; detail: string } | null>(null);
 const popoverPos = ref({ x: 0, y: 0 });
 
 function showPopover(e: MouseEvent, label: string, detail: string) {
     hoveredModifier.value = { label, detail };
     popoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
-}
-
-function buildFilterDetail(f: PropertyTaxConceptRateFilter): string {
-    const values = f.values as (string | number)[];
-    switch (f.type) {
-        case 'stratum_matches':
-            return 'Estratos: ' + values.join(', ');
-        case 'property_type_matches':
-            return values
-                .map((id) => props.propertyTypes.find((pt) => pt.id === id)?.name ?? String(id))
-                .join(', ');
-        case 'economic_destination_matches':
-            return values
-                .map((id) => props.economicDestinations.find((d) => d.id === id)?.name ?? String(id))
-                .join(', ');
-        case 'economic_destination_code_matches':
-            return 'Códigos: ' + values.join(', ');
-        case 'appraisal_in_fiscal_unit_range':
-            return values
-                .map((id) => props.fiscalUnitRanges.find((r) => r.id === id)?.name ?? String(id))
-                .join(', ');
-        default:
-            return values.join(', ');
-    }
-}
-
-function buildCapDetail(c: PropertyTaxConceptCap): string {
-    const values = c.values as number[];
-    if (c.type === 'prev_amount_percentage' || c.type === 'prev_amount_percentage_increase') {
-        return 'Porcentaje: ' + (values[0] ?? '—') + '%';
-    }
-    return 'Sin parámetros adicionales';
 }
 
 // Debug panel state
@@ -229,105 +168,73 @@ async function runDebug() {
 
         <!-- Concepts section -->
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="mb-0 fw-semibold">Tarifas ({{ statute.concepts.length }})</h6>
+            <h6 class="mb-0 fw-semibold">Conceptos ({{ statute.concepts.length }})</h6>
             <button
                 type="button"
                 class="btn btn-sm btn-primary"
-                @click="router.get(createRate({ statute_id: statute.id }))"
+                @click="router.get(createConcept({ statute_id: statute.id }))"
             >
-                + Agregar tarifa
+                + Agregar concepto
             </button>
         </div>
 
-        <template v-if="rateGroups.length > 0">
-            <!-- Tab nav -->
-            <ul class="nav nav-tabs mb-0">
-                <li v-for="g in rateGroups" :key="g.type" class="nav-item">
-                    <button
-                        type="button"
-                        :class="['nav-link', activeTab === g.type ? 'active' : '']"
-                        @click="activeTab = g.type"
-                    >
-                        {{ g.label }}
-                        <span class="badge bg-secondary ms-1">{{ g.concepts.length }}</span>
-                    </button>
-                </li>
-            </ul>
-
-            <!-- Tab panes -->
-            <div class="border border-top-0 rounded-bottom mb-4">
-                <div v-for="g in rateGroups" v-show="activeTab === g.type" :key="g.type">
-                <ResourceTable
-                    :items="g.concepts"
-                    empty-title="Sin tarifas."
-                    empty-message=""
-                >
-                    <template #headers>
-                        <th class="text-end">Valor</th>
-                        <th class="text-end">Divisor</th>
-                        <th class="text-end">Tasa efectiva</th>
-                        <th>Vigencia</th>
-                        <th>Filtros</th>
-                        <th>Topes</th>
-                        <th>Opciones</th>
-                        <th>Estado</th>
-                        <th>Acciones</th>
-                    </template>
-                    <template #rows="{ items }">
-                        <tr v-for="concept in items" :key="concept.id">
-                            <td class="text-end">{{ formatFloat(concept.rates?.[0]?.value ?? 0) }}</td>
-                            <td class="text-end">{{ concept.rates?.[0]?.divisor ?? '—' }}</td>
-                            <td class="text-end text-muted small">
-                                <template v-if="concept.rates?.[0]?.divisor">
-                                    {{ formatFloat((concept.rates[0].value / concept.rates[0].divisor!) * 100) }}%
-                                </template>
-                                <template v-else>—</template>
-                            </td>
-                            <td class="text-center small">
-                                {{ concept.rates?.[0]?.applies_from_year }}
-                                <template v-if="concept.rates?.[0]?.applies_to_year"> – {{ concept.rates[0].applies_to_year }}</template>
-                                <span class="text-muted"> ({{ formatMonth(concept.rates?.[0]?.applies_from_month).slice(0, 3) }})</span>
-                            </td>
-                            <td>
-                                <span
-                                    v-for="f in concept.rates?.[0]?.filters"
-                                    :key="f.id"
-                                    class="badge bg-info text-dark me-1 badge-xs badge-cursor-default"
-                                    @mouseenter="(e) => showPopover(e, filterTypeLabels[f.type] ?? f.type, buildFilterDetail(f))"
-                                    @mouseleave="hoveredModifier = null"
-                                >{{ filterTypeShortLabels[f.type] ?? f.type }}</span>
-                                <span v-if="!concept.rates?.[0]?.filters?.length" class="text-muted small">—</span>
-                            </td>
-                            <td>
-                                <span
-                                    v-for="c in concept.caps"
-                                    :key="c.id"
-                                    class="badge bg-warning text-dark me-1 badge-xs badge-cursor-default"
-                                    @mouseenter="(e) => showPopover(e, capTypeLabels[c.type] ?? c.type, buildCapDetail(c))"
-                                    @mouseleave="hoveredModifier = null"
-                                >{{ capTypeShortLabels[c.type] ?? c.type }}</span>
-                                <span v-if="!concept.caps?.length" class="text-muted small">—</span>
-                            </td>
-                            <td class="text-center small">
-                                <span v-if="concept.has_interest" class="badge bg-light text-dark border me-1 badge-xs">Interés</span>
-                                <span v-if="concept.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc.</span>
-                            </td>
-                            <ActiveToggle
-                                v-model="concept.is_active"
-                                @update:model-value="router.patch(rateActiveToggle(concept))"
-                            ></ActiveToggle>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(concept))">
-                                    Editar
-                                </button>
-                            </td>
-                        </tr>
-                    </template>
-                </ResourceTable>
-                </div>
+        <template v-if="sortedConcepts.length > 0">
+            <div class="mb-4">
+            <ResourceTable
+                :items="sortedConcepts"
+                empty-title="Sin conceptos."
+                empty-message=""
+            >
+                <template #headers>
+                    <th>Tipo</th>
+                    <th class="text-end">Valor mínimo</th>
+                    <th>Concepto padre</th>
+                    <th class="text-center">Tarifas</th>
+                    <th>Topes</th>
+                    <th>Opciones</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </template>
+                <template #rows="{ items }">
+                    <tr v-for="concept in items" :key="concept.id">
+                        <td class="fw-medium">{{ concept.type_label }}</td>
+                        <td class="text-end">
+                            {{ concept.min_value !== null ? formatCurrency(Number(concept.min_value)) : '—' }}
+                        </td>
+                        <td>{{ concept.parent?.type_label ?? '—' }}</td>
+                        <td class="text-center">
+                            <span class="badge bg-secondary">{{ concept.rates?.length ?? 0 }}</span>
+                        </td>
+                        <td>
+                            <span
+                                v-for="c in concept.caps"
+                                :key="c.id"
+                                class="badge bg-warning text-dark me-1 badge-xs badge-cursor-default"
+                                @mouseenter="(e) => showPopover(e, capTypeLabels[c.type] ?? c.type, buildCapDetail(c))"
+                                @mouseleave="hoveredModifier = null"
+                            >{{ capTypeShortLabels[c.type] ?? c.type }}</span>
+                            <span v-if="!concept.caps?.length" class="text-muted small">—</span>
+                        </td>
+                        <td class="text-center small">
+                            <span v-if="concept.has_interest" class="badge bg-light text-dark border me-1 badge-xs">Interés</span>
+                            <span v-if="concept.has_interest_discount" class="badge bg-light text-dark border me-1 badge-xs">Desc. interés</span>
+                            <span v-if="concept.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc. incentivo</span>
+                        </td>
+                        <ActiveToggle
+                            v-model="concept.is_active"
+                            @update:model-value="router.patch(conceptActiveToggle(concept))"
+                        ></ActiveToggle>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editConcept(concept))">
+                                Editar
+                            </button>
+                        </td>
+                    </tr>
+                </template>
+            </ResourceTable>
             </div>
         </template>
-        <p v-else class="text-muted small mb-4">Este estatuto no tiene tarifas. Agrega una para configurar el cálculo del impuesto.</p>
+        <p v-else class="text-muted small mb-4">Este estatuto no tiene conceptos. Agrega uno para configurar el cálculo del impuesto.</p>
 
         <!-- Debug panel -->
         <div class="card mt-2">

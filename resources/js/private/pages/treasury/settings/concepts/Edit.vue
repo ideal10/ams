@@ -1,75 +1,88 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { create as createRate, edit as editRate, destroy as destroyRate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptRateController';
 import { formatFloat } from '@/private/formatting';
+import { capTypeLabels, buildCapDetail, filterTypeShortLabels, buildFilterDetail, buildRatePeriodDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
+import type { PropertyTaxConceptRate } from '@/private/types/treasury/settings/PropertyTaxConceptRate';
 import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';
 import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
 
-const filterTypeLabels: Record<string, string> = {
-    stratum_matches: 'Estrato coincide',
-    property_type_matches: 'Tipo de predio',
-    economic_destination_matches: 'Destino económico',
-    economic_destination_code_matches: 'Código de destino económico',
-    appraisal_in_fiscal_unit_range: 'Avalúo en rango de unidad fiscal',
-};
-
-const capTypeLabels: Record<string, string> = {
-    prev_amount_percentage: '% del monto anterior',
-    prev_amount_percentage_increase: '% de incremento sobre monto anterior',
-    law44_of_1990: 'Ley 44 de 1990',
-    law1995_of_2019: 'Ley 1995 de 2019',
-};
-
 const props = defineProps<{
-    concept: PropertyTaxConcept & { statute?: PropertyTaxStatute };
+    concept: PropertyTaxConcept & {
+        statute?: PropertyTaxStatute;
+        rates?: (PropertyTaxConceptRate & { filters?: PropertyTaxConceptRateFilter[] })[];
+    };
     statutes: Pick<PropertyTaxStatute, 'id' | 'name'>[];
-    conceptRateFilters: (Pick<PropertyTaxConceptRateFilter, 'id' | 'type' | 'values'>)[];
+    concepts: { id: number; type: string; statute_id: number }[];
     conceptCaps: (Pick<PropertyTaxConceptCap, 'id' | 'type' | 'values' | 'priority'>)[];
+    propertyTypes: { id: number; name: string; code: string }[];
+    economicDestinations: { id: number; name: string }[];
+    fiscalUnitRanges: { id: number; name: string }[];
 }>();
 
-const rateTypeOptions = [
-    { value: 'property', label: 'Predial' },
-    { value: 'fire_department', label: 'Bomberos' },
-    { value: 'environmental', label: 'Ambiental' },
-    { value: 'street_lighting', label: 'Alumbrado Público' },
-];
+const rateTypeLabels: Record<string, string> = {
+    property: 'Predial',
+    fire_department: 'Bomberos',
+    environmental: 'Ambiental',
+    street_lighting: 'Alumbrado Público',
+};
 
-const currentRate = props.concept.rates?.[0];
+const rateTypeOptions = [
+    { value: 'property', label: rateTypeLabels.property },
+    { value: 'fire_department', label: rateTypeLabels.fire_department },
+    { value: 'environmental', label: rateTypeLabels.environmental },
+    { value: 'street_lighting', label: rateTypeLabels.street_lighting },
+];
 
 const form = useForm({
     type: props.concept.type,
-    value: currentRate?.value ?? null as number | null,
     min_value: props.concept.min_value !== null ? Number(props.concept.min_value) : null,
-    divisor: currentRate?.divisor ?? null,
-    applies_from_year: currentRate?.applies_from_year ?? null as number | null,
-    applies_to_year: currentRate?.applies_to_year ?? null,
-    applies_from_month: currentRate?.applies_from_month ?? null as number | null,
-    applies_to_month: currentRate?.applies_to_month ?? null,
     has_incentive_discount: props.concept.has_incentive_discount,
     has_interest: props.concept.has_interest,
     has_interest_discount: props.concept.has_interest_discount,
     statute_id: props.concept.statute?.id ?? null as number | null,
-    filter_ids: (currentRate?.filters ?? []).map((f) => f.id!),
     cap_ids: (props.concept.caps ?? []).map((c) => c.id!),
     parent_concept_id: props.concept.parent?.id ?? null,
+    parent_concept_type: props.concept.parent_concept_type,
 });
 
-function toggleFilter(id: number) {
-    const idx = form.filter_ids.indexOf(id);
-    idx === -1 ? form.filter_ids.push(id) : form.filter_ids.splice(idx, 1);
-}
+// Only concepts in the same statute can realistically resolve as a parent —
+// the calculator only considers concepts loaded for the current statute.
+const parentConceptOptions = computed(() => props.concepts
+    .filter((c) => c.statute_id === form.statute_id)
+    .map((c) => ({ value: c.id, label: `${rateTypeLabels[c.type] ?? c.type} (#${c.id})` })));
 
 function toggleCap(id: number) {
     const idx = form.cap_ids.indexOf(id);
     idx === -1 ? form.cap_ids.push(id) : form.cap_ids.splice(idx, 1);
+}
+
+// Hover popover for each rate's filter badges
+const hoveredModifier = ref<{ label: string; detail: string } | null>(null);
+const popoverPos = ref({ x: 0, y: 0 });
+
+function showPopover(e: MouseEvent, label: string, detail: string) {
+    hoveredModifier.value = { label, detail };
+    popoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
+}
+
+function filterDetail(f: PropertyTaxConceptRateFilter): string {
+    return buildFilterDetail(f, {
+        propertyTypes: props.propertyTypes,
+        economicDestinations: props.economicDestinations,
+        fiscalUnitRanges: props.fiscalUnitRanges,
+    });
 }
 </script>
 
@@ -82,32 +95,8 @@ function toggleCap(id: number) {
             <FormField id="type" label="Tipo" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="rateTypeOptions"></SelectInput>
             </FormField>
-        </FormSection>
-
-        <FormSection title="Valores">
-            <FormField id="value" label="Valor" :error="form.errors.value" required>
-                <NumberInput id="value" v-model="form.value" :min="0" :step="0.000001"></NumberInput>
-            </FormField>
             <FormField id="min-value" label="Valor mínimo" :error="form.errors.min_value">
                 <NumberInput id="min-value" v-model="form.min_value" :min="0"></NumberInput>
-            </FormField>
-            <FormField id="divisor" label="Divisor" :error="form.errors.divisor">
-                <NumberInput id="divisor" v-model="form.divisor" :min="0"></NumberInput>
-            </FormField>
-        </FormSection>
-
-        <FormSection title="Vigencia">
-            <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year" required>
-                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
-            </FormField>
-            <FormField id="applies-to-year" label="Año final" :error="form.errors.applies_to_year">
-                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
-            </FormField>
-            <FormField id="applies-from-month" label="Mes inicial" :error="form.errors.applies_from_month" required>
-                <NumberInput id="applies-from-month" v-model="form.applies_from_month" :min="1" :max="12"></NumberInput>
-            </FormField>
-            <FormField id="applies-to-month" label="Mes final" :error="form.errors.applies_to_month">
-                <NumberInput id="applies-to-month" v-model="form.applies_to_month" :min="1" :max="12"></NumberInput>
             </FormField>
         </FormSection>
 
@@ -123,24 +112,19 @@ function toggleCap(id: number) {
             </FormField>
         </FormSection>
 
-        <FormSection v-if="conceptRateFilters.length > 0" title="Filtros">
-            <FormField id="filter-ids" label="Filtros aplicables">
-                <div class="d-flex flex-column gap-1">
-                    <div v-for="rf in conceptRateFilters" :key="rf.id" class="form-check">
-                        <input
-                            :id="`filter-${rf.id}`"
-                            class="form-check-input"
-                            type="checkbox"
-                            :value="rf.id"
-                            :checked="form.filter_ids.includes(rf.id!)"
-                            @change="toggleFilter(rf.id!)"
-                        >
-                        <label :for="`filter-${rf.id}`" class="form-check-label">
-                            <span class="fw-medium">{{ filterTypeLabels[rf.type] ?? rf.type }}</span>
-                            <span class="text-muted small ms-1">{{ rf.values?.join(', ') }}</span>
-                        </label>
-                    </div>
-                </div>
+        <FormSection title="Concepto padre (opcional)">
+            <p class="text-muted small">
+                Úsalo cuando este concepto es un recargo calculado sobre el
+                resultado de otro (por ejemplo, bomberil o ambiental sobre el
+                predial). Si eliges un concepto específico, tiene prioridad
+                sobre el tipo; el tipo es principalmente para datos migrados
+                donde no se enlazó un concepto concreto.
+            </p>
+            <FormField id="parent-concept-id" label="Concepto padre" :error="form.errors.parent_concept_id">
+                <SelectInput id="parent-concept-id" v-model="form.parent_concept_id" :options="parentConceptOptions" placeholder="— Ninguno —"></SelectInput>
+            </FormField>
+            <FormField id="parent-concept-type" label="Tipo de concepto padre" :error="form.errors.parent_concept_type">
+                <SelectInput id="parent-concept-type" v-model="form.parent_concept_type" :options="rateTypeOptions" placeholder="— Ninguno —"></SelectInput>
             </FormField>
         </FormSection>
 
@@ -158,11 +142,93 @@ function toggleCap(id: number) {
                         >
                         <label :for="`cap-${cap.id}`" class="form-check-label">
                             <span class="fw-medium">{{ capTypeLabels[cap.type] ?? cap.type }}</span>
-                            <span class="text-muted small ms-1">{{ formatFloat(cap.values?.[0] ?? 0) }}% — Prioridad: {{ cap.priority }}</span>
+                            <span class="text-muted small ms-1">{{ buildCapDetail(cap) }} — Prioridad: {{ cap.priority }}</span>
                         </label>
                     </div>
                 </div>
             </FormField>
         </FormSection>
+
+        <div class="card mt-2">
+            <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <h6 class="mb-0 fw-semibold">Tarifas ({{ concept.rates?.length ?? 0 }})</h6>
+                <button
+                    type="button"
+                    class="btn btn-sm btn-primary"
+                    @click="router.get(createRate(concept))"
+                >
+                    + Agregar tarifa
+                </button>
+            </div>
+            <p class="text-muted small mb-3">
+                Un concepto puede tener varias tarifas que aplican al mismo tiempo a
+                distintos predios según sus filtros (por ejemplo, una tarifa para
+                predios residenciales y otra para comerciales). La vigencia es
+                opcional y solo se usa en el caso excepcional de que el valor
+                cambie a mitad de un período.
+            </p>
+
+            <table v-if="concept.rates?.length" class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th class="text-end">Valor</th>
+                        <th class="text-end">Divisor</th>
+                        <th class="text-end">Tasa efectiva</th>
+                        <th>Filtros</th>
+                        <th>Vigencia (opcional)</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="rate in concept.rates" :key="rate.id">
+                        <td class="text-end">{{ formatFloat(rate.value) }}</td>
+                        <td class="text-end">{{ rate.divisor ?? '—' }}</td>
+                        <td class="text-end text-muted small">
+                            <template v-if="rate.divisor">{{ formatFloat((rate.value / rate.divisor) * 100) }}%</template>
+                            <template v-else>—</template>
+                        </td>
+                        <td>
+                            <span
+                                v-for="f in rate.filters"
+                                :key="f.id"
+                                class="badge bg-info text-dark me-1 badge-xs"
+                                style="cursor: default;"
+                                @mouseenter="(e) => showPopover(e as MouseEvent, filterTypeShortLabels[f.type] ?? f.type, filterDetail(f))"
+                                @mouseleave="hoveredModifier = null"
+                            >{{ filterTypeShortLabels[f.type] ?? f.type }}</span>
+                            <span v-if="!rate.filters?.length" class="text-muted small">—</span>
+                        </td>
+                        <td class="small text-muted">{{ buildRatePeriodDetail(rate) }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(rate))">
+                                    Editar
+                                </button>
+                                <ConfirmAction
+                                    label="Eliminar"
+                                    message="¿Eliminar esta tarifa?"
+                                    @confirm="router.delete(destroyRate(rate))"
+                                ></ConfirmAction>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p v-else class="text-muted small mb-0">Este concepto no tiene tarifas. Agrega una para que pueda aplicarse en los cálculos.</p>
+            </div>
+        </div>
     </FormPage>
+
+    <!-- Hover popover (teleported to body to avoid overflow clipping) -->
+    <Teleport to="body">
+        <div
+            v-if="hoveredModifier"
+            class="priv-cap-tooltip"
+            :style="{ top: popoverPos.y + 'px', left: popoverPos.x + 'px' }"
+        >
+            <div class="fw-semibold mb-1">{{ hoveredModifier.label }}</div>
+            <div class="text-muted-priv">{{ hoveredModifier.detail }}</div>
+        </div>
+    </Teleport>
 </template>

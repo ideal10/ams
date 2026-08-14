@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
@@ -7,38 +8,34 @@ import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
-import { formatFloat } from '@/private/formatting';
+import { filterTypeLabels, capTypeLabels, buildFilterDetail, buildCapDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';
 import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
 
-const filterTypeLabels: Record<string, string> = {
-    stratum_matches: 'Estrato coincide',
-    property_type_matches: 'Tipo de predio',
-    economic_destination_matches: 'Destino económico',
-    economic_destination_code_matches: 'Código de destino económico',
-    appraisal_in_fiscal_unit_range: 'Avalúo en rango de unidad fiscal',
-};
-
-const capTypeLabels: Record<string, string> = {
-    prev_amount_percentage: '% del monto anterior',
-    prev_amount_percentage_increase: '% de incremento sobre monto anterior',
-    law44_of_1990: 'Ley 44 de 1990',
-    law1995_of_2019: 'Ley 1995 de 2019',
-};
-
 const props = defineProps<{
     statutes: Pick<PropertyTaxStatute, 'id' | 'name'>[];
+    concepts: { id: number; type: string; statute_id: number }[];
     conceptRateFilters: (Pick<PropertyTaxConceptRateFilter, 'id' | 'type' | 'values'>)[];
     conceptCaps: (Pick<PropertyTaxConceptCap, 'id' | 'type' | 'values' | 'priority'>)[];
+    propertyTypes: { id: number; name: string; code: string }[];
+    economicDestinations: { id: number; name: string }[];
+    fiscalUnitRanges: { id: number; name: string }[];
     preselectedStatuteId?: number | null;
 }>();
 
+const rateTypeLabels: Record<string, string> = {
+    property: 'Predial',
+    fire_department: 'Bomberos',
+    environmental: 'Ambiental',
+    street_lighting: 'Alumbrado Público',
+};
+
 const rateTypeOptions = [
-    { value: 'property', label: 'Predial' },
-    { value: 'fire_department', label: 'Bomberos' },
-    { value: 'environmental', label: 'Ambiental' },
-    { value: 'street_lighting', label: 'Alumbrado Público' },
+    { value: 'property', label: rateTypeLabels.property },
+    { value: 'fire_department', label: rateTypeLabels.fire_department },
+    { value: 'environmental', label: rateTypeLabels.environmental },
+    { value: 'street_lighting', label: rateTypeLabels.street_lighting },
 ];
 
 const form = useForm({
@@ -57,7 +54,14 @@ const form = useForm({
     filter_ids: [] as number[],
     cap_ids: [] as number[],
     parent_concept_id: null as number | null,
+    parent_concept_type: null as string | null,
 });
+
+// Only concepts in the same statute can realistically resolve as a parent —
+// the calculator only considers concepts loaded for the current statute.
+const parentConceptOptions = computed(() => props.concepts
+    .filter((c) => c.statute_id === form.statute_id)
+    .map((c) => ({ value: c.id, label: `${rateTypeLabels[c.type] ?? c.type} (#${c.id})` })));
 
 function toggleFilter(id: number) {
     const idx = form.filter_ids.indexOf(id);
@@ -67,6 +71,14 @@ function toggleFilter(id: number) {
 function toggleCap(id: number) {
     const idx = form.cap_ids.indexOf(id);
     idx === -1 ? form.cap_ids.push(id) : form.cap_ids.splice(idx, 1);
+}
+
+function filterDetail(rf: PropertyTaxConceptRateFilter): string {
+    return buildFilterDetail(rf, {
+        propertyTypes: props.propertyTypes,
+        economicDestinations: props.economicDestinations,
+        fiscalUnitRanges: props.fiscalUnitRanges,
+    });
 }
 </script>
 
@@ -93,21 +105,6 @@ function toggleCap(id: number) {
             </FormField>
         </FormSection>
 
-        <FormSection title="Vigencia">
-            <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year" required>
-                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
-            </FormField>
-            <FormField id="applies-to-year" label="Año final" :error="form.errors.applies_to_year">
-                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
-            </FormField>
-            <FormField id="applies-from-month" label="Mes inicial" :error="form.errors.applies_from_month" required>
-                <NumberInput id="applies-from-month" v-model="form.applies_from_month" :min="1" :max="12"></NumberInput>
-            </FormField>
-            <FormField id="applies-to-month" label="Mes final" :error="form.errors.applies_to_month">
-                <NumberInput id="applies-to-month" v-model="form.applies_to_month" :min="1" :max="12"></NumberInput>
-            </FormField>
-        </FormSection>
-
         <FormSection title="Opciones">
             <FormField id="has-incentive-discount" label="">
                 <BooleanInput id="has-incentive-discount" label="Descuento incentivo" v-model="form.has_incentive_discount"></BooleanInput>
@@ -120,7 +117,29 @@ function toggleCap(id: number) {
             </FormField>
         </FormSection>
 
+        <FormSection title="Concepto padre (opcional)">
+            <p class="text-muted small">
+                Úsalo cuando este concepto es un recargo calculado sobre el
+                resultado de otro (por ejemplo, bomberil o ambiental sobre el
+                predial). Si eliges un concepto específico, tiene prioridad
+                sobre el tipo; el tipo es principalmente para datos migrados
+                donde no se enlazó un concepto concreto.
+            </p>
+            <FormField id="parent-concept-id" label="Concepto padre" :error="form.errors.parent_concept_id">
+                <SelectInput id="parent-concept-id" v-model="form.parent_concept_id" :options="parentConceptOptions" placeholder="— Ninguno —"></SelectInput>
+            </FormField>
+            <FormField id="parent-concept-type" label="Tipo de concepto padre" :error="form.errors.parent_concept_type">
+                <SelectInput id="parent-concept-type" v-model="form.parent_concept_type" :options="rateTypeOptions" placeholder="— Ninguno —"></SelectInput>
+            </FormField>
+        </FormSection>
+
         <FormSection v-if="conceptRateFilters.length > 0" title="Filtros">
+            <p class="text-muted small">
+                Elige a qué predios aplica esta tarifa inicial. Si luego necesitas
+                una tarifa distinta para otro segmento de predios (por ejemplo,
+                comercial en vez de residencial), agrégala como una tarifa adicional
+                desde la edición del concepto — ambas aplicarán al mismo tiempo.
+            </p>
             <FormField id="filter-ids" label="Filtros aplicables">
                 <div class="d-flex flex-column gap-1">
                     <div v-for="rf in conceptRateFilters" :key="rf.id" class="form-check">
@@ -134,7 +153,7 @@ function toggleCap(id: number) {
                         >
                         <label :for="`filter-${rf.id}`" class="form-check-label">
                             <span class="fw-medium">{{ filterTypeLabels[rf.type] ?? rf.type }}</span>
-                            <span class="text-muted small ms-1">{{ rf.values?.join(', ') }}</span>
+                            <span class="text-muted small ms-1">{{ filterDetail(rf) }}</span>
                         </label>
                     </div>
                 </div>
@@ -155,10 +174,30 @@ function toggleCap(id: number) {
                         >
                         <label :for="`cap-${cap.id}`" class="form-check-label">
                             <span class="fw-medium">{{ capTypeLabels[cap.type] ?? cap.type }}</span>
-                            <span class="text-muted small ms-1">{{ formatFloat(cap.values?.[0] ?? 0) }}% — Prioridad: {{ cap.priority }}</span>
+                            <span class="text-muted small ms-1">{{ buildCapDetail(cap) }} — Prioridad: {{ cap.priority }}</span>
                         </label>
                     </div>
                 </div>
+            </FormField>
+        </FormSection>
+
+        <FormSection title="Vigencia (opcional)">
+            <p class="text-muted small">
+                Deja estos campos vacíos para que la tarifa aplique en cualquier
+                momento. Solo úsalos en el caso excepcional de que el valor deba
+                cambiar a mitad de un período fiscal.
+            </p>
+            <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year">
+                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-year" label="Año final" :error="form.errors.applies_to_year">
+                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-from-month" label="Mes inicial" :error="form.errors.applies_from_month">
+                <NumberInput id="applies-from-month" v-model="form.applies_from_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-month" label="Mes final" :error="form.errors.applies_to_month">
+                <NumberInput id="applies-to-month" v-model="form.applies_to_month" :min="1" :max="12"></NumberInput>
             </FormField>
         </FormSection>
     </FormPage>

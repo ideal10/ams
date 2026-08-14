@@ -7,18 +7,20 @@ import PropertyComponent from '@/private/pages/treasury/properties/pieces/Proper
 import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate } from '@/private/formatting';
+import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
-const { property } = defineProps<{
+const { property, lookups } = defineProps<{
     assessments: LengthAwarePaginator<PropertyTaxAssessment>;
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
     assessment_date: string;
+    lookups: PropertyTaxModifierLookups;
 }>();
 
 const tab = ref<string>('assessment');
@@ -50,7 +52,7 @@ const tab = ref<string>('assessment');
                     :value="formatDate(assessment_date)">
             </div>
 
-            <AssessmentLiquidationTable :assessments></AssessmentLiquidationTable>
+            <AssessmentLiquidationTable :assessments :lookups></AssessmentLiquidationTable>
         </template>
 
         <template v-if="tab === 'property'">

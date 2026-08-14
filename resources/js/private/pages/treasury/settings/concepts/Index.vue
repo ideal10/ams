@@ -9,7 +9,8 @@ import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
-import { formatMonth, formatFloat } from '@/private/formatting';
+import { formatFloat } from '@/private/formatting';
+import { buildRatePeriodDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
@@ -56,8 +57,8 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
                 <th>Tipo</th>
                 <th class="text-end">Valor</th>
                 <th class="text-end">Divisor</th>
-                <th>Vigencia</th>
-                <th>Mes desde</th>
+                <th>Tarifas</th>
+                <th>Vigencia (opcional)</th>
                 <th>Estatuto</th>
                 <th>Acciones</th>
                 <th>Estado</th>
@@ -68,8 +69,10 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
                     <td>{{ rateTypeLabels[concept.type] ?? concept.type }}</td>
                     <td class="text-end">{{ formatFloat(concept.rates?.[0]?.value ?? 0) }}</td>
                     <td class="text-end">{{ concept.rates?.[0]?.divisor ?? '—' }}</td>
-                    <td class="text-center">{{ concept.rates?.[0]?.applies_from_year }} – {{ concept.rates?.[0]?.applies_to_year ?? '∞' }}</td>
-                    <td class="text-center">{{ formatMonth(concept.rates?.[0]?.applies_from_month) }}</td>
+                    <td class="text-center small">{{ concept.rates?.length ?? 0 }}</td>
+                    <td class="text-center small text-muted">
+                        {{ concept.rates?.[0] ? buildRatePeriodDetail(concept.rates[0]) : '—' }}
+                    </td>
                     <td>{{ concept.statute?.name ?? '—' }}</td>
                     <RowActions @edit="router.get(edit(concept))"></RowActions>
                     <ActiveToggle
