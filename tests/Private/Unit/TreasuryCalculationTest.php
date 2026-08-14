@@ -113,7 +113,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertNull($detail->interest);
         $this->assertNull($detail->incentive_discount);
         $this->assertNull($detail->interest_discount);
-        $this->assertTrue($detail->relationLoaded('concept'));
+        $this->assertTrue($detail->relationLoaded('conceptRate'));
         $this->assertTrue($detail->relationLoaded('assessment'));
     }
 
@@ -526,7 +526,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -605,7 +605,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -749,7 +749,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'value' => 10,
             'divisor' => 1000,
         ]));
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -785,7 +785,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'value' => 10,
             'divisor' => 1000,
         ]));
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -820,7 +820,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'value' => 10,
             'divisor' => 1000,
         ]));
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -908,7 +908,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -942,7 +942,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -1005,7 +1005,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -1044,7 +1044,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 0.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -1078,7 +1078,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'divisor' => 1000,
         ]));
 
-        $prevDetail = new DetailCalculationResult($rate, [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -1396,6 +1396,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'hectares' => 0.1,
             'square_meters' => 100,
             'built_area' => 80,
+            'rate_per_mille' => 10.0,
             'paid_at' => null,
         ]);
 
@@ -1477,6 +1478,39 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value);
         $this->assertSame(1000, (int) $propertyConcept->requireResolvedRate()->divisor);
         $this->assertFalse($propertyConcept->exists, 'Fallback concept must not be persisted');
+    }
+
+    /**
+     * An assessment must always have a 'property'-type detail — the other types are
+     * optional surcharges. If no 'property' concept covers the fiscal year and the
+     * record has no cached rate_per_mille to fall back on, resolve() must fail fast
+     * instead of silently proceeding to calculate an assessment with no property detail.
+     */
+    public function test_resolve_throws_when_no_property_concept_and_no_rate_per_mille_fallback(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record = $property->records()->create([
+            'fiscal_year' => 2015,
+            'address' => 'Calle 1',
+            'appraisal_value' => 50_000_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => null,
+            'paid_at' => null,
+        ]);
+
+        StatuteFactory::new()->create([
+            'applies_from_year' => 2010,
+            'applies_to_year' => 2020,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+        ]);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2015-06-01'));
     }
 
     /**

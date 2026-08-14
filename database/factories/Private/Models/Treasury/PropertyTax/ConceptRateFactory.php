@@ -22,9 +22,9 @@ class ConceptRateFactory extends Factory
         return [
             'value' => $this->faker->randomFloat(2, 0, 25), // Random rate between 0% and 25%
             'divisor' => 100, // Assuming a percentage rate
-            'applies_from_year' => now()->year,
+            'applies_from_year' => null,
             'applies_to_year' => null,
-            'applies_from_month' => 1,
+            'applies_from_month' => null,
             'applies_to_month' => null,
         ];
     }

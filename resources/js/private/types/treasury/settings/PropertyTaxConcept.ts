@@ -15,6 +15,7 @@ export type PropertyTaxConcept = {
     statute_id: number;
     cap_ids: number[];
     parent_concept_id: number | null;
+    parent_concept_type: string | null;
     statute?: PropertyTaxStatute;
     rates?: PropertyTaxConceptRate[];
     caps?: PropertyTaxConceptCap[];

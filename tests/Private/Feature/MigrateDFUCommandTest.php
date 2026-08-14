@@ -1356,7 +1356,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $detail = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
         $this->assertNotNull($detail, 'the historical predial detail must still be migrated');
         $this->assertSame('300000.00', $detail->value);
-        $this->assertNull($detail->concept_id);
+        $this->assertNull($detail->concept_rate_id);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

@@ -16,17 +16,22 @@ use Illuminate\Support\Collection;
 /**
  * Property Tax Concept Rate
  *
- * The time-windowed value of a {@see Concept}: how much it charges, and the
- * fiscal year/month range it applies for. A Concept can own several rates
- * across different periods. Filters (which properties this rate applies to)
- * are scoped here rather than on the Concept, since applicability can change
- * from one period to the next.
+ * A concept's rate for one property segment: how much it charges for the
+ * properties matched by its filters (`filters()`, e.g. a given property type
+ * or economic destination). A Concept can own several rates that apply
+ * simultaneously to different segments — that segmentation, not time, is the
+ * main reason a Concept has more than one rate.
+ *
+ * The `applies_from/to_year` and `applies_from/to_month` window is optional,
+ * exceptional config: most rates leave it unset (open-ended, always
+ * applicable once created) and only set it for the rarer case where the
+ * value itself needs to change mid-period.
  *
  * @property int $id
  * @property float $value The tax rate value
  * @property float|null $divisor A divisor for the rate, e.g., 100 for percentage rates
  * @property string|null $divisor_label
- * @property int $applies_from_year
+ * @property int|null $applies_from_year
  * @property int|null $applies_to_year
  * @property int|null $applies_from_month
  * @property int|null $applies_to_month

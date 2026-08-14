@@ -4,6 +4,7 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use App\Private\Support\Money\MoneyFactory;
 use Money\Money;
 
@@ -11,7 +12,8 @@ class AssessmentDetailCalculator
 {
     public function calculate(Concept $concept, CalculationContext $context): DetailCalculationResult
     {
-        $gross_value = $this->calculateValue($concept, $context);
+        $resolved_rate = $concept->requireResolvedRate();
+        $gross_value = $this->calculateValue($concept, $context, $resolved_rate);
 
         $value = $gross_value;
         $applied_caps = [];
@@ -31,7 +33,7 @@ class AssessmentDetailCalculator
         $discounted_interest = ($interest ?? MoneyFactory::zero())->subtract($interest_discount ?? MoneyFactory::zero());
 
         return new DetailCalculationResult(
-            concept: $concept,
+            conceptRate: $resolved_rate,
             appliedCaps: $applied_caps,
             type: $concept->type,
             grossValue: $gross_value,
@@ -46,7 +48,7 @@ class AssessmentDetailCalculator
 
     public function calculateDiscounted(Concept $concept, CalculationContext $context): Money
     {
-        $value = $this->calculateValue($concept, $context);
+        $value = $this->calculateValue($concept, $context, $concept->requireResolvedRate());
 
         foreach ($concept->caps as $cap) {
             $callable = $cap->type->callable();
@@ -58,9 +60,8 @@ class AssessmentDetailCalculator
         return $this->applyMinValue($concept, $value, $incentive_discount);
     }
 
-    protected function calculateValue(Concept $concept, CalculationContext $context): Money
+    protected function calculateValue(Concept $concept, CalculationContext $context, ConceptRate $resolved): Money
     {
-        $resolved = $concept->requireResolvedRate();
         $amount = $this->getBaseAmount($concept, $context);
         $divisor = (float) ($resolved->divisor ?? 1.0);
 

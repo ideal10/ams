@@ -4,14 +4,14 @@ namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
-use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\ConceptCap;
+use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use Money\Money;
 
 readonly class DetailCalculationResult
 {
     public function __construct(
-        public Concept $concept,
+        public ConceptRate $conceptRate,
         public array $appliedCaps,
         public string $type,
         public Money $grossValue,
@@ -38,7 +38,7 @@ readonly class DetailCalculationResult
             ->map(fn (ConceptCap $cap): array => ['type' => $cap->type->value, 'label' => $cap->type->label(), 'values' => $cap->values])
             ->all();
 
-        $detail->concept()->associate($this->concept);
+        $detail->conceptRate()->associate($this->conceptRate);
 
         if ($assessment !== null) {
             $detail->assessment()->associate($assessment);

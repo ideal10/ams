@@ -100,8 +100,8 @@ class MigrateDFU extends Command
     /** @var array<int, object|false> Cache: statuteByYearCache[$year] => statute row, or false if none */
     private array $statuteByYearCache = [];
 
-    /** @var array<string, int|false> Cache: conceptIdCache["$type:$year"] => concept id, or false if none */
-    private array $conceptIdCache = [];
+    /** @var array<string, int|false> Cache: conceptRateIdCache["$type:$year"] => concept rate id, or false if none */
+    private array $conceptRateIdCache = [];
 
     /** @var array<string, object|false> Cache: propertyRecordCache["$propertyUlid:$year"] => property_records row, or false if none */
     private array $propertyRecordCache = [];
@@ -293,7 +293,7 @@ class MigrateDFU extends Command
             $this->stats = [];
             $this->warnings = [];
             $this->statuteByYearCache = [];
-            $this->conceptIdCache = [];
+            $this->conceptRateIdCache = [];
             $this->propertyRecordCache = [];
 
             // ── Ensure migration log ──────────────────────────────────────
@@ -466,7 +466,7 @@ class MigrateDFU extends Command
             $this->stats = [];
             $this->warnings = [];
             $this->statuteByYearCache = [];
-            $this->conceptIdCache = [];
+            $this->conceptRateIdCache = [];
             $this->propertyRecordCache = [];
 
             if (! $this->dryRun) {
@@ -1955,18 +1955,18 @@ class MigrateDFU extends Command
     }
 
     /**
-     * property_tax_concepts id for a (type, year) pair. Only positive hits
+     * property_tax_concept_rates id for a (type, year) pair. Only positive hits
      * are memoized: the implied-rate fallback below this can insert new
      * property_tax_concepts rows mid-run (one per distinct tasa_por_mil),
      * so a cached miss would wrongly hide a row inserted by a later call for
      * the same (type, year) with a different tasa — misses must always hit the DB.
      */
-    private function conceptIdFor(string $type, int $year): ?int
+    private function conceptRateIdFor(string $type, int $year): ?int
     {
         $key = "{$type}:{$year}";
 
-        if (isset($this->conceptIdCache[$key])) {
-            return $this->conceptIdCache[$key];
+        if (isset($this->conceptRateIdCache[$key])) {
+            return $this->conceptRateIdCache[$key];
         }
 
         $rateId = DB::table('property_tax_concepts as c')
@@ -1974,10 +1974,10 @@ class MigrateDFU extends Command
             ->where('c.type', $type)
             ->where('cr.applies_from_year', '<=', $year)
             ->where(fn ($q) => $q->where('cr.applies_to_year', '>=', $year)->orWhereNull('cr.applies_to_year'))
-            ->value('c.id');
+            ->value('cr.id');
 
         if ($rateId) {
-            $this->conceptIdCache[$key] = $rateId;
+            $this->conceptRateIdCache[$key] = $rateId;
         }
 
         return $rateId;
@@ -2121,9 +2121,9 @@ class MigrateDFU extends Command
                     continue;
                 }
 
-                $conceptId = $this->conceptIdFor($type, $year);
+                $conceptRateId = $this->conceptRateIdFor($type, $year);
 
-                if (! $conceptId) {
+                if (! $conceptRateId) {
                     if ($type !== 'property') {
                         $this->logInfo("No concept for type={$type} year={$year}; skipping detail.");
 
@@ -2133,9 +2133,9 @@ class MigrateDFU extends Command
                     // No configured concept covers this property/year (expected for years without
                     // full estratificacion coverage, e.g. an economic destination that was never given
                     // its own rate table row). The detail's value/interest are already fully resolved
-                    // absolute amounts from v0.1, so record it with no concept_id link rather than
+                    // absolute amounts from v0.1, so record it with no concept_rate_id link rather than
                     // fabricating a placeholder concept that would leak into live calculations.
-                    $this->logInfo("No concept for type=property year={$year}; recording detail without a concept_id link.");
+                    $this->logInfo("No concept for type=property year={$year}; recording detail without a concept_rate_id link.");
                 }
 
                 $detailTotal = max(0.0,
@@ -2153,7 +2153,7 @@ class MigrateDFU extends Command
                     'incentive_discount' => $amounts['incentive_discount'] ?: null,
                     'interest_discount' => $amounts['interest_discount'] ?: null,
                     'total' => $detailTotal,
-                    'concept_id' => $conceptId,
+                    'concept_rate_id' => $conceptRateId,
                     'assessment_id' => $assessmentId,
                     'created_at' => $createdAt,
                     'updated_at' => now(),

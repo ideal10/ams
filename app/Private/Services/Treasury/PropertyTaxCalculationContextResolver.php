@@ -99,6 +99,13 @@ class PropertyTaxCalculationContextResolver
             $record->saveQuietly();
         }
 
+        if (collect($concepts)->doesntContain(fn (Concept $c) => $c->type === 'property')) {
+            throw new PropertyTaxCalculationException(
+                'exceptions.private.treasury.missing_property_concept',
+                ['fiscal_year' => $record->fiscal_year]
+            );
+        }
+
         $incentive_discount = null;
         $interest_calculator = null;
         $interest_discount = null;
