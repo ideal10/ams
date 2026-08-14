@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\ConceptCap;
 use App\Private\Models\Treasury\PropertyTax\ConceptRateFilter;
@@ -10,11 +11,14 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ConceptController extends Controller
 {
+    use HasPropertyTaxLookups;
+
     protected const INERTIA_PREFIX = 'treasury/settings/concepts';
 
     protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.concepts';
@@ -54,12 +58,16 @@ class ConceptController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
-            'statutes' => Statute::orderBy('name')->get(['id', 'name']),
-            'conceptRateFilters' => ConceptRateFilter::orderBy('type')->get(['id', 'type', 'values']),
-            'conceptCaps' => ConceptCap::orderBy('priority')->get(['id', 'type', 'values', 'priority']),
-            'preselectedStatuteId' => request()->integer('statute_id') ?: null,
-        ]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', array_merge(
+            [
+                'statutes' => Statute::orderBy('name')->get(['id', 'name']),
+                'concepts' => Concept::orderBy('type')->get(['id', 'type', 'statute_id']),
+                'conceptRateFilters' => ConceptRateFilter::orderBy('type')->get(['id', 'type', 'values']),
+                'conceptCaps' => ConceptCap::orderBy('priority')->get(['id', 'type', 'values', 'priority']),
+                'preselectedStatuteId' => request()->integer('statute_id') ?: null,
+            ],
+            $this->propertyTaxLookups(),
+        ));
     }
 
     public function store(Request $request): RedirectResponse
@@ -69,15 +77,16 @@ class ConceptController extends Controller
             'value' => 'required|numeric|min:0',
             'min_value' => 'nullable|numeric|min:0',
             'divisor' => 'nullable|numeric|min:0.01',
-            'applies_from_year' => 'required|integer|min:2000|max:2100',
-            'applies_to_year' => 'nullable|integer|min:2000|max:2100|gte:applies_from_year',
-            'applies_from_month' => 'required|integer|min:1|max:12',
+            'applies_from_year' => 'nullable|integer|min:2000|max:2100',
+            'applies_to_year' => 'nullable|integer|min:2000|max:2100',
+            'applies_from_month' => 'nullable|integer|min:1|max:12',
             'applies_to_month' => 'nullable|integer|min:1|max:12',
             'has_incentive_discount' => 'boolean',
             'has_interest' => 'boolean',
             'has_interest_discount' => 'boolean',
             'statute_id' => 'required|exists:property_tax_statutes,id',
             'parent_concept_id' => 'nullable|exists:property_tax_concepts,id',
+            'parent_concept_type' => 'nullable|string|in:property,fire_department,environmental,street_lighting',
             'filter_ids' => 'nullable|array',
             'filter_ids.*' => 'exists:property_tax_concept_rate_filters,id',
             'cap_ids' => 'nullable|array',
@@ -95,39 +104,33 @@ class ConceptController extends Controller
 
     public function edit(Concept $concept): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
-            'concept' => $concept->load(['statute', 'caps', 'rates.filters']),
-            'statutes' => Statute::orderBy('name')->get(['id', 'name']),
-            'conceptRateFilters' => ConceptRateFilter::orderBy('type')->get(['id', 'type', 'values']),
-            'conceptCaps' => ConceptCap::orderBy('priority')->get(['id', 'type', 'values', 'priority']),
-        ]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Edit', array_merge(
+            [
+                'concept' => $concept->load(['statute', 'caps', 'rates.filters']),
+                'statutes' => Statute::orderBy('name')->get(['id', 'name']),
+                'concepts' => Concept::where('id', '!=', $concept->id)->orderBy('type')->get(['id', 'type', 'statute_id']),
+                'conceptCaps' => ConceptCap::orderBy('priority')->get(['id', 'type', 'values', 'priority']),
+            ],
+            $this->propertyTaxLookups(),
+        ));
     }
 
     public function update(Request $request, Concept $concept): RedirectResponse
     {
         $validated = $request->validate([
             'type' => 'required|string|in:property,fire_department,environmental,street_lighting',
-            'value' => 'required|numeric|min:0',
             'min_value' => 'nullable|numeric|min:0',
-            'divisor' => 'nullable|numeric|min:0.01',
-            'applies_from_year' => 'required|integer|min:2000|max:2100',
-            'applies_to_year' => 'nullable|integer|min:2000|max:2100|gte:applies_from_year',
-            'applies_from_month' => 'required|integer|min:1|max:12',
-            'applies_to_month' => 'nullable|integer|min:1|max:12',
             'has_incentive_discount' => 'boolean',
             'has_interest' => 'boolean',
             'has_interest_discount' => 'boolean',
             'statute_id' => 'required|exists:property_tax_statutes,id',
-            'parent_concept_id' => 'nullable|exists:property_tax_concepts,id',
-            'filter_ids' => 'nullable|array',
-            'filter_ids.*' => 'exists:property_tax_concept_rate_filters,id',
+            'parent_concept_id' => ['nullable', 'exists:property_tax_concepts,id', Rule::notIn([$concept->id])],
+            'parent_concept_type' => 'nullable|string|in:property,fire_department,environmental,street_lighting',
             'cap_ids' => 'nullable|array',
             'cap_ids.*' => 'exists:property_tax_concept_caps,id',
         ]);
 
-        $concept->update(Arr::except($validated, static::RATE_FIELDS));
-        $rate = $concept->rates()->updateOrCreate([], Arr::only($validated, static::RATE_FIELDS));
-        $rate->filters()->sync($validated['filter_ids'] ?? []);
+        $concept->update(Arr::except($validated, ['cap_ids']));
         $concept->caps()->sync($validated['cap_ids'] ?? []);
 
         return to_route('private.treasury.property_tax_settings.statutes.show', $concept->statute_id)

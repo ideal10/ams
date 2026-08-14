@@ -4,11 +4,9 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Enums\Treasury\PropertyTax\ConceptRateFilterType;
-use App\Private\Models\Treasury\FiscalUnitRange;
+use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\ConceptRateFilter;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +15,8 @@ use Inertia\Response;
 
 class ConceptRateFilterController extends Controller
 {
+    use HasPropertyTaxLookups;
+
     protected const INERTIA_PREFIX = 'treasury/settings/concept-rate-filters';
 
     protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.concept_rate_filters';
@@ -107,11 +107,9 @@ class ConceptRateFilterController extends Controller
      */
     protected function formData(): array
     {
-        return [
-            'typeLabels' => static::TYPE_LABELS,
-            'propertyTypes' => PropertyType::orderBy('name')->get(['id', 'name', 'code']),
-            'economicDestinations' => EconomicDestination::orderBy('name')->get(['id', 'name']),
-            'fiscalUnitRanges' => FiscalUnitRange::orderBy('name')->get(['id', 'name']),
-        ];
+        return array_merge(
+            ['typeLabels' => static::TYPE_LABELS],
+            $this->propertyTaxLookups(),
+        );
     }
 }

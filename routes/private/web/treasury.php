@@ -152,6 +152,9 @@ Route::name('treasury.')->prefix('treasury')
 
             Route::resource('concepts', PropertyTax\ConceptController::class)
                 ->except(['show']);
+            Route::resource('concepts.rates', PropertyTax\ConceptRateController::class)
+                ->shallow()
+                ->except(['index', 'show']);
 
             Route::resource('concept_rate_filters', PropertyTax\ConceptRateFilterController::class)
                 ->except(['show']);

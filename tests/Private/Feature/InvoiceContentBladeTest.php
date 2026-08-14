@@ -45,7 +45,7 @@ class InvoiceContentBladeTest extends TenantTestCase
 
     private function renderInvoiceContent(Invoice $invoice): string
     {
-        $invoice->load('assessments.details.concept', 'assessments.record', 'property');
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
 
         return view('pdf.treasury.property-tax.partials.invoice-content', [
             'invoice' => $invoice,
@@ -78,5 +78,22 @@ class InvoiceContentBladeTest extends TenantTestCase
         // 500.50 rounds up (ceiling) to 501, not down to 500.
         $this->assertStringContainsString('501', $html);
         $this->assertStringNotContainsString('500,50', $html);
+    }
+
+    /**
+     * Regression test: liquidation-table.blade.php read $propertyDetail?->rate
+     * (renamed to conceptRate during the Concept/ConceptRate refactor), so the
+     * rate cell silently rendered blank instead of throwing — this locks in
+     * both that fix and the "x mil"/"%" wording change (was "por mil").
+     */
+    public function test_liquidation_table_shows_the_rate_value_and_divisor_wording(): void
+    {
+        $invoice = $this->generateInvoice();
+
+        $html = $this->renderInvoiceContent($invoice);
+
+        $this->assertStringContainsString('10', $html);
+        $this->assertStringContainsString('x mil', $html);
+        $this->assertStringNotContainsString('por mil', $html);
     }
 }

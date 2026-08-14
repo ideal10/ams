@@ -3,7 +3,9 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Models\PrivateUser;
+use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use Database\Factories\Private\Models\PrivateUserFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -56,5 +58,25 @@ class ConceptControllerTest extends TenantTestCase
         $response->assertSessionHasNoErrors();
         $this->assertDatabaseHas('property_tax_concepts', ['statute_id' => $statute->id]);
         $this->assertDatabaseHas('property_tax_concept_rates', ['divisor' => 1000]);
+    }
+
+    public function test_update_does_not_mutate_concept_rates(): void
+    {
+        $concept = ConceptFactory::new()->for(StatuteFactory::new()->create(), 'statute')->create();
+        $rate = $concept->rates()->first();
+        $originalValue = $rate->value;
+
+        $response = $this->actingAs($this->user, 'private')
+            ->put(route('private.treasury.property_tax_settings.concepts.update', $concept), [
+                'type' => $concept->type,
+                'statute_id' => $concept->statute_id,
+                'has_incentive_discount' => false,
+                'has_interest' => true,
+                'has_interest_discount' => false,
+            ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(1, $concept->rates()->count(), 'update() must not create or remove rates');
+        $this->assertEquals($originalValue, ConceptRate::find($rate->id)->value);
     }
 }

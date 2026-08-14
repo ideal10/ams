@@ -4,13 +4,11 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Enums\Treasury\PropertyTax\ConceptRateFilterType;
-use App\Private\Models\Treasury\FiscalUnitRange;
+use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\ConceptRateFilter;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +17,8 @@ use Inertia\Response;
 
 class StatuteController extends Controller
 {
+    use HasPropertyTaxLookups;
+
     protected const INERTIA_PREFIX = 'treasury/settings/statutes';
 
     protected const ROUTE_PREFIX = 'private.treasury.property_tax_settings.statutes';
@@ -39,12 +39,10 @@ class StatuteController extends Controller
 
     public function show(Statute $statute): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
-            'statute' => $statute->load(['concepts.caps', 'concepts.rates.filters']),
-            'propertyTypes' => PropertyType::orderBy('name')->get(['id', 'name', 'code']),
-            'economicDestinations' => EconomicDestination::orderBy('name')->get(['id', 'name']),
-            'fiscalUnitRanges' => FiscalUnitRange::orderBy('name')->get(['id', 'name']),
-        ]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', array_merge(
+            ['statute' => $statute->load(['concepts.caps', 'concepts.rates.filters', 'concepts.parent'])],
+            $this->propertyTaxLookups(),
+        ));
     }
 
     public function create(): Response

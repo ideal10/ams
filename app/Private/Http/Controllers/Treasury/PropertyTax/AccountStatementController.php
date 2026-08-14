@@ -4,6 +4,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
@@ -18,6 +19,8 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class AccountStatementController extends Controller
 {
+    use HasPropertyTaxLookups;
+
     protected const INERTIA_PREFIX = 'treasury/properties/account-statements';
 
     protected const ROUTE_PREFIX = 'private.treasury.properties.account_statements';
@@ -105,6 +108,7 @@ class AccountStatementController extends Controller
             'owners' => $owners,
             'assessments' => $assessment_paginator,
             'assessment_date' => now(),
+            'lookups' => $this->propertyTaxLookups(),
         ]);
     }
 
@@ -131,7 +135,7 @@ class AccountStatementController extends Controller
 
     public function download(Property $property, AccountStatement $account_statement, Request $request): HttpResponse
     {
-        $account_statement->load('assessments.details.rate', 'assessments.record');
+        $account_statement->load('assessments.details.conceptRate.concept', 'assessments.record');
         $latestRecord = $property->records()->latest()->first();
         $mainOwner = $property->owners()->main()->latest()->first();
 
