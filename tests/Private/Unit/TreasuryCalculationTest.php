@@ -807,6 +807,54 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1100.00', MoneyFactory::toDecimalString($value)); // unchanged
     }
 
+    /**
+     * Regression test: Liquidacion.php's do_norma_*() baseline is the prior year's
+     * net amount (post cap/discount/min-value floor) — interest accrues into a
+     * separate field and is never folded back into that baseline. The cap must
+     * compare against netValue, not total (which bakes interest back in).
+     *
+     * Previous year: netValue = 1000, but total = 1300 (300 of accrued interest).
+     * Cap at 100% of the *net* baseline → cap amount = 1000, not 1300.
+     * Current value 1200 must be capped to 1000 (it would wrongly stay uncapped
+     * at 1200 if the cap compared against total=1300 instead).
+     */
+    public function test_rate_cap_compares_against_prev_net_value_not_total_when_previous_detail_carries_interest(): void
+    {
+        $rate = (new Concept([
+            'type' => 'fire_department',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]))->withResolvedRate(new ConceptRate([
+            'value' => 10,
+            'divisor' => 100,
+        ]));
+        $prevDetail = new DetailCalculationResult(
+            $rate->requireResolvedRate(), [], 'fire_department',
+            $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0),
+            $this->money(300.0), null, $this->money(1300.0),
+        );
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(300.0), $this->money(0.0), $this->money(1300.0),
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 120_000]),
+            statute: new Statute(['name' => 'Test']), concepts: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        $value = $this->money(1200.0);
+        $capped = ConceptCapCallables::prevAmountPercentage($value, [100], $rate, $context);
+
+        $this->assertTrue($capped);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($value));
+    }
+
     public function test_rate_cap_prev_amount_percentage_increase_applies_cap(): void
     {
         // prevAmountPercentageIncrease: cap = prevTotal + (prevTotal * pct/100)

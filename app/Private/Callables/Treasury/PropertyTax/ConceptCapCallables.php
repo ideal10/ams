@@ -48,7 +48,13 @@ class ConceptCapCallables
             && ($context->record->built_area ?? 0) > 0;
     }
 
-    protected static function getPrevDetailTotal(Concept $concept, CalculationContext $context): Money|false
+    /**
+     * The previous year's detail amount to cap against, matching Liquidacion.php's
+     * `do_norma_*()` baseline: net of the concept's own cap/discount/min-value floor,
+     * but excluding interest (interest accrues separately and is never folded back
+     * into the norma comparison in the legacy implementation).
+     */
+    protected static function getPrevDetailNetValue(Concept $concept, CalculationContext $context): Money|false
     {
         if ($context->previousAssessment === null) {
             return false;
@@ -62,7 +68,7 @@ class ConceptCapCallables
             return false;
         }
 
-        return $prevDetail->total;
+        return $prevDetail instanceof DetailCalculationResult ? $prevDetail->netValue : $prevDetail->net_value;
     }
 
     /**
@@ -72,13 +78,13 @@ class ConceptCapCallables
      */
     public static function prevAmountPercentage(Money &$value, array $values, Concept $concept, CalculationContext $context): bool
     {
-        $prevDetailTotal = static::getPrevDetailTotal($concept, $context);
+        $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
             return false;
         }
 
-        $capAmount = $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP);
+        $capAmount = $prevDetailNetValue->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP);
 
         $value = $value->greaterThan($capAmount) ? $capAmount : $value;
 
@@ -92,14 +98,14 @@ class ConceptCapCallables
      */
     public static function prevAmountPercentageIncrease(Money &$value, array $values, Concept $concept, CalculationContext $context): bool
     {
-        $prevDetailTotal = static::getPrevDetailTotal($concept, $context);
+        $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
             return false;
         }
 
-        $capAmount = $prevDetailTotal->add(
-            $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        $capAmount = $prevDetailNetValue->add(
+            $prevDetailNetValue->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
         );
 
         $value = $value->greaterThan($capAmount) ? $capAmount : $value;
@@ -126,14 +132,14 @@ class ConceptCapCallables
             return false;
         }
 
-        $prevDetailTotal = static::getPrevDetailTotal($concept, $context);
+        $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
             return false;
         }
 
-        $capAmount = $prevDetailTotal->add(
-            $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        $capAmount = $prevDetailNetValue->add(
+            $prevDetailNetValue->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
         );
 
         $value = $value->greaterThan($capAmount) ? $capAmount : $value;
@@ -164,14 +170,14 @@ class ConceptCapCallables
             return false;
         }
 
-        $prevDetailTotal = static::getPrevDetailTotal($concept, $context);
+        $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailTotal) {
+        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
             return false;
         }
 
-        $capAmount = $prevDetailTotal->add(
-            $prevDetailTotal->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        $capAmount = $prevDetailNetValue->add(
+            $prevDetailNetValue->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
         );
 
         $value = $value->greaterThan($capAmount) ? $capAmount : $value;
