@@ -180,7 +180,16 @@ target id, status, error detail, timestamp).
 - `tesoingresos_ica_det` → `Concept` (+ `ConceptRateFilter`/`ConceptCap` if any
   concept needs them — CIIU tariffs are flat percentages with a validity
   window, so likely no filters/caps are needed at all, unlike property tax's
-  stratum/destination filters).
+  stratum/destination filters). This covers both the three primary rates
+  (`ConceptType::COMMERCIAL/INDUSTRIAL/SERVICES`, keyed by
+  `tesoingresos_ica.codigo` 01/02/03) **and** the avisos y tableros /
+  sobretasa bomberil surcharge rates (`ConceptType::BILLBOARD/FIRE_DEPARTMENT`),
+  which financiero nests under the same `codigo = '04'` bucket as unrelated
+  GL account-mapping rows (`concepto` 'P11'/'P13'/etc., a voucher/reflejar
+  concern excluded here) — discriminated by `concepto` sub-code '05'/'06'
+  (confirmed at `teso-industria.php:774-801`, the automatic-mode avisos/
+  bomberil branch). Every declaration needs these two surcharge rates, so
+  they aren't deferrable the way the GL-mapping rows are.
 - `tesosanciones` → `Sanction` catalog.
 - Artisan command: `php artisan treasury:import-ica-catalogs {--dry-run}`.
 

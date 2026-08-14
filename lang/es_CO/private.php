@@ -210,6 +210,8 @@ return [
             'commercial' => 'Actividades Comerciales',
             'industrial' => 'Actividades Industriales',
             'services' => 'Actividades de Servicios',
+            'billboard' => 'Avisos y Tableros',
+            'fire_department' => 'Sobretasa Bomberil',
         ],
     ],
 
