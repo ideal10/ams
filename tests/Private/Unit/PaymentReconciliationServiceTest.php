@@ -2,8 +2,9 @@
 
 namespace Tests\Private\Unit;
 
-use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -15,7 +16,7 @@ class PaymentReconciliationServiceTest extends TenantTestCase
 {
     use RefreshDatabase;
 
-    protected function generateInvoice(): \App\Private\Models\Treasury\PropertyTax\Invoice
+    protected function generateInvoice(): Invoice
     {
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
@@ -27,11 +28,14 @@ class PaymentReconciliationServiceTest extends TenantTestCase
             'applies_from_year' => 2026,
         ]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         return app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
@@ -49,7 +53,7 @@ class PaymentReconciliationServiceTest extends TenantTestCase
         $this->assertNotNull($invoice->fresh()->paid_at);
         $this->assertSame(
             $recordIds->count(),
-            \App\Private\Models\Treasury\PropertyRecord::whereIn('id', $recordIds)->whereNotNull('paid_at')->count(),
+            PropertyRecord::whereIn('id', $recordIds)->whereNotNull('paid_at')->count(),
         );
     }
 
@@ -60,7 +64,7 @@ class PaymentReconciliationServiceTest extends TenantTestCase
 
         // Set the records paid directly (independent of markPaid) so this test
         // isolates markUnpaid's own propagation behavior.
-        \App\Private\Models\Treasury\PropertyRecord::whereIn('id', $recordIds)->update(['paid_at' => now()]);
+        PropertyRecord::whereIn('id', $recordIds)->update(['paid_at' => now()]);
         $invoice->forceFill(['paid_at' => now()])->save();
 
         app(PaymentReconciliationService::class)->markUnpaid($invoice);
@@ -68,7 +72,7 @@ class PaymentReconciliationServiceTest extends TenantTestCase
         $this->assertNull($invoice->fresh()->paid_at);
         $this->assertSame(
             0,
-            \App\Private\Models\Treasury\PropertyRecord::whereIn('id', $recordIds)->whereNotNull('paid_at')->count(),
+            PropertyRecord::whereIn('id', $recordIds)->whereNotNull('paid_at')->count(),
         );
     }
 
@@ -77,11 +81,11 @@ class PaymentReconciliationServiceTest extends TenantTestCase
         $invoice = $this->generateInvoice();
         $recordIds = $invoice->assessments()->pluck('record_id');
 
-        \App\Private\Models\Treasury\PropertyRecord::whereIn('id', $recordIds)->update(['paid_at' => '2020-01-01 00:00:00']);
+        PropertyRecord::whereIn('id', $recordIds)->update(['paid_at' => '2020-01-01 00:00:00']);
 
         app(PaymentReconciliationService::class)->markPaid($invoice);
 
-        $record = \App\Private\Models\Treasury\PropertyRecord::whereIn('id', $recordIds)->first();
+        $record = PropertyRecord::whereIn('id', $recordIds)->first();
         $this->assertSame('2020-01-01 00:00:00', $record->paid_at->format('Y-m-d H:i:s'));
     }
 }

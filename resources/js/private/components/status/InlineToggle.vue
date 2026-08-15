@@ -21,7 +21,7 @@ const toggle = computed({
 
 <template>
     <td class="d-flex justify-content-center">
-        <span :class="[toggle ? 'bg-success' : 'bg-danger']" class="ms-1 my-1 border border-light rounded-circle" style="width: 1rem; height: 1rem;"></span>
+        <span :class="[toggle ? 'bg-success' : 'bg-danger', 'status-dot', 'ms-1', 'my-1']"></span>
 
         <div class="ms-3 form-check form-switch">
             <input class="form-check-input" type="checkbox" role="switch" :readonly :disabled="readonly" :checked="toggle" v-model="toggle">

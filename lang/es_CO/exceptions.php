@@ -6,8 +6,9 @@ return [
         'treasury' => [
             'no_applicable_interest_rate' => 'No se encontró una tasa de interés aplicable para la fecha indicada.',
             'no_applicable_statute' => 'No se encontró un estatuto aplicable para la vigencia fiscal indicada.',
-            'multiple_applicable_rate_settings' => "Se encontraron múltiples tarifas aplicables de tipo ':type' para la vigencia fiscal :fiscal_year.",
-            'zero_rate_setting_divisor' => "La tarifa de tipo ':type' tiene un divisor igual a cero.",
+            'multiple_applicable_concepts' => "Se encontraron múltiples tarifas aplicables de tipo ':type' para la vigencia fiscal :fiscal_year.",
+            'zero_concept_divisor' => "La tarifa de tipo ':type' tiene un divisor igual a cero.",
+            'missing_property_concept' => 'La vigencia fiscal :fiscal_year no tiene una tarifa de tipo predial aplicable ni un valor de respaldo (rate_per_mille).',
 
             'property_tax' => [
                 'debt_below_minimum' => 'Deuda total (:total) inferior al mínimo requerido (:minimum).',

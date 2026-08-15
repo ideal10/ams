@@ -106,7 +106,7 @@
     <tr class="bg-primary p-1">
         <th class="fs-0">Vigencia</th>
         <th class="fs-0">Avaluo</th>
-        <th class="fs-0">Tasa x mil</th>
+        <th class="fs-0">Tasa</th>
         <td class="fs-0">Predial</td>
         <td class="fs-0">Interes</td>
         <td class="fs-0">Bomberil</td>
@@ -132,7 +132,7 @@
             <tr>
                 <td class="fs-s-1">{{ $assessment->fiscal_year }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? MoneyFactory::zero()), 0, ',', '.') }} </td>
-                <td class="fs-s-1">{{ $propertyDetail?->rate?->value }}</td>
+                <td class="fs-s-1">{{ \App\Private\Support\Treasury\PropertyTax\PropertyRateDisplay::forDetail($propertyDetail, $assessment->record) }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->net_amount ?? MoneyFactory::zero()), 0, ',', '.') }} </td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest ?? MoneyFactory::zero()), 0, ',', '.') }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($fireDetail?->net_amount ?? MoneyFactory::zero()), 0, ',', '.') }}  </td>

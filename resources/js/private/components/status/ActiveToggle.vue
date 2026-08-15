@@ -9,9 +9,7 @@ const model = defineModel<boolean>();
 <template>
     <td class="d-flex justify-content-center">
         <span
-            :class="[model ? 'bg-success' : 'bg-danger']"
-            class="ms-1 my-1 border border-light rounded-circle"
-            style="width: 1rem; height: 1rem;"
+            :class="[model ? 'bg-success' : 'bg-danger', 'status-dot', 'ms-1', 'my-1']"
         ></span>
 
         <div class="ms-3 form-check form-switch">

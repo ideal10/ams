@@ -4,8 +4,8 @@ namespace Tests\Private\Unit;
 
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
@@ -32,15 +32,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'applies_from_year' => 2026,
         ]);
 
-        RateSetting::create([
+        $concept = Concept::create([
             'type' => 'property',
-            'value' => 10,
-            'divisor' => 1000,
             'has_incentive_discount' => false,
             'has_interest' => false,
             'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $invoice_generation_service = app(PropertyTaxDocumentGenerationService::class);
 
@@ -65,11 +64,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $queries = [];
         DB::listen(function ($query) use (&$queries) {
@@ -102,15 +104,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'applies_from_year' => 2026,
         ]);
 
-        RateSetting::create([
+        $concept = Concept::create([
             'type' => 'property',
-            'value' => 10,
-            'divisor' => 1000,
             'has_incentive_discount' => false,
             'has_interest' => false,
             'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
 
@@ -137,11 +138,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'administrative_charge' => 500.00,
         ]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
         $invoice = $service->generateAndPersistInvoiceForProperty(
@@ -184,11 +188,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'administrative_charge' => 500.00,
         ]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $newStatute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
         $statement = $service->generateAndPersistAccountStatementForProperty(
@@ -219,11 +226,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'interest_start_month' => 5,
         ]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
         $invoice = $service->generateAndPersistInvoiceForProperty(
@@ -254,11 +264,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             'due_date_offset' => 15,
         ]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
         $invoice = $service->generateAndPersistInvoiceForProperty(
@@ -316,11 +329,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
 
@@ -344,11 +360,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
 
@@ -372,11 +391,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
 
@@ -400,11 +422,14 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
 
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $service = app(PropertyTaxDocumentGenerationService::class);
 

@@ -134,7 +134,7 @@ class PropertyTaxCalculationService
                 'interest' => $this->toNullableDecimalString($detail->interest),
                 'interest_discount' => $this->toNullableDecimalString($detail->interest_discount),
                 'total' => $this->toNullableDecimalString($detail->total),
-                'rate_id' => $detail->rate_id,
+                'concept_rate_id' => $detail->concept_rate_id,
                 'assessment_id' => $detail->assessment_id,
                 'created_at' => $now,
                 'updated_at' => $now,

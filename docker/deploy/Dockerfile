@@ -48,6 +48,7 @@ RUN apk add --no-cache \
     weasyprint \
     nodejs npm \
     chromium \
+    just \
     nss freetype harfbuzz ca-certificates ttf-freefont
 RUN npm install -g puppeteer --unsafe-perm
 RUN install-php-extensions \

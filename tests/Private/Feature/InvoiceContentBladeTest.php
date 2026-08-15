@@ -3,8 +3,8 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Models\Treasury\InterestRate;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
@@ -26,11 +26,14 @@ class InvoiceContentBladeTest extends TenantTestCase
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
-        RateSetting::create([
-            'type' => 'property', 'value' => 10, 'divisor' => 1000,
-            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
         InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
 
         return app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
@@ -42,7 +45,7 @@ class InvoiceContentBladeTest extends TenantTestCase
 
     private function renderInvoiceContent(Invoice $invoice): string
     {
-        $invoice->load('assessments.details.rate', 'assessments.record', 'property');
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
 
         return view('pdf.treasury.property-tax.partials.invoice-content', [
             'invoice' => $invoice,
@@ -75,5 +78,22 @@ class InvoiceContentBladeTest extends TenantTestCase
         // 500.50 rounds up (ceiling) to 501, not down to 500.
         $this->assertStringContainsString('501', $html);
         $this->assertStringNotContainsString('500,50', $html);
+    }
+
+    /**
+     * Regression test: liquidation-table.blade.php read $propertyDetail?->rate
+     * (renamed to conceptRate during the Concept/ConceptRate refactor), so the
+     * rate cell silently rendered blank instead of throwing — this locks in
+     * both that fix and the "x mil"/"%" wording change (was "por mil").
+     */
+    public function test_liquidation_table_shows_the_rate_value_and_divisor_wording(): void
+    {
+        $invoice = $this->generateInvoice();
+
+        $html = $this->renderInvoiceContent($invoice);
+
+        $this->assertStringContainsString('10', $html);
+        $this->assertStringContainsString('x mil', $html);
+        $this->assertStringNotContainsString('por mil', $html);
     }
 }

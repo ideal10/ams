@@ -19,7 +19,7 @@ return [
 
         'property_tax_rate_setting_divisor' => [
             '100_00' => '%',
-            '1000_00' => 'por mil',
+            '1000_00' => 'x mil',
         ],
 
         'property_tax_rate_filter_type' => [

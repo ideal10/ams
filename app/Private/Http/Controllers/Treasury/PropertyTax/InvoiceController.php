@@ -5,6 +5,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
@@ -19,6 +20,8 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class InvoiceController extends Controller
 {
+    use HasPropertyTaxLookups;
+
     protected const INERTIA_PREFIX = 'treasury/properties/invoices';
 
     protected const ROUTE_PREFIX = 'private.treasury.properties.invoices';
@@ -106,6 +109,7 @@ class InvoiceController extends Controller
             'owners' => $owners,
             'assessments' => $assessment_paginator,
             'assessment_date' => now(),
+            'lookups' => $this->propertyTaxLookups(),
         ]);
     }
 
@@ -134,7 +138,7 @@ class InvoiceController extends Controller
 
     public function download(Property $property, Invoice $invoice, Request $request): HttpResponse
     {
-        $invoice->load('assessments.details.rate', 'assessments.record');
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record');
         $latestRecord = $property->records()->latest()->first();
         $mainOwner = $property->owners()->main()->latest()->first();
 

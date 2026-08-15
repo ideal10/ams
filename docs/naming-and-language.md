@@ -68,9 +68,10 @@ explicit prefix where needed to stay unambiguous:
 - `PropertyOwner`;
 - `PropertyType`;
 - `Statute` (`Treasury\PropertyTax\Statute`);
-- `RateSetting`;
-- `RateFilter`;
-- `RateCap`;
+- `Concept`;
+- `ConceptRate`;
+- `ConceptRateFilter`;
+- `ConceptCap`;
 - `EconomicDestination`;
 - `IncentiveDiscount`;
 - `InterestDiscount`;
@@ -105,8 +106,8 @@ domain-wide workflow rather than a document/setting: services
 `PropertyTaxDueDateResolver`, `PropertyTaxBarcodeService`), the top-level
 calculator (`PropertyTaxCalculator`, as distinct from the unprefixed
 `FiscalYearAssessmentCalculator`/`AssessmentDetailCalculator` it composes),
-and enums (`RateSettingType`, `RateFilterType`, `RateCapType` — these are
-unprefixed too, matching the model convention, not the service one).
+and enums (`RateSettingType`, `ConceptRateFilterType`, `ConceptCapType` — these
+are unprefixed too, matching the model convention, not the service one).
 
 `PropertyTaxPaymentTransaction` and `PropertyTaxEconomicDestinationCode` have
 been retired during the property-tax refactor. Use `ElectronicPayment` for
@@ -136,8 +137,8 @@ Use Laravel conventions:
 - policies end in `Policy`;
 - form requests describe the action:
   `StoreTenantRequest`, `UpdateTenantRequest`;
-- enums describe the value set: `RateSettingType`, `RateFilterType`,
-  `RateCapType` (unprefixed, matching the model convention above).
+- enums describe the value set: `RateSettingType`, `ConceptRateFilterType`,
+  `ConceptCapType` (unprefixed, matching the model convention above).
 
 For new code, keep namespaces aligned with the path.
 
@@ -193,7 +194,7 @@ English plural table names:
 - `property_owners`;
 - `property_tax_assessments`;
 - `property_tax_assessment_details`;
-- `property_tax_rate_settings`.
+- `property_tax_concepts`.
 
 Columns should be explicit:
 

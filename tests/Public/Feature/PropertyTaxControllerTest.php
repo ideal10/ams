@@ -3,9 +3,14 @@
 namespace Tests\Public\Feature;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -61,6 +66,20 @@ class PropertyTaxControllerTest extends TenantTestCase
 
         $response->assertStatus(200);
         $response->assertInertia(fn ($page) => $page->missing('owners'));
+    }
+
+    public function test_show_includes_property_tax_modifier_lookups(): void
+    {
+        $property = PropertyFactory::new()->create();
+
+        $response = $this->get(route('public.property-tax.show', ['property' => $property->id], false));
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->has('lookups.propertyTypes')
+            ->has('lookups.economicDestinations')
+            ->has('lookups.fiscalUnitRanges')
+        );
     }
 
     public function test_show_includes_invoices_and_account_statements(): void
@@ -132,6 +151,84 @@ class PropertyTaxControllerTest extends TenantTestCase
         ], false));
 
         $response->assertStatus(404);
+    }
+
+    /**
+     * Regression test: AssessmentDetail::rate() was renamed to conceptRate()
+     * during the Concept/ConceptRate refactor, but this controller's download
+     * eager-loads ('assessments.details.rate') were never updated, so every
+     * invoice/account-statement PDF download threw a RelationNotFoundException.
+     * The 404 tests above never exercise this because they short-circuit
+     * before the eager-load runs.
+     */
+    public function test_download_invoice_returns_pdf_for_invoice_with_assessment_data(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $response = $this->get(route('public.property-tax.invoice.download', [
+            'property' => $property->id,
+            'invoice' => $invoice->id,
+        ], false));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_download_account_statement_returns_pdf_for_account_statement_with_assessment_data(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $response = $this->get(route('public.property-tax.account-statement.download', [
+            'property' => $property->id,
+            'account_statement' => $accountStatement->id,
+        ], false));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_show_flashes_generic_message_and_no_raw_exception_detail_on_calculation_failure(): void

@@ -29,7 +29,7 @@ use Money\Money;
  * @property int|null $interest_start_month
  * @property int|null $due_date_offset
  * @property bool $round_to_thousands
- * @property Collection<RateSetting> $rates
+ * @property Collection<Concept> $concepts
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
@@ -51,8 +51,8 @@ class Statute extends Model
         ];
     }
 
-    public function rates(): HasMany
+    public function concepts(): HasMany
     {
-        return $this->hasMany(RateSetting::class, 'statute_id');
+        return $this->hasMany(Concept::class, 'statute_id');
     }
 }

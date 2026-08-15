@@ -16,10 +16,13 @@ import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/H
 import { index as propertyTaxIndex, downloadInvoice, downloadAccountStatement } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { initiate } from '@/actions/App/Public/Http/Controllers/Page/ElectronicPaymentController';
 import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
+import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/shared/formatting/propertyTaxModifiers';
+import type { PropertyTaxModifierLookups } from '@/shared/formatting/propertyTaxModifiers';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
+import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
 import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
 import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
 
@@ -44,6 +47,7 @@ const props = defineProps<{
     paymentServices: PaymentService[],
     invoices: PropertyTaxInvoice[],
     accountStatements: PropertyTaxAccountStatement[],
+    lookups: PropertyTaxModifierLookups,
     title?: string,
 }>();
 
@@ -59,32 +63,28 @@ const filters = ref({
 const selectedYears = ref<number[]>([]);
 const paymentError = ref<string | null>(null);
 
-const capTypeLabels: Record<string, string> = {
-    prev_amount_percentage: 'Tope de % sobre el monto anterior',
-    prev_amount_percentage_increase: 'Tope de % de incremento',
-    law44_of_1990: 'Tope Ley 44 de 1990',
-    law1995_of_2019: 'Tope Ley 1995 de 2019',
-};
+const hoveredInfo = ref<{ title: string; lines: string[] } | null>(null);
+const infoPopoverPos = ref({ x: 0, y: 0 });
 
-function capDescription(cap: { type: string; values: number[] }): string {
-    const label = capTypeLabels[cap.type] ?? cap.type;
-    if (cap.type === 'prev_amount_percentage' || cap.type === 'prev_amount_percentage_increase') {
-        const percentage = cap.values[0] ?? '—';
-        return `${label}: el valor no puede superar un ${percentage}% respecto al año anterior.`;
-    }
-    return `${label}: límite legal aplicado a este cálculo.`;
+function showInfo(e: MouseEvent, title: string, lines: string[]) {
+    hoveredInfo.value = { title, lines };
+    infoPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
 }
 
-const hoveredCaps = ref<{ type: string; values: number[] }[] | null>(null);
-const capPopoverPos = ref({ x: 0, y: 0 });
-
-function showCapPopover(e: MouseEvent, caps: { type: string; values: number[] }[]) {
-    hoveredCaps.value = caps;
-    capPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
+function hideInfo() {
+    hoveredInfo.value = null;
 }
 
-function hideCapPopover() {
-    hoveredCaps.value = null;
+function showCapPopover(e: MouseEvent, detail: PropertyTaxAssessmentDetail) {
+    showInfo(e, 'Topes aplicados', buildCapAndMinValueLines(detail));
+}
+
+function showRatePopover(e: MouseEvent, detail: PropertyTaxAssessmentDetail) {
+    showInfo(e, 'Por qué esta tarifa', buildRateExplanationLines(detail, props.lookups));
+}
+
+function formatRateValueWithDivisor(detail: PropertyTaxAssessmentDetail): string {
+    return buildRateValueLabel(detail.concept_rate, formatDecimal);
 }
 const navigatingToGateway = ref(false);
 
@@ -388,30 +388,36 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                                 <i class="bi bi-arrow-return-right opacity-50"></i>
                                             </td>
                                             <td>
-                                                <div class="fw-medium">{{ formatRateType(detail.rate.type) }}</div>
+                                                <div class="fw-medium">{{ formatRateType(detail.type) }}</div>
                                                 <div class="opacity-75">
-                                                    {{ formatDecimal(detail.rate.value) }}<span v-if="detail.rate.divisor"> ÷ {{ formatDecimal(detail.rate.divisor) }}</span>
+                                                    {{ formatRateValueWithDivisor(detail) }}
+                                                    <i
+                                                        class="bi bi-info-circle opacity-75"
+                                                        style="cursor: help; font-size: 0.7rem;"
+                                                        @mouseenter="(e) => showRatePopover(e as MouseEvent, detail)"
+                                                        @mouseleave="hideInfo"
+                                                    ></i>
                                                 </div>
                                             </td>
                                             <td class="text-end">
                                                 <div v-if="detail.gross_value !== null">
                                                     <span class="opacity-75">Bruto:</span> {{ formatCurrency(detail.gross_value) }}
                                                     <i
-                                                        v-if="detail.applied_caps?.length"
+                                                        v-if="detail.applied_caps?.length || detail.min_value_applied"
                                                         class="bi bi-info-circle opacity-75"
                                                         style="cursor: help; font-size: 0.7rem;"
-                                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail.applied_caps!)"
-                                                        @mouseleave="hideCapPopover"
+                                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail)"
+                                                        @mouseleave="hideInfo"
                                                     ></i>
                                                 </div>
                                                 <div v-if="detail.net_value !== null">
                                                     <span class="opacity-75">Neto:</span> {{ formatCurrency(detail.net_value) }}
                                                     <i
-                                                        v-if="detail.applied_caps?.length"
+                                                        v-if="detail.applied_caps?.length || detail.min_value_applied"
                                                         class="bi bi-info-circle opacity-75"
                                                         style="cursor: help; font-size: 0.7rem;"
-                                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail.applied_caps!)"
-                                                        @mouseleave="hideCapPopover"
+                                                        @mouseenter="(e) => showCapPopover(e as MouseEvent, detail)"
+                                                        @mouseleave="hideInfo"
                                                     ></i>
                                                 </div>
                                             </td>
@@ -484,14 +490,14 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
 
     <Teleport to="body">
         <div
-            v-if="hoveredCaps"
+            v-if="hoveredInfo"
             class="card shadow border small p-2"
             style="position: fixed; z-index: 9999; pointer-events: none; max-width: 260px;"
-            :style="{ top: capPopoverPos.y + 'px', left: capPopoverPos.x + 'px' }"
+            :style="{ top: infoPopoverPos.y + 'px', left: infoPopoverPos.x + 'px' }"
         >
-            <div class="fw-semibold mb-1">Topes aplicados</div>
-            <div v-for="(cap, index) in hoveredCaps" :key="index" class="text-muted mb-1">
-                {{ capDescription(cap) }}
+            <div class="fw-semibold mb-1">{{ hoveredInfo.title }}</div>
+            <div v-for="(line, index) in hoveredInfo.lines" :key="index" class="text-muted mb-1">
+                {{ line }}
             </div>
         </div>
     </Teleport>

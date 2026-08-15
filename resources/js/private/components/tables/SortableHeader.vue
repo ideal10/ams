@@ -15,8 +15,15 @@ const iconClass = () => {
 };
 </script>
 
+<style scoped>
+.sortable-th {
+    cursor: pointer;
+    user-select: none;
+}
+</style>
+
 <template>
-    <th class="sortable-header" style="cursor:pointer; user-select:none;" @click="$emit('sort', column)">
+    <th class="sortable-th" @click="$emit('sort', column)">
         {{ label }}
         <i :class="iconClass()" class="ms-1 small"></i>
     </th>

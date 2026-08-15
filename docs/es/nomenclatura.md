@@ -59,9 +59,10 @@ ambiguos:
 - `PropertyOwner`;
 - `PropertyType`;
 - `Statute` (`Treasury\PropertyTax\Statute`);
-- `RateSetting`;
-- `RateFilter`;
-- `RateCap`;
+- `Concept`;
+- `ConceptRate`;
+- `ConceptRateFilter`;
+- `ConceptCap`;
 - `EconomicDestination`;
 - `IncentiveDiscount`;
 - `InterestDiscount`;
@@ -98,9 +99,9 @@ documento/configuración: servicios (`PropertyTaxCalculationService`,
 `PropertyTaxBarcodeService`), el calculador de nivel superior
 (`PropertyTaxCalculator`, distinto de los sin prefijo
 `FiscalYearAssessmentCalculator`/`AssessmentDetailCalculator` que compone), y
-los enums (`RateSettingType`, `RateFilterType`, `RateCapType` — estos también
-van sin prefijo, siguiendo la convención de los modelos, no la de los
-servicios).
+los enums (`RateSettingType`, `ConceptRateFilterType`, `ConceptCapType` —
+estos también van sin prefijo, siguiendo la convención de los modelos, no la
+de los servicios).
 
 `PropertyTaxPaymentTransaction` y `PropertyTaxEconomicDestinationCode` fueron
 retirados durante el refactor de impuesto predial. Usar `ElectronicPayment`
@@ -132,8 +133,8 @@ Seguir las convenciones de Laravel:
 - **Form Requests:** describen la acción → `StoreTenantRequest`,
   `UpdateTenantRequest`
 - **Enums:** describen el conjunto de valores → `RateSettingType`,
-  `RateFilterType`, `RateCapType` (sin prefijo, igual que la convención de
-  modelos anterior)
+  `ConceptRateFilterType`, `ConceptCapType` (sin prefijo, igual que la
+  convención de modelos anterior)
 
 Para código nuevo, mantener el namespace alineado con la ruta:
 

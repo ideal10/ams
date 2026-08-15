@@ -5,7 +5,7 @@ namespace Tests\Private\Unit;
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\InterestRate;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Services\Treasury\ElectronicPaymentService;
@@ -35,15 +35,14 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'applies_from_year' => 2026,
         ]);
 
-        RateSetting::create([
+        $concept = Concept::create([
             'type' => 'property',
-            'value' => 10,
-            'divisor' => 1000,
             'has_incentive_discount' => false,
             'has_interest' => false,
             'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         InterestRate::create([
             'applies_in_year' => 2026,

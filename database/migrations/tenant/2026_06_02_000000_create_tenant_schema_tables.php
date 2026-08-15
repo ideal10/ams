@@ -211,7 +211,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('property_tax_rate_filters', function (Blueprint $table) {
+        Schema::create('property_tax_concept_rate_filters', function (Blueprint $table) {
             $table->id();
             $table->string('type');
             $table->json('values');
@@ -219,7 +219,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('property_tax_rate_caps', function (Blueprint $table) {
+        Schema::create('property_tax_concept_caps', function (Blueprint $table) {
             $table->id();
             $table->string('type');
             $table->json('values');
@@ -228,31 +228,55 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('property_tax_rate_settings', function (Blueprint $table) {
+        Schema::create('property_tax_concepts', function (Blueprint $table) {
             $table->id();
             $table->boolean('is_active')->default(true);
             $table->string('type');
-            $table->decimal('value', 8, 2);
             $table->decimal('min_value', 8, 2)->nullable();
-            $table->decimal('divisor', 8, 2)->nullable();
-            $table->year('applies_from_year');
-            $table->year('applies_to_year')->nullable();
-            $table->smallInteger('applies_from_month');
-            $table->smallInteger('applies_to_month')->nullable();
             $table->boolean('has_incentive_discount')->default(false);
             $table->boolean('has_interest')->default(true);
             $table->boolean('has_interest_discount')->default(true);
             $table->foreignId('statute_id')->constrained('property_tax_statutes')->cascadeOnUpdate()->cascadeOnDelete();
-            $table->unsignedBigInteger('parent_rate_id')->nullable();
-            $table->string('parent_rate_type')->nullable();
+            $table->unsignedBigInteger('parent_concept_id')->nullable();
+            $table->string('parent_concept_type')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });
 
-        Schema::create('property_tax_rate_modifiers', function (Blueprint $table) {
+        Schema::create('property_tax_concept_rates', function (Blueprint $table) {
             $table->id();
-            $table->morphs('modifier');
-            $table->foreignId('rate_id')->constrained('property_tax_rate_settings')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->decimal('value', 8, 2);
+            $table->decimal('divisor', 8, 2)->nullable();
+            // A rate's primary reason for existing alongside sibling rates on the
+            // same Concept is its filters (different property segments paying
+            // different amounts), not a fiscal period — so the applicability
+            // window is optional/exceptional: a rate with no window applies
+            // indefinitely.
+            $table->year('applies_from_year')->nullable();
+            $table->year('applies_to_year')->nullable();
+            $table->smallInteger('applies_from_month')->nullable();
+            $table->smallInteger('applies_to_month')->nullable();
+            $table->foreignId('concept_id')->constrained('property_tax_concepts')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->timestamps();
+        });
+
+        Schema::create('property_tax_concept_applied_caps', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('concept_id')->constrained('property_tax_concepts')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->foreignId('concept_cap_id')->constrained('property_tax_concept_caps')->cascadeOnUpdate()->cascadeOnDelete();
+            $table->timestamps();
+        });
+
+        Schema::create('property_tax_concept_rate_applied_filters', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('concept_rate_id')
+                ->constrained('property_tax_concept_rates')
+                ->name('concept_rate_applied_filters_rate_id_foreign')
+                ->cascadeOnUpdate()->cascadeOnDelete();
+            $table->foreignId('concept_rate_filter_id')
+                ->constrained('property_tax_concept_rate_filters')
+                ->name('concept_rate_applied_filters_filter_id_foreign')
+                ->cascadeOnUpdate()->cascadeOnDelete();
             $table->timestamps();
         });
 
@@ -537,7 +561,7 @@ return new class extends Migration
             $table->decimal('interest_discount', 29, 2)->nullable();
             $table->decimal('total', 29, 2);
             $table->json('applied_caps')->nullable();
-            $table->foreignId('rate_id')->nullable()->constrained('property_tax_rate_settings')->cascadeOnUpdate()->nullOnDelete();
+            $table->foreignId('concept_rate_id')->nullable()->constrained('property_tax_concept_rates')->cascadeOnUpdate()->nullOnDelete();
             $table->ulid('assessment_id');
             $table->softDeletes();
             $table->timestamps();
@@ -681,10 +705,12 @@ return new class extends Migration
         Schema::dropIfExists('property_tax_authorized_invoices');
         Schema::dropIfExists('property_tax_account_statements');
         Schema::dropIfExists('property_tax_mass_account_statement_generations');
-        Schema::dropIfExists('property_tax_rate_modifiers');
-        Schema::dropIfExists('property_tax_rate_settings');
-        Schema::dropIfExists('property_tax_rate_caps');
-        Schema::dropIfExists('property_tax_rate_filters');
+        Schema::dropIfExists('property_tax_concept_rate_applied_filters');
+        Schema::dropIfExists('property_tax_concept_applied_caps');
+        Schema::dropIfExists('property_tax_concept_rates');
+        Schema::dropIfExists('property_tax_concepts');
+        Schema::dropIfExists('property_tax_concept_caps');
+        Schema::dropIfExists('property_tax_concept_rate_filters');
         Schema::dropIfExists('property_tax_statutes');
         Schema::dropIfExists('property_tax_interest_discounts');
         Schema::dropIfExists('property_tax_incentive_discounts');

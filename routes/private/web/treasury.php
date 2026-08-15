@@ -150,23 +150,26 @@ Route::name('treasury.')->prefix('treasury')
             Route::patch('statutes/{statute}/active_toggle', [PropertyTax\StatuteController::class, 'activeToggle'])
                 ->name('statutes.active_toggle');
 
-            Route::resource('rate_settings', PropertyTax\RateSettingController::class)
+            Route::resource('concepts', PropertyTax\ConceptController::class)
+                ->except(['show']);
+            Route::resource('concepts.rates', PropertyTax\ConceptRateController::class)
+                ->shallow()
+                ->except(['index', 'show']);
+
+            Route::resource('concept_rate_filters', PropertyTax\ConceptRateFilterController::class)
                 ->except(['show']);
 
-            Route::resource('rate_filters', PropertyTax\RateFilterController::class)
+            Route::resource('concept_caps', PropertyTax\ConceptCapController::class)
                 ->except(['show']);
-
-            Route::resource('rate_caps', PropertyTax\RateCapController::class)
-                ->except(['show']);
-            Route::patch('rate_settings/{rate_setting}/active_toggle', [PropertyTax\RateSettingController::class, 'activeToggle'])
-                ->name('rate_settings.active_toggle');
+            Route::patch('concepts/{concept}/active_toggle', [PropertyTax\ConceptController::class, 'activeToggle'])
+                ->name('concepts.active_toggle');
 
             Route::get('statutes/{statute}/debug', [PropertyTax\StatuteController::class, 'debug'])
                 ->name('statutes.debug');
-            Route::post('rate_filters/{rate_filter}/debug', [PropertyTax\RateFilterController::class, 'debug'])
-                ->name('rate_filters.debug');
-            Route::post('rate_caps/{rate_cap}/debug', [PropertyTax\RateCapController::class, 'debug'])
-                ->name('rate_caps.debug');
+            Route::post('concept_rate_filters/{concept_rate_filter}/debug', [PropertyTax\ConceptRateFilterController::class, 'debug'])
+                ->name('concept_rate_filters.debug');
+            Route::post('concept_caps/{concept_cap}/debug', [PropertyTax\ConceptCapController::class, 'debug'])
+                ->name('concept_caps.debug');
 
             Route::resource('incentive_discounts', PropertyTax\IncentiveDiscountController::class)
                 ->except(['show']);

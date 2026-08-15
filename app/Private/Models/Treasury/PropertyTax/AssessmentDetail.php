@@ -27,9 +27,11 @@ use Money\Money;
  * @property Money $total Final amount owed: net_value + interest - interest_discount.
  * @property array<int, array{type: string, values: array}>|null $applied_caps The rate caps that fired for this detail, snapshotted at calculation time.
  * @property-read Money $net_amount The net taxable amount (net_value, or value minus incentive discount for legacy rows without one).
- * @property RateSetting $rate The property tax rate used when calculating this assessment.
+ * @property-read string|null $pre_floor_net_value The taxable amount before the concept's min_value floor was applied (value minus incentive discount).
+ * @property-read bool $min_value_applied Whether the concept's min_value floor overrode the naturally-calculated net value.
+ * @property ConceptRate $conceptRate The property tax concept rate used when calculating this assessment.
  * @property Assessment $assessment The property tax assessment this detail is associated with.
- * @property int $rate_id The ID of the property tax rate setting used when calculating this assessment.
+ * @property int $concept_rate_id The ID of the property tax concept rate used when calculating this assessment.
  * @property int $assessment_id The ID of the property tax assessment this detail is associated with.
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -67,7 +69,9 @@ class AssessmentDetail extends Model
         ];
     }
 
-    protected $with = ['rate'];
+    protected $appends = ['pre_floor_net_value', 'min_value_applied'];
+
+    protected $with = ['conceptRate.concept', 'conceptRate.filters'];
 
     protected function netAmount(): Attribute
     {
@@ -76,9 +80,29 @@ class AssessmentDetail extends Model
         );
     }
 
-    public function rate(): BelongsTo
+    protected function preFloorNetValue(): Attribute
     {
-        return $this->belongsTo(RateSetting::class, 'rate_id');
+        return Attribute::make(
+            get: fn (): ?string => $this->value === null
+                ? null
+                : MoneyFactory::toDecimalString($this->value->subtract($this->incentive_discount ?? MoneyFactory::zero())),
+        );
+    }
+
+    protected function minValueApplied(): Attribute
+    {
+        return Attribute::make(
+            get: function (): bool {
+                $minValue = $this->conceptRate?->concept?->min_value;
+
+                return $minValue !== null && $this->net_value !== null && $this->net_value->equals($minValue);
+            },
+        );
+    }
+
+    public function conceptRate(): BelongsTo
+    {
+        return $this->belongsTo(ConceptRate::class, 'concept_rate_id');
     }
 
     public function assessment(): BelongsTo

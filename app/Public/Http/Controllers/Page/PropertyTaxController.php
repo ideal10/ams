@@ -4,9 +4,12 @@ namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Shared\Services\PiiRedactor;
@@ -110,6 +113,11 @@ class PropertyTaxController extends Controller
             'paymentServices' => $paymentServices,
             'invoices' => $invoices,
             'accountStatements' => $accountStatements,
+            'lookups' => [
+                'propertyTypes' => PropertyType::orderBy('name')->get(['id', 'name', 'code']),
+                'economicDestinations' => EconomicDestination::orderBy('name')->get(['id', 'name']),
+                'fiscalUnitRanges' => FiscalUnitRange::orderBy('name')->get(['id', 'name']),
+            ],
         ]);
     }
 
@@ -117,7 +125,7 @@ class PropertyTaxController extends Controller
     {
         abort_if($invoice->property_id !== $property->id, 404);
 
-        $invoice->load('assessments.details.rate', 'assessments.record', 'property');
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
 
         return Pdf::view('pdf.treasury.property-tax.Invoice', [
             'property' => $property,
@@ -132,7 +140,7 @@ class PropertyTaxController extends Controller
     {
         abort_if($account_statement->property_id !== $property->id, 404);
 
-        $account_statement->load('assessments.details.rate', 'assessments.record', 'property');
+        $account_statement->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
 
         return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
             'property' => $property,

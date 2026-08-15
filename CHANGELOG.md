@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.16] - 2026-08-15
+
+refactor(treasury): introduce Concept and ConceptRate models
+
+- RateSetting renamed Concept with ConceptRate extracted; assessment details link to ConceptRate; schema squashed into the tenant migration.
+- ConceptRateController, rates UI rebranded from vigencias to tarifas, cap details in popovers and updated PDF templates.
+- migrate:dfu supports tenant re-migration; tenant storage directory deleted with the tenant.
+
 ## [0.2.15] - 2026-08-09
 
 feat(treasury): add Money value object and eCollect ERP Agent

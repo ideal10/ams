@@ -6,7 +6,7 @@ import { index as interestRatesIndex } from '@/actions/App/Private/Http/Controll
 import { index as interestDiscountsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
 import { index as incentiveDiscountsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
 import { index as statutesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
-import { index as rateSettingsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/RateSettingController';
+import { index as conceptsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
 </script>
 
 <template>
@@ -28,7 +28,7 @@ import { index as rateSettingsIndex } from '@/actions/App/Private/Http/Controlle
                 <Link class="list-group-item list-group-item-action" :href="statutesIndex()">
                     Estatutos prediales
                 </Link>
-                <Link class="list-group-item list-group-item-action" :href="rateSettingsIndex()">
+                <Link class="list-group-item list-group-item-action" :href="conceptsIndex()">
                     Tarifas prediales
                 </Link>
             </div>

@@ -37,27 +37,23 @@ function open(property: Property) {
 
         <div class="card-pub mb-3">
             <label class="field-label" for="filter-search">Buscar predio</label>
-            <div class="position-relative">
-                <i
-                    class="bi bi-search"
-                    style="position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--priv-slate-400);"
-                ></i>
+            <div class="priv-search-wrap">
+                <i class="bi bi-search priv-search-icon"></i>
                 <input
                     id="filter-search"
                     v-model="state.search"
                     type="search"
                     class="form-control"
-                    style="padding-left: 2rem;"
                     placeholder="Matrícula, cédula catastral, propietario o dirección"
                 >
             </div>
-            <div class="form-text" style="font-size: 0.75rem;">
+            <div class="form-text small">
                 Busca por matrícula inmobiliaria, cédula catastral, nombre del propietario o dirección.
             </div>
         </div>
 
         <div v-if="properties.data.length > 0" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-            <div v-for="property in properties.data" :key="property.id" class="col" @dblclick="open(property)">
+            <div v-for="property in properties.data" :key="property.id" class="col" @click="open(property)">
                 <PropertyResultCard :property></PropertyResultCard>
             </div>
         </div>
@@ -71,9 +67,5 @@ function open(property: Property) {
             <LengthAwarePaginatorLinks :paginator="properties"></LengthAwarePaginatorLinks>
         </div>
 
-        <p v-if="properties.data.length > 0" class="text-muted-priv small text-center mt-2 mb-0">
-            <i class="bi bi-info-circle me-1"></i>
-            Haz doble clic sobre un predio para ver su detalle.
-        </p>
     </Layout>
 </template>

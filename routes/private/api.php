@@ -11,12 +11,12 @@ use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AgreementController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AgreementPaymentController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AssessmentController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AuthorizedInvoiceController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\ConceptController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\ExogenaReportController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\InvoiceController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PaymentReceiptController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
-use App\Private\Http\Controllers\Api\Financiero\PropertyTax\RateSettingController;
 use App\Private\Http\Controllers\Api\WompiWebhookController;
 use Illuminate\Support\Facades\Route;
 use Tighten\Ziggy\Ziggy;
@@ -62,7 +62,7 @@ Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_s
         Route::post('agreement-payments', [AgreementPaymentController::class, 'store'])->name('agreement-payments.store');
         Route::delete('agreement-payments/{consecutive}', [AgreementPaymentController::class, 'destroy'])->name('agreement-payments.destroy');
         Route::get('exogena-1476', [ExogenaReportController::class, 'index'])->name('exogena-1476.index');
-        Route::get('rate-settings/environmental', [RateSettingController::class, 'environmental'])->name('rate-settings.environmental');
+        Route::get('concepts/environmental', [ConceptController::class, 'environmental'])->name('concepts.environmental');
     });
 
     Route::prefix('payroll')->name('payroll.')->group(function () {

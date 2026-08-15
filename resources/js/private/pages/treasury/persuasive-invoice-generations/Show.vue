@@ -55,6 +55,10 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 }
 </script>
 
+<style scoped>
+.log-timestamp { font-size: 0.8em; }
+</style>
+
 <template>
     <Layout title="Generación de Facturas Persuasivas">
         <div class="card mb-4">
@@ -148,7 +152,7 @@ if (generation.state === 'pending' || generation.state === 'processing') {
                             </td>
                             <td>{{ entry.cadastral_code }}</td>
                             <td>{{ entry.message }}</td>
-                            <td class="text-muted text-nowrap pe-3" style="font-size: 0.8em">{{ entry.timestamp }}</td>
+                            <td class="text-muted text-nowrap pe-3 log-timestamp">{{ entry.timestamp }}</td>
                         </tr>
                     </template>
                 </ResourceTable>

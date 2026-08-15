@@ -1,4 +1,5 @@
 @import './shared.scss';
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 #private-app {
     margin: 0;
@@ -6,14 +7,14 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background-color: #ffffff;
 
-    // Design tokens ported from public.scss (#public-app), same emerald/slate scale
-    // and shadow system, kept light-only and denser (smaller radii/paddings/type)
-    // to suit private's data-heavy staff screens.
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+
     --priv-emerald-50:  #ecfdf5;
     --priv-emerald-100: #d1fae5;
     --priv-emerald-200: #a7f3d0;
+    --priv-emerald-300: #6ee7b7;
     --priv-emerald-500: #10b981;
     --priv-emerald-600: #059669;
     --priv-emerald-700: #047857;
@@ -21,26 +22,44 @@
 
     --priv-slate-50:  #f8fafc;
     --priv-slate-100: #f1f5f9;
+    --priv-slate-200: #e2e8f0;
+    --priv-slate-300: #cbd5e1;
     --priv-slate-400: #94a3b8;
     --priv-slate-500: #64748b;
     --priv-slate-600: #475569;
     --priv-slate-700: #334155;
+    --priv-slate-800: #1e293b;
     --priv-slate-900: #0f172a;
 
     --priv-surface: #ffffff;
+    --priv-canvas: #f1f5f9;
     --priv-border: #dde2ea;
 
     --priv-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
     --priv-shadow-md: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
     --priv-shadow-emerald: 0 4px 10px -4px rgba(5, 150, 105, 0.4);
 
+    background-color: var(--priv-canvas);
+
+    h1, h2, h3, h4, h5, h6 {
+        color: var(--priv-slate-900);
+    }
+
     // Cards
     .card-pub {
         background-color: var(--priv-surface);
         border: 1px solid var(--priv-border);
-        border-radius: 10px;
-        padding: 0.8rem 1rem;
+        border-radius: 12px;
+        padding: 1.1rem 1.25rem;
         box-shadow: var(--priv-shadow-sm);
+    }
+
+    .card-pub-header {
+        margin: -1.1rem -1.25rem 1rem;
+        padding: 0.75rem 1.25rem;
+        border-bottom: 1px solid var(--priv-border);
+        background: linear-gradient(180deg, var(--priv-slate-50) 0%, var(--priv-surface) 100%);
+        border-radius: 12px 12px 0 0;
     }
 
     .card-pub-interactive {
@@ -54,12 +73,34 @@
     }
 
     // Typography
-    .field-label {
-        display: block;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        color: var(--priv-slate-700);
-        margin-bottom: 0.3rem;
+    .heading-page {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .heading-section {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .heading-card {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .lead-priv {
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--priv-slate-600);
+        margin: 0;
     }
 
     .page-eyebrow {
@@ -71,11 +112,12 @@
         margin-bottom: 0.2rem;
     }
 
-    .heading-card {
-        font-size: 0.9375rem;
-        font-weight: 700;
-        color: var(--priv-slate-900);
-        margin: 0;
+    .field-label {
+        display: block;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--priv-slate-700);
+        margin-bottom: 0.3rem;
     }
 
     .text-muted-priv {
@@ -135,7 +177,7 @@
     // Tables — same wrapper/header treatment as public, tighter row padding
     .table-pub-wrapper {
         border: 1px solid var(--priv-border);
-        border-radius: 10px;
+        border-radius: 12px;
         overflow: hidden;
         background-color: var(--priv-surface);
         box-shadow: var(--priv-shadow-sm);
@@ -244,19 +286,21 @@
 
     .card {
         border-color: var(--priv-border);
-        border-radius: 10px;
+        border-radius: 12px;
         box-shadow: var(--priv-shadow-sm);
+        background-color: var(--priv-surface);
     }
 
     .card-header {
-        background: linear-gradient(180deg, var(--priv-slate-50) 0%, #ffffff 100%);
+        background: linear-gradient(180deg, var(--priv-slate-50) 0%, var(--priv-surface) 100%);
         border-bottom-color: var(--priv-border);
+        border-radius: 12px 12px 0 0 !important;
     }
 
     // Legacy shared <Table> component (class table-blue) + any raw `.table`
     .table-responsive {
         border: 1px solid var(--priv-border);
-        border-radius: 10px;
+        border-radius: 12px;
         overflow: hidden;
         box-shadow: var(--priv-shadow-sm);
     }
@@ -332,19 +376,13 @@
         border: 1px solid #bfdbfe;
     }
 
-    // Alerts — softened borders/radius, same semantic colors
-    .alert {
-        border-radius: 10px;
-        font-size: 0.875rem;
-    }
-
     // Buttons — every variant except the toolbar's .btn-action, which is
     // explicitly left untouched (ActionButtons.vue and FormPage.vue both
     // use it).
     .btn:not(.btn-action) {
-        border-radius: 7px;
+        border-radius: 8px;
         font-weight: 500;
-        font-size: 0.8125rem;
+        font-size: 0.875rem;
     }
 
     .btn-outline-secondary:not(.btn-action) {
@@ -471,11 +509,17 @@
         color: var(--priv-slate-600);
     }
 
+    // Action buttons ribbon (layout section above content)
+    #actions {
+        background-color: var(--priv-surface);
+        border-bottom: 1px solid var(--priv-border);
+    }
+
     // Filter/toolbar bar
     .page-toolbar {
         background-color: var(--priv-surface);
         border: 1px solid var(--priv-border);
-        border-radius: 10px;
+        border-radius: 12px;
         box-shadow: var(--priv-shadow-sm);
         margin-bottom: 0.9rem;
     }
@@ -483,8 +527,246 @@
     // Empty/loading state panels
     .border.rounded.bg-light-subtle {
         border-color: var(--priv-border) !important;
-        border-radius: 10px !important;
+        border-radius: 12px !important;
         background-color: var(--priv-slate-50) !important;
+    }
+
+    // Alert styling
+    .alert {
+        border-radius: 10px;
+        font-size: 0.875rem;
+    }
+
+    // Navbar — light/emerald bar replacing Bootstrap dark navbar
+    .priv-navbar {
+        background-color: rgba(255, 255, 255, 0.92);
+        backdrop-filter: saturate(140%) blur(8px);
+        -webkit-backdrop-filter: saturate(140%) blur(8px);
+        border-bottom: 1px solid var(--priv-slate-200);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0 1.25rem;
+        min-height: 3.25rem;
+    }
+
+    .priv-navbar__left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .priv-navbar__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        flex-shrink: 0;
+        text-decoration: none;
+    }
+
+    .priv-navbar__mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--priv-emerald-500), var(--priv-emerald-700));
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.875rem;
+        letter-spacing: 0.02em;
+        flex-shrink: 0;
+    }
+
+    .priv-navbar__name {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+    }
+
+    .priv-navbar__nav {
+        display: flex;
+        align-items: center;
+        gap: 0.15rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .priv-nav-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: none;
+        border: none;
+        color: var(--priv-slate-600);
+        font-size: 0.875rem;
+        font-weight: 500;
+        padding: 0.4rem 0.65rem;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: color 0.12s ease, background-color 0.12s ease;
+        white-space: nowrap;
+
+        &:hover, &.show {
+            color: var(--priv-emerald-700);
+            background-color: var(--priv-emerald-50);
+        }
+
+        &::after {
+            content: '';
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-left: 0.27em solid transparent;
+            border-right: 0.27em solid transparent;
+            border-top: 0.3em solid currentColor;
+            margin-left: 0.15rem;
+        }
+    }
+
+    .priv-navbar__right {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-shrink: 0;
+    }
+
+    .priv-navbar__user {
+        font-size: 0.8125rem;
+        color: var(--priv-slate-500);
+        white-space: nowrap;
+    }
+
+    .priv-nav-section-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--priv-slate-500);
+        margin-bottom: 0.35rem;
+        display: block;
+    }
+
+    // Utility: status dot indicators
+    .status-dot {
+        display: inline-block;
+        width: 1rem;
+        height: 1rem;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    .status-dot--sm {
+        display: inline-block;
+        width: 0.75rem;
+        height: 0.75rem;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    .status-dot--xs {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    // Utility: extra-small badge
+    .badge-xs {
+        font-size: 0.7rem;
+        padding: 0.1rem 0.45rem;
+        line-height: 1.4;
+    }
+
+    // Utility: search input with icon
+    .priv-search-wrap {
+        position: relative;
+
+        .priv-search-icon {
+            position: absolute;
+            left: 0.7rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--priv-slate-400);
+            pointer-events: none;
+            font-size: 0.875rem;
+        }
+
+        .form-control {
+            padding-left: 2.1rem;
+        }
+    }
+
+    // Component: InfoCard internal classes
+    .info-card__head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.75rem;
+        border-bottom: 1px solid var(--priv-slate-100);
+    }
+
+    .info-card__icon {
+        font-size: 1rem;
+        color: var(--priv-emerald-700);
+        flex-shrink: 0;
+    }
+
+    // Component: PropertyResultCard internal classes
+    .priv-card-meta {
+        font-size: 0.8125rem;
+        color: var(--priv-slate-500);
+    }
+
+    .priv-card-footer {
+        font-size: 0.8125rem;
+        color: var(--priv-slate-500);
+        padding-top: 0.6rem;
+        margin-top: 0.5rem;
+        border-top: 1px solid var(--priv-slate-100);
+    }
+
+    // Clickable card header toggle
+    .card-header-toggle {
+        cursor: pointer;
+        user-select: none;
+    }
+}
+
+// Utility: cap/rate tooltip popover panel. Unscoped (not nested inside
+// #private-app) because <Teleport to="body"> moves it OUT of #private-app —
+// a scoped selector or var(--priv-*) custom properties (only defined on
+// #private-app) would silently fail to apply to the teleported element,
+// leaving it unpositioned (renders in normal flow at the bottom of the page).
+.priv-cap-tooltip {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    max-width: 260px;
+    font-size: 0.875rem;
+    background-color: #ffffff;
+    border: 1px solid #dde2ea;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    padding: 0.7rem 0.85rem;
+    color: #1e293b;
+
+    // .text-muted-priv is itself scoped to #private-app, so it wouldn't
+    // apply here either — same fix as above, kept local to this component.
+    .text-muted-priv {
+        color: #64748b !important;
     }
 }
 

@@ -22,7 +22,7 @@ RUN echo "Acquire::http::Pipeline-Depth 0;" > /etc/apt/apt.conf.d/99custom && \
 # Base dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gnupg gosu lsb-release curl ca-certificates zip unzip git supervisor sqlite3 \
-    libcap2-bin libpng-dev python3 dnsutils librsvg2-bin fswatch ffmpeg nano software-properties-common
+    libcap2-bin libpng-dev python3 dnsutils librsvg2-bin fswatch ffmpeg nano software-properties-common just
 
 # PHP (Ondrej PPA)
 RUN LC_ALL=C.UTF-8 add-apt-repository ppa:ondrej/php \

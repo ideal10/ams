@@ -3,37 +3,39 @@
 namespace App\Private\Calculators\Treasury\PropertyTax;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
-use App\Private\Models\Treasury\PropertyTax\RateSetting;
+use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use App\Private\Support\Money\MoneyFactory;
 use Money\Money;
 
 class AssessmentDetailCalculator
 {
-    public function calculate(RateSetting $rate_setting, CalculationContext $context): DetailCalculationResult
+    public function calculate(Concept $concept, CalculationContext $context): DetailCalculationResult
     {
-        $gross_value = $this->calculateValue($rate_setting, $context);
+        $resolved_rate = $concept->requireResolvedRate();
+        $gross_value = $this->calculateValue($concept, $context, $resolved_rate);
 
         $value = $gross_value;
         $applied_caps = [];
 
-        foreach ($rate_setting->caps as $cap) {
+        foreach ($concept->caps as $cap) {
             $callable = $cap->type->callable();
-            if ($callable($value, $cap->values, $rate_setting, $context)) {
+            if ($callable($value, $cap->values, $concept, $context)) {
                 $applied_caps[] = $cap;
             }
         }
 
-        $incentive_discount = $this->calculateIncentiveDiscount($rate_setting, $context, $value);
-        $net_value = $this->applyMinValue($rate_setting, $value, $incentive_discount);
+        $incentive_discount = $this->calculateIncentiveDiscount($concept, $context, $value);
+        $net_value = $this->applyMinValue($concept, $value, $incentive_discount);
 
-        $interest = $this->calculateInterest($rate_setting, $context, $net_value);
-        $interest_discount = $this->calculateInterestDiscount($rate_setting, $context, $interest);
+        $interest = $this->calculateInterest($concept, $context, $net_value);
+        $interest_discount = $this->calculateInterestDiscount($concept, $context, $interest);
         $discounted_interest = ($interest ?? MoneyFactory::zero())->subtract($interest_discount ?? MoneyFactory::zero());
 
         return new DetailCalculationResult(
-            rateSetting: $rate_setting,
+            conceptRate: $resolved_rate,
             appliedCaps: $applied_caps,
-            type: $rate_setting->type,
+            type: $concept->type,
             grossValue: $gross_value,
             value: $value,
             incentiveDiscount: $incentive_discount,
@@ -44,49 +46,74 @@ class AssessmentDetailCalculator
         );
     }
 
-    public function calculateDiscounted(RateSetting $rate_setting, CalculationContext $context): Money
+    public function calculateDiscounted(Concept $concept, CalculationContext $context): Money
     {
-        $value = $this->calculateValue($rate_setting, $context);
+        $value = $this->calculateValue($concept, $context, $concept->requireResolvedRate());
 
-        foreach ($rate_setting->caps as $cap) {
+        foreach ($concept->caps as $cap) {
             $callable = $cap->type->callable();
-            $callable($value, $cap->values, $rate_setting, $context);
+            $callable($value, $cap->values, $concept, $context);
         }
 
-        $incentive_discount = $this->calculateIncentiveDiscount($rate_setting, $context, $value);
+        $incentive_discount = $this->calculateIncentiveDiscount($concept, $context, $value);
 
-        return $this->applyMinValue($rate_setting, $value, $incentive_discount);
+        return $this->applyMinValue($concept, $value, $incentive_discount);
     }
 
-    protected function calculateValue(RateSetting $rate_setting, CalculationContext $context): Money
+    protected function calculateValue(Concept $concept, CalculationContext $context, ConceptRate $resolved): Money
     {
-        $amount = $this->getBaseAmount($rate_setting, $context);
-        $divisor = (float) ($rate_setting->divisor ?? 1.0);
+        $amount = $this->getBaseAmount($concept, $context);
+        $divisor = (float) ($resolved->divisor ?? 1.0);
 
         if ($divisor === 0.0) {
             throw new PropertyTaxCalculationException(
-                'exceptions.private.treasury.zero_rate_setting_divisor',
-                ['type' => $rate_setting->type]
+                'exceptions.private.treasury.zero_concept_divisor',
+                ['type' => $concept->type]
             );
         }
 
         return $amount
-            ->multiply((string) $rate_setting->value, Money::ROUND_HALF_UP)
-            ->divide((string) $rate_setting->divisor, Money::ROUND_HALF_UP);
+            ->multiply((string) $resolved->value, Money::ROUND_HALF_UP)
+            ->divide((string) $resolved->divisor, Money::ROUND_HALF_UP);
     }
 
-    protected function getBaseAmount(RateSetting $rate_setting, CalculationContext $context): Money
+    protected function getBaseAmount(Concept $concept, CalculationContext $context): Money
     {
-        if ($rate_setting->parent !== null) {
-            return $this->calculateDiscounted($rate_setting->parent, $context);
+        if ($concept->parent_concept_id !== null) {
+            $parent = $context->findResolvedConcept($concept->parent_concept_id);
+
+            if ($parent === null) {
+                $bare_parent = $concept->parent;
+
+                if ($bare_parent !== null) {
+                    $matching_rates = $bare_parent->rates()
+                        ->inYearRange((int) $context->record->fiscal_year)
+                        ->get();
+
+                    if ($matching_rates->count() > 1) {
+                        throw new PropertyTaxCalculationException(
+                            'exceptions.private.treasury.multiple_applicable_concepts',
+                            ['type' => $bare_parent->type, 'fiscal_year' => $context->record->fiscal_year]
+                        );
+                    }
+
+                    if ($matching_rates->count() === 1) {
+                        $parent = $bare_parent->withResolvedRate($matching_rates->first());
+                    }
+                }
+            }
+
+            if ($parent !== null) {
+                return $this->calculateDiscounted($parent, $context);
+            }
         }
 
-        if ($rate_setting->parent_rate_type !== null) {
-            $parent_rate_setting = collect($context->rateSettings)
-                ->firstWhere('type', $rate_setting->parent_rate_type);
+        if ($concept->parent_concept_type !== null) {
+            $parent_concept = collect($context->concepts)
+                ->firstWhere('type', $concept->parent_concept_type);
 
-            if ($parent_rate_setting instanceof RateSetting) {
-                return $this->calculateDiscounted($parent_rate_setting, $context);
+            if ($parent_concept instanceof Concept) {
+                return $this->calculateDiscounted($parent_concept, $context);
             }
         }
 
@@ -94,11 +121,11 @@ class AssessmentDetailCalculator
     }
 
     protected function calculateIncentiveDiscount(
-        RateSetting $rate_setting,
+        Concept $concept,
         CalculationContext $context,
         Money $value,
     ): ?Money {
-        if (! $rate_setting->has_incentive_discount ||
+        if (! $concept->has_incentive_discount ||
             ! $context->incentiveDiscountEnabled ||
             $context->incentiveDiscount === null
         ) {
@@ -111,11 +138,11 @@ class AssessmentDetailCalculator
     }
 
     protected function calculateInterest(
-        RateSetting $rate_setting,
+        Concept $concept,
         CalculationContext $context,
         Money $net_value,
     ): ?Money {
-        if (! $rate_setting->has_interest ||
+        if (! $concept->has_interest ||
             ! $context->interestEnabled ||
             $context->interestCalculator === null
         ) {
@@ -126,11 +153,11 @@ class AssessmentDetailCalculator
     }
 
     protected function calculateInterestDiscount(
-        RateSetting $rate_setting,
+        Concept $concept,
         CalculationContext $context,
         ?Money $interest,
     ): ?Money {
-        if (! $rate_setting->has_interest_discount ||
+        if (! $concept->has_interest_discount ||
             ! $context->interestEnabled ||
             ! $context->interestDiscountEnabled ||
             $context->interestDiscount === null
@@ -143,12 +170,12 @@ class AssessmentDetailCalculator
             ->divide(100, Money::ROUND_HALF_UP);
     }
 
-    protected function applyMinValue(RateSetting $rate_setting, Money $value, ?Money $incentive_discount): Money
+    protected function applyMinValue(Concept $concept, Money $value, ?Money $incentive_discount): Money
     {
         $net = $value->subtract($incentive_discount ?? MoneyFactory::zero());
 
-        if ($rate_setting->min_value !== null && $net->lessThanOrEqual($rate_setting->min_value)) {
-            return $rate_setting->min_value;
+        if ($concept->min_value !== null && $net->lessThanOrEqual($concept->min_value)) {
+            return $concept->min_value;
         }
 
         return $net;

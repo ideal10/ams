@@ -102,27 +102,36 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('5000.00', $statute->administrative_charge);
 
         // 3 from estatuto (bomberil, ambiental, alumbrado) + 1 from estratificacion
-        $this->assertSame(4, DB::table('property_tax_rate_settings')->count());
+        $this->assertSame(4, DB::table('property_tax_concepts')->count());
 
         // *_tarifa = 0 (false) in v0.1 means the rate is a percentage (divisor 100),
         // not a per-mille rate (divisor 1000) — see Liquidacion::calculate_tarifa.
-        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'fire_department')->value('divisor'));
-        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'environmental')->value('divisor'));
-        $this->assertSame(100, (int) DB::table('property_tax_rate_settings')->where('type', 'street_lighting')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'fire_department')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'environmental')->value('divisor'));
+        $this->assertSame(100, (int) DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'street_lighting')->value('divisor'));
 
         // law44_of_1990 + law1995_of_2019 + norma_bomberil cap + norma_ambiental cap
-        $this->assertSame(4, DB::table('property_tax_rate_caps')->count());
+        $this->assertSame(4, DB::table('property_tax_concept_caps')->count());
 
         // law44 → property (1) + law1995 → property (1) + norma_bomberil → fire_dept (1) + norma_ambiental → environmental (1)
-        // + 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
-        $this->assertSame(7, DB::table('property_tax_rate_modifiers')->count());
+        $this->assertSame(4, DB::table('property_tax_concept_applied_caps')->count());
+
+        // 3 filter modifiers (stratum, prop_type, eco_dest from estratificacion)
+        $this->assertSame(3, DB::table('property_tax_concept_rate_applied_filters')->count());
 
         // 1 filter per estratificacion dimension
-        $this->assertSame(3, DB::table('property_tax_rate_filters')->count());
+        $this->assertSame(3, DB::table('property_tax_concept_rate_filters')->count());
 
-        // 1 interest discount from desc_intereses_bomberil + 1 from the
-        // es_nacional=1 descuentos row
-        $this->assertSame(2, DB::table('property_tax_interest_discounts')->count());
+        // Only the shared es_nacional=1 descuentos row — desc_intereses_bomberil/_ambiental
+        // are boolean gates on the concept's has_interest_discount flag, not their own
+        // percentage, so they must not create a separate property_tax_interest_discounts row.
+        $this->assertSame(1, DB::table('property_tax_interest_discounts')->count());
 
         // Users
         $this->assertSame(1, DB::table('private_users')->count());
@@ -260,16 +269,14 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions());
 
-        $capModifiers = DB::table('property_tax_rate_modifiers')
-            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
-            ->get();
+        $capModifiers = DB::table('property_tax_concept_applied_caps')->get();
 
         // law44 → property (1) + law1995 → property (1) + norma_bomberil → fire_dept (1) + norma_ambiental → environmental (1)
         $this->assertCount(4, $capModifiers);
 
-        // Each modifier points to a real rate_cap row of the correct types
-        $capTypes = DB::table('property_tax_rate_caps')
-            ->whereIn('id', $capModifiers->pluck('modifier_id')->unique())
+        // Each modifier points to a real concept_cap row of the correct types
+        $capTypes = DB::table('property_tax_concept_caps')
+            ->whereIn('id', $capModifiers->pluck('concept_cap_id')->unique())
             ->pluck('type')
             ->sort()
             ->values()
@@ -277,11 +284,11 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage', 'prev_amount_percentage'], $capTypes);
 
-        // Each modifier also points to a real rate_setting row
+        // Each modifier also points to a real concept row
         foreach ($capModifiers as $modifier) {
             $this->assertNotNull(
-                DB::table('property_tax_rate_settings')->find($modifier->rate_id),
-                "rate_setting id={$modifier->rate_id} referenced by rate_modifier is missing"
+                DB::table('property_tax_concepts')->find($modifier->concept_id),
+                "concept id={$modifier->concept_id} referenced by applied_cap is missing"
             );
         }
     }
@@ -292,14 +299,12 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions());
 
-        $filterModifiers = DB::table('property_tax_rate_modifiers')
-            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateFilter')
-            ->get();
+        $filterModifiers = DB::table('property_tax_concept_rate_applied_filters')->get();
 
         $this->assertCount(3, $filterModifiers);
 
-        $filterTypes = DB::table('property_tax_rate_filters')
-            ->whereIn('id', $filterModifiers->pluck('modifier_id'))
+        $filterTypes = DB::table('property_tax_concept_rate_filters')
+            ->whereIn('id', $filterModifiers->pluck('concept_rate_filter_id'))
             ->pluck('type')
             ->sort()
             ->values()
@@ -309,6 +314,53 @@ class MigrateDFUCommandTest extends TenantTestCase
             ['economic_destination_matches', 'property_type_matches', 'stratum_matches'],
             $filterTypes
         );
+    }
+
+    public function test_multiple_estratificacion_buckets_share_one_property_concept_per_statute(): void
+    {
+        // Two estratificacion rows under the same statute with different rates (different
+        // strata) must collapse into a single 'property' Concept for that statute, each
+        // becoming its own ConceptRate — not two separate Concepts.
+        $this->seedFullSourceData();
+
+        $this->src()->table('predio_estratos')->insert(['id' => 2, 'estrato' => 5, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('estratificacions')->insert([
+            'id' => 2, 'vigencia' => 2026,
+            'predio_tipo_id' => 1, 'destino_economico_id' => 1,
+            'tarifa_type' => 'App\\Models\\Tesoreria\\PredioEstrato',
+            'tarifa_id' => 2, 'tasa' => 8.0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $propertyConcepts = DB::table('property_tax_concepts')->where('type', 'property')->get();
+        $this->assertCount(1, $propertyConcepts, 'both estratificacion rates must share one property concept per statute');
+
+        $conceptRates = DB::table('property_tax_concept_rates')
+            ->where('concept_id', $propertyConcepts->first()->id)
+            ->orderBy('value')
+            ->get();
+
+        $this->assertCount(2, $conceptRates);
+        $this->assertSame('5.50', $conceptRates[0]->value);
+        $this->assertSame('8.00', $conceptRates[1]->value);
+
+        // norma_predial_tasa (100, from seedReferenceData) must still reach the law caps,
+        // attached exactly once to the single shared property concept — not once per bucket.
+        $lawCaps = DB::table('property_tax_concept_caps')
+            ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
+            ->get();
+        $this->assertCount(2, $lawCaps);
+        foreach ($lawCaps as $cap) {
+            $this->assertEquals([100.0], json_decode($cap->values, true));
+        }
+
+        $appliedCaps = DB::table('property_tax_concept_applied_caps')
+            ->whereIn('concept_cap_id', $lawCaps->pluck('id'))
+            ->get();
+        $this->assertCount(2, $appliedCaps);
+        $this->assertTrue($appliedCaps->every(fn ($applied) => $applied->concept_id === $propertyConcepts->first()->id));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -324,7 +376,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(0, DB::table('property_types')->count());
         $this->assertSame(0, DB::table('properties')->count());
         $this->assertSame(0, DB::table('property_tax_statutes')->count());
-        $this->assertSame(0, DB::table('property_tax_rate_settings')->count());
+        $this->assertSame(0, DB::table('property_tax_concepts')->count());
         $this->assertSame(0, DB::table('property_tax_invoices')->count());
         $this->assertSame(0, DB::table('property_records')->count());
         $this->assertFalse(Schema::hasTable('dfu_migration_log'));
@@ -354,6 +406,43 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('properties')->count());
         $this->assertSame(1, DB::table('property_tax_invoices')->count());
         $this->assertSame(1, DB::table('property_data_import_results')->count());
+    }
+
+    public function test_remigrate_drops_and_recreates_tenant_database_before_rerunning(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $this->assertSame(1, DB::table('properties')->count());
+
+        // Simulate drift that a re-migrate should wipe away.
+        DB::table('dfu_migration_log')->insert([
+            'section' => 'stray',
+            'entity' => 'stray',
+            'status' => 'ok',
+            'created_at' => now(),
+        ]);
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('section', 'stray')->count());
+
+        // TenantTestCase already holds an open tenant connection; release it so
+        // the command's DROP DATABASE isn't blocked by our own process.
+        tenancy()->end();
+
+        $this->artisan('migrate:dfu', $this->commandOptions([
+            '--tenant' => $this->tenantId,
+            '--remigrate' => true,
+        ]))->assertExitCode(0);
+
+        $this->assertSame(1, DB::table('properties')->count());
+        $this->assertSame(0, DB::table('dfu_migration_log')->where('section', 'stray')->count());
+    }
+
+    public function test_remigrate_requires_tenant_option(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--remigrate' => true]))
+            ->assertExitCode(1);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -645,6 +734,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->boolean('descuento_incentivo_deuda')->default(true);
             $table->integer('inicio_anio')->nullable();
             $table->boolean('redondeo_miles')->default(false);
+            $table->decimal('min_predial', 10, 2)->nullable();
             // bomberil
             $table->boolean('bomberil')->default(false);
             $table->decimal('bomberil_tasa', 8, 2)->nullable();
@@ -886,6 +976,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             'id' => 1, 'nombre' => 'Estatuto 2026',
             'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
             'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'min_predial' => 250000,
             'bomberil' => 1, 'bomberil_tasa' => 0.5, 'bomberil_tarifa' => 0, 'min_bomberil' => 1000,
             'intereses_bomberil' => 1, 'desc_intereses_bomberil' => 10, 'bomberil_predial' => 0,
             'norma_bomberil' => 1, 'norma_bomberil_tasa' => 80,
@@ -1109,47 +1200,211 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
         // Two cap rows must exist with the correct types
-        $this->assertSame(1, DB::table('property_tax_rate_caps')->where('type', 'law44_of_1990')->count());
-        $this->assertSame(1, DB::table('property_tax_rate_caps')->where('type', 'law1995_of_2019')->count());
+        $this->assertSame(1, DB::table('property_tax_concept_caps')->where('type', 'law44_of_1990')->count());
+        $this->assertSame(1, DB::table('property_tax_concept_caps')->where('type', 'law1995_of_2019')->count());
 
-        // Cap modifier rows must exist linking the law caps to rates
-        $capIds = DB::table('property_tax_rate_caps')
+        // Cap modifier rows must exist linking the law caps to concepts
+        $capIds = DB::table('property_tax_concept_caps')
             ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
             ->pluck('id');
 
-        $linkedRateIds = DB::table('property_tax_rate_modifiers')
-            ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
-            ->whereIn('modifier_id', $capIds)
-            ->pluck('rate_id')
+        $linkedConceptIds = DB::table('property_tax_concept_applied_caps')
+            ->whereIn('concept_cap_id', $capIds)
+            ->pluck('concept_id')
             ->unique()
             ->values();
 
-        $this->assertNotEmpty($linkedRateIds, 'Law caps must be linked to at least one rate');
+        $this->assertNotEmpty($linkedConceptIds, 'Law caps must be linked to at least one concept');
 
-        // Every linked rate_id must point to a real rate_setting row
-        foreach ($linkedRateIds as $rateId) {
+        // Every linked concept_id must point to a real concept row
+        foreach ($linkedConceptIds as $conceptId) {
             $this->assertNotNull(
-                DB::table('property_tax_rate_settings')->find($rateId),
-                "rate_setting id={$rateId} referenced by law cap modifier is missing"
+                DB::table('property_tax_concepts')->find($conceptId),
+                "concept id={$conceptId} referenced by law cap modifier is missing"
             );
         }
 
-        // Both caps must link to the same set of rates
+        // Both caps must link to the same set of concepts
         foreach ($capIds as $capId) {
-            $ratesForCap = DB::table('property_tax_rate_modifiers')
-                ->where('modifier_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\RateCap')
-                ->where('modifier_id', $capId)
-                ->pluck('rate_id')
+            $conceptsForCap = DB::table('property_tax_concept_applied_caps')
+                ->where('concept_cap_id', $capId)
+                ->pluck('concept_id')
                 ->sort()
                 ->values()
                 ->all();
 
             $this->assertSame(
-                $linkedRateIds->sort()->values()->all(),
-                $ratesForCap,
-                "Cap id={$capId} does not link to the same rates as the other law cap"
+                $linkedConceptIds->sort()->values()->all(),
+                $conceptsForCap,
+                "Cap id={$capId} does not link to the same concepts as the other law cap"
             );
         }
+    }
+
+    public function test_property_rate_setting_min_value_migrated_from_min_predial(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $propertyRate = DB::table('property_tax_concepts')->where('type', 'property')->first();
+
+        $this->assertNotNull($propertyRate);
+        $this->assertSame('250000.00', $propertyRate->min_value);
+    }
+
+    public function test_law_caps_carry_norma_predial_tasa_as_percentage(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $caps = DB::table('property_tax_concept_caps')
+            ->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])
+            ->get();
+
+        $this->assertCount(2, $caps);
+
+        foreach ($caps as $cap) {
+            $this->assertEquals([100.0], json_decode($cap->values, true), "cap id={$cap->id} should carry norma_predial_tasa");
+        }
+    }
+
+    public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
+    {
+        // seedReferenceData() always sets norma_predial=1; build a minimal standalone
+        // source with norma_predial=0 to verify the cap is skipped entirely rather than
+        // attached with an empty (permanently no-op) percentage.
+        $this->src()->table('predio_tipos')->insert(['id' => 1, 'nombre' => 'Urbano', 'codigo' => 'URB', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 1, 'nombre' => 'Residencial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('unidad_monetarias')->insert(['id' => 1, 'nombre' => 'UVT', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('vigencia_unidad_monetarias')->insert(['id' => 1, 'valor' => 47065, 'vigencia' => 2026, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('rango_avaluos')->insert(['id' => 1, 'desde' => 0, 'hasta' => 1_000_000_000, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('interes')->insert(['id' => 1, 'vigencia' => 2026, 'mes' => 1, 'moratorio' => 36.6, 'corriente' => 20.0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estatutos')->insert([
+            'id' => 1, 'nombre' => 'Estatuto 2026',
+            'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
+            'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'min_predial' => null,
+            'bomberil' => 0, 'bomberil_tasa' => null, 'bomberil_tarifa' => 0, 'min_bomberil' => null,
+            'intereses_bomberil' => 0, 'desc_intereses_bomberil' => null, 'bomberil_predial' => 0,
+            'norma_bomberil' => 0, 'norma_bomberil_tasa' => null,
+            'ambiental' => 0, 'ambiental_tasa' => null, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
+            'desc_intereses_ambiental' => null, 'norma_ambiental' => 0, 'norma_ambiental_tasa' => null,
+            'alumbrado' => 0, 'alumbrado_tasa' => null, 'alumbrado_tarifa' => 0,
+            'norma_predial' => 0, 'norma_predial_tasa' => null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => 'R', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('estratificacions')->insert([
+            'id' => 1, 'vigencia' => 2026,
+            'predio_tipo_id' => 1, 'destino_economico_id' => 1,
+            'tarifa_type' => 'App\\Models\\Tesoreria\\PredioEstrato',
+            'tarifa_id' => 1, 'tasa' => 5.5,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(0, DB::table('property_tax_concept_caps')->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])->count());
+    }
+
+    public function test_historical_property_detail_migrates_without_rate_id_when_no_rate_setting_matches(): void
+    {
+        // No estratificacions row at all → no real property rate_setting exists for this
+        // year, and findOrCreateImpliedRateSetting() was removed — the detail must still
+        // migrate (its value/interest are already-resolved absolute amounts from v0.1)
+        // but with rate_id left null instead of a fabricated placeholder rate setting.
+        $this->src()->table('predio_tipos')->insert(['id' => 1, 'nombre' => 'Urbano', 'codigo' => 'URB', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 1, 'nombre' => 'Residencial', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('unidad_monetarias')->insert(['id' => 1, 'nombre' => 'UVT', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('vigencia_unidad_monetarias')->insert(['id' => 1, 'valor' => 47065, 'vigencia' => 2026, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('rango_avaluos')->insert(['id' => 1, 'desde' => 0, 'hasta' => 1_000_000_000, 'unidad_monetaria_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('interes')->insert(['id' => 1, 'vigencia' => 2026, 'mes' => 1, 'moratorio' => 36.6, 'corriente' => 20.0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->src()->table('estatutos')->insert([
+            'id' => 1, 'nombre' => 'Estatuto 2026',
+            'vigencia_desde' => 2026, 'vigencia_hasta' => 2026,
+            'recibo_caja' => 5000, 'descuento_incentivo_deuda' => 1, 'inicio_anio' => 1, 'redondeo_miles' => 0,
+            'min_predial' => null,
+            'bomberil' => 0, 'bomberil_tasa' => null, 'bomberil_tarifa' => 0, 'min_bomberil' => null,
+            'intereses_bomberil' => 0, 'desc_intereses_bomberil' => null, 'bomberil_predial' => 0,
+            'norma_bomberil' => 0, 'norma_bomberil_tasa' => null,
+            'ambiental' => 0, 'ambiental_tasa' => null, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
+            'desc_intereses_ambiental' => null, 'norma_ambiental' => 0, 'norma_ambiental_tasa' => null,
+            'alumbrado' => 0, 'alumbrado_tasa' => null, 'alumbrado_tarifa' => 0,
+            'norma_predial' => 0, 'norma_predial_tasa' => null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->src()->table('predio_estratos')->insert(['id' => 1, 'estrato' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 1, 'codigo' => 'R', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        // Intentionally no estratificacions row for this year/destino/predio_tipo.
+
+        $this->src()->table('predios')->insert([
+            'id' => 1, 'codigo_catastro' => '01-02-0003-0000-000',
+            'cancelado' => 0, 'main_propietario' => 1,
+            'deleted_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'tasa_por_mil' => 5.5, 'pagado' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('predio_propietarios')->insert([
+            'id' => 1, 'predio_id' => 1, 'nombre_propietario' => 'Juan Pérez',
+            'tipo_documento' => 'CC', 'documento' => '12345678', 'orden' => 1,
+            'vigencia_anio' => 2026, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('factura_predials')->insert([
+            'id' => 1,
+            'data' => json_encode([
+                'liquidacion' => [
+                    'predio_id' => 1,
+                    'total_liquidacion' => 300000,
+                    'vigencias' => [[
+                        'vigencia' => '2026',
+                        'avaluo_id' => 1,
+                        'predial' => 300000,
+                        'predial_descuento' => 0,
+                        'predial_intereses' => 0,
+                        'predial_descuento_intereses' => 0,
+                        'bomberil' => 0,
+                        'bomberil_intereses' => 0,
+                        'bomberil_descuento_intereses' => 0,
+                        'ambiental' => 0,
+                        'ambiental_intereses' => 0,
+                        'ambiental_descuento_intereses' => 0,
+                        'alumbrado' => 0,
+                        'total_liquidacion' => 300000,
+                        'total_intereses' => 0,
+                        'descuento_intereses' => 0,
+                        'dias_mora' => 0,
+                    ]],
+                ],
+                'barcode' => ['human' => 'TEST-BAR-002'],
+                'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+                'factura_pagada' => false,
+            ]),
+            'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        // No real (or fabricated) property rate_setting exists for this year.
+        $this->assertSame(0, DB::table('property_tax_concepts')->where('type', 'property')->count());
+
+        $detail = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
+        $this->assertNotNull($detail, 'the historical predial detail must still be migrated');
+        $this->assertSame('300000.00', $detail->value);
+        $this->assertNull($detail->concept_rate_id);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
