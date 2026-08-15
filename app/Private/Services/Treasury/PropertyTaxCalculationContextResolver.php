@@ -302,7 +302,7 @@ class PropertyTaxCalculationContextResolver
         $date = (new Carbon)->setYear((int) $record->fiscal_year)->startOfYear();
 
         if ($statute->interest_start_month) {
-            $date->setMonth((int) $statute->interest_start_month)->endOfMonth();
+            $date->setMonth((int) $statute->interest_start_month)->startOfMonth();
         }
 
         return $date;

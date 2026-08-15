@@ -1492,6 +1492,53 @@ class TreasuryCalculationTest extends TenantTestCase
     }
 
     // ═══════════════════════════════════════════════════════════════════════
+    // CONTEXT RESOLVER — INTEREST START DATE
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * interest_start_month designates the month interest itself begins — mirroring
+     * PropertyTaxDueDateResolver, where the due date is the last day of the month
+     * *before* interest_start_month (i.e. interest_start_month = 5 -> due date is
+     * April 30, interest begins May 1). days_of_delay must therefore be counted
+     * from day 1 of interest_start_month, not its last day.
+     */
+    public function test_interest_accrues_from_the_first_day_of_interest_start_month(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record = $property->records()->create([
+            'fiscal_year' => 2026,
+            'address' => 'Calle 1',
+            'appraisal_value' => 100_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => 10.0,
+            'paid_at' => null,
+        ]);
+
+        StatuteFactory::new()->create([
+            'applies_from_year' => 2020,
+            'applies_to_year' => null,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+            'interest_start_month' => 5,
+        ]);
+
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 5, 'late_rate' => 1.5, 'current_rate' => 0]);
+
+        $resolver = app(PropertyTaxCalculationContextResolver::class);
+        $context = $resolver->resolve(
+            $record,
+            to: Carbon::parse('2026-05-04'),
+            now: Carbon::parse('2026-05-04'),
+        );
+
+        // May 1 -> May 4 is 3 full days of delay.
+        $this->assertSame(3.0, $context->daysOfDelay());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
     // CONTEXT RESOLVER — RATE_PER_MILLE FALLBACK AND CACHING
     // ═══════════════════════════════════════════════════════════════════════
 
