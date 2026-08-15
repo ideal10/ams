@@ -19,6 +19,7 @@ use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\ConceptCap;
 use App\Private\Models\Treasury\PropertyTax\ConceptRate;
@@ -852,6 +853,62 @@ class TreasuryCalculationTest extends TenantTestCase
         $capped = ConceptCapCallables::prevAmountPercentage($value, [100], $rate, $context);
 
         $this->assertTrue($capped);
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($value));
+    }
+
+    /**
+     * Regression: persisted AssessmentDetail rows can have net_value = null — the
+     * column is nullable and AssessmentDetail::net_amount's docblock documents legacy
+     * rows without one, falling back to value - incentive_discount. getPrevDetailNetValue()
+     * must use that same fallback instead of returning the raw (nullable) net_value column,
+     * which previously caused a TypeError against the Money|false return type.
+     */
+    public function test_rate_cap_falls_back_to_net_amount_when_persisted_detail_has_no_net_value(): void
+    {
+        $statute = StatuteFactory::new()->create(['applies_from_year' => 2023, 'applies_to_year' => 2026]);
+        $property = PropertyFactory::new()->create();
+
+        $record_2025 = $property->records()->create([
+            'fiscal_year' => 2025,
+            'paid_at' => now(),
+            'address' => 'Calle 1', 'appraisal_value' => 100_000,
+            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
+        ]);
+        $persisted_2025 = $this->persistAssessment($record_2025, $statute, total: 1_300.0);
+
+        $detail = new AssessmentDetail([
+            'type' => 'fire_department',
+            'value' => $this->money(1200.0),
+            'incentive_discount' => $this->money(200.0),
+            'net_value' => null, // legacy row predating the net_value column
+            'total' => $this->money(1300.0),
+        ]);
+        $detail->assessment()->associate($persisted_2025);
+        $detail->save();
+
+        $rate = (new Concept([
+            'type' => 'fire_department',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]))->withResolvedRate(new ConceptRate([
+            'value' => 10,
+            'divisor' => 100,
+        ]));
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 120_000]),
+            statute: $statute, concepts: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $persisted_2025,
+        );
+
+        $value = $this->money(1200.0);
+        $capped = ConceptCapCallables::prevAmountPercentage($value, [100], $rate, $context);
+
+        $this->assertTrue($capped);
+        // net_amount fallback: value(1200) - incentive_discount(200) = 1000, not total(1300).
         $this->assertSame('1000.00', MoneyFactory::toDecimalString($value));
     }
 

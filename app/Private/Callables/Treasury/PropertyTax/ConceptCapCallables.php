@@ -68,7 +68,7 @@ class ConceptCapCallables
             return false;
         }
 
-        return $prevDetail instanceof DetailCalculationResult ? $prevDetail->netValue : $prevDetail->net_value;
+        return $prevDetail instanceof DetailCalculationResult ? $prevDetail->netValue : $prevDetail->net_amount;
     }
 
     /**
