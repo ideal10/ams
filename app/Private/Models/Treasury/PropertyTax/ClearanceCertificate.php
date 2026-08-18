@@ -2,7 +2,6 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
-use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -10,6 +9,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Property Tax Clearance Certificate
@@ -23,14 +24,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $valid_until The date through which the property is certified paid
  * @property string|null $purpose Free-text statement of what the certificate is valid for
  * @property string|null $ip
- * @property string|null $private_user_id The staff user who issued the certificate
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class ClearanceCertificate extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use HasFactory, HasUlids, LogsActivity, SoftDeletes;
 
     protected $table = 'property_tax_clearance_certificates';
 
@@ -48,8 +48,11 @@ class ClearanceCertificate extends Model
         return $this->belongsTo(Property::class);
     }
 
-    public function issuer(): BelongsTo
+    public function getActivitylogOptions(): LogOptions
     {
-        return $this->belongsTo(PrivateUser::class, 'private_user_id');
+        return LogOptions::defaults()
+            ->logOnly(['purpose', 'valid_until'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 }

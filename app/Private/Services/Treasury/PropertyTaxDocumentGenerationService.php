@@ -727,18 +727,16 @@ class PropertyTaxDocumentGenerationService
     public function createClearanceCertificateForProperty(
         Property $property,
         array $attrs,
-        ?string $issuerId,
         ?CarbonInterface $now = null,
     ): ClearanceCertificate {
         $now ??= Carbon::now();
 
-        return DB::transaction(function () use ($property, $attrs, $issuerId, $now) {
+        return DB::transaction(function () use ($property, $attrs, $now) {
             return ClearanceCertificate::create([
                 'property_id' => $property->id,
                 'consecutive' => ClearanceCertificate::lockForUpdate()->max('consecutive') + 1,
                 'valid_until' => $now->copy()->endOfYear(),
                 'purpose' => $attrs['purpose'] ?? null,
-                'private_user_id' => $issuerId,
                 'ip' => request()?->ip(),
             ]);
         });

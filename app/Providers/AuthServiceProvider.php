@@ -7,6 +7,7 @@ use Illuminate\Auth\RequestGuard;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Spatie\Activitylog\Support\CauserResolver;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -14,6 +15,16 @@ class AuthServiceProvider extends ServiceProvider
     {
         Gate::define('viewPulse', fn () => Auth::guard('admin')->check() // && Auth::guard('admin')->user()->can('view pulse')
         );
+
+        // PropertyTax document models (Agreement, AuthorizedInvoice,
+        // ClearanceCertificate, Forgiveness) are exclusively Private/Treasury
+        // staff-managed. The app has 4 guards (admin/private/public/
+        // financiero_service, default is 'admin') so activitylog's causer
+        // must resolve against the 'private' guard specifically, not the
+        // app-wide default — a global `activitylog.default_auth_driver`
+        // config value would misattribute causers if this app ever adopts
+        // activitylog for another subapp later.
+        $this->app->make(CauserResolver::class)->resolveUsing(fn () => Auth::guard('private')->user());
 
         Auth::extend('financiero_sanctum', function ($app, $name, array $config) {
             return new RequestGuard(

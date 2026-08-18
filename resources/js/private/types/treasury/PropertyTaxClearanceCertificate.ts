@@ -7,5 +7,4 @@ export type PropertyTaxClearanceCertificate = {
     consecutive?: number;
     valid_until?: string | null;
     purpose?: string | null;
-    private_user_id?: string | null;
 } & Timestamps & SoftDeletes;

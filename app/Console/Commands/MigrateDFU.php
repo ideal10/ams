@@ -2306,7 +2306,6 @@ class MigrateDFU extends Command
                         'valid_until' => $data['hasta'] ?? null,
                         'purpose' => $data['concepto'] ?? null,
                         'ip' => $row->ip ?? null,
-                        'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
                         'deleted_at' => $row->deleted_at ?? null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),

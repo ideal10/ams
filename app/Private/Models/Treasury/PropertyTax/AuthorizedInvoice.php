@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Property Tax Authorized Invoice
@@ -28,7 +30,7 @@ use Money\Money;
  *
  * @property string $id
  * @property string|null $property_id
- * @property string $account_statement_id
+ * @property string|null $account_statement_id
  * @property int $consecutive
  * @property Money $amount
  * @property Money|null $administrative_charge
@@ -45,7 +47,7 @@ use Money\Money;
  */
 class AuthorizedInvoice extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use HasFactory, HasUlids, LogsActivity, SoftDeletes;
 
     protected $table = 'property_tax_authorized_invoices';
 
@@ -79,5 +81,13 @@ class AuthorizedInvoice extends Model
             'document',
             'property_tax_assessments_documents',
         );
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['paid_at'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 }

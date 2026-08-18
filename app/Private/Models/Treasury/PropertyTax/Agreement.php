@@ -3,7 +3,6 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
-use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Property Tax Agreement ("acuerdo de pago")
@@ -34,7 +35,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $annulled_at
  * @property CarbonInterface|null $paid_at
  * @property string|null $ip
- * @property string|null $private_user_id
  * @property Collection $assessments
  * @property Collection<AgreementInstallment> $installments
  * @property CarbonInterface|null $deleted_at
@@ -43,7 +43,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Agreement extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use HasFactory, HasUlids, LogsActivity, SoftDeletes;
 
     protected $table = 'property_tax_agreements';
 
@@ -60,6 +60,14 @@ class Agreement extends Model
         ];
     }
 
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['annulled_at', 'paid_at'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
+    }
+
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
@@ -70,14 +78,14 @@ class Agreement extends Model
         return $this->belongsTo(AccountStatement::class);
     }
 
-    public function privateUser(): BelongsTo
-    {
-        return $this->belongsTo(PrivateUser::class);
-    }
-
     public function installments(): HasMany
     {
         return $this->hasMany(AgreementInstallment::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(AgreementPayment::class);
     }
 
     public function assessments(): MorphToMany

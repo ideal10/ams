@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Property Tax Forgiveness
@@ -34,7 +36,7 @@ use Money\Money;
  */
 class Forgiveness extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use HasFactory, HasUlids, LogsActivity, SoftDeletes;
 
     protected $table = 'property_tax_forgiveness';
 
@@ -51,5 +53,13 @@ class Forgiveness extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['reason', 'amount', 'resolution_number'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 }

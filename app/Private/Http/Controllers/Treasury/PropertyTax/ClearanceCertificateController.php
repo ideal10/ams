@@ -65,7 +65,6 @@ class ClearanceCertificateController extends Controller
         $certificate = $this->documentService->createClearanceCertificateForProperty(
             $property,
             $validated,
-            $request->user()?->id,
         );
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $certificate]);
