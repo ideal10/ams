@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Private\Http\Controllers\Treasury\PropertyTax;
+
+use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
+
+class AgreementController extends Controller
+{
+    protected const INERTIA_PREFIX = 'treasury/properties/agreements';
+
+    protected const ROUTE_PREFIX = 'private.treasury.properties.agreements';
+
+    public function __construct(
+        protected PropertyTaxDocumentGenerationService $documentService
+    ) {}
+
+    public function index(?Property $property = null): Response
+    {
+        if ($property) {
+            $agreements = $property->agreements()
+                ->with('installments')
+                ->orderByDesc('created_at')
+                ->paginate(15)
+                ->withQueryString();
+
+            return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+                'property' => $property,
+                'agreements' => $agreements,
+            ]);
+        }
+
+        $agreements = Agreement::query()
+            ->with(['property', 'installments'])
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('treasury/agreements/Index', [
+            'agreements' => $agreements,
+        ]);
+    }
+
+    public function create(Property $property): Response
+    {
+        $accountStatements = $property->accountStatements()
+            ->with('assessments.details')
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'property' => $property,
+            'accountStatements' => $accountStatements,
+        ]);
+    }
+
+    public function store(Request $request, Property $property): RedirectResponse
+    {
+        $validated = $request->validate([
+            'account_statement_id' => [
+                'required',
+                Rule::exists('property_tax_account_statements', 'id')->where('property_id', $property->id),
+            ],
+            'assessment_ids' => 'nullable|array',
+            'assessment_ids.*' => 'string',
+            'installments' => 'required|array|min:1',
+            'installments.*.due_date' => 'required|date',
+            'installments.*.amount' => 'required|numeric|min:0.01',
+        ]);
+
+        $accountStatement = AccountStatement::findOrFail($validated['account_statement_id']);
+
+        try {
+            $agreement = $this->documentService->createAgreementFromAccountStatement(
+                $accountStatement,
+                $validated['installments'],
+                $validated['assessment_ids'] ?? null,
+            );
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $agreement]);
+    }
+
+    public function show(Property $property, Agreement $agreement): Response
+    {
+        $agreement->load('installments', 'assessments.details', 'payments.installments');
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
+            'property' => $property,
+            'agreement' => $agreement,
+        ]);
+    }
+
+    public function annul(Property $property, Agreement $agreement): RedirectResponse
+    {
+        $agreement->annul();
+
+        return back();
+    }
+
+    public function download(Property $property, Agreement $agreement, Request $request): HttpResponse
+    {
+        $agreement->load('installments');
+        $latestRecord = $property->records()->latest()->first();
+        $mainOwner = $property->owners()->main()->latest()->first();
+
+        return Pdf::view('pdf.treasury.property-tax.Agreement', [
+            'property' => $property,
+            'agreement' => $agreement,
+            'latest_record' => $latestRecord,
+            'main_owner' => $mainOwner,
+        ])
+            ->driver('dompdf')
+            ->name("acuerdo-pago-{$agreement->consecutive}.pdf")
+            ->toResponse($request);
+    }
+}

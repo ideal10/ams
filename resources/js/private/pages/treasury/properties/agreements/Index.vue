@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import { Link, router } from '@inertiajs/vue3';
+import Layout from '@/private/layouts/Default.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import { formatDate } from '@/private/formatting';
+import { formatCurrency } from '@/shared/formatting/numbers';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PropertyTaxAgreement } from '@/private/types/treasury/PropertyTaxAgreement';
+import type { Property } from '@/private/types/treasury/Property';
+
+const { property, agreements } = defineProps<{
+    property: Property;
+    agreements: LengthAwarePaginator<PropertyTaxAgreement>;
+}>();
+</script>
+
+<template>
+    <Layout title="Acuerdos de Pago">
+        <template #actions>
+            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+        </template>
+
+        <ResourceTable
+            :paginator="agreements"
+            empty-title="Sin acuerdos de pago"
+            empty-message="Crea un nuevo acuerdo de pago para este predio."
+        >
+            <template #headers>
+                <th>#</th>
+                <th>Vigencias</th>
+                <th>Valor total</th>
+                <th>Cuotas</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="agreement in items" :key="agreement.id"
+                    :class="{ 'table-secondary': agreement.annulled_at }">
+                    <td>{{ agreement.consecutive }}</td>
+                    <td>{{ agreement.years?.join(', ') }}</td>
+                    <td>{{ formatCurrency(agreement.total_amount) }}</td>
+                    <td>{{ agreement.installments?.length ?? 0 }}</td>
+                    <td>{{ formatDate(agreement.agreed_at) }}</td>
+                    <td>
+                        <StatusBadge
+                            :label="agreement.annulled_at ? 'Anulado' : (agreement.paid_at ? 'Pagado' : 'Vigente')"
+                            :variant="agreement.annulled_at ? 'secondary' : (agreement.paid_at ? 'primary' : 'success')"
+                        ></StatusBadge>
+                    </td>
+                    <td class="text-end">
+                        <Link :href="show({ property, agreement }).url" class="btn btn-sm btn-outline-secondary">
+                            Ver
+                        </Link>
+                    </td>
+                </tr>
+            </template>
+        </ResourceTable>
+    </Layout>
+</template>
