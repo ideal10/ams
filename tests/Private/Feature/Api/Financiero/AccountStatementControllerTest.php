@@ -80,4 +80,54 @@ class AccountStatementControllerTest extends TenantTestCase
         $response->assertJsonPath('0.assessments.0.details.0.type', 'property');
         $response->assertJsonPath('0.assessments.0.details.0.net_value', '1000.00');
     }
+
+    /**
+     * financiero's PredialAutorizadoController (create-authorized-invoice
+     * screen) needs each AssessmentDetail to rebuild its `liquidacion.
+     * vigencias` breakdown — show() must eager-load assessments.details the
+     * same way index() already does.
+     */
+    public function test_show_includes_assessment_details_for_the_authorized_invoice_screen(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:read'], 'financiero_service');
+
+        $property = PropertyFactory::new()->create();
+        $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
+        $statute = StatuteFactory::new()->create();
+        $concept = ConceptFactory::new()->for($statute, 'statute')->create();
+        $conceptRate = ConceptRateFactory::new()->for($concept)->create();
+
+        $assessment = Assessment::forceCreate([
+            'fiscal_year' => 2024,
+            'total_value' => 1000,
+            'total' => 1000,
+            'record_id' => $record->id,
+            'statute_id' => $statute->id,
+        ]);
+
+        AssessmentDetail::forceCreate([
+            'type' => 'property',
+            'value' => 1000,
+            'net_value' => 1000,
+            'total' => 1000,
+            'concept_rate_id' => $conceptRate->id,
+            'assessment_id' => $assessment->id,
+        ]);
+
+        $accountStatement = AccountStatement::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'years' => [2024],
+            'valid_before' => now()->addDays(30),
+        ]);
+        $accountStatement->assessments()->attach($assessment);
+
+        $response = $this->getJson(route('private.api.financiero.property-tax.account-statements.show', [
+            'consecutive' => 1,
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonPath('assessments.0.details.0.type', 'property');
+        $response->assertJsonPath('assessments.0.details.0.net_value', '1000.00');
+    }
 }
