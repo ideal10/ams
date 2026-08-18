@@ -164,4 +164,61 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $setting = new ElectronicPaymentSetting(['type' => 'unknown', 'settings' => []]);
         app(ElectronicPaymentService::class)->resolveService($setting);
     }
+
+    public function test_update_status_posts_the_financiero_voucher_once_on_succeeded_transition(): void
+    {
+        Http::fake();
+
+        $property = PropertyFactory::new()->create();
+        $invoice = \App\Private\Models\Treasury\PropertyTax\Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => \App\Private\Enums\Treasury\TransactionStatus::PROCESSING,
+            'amount' => 1000,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => \App\Private\Models\Treasury\PropertyTax\Invoice::class,
+        ]);
+
+        $payment->updateStatus(\App\Private\Enums\Treasury\TransactionStatus::SUCCEEDED);
+
+        Http::assertSentCount(1);
+
+        // Repeating the same terminal status should not re-fire the voucher.
+        $payment->updateStatus(\App\Private\Enums\Treasury\TransactionStatus::SUCCEEDED);
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_update_status_does_not_post_a_voucher_for_a_non_terminal_transition(): void
+    {
+        Http::fake();
+
+        $property = PropertyFactory::new()->create();
+        $invoice = \App\Private\Models\Treasury\PropertyTax\Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => \App\Private\Enums\Treasury\TransactionStatus::CREATED,
+            'amount' => 1000,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => \App\Private\Models\Treasury\PropertyTax\Invoice::class,
+        ]);
+
+        $payment->updateStatus(\App\Private\Enums\Treasury\TransactionStatus::PROCESSING);
+
+        Http::assertNothingSent();
+    }
 }
