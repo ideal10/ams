@@ -63,10 +63,52 @@ class ElectronicPaymentTest extends TenantTestCase
         return new ElectronicPaymentSetting([
             'type' => 'ecollect',
             'is_active' => true,
-            'test_mode' => true,
-            'entity_code' => 'TEST_ENTITY',
-            'api_key' => 'TEST_KEY',
-            'service_code' => '1001',
+            'settings' => [
+                'test_mode' => true,
+                'entity_code' => 'TEST_ENTITY',
+                'api_key' => 'TEST_KEY',
+                'service_code' => '1001',
+            ],
+        ]);
+    }
+
+    /**
+     * @return array{public_key: string, private_key: string, integrity_secret: string, events_secret: string}
+     */
+    private function makeWompiCredentials(): array
+    {
+        return [
+            'public_key' => 'pub_test_abc123',
+            'private_key' => 'prv_test_abc123',
+            'integrity_secret' => 'test_integrity_secret',
+            'events_secret' => 'test_events_secret',
+        ];
+    }
+
+    private function makeWompiWebhookRequest(string $reference, string $status, string $eventsSecret): Request
+    {
+        $timestamp = now()->timestamp;
+        $data = [
+            'transaction' => [
+                'id' => 'WOMPI-TXN-001',
+                'status' => $status,
+                'reference' => $reference,
+                'amount_in_cents' => 500000,
+            ],
+        ];
+        $properties = ['transaction.id', 'transaction.status', 'transaction.amount_in_cents'];
+
+        $checksum = hash('sha256', $data['transaction']['id'].$data['transaction']['status'].$data['transaction']['amount_in_cents'].$timestamp.$eventsSecret);
+
+        return Request::create('/webhook', 'POST', [
+            'event' => 'transaction.updated',
+            'data' => $data,
+            'signature' => [
+                'properties' => $properties,
+                'timestamp' => $timestamp,
+                'checksum' => $checksum,
+            ],
+            'sent_at' => now()->toIso8601String(),
         ]);
     }
 
@@ -251,8 +293,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'tenant_id' => $tenantId,
             'type' => 'ecollect',
             'is_active' => true,
-            'test_mode' => true,
-            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+            'settings' => ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
         ]));
 
         $property = $this->makePropertyWithStatute();
@@ -288,8 +329,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'tenant_id' => $tenantId,
             'type' => 'ecollect',
             'is_active' => true,
-            'test_mode' => true,
-            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+            'settings' => ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
         ]));
 
         $property = $this->makePropertyWithStatute();
@@ -325,8 +365,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'tenant_id' => $tenantId,
             'type' => 'ecollect',
             'is_active' => true,
-            'test_mode' => true,
-            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+            'settings' => ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
         ]));
 
         $invoice = Invoice::create([
@@ -361,7 +400,46 @@ class ElectronicPaymentTest extends TenantTestCase
         $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
     }
 
-    public function test_wompi_webhook_controller_is_invocable(): void
+    public function test_wompi_webhook_controller_marks_payment_as_paid(): void
+    {
+        Event::fake([ElectronicPaymentStatusUpdated::class]);
+
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 5000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'provider' => 'wompi',
+            'amount' => 5000,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $tenantId = tenant()->id;
+        $wompiCredentials = $this->makeWompiCredentials();
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'wompi',
+            'is_active' => true,
+            'settings' => ['test_mode' => true, ...$wompiCredentials],
+        ]));
+
+        $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', $wompiCredentials['events_secret']);
+
+        $controller = app(WompiWebhookController::class);
+        $response = $controller($request, $payment);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
+        $this->assertSame('WOMPI-TXN-001', $payment->fresh()->service_transaction_id);
+    }
+
+    public function test_wompi_webhook_controller_rejects_bad_checksum(): void
     {
         $invoice = Invoice::create([
             'consecutive' => 1,
@@ -372,6 +450,7 @@ class ElectronicPaymentTest extends TenantTestCase
 
         $payment = ElectronicPayment::create([
             'status' => TransactionStatus::PROCESSING,
+            'provider' => 'wompi',
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
@@ -379,20 +458,50 @@ class ElectronicPaymentTest extends TenantTestCase
         ]);
 
         $tenantId = tenant()->id;
+        $wompiCredentials = $this->makeWompiCredentials();
         tenancy()->central(fn () => ElectronicPaymentSetting::create([
             'tenant_id' => $tenantId,
             'type' => 'wompi',
             'is_active' => true,
-            'test_mode' => true,
-            'settings' => ['entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+            'settings' => ['test_mode' => true, ...$wompiCredentials],
         ]));
 
-        $request = Request::create('/webhook', 'POST', []);
+        $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', 'wrong-secret');
 
         $controller = app(WompiWebhookController::class);
         $response = $controller($request, $payment);
 
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
+    }
+
+    public function test_initiate_controller_returns_payment_url_for_wompi(): void
+    {
+        Http::fake();
+
+        $tenantId = tenant()->id;
+        $wompiCredentials = $this->makeWompiCredentials();
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'wompi',
+            'is_active' => true,
+            'settings' => ['test_mode' => true, ...$wompiCredentials],
+        ]));
+
+        $property = $this->makePropertyWithStatute();
+        $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'wompi']);
+
+        $controller = app(ElectronicPaymentController::class);
+        $response = $controller->initiate($request, $property);
+
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame('SUCCESS', $response->getData()->ReturnCode);
+        $this->assertStringStartsWith('https://checkout.wompi.co/p/?', $response->getData(true)['payment_url']);
+        $this->assertDatabaseHas('electronic_payments', [
+            'provider' => 'wompi',
+            'status' => TransactionStatus::PROCESSING->value,
+        ]);
+
+        // Unlike eCollect, initiating a Wompi payment never calls out to Wompi.
+        Http::assertNothingSent();
     }
 }

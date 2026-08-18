@@ -53,6 +53,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 
         $payment = ElectronicPayment::create([
             'status' => 'succeeded',
+            'provider' => 'wompi',
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
@@ -67,6 +68,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
                 && $request['payable_consecutive'] === 1
                 && $request['cadastral_code'] === '01-02-03'
                 && $request['amount'] === '1000.00'
+                && $request['payment_provider'] === 'wompi'
                 && (int) $request['assessments'][0]['fiscal_year'] === 2024
                 && $request['assessments'][0]['details'][0]['type'] === 'property';
         });
