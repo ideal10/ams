@@ -22,6 +22,7 @@ use Money\Money;
  *
  * @property string $id
  * @property TransactionStatus $status Transaction status
+ * @property string|null $provider The gateway that processed this payment (e.g. 'ecollect', 'wompi')
  * @property string|null $redirect_url URL the gateway redirects the citizen to after payment
  * @property string|null $payment_url Gateway-provided URL where the citizen completes payment (service info)
  * @property string|null $service_transaction_id Internal transaction ID assigned by the payment service (service info)

@@ -512,6 +512,7 @@ return new class extends Migration
         Schema::create('electronic_payments', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->string('status')->default('created');
+            $table->string('provider')->nullable();
             $table->decimal('amount', 29, 2);
             $table->string('currency')->nullable();
             $table->string('service_currency')->nullable();

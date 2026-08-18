@@ -56,7 +56,7 @@ class FinancieroElectronicPaymentVoucher
             'payable_consecutive' => $payable->consecutive,
             'cadastral_code' => $property?->cadastral_code,
             'payer_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
-            'payment_provider' => $payment->service_transaction_id !== null ? 'ecollect' : null,
+            'payment_provider' => $payment->provider,
             'amount' => MoneyFactory::toDecimalString($payment->amount),
             'assessments' => $payable->assessments->map(fn ($assessment) => [
                 'fiscal_year' => $assessment->fiscal_year,
