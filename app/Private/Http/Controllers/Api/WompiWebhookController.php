@@ -20,12 +20,11 @@ class WompiWebhookController extends Controller
             ->first();
 
         if (! $setting) {
-            return response()->json(['ReturnCode' => 'FAIL_SYSTEM']);
+            return response()->json(['status' => 'error'], 422);
         }
 
         $service = app(WompiElectronicPaymentService::class, ['settings' => $setting]);
-        $service->updateElectronicPayment($electronicPayment);
 
-        return response()->json(['ReturnCode' => 'SUCCESS']);
+        return $service->updateTransaction($electronicPayment, $request);
     }
 }
