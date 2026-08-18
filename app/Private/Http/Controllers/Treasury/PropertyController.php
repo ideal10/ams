@@ -8,9 +8,11 @@ use App\Private\Models\Treasury\PropertyOwner;
 use App\Traits\HandlesSoftDeletes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
 
 class PropertyController extends Controller
 {
@@ -69,10 +71,17 @@ class PropertyController extends Controller
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
+        $invoices = $property->invoices()
+            ->withTrashed()
+            ->orderByDesc('created_at')
+            ->paginate(5, pageName: 'invoices')
+            ->withQueryString();
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'records' => $records,
             'owners' => $owners,
+            'invoices' => $invoices,
         ]);
     }
 
@@ -89,6 +98,23 @@ class PropertyController extends Controller
     public function update(Request $request, Property $property)
     {
         return back();
+    }
+
+    public function download(Property $property, Request $request): HttpResponse
+    {
+        $invoices = $property->invoices()->withTrashed()->orderByDesc('created_at')->get();
+        $latestRecord = $property->records()->latest()->first();
+        $mainOwner = $property->owners()->main()->latest()->first();
+
+        return Pdf::view('pdf.treasury.property-tax.PropertyHistory', [
+            'property' => $property,
+            'invoices' => $invoices,
+            'latest_record' => $latestRecord,
+            'main_owner' => $mainOwner,
+        ])
+            ->driver('dompdf')
+            ->name("historico-predial-{$property->cadastral_code}.pdf")
+            ->toResponse($request);
     }
 
     public function trashedToggle(Property $property): RedirectResponse
