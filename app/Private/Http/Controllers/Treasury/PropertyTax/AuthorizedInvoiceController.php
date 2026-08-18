@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Private\Http\Controllers\Treasury\PropertyTax;
+
+use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
+
+class AuthorizedInvoiceController extends Controller
+{
+    protected const INERTIA_PREFIX = 'treasury/properties/authorized-invoices';
+
+    protected const ROUTE_PREFIX = 'private.treasury.properties.authorized_invoices';
+
+    public function __construct(
+        protected PropertyTaxDocumentGenerationService $documentService
+    ) {}
+
+    public function index(?Property $property = null): Response
+    {
+        if ($property) {
+            $authorizedInvoices = $property->authorizedInvoices()
+                ->withTrashed()
+                ->orderByDesc('created_at')
+                ->paginate(15)
+                ->withQueryString();
+
+            return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+                'property' => $property,
+                'authorizedInvoices' => $authorizedInvoices,
+            ]);
+        }
+
+        $authorizedInvoices = AuthorizedInvoice::query()
+            ->with('property')
+            ->withTrashed()
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('treasury/authorized-invoices/Index', [
+            'authorizedInvoices' => $authorizedInvoices,
+        ]);
+    }
+
+    public function create(Property $property): Response
+    {
+        $accountStatements = $property->accountStatements()
+            ->with('assessments.details')
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'property' => $property,
+            'accountStatements' => $accountStatements,
+        ]);
+    }
+
+    public function store(Request $request, Property $property): RedirectResponse
+    {
+        $validated = $request->validate([
+            'account_statement_id' => [
+                'required',
+                Rule::exists('property_tax_account_statements', 'id')->where('property_id', $property->id),
+            ],
+            'assessment_ids' => 'nullable|array',
+            'assessment_ids.*' => 'string',
+        ]);
+
+        $accountStatement = AccountStatement::findOrFail($validated['account_statement_id']);
+
+        try {
+            $authorizedInvoice = $this->documentService->generateAuthorizedInvoiceFromAccountStatement(
+                $accountStatement,
+                $validated['assessment_ids'] ?? null,
+            );
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $authorizedInvoice]);
+    }
+
+    public function show(Property $property, AuthorizedInvoice $authorizedInvoice): Response
+    {
+        $authorizedInvoice->load('assessments.details');
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
+            'property' => $property,
+            'authorizedInvoice' => $authorizedInvoice,
+        ]);
+    }
+
+    public function trashedToggle(Property $property, AuthorizedInvoice $authorizedInvoice): RedirectResponse
+    {
+        if ($authorizedInvoice->trashed()) {
+            $authorizedInvoice->restore();
+        } else {
+            $authorizedInvoice->delete();
+        }
+
+        return back();
+    }
+
+    public function download(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse
+    {
+        $authorizedInvoice->load('assessments.details.conceptRate.concept');
+        $latestRecord = $property->records()->latest()->first();
+        $mainOwner = $property->owners()->main()->latest()->first();
+
+        return Pdf::view('pdf.treasury.property-tax.AuthorizedInvoice', [
+            'property' => $property,
+            'authorizedInvoice' => $authorizedInvoice,
+            'latest_record' => $latestRecord,
+            'main_owner' => $mainOwner,
+        ])
+            ->driver('dompdf')
+            ->name("factura-autorizada-{$authorizedInvoice->consecutive}.pdf")
+            ->toResponse($request);
+    }
+}
