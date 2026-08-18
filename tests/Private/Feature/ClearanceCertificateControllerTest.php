@@ -9,6 +9,7 @@ use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
 class ClearanceCertificateControllerTest extends TenantTestCase
@@ -41,6 +42,20 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         );
     }
 
+    public function test_global_index_renders_with_clearance_certificates(): void
+    {
+        ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.clearance_certificates.index'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/clearance-certificates/Index')
+            ->has('clearanceCertificates.data', 1)
+        );
+    }
+
     public function test_create_renders(): void
     {
         $response = $this->actingAs($this->user, 'private')
@@ -65,8 +80,13 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $this->assertSame($this->property->id, $certificate->property_id);
         $this->assertSame(1, $certificate->consecutive);
         $this->assertSame('Venta del predio', $certificate->purpose);
-        $this->assertSame($this->user->id, $certificate->private_user_id);
         $this->assertNotNull($certificate->valid_until);
+
+        $activity = Activity::where('subject_type', ClearanceCertificate::class)
+            ->where('subject_id', $certificate->id)
+            ->where('event', 'created')
+            ->firstOrFail();
+        $this->assertSame($this->user->id, $activity->causer_id);
     }
 
     public function test_show_renders_with_clearance_certificate(): void

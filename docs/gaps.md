@@ -588,12 +588,34 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 - **Service**: `PropertyTaxDocumentGenerationService::createAgreementFromAccountStatement()`
   creates an `Agreement` + its `AgreementInstallment`s from an
   `AccountStatement`.
-- **Wired only to the Financiero API bridge** — `AgreementController`
-  (store/show/annul) and `AgreementPaymentController` (store/destroy) under
-  `/private/api/financiero/property-tax/agreements*`. **No staff-facing
-  Inertia UI exists yet** for creating or viewing agreements directly in
-  AMS — this is a real gap if the product direction is for AMS staff (not
-  just financiero-mediated flows) to manage payment agreements natively.
+- **Financiero API bridge** — `AgreementController` (store/show/annul) and
+  `AgreementPaymentController` (store/destroy) under
+  `/private/api/financiero/property-tax/agreements*`, unchanged.
+- **Native staff-facing Inertia UI — built 2026-08-17.** `Treasury\PropertyTax\AgreementController`
+  (`properties.agreements`: index/create/store/show/annul/download) and
+  `Treasury\PropertyTax\AgreementPaymentController`
+  (`properties.agreements.payments`: create/store/reverse, nested under the
+  agreement — the abono list itself is folded into `agreements/Show.vue`
+  rather than a separate index page). `AuthorizedInvoice` got the same
+  treatment (`properties.authorized_invoices`, `Treasury\PropertyTax\AuthorizedInvoiceController`,
+  mirroring `ClearanceCertificateController`). `AuthorizedInvoice.account_statement_id`
+  was made nullable (previously `NOT NULL`) to match `Agreement`'s own
+  column and support the Gen-1 backfill command
+  (`migrate:dfu-property-tax-agreements`, `app/Console/Commands/MigrateDfuPropertyTaxAgreements.php`),
+  which backfills pre-bridge Gen-1 `tesoacuerdopredial`/`tesoautorizapredial`/`tesoabono`
+  rows idempotently (keyed by consecutive, not date — the bridge has never
+  been deployed to production, so there is no cutover point to migrate
+  from). financiero's own create/search/edit pages for these three flows
+  still redirect nowhere new — that redirect is separate `financiero`
+  submodule work, not done as part of this.
+- **`private_user_id` removed, replaced with `spatie/laravel-activitylog`
+  groundwork** (also 2026-08-17): `Agreement`/`ClearanceCertificate`/`AuthorizedInvoice`/`Forgiveness`
+  now use `LogsActivity` (a causer-resolver closure in `AuthServiceProvider`
+  resolves against the `private` guard specifically, since this app has 4
+  guards and a global `default_auth_driver` would be wrong for at least
+  some of them) instead of a single creator-attribution column — this also
+  captures lifecycle events (e.g. `Agreement::annul()`), which the old
+  column never could.
 
 ---
 
@@ -972,8 +994,8 @@ loaded. Operational data-freshness gap, not a code bug.
 - [x] Rebuild persuasion invoice (cobro persuasivo) per v0.2 patterns — `PersuasiveInvoice` + `PersuasiveInvoiceGenerationController` + `LegalNotificationController`
 - [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior)
 - [x] Implement batch invoice / mass account generation — fully implemented
-- [ ] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain (currently Financiero-API-only, see §7)
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `PredialTransactionContabilidad`, `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage` — see §6)
+- [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated.
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 
 ### PII / Public routes
@@ -983,7 +1005,7 @@ loaded. Operational data-freshness gap, not a code bug.
 
 ### Financiero bridge / Agreement domain
 - [ ] Add a dedicated unit test for `PropertyTaxDocumentGenerationService::createAgreementFromAccountStatement()`'s installment-splitting logic
-- [ ] Decide whether `Agreement`/`AgreementPayment` need a staff-facing Inertia UI, or whether Financiero-mediated management is the permanent product direction
+- [x] Decide whether `Agreement`/`AgreementPayment` need a staff-facing Inertia UI, or whether Financiero-mediated management is the permanent product direction — decided 2026-08-17: yes, native UI; built (see above). financiero's own create/search/edit pages for these flows still need to be redirected to the new AMS pages — separate `financiero` submodule work, not done this session.
 - [x] `Statute` ambiental fields — no migration was ever needed; `teso-reconocimientoPredial.php` already bridges via `RateSettingController::environmental()` (confirmed 2026-07-20, see the "Migration-Blocking Gaps" section at the top of this file)
 - [x] `PayrollOperatorSetting` tenant-scoped migration — dropped by explicit decision 2026-07-20; keeping it on the central `tenants.data` JSON blob (see the "Migration-Blocking Gaps" section at the top of this file)
 

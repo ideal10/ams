@@ -319,7 +319,7 @@ return new class extends Migration
         Schema::create('property_tax_authorized_invoices', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
-            $table->ulid('account_statement_id');
+            $table->ulid('account_statement_id')->nullable();
             $table->integer('consecutive');
             $table->decimal('amount', 29, 2);
             $table->decimal('administrative_charge', 10, 2)->nullable();
@@ -336,8 +336,8 @@ return new class extends Migration
             $table->foreign('account_statement_id', 'pt_auth_invoices_acct_stmt_fk')
                 ->references('id')
                 ->on('property_tax_account_statements')
-                ->cascadeOnUpdate()
-                ->cascadeOnDelete();
+                ->nullOnDelete()
+                ->cascadeOnUpdate();
         });
 
         Schema::create('property_tax_agreements', function (Blueprint $table) {
@@ -351,7 +351,6 @@ return new class extends Migration
             $table->timestamp('annulled_at')->nullable();
             $table->timestamp('paid_at')->nullable();
             $table->string('ip')->nullable();
-            $table->ulid('private_user_id')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
@@ -361,7 +360,6 @@ return new class extends Migration
                 ->on('property_tax_account_statements')
                 ->nullOnDelete()
                 ->cascadeOnUpdate();
-            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
         });
 
         Schema::create('property_tax_agreement_installments', function (Blueprint $table) {
@@ -505,17 +503,16 @@ return new class extends Migration
             $table->timestamp('valid_until')->nullable();
             $table->string('purpose')->nullable();
             $table->string('ip')->nullable();
-            $table->ulid('private_user_id')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
             $table->foreign('property_id')->references('id')->on('properties')->nullOnDelete()->cascadeOnUpdate();
-            $table->foreign('private_user_id')->references('id')->on('private_users')->nullOnDelete()->cascadeOnUpdate();
         });
 
         Schema::create('electronic_payments', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->string('status')->default('created');
+            $table->string('provider')->nullable();
             $table->decimal('amount', 29, 2);
             $table->string('currency')->nullable();
             $table->string('service_currency')->nullable();
@@ -680,10 +677,28 @@ return new class extends Migration
             $table->double('technical_institutes', 32, 2);
             $table->double('esap', 32, 2);
         });
+
+        Schema::create('activity_log', function (Blueprint $table) {
+            $table->id();
+            $table->string('log_name')->nullable()->index();
+            $table->text('description');
+            // The package's own stub uses nullableMorphs() (integer _id), but
+            // every subject/causer model in this app (PrivateUser, Agreement,
+            // AuthorizedInvoice, ClearanceCertificate, Forgiveness) uses ULID
+            // keys — nullableUlidMorphs() matches the convention already used
+            // elsewhere in this file (e.g. `assessable`, line ~542).
+            $table->nullableUlidMorphs('subject', 'subject');
+            $table->string('event')->nullable();
+            $table->nullableUlidMorphs('causer', 'causer');
+            $table->json('attribute_changes')->nullable();
+            $table->json('properties')->nullable();
+            $table->timestamps();
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('activity_log');
         Schema::dropIfExists('payroll_sheet_entries');
         Schema::dropIfExists('payroll_sheets');
         Schema::dropIfExists('property_tax_assessments_documents');

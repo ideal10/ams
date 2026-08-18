@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.17] - 2026-08-18
+
+feat(treasury): payment agreements and authorized invoices
+
+- Native Inertia UI for property tax agreements, agreement abonos and authorized invoices, with cross-property index pages and Gen-1 data backfill.
+- Property invoice-history panel with PDF export.
+- ElectronicPaymentGateway interface with a real Wompi gateway; Financiero contabilidad voucher for electronic payments.
+- Activitylog groundwork replaces private_user_id on PropertyTax documents.
+
 ## [0.2.16] - 2026-08-15
 
 refactor(treasury): introduce Concept and ConceptRate models

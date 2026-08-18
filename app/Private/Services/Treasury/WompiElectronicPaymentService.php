@@ -3,20 +3,30 @@
 namespace App\Private\Services\Treasury;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Support\Money\MoneyFactory;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Wompi Electronic Payment Service
+ *
+ * Unlike eCollect, initiating a Wompi payment requires no outbound HTTP
+ * call: the citizen is redirected to Wompi's hosted Web Checkout via a
+ * locally-built, signed URL. Wompi only assigns a transaction ID once
+ * checkout completes, which is reported back through the webhook.
  */
-class WompiElectronicPaymentService
+class WompiElectronicPaymentService implements ElectronicPaymentGateway
 {
-    protected const PRODUCTION_ENDPOINT = '';
+    protected const CHECKOUT_ENDPOINT = 'https://checkout.wompi.co/p/';
 
-    protected const TEST_ENDPOINT = '';
+    protected const PRODUCTION_ENDPOINT = 'https://production.wompi.co/v1';
 
-    protected const ROUTE_PREFIX = '';
+    protected const TEST_ENDPOINT = 'https://sandbox.wompi.co/v1';
 
     public function __construct(
         protected ElectronicPaymentSetting $settings
@@ -32,108 +42,133 @@ class WompiElectronicPaymentService
     }
 
     /**
-     * Summary of getSessionToken
-     *
-     * @throws \RuntimeException
+     * Build the signed Web Checkout redirect URL and store it as the
+     * payment's `payment_url`, mirroring eCollect's `createTransaction()`
+     * contract (return `true`/`false`, never throw).
      */
-    protected function getSessionToken(): string
-    {
-        $response = Http::post($this->getEndpoint().'/getSessionToken', [
-            'EntityCode' => $this->settings->entity_code,
-            'ApiKey' => $this->settings->api_key,
-        ]);
-
-        $response_data = $response->json();
-
-        if (
-            $response->failed() ||
-            ! isset($response_data['ReturnCode']) ||
-            ! isset($response_data['SessionToken']) ||
-            $response_data['ReturnCode'] != 'SUCCESS'
-        ) {
-            throw new \RuntimeException('Error getting SessionToken: '.$response->body());
-        }
-
-        return $response_data['SessionToken'];
-    }
-
-    public function verifySessionToken(string $sessionToken): bool
-    {
-        $sessionToken = $this->getSessionToken();
-
-        $response = Http::withHeaders(['Authorization' => 'Bearer '.$sessionToken])
-            ->post($this->getEndpoint().'/verifySessionToken', [
-                'EntityCode' => $this->settings->entity_code,
-                'SessionToken' => $sessionToken,
-            ]);
-
-        $response_data = $response->json();
-
-        return (! $response->failed()) && $response_data['ReturnCode'] == 'SUCCESS';
-    }
-
-    /**
-     * Summary of getTransactionInformation
-     *
-     * @throws \RuntimeException
-     */
-    public function getTransactionInformation(string $ticketId): array
-    {
-        $sessionToken = $this->getSessionToken();
-
-        $response = Http::post($this->getEndpoint().'/getTransactionInformation', [
-            'EntityCode' => $this->settings->entity_code,
-            'TicketId' => $ticketId,
-            'SessionToken' => $sessionToken,
-        ]);
-
-        $response_data = $response->json();
-
-        if (
-            $response->failed() ||
-            ! isset($response_data['ReturnCode']) ||
-            $response_data['ReturnCode'] != 'SUCCESS'
-        ) {
-            throw new \RuntimeException('Error getting transaction information: '.$response->body());
-        }
-
-        return $response_data;
-    }
-
-    public function createElectronicPayment(ElectronicPayment $payment): bool
+    public function createTransaction(ElectronicPayment $payment): bool
     {
         try {
-            $sessionToken = $this->getSessionToken();
+            $reference = $payment->id;
+            $amountInCents = MoneyFactory::toWholeUnitCentsString($payment->amount);
+            $currency = $payment->currency ?? 'COP';
 
-            $payable = $payment->payable()->first();
+            $signature = hash('sha256', $reference.$amountInCents.$currency.$this->settings->integrity_secret);
 
-            $request_data = [
-                'SrvCurrency' => $payment->currency ?? 'COP',
+            $payment->payment_url = self::CHECKOUT_ENDPOINT.'?'.http_build_query([
+                'public-key' => $this->settings->public_key,
+                'currency' => $currency,
+                'amount-in-cents' => $amountInCents,
+                'reference' => $reference,
+                'signature:integrity' => $signature,
+                'redirect-url' => $payment->redirect_url,
+            ]);
 
-                'ReferenceArray' => [null, $payment->id],
-
-                'EntityCode' => $this->settings->entity_code,
-
-                'SrvCode' => $this->settings->service_code,
-
-                'SessionToken' => $sessionToken,
-
-                'TransValue' => MoneyFactory::toWholeUnitCentsString($payment->amount),
-
-                'URLResponse' => route('private.api.v1.electronic-payments.wompi.webhook', ['electronicPayment' => $payment]),
-            ];
-
-            $response = Http::post($this->getEndpoint().'/createTransactionPayment', $request_data);
-
-            $payment->service_data = $response->json();
+            $payment->insertServiceData('create_transaction', ['reference' => $reference]);
+            $payment->updateStatus(TransactionStatus::PROCESSING);
 
             return true;
         } catch (\Throwable $e) {
-            $payment->service_data = ['exception' => (string) $e];
+            $payment->insertServiceData('create_transaction', ['exception' => (string) $e]);
+            $payment->status = TransactionStatus::ERROR;
+            $payment->save();
 
             return false;
         }
     }
 
-    public function updateElectronicPayment(ElectronicPayment $payment) {}
+    /**
+     * Handle Wompi's `transaction.updated` webhook. Authenticity is
+     * verified locally via the checksum (no callback to Wompi needed,
+     * unlike eCollect's `verifySessionToken`).
+     */
+    public function updateTransaction(?ElectronicPayment $payment, Request $request): JsonResponse
+    {
+        try {
+            if ($payment === null) {
+                throw new \InvalidArgumentException;
+            }
+
+            $validated = Validator::make($request->all(), [
+                'event' => 'required|string',
+                'data.transaction.id' => 'required|string',
+                'data.transaction.status' => 'required|string',
+                'data.transaction.reference' => 'required|string',
+                'signature.checksum' => 'required|string',
+                'signature.properties' => 'required|array',
+                'signature.timestamp' => 'required',
+            ])->validate();
+
+            // Checksum must cover the raw payload, not $validated: Wompi's
+            // `signature.properties` can name fields (e.g. amount_in_cents)
+            // we don't otherwise validate, and Validator::validate() strips
+            // any field without an explicit rule.
+            if (! $this->verifyChecksum($request->all())) {
+                throw new \RuntimeException('Wompi webhook checksum verification failed.');
+            }
+
+            if ($validated['data']['transaction']['reference'] !== $payment->id) {
+                throw new \RuntimeException('Wompi webhook reference mismatch.');
+            }
+
+            $status = match ($validated['data']['transaction']['status']) {
+                'APPROVED' => TransactionStatus::SUCCEEDED,
+                'DECLINED' => TransactionStatus::DECLINED,
+                'VOIDED' => TransactionStatus::CANCELLED,
+                'PENDING' => TransactionStatus::PROCESSING,
+                default => TransactionStatus::ERROR,
+            };
+
+            $payment->service_transaction_id = $validated['data']['transaction']['id'];
+            $payment->insertServiceData('update_transaction', $validated);
+            $payment->updateStatus($status);
+
+            return response()->json(['status' => 'ok']);
+        } catch (\Throwable $e) {
+            $payment?->insertServiceData('update_transaction', ['exception' => (string) $e]);
+            $payment?->save();
+
+            return response()->json(['status' => 'error'], 422);
+        }
+    }
+
+    /**
+     * Query Wompi's transaction endpoint directly, for a reconciliation
+     * fallback if a webhook is ever missed. Mirrors eCollect's method of
+     * the same name; not wired into anything by default, matching
+     * eCollect's current unused status for it.
+     *
+     * @throws \RuntimeException
+     */
+    public function getTransactionInformation(string $transactionId): array
+    {
+        $response = Http::withToken($this->settings->private_key)
+            ->get($this->getEndpoint()."/transactions/{$transactionId}");
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Error getting transaction information: '.$response->body());
+        }
+
+        return $response->json();
+    }
+
+    /**
+     * Recompute Wompi's checksum: SHA256 of the concatenated `data` field
+     * values named in `signature.properties` (dotted paths, e.g.
+     * `transaction.id`), followed by the timestamp and the events secret.
+     */
+    protected function verifyChecksum(array $payload): bool
+    {
+        $concatenated = '';
+
+        foreach ($payload['signature']['properties'] as $property) {
+            $concatenated .= (string) Arr::get($payload['data'], $property);
+        }
+
+        $concatenated .= $payload['signature']['timestamp'].$this->settings->events_secret;
+
+        $computed = strtoupper(hash('sha256', $concatenated));
+
+        return hash_equals($computed, strtoupper($payload['signature']['checksum']));
+    }
 }

@@ -23,7 +23,7 @@ enum TransactionStatus: string
     public function isTerminal(): bool
     {
         return match ($this) {
-            self::SUCCEEDED, self::DECLINED, self::CANCELLED, self::EXPIRED => true,
+            self::SUCCEEDED, self::DECLINED, self::CANCELLED, self::EXPIRED, self::ERROR => true,
             default => false,
         };
     }

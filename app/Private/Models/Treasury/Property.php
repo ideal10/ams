@@ -5,7 +5,9 @@ namespace App\Private\Models\Treasury;
 use App\Helpers\Censor;
 use App\Private\Helpers\Treasury\Liquidacion;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
@@ -69,6 +71,16 @@ class Property extends Model
     public function forgiveness(): HasMany
     {
         return $this->hasMany(Forgiveness::class);
+    }
+
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(Agreement::class);
+    }
+
+    public function authorizedInvoices(): HasMany
+    {
+        return $this->hasMany(AuthorizedInvoice::class);
     }
 
     public function assessments(): HasManyThrough

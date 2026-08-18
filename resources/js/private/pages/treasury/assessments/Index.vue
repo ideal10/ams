@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import { formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';

@@ -320,6 +320,16 @@ Rate resolution:
   and the resolved `ConceptRate` is attached to its `Concept` via
   `Concept::withResolvedRate()` for the rest of the calculation.
 
+**Temporary hotfix (2026-08-18):** for the `property` concept specifically,
+`PropertyTaxCalculationContextResolver::resolve()` currently checks the
+record's cached `rate_per_mille` (populated by `MigrateDFU` from legacy
+`tasa_por_mil`, or cached from a prior calculation) *before* the configured
+`ConceptRate` above, falling back to the configured rate only when
+`rate_per_mille` is null. This is inverted from the intended permanent
+design — while property concept rate configuration is being corrected, the
+legacy/cached per-mille values are trusted over it. See the `HOTFIX` comment
+in `resolve()` for the revert plan.
+
 Incentive discount behavior:
 
 - if an incentive discount applies, interest and interest discounts are

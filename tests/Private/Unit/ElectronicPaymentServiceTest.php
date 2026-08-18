@@ -3,9 +3,11 @@
 namespace Tests\Private\Unit;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Services\Treasury\ElectronicPaymentService;
@@ -13,6 +15,7 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\WompiElectronicPaymentService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -65,10 +68,12 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $settings = new ElectronicPaymentSetting([
             'type' => 'ecollect',
-            'test_mode' => true,
-            'entity_code' => '1076175',
-            'api_key' => '484E347A41427768324B7676656F396867596276636B50514C79586547504450',
-            'service_code' => '1001',
+            'settings' => [
+                'test_mode' => true,
+                'entity_code' => '1076175',
+                'api_key' => '484E347A41427768324B7676656F396867596276636B50514C79586547504450',
+                'service_code' => '1001',
+            ],
         ]);
 
         $ecollect_service = app(EcollectElectronicPaymentService::class, ['settings' => $settings]);
@@ -80,21 +85,202 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $this->assertSame('SUCCESS', $payment->service_data[0]['data']['ReturnCode']);
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'createTransactionPayment')
-            && $request['TransValue'] === '100');
+            && $request['TransValue'] === '100'
+            && $request['EntityCode'] === '1076175'
+            && $request['SrvCode'] === '1001');
     }
 
-    // Note: WompiElectronicPaymentService::PRODUCTION_ENDPOINT/TEST_ENDPOINT are
-    // still empty-string placeholders (pre-existing, unrelated to Money handling)
-    // — the service cannot make a real or faked HTTP call yet, so its TransValue
-    // payload (App\Private\Services\Treasury\WompiElectronicPaymentService::createElectronicPayment())
-    // can't be exercised end-to-end here. The conversion itself
-    // (MoneyFactory::toWholeUnitCentsString()) is covered by MoneyFactoryTest.
+    public function test_wompi_can_create_electronic_payment(): void
+    {
+        Http::fake();
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create([
+            'name' => 'Test statute',
+            'applies_from_year' => 2026,
+        ]);
+
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        InterestRate::create([
+            'applies_in_year' => 2026,
+            'applies_in_month' => 2,
+            'late_rate' => 1,
+            'current_rate' => 1,
+        ]);
+
+        $invoice_service = app(PropertyTaxDocumentGenerationService::class);
+
+        $invoice = $invoice_service->generateAndPersistInvoiceForProperty(
+            property: $property,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP']);
+        $payment->save();
+        $payment->setRedirectUrl('https://ams.test/payment-result');
+
+        $settings = new ElectronicPaymentSetting([
+            'type' => 'wompi',
+            'settings' => [
+                'test_mode' => true,
+                'public_key' => 'pub_test_abc123',
+                'integrity_secret' => 'test_integrity_secret',
+            ],
+        ]);
+
+        $wompi_service = app(WompiElectronicPaymentService::class, ['settings' => $settings]);
+
+        $success = $wompi_service->createTransaction($payment);
+
+        $this->assertTrue($success);
+        $this->assertStringStartsWith('https://checkout.wompi.co/p/?', $payment->payment_url);
+
+        parse_str(parse_url($payment->payment_url, PHP_URL_QUERY), $query);
+
+        $this->assertSame('pub_test_abc123', $query['public-key']);
+        $this->assertSame('10000', $query['amount-in-cents']);
+        $this->assertSame('COP', $query['currency']);
+        $this->assertSame($payment->id, $query['reference']);
+        $this->assertSame(
+            hash('sha256', $payment->id.'10000'.'COP'.'test_integrity_secret'),
+            $query['signature:integrity']
+        );
+
+        // Unlike eCollect, initiating a Wompi payment never calls out to Wompi.
+        Http::assertNothingSent();
+    }
+
+    public function test_wompi_webhook_marks_payment_as_paid_with_valid_checksum(): void
+    {
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 100,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 100,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $eventsSecret = 'test_events_secret';
+        $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', $eventsSecret);
+
+        $settings = new ElectronicPaymentSetting(['type' => 'wompi', 'settings' => ['test_mode' => true, 'events_secret' => $eventsSecret]]);
+        $service = app(WompiElectronicPaymentService::class, ['settings' => $settings]);
+
+        $response = $service->updateTransaction($payment, $request);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
+        $this->assertSame('TXN-001', $payment->fresh()->service_transaction_id);
+    }
+
+    public function test_wompi_webhook_rejects_invalid_checksum(): void
+    {
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 100,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 100,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', 'correct-secret');
+
+        $settings = new ElectronicPaymentSetting(['type' => 'wompi', 'settings' => ['test_mode' => true, 'events_secret' => 'a-different-secret']]);
+        $service = app(WompiElectronicPaymentService::class, ['settings' => $settings]);
+
+        $response = $service->updateTransaction($payment, $request);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
+    }
+
+    public function test_wompi_webhook_rejects_reference_mismatch(): void
+    {
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 100,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 100,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $eventsSecret = 'test_events_secret';
+        $request = $this->makeWompiWebhookRequest('some-other-payment-id', 'APPROVED', $eventsSecret);
+
+        $settings = new ElectronicPaymentSetting(['type' => 'wompi', 'settings' => ['test_mode' => true, 'events_secret' => $eventsSecret]]);
+        $service = app(WompiElectronicPaymentService::class, ['settings' => $settings]);
+
+        $response = $service->updateTransaction($payment, $request);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
+    }
+
+    private function makeWompiWebhookRequest(string $reference, string $status, string $eventsSecret): Request
+    {
+        $timestamp = now()->timestamp;
+        $data = [
+            'transaction' => [
+                'id' => 'TXN-001',
+                'status' => $status,
+                'reference' => $reference,
+                'amount_in_cents' => 10000,
+            ],
+        ];
+        $properties = ['transaction.id', 'transaction.status', 'transaction.amount_in_cents'];
+
+        $checksum = hash('sha256', $data['transaction']['id'].$data['transaction']['status'].$data['transaction']['amount_in_cents'].$timestamp.$eventsSecret);
+
+        return Request::create('/webhook', 'POST', [
+            'event' => 'transaction.updated',
+            'data' => $data,
+            'signature' => [
+                'properties' => $properties,
+                'timestamp' => $timestamp,
+                'checksum' => $checksum,
+            ],
+            'sent_at' => now()->toIso8601String(),
+        ]);
+    }
 
     public function test_ecollect_service_throws_on_wrong_settings_type(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        $settings = new ElectronicPaymentSetting(['type' => 'wompi', 'test_mode' => true]);
+        $settings = new ElectronicPaymentSetting(['type' => 'wompi']);
         app(EcollectElectronicPaymentService::class, ['settings' => $settings]);
     }
 
@@ -102,7 +288,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        $settings = new ElectronicPaymentSetting(['type' => 'ecollect', 'test_mode' => true]);
+        $settings = new ElectronicPaymentSetting(['type' => 'ecollect']);
         app(WompiElectronicPaymentService::class, ['settings' => $settings]);
     }
 
@@ -163,5 +349,62 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $setting = new ElectronicPaymentSetting(['type' => 'unknown', 'settings' => []]);
         app(ElectronicPaymentService::class)->resolveService($setting);
+    }
+
+    public function test_update_status_posts_the_financiero_voucher_once_on_succeeded_transition(): void
+    {
+        Http::fake();
+
+        $property = PropertyFactory::new()->create();
+        $invoice = Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 1000,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+
+        Http::assertSentCount(1);
+
+        // Repeating the same terminal status should not re-fire the voucher.
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_update_status_does_not_post_a_voucher_for_a_non_terminal_transition(): void
+    {
+        Http::fake();
+
+        $property = PropertyFactory::new()->create();
+        $invoice = Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $payment = ElectronicPayment::create([
+            'status' => TransactionStatus::CREATED,
+            'amount' => 1000,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $payment->updateStatus(TransactionStatus::PROCESSING);
+
+        Http::assertNothingSent();
     }
 }

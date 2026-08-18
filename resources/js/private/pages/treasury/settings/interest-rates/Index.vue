@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { upsert, activeToggle, destroy } from '@/actions/App/Private/Http/Controllers/Treasury/InterestRateController';
 import { formatFloat, monthList } from '@/private/formatting';

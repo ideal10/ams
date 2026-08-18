@@ -79,4 +79,15 @@ class ConceptControllerTest extends TenantTestCase
         $this->assertSame(1, $concept->rates()->count(), 'update() must not create or remove rates');
         $this->assertEquals($originalValue, ConceptRate::find($rate->id)->value);
     }
+
+    public function test_destroy_deletes_concept(): void
+    {
+        $concept = ConceptFactory::new()->for(StatuteFactory::new()->create(), 'statute')->create();
+
+        $response = $this->actingAs($this->user, 'private')
+            ->delete(route('private.treasury.property_tax_settings.concepts.destroy', $concept));
+
+        $response->assertRedirect(route('private.treasury.property_tax_settings.concepts.index'));
+        $this->assertDatabaseMissing('property_tax_concepts', ['id' => $concept->id]);
+    }
 }

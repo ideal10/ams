@@ -8,6 +8,7 @@ use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,9 +44,11 @@ class ElectronicPaymentSettingController extends Controller
             'is_active' => $validated['is_active'] ?? true,
         ]);
         $setting->test_mode = $validated['test_mode'] ?? false;
-        $setting->entity_code = $validated['entity_code'];
-        $setting->api_key = $validated['api_key'];
-        $setting->service_code = $validated['service_code'];
+
+        foreach (Arr::except($validated, ['tenant_id', 'type', 'is_active', 'test_mode']) as $key => $value) {
+            $setting->{$key} = $value;
+        }
+
         $setting->save();
 
         return to_route(static::ROUTE_PREFIX.'.index')
@@ -68,9 +71,11 @@ class ElectronicPaymentSettingController extends Controller
         $electronicPaymentSetting->type = $validated['type'];
         $electronicPaymentSetting->is_active = $validated['is_active'] ?? true;
         $electronicPaymentSetting->test_mode = $validated['test_mode'] ?? false;
-        $electronicPaymentSetting->entity_code = $validated['entity_code'];
-        $electronicPaymentSetting->api_key = $validated['api_key'];
-        $electronicPaymentSetting->service_code = $validated['service_code'];
+
+        foreach (Arr::except($validated, ['tenant_id', 'type', 'is_active', 'test_mode']) as $key => $value) {
+            $electronicPaymentSetting->{$key} = $value;
+        }
+
         $electronicPaymentSetting->save();
 
         return to_route(static::ROUTE_PREFIX.'.index')

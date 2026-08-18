@@ -38,7 +38,7 @@ class ElectronicPaymentService
         );
     }
 
-    public function resolveService(ElectronicPaymentSetting $setting): object
+    public function resolveService(ElectronicPaymentSetting $setting): ElectronicPaymentGateway
     {
         return match ($setting->type) {
             'ecollect' => app(EcollectElectronicPaymentService::class, ['settings' => $setting]),

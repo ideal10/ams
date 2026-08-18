@@ -48,6 +48,9 @@ Route::name('treasury.')->prefix('treasury')
         Route::patch('properties/{property}/trashed_toggle', [Treasury\PropertyController::class, 'trashedToggle'])
             ->withTrashed()
             ->name('properties.trashed_toggle');
+        Route::get('properties/{property}/download', [Treasury\PropertyController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.download');
         Route::patch('properties/owners/{property_owner}/main_toggle', [Treasury\PropertyController::class, 'mainOwnerToggle'])
             ->name('properties.owners.main_toggle');
 
@@ -60,7 +63,17 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('invoices', PropertyTax\InvoiceController::class)
             ->only(['index']);
 
+        Route::get('clearance_certificates', [PropertyTax\ClearanceCertificateController::class, 'index'])
+            ->name('clearance_certificates.index');
+
         Route::resource('account_statements', PropertyTax\AccountStatementController::class)
+            ->withTrashed()
+            ->only(['index']);
+
+        Route::resource('agreements', PropertyTax\AgreementController::class)
+            ->only(['index']);
+
+        Route::resource('authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
             ->withTrashed()
             ->only(['index']);
 
@@ -90,6 +103,30 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('properties/{property}/clearance_certificates/{clearance_certificate}/download', [PropertyTax\ClearanceCertificateController::class, 'download'])
             ->withTrashed()
             ->name('properties.clearance_certificates.download');
+
+        Route::resource('properties.agreements', PropertyTax\AgreementController::class)
+            ->only(['index', 'create', 'store', 'show']);
+        Route::post('properties/{property}/agreements/{agreement}/annul', [PropertyTax\AgreementController::class, 'annul'])
+            ->name('properties.agreements.annul');
+        Route::get('properties/{property}/agreements/{agreement}/download', [PropertyTax\AgreementController::class, 'download'])
+            ->name('properties.agreements.download');
+
+        Route::get('properties/{property}/agreements/{agreement}/payments/create', [PropertyTax\AgreementPaymentController::class, 'create'])
+            ->name('properties.agreements.payments.create');
+        Route::post('properties/{property}/agreements/{agreement}/payments', [PropertyTax\AgreementPaymentController::class, 'store'])
+            ->name('properties.agreements.payments.store');
+        Route::post('properties/{property}/agreements/{agreement}/payments/{payment}/reverse', [PropertyTax\AgreementPaymentController::class, 'reverse'])
+            ->name('properties.agreements.payments.reverse');
+
+        Route::resource('properties.authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show']);
+        Route::patch('properties/{property}/authorized_invoices/{authorized_invoice}/trashed_toggle', [PropertyTax\AuthorizedInvoiceController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.authorized_invoices.trashed_toggle');
+        Route::get('properties/{property}/authorized_invoices/{authorized_invoice}/download', [PropertyTax\AuthorizedInvoiceController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.authorized_invoices.download');
 
         Route::resource('properties.forgiveness', PropertyTax\ForgivenessController::class)
             ->withTrashed()

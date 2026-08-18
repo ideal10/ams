@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
@@ -8,7 +8,7 @@ import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { create, show, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { create, show, edit, destroy, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
 import { formatMonth } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
@@ -66,7 +66,12 @@ const { state } = useTableState({ year: undefined });
                             {{ statute.has_incentive_discount_on_debt ? 'Sí' : 'No' }}
                         </span>
                     </td>
-                    <RowActions @edit="router.get(edit(statute))"></RowActions>
+                    <RowActions
+                        @edit="router.get(edit(statute))"
+                        show-delete
+                        delete-label="Eliminar"
+                        @delete="router.delete(destroy(statute))"
+                    ></RowActions>
                     <ActiveToggle
                         v-model="statute.is_active"
                         @update:model-value="router.patch(activeToggle(statute))"

@@ -3,6 +3,7 @@
 namespace Tests\Private\Unit;
 
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
+use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
@@ -11,9 +12,11 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
+use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
 class PropertyTaxDocumentGenerationTest extends TenantTestCase
@@ -441,5 +444,60 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             interest_enabled: false,
             now: Carbon::parse('2026-02-01'),
         );
+    }
+
+    public function test_agreement_activity_is_logged_with_causer_on_create_and_annul(): void
+    {
+        $user = PrivateUserFactory::new()->create();
+        $this->actingAs($user, 'private');
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        $statement = $service->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $total = $statement->assessments()->get()->reduce(
+            fn ($carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
+        );
+
+        $agreement = $service->createAgreementFromAccountStatement(
+            $statement,
+            [['due_date' => '2026-03-01', 'amount' => MoneyFactory::toDecimalString($total)]],
+        );
+
+        $createdActivity = Activity::where('subject_type', Agreement::class)
+            ->where('subject_id', $agreement->id)
+            ->where('event', 'created')
+            ->firstOrFail();
+        $this->assertSame($user->id, $createdActivity->causer_id);
+
+        $agreement->annul();
+
+        $annulledActivity = Activity::where('subject_type', Agreement::class)
+            ->where('subject_id', $agreement->id)
+            ->where('event', 'updated')
+            ->firstOrFail();
+        $this->assertSame($user->id, $annulledActivity->causer_id);
+        $this->assertArrayHasKey('annulled_at', $annulledActivity->attribute_changes['attributes'] ?? []);
     }
 }

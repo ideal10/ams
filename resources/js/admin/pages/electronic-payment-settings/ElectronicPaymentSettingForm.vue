@@ -7,7 +7,7 @@ defineProps<{
     tenants: { id: string; name: string }[];
 }>();
 
-const availableTypes = ['ecollect'];
+const availableTypes = ['ecollect', 'wompi'];
 </script>
 
 <template>
@@ -49,7 +49,7 @@ const availableTypes = ['ecollect'];
             </div>
         </div>
 
-        <div class="mb-5">
+        <div class="mb-5" v-if="form.type === 'ecollect'">
             <h3 class="mb-4">Credentials</h3>
 
             <div class="mb-3 row">
@@ -71,6 +71,38 @@ const availableTypes = ['ecollect'];
                     <label for="api_key" class="form-label">API Key</label>
                     <input type="password" id="api_key" class="form-control" :class="{ 'is-invalid': form.errors.api_key }" v-model="form.api_key" required autocomplete="new-password">
                     <p class="invalid-feedback">{{ form.errors.api_key }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-5" v-else-if="form.type === 'wompi'">
+            <h3 class="mb-4">Credentials</h3>
+
+            <div class="mb-3 row">
+                <div class="col-md-6">
+                    <label for="public_key" class="form-label">Public Key</label>
+                    <input type="text" id="public_key" class="form-control" :class="{ 'is-invalid': form.errors.public_key }" v-model="form.public_key" required>
+                    <p class="invalid-feedback">{{ form.errors.public_key }}</p>
+                </div>
+
+                <div class="col-md-6">
+                    <label for="private_key" class="form-label">Private Key</label>
+                    <input type="password" id="private_key" class="form-control" :class="{ 'is-invalid': form.errors.private_key }" v-model="form.private_key" required autocomplete="new-password">
+                    <p class="invalid-feedback">{{ form.errors.private_key }}</p>
+                </div>
+            </div>
+
+            <div class="mb-3 row">
+                <div class="col-md-6">
+                    <label for="integrity_secret" class="form-label">Integrity Secret</label>
+                    <input type="password" id="integrity_secret" class="form-control" :class="{ 'is-invalid': form.errors.integrity_secret }" v-model="form.integrity_secret" required autocomplete="new-password">
+                    <p class="invalid-feedback">{{ form.errors.integrity_secret }}</p>
+                </div>
+
+                <div class="col-md-6">
+                    <label for="events_secret" class="form-label">Events Secret</label>
+                    <input type="password" id="events_secret" class="form-control" :class="{ 'is-invalid': form.errors.events_secret }" v-model="form.events_secret" required autocomplete="new-password">
+                    <p class="invalid-feedback">{{ form.errors.events_secret }}</p>
                 </div>
             </div>
         </div>

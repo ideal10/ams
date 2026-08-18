@@ -54,7 +54,10 @@ class ElectronicPaymentController extends Controller
             }
         }
 
-        $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP']);
+        $payment = ElectronicPayment::fromPayable($invoice, [
+            'currency' => 'COP',
+            'provider' => $validated['service_type'],
+        ]);
         $payment->save();
         $payment->setRedirectUrl(route('public.property-tax.payment.result', [$property, $payment]));
 

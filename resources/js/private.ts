@@ -3,8 +3,11 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { ZiggyVue } from 'ziggy-js';
 import { ActionsPlugin } from '@/shared/actions_plugin';
 import { PrintPlugin } from '@/shared/format_plugin';
+import { installEmbeddedQueryPersistence } from '@/private/router/persistEmbeddedQuery';
 import 'bootstrap';
 import type { DefineComponent } from 'vue';
+
+installEmbeddedQueryPersistence();
 
 createInertiaApp({
     id: 'private-app',

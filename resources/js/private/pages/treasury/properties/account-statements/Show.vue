@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate, formatCurrency } from '@/private/formatting';

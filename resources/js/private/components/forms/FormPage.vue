@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import Layout from '@/private/layouts/Default.vue';
 import type { InertiaForm } from '@inertiajs/vue3';
+import type { Component } from 'vue';
 
 withDefaults(defineProps<{
     title: string;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     form?: InertiaForm<any>;
     disableGoBack?: boolean;
+    layout?: Component;
 }>(), {
     form: undefined,
     disableGoBack: false,
+    layout: () => Layout,
 });
 
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-    <Layout :title="title">
+    <component :is="layout" :title="title">
         <template #actions>
             <div class="d-flex gap-2 group-btn">
                 <button
@@ -40,5 +43,5 @@ defineEmits<{ submit: [] }>();
         </template>
 
         <slot></slot>
-    </Layout>
+    </component>
 </template>

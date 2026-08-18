@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
@@ -8,25 +8,30 @@ import InlineToggle from '@/private/components/status/InlineToggle.vue';
 import InfoCard from '@/private/components/layout/InfoCard.vue';
 import FieldGrid from '@/private/components/layout/FieldGrid.vue';
 import FieldGroup from '@/private/components/layout/FieldGroup.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
+import { show as showInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import {
     formatCurrency,
     formatFloat,
+    formatDate,
     formatRecordEconomicDestination,
     formatRecordArea,
 } from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
+import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-defineProps<{
+const { property } = defineProps<{
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
+    invoices: LengthAwarePaginator<PropertyTaxInvoice>;
 }>();
 
-const tab = ref<'general' | 'records' | 'owners'>('general');
+const tab = ref<'general' | 'records' | 'owners' | 'invoices'>('general');
 
 const params = new URLSearchParams(window.location.search);
 const recordYear = ref<string | undefined>(params.get('record_year') ?? undefined);
@@ -68,6 +73,11 @@ function reloadOwners() {
         <li class="nav-item">
             <button class="nav-link" :class="{ active: tab === 'owners' }" @click="tab = 'owners'">
                 Histórico de Propietarios
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" :class="{ active: tab === 'invoices' }" @click="tab = 'invoices'">
+                Facturas
             </button>
         </li>
     </ul>
@@ -179,6 +189,38 @@ function reloadOwners() {
                         v-model="owner.is_main"
                         @update:model-value="router.patch(mainOwnerToggle(owner))"
                     ></InlineToggle>
+                </tr>
+            </template>
+        </ResourceTable>
+    </template>
+
+    <template v-if="tab === 'invoices'">
+        <ResourceTable :paginator="invoices" empty-title="No hay facturas generadas.">
+            <template #headers>
+                <th>#</th>
+                <th>Vigencias</th>
+                <th class="text-end">Valor</th>
+                <th>Vencimiento</th>
+                <th>Estado</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'table-secondary': invoice.deleted_at }">
+                    <td class="text-center">{{ invoice.consecutive }}</td>
+                    <td class="text-center">{{ invoice.years?.join(', ') }}</td>
+                    <td class="text-end">{{ formatCurrency(invoice.amount) }}</td>
+                    <td class="text-center">{{ formatDate(invoice.due_date) }}</td>
+                    <td class="text-center">
+                        <StatusBadge
+                            :label="invoice.deleted_at ? 'Anulada' : (invoice.paid_at ? 'Pagada' : 'Activa')"
+                            :variant="invoice.deleted_at ? 'secondary' : (invoice.paid_at ? 'primary' : 'success')"
+                        ></StatusBadge>
+                    </td>
+                    <td class="text-end">
+                        <Link :href="showInvoice({ property, invoice }).url" class="btn btn-sm btn-outline-secondary">
+                            Ver
+                        </Link>
+                    </td>
                 </tr>
             </template>
         </ResourceTable>

@@ -109,11 +109,20 @@ class Concept extends Model
         );
     }
 
+    /**
+     * Returns a clone carrying the resolved rate, rather than mutating $this — Concept
+     * instances are cached and reused across records in a batch (see
+     * PropertyTaxCalculationContextResolver::$propertyConceptCache), and each record's
+     * CalculationContext needs its own resolvedRate. Mutating $this would let the last
+     * record resolved in a batch overwrite the rate seen by every earlier one sharing
+     * the same statute.
+     */
     public function withResolvedRate(ConceptRate $rate): static
     {
-        $this->resolvedRate = $rate;
+        $clone = clone $this;
+        $clone->resolvedRate = $rate;
 
-        return $this;
+        return $clone;
     }
 
     public function requireResolvedRate(): ConceptRate

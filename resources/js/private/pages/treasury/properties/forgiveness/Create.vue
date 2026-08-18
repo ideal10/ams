@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
@@ -32,7 +33,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage title="Registrar Condonación" :form="form" @submit="submit">
+    <FormPage :layout="PropertyTax" title="Registrar Condonación" :form="form" @submit="submit">
         <div class="alert alert-info">
             <strong>Registrar condonación de deuda predial para el predio {{ property.cadastral_code }}</strong>
         </div>
