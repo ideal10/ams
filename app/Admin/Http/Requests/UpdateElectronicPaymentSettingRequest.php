@@ -15,12 +15,16 @@ class UpdateElectronicPaymentSettingRequest extends FormRequest
     {
         return [
             'tenant_id' => ['required', 'string', 'exists:tenants,id'],
-            'type' => ['required', 'string'],
+            'type' => ['required', 'string', 'in:ecollect,wompi'],
             'is_active' => 'boolean',
             'test_mode' => 'boolean',
-            'entity_code' => 'required|string',
-            'api_key' => 'required|string',
-            'service_code' => 'required|string',
+            'entity_code' => ['required_if:type,ecollect', 'string'],
+            'api_key' => ['required_if:type,ecollect', 'string'],
+            'service_code' => ['required_if:type,ecollect', 'string'],
+            'public_key' => ['required_if:type,wompi', 'string'],
+            'private_key' => ['required_if:type,wompi', 'string'],
+            'integrity_secret' => ['required_if:type,wompi', 'string'],
+            'events_secret' => ['required_if:type,wompi', 'string'],
         ];
     }
 }
