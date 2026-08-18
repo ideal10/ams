@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Validator;
 /**
  * Ecollect Electronic Payment Service
  */
-class EcollectElectronicPaymentService
+class EcollectElectronicPaymentService implements ElectronicPaymentGateway
 {
     protected const PRODUCTION_ENDPOINT = 'https://m.e-collect.com/app_express/api';
 
