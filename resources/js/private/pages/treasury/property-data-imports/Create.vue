@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
@@ -17,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Nueva Importación de Datos Prediales" :form="form" @submit="form.post(store().url)">
+    <FormPage :layout="PropertyTax" title="Nueva Importación de Datos Prediales" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="type" label="Tipo de archivo" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="types"></SelectInput>

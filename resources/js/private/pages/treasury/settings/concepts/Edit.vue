@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
@@ -87,7 +88,7 @@ function filterDetail(f: PropertyTaxConceptRateFilter): string {
 </script>
 
 <template>
-    <FormPage title="Editar Tarifa Predial" :form="form" @submit="form.put(update(concept))">
+    <FormPage :layout="PropertyTax" title="Editar Tarifa Predial" :form="form" @submit="form.put(update(concept))">
         <FormSection title="Configuración">
             <FormField id="statute-id" label="Estatuto" :error="form.errors.statute_id" required>
                 <SelectInput id="statute-id" v-model="form.statute_id" :options="statutes.map(s => ({ value: s.id!, label: s.name }))"></SelectInput>

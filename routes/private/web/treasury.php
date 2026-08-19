@@ -63,6 +63,9 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('invoices', PropertyTax\InvoiceController::class)
             ->only(['index']);
 
+        Route::get('clearance_certificates', [PropertyTax\ClearanceCertificateController::class, 'index'])
+            ->name('clearance_certificates.index');
+
         Route::resource('account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
             ->only(['index']);

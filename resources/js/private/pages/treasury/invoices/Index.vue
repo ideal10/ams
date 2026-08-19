@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';

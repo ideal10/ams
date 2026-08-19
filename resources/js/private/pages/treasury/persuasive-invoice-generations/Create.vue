@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
@@ -33,7 +34,7 @@ function togglePropertyType(id: number) {
 </script>
 
 <template>
-    <FormPage title="Nueva Generación de Facturas Persuasivas" :form="form" @submit="form.post(store().url)">
+    <FormPage :layout="PropertyTax" title="Nueva Generación de Facturas Persuasivas" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="name" label="Nombre (opcional)" :error="form.errors.name" :span="2">
                 <TextInput id="name" v-model="form.name" placeholder="Ej: Facturas 2025"></TextInput>

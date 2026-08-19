@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { index, edit as editStatute, debug as debugStatute } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
-import { create as createConcept, edit as editConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { create as createConcept, edit as editConcept, destroy as destroyConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatMonth, formatFloat, formatCurrency } from '@/private/formatting';
 import {
     filterTypeShortLabels,
@@ -224,10 +225,15 @@ async function runDebug() {
                             v-model="concept.is_active"
                             @update:model-value="router.patch(conceptActiveToggle(concept))"
                         ></ActiveToggle>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editConcept(concept))">
+                        <td class="text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1" @click="router.get(editConcept(concept))">
                                 Editar
                             </button>
+                            <ConfirmAction
+                                label="Eliminar"
+                                message="¿Eliminar este concepto?"
+                                @confirm="router.delete(destroyConcept(concept))"
+                            ></ConfirmAction>
                         </td>
                     </tr>
                 </template>

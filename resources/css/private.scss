@@ -617,7 +617,7 @@
         transition: color 0.12s ease, background-color 0.12s ease;
         white-space: nowrap;
 
-        &:hover, &.show {
+        &:hover, &.show, &.active {
             color: var(--priv-emerald-700);
             background-color: var(--priv-emerald-50);
         }
@@ -631,6 +631,27 @@
             border-right: 0.27em solid transparent;
             border-top: 0.3em solid currentColor;
             margin-left: 0.15rem;
+        }
+    }
+
+    .priv-nav-link {
+        display: inline-flex;
+        align-items: center;
+        background: none;
+        border: none;
+        color: var(--priv-slate-600);
+        font-size: 0.875rem;
+        font-weight: 500;
+        padding: 0.4rem 0.65rem;
+        border-radius: 6px;
+        cursor: pointer;
+        text-decoration: none;
+        transition: color 0.12s ease, background-color 0.12s ease;
+        white-space: nowrap;
+
+        &:hover, &.active {
+            color: var(--priv-emerald-700);
+            background-color: var(--priv-emerald-50);
         }
     }
 

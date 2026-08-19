@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { formatCurrency } from '@/private/formatting';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';

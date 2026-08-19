@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import DateInput from '@/private/components/forms/inputs/DateInput.vue';
 import MoneyInput from '@/private/components/forms/inputs/MoneyInput.vue';
@@ -54,7 +55,7 @@ const totalsMatch = computed(() => installmentsTotal.value === requiredTotal.val
 </script>
 
 <template>
-    <FormPage title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
+    <FormPage :layout="PropertyTax" title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <div v-if="!selectedStatement">

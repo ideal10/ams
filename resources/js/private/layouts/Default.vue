@@ -1,22 +1,12 @@
 <script setup lang="ts">
-import { inject } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { useAppName } from '@/shared/composables/useAppName';
-import { useIsEmbedded } from '@/private/composables/useIsEmbedded';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
-import TreasuryNav from '@/private/components/navbars/Treasury.vue';
-import type { Actions } from '@/shared/actions_plugin';
+import Navbar from '@/private/components/navbars/Navbar.vue';
 
 const appName = useAppName();
-const isEmbedded = useIsEmbedded();
 
 defineProps<{ title?: string }>();
-
-const $actions = inject<Actions>('$actions');
-
-function goToModuleIndex() {
-    $actions?.topPostAction('goToModuleIndex');
-}
 </script>
 
 <template>
@@ -25,7 +15,11 @@ function goToModuleIndex() {
     </Head>
 
     <main class="d-flex flex-column w-100 h-100 overflow-hidden">
-        <TreasuryNav v-if="!isEmbedded"></TreasuryNav>
+        <Navbar>
+            <template #nav>
+                <slot name="nav"></slot>
+            </template>
+        </Navbar>
 
         <section id="actions" class="p-2">
             <slot name="actions"></slot>

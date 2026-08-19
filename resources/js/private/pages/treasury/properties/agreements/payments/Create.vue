@@ -2,6 +2,7 @@
 import { computed, reactive } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import MoneyInput from '@/private/components/forms/inputs/MoneyInput.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
@@ -44,7 +45,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage title="Registrar Abono" :form="form" @submit="submit">
+    <FormPage :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <FormSection title="Cuotas pendientes">

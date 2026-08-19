@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
@@ -17,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Generar Paz y Salvo" :form="form" @submit="form.post(store(property).url)">
+    <FormPage :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" @submit="form.post(store(property).url)">
         <div class="alert alert-info">
             <strong>Generar paz y salvo para el predio {{ property.cadastral_code }}</strong>
         </div>

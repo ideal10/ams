@@ -42,6 +42,20 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         );
     }
 
+    public function test_global_index_renders_with_clearance_certificates(): void
+    {
+        ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.clearance_certificates.index'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/clearance-certificates/Index')
+            ->has('clearanceCertificates.data', 1)
+        );
+    }
+
     public function test_create_renders(): void
     {
         $response = $this->actingAs($this->user, 'private')

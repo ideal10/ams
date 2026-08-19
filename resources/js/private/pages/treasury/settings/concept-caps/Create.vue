@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
@@ -21,7 +22,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Crear Tope de Tarifa" :form="form" @submit="form.post(store())">
+    <FormPage :layout="PropertyTax" title="Crear Tope de Tarifa" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="type" label="Tipo de tope" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

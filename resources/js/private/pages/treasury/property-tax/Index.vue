@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import { index as propertyTypesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTypeController';
 import { index as interestRatesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/InterestRateController';
 import { index as interestDiscountsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';

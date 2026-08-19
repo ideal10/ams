@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
@@ -8,7 +8,7 @@ import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { create, edit, destroy, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatFloat } from '@/private/formatting';
 import { buildRatePeriodDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -74,7 +74,12 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
                         {{ concept.rates?.[0] ? buildRatePeriodDetail(concept.rates[0]) : '—' }}
                     </td>
                     <td>{{ concept.statute?.name ?? '—' }}</td>
-                    <RowActions @edit="router.get(edit(concept))"></RowActions>
+                    <RowActions
+                        @edit="router.get(edit(concept))"
+                        show-delete
+                        delete-label="Eliminar"
+                        @delete="router.delete(destroy(concept))"
+                    ></RowActions>
                     <ActiveToggle
                         v-model="concept.is_active"
                         @update:model-value="router.patch(activeToggle(concept))"

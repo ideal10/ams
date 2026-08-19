@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
@@ -55,7 +56,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage title="Crear Filtro de Tarifa" :form="form" @submit="submit()">
+    <FormPage :layout="PropertyTax" title="Crear Filtro de Tarifa" :form="form" @submit="submit()">
         <FormSection title="Tipo">
             <FormField id="type" label="Tipo de filtro" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

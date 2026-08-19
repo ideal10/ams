@@ -1,0 +1,65 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import Layout from '@/private/layouts/PropertyTax.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import { formatDate } from '@/private/formatting';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PropertyTaxClearanceCertificate } from '@/private/types/treasury/PropertyTaxClearanceCertificate';
+import type { Property } from '@/private/types/treasury/Property';
+import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
+
+type ClearanceCertificateWithProperty = PropertyTaxClearanceCertificate & { property?: Property };
+
+defineProps<{
+    clearanceCertificates: LengthAwarePaginator<ClearanceCertificateWithProperty>;
+}>();
+</script>
+
+<template>
+    <Layout title="Paz y Salvos">
+        <ResourceTable
+            :paginator="clearanceCertificates"
+            empty-title="Sin paz y salvos generados"
+            empty-message="Genera un paz y salvo desde el detalle de un predio."
+        >
+            <template #headers>
+                <th>#</th>
+                <th>Predio</th>
+                <th>Propósito</th>
+                <th>Válido hasta</th>
+                <th>Expedido</th>
+                <th>Estado</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="certificate in items" :key="certificate.id"
+                    :class="{ 'table-secondary': certificate.deleted_at }">
+                    <td>{{ certificate.consecutive }}</td>
+                    <td>{{ certificate.property?.cadastral_code ?? '—' }}</td>
+                    <td>{{ certificate.purpose ?? '—' }}</td>
+                    <td>{{ formatDate(certificate.valid_until) }}</td>
+                    <td>{{ formatDate(certificate.created_at) }}</td>
+                    <td>
+                        <StatusBadge
+                            :label="certificate.deleted_at ? 'Anulado' : 'Activo'"
+                            :variant="certificate.deleted_at ? 'secondary' : 'primary'"
+                        ></StatusBadge>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <template v-if="certificate.property">
+                            <Link
+                                :href="show({ property: certificate.property!, clearance_certificate: certificate }).url"
+                                class="btn btn-sm btn-outline-secondary"
+                            >Ver</Link>
+                            <a
+                                :href="download({ property: certificate.property!, clearance_certificate: certificate }).url"
+                                class="btn btn-sm btn-outline-primary ms-1"
+                            >PDF</a>
+                        </template>
+                    </td>
+                </tr>
+            </template>
+        </ResourceTable>
+    </Layout>
+</template>

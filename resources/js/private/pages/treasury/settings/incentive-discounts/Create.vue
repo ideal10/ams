@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
@@ -16,7 +17,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Crear Descuento Incentivo" :form="form" @submit="form.post(store())">
+    <FormPage :layout="PropertyTax" title="Crear Descuento Incentivo" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>
