@@ -128,7 +128,7 @@ class DeclarationCalculator
             $context->interest,
         );
 
-        $totalPayable = LegacyRounding::toNearestThousand(
+        $totalPayable = LegacyRounding::toNearestThousandHalfUp(
             $amountToPay
                 ->subtract($discountAndInterest->totalDiscount)
                 ->add($discountAndInterest->totalInterest)
