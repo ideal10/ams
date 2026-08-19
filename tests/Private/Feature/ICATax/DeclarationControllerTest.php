@@ -66,6 +66,36 @@ class DeclarationControllerTest extends TenantTestCase
         $this->assertNotNull($declaration->taxableBase);
     }
 
+    public function test_store_uses_the_most_recent_applicable_concept_rate_when_multiple_years_overlap(): void
+    {
+        // Both rows are open-ended (applies_to_year null, same as
+        // ImportICACatalogs leaves them), so a plain inYearRange() match for
+        // fiscal_year=2026 returns both — the fix must pick the 2026 row
+        // (value=10), not the older 2025 row (value=8).
+        $activity = EconomicActivity::create(['code' => '4711', 'name' => 'Comercio', 'rate' => 10, 'version' => 1]);
+        Concept::create(['type' => 'billboard', 'value' => 2, 'applies_from_year' => 2025]);
+        Concept::create(['type' => 'billboard', 'value' => 10, 'applies_from_year' => 2026]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.ica_tax.declarations.store'), [
+                'fiscal_year' => 2026,
+                'taxpayer_identification_number' => '900123456',
+                'calculation_mode' => 'automatic',
+                'minimum_wage_floor' => 3000,
+                'taxable_base' => ['gross_income' => 1000000],
+                'activities' => [
+                    ['economic_activity_id' => $activity->id, 'income' => 1000000],
+                ],
+                'billboard_enabled' => true,
+                'fire_department_enabled' => false,
+            ]);
+
+        $response->assertSessionHasNoErrors();
+
+        $declaration = Declaration::first();
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString($declaration->billboard_tax_value));
+    }
+
     public function test_store_persists_a_manual_declaration_without_taxable_base_or_activities(): void
     {
         $response = $this->actingAs($this->user, 'private')
