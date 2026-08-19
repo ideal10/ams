@@ -1701,6 +1701,66 @@ class TreasuryCalculationTest extends TenantTestCase
     }
 
     /**
+     * Regression test: resolvePropertyConcept() caches the property Concept per
+     * statute_id and returns the same object instance for every fiscal year sharing
+     * that statute (deliberately, to avoid re-querying it once per record in a batch —
+     * see PropertyTaxCalculationService::resolveContexts(), which eagerly resolves a
+     * context for every pending fiscal year of a property before any calculation runs).
+     * Concept::withResolvedRate() previously mutated that shared instance in place, so
+     * resolving a later fiscal year's rate_per_mille-derived rate overwrote the rate
+     * already attached to an earlier fiscal year's already-built CalculationContext.
+     */
+    public function test_resolved_rate_does_not_leak_across_fiscal_years_sharing_a_statute(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record2023 = $property->records()->create([
+            'fiscal_year' => 2023,
+            'address' => 'Calle 1',
+            'appraisal_value' => 10_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => 5.0,
+            'paid_at' => null,
+        ]);
+        $record2024 = $property->records()->create([
+            'fiscal_year' => 2024,
+            'address' => 'Calle 1',
+            'appraisal_value' => 10_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => 8.0,
+            'paid_at' => null,
+        ]);
+
+        // One open-ended statute covers both fiscal years, so both records resolve to
+        // the same cached property Concept.
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2020,
+            'applies_to_year' => null,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+        ]);
+        Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+
+        $resolver = app(PropertyTaxCalculationContextResolver::class);
+        $context2023 = $resolver->resolve($record2023, interest_enabled: false, now: Carbon::parse('2023-06-01'));
+        $context2024 = $resolver->resolve($record2024, interest_enabled: false, now: Carbon::parse('2024-06-01'));
+
+        $rate2023 = collect($context2023->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+        $rate2024 = collect($context2024->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+
+        $this->assertSame(5.0, (float) $rate2023->value, 'Resolving 2024 must not overwrite the already-resolved 2023 rate');
+        $this->assertSame(8.0, (float) $rate2024->value);
+    }
+
+    /**
      * Regression test for the bug this fix addresses: previously, when a fiscal year
      * had no covering ConceptRate and calculation fell back to the record's cached
      * rate_per_mille, the synthesised property concept always had min_value = null,
