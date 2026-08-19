@@ -129,8 +129,6 @@ class DeclarationController extends Controller
             'manual_values.industria_value' => 'required_if:calculation_mode,manual|numeric|min:0',
             'manual_values.billboard_value' => 'nullable|numeric|min:0',
             'manual_values.fire_department_value' => 'nullable|numeric|min:0',
-            'manual_values.sanctions_value' => 'nullable|numeric|min:0',
-            'manual_values.interest_value' => 'nullable|numeric|min:0',
         ]);
     }
 
@@ -194,8 +192,6 @@ class DeclarationController extends Controller
                 industriaValue: $this->money($data['manual_values']['industria_value']),
                 billboardValue: $this->money($data['manual_values']['billboard_value'] ?? 0),
                 fireDepartmentValue: $this->money($data['manual_values']['fire_department_value'] ?? 0),
-                sanctionsValue: $this->money($data['manual_values']['sanctions_value'] ?? 0),
-                interestValue: $this->money($data['manual_values']['interest_value'] ?? 0),
             ),
         );
     }

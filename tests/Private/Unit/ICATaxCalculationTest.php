@@ -295,8 +295,6 @@ class ICATaxCalculationTest extends TenantTestCase
                 industriaValue: $this->money('20000'),
                 billboardValue: $this->money('2000'),
                 fireDepartmentValue: $this->money('0'),
-                sanctionsValue: $this->money('0'),
-                interestValue: $this->money('0'),
             ),
         ]));
 

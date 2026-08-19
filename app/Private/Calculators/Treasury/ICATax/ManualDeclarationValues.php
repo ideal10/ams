@@ -6,11 +6,14 @@ use Money\Money;
 
 /**
  * Legacy `tpcalculo == '2'` (manual mode): the taxpayer/official types the
- * industria/avisos/bomberil/sanctions/interest totals directly, skipping
- * every derivation in TaxableBaseCalculator/ActivityDetailCalculator/
- * IcaTaxCalculator/BillboardAndFireDepartmentCalculator (see
- * teso-industria.php:774-801, :799-800, :905, :1067). The shared downstream
- * roll-up (id25 onward) still applies regardless of mode.
+ * industria/avisos/bomberil totals directly, skipping every derivation in
+ * TaxableBaseCalculator/ActivityDetailCalculator/IcaTaxCalculator/
+ * BillboardAndFireDepartmentCalculator (see teso-industria.php:774-801,
+ * :799-800, :905). Sanctions (tesoindustria_san, id31) and discount/interest
+ * (id36/id37) are entered the same way — a sanctions repeater and
+ * percentage-based RateApplicability inputs on CalculationContext — for both
+ * modes in legacy, so they aren't part of this DTO; DeclarationCalculator's
+ * shared downstream roll-up (id25 onward) applies regardless of mode.
  */
 readonly class ManualDeclarationValues
 {
@@ -18,7 +21,5 @@ readonly class ManualDeclarationValues
         public Money $industriaValue,
         public Money $billboardValue,
         public Money $fireDepartmentValue,
-        public Money $sanctionsValue,
-        public Money $interestValue,
     ) {}
 }

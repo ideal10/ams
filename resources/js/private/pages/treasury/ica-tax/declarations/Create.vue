@@ -70,8 +70,6 @@ const form = useForm({
         industria_value: 0,
         billboard_value: 0,
         fire_department_value: 0,
-        sanctions_value: 0,
-        interest_value: 0,
     },
 });
 
