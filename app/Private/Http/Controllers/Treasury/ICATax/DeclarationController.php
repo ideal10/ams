@@ -164,9 +164,9 @@ class DeclarationController extends Controller
             taxableBase: $automatic ? $this->taxableBaseInputFromRequest($data['taxable_base']) : null,
             activities: $activities,
             minimumWageFloor: $this->money($data['minimum_wage_floor']),
-            billboardConcept: Concept::query()->where('type', 'billboard')->inYearRange($fiscalYear)->first(),
+            billboardConcept: Concept::query()->where('type', 'billboard')->inYearRange($fiscalYear)->orderByDesc('applies_from_year')->first(),
             billboardEnabled: (bool) ($data['billboard_enabled'] ?? false),
-            fireDepartmentConcept: Concept::query()->where('type', 'fire_department')->inYearRange($fiscalYear)->first(),
+            fireDepartmentConcept: Concept::query()->where('type', 'fire_department')->inYearRange($fiscalYear)->orderByDesc('applies_from_year')->first(),
             fireDepartmentEnabled: (bool) ($data['fire_department_enabled'] ?? false),
             discount: new RateApplicability(
                 industria: (bool) ($data['discount_industria'] ?? false),
