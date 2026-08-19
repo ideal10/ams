@@ -193,32 +193,57 @@ target id, status, error detail, timestamp).
 - `tesosanciones` → `Sanction` catalog.
 - Artisan command: `php artisan treasury:import-ica-catalogs {--dry-run}`.
 
-**Phase 2 — Historical declaration import** (full history):
-- Source tables: `tesoindustria`, `tesoindustria_gra`, `tesoindustria_ciiu`,
-  `tesoindustria_det`, `tesoindustria_san`, and (if Withholding is in scope
-  for this pass — see Phased Rollout below) `tesoindustriaretenciones_cab`/
-  `tesoindustriaretencione_ppto`, which already have real migration files
-  (source report §9) and are the most migration-ready of the group.
+**Phase 2 — Historical declaration import** (full history) — implemented,
+`php artisan treasury:import-ica-declarations`:
+- Source tables: `tesoindustria` (header — `id_industria`, `ageliquidado`,
+  `tercero`, `tipcalculo`, `estado`), `tesoindustria_det` (the 1:1 financial
+  roll-up: `industria`/`avisos`/`bomberil`/`formulario_id2x`/`formulario_id3x`
+  columns, grounded against `teso-industria.php`'s INSERT statement and its
+  `id36 = id36a + id36b + id36c` / `id38 = round(id35 - id36 + id37, -3)`
+  assignments — confirming `formulario_id36`/`formulario_id37` are the
+  aggregate discount/interest values, not a fourth component), `tesoindustria_gra`
+  (taxable base, `formulario_id08`-`id19`), `tesoindustria_ciiu` (per-activity
+  detail), `tesoindustria_san` (sanction lines). Withholding's
+  `tesoindustriaretenciones_cab`/`_ppto` are deliberately out of scope for
+  this pass — see Phase 4 below.
 - Target tables: `ica_tax_declarations` + related detail tables (§4 below).
-- Per declaration: resolve `EconomicActivity`/`Concept`/`Sanction` by
-  legacy code, carry `taxpayer_identification_number` through unchanged (no
-  taxpayer resolution needed at import time — see §1), preserve `estado` as
-  the new `SoftDeletes`/`HasActiveState` equivalent (voided declarations
-  import as soft-deleted, matching the `Invoice`/`Assessment` convention, not
-  as a legacy `estado` flag — see open question #3's resolution on
-  conventions).
-- Batched by fiscal year (`vigencia`) per tenant, so a partial run can resume
-  cleanly and reconciliation (next bullet) can be checked year by year.
-- Artisan command:
-  `php artisan treasury:import-ica-declarations {--dry-run} {--from-year=} {--to-year=} {--batch-size=}`.
+  Every financial value is carried through from `tesoindustria_det` unchanged
+  rather than recomputed via `ICATaxCalculationService` — historical data's
+  source of truth is what financiero actually charged, not what today's
+  calculator would produce for the same inputs.
+- Per declaration: resolves `EconomicActivity` by CIIU code (best-effort —
+  `tesoindustria_ciiu` doesn't record which `codigosciiu.version` was in
+  effect at declaration time, so this picks the highest-version match) and
+  `Sanction` by `legacy_sanction_id`; carries `taxpayer_identification_number`
+  through unchanged (no taxpayer resolution needed at import time — see §1);
+  preserves `estado` as `SoftDeletes` (financiero's `estado = 'N'` — voided —
+  imports as soft-deleted; `'S'`/`'P'` both import as active, since AMS has no
+  local paid/pending status on `Declaration` — that's
+  `PaymentReconciliationService`'s concern, Phase 5, not this import).
+- Idempotent by `legacy_declaration_id`, chunked via `chunkById()` over
+  `--batch-size`, filterable by `--from-year`/`--to-year` (both bound
+  `tesoindustria.ageliquidado`, financiero's "Año Liquidar"). Every attempt is
+  recorded in `ica_declaration_import_log` (mirrors `dfu_migration_log`: legacy
+  id, target id, status, message, timestamp); a per-declaration failure is
+  caught and logged without aborting the run.
+- Covered by `tests/Private/Feature/ImportICADeclarationsCommandTest.php`
+  (full import, voided → soft-deleted, dry-run, idempotency, year filtering).
 
-**Phase 3 — Reconciliation** (required before any cutover):
-- Per tenant/fiscal-year: row counts match between legacy and new tables;
-  `SUM(valortotal)` (legacy) reconciles against `SUM(total_payable)` (new) per
-  year; spot-check a sample of individual declarations end-to-end.
+**Phase 3 — Reconciliation** (required before any cutover) — implemented,
+`php artisan treasury:reconcile-ica-declarations`:
+- Per fiscal year: row counts (excluding legacy `estado = 'N'`, matching how
+  imported voided declarations are soft-deleted and so already excluded from
+  `Declaration::inYear()`) and `SUM(valortotal)` (legacy) vs. `SUM(total)`
+  (AMS) are compared and rendered as a table; a non-matching year fails the
+  command (exit 1) so it's script-friendly for a pre-cutover check.
+  `--from-year`/`--to-year` default to legacy's `MIN`/`MAX(ageliquidado)` when
+  omitted. Per-declaration spot-checking beyond this aggregate comparison is a
+  manual step, not automated here.
 - No automated financiero-side test framework exists (confirmed — no
   PHPUnit/Pest in `financiero/`), so this reconciliation has to be a
   standalone Artisan report/command, not a shared test suite.
+- Covered by `tests/Private/Feature/ReconcileICADeclarationsCommandTest.php`
+  (match, mismatch, voided-row exclusion).
 
 **Cutover** (sequenced after this phase, not part of it): once AMS's
 declaration screens exist and are verified against imported history,
@@ -331,12 +356,12 @@ from the start.
 2. **Declaration core**: `Declaration` + detail models, `ICATaxCalculationService`,
    staff CRUD pages (taxpayer picker calls `FinancieroTaxpayer::search()`
    instead of a local model picker), sanctions.
-3. **Historical import — build the commands, don't run them yet**: write the
-   declaration import command (§2 Phase 2) and the reconciliation
-   report/command (§2 Phase 3) as part of this phase's implementation work.
-   Actually invoking them against staging or production tenant data happens
-   manually, afterward, per the scope boundary in §2 — it is an operational
-   step outside this implementation plan, not a phase-3 coding task.
+3. **Historical import — commands built, not yet run against real data**:
+   the declaration import command (§2 Phase 2) and the reconciliation
+   report/command (§2 Phase 3) are implemented and tested. Actually invoking
+   them against staging or production tenant data happens manually,
+   afterward, per the scope boundary in §2 — it is an operational step
+   outside this implementation plan, not a phase-3 coding task.
 4. **Withholding (Retenciones)**: reuses the already-existing financiero
    migration files noted in the source report §9 — most migration-ready
    sub-flow.
