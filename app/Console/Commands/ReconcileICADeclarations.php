@@ -31,6 +31,7 @@ namespace App\Console\Commands;
 use App\Models\Tenant;
 use App\Private\Models\Treasury\ICATax\Declaration;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -133,8 +134,8 @@ class ReconcileICADeclarations extends Command
         }
     }
 
-    /** @return \Illuminate\Support\Collection<int, int> */
-    private function resolveYears(): \Illuminate\Support\Collection
+    /** @return Collection<int, int> */
+    private function resolveYears(): Collection
     {
         $from = $this->option('from-year');
         $to = $this->option('to-year');
