@@ -1648,6 +1648,59 @@ class TreasuryCalculationTest extends TenantTestCase
     }
 
     /**
+     * HOTFIX (2026-08-18, temporary): rate_per_mille is currently checked before the
+     * configured ConceptRate, not just as a fallback when no ConceptRate applies. A
+     * record with a cached rate_per_mille must use it even when a valid, matching
+     * ConceptRate also exists for the same fiscal year — and no duplicate 'property'
+     * concept must appear in the resolved context. See the HOTFIX comment in
+     * PropertyTaxCalculationContextResolver::resolve() for the revert plan.
+     */
+    public function test_rate_per_mille_takes_priority_over_a_matching_configured_rate(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $record = $property->records()->create([
+            'fiscal_year' => 2026,
+            'address' => 'Calle 1',
+            'appraisal_value' => 50_000_000,
+            'hectares' => 0.1,
+            'square_meters' => 100,
+            'built_area' => 80,
+            'rate_per_mille' => 7.5,
+            'paid_at' => null,
+        ]);
+
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => 2026,
+            'applies_to_year' => 2026,
+            'applies_from_month' => 1,
+            'applies_to_month' => null,
+            'interest_start_year' => null,
+        ]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 6, 'late_rate' => 36.6, 'current_rate' => 0]);
+
+        $concept = Concept::create([
+            'type' => 'property',
+            'min_value' => 100,
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        $resolver = app(PropertyTaxCalculationContextResolver::class);
+        $context = $resolver->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $propertyConcepts = collect($context->concepts)->filter(fn (Concept $c) => $c->type === 'property');
+        $this->assertCount(1, $propertyConcepts, 'Expected exactly one property concept, not one per source');
+        $propertyConcept = $propertyConcepts->first();
+        $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value, 'Expected the cached rate_per_mille, not the configured ConceptRate value of 10');
+        $this->assertSame(1000, (int) $propertyConcept->requireResolvedRate()->divisor);
+        $this->assertTrue($propertyConcept->is($concept), 'Fallback rate must still be attached to the real, persisted property concept');
+
+        // rate_per_mille was already set, so it must not be overwritten by the (ignored) configured rate.
+        $this->assertSame(7.5, (float) $record->fresh()->rate_per_mille);
+    }
+
+    /**
      * Regression test for the bug this fix addresses: previously, when a fiscal year
      * had no covering ConceptRate and calculation fell back to the record's cached
      * rate_per_mille, the synthesised property concept always had min_value = null,

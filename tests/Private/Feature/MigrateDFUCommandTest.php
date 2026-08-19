@@ -570,7 +570,47 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
 
         // Record still migrated despite warning
-        $this->assertSame(1, DB::table('property_records')->count());
+        $record = DB::table('property_records')->first();
+        $this->assertNotNull($record);
+        $this->assertNull($record->rate_per_mille);
+    }
+
+    public function test_rate_per_mille_of_zero_is_preserved_when_informacion_exists(): void
+    {
+        // 0 is a real, already-observed rate — only the -1 sentinel means "missing".
+        $this->seedReferenceData();
+        $this->seedOnePredioBase();
+        $this->src()->table('predio_informacions')->insert($this->makePredioInformacion());
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'pagado' => 0, 'tasa_por_mil' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $record = DB::table('property_records')->first();
+        $this->assertNotNull($record);
+        $this->assertSame('0.0000', $record->rate_per_mille);
+    }
+
+    public function test_rate_per_mille_of_zero_is_preserved_when_no_informacion_exists(): void
+    {
+        // Same as above, but exercising the minimal-record insert path (no matching
+        // predio_informacions row), which maps tasa_por_mil with the same >= 0 guard.
+        $this->seedReferenceData();
+        $this->seedOnePredioBase();
+        $this->src()->table('predio_avaluos')->insert([
+            'id' => 1, 'predio_id' => 1, 'vigencia' => 2026,
+            'valor_avaluo' => 100_000_000, 'pagado' => 0, 'tasa_por_mil' => 0, 'cancelado' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $record = DB::table('property_records')->first();
+        $this->assertNotNull($record);
+        $this->assertSame('0.0000', $record->rate_per_mille);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

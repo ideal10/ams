@@ -78,19 +78,30 @@ class PropertyTaxCalculationContextResolver
 
         $resolved_property_concept = collect($concepts)->first(fn (Concept $c) => $c->type === 'property');
 
-        if ($resolved_property_concept === null) {
-            // No rate on the resolved property concept covers this fiscal year; look for one
-            // of its own rates that applies, then fall back to the record's cached per-mille.
-            $fallback_rate = $this->resolveApplicablePropertyRate($property_concept, $record);
+        // HOTFIX (2026-08-18, temporary): prefer the record's cached rate_per_mille
+        // (populated from legacy tasa_por_mil by MigrateDFU, or cached below from a prior
+        // calculation) over the configured ConceptRate, falling back to the configured
+        // concept rates only when rate_per_mille is missing. This inverts the normal
+        // priority while property concept rate configuration is being corrected — it is
+        // NOT the intended permanent behavior. Once concept rates are trustworthy again,
+        // remove this branch so the configured rate is preferred first, as designed, and
+        // restore the "last resort" fallback described on resolveApplicablePropertyRate().
+        if ($record->rate_per_mille !== null) {
+            $fallback_rate = new ConceptRate([
+                'value' => $record->rate_per_mille,
+                'divisor' => 1000,
+            ]);
+            $fallback_rate->setRelation('filters', collect());
+            $fallback_rate->setRelation('concept', $property_concept);
 
-            if ($fallback_rate === null && $record->rate_per_mille !== null) {
-                $fallback_rate = new ConceptRate([
-                    'value' => $record->rate_per_mille,
-                    'divisor' => 1000,
-                ]);
-                $fallback_rate->setRelation('filters', collect());
-                $fallback_rate->setRelation('concept', $property_concept);
-            }
+            // Drop any property concept resolved normally above so it isn't duplicated
+            // alongside the rate_per_mille-derived one.
+            $concepts = array_values(array_filter($concepts, fn (Concept $c) => $c->type !== 'property'));
+            $concepts[] = $property_concept->withResolvedRate($fallback_rate);
+        } elseif ($resolved_property_concept === null) {
+            // No configured rate covers this fiscal year either via the general pass
+            // above or the concept's own rates — nothing left to calculate from.
+            $fallback_rate = $this->resolveApplicablePropertyRate($property_concept, $record);
 
             if ($fallback_rate === null) {
                 throw new PropertyTaxCalculationException(
@@ -100,7 +111,7 @@ class PropertyTaxCalculationContextResolver
             }
 
             $concepts[] = $property_concept->withResolvedRate($fallback_rate);
-        } elseif ($record->rate_per_mille === null && $record->exists) {
+        } elseif ($record->exists) {
             // Cache the effective rate on the record so it can serve as fallback in future calculations.
             $resolved = $resolved_property_concept->requireResolvedRate();
             $record->rate_per_mille = $resolved->value / $resolved->divisor * 1000;
@@ -164,9 +175,9 @@ class PropertyTaxCalculationContextResolver
 
     /**
      * Every statute must define a 'property' concept — its rates may not cover every
-     * fiscal year (older years can fall back to the record's cached rate_per_mille, see
-     * resolveApplicablePropertyRate()), but the concept itself (and its min_value, caps,
-     * and discount/interest flags) must always exist.
+     * fiscal year (see resolveApplicablePropertyRate(), and the HOTFIX comment in
+     * resolve() for the record's cached rate_per_mille), but the concept itself (and its
+     * min_value, caps, and discount/interest flags) must always exist.
      */
     public function resolvePropertyConcept(PropertyRecord $record, Statute $statute): Concept
     {
@@ -231,6 +242,9 @@ class PropertyTaxCalculationContextResolver
      * Scoped fallback for when resolveConcepts()'s general pass found no applicable rate
      * for the property concept this fiscal year — re-checks just this concept's own rates
      * (open-ended ones included) using the same conceptApplies() filtering logic.
+     *
+     * Only reached when the record has no cached rate_per_mille — see the HOTFIX comment
+     * in resolve(), which currently checks rate_per_mille before this method.
      */
     public function resolveApplicablePropertyRate(Concept $property_concept, PropertyRecord $record): ?ConceptRate
     {

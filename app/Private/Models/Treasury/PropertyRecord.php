@@ -28,7 +28,7 @@ use Money\Money;
  * @property float|null $hectares
  * @property float|null $square_meters
  * @property float|null $built_area
- * @property float|null $rate_per_mille Effective property tax rate in per-mille (‰) terms; populated from tasa_por_mil on migration and cached from the matching rate setting on first calculation. Used as a calculation fallback when no rate setting covers this record's fiscal year.
+ * @property float|null $rate_per_mille Effective property tax rate in per-mille (‰) terms; populated from tasa_por_mil on migration and cached from the matching rate setting on first calculation. See PropertyTaxCalculationContextResolver::resolve() for how this is weighed against configured concept rates (currently hotfixed to take priority when present — see the HOTFIX comment there).
  * @property Property $property The property associated with this record.
  * @property int $property_id
  * @property PropertyType|null $property_type The currently assigned type of property.
