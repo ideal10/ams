@@ -9,6 +9,7 @@ use App\Private\Calculators\Treasury\ICATax\CalculationContext;
 use App\Private\Calculators\Treasury\ICATax\DeclarationCalculator;
 use App\Private\Calculators\Treasury\ICATax\DiscountAndInterestCalculator;
 use App\Private\Calculators\Treasury\ICATax\IcaTaxCalculator;
+use App\Private\Calculators\Treasury\ICATax\LegacyRounding;
 use App\Private\Calculators\Treasury\ICATax\ManualDeclarationValues;
 use App\Private\Calculators\Treasury\ICATax\RateApplicability;
 use App\Private\Calculators\Treasury\ICATax\SanctionInput;
@@ -155,6 +156,37 @@ class ICATaxCalculationTest extends TenantTestCase
 
         $this->assertSame('0.00', MoneyFactory::toDecimalString($result->totalDiscount));
         $this->assertSame('0.00', MoneyFactory::toDecimalString($result->totalInterest));
+    }
+
+    public function test_legacy_rounding_to_nearest_thousand_half_up_does_not_ceil_first(): void
+    {
+        // teso-industria.php:1102 rounds total_payable (id38) with plain
+        // round(x, -3, PHP_ROUND_HALF_UP) — no ceil-to-whole-unit step first,
+        // unlike toNearestThousand() (used for industria/avisos/bomberil).
+        // 1499.99 must round down to 1000, not up to 2000.
+        $this->assertSame('1000.00', MoneyFactory::toDecimalString(
+            LegacyRounding::toNearestThousandHalfUp($this->money('1499.99'))
+        ));
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString(
+            LegacyRounding::toNearestThousandHalfUp($this->money('1500.00'))
+        ));
+    }
+
+    public function test_declaration_calculator_total_payable_rounds_half_up_without_ceiling_first(): void
+    {
+        // amountToPay lands at 10,499.01 (11,000 total tax due - 500.99
+        // exemption) — one cent above 10,499. Legacy's plain half-up round
+        // sends this to 10000 (it's closer to 10000 than to 11000), while the
+        // old ceil-first rounding would first bump the cents up to a clean
+        // 10,500.00 and then round that exact midpoint away from zero to
+        // 11000.
+        $result = $this->declarationCalculator()->calculate($this->baseContext([
+            'discount' => new RateApplicability(industria: false, billboard: false, fireDepartment: false, percentage: null),
+            'interest' => new RateApplicability(industria: false, billboard: false, fireDepartment: false, percentage: null),
+            'exemptionValue' => $this->money('500.99'),
+        ]));
+
+        $this->assertSame('10000.00', MoneyFactory::toDecimalString($result->totalPayable));
     }
 
     private function baseContext(array $overrides = []): CalculationContext
