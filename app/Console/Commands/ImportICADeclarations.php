@@ -300,7 +300,13 @@ class ImportICADeclarations extends Command
             // ICATaxCalculationService's DeclarationCalculator — so both AMS
             // columns take the same legacy value here.
             'total_balance_due' => $det?->valortotal,
-            'total_favor_balance' => $det?->saldofavor,
+            // saldofavor is stored negative in legacy (assigned straight from
+            // $sumtotal, which is <0 in the favor-balance branch — see
+            // teso-industria.php:934-936), but AMS's DeclarationCalculator
+            // always stores total_favor_balance as a positive magnitude
+            // (sumTotal->absolute()). Flip the sign so imported and
+            // live-calculated declarations agree.
+            'total_favor_balance' => $det?->saldofavor !== null ? abs((float) $det->saldofavor) : null,
             'amount_to_pay' => $det?->valortotal,
             'discount_percentage' => $det?->vadescuento,
             'prompt_payment_discount_value' => $det?->formulario_id36,

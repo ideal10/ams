@@ -134,13 +134,28 @@ class ImportICADeclarationsCommandTest extends TenantTestCase
         $this->assertSame(2026, (int) Declaration::first()->fiscal_year);
     }
 
+    public function test_favor_balance_sign_is_flipped_from_legacy_negative_to_ams_positive(): void
+    {
+        // Legacy stores saldofavor negative when there's a favor balance
+        // (assigned straight from $sumtotal, which is <0 in that branch —
+        // teso-industria.php:934-936), but AMS's DeclarationCalculator always
+        // stores total_favor_balance as a positive magnitude.
+        $this->seedDeclaration(6001, detOverrides: ['saldofavor' => -3500]);
+
+        $this->artisan('treasury:import-ica-declarations', $this->commandOptions())
+            ->assertExitCode(0);
+
+        $declaration = Declaration::first();
+        $this->assertSame('3500.00', MoneyFactory::toDecimalString($declaration->total_favor_balance));
+    }
+
     public function test_it_fails_without_a_source_db(): void
     {
         $this->artisan('treasury:import-ica-declarations', ['--source-user' => 'x'])
             ->assertExitCode(1);
     }
 
-    private function seedDeclaration(int $id, array $headerOverrides = []): void
+    private function seedDeclaration(int $id, array $headerOverrides = [], array $detOverrides = []): void
     {
         $src = DB::connection('ica_declaration_import');
 
@@ -163,7 +178,7 @@ class ImportICADeclarationsCommandTest extends TenantTestCase
             'tipoingreso' => '01',
         ], $headerOverrides));
 
-        $src->table('tesoindustria_det')->insert([
+        $src->table('tesoindustria_det')->insert(array_merge([
             'id_industria' => $id,
             'industria' => 10000,
             'avisos' => 1000,
@@ -193,7 +208,7 @@ class ImportICADeclarationsCommandTest extends TenantTestCase
             'formulario_id38' => 12000,
             'formulario_id39' => 0,
             'totalpagar' => 12000,
-        ]);
+        ], $detOverrides));
 
         $src->table('tesoindustria_gra')->insert([
             'idgravable' => $id,
