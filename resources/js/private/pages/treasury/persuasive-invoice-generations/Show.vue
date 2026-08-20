@@ -110,29 +110,24 @@ if (generation.state === 'pending' || generation.state === 'processing') {
             Procesando... Esta página se actualizará automáticamente.
         </div>
 
-        <div v-if="generation.state === 'completed'" class="alert alert-success d-flex align-items-center justify-content-between">
-            <span>Generación completada.</span>
-            <div class="d-flex gap-2 ms-3">
-                <a v-if="generation.folder"
-                    :href="downloadBundle([generation.id, 'pdf']).url"
-                    class="btn btn-sm btn-outline-success">
-                    PDF combinado
-                </a>
-                <a v-if="generation.folder"
-                    :href="downloadBundle([generation.id, 'zip']).url"
-                    class="btn btn-sm btn-outline-success">
-                    ZIP
-                </a>
-                <a v-if="generation.folder"
-                    :href="downloadXlsx(generation.id).url"
-                    class="btn btn-sm btn-outline-success">
-                    XLSX
-                </a>
-            </div>
+        <div v-if="generation.state === 'completed'" class="alert alert-success">
+            Generación completada.
         </div>
 
         <div v-if="generation.state === 'failed'" class="alert alert-danger">
             La generación falló o se completó con errores.
+        </div>
+
+        <div v-if="generation.folder" class="d-flex gap-2 mb-3">
+            <a :href="downloadBundle([generation.id, 'pdf']).url" class="btn btn-sm btn-outline-success">
+                PDF combinado
+            </a>
+            <a :href="downloadBundle([generation.id, 'zip']).url" class="btn btn-sm btn-outline-success">
+                ZIP
+            </a>
+            <a :href="downloadXlsx(generation.id).url" class="btn btn-sm btn-outline-success">
+                XLSX
+            </a>
         </div>
 
         <div v-if="reversedLog.length > 0" class="card mt-3">
