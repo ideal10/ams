@@ -38,4 +38,15 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $generation = PersuasiveInvoiceGeneration::latest()->firstOrFail();
         $this->assertEquals(501, $generation->from_consecutive);
     }
+
+    public function test_failed_persists_state_and_exception_message(): void
+    {
+        $generation = PersuasiveInvoiceGeneration::create([]);
+
+        (new GenerateMassPersuasiveInvoices($generation))->failed(new \RuntimeException('boom'));
+
+        $generation->refresh();
+        $this->assertEquals('failed', $generation->state);
+        $this->assertEquals('boom', $generation->exception);
+    }
 }

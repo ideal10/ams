@@ -3,6 +3,7 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -10,6 +11,7 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -121,5 +123,79 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
         // Starts at 1 regardless of any existing regular Invoice records
         $this->assertEquals(1, $persuasiveInvoice->consecutive);
+    }
+
+    public function test_unexpected_per_property_failure_does_not_abort_the_batch(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        $properties = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->count(2)
+            ->create();
+
+        $failingPropertyId = $properties->first()->id;
+        $realDocumentService = app(PropertyTaxDocumentGenerationService::class);
+
+        $this->partialMock(PropertyTaxDocumentGenerationService::class, function ($mock) use ($realDocumentService, $failingPropertyId) {
+            $mock->shouldReceive('generatePersuasiveInvoiceForProperty')
+                ->andReturnUsing(function (
+                    Property $property,
+                    int $consecutive,
+                    PersuasiveInvoiceGeneration $batch,
+                    ?array $filter_years = null,
+                    ?float $minimum_debt = null,
+                    ?float $maximum_debt = null,
+                    ?CarbonInterface $to = null,
+                    ?CarbonInterface $now = null,
+                ) use ($realDocumentService, $failingPropertyId) {
+                    if ($property->id === $failingPropertyId) {
+                        throw new \RuntimeException('Unexpected rendering failure');
+                    }
+
+                    return $realDocumentService->generatePersuasiveInvoiceForProperty(
+                        property: $property,
+                        consecutive: $consecutive,
+                        batch: $batch,
+                        filter_years: $filter_years,
+                        minimum_debt: $minimum_debt,
+                        maximum_debt: $maximum_debt,
+                        to: $to,
+                        now: $now,
+                    );
+                });
+        });
+
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
+
+        $generation->refresh();
+
+        // Batch reaches a terminal state with output preserved, instead of aborting wholesale.
+        $this->assertEquals('failed', $generation->state);
+        $this->assertNotNull($generation->folder);
+        $this->assertEquals(1, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
+
+        $errorEntries = array_filter($generation->log_entries, fn (array $entry) => $entry['type'] === 'error');
+        $this->assertCount(1, $errorEntries);
+        $this->assertSame('Unexpected rendering failure', array_values($errorEntries)[0]['message']);
+
+        $folder = storage_path('app/'.$generation->folder);
+        $this->assertFileExists($folder.'/bundle.pdf');
+        $this->assertFileExists($folder.'/bundle.zip');
     }
 }

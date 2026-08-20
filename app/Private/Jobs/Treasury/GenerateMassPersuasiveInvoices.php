@@ -11,6 +11,7 @@ use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -21,11 +22,15 @@ use Spatie\LaravelPdf\Facades\Pdf;
 use Throwable;
 use ZipArchive;
 
-class GenerateMassPersuasiveInvoices implements ShouldQueue
+class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $timeout = 10800;
+    private const RUN_TIMEOUT_SECONDS = 10800;
+
+    public int $timeout = self::RUN_TIMEOUT_SECONDS;
+
+    public int $uniqueFor = self::RUN_TIMEOUT_SECONDS;
 
     public int $concatenationChunkSize = 50;
 
@@ -33,6 +38,11 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
         public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
         public ?CarbonInterface $now = null,
     ) {}
+
+    public function uniqueId(): string
+    {
+        return $this->persuasiveInvoiceGeneration->id;
+    }
 
     public function handle(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
     {
@@ -121,6 +131,15 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
                     'message' => $e->getMessage(),
                     'timestamp' => now()->toIso8601String(),
                 ];
+            } catch (Throwable $e) {
+                $consecutiveCounter--;
+                $errors++;
+                $log[] = [
+                    'type' => 'error',
+                    'cadastral_code' => $property->cadastral_code,
+                    'message' => $e->getMessage(),
+                    'timestamp' => now()->toIso8601String(),
+                ];
             }
 
             $i++;
@@ -169,7 +188,10 @@ class GenerateMassPersuasiveInvoices implements ShouldQueue
 
     public function failed(Throwable $exception): void
     {
-        $this->persuasiveInvoiceGeneration->update(['state' => 'failed']);
+        $this->persuasiveInvoiceGeneration->update([
+            'state' => 'failed',
+            'exception' => $exception->getMessage(),
+        ]);
     }
 
     /**
