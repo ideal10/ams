@@ -10,7 +10,8 @@ use Throwable;
  * Read-only adapter for treasury parameters that live in the Financiero
  * system's database (a separate product AMS integrates with): statute
  * article references used by legal documents, the treasurer identification
- * for signature blocks, and the clearance certificate signer.
+ * for signature blocks, the clearance certificate signer, and the
+ * municipal ICA minimum wage floor (`tesoparametros.tmindustria`).
  */
 class FinancieroTreasuryParameters
 {

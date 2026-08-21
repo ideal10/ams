@@ -14,6 +14,7 @@ use App\Private\Models\Treasury\ICATax\Concept;
 use App\Private\Models\Treasury\ICATax\Declaration;
 use App\Private\Models\Treasury\ICATax\EconomicActivity;
 use App\Private\Models\Treasury\ICATax\Sanction;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\ICATaxCalculationService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
@@ -48,11 +49,12 @@ class DeclarationController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['declarations' => $declarations]);
     }
 
-    public function create(): Response
+    public function create(FinancieroTreasuryParameters $treasuryParameters): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'economicActivities' => EconomicActivity::query()->active()->orderBy('code')->get(),
             'sanctions' => Sanction::query()->active()->orderBy('name')->get(),
+            'minimumWageFloor' => $treasuryParameters->get()['ica_minimum_wage_floor'],
         ]);
     }
 
