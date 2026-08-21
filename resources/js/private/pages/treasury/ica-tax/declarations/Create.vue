@@ -14,6 +14,7 @@ import type { ICATaxSanction } from '@/private/types/treasury/settings/ICATaxSan
 const props = defineProps<{
     economicActivities: ICATaxEconomicActivity[];
     sanctions: ICATaxSanction[];
+    minimumWageFloor: number | null;
 }>();
 
 const activityOptions = props.economicActivities.map((a) => ({ value: a.id!, label: `${a.code} — ${a.name}` }));
@@ -28,7 +29,7 @@ const form = useForm({
     fiscal_year: new Date().getFullYear(),
     taxpayer_identification_number: null as string | null,
     calculation_mode: 'automatic' as 'automatic' | 'manual',
-    minimum_wage_floor: 0,
+    minimum_wage_floor: props.minimumWageFloor ?? 0,
 
     taxable_base: {
         gross_income: 0,
@@ -103,7 +104,7 @@ function removeSanction(index: number) {
                 <SelectInput id="calculation_mode" v-model="form.calculation_mode" :options="modeOptions"></SelectInput>
             </FormField>
             <FormField id="minimum_wage_floor" label="Piso mínimo ICA" :error="form.errors.minimum_wage_floor" required
-                       hint="Valor mínimo municipal configurado para la vigencia (tesoparametros.tmindustria en financiero).">
+                       hint="Valor mínimo municipal configurado para la vigencia, traído automáticamente de financiero. Verifique y ajuste si la vigencia no coincide con el valor vigente allí.">
                 <NumberInput id="minimum_wage_floor" v-model="form.minimum_wage_floor" :min="0"></NumberInput>
             </FormField>
         </FormSection>

@@ -10,6 +10,7 @@ use App\Private\Models\Treasury\ICATax\Sanction;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class DeclarationControllerTest extends TenantTestCase
@@ -129,6 +130,34 @@ class DeclarationControllerTest extends TenantTestCase
 
         $response->assertSessionHasErrors(['taxable_base', 'activities']);
         $this->assertSame(0, Declaration::count());
+    }
+
+    public function test_create_prefills_minimum_wage_floor_from_financiero_bridge(): void
+    {
+        Http::fake(['*' => Http::response(['ica_minimum_wage_floor' => 3450000.0])]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.ica_tax.declarations.create'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/ica-tax/declarations/Create')
+            ->where('minimumWageFloor', 3450000)
+        );
+    }
+
+    public function test_create_degrades_to_null_minimum_wage_floor_when_financiero_is_unreachable(): void
+    {
+        Http::fake(['*' => Http::response([], 500)]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.ica_tax.declarations.create'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/ica-tax/declarations/Create')
+            ->where('minimumWageFloor', null)
+        );
     }
 
     public function test_index_filters_by_fiscal_year_and_taxpayer(): void
