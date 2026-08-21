@@ -22,6 +22,8 @@ trait HasActiveState
         if ($this->getFillable() !== []) {
             $this->mergeFillable(['is_active']);
         }
+
+        $this->mergeCasts(['is_active' => 'boolean']);
     }
 
     public function activate(): bool
