@@ -4,7 +4,6 @@ import Layout from '@/private/layouts/IcaTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
@@ -48,17 +47,15 @@ const { state } = useTableState({ version: undefined });
                 <th>Nombre</th>
                 <th class="text-end">Tarifa</th>
                 <th>Versión</th>
-                <th>Acciones</th>
                 <th>Estado</th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="activity in items" :key="activity.id">
+                <tr v-for="activity in items" :key="activity.id" class="cursor-pointer" @dblclick="router.get(edit(activity))">
                     <td class="text-center">{{ activity.id }}</td>
                     <td class="text-center">{{ activity.code }}</td>
                     <td>{{ activity.name }}</td>
                     <td class="text-end">{{ formatFloat(activity.rate) }}</td>
                     <td class="text-center">{{ activity.version }}</td>
-                    <RowActions @edit="router.get(edit(activity))"></RowActions>
                     <ActiveToggle
                         v-model="activity.is_active"
                         @update:model-value="router.patch(activeToggle(activity))"

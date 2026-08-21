@@ -4,7 +4,6 @@ import Layout from '@/private/layouts/IcaTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
-import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
@@ -39,17 +38,15 @@ const { state } = useTableState({ year: undefined });
                 <th class="text-end">Tarifa</th>
                 <th>Vigencia</th>
                 <th>Concepto legado</th>
-                <th>Acciones</th>
                 <th>Estado</th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="rs in items" :key="rs.id">
+                <tr v-for="rs in items" :key="rs.id" class="cursor-pointer" @dblclick="router.get(edit(rs))">
                     <td class="text-center">{{ rs.id }}</td>
                     <td>{{ rs.type_label }}</td>
                     <td class="text-end">{{ formatFloat(rs.value) }}</td>
                     <td class="text-center">{{ rs.applies_from_year }} – {{ rs.applies_to_year ?? '∞' }}</td>
                     <td class="text-center">{{ rs.legacy_concept_code ?? '—' }}</td>
-                    <RowActions @edit="router.get(edit(rs))"></RowActions>
                     <ActiveToggle
                         v-model="rs.is_active"
                         @update:model-value="router.patch(activeToggle(rs))"

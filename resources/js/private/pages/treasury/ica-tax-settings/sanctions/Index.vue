@@ -3,7 +3,6 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/IcaTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/ICATax/SanctionController';
 import { formatFloat } from '@/private/formatting';
@@ -29,16 +28,14 @@ defineProps<{ sanctions: LengthAwarePaginator<ICATaxSanction> }>();
                 <th>Nombre</th>
                 <th class="text-end">Tarifa</th>
                 <th>Código legado</th>
-                <th>Acciones</th>
                 <th>Estado</th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="sanction in items" :key="sanction.id">
+                <tr v-for="sanction in items" :key="sanction.id" class="cursor-pointer" @dblclick="router.get(edit(sanction))">
                     <td class="text-center">{{ sanction.id }}</td>
                     <td>{{ sanction.name }}</td>
                     <td class="text-end">{{ formatFloat(sanction.rate) }}</td>
                     <td class="text-center">{{ sanction.legacy_sanction_id ?? '—' }}</td>
-                    <RowActions @edit="router.get(edit(sanction))"></RowActions>
                     <ActiveToggle
                         v-model="sanction.is_active"
                         @update:model-value="router.patch(activeToggle(sanction))"
