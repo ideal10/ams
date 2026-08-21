@@ -4,7 +4,8 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
+import { create, show, destroy } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
@@ -55,9 +56,15 @@ const stateLabel: Record<string, string> = {
                     </td>
                     <td>{{ formatDate(g.created_at) }}</td>
                     <td class="text-end">
-                        <Link :href="show(g).url" class="btn btn-sm btn-outline-secondary">
+                        <Link :href="show(g).url" class="btn btn-sm btn-outline-secondary me-1">
                             Ver
                         </Link>
+                        <ConfirmAction
+                            v-if="g.state !== 'processing'"
+                            label="Eliminar"
+                            message="¿Confirmar eliminación?"
+                            @confirm="router.delete(destroy(g).url)"
+                        ></ConfirmAction>
                     </td>
                 </tr>
             </template>

@@ -142,7 +142,7 @@ Route::name('treasury.')->prefix('treasury')
             ->name('properties.forgiveness.document.download');
 
         Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
-            ->only(['index', 'create', 'store', 'show']);
+            ->only(['index', 'create', 'store', 'show', 'destroy']);
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-xlsx', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadXlsx'])
             ->name('persuasive_invoice_generations.download_xlsx');
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-bundle/{type}', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadBundle'])

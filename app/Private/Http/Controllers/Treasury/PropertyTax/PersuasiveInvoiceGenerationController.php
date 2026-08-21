@@ -89,4 +89,19 @@ class PersuasiveInvoiceGenerationController extends Controller
 
         return response()->download($disk->path($path), $persuasiveInvoiceGeneration->name.$ext);
     }
+
+    public function destroy(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
+    {
+        if ($persuasiveInvoiceGeneration->state === 'processing') {
+            return redirect()->back()->withErrors(['delete' => 'This generation cannot be deleted while it is still processing.']);
+        }
+
+        if ($persuasiveInvoiceGeneration->folder !== null) {
+            Storage::disk('local')->deleteDirectory($persuasiveInvoiceGeneration->folder);
+        }
+
+        $persuasiveInvoiceGeneration->forceDelete();
+
+        return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Persuasive invoice generation deleted successfully.');
+    }
 }
