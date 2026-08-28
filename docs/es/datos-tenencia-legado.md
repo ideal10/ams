@@ -1,0 +1,281 @@
+# Datos, Tenancy y Sistemas Legacy
+
+AMS es multi-tenant. La ubicación de los datos es uno de los lugares donde más
+fácilmente se puede introducir un bug serio, por lo que los nuevos
+desarrolladores deben entender los datos centrales, los datos tenant y los
+datos legacy antes de implementar features.
+
+## Modelo de Tenancy
+
+Modelo tenant:
+
+- `app/Models/Tenant.php`.
+
+El modelo tenant extiende el modelo base de Stancl Tenancy e implementa
+`TenantWithDatabase`.
+
+Los campos actuales del tenant incluyen:
+
+- `name`;
+- `department`;
+- `entity`;
+- `identification_number`;
+- `identification_type`;
+- `slogan`;
+- `address`;
+- `email`;
+- `website`;
+- `phone_number`;
+- `bank_account`;
+- arrays de configuración del procesador de pagos;
+- arrays de configuración del procesador de pagos para pruebas;
+- credenciales de base de datos legacy.
+
+Los tenants tienen dominios a través de `HasDomains` de Stancl Tenancy.
+
+## Base de Datos Central
+
+Los datos centrales pertenecen a la plataforma, no a una base de datos tenant
+específica.
+
+Ejemplos de datos centrales:
+
+- tenants;
+- dominios de tenants;
+- usuarios admin;
+- tablas centrales de auth/sesión/soporte según configuración.
+
+Migración del esquema central:
+
+- `database/migrations/2026_06_02_000000_create_central_schema_tables.php`.
+
+Las rutas Admin operan sobre datos centrales por defecto.
+
+## Bases de Datos Tenant
+
+Los datos tenant pertenecen a un municipio/organización específico.
+
+Ejemplos de datos tenant:
+
+- usuarios private;
+- usuarios public;
+- predios (properties);
+- registros de predios (property records);
+- propietarios de predios (property owners);
+- configuración del impuesto predial;
+- avalúos (assessments);
+- facturas (invoices);
+- estados de cuenta (account statements);
+- pagos electrónicos (tabla `electronic_payments`, respaldada por el modelo
+  `ElectronicPayment`);
+- planillas de nómina crudas.
+
+La base de datos central además contiene `electronic_payment_settings`, que
+almacena la configuración del proveedor para los servicios de pagos
+electrónicos.
+
+Migración del esquema tenant:
+
+- `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
+
+Las rutas Private y Public son tenant-aware a través del grupo de middleware
+`tenancy`.
+
+## Inicialización de Tenancy
+
+El grupo de middleware `tenancy`:
+
+- impide el acceso desde dominios centrales;
+- inicializa tenancy por subdominio.
+
+Los tenancy bootstrappers hacen tenant-aware a lo siguiente:
+
+- base de datos;
+- cache;
+- filesystem;
+- queue.
+
+No consultar modelos tenant desde rutas central/admin a menos que la feature
+inicialice tenancy explícitamente o realice una operación cross-tenant.
+
+## Ciclo de Vida del Tenant
+
+`TenancyServiceProvider` conecta los eventos del ciclo de vida del tenant.
+
+Al crear un tenant:
+
+- se crea la base de datos tenant;
+- se migra la base de datos tenant;
+- el seeding está actualmente comentado.
+
+Al eliminar un tenant:
+
+- se elimina la base de datos tenant.
+
+En producción, estos pipelines deberían ejecutarse en queue.
+
+Al cambiar el aprovisionamiento de tenants, verificar:
+
+- la nomenclatura de la base de datos tenant;
+- las rutas de migración;
+- si los seeders del tenant deben ejecutarse;
+- la creación de dominios;
+- la limpieza al eliminar.
+
+## Nomenclatura de Base de Datos
+
+Los nombres de base de datos tenant usan:
+
+- prefijo: `tenant_`;
+- id del tenant;
+- sufijo: vacío por defecto.
+
+El generador de ID de tenant es `App\UlidGenerator`.
+
+Se usan ULIDs (`char(26)`) en las primary keys tenant para tenants, predios,
+registros de predios, propietarios de predios, statutes y otros modelos del
+dominio de impuesto predial. No asumir que todos los IDs son enteros —
+revisar la migración antes de agregar una foreign key o condición de join.
+
+## Acceso a Base de Datos Legacy
+
+`Tenant::legacyDatabase()` crea una conexión usando:
+
+- la configuración base `database.connections.legacy`;
+- las `legacy_database_credentials` específicas del tenant;
+- un nombre de conexión generado dinámicamente.
+
+Uso:
+
+```php
+$tenant->usingLegacyDB(function ($db) {
+    // read from legacy database
+});
+```
+
+Reglas:
+
+- usar conexiones legacy solo en migration/import/adapters;
+- cerrar las conexiones legacy después de usarlas;
+- convertir los registros legacy a modelos 0.2 lo antes posible;
+- no pasar filas de la base de datos legacy directamente a páginas Vue;
+- no mezclar nombres de tablas antiguas en las nuevas APIs de servicio.
+
+## Migraciones de Esquema
+
+El esquema 0.2 está representado por migraciones en lugar de dumps de
+snapshot SQL.
+
+Usar estas migraciones para entender y modificar la forma de las tablas:
+
+- central: `database/migrations/2026_06_02_000000_create_central_schema_tables.php`;
+- tenant: `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
+
+Los archivos dump anteriores incluían la propia tabla `migrations` de Laravel
+y filas de historial de migraciones. Estas se omiten intencionalmente de las
+migraciones de la aplicación porque Laravel crea y gestiona esa tabla.
+
+Durante la conversión, `property_tax_assessments.record_id` se normalizó a
+`char(26)` porque hace referencia a `property_records.id`, que está
+respaldado por ULID en el esquema y los modelos actuales.
+
+Al agregar nuevo comportamiento persistente, usar un nuevo archivo de
+migración en lugar de reintroducir snapshots de esquema.
+
+## Seeders y Factories
+
+Seeders actuales:
+
+- `AdminSeeder`;
+- `TenantSeeder`;
+- `DatabaseSeeder`;
+- `Private/Treasury/PropertySeeder`;
+- `Private/Treasury/PropertyTaxSeeder`.
+
+Dirección actual de factories:
+
+- factories de Admin bajo `database/factories/Admin/Models`;
+- factories de Private bajo `database/factories/Private/Models`
+  (incluyendo `PrivateUserFactory` y el subárbol de Treasury);
+- factories de Public bajo `database/factories/Public/Models`
+  (incluyendo `PublicUserFactory`);
+- factories de Tenant y Domain en la raíz de `database/factories`;
+- factories de Private Treasury para modelos de predios y configuración,
+  incluyendo `StatuteFactory` (se eliminaron los legacy `EstatutoFactory` y
+  `EconomicDestinationCodeFactory`).
+
+Usar factories en los tests en lugar de construir arrays a mano en cada test.
+Al agregar una nueva factory, replicar el namespace del modelo bajo
+`database/factories/<Subapp>/Models/...`.
+
+## Exposición de Datos Públicos
+
+Las rutas Public corren bajo tenancy, pero no son rutas de staff. Deben
+exponer únicamente campos seguros para el público.
+
+Tener cuidado con:
+
+- números de identificación de propietarios;
+- nombres completos de propietarios;
+- registros con soft-delete;
+- notas internas;
+- metadata del procesador de pagos;
+- credenciales del tenant;
+- datos crudos legacy.
+
+Para números de identificación y nombres de propietarios específicamente,
+usar `App\Shared\Services\PiiRedactor` — etiquetar el campo del modelo con
+`HasPiiFields::piiFields()` (ver `PropertyOwner` como precedente) y llamar a
+`$this->redactor->redact($data)` en el controlador Public antes de enviar la
+respuesta. La redacción está activa automáticamente en las rutas Public a
+través del middleware `RedactPiiOnPublicRoutes` y es un no-op en cualquier
+otro lugar, por lo que el código Private/Admin nunca necesita optar por
+excluirse. Ver `./brechas.md` §5 para el mecanismo completo y su única
+limitación conocida (no es automático — un controlador nuevo debe recordar
+llamar a `redact()`).
+
+Si una página Public necesita datos de predios, preferir un
+DTO/resource/transformer público en lugar de la serialización directa del
+modelo.
+
+## Importaciones y Migración DFU
+
+El trabajo de migración DFU puede existir bajo:
+
+- `ams-dfu/`.
+
+Usarlo como fuente de comportamiento de migración, no como una capa
+permanente de la aplicación.
+
+Arquitectura de importación esperada:
+
+1. Leer la fuente legacy.
+2. Validar la estructura de la fuente.
+3. Mapear los campos de la fuente a los nuevos conceptos de dominio.
+4. Escribir los nuevos modelos tenant.
+5. Almacenar el resultado de la importación y los detalles por fila.
+6. Reportar fallos sin dejar estado parcial silencioso.
+
+Modelos destino actuales:
+
+- `PropertyDataImportResult`;
+- `PropertyDataImportResultDetail`;
+- `Property`;
+- `PropertyRecord`;
+- `PropertyOwner`;
+- modelos de configuración según se necesite.
+
+## Lista de Verificación para Cambios de Datos
+
+Antes de cambiar la forma de la base de datos:
+
+1. ¿Estos datos son central o tenant?
+2. ¿La tabla ya existe en las migraciones de esquema?
+3. ¿La primary key es entero o ULID?
+4. ¿Se requiere comportamiento de soft delete?
+5. ¿Las factories necesitan actualizarse?
+6. ¿Los seeders necesitan actualizarse?
+7. ¿Los tipos de TypeScript necesitan actualizarse?
+8. ¿Public recibe este modelo en algún lugar?
+9. ¿El mapeo de importación legacy necesita actualizarse?
+10. ¿Existe una ruta de migración para las bases de datos tenant existentes?
