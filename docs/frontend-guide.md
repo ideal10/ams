@@ -123,6 +123,8 @@ Currently useful shared components include:
 - `Copyright.vue`;
 - `Filters.vue`;
 - `FlashMessages.vue`;
+- `Modal.vue` — generic confirm/dialog container, see
+  [Confirming Destructive Actions](#confirming-destructive-actions);
 - `Table.vue`;
 - `TimeElapsed.vue`;
 - paginator components.
@@ -214,6 +216,31 @@ Rules:
   maps;
 - disable or indicate long-running actions when appropriate;
 - keep route names centralized in a `routePrefix` constant.
+
+### Confirming Destructive Actions
+
+Never build a page-specific confirm UI (inline button swaps, custom
+show/hide state, `window.confirm`). Every confirmation dialog must render
+through `resources/js/shared/components/Modal.vue`, which is a plain
+Bootstrap `.modal`/`.modal-backdrop` pair controlled by Vue state (no
+Bootstrap JS dependency), so it always matches the app's modal styling.
+
+For a destructive action on a single row or resource, reuse
+`resources/js/private/components/actions/ConfirmAction.vue` — it already
+composes `ActionButton` + `Modal`. Do not write a new inline confirm
+component for a new page; extend `ConfirmAction` if it is missing an option.
+
+`resources/js/shared/components/ActionButtons.vue` (the top action bar) has
+first-class support for common actions: `enableCreate`, `enableSubmit`,
+`enableSearch`, `enablePdfExport`, `enableExcelExport`, and `enableDelete`
+(confirms through `Modal` internally, then emits `delete`). If a page needs
+one of these, use the prop/emit — do not drop a differently-styled button
+into the generic `<slot>`. That slot exists only for controls that are truly
+one-off and not worth generalizing; a styled `.btn-action` button placed
+there instead of a first-class prop will visually clash with the rest of the
+bar. If a new action bar button will be needed by more than one page, add it
+to `ActionButtons` as a new prop/emit pair (matching the `.btn-action` SVG
+icon style), not as a slot usage.
 
 ## Styling
 

@@ -5,7 +5,6 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
@@ -64,14 +63,10 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 <template>
     <Layout title="Generación de Facturas Persuasivas">
         <template #actions>
-            <ActionButtons>
-                <ConfirmAction
-                    v-if="generation.state !== 'processing'"
-                    label="Eliminar"
-                    message="¿Confirmar eliminación?"
-                    @confirm="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
-                ></ConfirmAction>
-            </ActionButtons>
+            <ActionButtons
+                :enable-delete="generation.state !== 'processing'"
+                @delete="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
+            ></ActionButtons>
         </template>
 
         <div class="card mb-4">

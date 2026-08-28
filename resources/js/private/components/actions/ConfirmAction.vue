@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import ActionButton from '@/private/components/actions/ActionButton.vue';
+import Modal from '@/shared/components/Modal.vue';
 
 withDefaults(defineProps<{
     label: string;
@@ -20,40 +22,27 @@ const emit = defineEmits<{ confirm: [] }>();
 
 const confirming = ref(false);
 
-function request() {
-    confirming.value = true;
-}
-
 function confirm() {
     confirming.value = false;
     emit('confirm');
 }
-
-function cancel() {
-    confirming.value = false;
-}
 </script>
 
 <template>
-    <span class="d-inline-flex align-items-center gap-1">
-        <button
-            v-if="!confirming"
-            type="button"
-            :class="['btn', `btn-${size}`, 'btn-outline-secondary']"
-            :disabled="disabled"
-            @click="request"
-        >
-            {{ label }}
-        </button>
+    <ActionButton
+        :label="label"
+        :size="size"
+        variant="outline-secondary"
+        :disabled="disabled"
+        @click="confirming = true"
+    ></ActionButton>
 
-        <template v-else>
-            <span v-if="message" class="small text-muted">{{ message }}</span>
-            <button type="button" :class="['btn', `btn-${size}`, `btn-${variant}`]" @click="confirm">
-                {{ confirmLabel }}
-            </button>
-            <button type="button" :class="['btn', `btn-${size}`, 'btn-outline-secondary']" @click="cancel">
-                {{ cancelLabel }}
-            </button>
+    <Modal v-model="confirming" title="Confirmar acción">
+        <p v-if="message" class="mb-0">{{ message }}</p>
+
+        <template #footer>
+            <ActionButton :label="cancelLabel" :size="size" variant="outline-secondary" @click="confirming = false"></ActionButton>
+            <ActionButton :label="confirmLabel" :size="size" :variant="variant" @click="confirm"></ActionButton>
         </template>
-    </span>
+    </Modal>
 </template>
