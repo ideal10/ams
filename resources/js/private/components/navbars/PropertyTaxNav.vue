@@ -9,6 +9,7 @@ import { index as treasuryIndex } from '@/routes/private/treasury';
 import { index as invoicesIndex } from '@/routes/private/treasury/invoices/index';
 import { index as accountStatementsIndex } from '@/routes/private/treasury/account_statements/index';
 import { index as clearanceCertificatesIndex } from '@/routes/private/treasury/clearance_certificates/index';
+import { index as manualPersuasiveInvoicesIndex } from '@/routes/private/treasury/persuasive_invoices/index';
 import { index as massInvoiceIndex } from '@/routes/private/treasury/persuasive_invoice_generations/index';
 import { index as massAccountStatementIndex } from '@/routes/private/treasury/mass_account_statement_generations/index';
 import { index as statutesIndex } from '@/routes/private/treasury/property_tax_settings/statutes/index';
@@ -72,6 +73,10 @@ const parametrizacionHrefs = [
 
     <li class="nav-item">
         <Link :href="clearanceCertificatesIndex()" class="priv-nav-link" :class="{ active: isActive(clearanceCertificatesIndex()) }">Paz y Salvos</Link>
+    </li>
+
+    <li class="nav-item">
+        <Link :href="manualPersuasiveInvoicesIndex()" class="priv-nav-link" :class="{ active: isActive(manualPersuasiveInvoicesIndex()) }">Facturas Persuasivas</Link>
     </li>
 
     <li class="nav-item dropdown">

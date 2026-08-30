@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { Link, router } from '@inertiajs/vue3';
+import Layout from '@/private/layouts/PropertyTax.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import { create, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import { formatCurrency, formatDate } from '@/private/formatting';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import type { PersuasiveInvoice } from '@/private/types/treasury/PersuasiveInvoice';
+import type { Property } from '@/private/types/treasury/Property';
+
+const { property, persuasiveInvoices } = defineProps<{
+    property: Property;
+    persuasiveInvoices: LengthAwarePaginator<PersuasiveInvoice>;
+}>();
+</script>
+
+<template>
+    <Layout title="Facturas Persuasivas">
+        <template #actions>
+            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+        </template>
+
+        <ResourceTable
+            :paginator="persuasiveInvoices"
+            empty-title="Sin facturas persuasivas generadas"
+            empty-message="Genera una nueva factura persuasiva para este predio."
+        >
+            <template #headers>
+                <th>#</th>
+                <th>Vigencias</th>
+                <th>Valor</th>
+                <th>Generada</th>
+                <th>Estado</th>
+                <th></th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'table-secondary': invoice.deleted_at }">
+                    <td>{{ invoice.consecutive }}</td>
+                    <td>{{ invoice.years?.join(', ') }}</td>
+                    <td>{{ formatCurrency(invoice.amount) }}</td>
+                    <td>{{ formatDate(invoice.created_at) }}</td>
+                    <td>
+                        <StatusBadge
+                            :label="invoice.deleted_at ? 'Anulada' : 'Activa'"
+                            :variant="invoice.deleted_at ? 'secondary' : 'primary'"
+                        ></StatusBadge>
+                    </td>
+                    <td class="text-end">
+                        <Link :href="show({ property, persuasive_invoice: invoice }).url" class="btn btn-sm btn-outline-secondary me-1">
+                            Ver
+                        </Link>
+                        <ConfirmAction
+                            :label="invoice.deleted_at ? 'Restaurar' : 'Anular'"
+                            :variant="invoice.deleted_at ? 'primary' : 'danger'"
+                            message="¿Confirmar?"
+                            @confirm="router.patch(trashedToggle({ property, persuasive_invoice: invoice }).url)"
+                        ></ConfirmAction>
+                    </td>
+                </tr>
+            </template>
+        </ResourceTable>
+    </Layout>
+</template>

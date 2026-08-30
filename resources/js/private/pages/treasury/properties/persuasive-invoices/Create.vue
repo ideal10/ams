@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useForm, usePage } from '@inertiajs/vue3';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import DateInput from '@/private/components/forms/inputs/DateInput.vue';
+import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
+import { formatCurrency } from '@/private/formatting';
+import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import type { Property } from '@/private/types/treasury/Property';
+import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
+
+const { property, assessments } = defineProps<{
+    property: Property;
+    assessments: PropertyTaxAssessment[];
+}>();
+
+const page = usePage<{ errors: Record<string, string> }>();
+
+const form = useForm({
+    years: assessments.map((a) => a.fiscal_year),
+    notice_date: new Date().toISOString().substring(0, 10),
+});
+
+const total = computed(() =>
+    assessments.filter((a) => form.years.includes(a.fiscal_year)).reduce((sum, a) => sum + a.total, 0),
+);
+
+function toggleYear(year: number) {
+    const index = form.years.indexOf(year);
+
+    if (index === -1) {
+        form.years.push(year);
+    } else {
+        form.years.splice(index, 1);
+    }
+}
+</script>
+
+<template>
+    <FormPage
+        :layout="PropertyTax"
+        title="Generar Factura Persuasiva"
+        :form="form"
+        @submit="form.post(store(property).url)"
+    >
+        <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
+
+        <div class="alert alert-info">
+            <strong>Generar factura persuasiva para el predio {{ property.cadastral_code }}</strong>
+        </div>
+
+        <FormSection>
+            <FormField id="notice_date" label="Fecha de la factura" :error="form.errors.notice_date">
+                <DateInput id="notice_date" v-model="form.notice_date"></DateInput>
+            </FormField>
+        </FormSection>
+
+        <div class="card">
+            <div class="card-header">Vigencias a incluir</div>
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Vigencia</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="a in assessments" :key="a.fiscal_year">
+                        <td>
+                            <input
+                                type="checkbox"
+                                class="form-check-input"
+                                :checked="form.years.includes(a.fiscal_year)"
+                                @change="toggleYear(a.fiscal_year)"
+                            >
+                        </td>
+                        <td>{{ a.fiscal_year }}</td>
+                        <td>{{ formatCurrency(a.total) }}</td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td></td>
+                        <td class="fw-bold">Total seleccionado</td>
+                        <td class="fw-bold">{{ formatCurrency(total) }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div v-if="form.errors.years" class="text-danger small mt-1">{{ form.errors.years }}</div>
+    </FormPage>
+</template>
