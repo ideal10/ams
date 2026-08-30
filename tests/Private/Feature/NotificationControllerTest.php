@@ -66,6 +66,33 @@ class NotificationControllerTest extends TenantTestCase
         );
     }
 
+    public function test_index_includes_manually_created_invoices_with_no_generation(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'MANUAL OWNER'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026])
+            ->create();
+
+        $manual = PersuasiveInvoice::create([
+            'property_id' => $property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.notifications.index'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->has('invoices.data', 1)
+            ->where('invoices.data.0.id', $manual->id)
+            ->where('invoices.data.0.persuasive_invoice_generation_id', null)
+        );
+    }
+
     public function test_search_filters_by_owner_name(): void
     {
         $this->makeMassInvoice('JUAN PEREZ', 1);

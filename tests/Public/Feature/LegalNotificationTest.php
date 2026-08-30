@@ -65,6 +65,30 @@ class LegalNotificationTest extends TenantTestCase
         );
     }
 
+    public function test_index_excludes_manually_created_persuasive_invoices(): void
+    {
+        $notified = $this->makeNotifiedInvoice();
+
+        $property = PropertyFactory::new()->create();
+        PersuasiveInvoice::create([
+            'property_id' => $property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 99,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $response = $this->get(route('public.legal-notifications.index', absolute: false));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('legal-notifications/Index')
+            ->has('notifications.data', 1)
+            ->where('notifications.data.0.consecutive', $notified->consecutive)
+        );
+    }
+
     public function test_index_shows_only_the_latest_invoice_per_consecutive(): void
     {
         $older = $this->makeNotifiedInvoice(1);

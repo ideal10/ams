@@ -115,7 +115,9 @@ class LegalNotificationController extends Controller
     }
 
     /**
-     * Only mass-generated invoices are published as legal notifications, and
+     * Only mass-generated invoices are published as legal notifications
+     * (manually/individually-created invoices are staff-only, downloaded
+     * through the private-subapp PersuasiveInvoiceController instead), and
      * only the latest invoice per consecutive is shown when a consecutive was
      * regenerated more than once.
      */
@@ -131,6 +133,7 @@ class LegalNotificationController extends Controller
             ->where('rn', 1);
 
         return PersuasiveInvoice::query()
+            ->whereNotNull('persuasive_invoice_generation_id')
             ->whereIn('id', $latestIds)
             ->with('property');
     }
