@@ -20,6 +20,13 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
 {
     use RefreshDatabase;
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
     public function test_main_job_generates_persuasive_invoices_bundle_pdf_and_zip(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
@@ -152,13 +159,14 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             $mock->shouldReceive('generatePersuasiveInvoiceForProperty')
                 ->andReturnUsing(function (
                     Property $property,
-                    int $consecutive,
-                    PersuasiveInvoiceGeneration $batch,
+                    ?PersuasiveInvoiceGeneration $batch = null,
+                    ?int $consecutive = null,
                     ?array $filter_years = null,
                     ?float $minimum_debt = null,
                     ?float $maximum_debt = null,
                     ?CarbonInterface $to = null,
                     ?CarbonInterface $now = null,
+                    ?int $floor = null,
                 ) use ($realDocumentService, $failingPropertyId) {
                     if ($property->id === $failingPropertyId) {
                         throw new \RuntimeException('Unexpected rendering failure');
@@ -166,13 +174,14 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
 
                     return $realDocumentService->generatePersuasiveInvoiceForProperty(
                         property: $property,
-                        consecutive: $consecutive,
                         batch: $batch,
+                        consecutive: $consecutive,
                         filter_years: $filter_years,
                         minimum_debt: $minimum_debt,
                         maximum_debt: $maximum_debt,
                         to: $to,
                         now: $now,
+                        floor: $floor,
                     );
                 });
         });
@@ -197,5 +206,43 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $folder = storage_path('app/'.$generation->folder);
         $this->assertFileExists($folder.'/bundle.pdf');
         $this->assertFileExists($folder.'/bundle.zip');
+    }
+
+    public function test_two_separate_generation_runs_never_produce_duplicate_consecutives(): void
+    {
+        // Regression test: before the consecutive numbering was made transactionally
+        // auto-continuing, two separate generation runs both left at the default
+        // from_consecutive (1) could each independently start their own property
+        // loop from 1, producing duplicate consecutives across runs.
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->count(2)
+            ->create();
+
+        $documentService = app(PropertyTaxDocumentGenerationService::class);
+        $financiero = app(FinancieroTreasuryParameters::class);
+
+        foreach (range(1, 2) as $run) {
+            $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+            (new GenerateMassPersuasiveInvoices($generation, Carbon::parse('2026-02-01')))
+                ->handle($documentService, $financiero);
+        }
+
+        $consecutives = PersuasiveInvoice::pluck('consecutive');
+        $this->assertCount(4, $consecutives);
+        $this->assertCount(4, $consecutives->unique(), 'Expected no duplicate consecutives across separate generation runs.');
     }
 }

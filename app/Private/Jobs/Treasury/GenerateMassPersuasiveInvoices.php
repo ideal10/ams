@@ -70,27 +70,26 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
         $log = [];
         $i = 0;
         $errors = 0;
-        $consecutiveCounter = ($batch->from_consecutive ?? 1) - 1;
+        $isFirst = true;
         $pdfPaths = [];
 
         $query->lazy()->each(function (Property $property) use (
             $documentService, $batch, $filterYears, $folder, $disk, $financiero, $now,
-            &$log, &$i, &$errors, &$consecutiveCounter, &$pdfPaths
+            &$log, &$i, &$errors, &$isFirst, &$pdfPaths
         ) {
             try {
-                $consecutiveCounter++;
-
                 $persuasiveInvoice = $documentService->generatePersuasiveInvoiceForProperty(
                     property: $property,
-                    consecutive: $consecutiveCounter,
                     batch: $batch,
                     filter_years: $filterYears,
                     minimum_debt: $batch->minimum_debt !== null ? (float) $batch->minimum_debt : null,
                     maximum_debt: $batch->maximum_debt !== null ? (float) $batch->maximum_debt : null,
                     now: $now,
+                    floor: $isFirst ? $batch->from_consecutive : null,
                 );
 
-                $persuasiveInvoice->persuasive_invoice_generation_id = $batch->id;
+                $isFirst = false;
+
                 $persuasiveInvoice->created_at = $now;
                 $persuasiveInvoice->save();
 
@@ -115,7 +114,6 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
                     'timestamp' => now()->toIso8601String(),
                 ];
             } catch (PropertyTaxDebtOutOfRangeException $e) {
-                $consecutiveCounter--;
                 $log[] = [
                     'type' => 'skipped',
                     'cadastral_code' => $property->cadastral_code,
@@ -123,7 +121,6 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
                     'timestamp' => now()->toIso8601String(),
                 ];
             } catch (PropertyTaxCalculationException $e) {
-                $consecutiveCounter--;
                 $errors++;
                 $log[] = [
                     'type' => 'error',
@@ -132,7 +129,6 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
                     'timestamp' => now()->toIso8601String(),
                 ];
             } catch (Throwable $e) {
-                $consecutiveCounter--;
                 $errors++;
                 $log[] = [
                     'type' => 'error',

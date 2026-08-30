@@ -4,6 +4,7 @@ namespace App\Private\Services\Treasury;
 
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
+use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
@@ -310,27 +311,78 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * Next persuasive invoice consecutive, locked against concurrent runs.
+     *
+     * Shared by both the mass-generation job and manual single-invoice
+     * creation, so the two paths (and separate generation runs) can never
+     * collide on the same number. $floor lets a generation honor its own
+     * from_consecutive as a starting point for its first invoice without
+     * affecting the globally-locked sequence for any invoice after that.
+     */
+    private function nextPersuasiveInvoiceConsecutive(?int $floor = null): int
+    {
+        $next = PersuasiveInvoice::lockForUpdate()->max('consecutive') + 1;
+
+        return $floor !== null ? max($next, $floor) : $next;
+    }
+
+    /**
+     * Persuasive invoices must cover consecutive fiscal years starting at the
+     * latest year with outstanding debt; older debt is carried as the
+     * "Años anteriores" aggregate instead of being re-detailed. Only enforced
+     * for manually-created invoices — mass generation applies a from/to-year
+     * range filter across a whole portfolio, not staff-picked years.
+     *
+     * @param  array<int>  $filter_years
+     * @param  array<int>  $available_years
+     *
+     * @throws PropertyTaxInvalidNoticeYearsException
+     */
+    protected function assertPersuasiveInvoiceYearsAreConsecutiveFromLatest(array $filter_years, array $available_years): void
+    {
+        $selected = array_values(array_unique(array_map('intval', $filter_years)));
+        sort($selected);
+
+        if ($selected === []) {
+            throw new PropertyTaxInvalidNoticeYearsException('exceptions.private.treasury.property_tax.notice_years_empty');
+        }
+
+        if ($selected !== range(min($selected), max($selected))) {
+            throw new PropertyTaxInvalidNoticeYearsException('exceptions.private.treasury.property_tax.notice_years_not_consecutive');
+        }
+
+        if ($available_years !== [] && max($selected) !== max($available_years)) {
+            throw new PropertyTaxInvalidNoticeYearsException('exceptions.private.treasury.property_tax.notice_years_not_latest');
+        }
+    }
+
+    /**
      * Generate and persist a persuasive invoice for a property.
      *
      * Unlike generateInvoiceForProperty(), this:
      *  - Creates a PersuasiveInvoice record (separate table, separate consecutive series).
      *  - Does not check for regular-invoice overlaps — persuasive invoices are independent.
-     *  - Accepts the consecutive number explicitly (managed by the generation job).
      *
-     * @param  int  $consecutive  Consecutive number assigned by the mass generation job.
+     * $batch is null for a manually/individually-created invoice (staff
+     * picking one property's years) and set for one produced by a
+     * PersuasiveInvoiceGeneration mass-generation run. $consecutive lets a
+     * caller supply an explicit number (e.g. a fixed test fixture); leave it
+     * null to have it resolved transactionally via nextPersuasiveInvoiceConsecutive().
      *
      * @throws PropertyTaxDebtOutOfRangeException
+     * @throws PropertyTaxInvalidNoticeYearsException
      * @throws PropertyTaxCalculationException
      */
     public function generatePersuasiveInvoiceForProperty(
         Property $property,
-        int $consecutive,
-        PersuasiveInvoiceGeneration $batch,
+        ?PersuasiveInvoiceGeneration $batch = null,
+        ?int $consecutive = null,
         ?array $filter_years = null,
         ?float $minimum_debt = null,
         ?float $maximum_debt = null,
         ?CarbonInterface $to = null,
         ?CarbonInterface $now = null,
+        ?int $floor = null,
     ): PersuasiveInvoice {
         $now ??= Carbon::now();
 
@@ -367,6 +419,11 @@ class PropertyTaxDocumentGenerationService
 
         $allAssessments = $calculation_result['assessments'];
 
+        if ($batch === null && $filter_years !== null) {
+            $available_years = array_map(fn (Assessment $a) => $a->fiscal_year, $allAssessments);
+            $this->assertPersuasiveInvoiceYearsAreConsecutiveFromLatest($filter_years, $available_years);
+        }
+
         $assessments = $filter_years !== null
             ? array_values(array_filter(
                 $allAssessments,
@@ -399,7 +456,6 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
         $total = $amount->add($adminCharge);
-        $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
         $prior_fiscal_years = array_map(fn (Assessment $a) => $a->fiscal_year, $prior_assessments);
         $prior_amount = $prior_assessments !== []
@@ -410,24 +466,33 @@ class PropertyTaxDocumentGenerationService
             ? $this->sumPriorYearsBreakdown($prior_assessments)
             : [null, null, null, null];
 
-        $persuasiveInvoice = $batch->persuasiveInvoices()->create([
-            'property_id' => $property->id,
-            'consecutive' => $consecutive,
-            'amount' => $total,
-            'administrative_charge' => $adminCharge->isZero() ? null : $adminCharge,
-            'years' => $years,
-            'due_date' => $dueDate,
-            'barcode_string' => $barcode['human'] ?? null,
-            'barcode_bytes' => $barcode['raw'] ?? null,
-            'ip' => request()?->ip(),
-            'prior_years_amount' => $prior_amount,
-            'prior_years_from' => $prior_fiscal_years !== [] ? min($prior_fiscal_years) : null,
-            'prior_years_to' => $prior_fiscal_years !== [] ? max($prior_fiscal_years) : null,
-            'prior_years_predial' => $prior_predial,
-            'prior_years_interest' => $prior_interest,
-            'prior_years_sobretasa' => $prior_sobretasa,
-            'prior_years_descuento' => $prior_descuento,
-        ]);
+        $persuasiveInvoice = DB::transaction(function () use (
+            $property, $batch, $consecutive, $floor, $total, $adminCharge, $years, $dueDate,
+            $prior_amount, $prior_fiscal_years, $prior_predial, $prior_interest, $prior_sobretasa, $prior_descuento,
+        ) {
+            $resolvedConsecutive = $consecutive ?? $this->nextPersuasiveInvoiceConsecutive($floor);
+            $barcode = $this->barcode_service->generate($resolvedConsecutive, MoneyFactory::toDecimalString($total), $dueDate);
+
+            return PersuasiveInvoice::create([
+                'property_id' => $property->id,
+                'persuasive_invoice_generation_id' => $batch?->id,
+                'consecutive' => $resolvedConsecutive,
+                'amount' => $total,
+                'administrative_charge' => $adminCharge->isZero() ? null : $adminCharge,
+                'years' => $years,
+                'due_date' => $dueDate,
+                'barcode_string' => $barcode['human'] ?? null,
+                'barcode_bytes' => $barcode['raw'] ?? null,
+                'ip' => request()?->ip(),
+                'prior_years_amount' => $prior_amount,
+                'prior_years_from' => $prior_fiscal_years !== [] ? min($prior_fiscal_years) : null,
+                'prior_years_to' => $prior_fiscal_years !== [] ? max($prior_fiscal_years) : null,
+                'prior_years_predial' => $prior_predial,
+                'prior_years_interest' => $prior_interest,
+                'prior_years_sobretasa' => $prior_sobretasa,
+                'prior_years_descuento' => $prior_descuento,
+            ]);
+        });
 
         $persuasiveInvoice->assessments()->attach($assessments);
 
