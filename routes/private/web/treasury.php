@@ -219,5 +219,10 @@ Route::name('treasury.')->prefix('treasury')
             Route::patch('economic_destinations/{economic_destination}/trashed_toggle', [PropertyTax\EconomicDestinationController::class, 'trashedToggle'])
                 ->withTrashed()
                 ->name('economic_destinations.trashed_toggle');
+
+            Route::get('persuasive_invoice_template', [PropertyTax\PersuasiveInvoiceTemplateSettingController::class, 'edit'])
+                ->name('persuasive_invoice_template.edit');
+            Route::patch('persuasive_invoice_template', [PropertyTax\PersuasiveInvoiceTemplateSettingController::class, 'update'])
+                ->name('persuasive_invoice_template.update');
         });
     });

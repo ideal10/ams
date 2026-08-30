@@ -19,6 +19,7 @@ import { index as economicDestinationsIndex } from '@/routes/private/treasury/pr
 import { index as propertyTypesIndex } from '@/routes/private/treasury/property_tax_settings/property_types/index';
 import { index as incentiveDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/incentive_discounts/index';
 import { index as interestDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/interest_discounts/index';
+import { edit as persuasiveInvoiceTemplateEdit } from '@/routes/private/treasury/property_tax_settings/persuasive_invoice_template';
 import { index as interestRatesIndex } from '@/routes/private/treasury/interest_rates/index';
 import { index as fiscalUnitsIndex } from '@/routes/private/treasury/fiscal_units/index';
 import { index as propertiesIndex } from '@/routes/private/treasury/properties/index';
@@ -51,6 +52,7 @@ const parametrizacionHrefs = [
     interestDiscountsIndex(),
     interestRatesIndex(),
     fiscalUnitsIndex(),
+    persuasiveInvoiceTemplateEdit(),
 ];
 </script>
 
@@ -118,6 +120,10 @@ const parametrizacionHrefs = [
 
             <Link :href="interestRatesIndex()" class="dropdown-item px-1" :class="{ active: isActive(interestRatesIndex()) }">Tasas de Interés</Link>
             <Link :href="fiscalUnitsIndex()" class="dropdown-item px-1" :class="{ active: isActive(fiscalUnitsIndex()) }">Unidades Fiscales</Link>
+
+            <hr class="dropdown-divider">
+
+            <Link :href="persuasiveInvoiceTemplateEdit()" class="dropdown-item px-1" :class="{ active: isActive(persuasiveInvoiceTemplateEdit()) }">Plantilla Factura Persuasiva</Link>
         </div>
     </li>
 
