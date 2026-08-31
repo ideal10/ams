@@ -20,9 +20,6 @@ jobs:
       - name: Make Image Tag
         run: echo "IMAGE_TAG=$(sed 's/\//-/g' <<< $GITHUB_REF_NAME)" >> $GITHUB_ENV
 
-      - name: Set up build environment
-        run: cp ./docker/deploy/environments/$IMAGE_TAG.env .env.build
-
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
 

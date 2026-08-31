@@ -21,7 +21,7 @@ RUN composer install \
     --prefer-dist \
     --no-interaction \
     --no-scripts
-COPY .env.build .env
+COPY .env.example .env
 COPY . .
 RUN composer dump-autoload \
     --optimize
@@ -61,7 +61,7 @@ RUN install-php-extensions \
     pcntl \
     redis \
     opcache
-COPY .env.build .env
+COPY .env.example .env
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=vendor /app/public/build ./public/build

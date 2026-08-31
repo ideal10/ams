@@ -26,37 +26,27 @@ expected at the reverse-proxy layer (Coolify, Traefik, Nginx, etc.).
 
 ---
 
-## Build-Time Environment (`.env.build`)
+## Build-Time Environment
 
-The Docker build process needs a `.env` file **at build time** for Vite and
-Wayfinder generation. This is not the runtime `.env`.
+The Docker build stages `COPY .env.example .env` before running
+`php artisan wayfinder:generate` and `npm run build`, so the framework has
+something to bootstrap from during the build. `.env.example` is a static,
+checked-in file with no environment-specific or secret values — the same
+image is built once and deployed to every environment; nothing about the
+build step is environment-specific anymore.
 
-Create `docker/deploy/environments/.env.build` (or configure the build arg in
-your CI pipeline) with the variables Vite needs to embed in the JS bundle:
-
-```env
-APP_NAME=AMS
-APP_ENV=production
-APP_URL=https://ams.example.com
-APP_DOMAIN=ams.example.com
-
-PUSHER_APP_KEY=your_key_here
-PUSHER_HOST=ams.example.com
-PUSHER_PORT=6001
-PUSHER_SCHEME=http
-PUSHER_APP_CLUSTER=
-
-VITE_APP_NAME="${APP_NAME}"
-VITE_PUSHER_APP_KEY="${PUSHER_APP_KEY}"
-VITE_PUSHER_HOST="${PUSHER_HOST}"
-VITE_PUSHER_PORT="${PUSHER_PORT}"
-VITE_PUSHER_SCHEME="${PUSHER_SCHEME}"
-VITE_PUSHER_APP_CLUSTER="${PUSHER_APP_CLUSTER}"
-```
-
-The staging and production environment templates live in
-`docker/deploy/environments/`. **Do not commit real secrets** — use Coolify
-environment variable injection or a secrets manager instead.
+Frontend code that needs a runtime value the browser can't otherwise see
+(broadcasting/Pusher connection details) does **not** go through Vite's
+`VITE_*` build-time substitution. Instead it's rendered into the page at
+request time from PHP config, the same way Ziggy's `@routes` directive
+injects `window.Ziggy`: `resources/views/public.blade.php` renders
+`window.BroadcastConfig` from `App\Shared\Services\BroadcastConfig::forClient()`,
+which reads `config('broadcasting.connections.pusher.*')` — the same
+`PUSHER_*` runtime env vars listed below, no separate `VITE_PUSHER_*` copies
+needed. `resources/js/public.ts` reads `window.BroadcastConfig` to construct
+`Echo`/`Pusher`, so a preview or staging environment with a different domain
+just needs its `PUSHER_HOST`/`PUSHER_*` runtime env vars set in Coolify —
+nothing to rebuild the image for.
 
 ---
 
@@ -329,8 +319,8 @@ After every production deploy:
 
 ## First-Time Setup Sequence
 
-1. Build the Docker image from `docker/deploy/Dockerfile` with the correct
-   `.env.build`.
+1. Build the Docker image from `docker/deploy/Dockerfile` (no environment-
+   specific build inputs needed).
 2. Start infrastructure (MariaDB, Valkey/Redis, Soketi).
 3. Run the **web** container, which executes `base.sh` and caches config.
 4. Run central migrations: `php artisan migrate --force`.
