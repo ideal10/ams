@@ -698,12 +698,12 @@ dirección de diseño propuesta originalmente aquí.
 
 **Lo que realmente existe:**
 
-- **Etiquetado**: interfaz `App\Shared\Contracts\HasPiiFields` — los modelos
+- **Etiquetado**: interfaz `App\Contracts\HasPiiFields` — los modelos
   la implementan con `piiFields(): array`, devolviendo un mapa
   `[field => PiiMaskType]`. `PropertyOwner` la implementa: `name =>
   PARTIAL_START`, `identification_number => PARTIAL_END`.
-- **Enmascarado**: `App\Shared\Enums\PiiMaskType` (`FULL`, `PARTIAL_END`,
-  `PARTIAL_START`) y `App\Shared\Services\PiiRedactor::mask()`/`redact()` —
+- **Enmascarado**: `App\Enums\PiiMaskType` (`FULL`, `PARTIAL_END`,
+  `PARTIAL_START`) y `App\Services\PiiRedactor::mask()`/`redact()` —
   `redact()` maneja modelos, `Collection`s, paginadores, y arrays de forma
   recursiva, clonando el modelo y enmascarando los campos etiquetados vía
   `mask()`.

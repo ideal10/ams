@@ -5,7 +5,7 @@ namespace App\Public\Http\Controllers\Page;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
-use App\Shared\Services\PiiRedactor;
+use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;

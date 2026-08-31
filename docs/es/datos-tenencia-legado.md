@@ -224,7 +224,7 @@ Tener cuidado con:
 - datos crudos legacy.
 
 Para números de identificación y nombres de propietarios específicamente,
-usar `App\Shared\Services\PiiRedactor` — etiquetar el campo del modelo con
+usar `App\Services\PiiRedactor` — etiquetar el campo del modelo con
 `HasPiiFields::piiFields()` (ver `PropertyOwner` como precedente) y llamar a
 `$this->redactor->redact($data)` en el controlador Public antes de enviar la
 respuesta. La redacción está activa automáticamente en las rutas Public a

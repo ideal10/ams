@@ -406,7 +406,7 @@ Estas inconsistencias son conocidas y no deben replicarse en trabajo nuevo:
 ### Exposición de Datos Públicos
 
 Las rutas públicas de predios trabajan con modelos de Private Treasury. Existe
-redacción sistemática de PII (`App\Shared\Services\PiiRedactor`,
+redacción sistemática de PII (`App\Services\PiiRedactor`,
 `HasPiiFields`, `PiiMaskType`, auto-activada en las rutas Public mediante el
 middleware `RedactPiiOnPublicRoutes` — ver `./brechas.md` §5 para el mecanismo
 completo), y `PropertyOwner` está etiquetado y redactado en las páginas de
