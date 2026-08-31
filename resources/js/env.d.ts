@@ -18,6 +18,16 @@ declare global {
     var $print: Print;
     var Echo: Echo;
     var Pusher: typeof PusherType;
+    var BroadcastConfig: {
+        key: string | null;
+        cluster: string | null;
+        host: string | null;
+        port: number;
+        scheme: string;
+    };
+    var AppConfig: {
+        name: string | null;
+    };
 }
 
 declare module '@vue/runtime-core' {

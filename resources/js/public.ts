@@ -11,12 +11,12 @@ import type { DefineComponent } from 'vue';
 window.Pusher = Pusher;
 window.Echo = new Echo({
     broadcaster: 'pusher',
-    key: import.meta.env.VITE_PUSHER_APP_KEY,
-    cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER ?? 'mt1',
-    wsHost: import.meta.env.VITE_PUSHER_HOST,
-    wsPort: import.meta.env.VITE_PUSHER_PORT ? Number(import.meta.env.VITE_PUSHER_PORT) : 6001,
-    wssPort: import.meta.env.VITE_PUSHER_PORT ? Number(import.meta.env.VITE_PUSHER_PORT) : 6001,
-    forceTLS: import.meta.env.VITE_PUSHER_SCHEME === 'https',
+    key: window.BroadcastConfig.key ?? '',
+    cluster: window.BroadcastConfig.cluster ?? 'mt1',
+    wsHost: window.BroadcastConfig.host ?? undefined,
+    wsPort: window.BroadcastConfig.port,
+    wssPort: window.BroadcastConfig.port,
+    forceTLS: window.BroadcastConfig.scheme === 'https',
     enabledTransports: ['ws', 'wss'],
     disableStats: true,
 });

@@ -5,6 +5,9 @@
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
         @routes
+        <script>
+            window.BroadcastConfig = @json(\App\Shared\Services\BroadcastConfig::forClient());
+        </script>
         @vite(['resources/css/public.scss', 'resources/js/public.ts'])
         <x-inertia::head />
     </head>

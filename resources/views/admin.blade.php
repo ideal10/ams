@@ -5,6 +5,9 @@
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
         @routes
+        <script>
+            window.AppConfig = @json(\App\Shared\Services\AppConfig::forClient());
+        </script>
         @vite(['resources/css/admin.scss', 'resources/js/admin.ts'])
         <x-inertia::head />
     </head>
