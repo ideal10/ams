@@ -20,29 +20,28 @@ class LateInterestCalculator
      * Create a LateInterestCalculator instance from specific dates.
      *
      * @param  CarbonInterface  $from  The start date for the interest calculation.
-     * @param  CarbonInterface|null  $to  The end date for the interest calculation,
-     *                                    defaults to the result of calling `now()`.
-     * @param  CarbonInterface|null  $now  The current date, used to determine the
-     *                                     applicable interest rate, defaults to the result of calling `now()`.
+     * @param  CarbonInterface|null  $to  The end date for the interest calculation, also used to
+     *                                    determine the applicable interest rate, defaults to the
+     *                                    result of calling `now()`.
      */
-    public static function fromDates(CarbonInterface $from, ?CarbonInterface $to = null, ?CarbonInterface $now = null): self
+    public static function fromDates(CarbonInterface $from, ?CarbonInterface $to = null): self
     {
-        $date = $now ?? now();
+        $to ??= now();
 
         $interest_rate = InterestRate::query()
-            ->forDate($date)
+            ->forDate($to)
             ->first();
 
         if ($interest_rate === null) {
             throw new PropertyTaxCalculationException(
                 'exceptions.private.treasury.no_applicable_interest_rate',
-                ['year' => $date->year, 'month' => $date->month]
+                ['year' => $to->year, 'month' => $to->month]
             );
         }
 
         return new self(
             $from,
-            $to ?? now(),
+            $to,
             $interest_rate
         );
     }
