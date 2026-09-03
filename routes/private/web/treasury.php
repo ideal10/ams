@@ -163,6 +163,8 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-bundle/{type}', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadBundle'])
             ->whereIn('type', ['pdf', 'zip'])
             ->name('persuasive_invoice_generations.download_bundle');
+        Route::post('persuasive_invoice_generations/{persuasive_invoice_generation}/regenerate', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'regenerate'])
+            ->name('persuasive_invoice_generations.regenerate');
 
         Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)
             ->only(['index', 'create', 'store', 'show'])

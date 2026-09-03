@@ -4,6 +4,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyType;
 use Illuminate\Http\RedirectResponse;
@@ -88,6 +89,35 @@ class PersuasiveInvoiceGenerationController extends Controller
         abort_unless($disk->exists($path), 404);
 
         return response()->download($disk->path($path), $persuasiveInvoiceGeneration->name.$ext);
+    }
+
+    public function regenerate(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
+    {
+        if (! in_array($persuasiveInvoiceGeneration->state, ['completed', 'failed'], true)) {
+            return redirect()->back()->withErrors(['regenerate' => 'This generation cannot be regenerated while it is pending or processing.']);
+        }
+
+        $persuasiveInvoiceGeneration->persuasiveInvoices()->get()->each(function (PersuasiveInvoice $invoice) {
+            $invoice->assessments()->detach();
+            $invoice->forceDelete();
+        });
+
+        if ($persuasiveInvoiceGeneration->folder !== null) {
+            Storage::disk('local')->deleteDirectory($persuasiveInvoiceGeneration->folder);
+        }
+
+        $persuasiveInvoiceGeneration->update([
+            'state' => 'pending',
+            'folder' => null,
+            'total_count' => 0,
+            'processed_count' => 0,
+            'log_entries' => [],
+            'exception' => null,
+        ]);
+
+        GenerateMassPersuasiveInvoices::dispatch($persuasiveInvoiceGeneration);
+
+        return redirect()->route(static::ROUTE_PREFIX.'.show', $persuasiveInvoiceGeneration);
     }
 
     public function destroy(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
