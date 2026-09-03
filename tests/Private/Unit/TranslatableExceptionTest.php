@@ -11,10 +11,13 @@ class TranslatableExceptionTest extends TestCase
 {
     public function test_message_is_resolved_via_translation_key(): void
     {
-        $exception = new TranslatableException('exceptions.private.treasury.no_applicable_interest_rate');
+        $exception = new TranslatableException(
+            'exceptions.private.treasury.no_applicable_interest_rate',
+            ['year' => 2026, 'month' => 3],
+        );
 
         $this->assertSame(
-            'No se encontró una tasa de interés aplicable para la fecha indicada.',
+            'No se encontró una tasa de interés aplicable para el mes 3 del año 2026.',
             $exception->getMessage(),
         );
         $this->assertSame('exceptions.private.treasury.no_applicable_interest_rate', $exception->translationKey());

@@ -27,13 +27,16 @@ class LateInterestCalculator
      */
     public static function fromDates(CarbonInterface $from, ?CarbonInterface $to = null, ?CarbonInterface $now = null): self
     {
+        $date = $now ?? now();
+
         $interest_rate = InterestRate::query()
-            ->forDate($now ?? now())
+            ->forDate($date)
             ->first();
 
         if ($interest_rate === null) {
             throw new PropertyTaxCalculationException(
-                'exceptions.private.treasury.no_applicable_interest_rate'
+                'exceptions.private.treasury.no_applicable_interest_rate',
+                ['year' => $date->year, 'month' => $date->month]
             );
         }
 

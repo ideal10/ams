@@ -174,7 +174,8 @@ class PropertyTaxCalculationContextResolver
 
         if ($statute === null) {
             throw new PropertyTaxCalculationException(
-                'exceptions.private.treasury.no_applicable_statute'
+                'exceptions.private.treasury.no_applicable_statute',
+                ['fiscal_year' => $record->fiscal_year]
             );
         }
 
