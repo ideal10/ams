@@ -29,9 +29,10 @@ Route::name('v1.')->prefix('v1')->group(function () {
         Route::post('wompi/{electronicPayment}/webhook', WompiWebhookController::class)->name('wompi.webhook');
     });
 
-    // eCollect ERP Agent (inbound): unauthenticated by explicit, documented
-    // decision — see docs/treasury-property-tax.md "eCollect ERP Agent
-    // (inbound)" for the deferred security decision and options considered.
+    // eCollect ERP Agent (inbound): unauthenticated by design — eCollect
+    // confirmed directly that auth on these endpoints is optional and
+    // typically left unimplemented by integrators. See
+    // docs/treasury-property-tax.md "eCollect ERP Agent (inbound)".
     Route::prefix('ecollect')->name('ecollect.')->middleware('throttle:financiero-api')->group(function () {
         Route::post('invoices/query', [InvoiceQueryController::class, 'store'])->name('invoices.query');
         Route::post('payments', [PaymentNotificationController::class, 'store'])->name('payments.store');

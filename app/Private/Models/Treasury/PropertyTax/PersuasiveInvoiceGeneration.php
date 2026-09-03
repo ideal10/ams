@@ -32,6 +32,7 @@ use Illuminate\Support\Collection;
  * @property int $total_count
  * @property int $processed_count
  * @property array|null $log_entries
+ * @property string|null $exception
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -63,6 +64,7 @@ class PersuasiveInvoiceGeneration extends Model
         'total_count',
         'processed_count',
         'log_entries',
+        'exception',
     ];
 
     protected function casts(): array

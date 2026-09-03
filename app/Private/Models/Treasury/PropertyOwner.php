@@ -2,9 +2,9 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Contracts\HasPiiFields;
 use App\Enums\IdType;
-use App\Shared\Contracts\HasPiiFields;
-use App\Shared\Enums\PiiMaskType;
+use App\Enums\PiiMaskType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;

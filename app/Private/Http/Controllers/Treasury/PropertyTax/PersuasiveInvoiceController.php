@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Private\Http\Controllers\Treasury\PropertyTax;
+
+use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
+use App\Private\Services\Treasury\PdfViewToWordExportService;
+use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Carbon;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
+
+class PersuasiveInvoiceController extends Controller
+{
+    protected const INERTIA_PREFIX = 'treasury/properties/persuasive-invoices';
+
+    protected const ROUTE_PREFIX = 'private.treasury.properties.persuasive_invoices';
+
+    public function __construct(
+        protected PropertyTaxCalculationService $taxService,
+        protected PropertyTaxDocumentGenerationService $documentService,
+        protected FinancieroTreasuryParameters $financieroParameters,
+    ) {}
+
+    public function index(?Property $property = null): Response
+    {
+        if ($property) {
+            $persuasiveInvoices = $property->persuasiveInvoices()
+                ->whereNull('persuasive_invoice_generation_id')
+                ->withTrashed()
+                ->orderByDesc('created_at')
+                ->paginate(15)
+                ->withQueryString();
+
+            return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+                'property' => $property,
+                'persuasiveInvoices' => $persuasiveInvoices,
+            ]);
+        }
+
+        $persuasiveInvoices = PersuasiveInvoice::query()
+            ->whereNull('persuasive_invoice_generation_id')
+            ->with('property')
+            ->withTrashed()
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('treasury/persuasive-invoices/Index', [
+            'persuasiveInvoices' => $persuasiveInvoices,
+        ]);
+    }
+
+    public function create(Property $property): Response
+    {
+        $assessments = $this->taxService->calculate($property);
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'property' => $property,
+            'assessments' => $assessments,
+        ]);
+    }
+
+    public function store(Request $request, Property $property): RedirectResponse
+    {
+        $validated = $request->validate([
+            'years' => 'required|array|min:1',
+            'years.*' => 'integer|min:2000|max:2100',
+            'notice_date' => 'nullable|date',
+        ]);
+
+        try {
+            $persuasiveInvoice = $this->documentService->generatePersuasiveInvoiceForProperty(
+                property: $property,
+                filter_years: array_map('intval', $validated['years']),
+                now: isset($validated['notice_date']) ? Carbon::parse($validated['notice_date']) : null,
+            );
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $persuasiveInvoice]);
+    }
+
+    public function show(Property $property, PersuasiveInvoice $persuasiveInvoice): Response
+    {
+        $persuasiveInvoice->load('assessments.details');
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Show', [
+            'property' => $property,
+            'persuasiveInvoice' => $persuasiveInvoice,
+        ]);
+    }
+
+    public function download(Property $property, PersuasiveInvoice $persuasiveInvoice, Request $request): HttpResponse
+    {
+        return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', $this->viewData($property, $persuasiveInvoice))
+            ->driver('dompdf')
+            ->name("factura-persuasiva-{$persuasiveInvoice->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    public function word(Property $property, PersuasiveInvoice $persuasiveInvoice, PdfViewToWordExportService $wordExport): HttpResponse
+    {
+        return $wordExport->fromView(
+            'pdf.treasury.property-tax.PersuasiveInvoice',
+            $this->viewData($property, $persuasiveInvoice),
+            "factura-persuasiva-{$persuasiveInvoice->consecutive}.docx",
+        );
+    }
+
+    public function trashedToggle(Property $property, PersuasiveInvoice $persuasiveInvoice): RedirectResponse
+    {
+        if ($persuasiveInvoice->trashed()) {
+            $persuasiveInvoice->restore();
+        } else {
+            $persuasiveInvoice->delete();
+        }
+
+        return back();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function viewData(Property $property, PersuasiveInvoice $persuasiveInvoice): array
+    {
+        $persuasiveInvoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
+
+        return [
+            'invoice' => $persuasiveInvoice,
+            'property' => $property,
+            'latest_record' => $property->records()->latest()->first(),
+            'main_owner' => $property->owners()->main()->latest()->first(),
+            'owners' => $property->owners()->latest()->get(),
+            'financiero' => $this->financieroParameters->get(),
+        ];
+    }
+}

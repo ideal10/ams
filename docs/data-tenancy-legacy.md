@@ -220,7 +220,7 @@ Be careful with:
 - legacy raw data.
 
 For owner identification numbers and names specifically, use
-`App\Shared\Services\PiiRedactor` — tag the model field with
+`App\Services\PiiRedactor` — tag the model field with
 `HasPiiFields::piiFields()` (see `PropertyOwner` for the precedent) and call
 `$this->redactor->redact($data)` in the Public controller before sending the
 response. Redaction is automatically active on Public routes via the

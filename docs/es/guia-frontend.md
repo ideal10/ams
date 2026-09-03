@@ -1,0 +1,303 @@
+# Guía de Frontend
+
+El código frontend de AMS es Vue 3 con Inertia, Vite, Bootstrap 5, Bootstrap
+Icons, TypeScript y plugins auxiliares compartidos.
+
+La refactorización de frontend 0.2 separa el código de Admin, Private, Public
+y Shared. No agregar páginas nuevas al árbol antiguo 0.1 `resources/js/Pages`.
+
+## Entrypoints
+
+Vite construye bundles separados:
+
+- Admin: `resources/js/admin.ts` y `resources/css/admin.scss`;
+- Private: `resources/js/private.ts` y `resources/css/private.scss`;
+- Public: `resources/js/public.ts` y `resources/css/public.scss`.
+
+Cada entry se monta a través de una raíz Blade separada:
+
+- `resources/views/admin.blade.php`;
+- `resources/views/private.blade.php`;
+- `resources/views/public.blade.php`.
+
+Esta separación es intencional. No hacer que una página Public dependa del
+entrypoint o del estado global de Private.
+
+## Reglas de Carpetas
+
+Usar estas rutas:
+
+| Aspecto | Ruta |
+| --- | --- |
+| Páginas Admin | `resources/js/admin/pages` |
+| Layout Admin | `resources/js/admin/layouts` |
+| Composables Admin | `resources/js/admin/composables` |
+| Tipos Admin | `resources/js/admin/types` |
+| Páginas Private | `resources/js/private/pages` |
+| Layout Private | `resources/js/private/layouts` |
+| Componentes Private | `resources/js/private/components` |
+| Composables Private | `resources/js/private/composables` |
+| Tipos Private | `resources/js/private/types` |
+| Páginas Public | `resources/js/public/pages` |
+| Layout Public | `resources/js/public/layouts` |
+| Componentes Public | `resources/js/public/components` |
+| Composables Public | `resources/js/public/composables` |
+| Tipos Public | `resources/js/public/types` |
+| Componentes Shared | `resources/js/shared/components` |
+| Composables Shared | `resources/js/shared/composables` |
+| Tipos Shared | `resources/js/shared/types` |
+| Plugins/utilidades Shared | `resources/js/shared` |
+
+Los directorios llamados `pages_` o `components_` son áreas de retención de la
+migración. No agregar trabajo 0.2 nuevo allí.
+
+## Imports
+
+El alias `@` apunta a `resources/js`.
+
+Patrones de importación permitidos:
+
+```ts
+import Layout from '@/private/layouts/Default.vue';
+import Table from '@/shared/components/Table.vue';
+import type { Property } from '@/private/types/treasury/Property';
+```
+
+Evitar:
+
+```ts
+import Something from '@/private/...'; // inside Public or Admin
+import Something from '@/public/...';  // inside Private or Admin
+```
+
+Mover el código realmente reutilizable a `shared`. Mantener el código
+específico de cada subapp dentro de la subapp propietaria.
+
+## Páginas
+
+Las páginas Inertia deben mapear claramente a las respuestas del controlador
+backend.
+
+Usar los nombres de página estándar:
+
+- `Index.vue`;
+- `Show.vue`;
+- `Create.vue`;
+- `Edit.vue`.
+
+Mantener las carpetas de páginas alineadas con la estructura de rutas/recursos.
+
+Ejemplos:
+
+- `resources/js/private/pages/treasury/properties/Index.vue`;
+- `resources/js/private/pages/treasury/assessments/Show.vue`;
+- `resources/js/private/pages/treasury/settings/interest-rates/Create.vue`;
+- `resources/js/public/pages/property-tax/Index.vue`.
+
+Las páginas pueden componer formularios, tablas, filtros y acciones. No deben
+contener cálculos de negocio que también deban ser correctos en el servidor.
+
+## Layouts
+
+Cada subapp tiene un layout por defecto propio:
+
+- Admin: `resources/js/admin/layouts/Default.vue`;
+- Private: `resources/js/private/layouts/Default.vue`;
+- Public: `resources/js/public/layouts/Default.vue`.
+
+Usar el layout correcto para cada subapp. No importar el layout de Private
+dentro de Public o Admin.
+
+El layout de Private tiene soporte de modo embebido a través de
+`useIsEmbedded()`. Preservar esto al construir pantallas que puedan cargarse
+dentro de otro frame o sistema anfitrión.
+
+## Componentes Shared
+
+Los componentes Shared deben tener contratos neutrales.
+
+Los componentes shared actualmente útiles incluyen:
+
+- `ActionButtons.vue`;
+- `Alert.vue`;
+- `Alerts.vue`;
+- `Copyright.vue`;
+- `Filters.vue`;
+- `FlashMessages.vue`;
+- `Modal.vue` — contenedor genérico de confirmación/diálogo, ver
+  [Confirmando Acciones Destructivas](#confirmando-acciones-destructivas);
+- `Table.vue`;
+- `TimeElapsed.vue`;
+- componentes de paginador.
+
+Al agregar algo a shared, preguntar:
+
+1. ¿Pueden Admin, Private y Public usar esto sin importar tipos de una
+   subapp?
+2. ¿Es el componente lo suficientemente genérico como para mantenerse
+   estable?
+3. ¿Evita dependencias ocultas de un prefijo de ruta o modelo de dominio
+   específico?
+
+Si no, mantenerlo en la subapp.
+
+## Tipos
+
+Usar tipos TypeScript para reflejar los payloads del backend.
+
+Tipos de modelo Shared:
+
+- `resources/js/shared/types/models/Tenant.ts`;
+- `resources/js/shared/types/models/Domain.ts`;
+- paginación, timestamps, soft deletes, credenciales de base de datos,
+  procesadores de pago.
+
+Tipos de Treasury en Private:
+
+- `Property.ts`;
+- `PropertyRecord.ts`;
+- `PropertyOwner.ts`;
+- `PropertyTaxAssessment.ts`;
+- tipos de configuración.
+
+Tipos Public:
+
+- `PublicPageProps.ts`;
+- `PublicProperty.ts`;
+- tipos de usuario público.
+
+No importar tipos de Private en páginas Public si el payload público está
+censurado o es estructuralmente distinto. Crear un tipo Public.
+
+## Rutas Desde Vue
+
+El proyecto usa helpers de ruta al estilo Ziggy/Wayfinder.
+
+Reglas:
+
+- los nombres de ruta en Vue deben coincidir con el registro de rutas del
+  backend;
+- no codificar URLs de forma fija si existe una ruta con nombre;
+- actualizar los prefijos de ruta al migrar controladores/rutas;
+- vigilar los nombres de ruta transicionales `org.*` y evitar propagarlos
+  hacia nuevas áreas aisladas.
+
+Ejemplo:
+
+```ts
+router.get(route(routePrefix + '.show', property.id));
+```
+
+Esto es aceptable cuando el archivo define `routePrefix` cerca de la parte
+superior.
+
+## Filtros y Recargas
+
+Las páginas actuales suelen usar objetos de filtro reactivos y
+`router.reload`.
+
+Mantener este patrón para el filtrado simple de índices:
+
+```ts
+const filters = ref({
+    search: route().queryParams.search || null,
+});
+
+watch(filters, (filters) => {
+    router.reload({ data: { ...filters, page: null } });
+}, { deep: true });
+```
+
+Para filtros más complejos, considerar un componente `Filters` compartido o
+una función de composición local, pero no sobre-abstraer una única página.
+
+## Formularios y Acciones
+
+Usar formularios Inertia o los patrones locales existentes para pantallas de
+escritura.
+
+Reglas:
+
+- mantener la validación en el backend;
+- mostrar los mensajes flash del backend a través de los componentes
+  compartidos de alerta/flash;
+- evitar duplicar manualmente las etiquetas de enum del backend cuando el
+  backend puede proveer mapas;
+- deshabilitar o indicar acciones de larga duración cuando corresponda;
+- mantener los nombres de ruta centralizados en una constante `routePrefix`.
+
+### Confirmando Acciones Destructivas
+
+Nunca construir una UI de confirmación específica de página (intercambio de
+botones inline, estado show/hide personalizado, `window.confirm`). Todo
+diálogo de confirmación debe renderizarse a través de
+`resources/js/shared/components/Modal.vue`, que es un par
+`.modal`/`.modal-backdrop` de Bootstrap plano controlado por estado de Vue
+(sin dependencia de Bootstrap JS), de modo que siempre coincida con el
+estilo de modal de la aplicación.
+
+Para una acción destructiva sobre una fila o recurso individual, reutilizar
+`resources/js/private/components/actions/ConfirmAction.vue` — ya combina
+`ActionButton` + `Modal`. No escribir un nuevo componente de confirmación
+inline para una página nueva; extender `ConfirmAction` si le falta alguna
+opción.
+
+`resources/js/shared/components/ActionButtons.vue` (la barra de acciones
+superior) tiene soporte de primera clase para acciones comunes:
+`enableCreate`, `enableSubmit`, `enableSearch`, `enablePdfExport`,
+`enableExcelExport`, y `enableDelete` (confirma a través de `Modal`
+internamente, luego emite `delete`). Si una página necesita una de estas,
+usar el prop/emit — no colocar un botón con estilo distinto dentro del
+`<slot>` genérico. Ese slot existe solo para controles que son realmente
+puntuales y no vale la pena generalizar; un botón `.btn-action` colocado
+ahí en vez de un prop de primera clase se verá visualmente inconsistente
+con el resto de la barra. Si un nuevo botón de la barra de acciones será
+necesario en más de una página, agregarlo a `ActionButtons` como un nuevo
+par prop/emit (siguiendo el estilo de ícono SVG `.btn-action`), no como uso
+de slot.
+
+## Estilos
+
+Bootstrap 5 es la base actual. Bootstrap Icons está disponible.
+
+Usar archivos de entrada SCSS por subapp:
+
+- `admin.scss`;
+- `private.scss`;
+- `public.scss`;
+- estilos compartidos importados donde corresponda.
+
+No reintroducir Tailwind en código 0.2 nuevo a menos que el proyecto decida
+explícitamente cambiar de sistema de diseño.
+
+## Disciplina de Datos Públicos
+
+Las páginas Public deben diseñarse en torno a payloads seguros.
+
+No asumir que un modelo Private serializado a JSON es seguro para Public. Los
+tipos y páginas Public deben recibir solo los campos que los usuarios tienen
+permitido ver.
+
+Ejemplos de áreas sensibles:
+
+- números de identificación del propietario;
+- nombres del propietario;
+- credenciales de pago del tenant;
+- estado interno de transacciones;
+- registros eliminados/soft-deleted;
+- campos de tenant exclusivos de admin.
+
+## Migrando una Página de Frontend
+
+1. Localizar la página antigua en `main` o en `pages_`.
+2. Identificar la subapp propietaria.
+3. Crear la página bajo el árbol `pages` correcto.
+4. Reemplazar los imports de layout antiguos.
+5. Reemplazar los imports de componentes antiguos con imports de
+   subapp/shared.
+6. Crear o actualizar los tipos TypeScript.
+7. Actualizar la ruta `Inertia::render()` del controlador.
+8. Actualizar los nombres de ruta usados en Vue.
+9. Eliminar la página antigua solo cuando ninguna ruta/controlador la
+   referencie.
+10. Ejecutar `npm run build` o la verificación de frontend correspondiente.

@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Shared\Contracts;
+namespace App\Contracts;
 
-use App\Shared\Enums\PiiMaskType;
+use App\Enums\PiiMaskType;
 
 interface HasPiiFields
 {

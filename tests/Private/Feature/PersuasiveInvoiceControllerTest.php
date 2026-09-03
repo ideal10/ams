@@ -1,0 +1,207 @@
+<?php
+
+namespace Tests\Private\Feature;
+
+use App\Private\Models\PrivateUser;
+use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
+use App\Private\Models\Treasury\PropertyTax\Statute;
+use Carbon\Carbon;
+use Database\Factories\Private\Models\PrivateUserFactory;
+use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TenantTestCase;
+
+class PersuasiveInvoiceControllerTest extends TenantTestCase
+{
+    use RefreshDatabase;
+
+    private PrivateUser $user;
+
+    private Property $property;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $this->user = PrivateUserFactory::new()->create();
+        $this->property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2030]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    public function test_create_renders_with_outstanding_assessments(): void
+    {
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.create', $this->property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/persuasive-invoices/Create')
+            ->has('assessments', 1)
+            ->where('assessments.0.fiscal_year', 2026));
+    }
+
+    public function test_store_creates_a_manual_invoice_with_no_generation(): void
+    {
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), [
+                'years' => [2026],
+                'notice_date' => '2026-02-01',
+            ]);
+
+        $invoice = PersuasiveInvoice::firstOrFail();
+        $response->assertRedirect(route('private.treasury.properties.persuasive_invoices.show', [$this->property, $invoice]));
+
+        $this->assertSame($this->property->id, $invoice->property_id);
+        $this->assertNull($invoice->persuasive_invoice_generation_id);
+        $this->assertEquals([2026], $invoice->years);
+        $this->assertSame(1, $invoice->consecutive);
+    }
+
+    public function test_store_surfaces_years_validation_errors(): void
+    {
+        // Property has debt only in 2026; picking an unrelated year is still
+        // "required|array" valid at the HTTP layer, but the service-level
+        // years-validation guard rejects it (doesn't match the latest year with debt).
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), [
+                'years' => [2099],
+            ]);
+
+        $response->assertSessionHasErrors('error');
+        $this->assertSame(0, PersuasiveInvoice::count());
+    }
+
+    public function test_show_renders_with_the_invoice(): void
+    {
+        $invoice = PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.show', [$this->property, $invoice]));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/persuasive-invoices/Show')
+            ->where('persuasiveInvoice.id', $invoice->id));
+    }
+
+    public function test_download_returns_pdf(): void
+    {
+        $invoice = PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.download', [$this->property, $invoice]));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_word_returns_a_docx(): void
+    {
+        $invoice = PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.word', [$this->property, $invoice]));
+
+        $response->assertOk();
+        $response->assertHeader(
+            'Content-Type',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        );
+    }
+
+    public function test_trashed_toggle_soft_deletes_and_restores(): void
+    {
+        $invoice = PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.persuasive_invoices.trashed_toggle', [$this->property, $invoice]));
+        $this->assertSoftDeleted($invoice);
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.persuasive_invoices.trashed_toggle', [$this->property, $invoice]));
+        $this->assertNotSoftDeleted($invoice);
+    }
+
+    public function test_index_lists_only_manually_created_invoices_for_the_property(): void
+    {
+        $manual = PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $generation = PersuasiveInvoiceGeneration::create([]);
+        PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => $generation->id,
+            'consecutive' => 2,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.index', $this->property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/persuasive-invoices/Index')
+            ->has('persuasiveInvoices.data', 1)
+            ->where('persuasiveInvoices.data.0.id', $manual->id));
+    }
+}

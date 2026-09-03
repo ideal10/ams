@@ -141,13 +141,30 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->name('properties.forgiveness.document.download');
 
-        Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
+        Route::get('persuasive_invoices', [PropertyTax\PersuasiveInvoiceController::class, 'index'])
+            ->name('persuasive_invoices.index');
+        Route::resource('properties.persuasive_invoices', PropertyTax\PersuasiveInvoiceController::class)
+            ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
+        Route::patch('properties/{property}/persuasive_invoices/{persuasive_invoice}/trashed_toggle', [PropertyTax\PersuasiveInvoiceController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.persuasive_invoices.trashed_toggle');
+        Route::get('properties/{property}/persuasive_invoices/{persuasive_invoice}/download', [PropertyTax\PersuasiveInvoiceController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.persuasive_invoices.download');
+        Route::get('properties/{property}/persuasive_invoices/{persuasive_invoice}/word', [PropertyTax\PersuasiveInvoiceController::class, 'word'])
+            ->withTrashed()
+            ->name('properties.persuasive_invoices.word');
+
+        Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
+            ->only(['index', 'create', 'store', 'show', 'destroy']);
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-xlsx', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadXlsx'])
             ->name('persuasive_invoice_generations.download_xlsx');
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-bundle/{type}', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadBundle'])
             ->whereIn('type', ['pdf', 'zip'])
             ->name('persuasive_invoice_generations.download_bundle');
+        Route::post('persuasive_invoice_generations/{persuasive_invoice_generation}/regenerate', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'regenerate'])
+            ->name('persuasive_invoice_generations.regenerate');
 
         Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)
             ->only(['index', 'create', 'store', 'show'])
@@ -219,5 +236,10 @@ Route::name('treasury.')->prefix('treasury')
             Route::patch('economic_destinations/{economic_destination}/trashed_toggle', [PropertyTax\EconomicDestinationController::class, 'trashedToggle'])
                 ->withTrashed()
                 ->name('economic_destinations.trashed_toggle');
+
+            Route::get('persuasive_invoice_template', [PropertyTax\PersuasiveInvoiceTemplateSettingController::class, 'edit'])
+                ->name('persuasive_invoice_template.edit');
+            Route::patch('persuasive_invoice_template', [PropertyTax\PersuasiveInvoiceTemplateSettingController::class, 'update'])
+                ->name('persuasive_invoice_template.update');
         });
     });

@@ -438,8 +438,8 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 
 **What actually exists:**
 
-- **Tagging**: `App\Shared\Contracts\HasPiiFields` interface — models implement `piiFields(): array` returning a `[field => PiiMaskType]` map. `PropertyOwner` implements it: `name => PARTIAL_START`, `identification_number => PARTIAL_END`.
-- **Masking**: `App\Shared\Enums\PiiMaskType` (`FULL`, `PARTIAL_END`, `PARTIAL_START`) and `App\Shared\Services\PiiRedactor::mask()`/`redact()` — `redact()` handles models, `Collection`s, paginators, and arrays recursively, cloning the model and masking tagged fields via `mask()`.
+- **Tagging**: `App\Contracts\HasPiiFields` interface — models implement `piiFields(): array` returning a `[field => PiiMaskType]` map. `PropertyOwner` implements it: `name => PARTIAL_START`, `identification_number => PARTIAL_END`.
+- **Masking**: `App\Enums\PiiMaskType` (`FULL`, `PARTIAL_END`, `PARTIAL_START`) and `App\Services\PiiRedactor::mask()`/`redact()` — `redact()` handles models, `Collection`s, paginators, and arrays recursively, cloning the model and masking tagged fields via `mask()`.
 - **Opt-in scoping (Public vs. Private/Admin)**: `PiiRedactor` only redacts when `startRedacting()` has flipped an internal flag (default off); `App\Http\Middleware\RedactPiiOnPublicRoutes` (registered in `bootstrap/app.php`) flips it automatically for all Public requests. Private/Admin routes never trigger the middleware, so staff always see unredacted data by construction, not by remembering to opt out.
 - **Applied on**: `PropertyTaxController::index()`/`show()` (property search/detail — owner data goes through `$this->redactor->redact($owner)`), `LegalNotificationController::index()` (public notification search/listing — same pattern).
 - **Deliberately NOT applied on**: `LegalNotificationController::download()`/`downloadBatch()` — these render the actual official PDF document for a specific already-identified notification/invoice, which legitimately needs the real owner name (same pattern as `InvoiceController::download()` elsewhere — a specific document download shows full data; a public search/listing redacts).

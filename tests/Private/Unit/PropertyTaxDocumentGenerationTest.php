@@ -7,6 +7,7 @@ use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
@@ -93,6 +94,48 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $this->assertNotNull($consecutiveQuery, 'Expected a consecutive MAX() query to run.');
         $this->assertStringContainsStringIgnoringCase('for update', $consecutiveQuery);
+    }
+
+    public function test_persuasive_invoice_consecutive_assignment_locks_the_row_scan(): void
+    {
+        // Same regression as the Invoice test above, for the persuasive-invoice path — both the
+        // manually-created (batch: null) and mass-generation (batch: <generation>) callers share
+        // the same locked nextPersuasiveInvoiceConsecutive() helper.
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        foreach ([null, PersuasiveInvoiceGeneration::create(['from_consecutive' => 1])] as $batch) {
+            $queries = [];
+            DB::listen(function ($query) use (&$queries) {
+                $queries[] = $query->sql;
+            });
+
+            app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+                property: $property,
+                batch: $batch,
+                now: Carbon::parse('2026-02-01'),
+            );
+
+            $consecutiveQuery = collect($queries)->first(
+                fn (string $sql) => str_contains($sql, 'max(`consecutive`)') || str_contains($sql, 'max("consecutive")')
+            );
+
+            $label = $batch === null ? 'manual' : 'batch';
+            $this->assertNotNull($consecutiveQuery, "Expected a consecutive MAX() query to run for the {$label} path.");
+            $this->assertStringContainsStringIgnoringCase('for update', $consecutiveQuery);
+        }
     }
 
     public function test_can_generate_account_statement_for_property(): void

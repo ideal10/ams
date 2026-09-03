@@ -38,7 +38,11 @@ return [
             'driver' => 'database',
             'table' => 'jobs',
             'queue' => 'default',
-            'retry_after' => 10100,
+            // Must stay above the longest-running job's $timeout (currently 10800s,
+            // shared by GenerateMassPersuasiveInvoices, GenerateMassAccountStatements,
+            // and ProcessPropertyDataImport), or the reservation is considered lost
+            // and another worker can pick up the same job while it's still running.
+            'retry_after' => 11000,
             'after_commit' => false,
             'connection' => 'mysql',
         ],
@@ -80,7 +84,7 @@ return [
             'block_for' => null,
             'after_commit' => false,
             'central' => true,
-        ]
+        ],
 
     ],
 

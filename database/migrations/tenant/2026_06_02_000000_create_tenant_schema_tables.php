@@ -447,6 +447,7 @@ return new class extends Migration
             $table->unsignedInteger('total_count')->default(0);
             $table->unsignedInteger('processed_count')->default(0);
             $table->json('log_entries')->nullable();
+            $table->longText('exception')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });

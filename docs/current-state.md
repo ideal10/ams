@@ -383,7 +383,7 @@ These inconsistencies are known and should not be copied into new work:
 ### Public Data Exposure
 
 Public property routes work with Private Treasury models. Systematic PII
-redaction does exist (`App\Shared\Services\PiiRedactor`, `HasPiiFields`,
+redaction does exist (`App\Services\PiiRedactor`, `HasPiiFields`,
 `PiiMaskType`, auto-activated on Public routes via
 `RedactPiiOnPublicRoutes` middleware — see `gaps.md` §5 for the full
 mechanism), and `PropertyOwner` is tagged and redacted on the property

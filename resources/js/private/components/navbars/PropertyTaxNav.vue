@@ -9,6 +9,7 @@ import { index as treasuryIndex } from '@/routes/private/treasury';
 import { index as invoicesIndex } from '@/routes/private/treasury/invoices/index';
 import { index as accountStatementsIndex } from '@/routes/private/treasury/account_statements/index';
 import { index as clearanceCertificatesIndex } from '@/routes/private/treasury/clearance_certificates/index';
+import { index as manualPersuasiveInvoicesIndex } from '@/routes/private/treasury/persuasive_invoices/index';
 import { index as massInvoiceIndex } from '@/routes/private/treasury/persuasive_invoice_generations/index';
 import { index as massAccountStatementIndex } from '@/routes/private/treasury/mass_account_statement_generations/index';
 import { index as statutesIndex } from '@/routes/private/treasury/property_tax_settings/statutes/index';
@@ -19,6 +20,7 @@ import { index as economicDestinationsIndex } from '@/routes/private/treasury/pr
 import { index as propertyTypesIndex } from '@/routes/private/treasury/property_tax_settings/property_types/index';
 import { index as incentiveDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/incentive_discounts/index';
 import { index as interestDiscountsIndex } from '@/routes/private/treasury/property_tax_settings/interest_discounts/index';
+import { edit as persuasiveInvoiceTemplateEdit } from '@/routes/private/treasury/property_tax_settings/persuasive_invoice_template';
 import { index as interestRatesIndex } from '@/routes/private/treasury/interest_rates/index';
 import { index as fiscalUnitsIndex } from '@/routes/private/treasury/fiscal_units/index';
 import { index as propertiesIndex } from '@/routes/private/treasury/properties/index';
@@ -51,6 +53,7 @@ const parametrizacionHrefs = [
     interestDiscountsIndex(),
     interestRatesIndex(),
     fiscalUnitsIndex(),
+    persuasiveInvoiceTemplateEdit(),
 ];
 </script>
 
@@ -70,6 +73,10 @@ const parametrizacionHrefs = [
 
     <li class="nav-item">
         <Link :href="clearanceCertificatesIndex()" class="priv-nav-link" :class="{ active: isActive(clearanceCertificatesIndex()) }">Paz y Salvos</Link>
+    </li>
+
+    <li class="nav-item">
+        <Link :href="manualPersuasiveInvoicesIndex()" class="priv-nav-link" :class="{ active: isActive(manualPersuasiveInvoicesIndex()) }">Facturas Persuasivas</Link>
     </li>
 
     <li class="nav-item dropdown">
@@ -118,6 +125,10 @@ const parametrizacionHrefs = [
 
             <Link :href="interestRatesIndex()" class="dropdown-item px-1" :class="{ active: isActive(interestRatesIndex()) }">Tasas de Interés</Link>
             <Link :href="fiscalUnitsIndex()" class="dropdown-item px-1" :class="{ active: isActive(fiscalUnitsIndex()) }">Unidades Fiscales</Link>
+
+            <hr class="dropdown-divider">
+
+            <Link :href="persuasiveInvoiceTemplateEdit()" class="dropdown-item px-1" :class="{ active: isActive(persuasiveInvoiceTemplateEdit()) }">Plantilla Factura Persuasiva</Link>
         </div>
     </li>
 

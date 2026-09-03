@@ -40,7 +40,9 @@ pattern becomes authoritative.
   cross-subapp frontend utilities.
 - Do not use `ams-dfu/` as an application source tree; treat it as migration
   context unless the task explicitly says to work there.
-- Prefer focused, atomic commits when asked to commit changes.
+- Prefer focused, atomic commits when asked to commit changes, using
+  Conventional Commits messages (`type(scope): summary`).
+- Do not add a `Co-Authored-By` trailer to commit messages.
 
 ## Schema Direction
 

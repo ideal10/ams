@@ -12,7 +12,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
-use App\Shared\Services\PiiRedactor;
+use App\Services\PiiRedactor;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Pagination\LengthAwarePaginator;

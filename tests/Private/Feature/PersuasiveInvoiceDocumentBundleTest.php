@@ -3,6 +3,7 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -10,6 +11,7 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
@@ -17,6 +19,13 @@ use Tests\TenantTestCase;
 class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
 
     public function test_main_job_generates_persuasive_invoices_bundle_pdf_and_zip(): void
     {
@@ -121,5 +130,153 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
         // Starts at 1 regardless of any existing regular Invoice records
         $this->assertEquals(1, $persuasiveInvoice->consecutive);
+    }
+
+    public function test_unexpected_per_property_failure_does_not_abort_the_batch(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        $properties = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->count(2)
+            ->create();
+
+        $failingPropertyId = $properties->first()->id;
+        $realDocumentService = app(PropertyTaxDocumentGenerationService::class);
+
+        $this->partialMock(PropertyTaxDocumentGenerationService::class, function ($mock) use ($realDocumentService, $failingPropertyId) {
+            $mock->shouldReceive('generatePersuasiveInvoiceForProperty')
+                ->andReturnUsing(function (
+                    Property $property,
+                    ?PersuasiveInvoiceGeneration $batch = null,
+                    ?int $consecutive = null,
+                    ?array $filter_years = null,
+                    ?float $minimum_debt = null,
+                    ?float $maximum_debt = null,
+                    ?CarbonInterface $to = null,
+                    ?CarbonInterface $now = null,
+                    ?int $floor = null,
+                ) use ($realDocumentService, $failingPropertyId) {
+                    if ($property->id === $failingPropertyId) {
+                        throw new \RuntimeException('Unexpected rendering failure');
+                    }
+
+                    return $realDocumentService->generatePersuasiveInvoiceForProperty(
+                        property: $property,
+                        batch: $batch,
+                        consecutive: $consecutive,
+                        filter_years: $filter_years,
+                        minimum_debt: $minimum_debt,
+                        maximum_debt: $maximum_debt,
+                        to: $to,
+                        now: $now,
+                        floor: $floor,
+                    );
+                });
+        });
+
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
+
+        $generation->refresh();
+
+        // Batch reaches a terminal state with output preserved, instead of aborting wholesale.
+        $this->assertEquals('failed', $generation->state);
+        $this->assertNotNull($generation->folder);
+        $this->assertEquals(1, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
+
+        $errorEntries = array_filter($generation->log_entries, fn (array $entry) => $entry['type'] === 'error');
+        $this->assertCount(1, $errorEntries);
+        $this->assertSame('Unexpected rendering failure', array_values($errorEntries)[0]['message']);
+
+        $folder = storage_path('app/'.$generation->folder);
+        $this->assertFileExists($folder.'/bundle.pdf');
+        $this->assertFileExists($folder.'/bundle.zip');
+    }
+
+    public function test_persuasive_invoice_created_at_matches_the_generation_created_at(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-01-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+
+        // Simulate the job running later than the generation was created, as happens on a retry/regenerate.
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
+
+        $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
+        $this->assertTrue($persuasiveInvoice->created_at->equalTo($generation->created_at));
+        $this->assertTrue($persuasiveInvoice->created_at->equalTo(Carbon::parse('2026-01-01')));
+    }
+
+    public function test_two_separate_generation_runs_never_produce_duplicate_consecutives(): void
+    {
+        // Regression test: before the consecutive numbering was made transactionally
+        // auto-continuing, two separate generation runs both left at the default
+        // from_consecutive (1) could each independently start their own property
+        // loop from 1, producing duplicate consecutives across runs.
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->count(2)
+            ->create();
+
+        $documentService = app(PropertyTaxDocumentGenerationService::class);
+        $financiero = app(FinancieroTreasuryParameters::class);
+
+        foreach (range(1, 2) as $run) {
+            $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+            (new GenerateMassPersuasiveInvoices($generation, Carbon::parse('2026-02-01')))
+                ->handle($documentService, $financiero);
+        }
+
+        $consecutives = PersuasiveInvoice::pluck('consecutive');
+        $this->assertCount(4, $consecutives);
+        $this->assertCount(4, $consecutives->unique(), 'Expected no duplicate consecutives across separate generation runs.');
     }
 }

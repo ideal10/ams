@@ -2,10 +2,10 @@
 
 namespace Tests\Public\Unit;
 
+use App\Contracts\HasPiiFields;
+use App\Enums\PiiMaskType;
 use App\Private\Models\Treasury\PropertyOwner;
-use App\Shared\Contracts\HasPiiFields;
-use App\Shared\Enums\PiiMaskType;
-use App\Shared\Services\PiiRedactor;
+use App\Services\PiiRedactor;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\TestCase;
 

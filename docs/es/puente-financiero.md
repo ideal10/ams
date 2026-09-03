@@ -1,0 +1,197 @@
+# Puente Financiero
+
+Esta es la guía de la feature para el puente HTTP AMS↔financiero: qué es, cómo
+está construido cada lado, y cómo extenderlo. Para el estado puntual (qué está
+hecho, qué falta) ver `estado-actual.md` ("Financiero Bridge" bajo Private) y
+`brechas.md` §6/§7 — este archivo documenta el patrón, esos archivos rastrean
+el progreso respecto a él.
+
+## Qué Reemplaza
+
+financiero es el predecesor legacy de esta app (PHP, sin framework, vive en su
+propio repo `ams/financiero`). Bajo v0.1, financiero y AMS compartían datos
+accediendo directamente a las bases de datos MySQL de cada uno
+(`Tenant::legacyDatabase()` del lado de AMS). Ese acoplamiento se está
+reemplazando, dominio por dominio, por APIs HTTP autenticadas — cada lado es
+dueño de su propia base de datos y el otro la llama por red. Ver
+`docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md` para el
+razonamiento de diseño original.
+
+Existen dos direcciones independientes, cada una con su propia autenticación:
+
+1. **financiero → AMS** (la dirección principal hasta ahora): financiero llama
+   a la API JSON `/private/api/financiero/*` de AMS para datos de impuesto
+   predial y nómina que ahora viven en AMS.
+2. **AMS → financiero**: AMS llama a un pequeño conjunto de endpoints que
+   financiero todavía expone, para datos que aún no se han migrado (p. ej.
+   `FinancieroAudit`, `FinancieroTreasuryParameters`).
+
+También existe un **flujo de embed**: financiero renderiza páginas de AMS
+dentro de un iframe para que el personal no necesite dos UIs separadas
+durante la migración.
+
+## Lado AMS (este repo)
+
+### Autenticación
+
+- Guard `financiero_service` (`config/auth.php`), respaldado por
+  `App\Models\FinancieroServicePrincipal` — un modelo del esquema
+  **central**, una fila por tenant, usando `HasApiTokens` de Sanctum. Los
+  tokens llevan abilities delimitadas: `property-tax:read`,
+  `property-tax:write`, `payroll:read`.
+- Cada acción de controlador del bridge verifica su ability explícitamente,
+  p. ej. `$request->user()->tokenCan('property-tax:read') || abort(403);` —
+  el guard por sí solo no implica una ability.
+
+### Rutas y controladores
+
+- Todas las rutas viven en `routes/private/api.php`, bajo
+  `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])`.
+- Los controladores viven bajo
+  `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  una clase por recurso (`PropertySearchController`,
+  `AccountStatementController`, `AgreementController`, etc. — ver
+  `routes/private/api.php` para la lista completa actual).
+- Patrón para un endpoint de lectura típico (`PropertyOwnerController::index()`):
+  1. verificar la ability del token;
+  2. `$request->validate([...])`;
+  3. consultar mediante modelos/scopes Eloquent normales — sin capa de
+     persistencia específica del bridge, son controladores de recursos
+     Laravel comunes;
+  4. `response()->json(...)` (arrays/colecciones planas, no API Resources, es
+     la convención aquí — seguir los controladores existentes en lugar de
+     introducir clases `JsonResource` para esta superficie salvo que se
+     solicite).
+- Rate limiting: `throttle:financiero-api` en todo el grupo de rutas.
+
+### Agregar un nuevo endpoint orientado a financiero
+
+1. Agregar la ruta bajo el grupo `financiero.` existente en
+   `routes/private/api.php`, dentro del prefijo `property-tax`/`payroll`
+   correcto.
+2. Agregar un controlador bajo
+   `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+   Verificar primero `tokenCan()` con la ability correcta (agregar una nueva
+   cadena de ability solo si ninguna de las tres existentes encaja — eso es
+   un cambio de configuración en los provider tokens de `config/auth.php`,
+   coordinar con quien emite el token de financiero).
+3. Escribir un feature test bajo `tests/Private/Feature/Api/Financiero/` — ver
+   `tests/Private/Feature/PropertySearchControllerTest.php` para el patrón de
+   autenticarse con un bearer token real de `FinancieroServicePrincipal` (no
+   `Sanctum::actingAs()`), que fue lo que detectó un bug de autenticación
+   real durante la auditoría del 2026-07-27 (`brechas.md` §9).
+4. Agregar el método correspondiente al cliente del lado financiero (ver
+   abajo) — la ruta de AMS es inútil para financiero hasta que algo en
+   `ams/` la llame.
+5. Actualizar `brechas.md` §6/§8 (o la tabla de cobertura de tests
+   correspondiente) para que el seguimiento de estado se mantenga preciso —
+   no dejar nuevos endpoints sin documentar allí.
+
+### Dirección AMS → financiero
+
+- `FinancieroApiClient` (cliente HTTP, no acceso directo a BD) es el
+  equivalente del lado AMS para llamadas en la dirección contraria.
+  Actualmente respalda a `FinancieroAudit` y `FinancieroTreasuryParameters`.
+  Seguir el mismo patrón de client-wrapper usado allí para cualquier nueva
+  llamada AMS → financiero — no agregar un nuevo sitio de llamada a
+  `Tenant::legacyDatabase()`; ese mecanismo se está eliminando gradualmente
+  (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
+  usan).
+
+### Inicio de sesión embed
+
+- financiero emite un token de Sanctum de TTL corto (2 minutos) mediante
+  `EmbedTokenController::store()` (`POST /private/api/financiero/embed-tokens`,
+  ability `embed-login`).
+- `GET /private/embed/login` (`EmbedLoginController`, deliberadamente fuera de
+  `auth:private`) canjea ese token, inicia sesión con el `PrivateUser`
+  mapeado, y redirige a `{redirect}?embedded=1`.
+- La tabla `usuarios` de financiero sigue siendo la fuente de verdad de
+  identidad; `PrivateUser` es un espejo. Si AMS no ha visto al usuario antes,
+  `EmbedTokenController` crea la fila espejo directamente a partir de los
+  campos de identidad que financiero afirma en el cuerpo del request
+  (`identification_number`, `email`, `name`) — sin desafío de credenciales,
+  ya que financiero ya es un llamador servidor-a-servidor autenticado en ese
+  punto.
+
+## Lado financiero (repo `ams/financiero`)
+
+Todo el código del bridge de este lado vive bajo el namespace PHP `\AMS` en
+`ams/`:
+
+| Archivo | Propósito |
+|---|---|
+| `ams/Client.php` | Wrapper HTTP de bajo nivel (Guzzle). Agrega el bearer token, decodifica las respuestas JSON, y normaliza cualquier fallo en `ApiException`. |
+| `ams/ApiException.php` | Lanzada por `Client` ante fallo de transporte, respuesta no-2xx, o cuerpo no-JSON. Lleva `statusCode` y el cuerpo de error decodificado cuando está disponible. |
+| `ams/PropertyTax.php` | Un método por endpoint de impuesto predial (`searchProperties()`, `getAccountStatement()`, `createAgreement()`, etc.) — wrappers delgados sobre `Client::get/post/put/delete()`. |
+| `ams/Payroll.php` | Mismo patrón para los endpoints de nómina. |
+| `ams/Auth.php` | `issueEmbedToken()` — llama a `POST /embed-tokens` para emitir el token usado por el flujo de embed. |
+| `ams/Embed.php` | Construye el iframe/URL de embed, envuelve el shell de la página de embed, y renderiza una página de error de respaldo amigable si AMS no está disponible (captura `ApiException`). |
+| `ams/Helpers.php` | Plumbing de configuración (`ams_env()`, `ams_api()`, `ams_tenant_host()`, `ams_service_token()`) y `ams_require_inbound_token()`, el guard para la propia superficie de API entrante de financiero. |
+
+### Configuración
+
+La configuración del bridge vive en su propio `.env` (ver `.env.example`),
+cargado una vez por `ams_load_env()` — separado de la ruta de configuración
+legacy de credenciales de BD (`zxy.inc.php`/`funcion_empalme()`). Claves
+requeridas: `AMS_SCHEME`, `AMS_HOST`, `AMS_PORT`, `AMS_TOKEN` (bearer token
+saliente que financiero presenta a AMS), `AMS_INBOUND_TOKEN` (bearer token
+que AMS debe presentar de vuelta a la superficie `api/*.php` de financiero).
+`ams_env()` lanza una excepción inmediatamente si falta alguna clave
+requerida — no hay valores por defecto silenciosos.
+
+La resolución del tenant es provisional: `ams_tenant_host()` deriva el
+subdominio del tenant a partir del header `Host` del request actual y prefija
+`AMS_HOST` con él (p. ej. `demo.` + `AMS_HOST`). Esto es un mecanismo
+temporal hasta que AMS/financiero cuenten con un esquema real y compartido de
+identificación de tenant.
+
+### Llamar a un endpoint del bridge desde código de financiero
+
+```php
+use AMS\PropertyTax;
+use AMS\ApiException;
+
+try {
+    $result = (new PropertyTax)->getAccountStatement($consecutive);
+} catch (ApiException $e) {
+    // Degrade gracefully — log and show a friendly message, don't let this
+    // propagate as an uncaught fatal. See gaps.md §6 for call sites that
+    // still don't do this.
+    error_log('AMS bridge call failed: ' . $e->getMessage());
+    // ... friendly fallback UI ...
+}
+```
+
+Toda llamada a `\AMS\PropertyTax`/`\AMS\Payroll` puede lanzar `ApiException`
+(fallo de red, 4xx/5xx de AMS, o respuesta malformada) y **debe** envolverse
+en un `try/catch` en el sitio de la llamada — `Client` no absorbe los fallos
+por sí mismo. `brechas.md` §6 lista las páginas a las que todavía les falta
+esto; no agregar un nuevo sitio de llamada sin protección.
+
+### Agregar una nueva llamada al bridge del lado financiero
+
+1. Agregar primero el endpoint de AMS (ver "Agregar un nuevo endpoint
+   orientado a financiero" arriba) y confirmarlo con un request contra una
+   instancia de AMS en ejecución.
+2. Agregar un método a `ams/PropertyTax.php` o `ams/Payroll.php` que llame a
+   `$this->client->get/post/put/delete()` con la ruta correcta — mantenerlo
+   como un wrapper delgado, sin lógica de negocio en esta clase.
+3. Envolver cada sitio de llamada que use el nuevo método en
+   `try { ... } catch (\AMS\ApiException $e) { ... }`, siguiendo el estilo de
+   degradación ya usado en `teso-buscapredial.php` o en `validData()` de
+   `Validar.php` (recurrir a un valor vacío/por defecto y registrar el
+   error, en lugar de dejar que la excepción se propague).
+4. Todavía no hay configuración de PHPUnit en el repo financiero, así que
+   esto no puede cubrirse hoy con un test automatizado — es una brecha
+   conocida (`brechas.md` §6). Ejercitar manualmente la página/flujo antes de
+   considerar el cambio terminado.
+
+### Exponer un nuevo endpoint de financiero a AMS (la dirección contraria)
+
+1. Agregar un script PHP plano bajo `api/` (ver `api/treasury-parameters.php`
+   para el patrón actual) que llame primero a `ams_require_inbound_token()`,
+   antes de tocar cualquier dato del request.
+2. Hacer que `FinancieroApiClient` (lado AMS) lo llame, siguiendo el patrón
+   existente de `FinancieroAudit`/`FinancieroTreasuryParameters` en lugar de
+   agregar una nueva lectura directa con `Tenant::legacyDatabase()`.

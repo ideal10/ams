@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { usePoll } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { router, usePoll } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Modal from '@/shared/components/Modal.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
-import { downloadBundle, downloadXlsx } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import { downloadBundle, downloadXlsx, destroy, index, regenerate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 
 const { generation, property_types } = defineProps<{
     generation: PersuasiveInvoiceGeneration;
@@ -53,6 +55,15 @@ const reversedLog = computed(() => [...(generation.log_entries ?? [])].reverse()
 if (generation.state === 'pending' || generation.state === 'processing') {
     usePoll(5000, { only: ['generation'] });
 }
+
+const canRegenerate = computed(() => generation.state === 'completed' || generation.state === 'failed');
+const regenerateLabel = computed(() => (generation.state === 'failed' ? 'Reintentar' : 'Regenerar'));
+const confirmingRegenerate = ref(false);
+
+function confirmRegenerate() {
+    confirmingRegenerate.value = false;
+    router.post(regenerate(generation).url);
+}
 </script>
 
 <style scoped>
@@ -61,6 +72,30 @@ if (generation.state === 'pending' || generation.state === 'processing') {
 
 <template>
     <Layout title="Generación de Facturas Persuasivas">
+        <template #actions>
+            <ActionButtons
+                :enable-delete="generation.state !== 'processing'"
+                @delete="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
+            >
+                <button v-if="canRegenerate" class="btn btn-action" @click="confirmingRegenerate = true">
+                    <span>{{ regenerateLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"></path></svg>
+                </button>
+            </ActionButtons>
+        </template>
+
+        <Modal v-model="confirmingRegenerate" :title="`Confirmar ${regenerateLabel.toLowerCase()}`">
+            <p class="mb-0">
+                Esta acción eliminará las facturas persuasivas y archivos generados en este lote y lo volverá a
+                procesar desde cero. ¿Desea continuar?
+            </p>
+
+            <template #footer>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="confirmingRegenerate = false">Cancelar</button>
+                <button type="button" class="btn btn-sm btn-primary" @click="confirmRegenerate">{{ regenerateLabel }}</button>
+            </template>
+        </Modal>
+
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>{{ generation.name ?? 'Sin nombre' }}</span>
@@ -110,29 +145,24 @@ if (generation.state === 'pending' || generation.state === 'processing') {
             Procesando... Esta página se actualizará automáticamente.
         </div>
 
-        <div v-if="generation.state === 'completed'" class="alert alert-success d-flex align-items-center justify-content-between">
-            <span>Generación completada.</span>
-            <div class="d-flex gap-2 ms-3">
-                <a v-if="generation.folder"
-                    :href="downloadBundle([generation.id, 'pdf']).url"
-                    class="btn btn-sm btn-outline-success">
-                    PDF combinado
-                </a>
-                <a v-if="generation.folder"
-                    :href="downloadBundle([generation.id, 'zip']).url"
-                    class="btn btn-sm btn-outline-success">
-                    ZIP
-                </a>
-                <a v-if="generation.folder"
-                    :href="downloadXlsx(generation.id).url"
-                    class="btn btn-sm btn-outline-success">
-                    XLSX
-                </a>
-            </div>
+        <div v-if="generation.state === 'completed'" class="alert alert-success">
+            Generación completada.
         </div>
 
         <div v-if="generation.state === 'failed'" class="alert alert-danger">
             La generación falló o se completó con errores.
+        </div>
+
+        <div v-if="generation.folder" class="d-flex gap-2 mb-3">
+            <a :href="downloadBundle([generation.id, 'pdf']).url" class="btn btn-sm btn-outline-success">
+                PDF combinado
+            </a>
+            <a :href="downloadBundle([generation.id, 'zip']).url" class="btn btn-sm btn-outline-success">
+                ZIP
+            </a>
+            <a :href="downloadXlsx(generation.id).url" class="btn btn-sm btn-outline-success">
+                XLSX
+            </a>
         </div>
 
         <div v-if="reversedLog.length > 0" class="card mt-3">

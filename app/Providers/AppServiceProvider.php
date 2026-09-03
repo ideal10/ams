@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Shared\Services\PiiRedactor;
+use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\ServiceProvider;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;

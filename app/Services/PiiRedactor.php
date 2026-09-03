@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Shared\Services;
+namespace App\Services;
 
-use App\Shared\Contracts\HasPiiFields;
-use App\Shared\Enums\PiiMaskType;
+use App\Contracts\HasPiiFields;
+use App\Enums\PiiMaskType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\AbstractPaginator;
 use Illuminate\Support\Collection;

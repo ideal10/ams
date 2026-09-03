@@ -16,22 +16,29 @@ Leer estos archivos en orden al incorporarse al proyecto:
 
 1. [Orientación del Proyecto](./orientacion-proyecto.md)
 1. [Arquitectura](./arquitectura.md)
+1. [Instalación para Desarrollo Local](./instalacion.md)
 1. [Desarrollo Local](./desarrollo-local.md)
 1. [Nomenclatura](./nomenclatura.md)
 1. [Tesorería e Impuesto Predial](./tesoreria-impuesto-predial.md)
 1. [Despliegue](./despliegue.md)
 
-Para temas más avanzados, los documentos en inglés son la referencia primaria:
+## Documentación Adicional
 
-- [Backend Guide](../backend-guide.md)
-- [Frontend Guide](../frontend-guide.md)
-- [Data, Tenancy, and Legacy Systems](../data-tenancy-legacy.md)
-- [Testing and Verification](../testing-and-verification.md)
-- [Current State](../current-state.md)
-- [Gaps](../gaps.md)
-- [Refactor Changelog](../refactor-changelog.md)
+- [Guía de Backend](./guia-backend.md)
+- [Guía de Frontend](./guia-frontend.md)
+- [Datos, Tenancy y Sistemas Legacy](./datos-tenencia-legado.md)
+- [Pruebas y Verificación](./pruebas-y-verificacion.md)
+- [Estado Actual](./estado-actual.md)
+- [Brechas](./brechas.md)
+- [Historial de Refactorización](./historial-refactorizacion.md)
+- [Listas de Verificación para Desarrolladores](./listas-verificacion-desarrollador.md)
+- [Puente Financiero](./puente-financiero.md)
+
+Para temas más avanzados sin traducción, los documentos en inglés son la
+referencia primaria:
+
 - [AI Agent Integration](../ai-agent-integration.md)
-- [Developer Checklists](../developer-checklists.md)
+- [Property Tax AMS Migration Plan](../property-tax-ams-migration-plan.md)
 
 ## Límite de Documentación
 

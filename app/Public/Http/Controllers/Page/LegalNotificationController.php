@@ -5,7 +5,7 @@ namespace App\Public\Http\Controllers\Page;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
-use App\Shared\Services\PiiRedactor;
+use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -115,7 +115,9 @@ class LegalNotificationController extends Controller
     }
 
     /**
-     * Only mass-generated invoices are published as legal notifications, and
+     * Only mass-generated invoices are published as legal notifications
+     * (manually/individually-created invoices are staff-only, downloaded
+     * through the private-subapp PersuasiveInvoiceController instead), and
      * only the latest invoice per consecutive is shown when a consecutive was
      * regenerated more than once.
      */
@@ -131,6 +133,7 @@ class LegalNotificationController extends Controller
             ->where('rn', 1);
 
         return PersuasiveInvoice::query()
+            ->whereNotNull('persuasive_invoice_generation_id')
             ->whereIn('id', $latestIds)
             ->with('property');
     }

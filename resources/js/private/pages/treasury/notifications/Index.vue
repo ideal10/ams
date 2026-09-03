@@ -3,10 +3,11 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 
 interface NotificationInvoice {
     id: string;
@@ -14,6 +15,8 @@ interface NotificationInvoice {
     amount: number;
     years: number[];
     created_at: string;
+    persuasive_invoice_generation_id: string | null;
+    generation: { id: string; name: string | null } | null;
     property: {
         id: string;
         cadastral_code: string;
@@ -51,6 +54,7 @@ const { state } = useTableState();
                 <th>Vigencias</th>
                 <th>Total</th>
                 <th>Fecha</th>
+                <th>Origen</th>
                 <th></th>
             </template>
             <template #rows="{ items }">
@@ -63,11 +67,19 @@ const { state } = useTableState();
                     <td>{{ invoice.years.join(', ') }}</td>
                     <td>{{ formatCurrency(invoice.amount) }}</td>
                     <td>{{ formatDate(invoice.created_at) }}</td>
+                    <td>
+                        <StatusBadge
+                            v-if="invoice.persuasive_invoice_generation_id === null"
+                            label="Individual"
+                            variant="secondary"
+                        ></StatusBadge>
+                        <span v-else>{{ invoice.generation?.name ?? invoice.generation?.id ?? '—' }}</span>
+                    </td>
                     <td class="text-end">
                         <a
                             v-if="invoice.property"
                             class="btn btn-sm btn-outline-secondary"
-                            :href="download({ property: invoice.property, invoice }).url"
+                            :href="download({ property: invoice.property, persuasive_invoice: invoice }).url"
                         >PDF</a>
                     </td>
                 </tr>

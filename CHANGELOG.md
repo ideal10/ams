@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.18] - 2026-09-02
+
+feat(treasury): persuasive invoice runs, templates and namespace flatten
+
+- Command to create a persuasive invoice generation for a tenant; delete, regenerate and retry actions.
+- Persuasive invoices without a batch, manual single-property creation and a tenant-selectable PDF template built on shared partials.
+- Destructive confirmations routed through a shared Modal; App\Shared namespace flattened into App.
+
 ## [0.2.17] - 2026-08-18
 
 feat(treasury): payment agreements and authorized invoices

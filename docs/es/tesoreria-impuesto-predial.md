@@ -150,15 +150,21 @@ que no son de `PropertyTax` en `app/Private/Models/Treasury/`:
   descuento/interés, vínculo con concepto padre, y topes (`caps()`,
   `BelongsToMany` a `ConceptCap`). Un Concept ya no lleva su propio
   valor/período directamente — ver `ConceptRate`.
-- `ConceptRate`: el valor con vigencia temporal de un Concept (`value`,
-  `divisor`, `applies_from/to_year`, `applies_from/to_month`) — un Concept
-  tiene `hasMany` `ConceptRate`s, de modo que su valor puede cambiar entre
-  períodos sin duplicar la identidad del Concept. Los filtros que deciden si
-  una tarifa aplica (`filters()`, `BelongsToMany` a `ConceptRateFilter`)
-  están asociados al `ConceptRate`, no al `Concept`, ya que la aplicabilidad
-  puede cambiar de un período a otro.
-- `ConceptRateFilter`: condiciones que deciden si una tarifa de concepto
-  aplica para un período fiscal dado.
+- `ConceptRate`: el valor (`value`, `divisor`) de un Concept para un
+  segmento de predio — un Concept tiene `hasMany` `ConceptRate`s, y
+  distintas tarifas típicamente aplican *al mismo tiempo* a distintos
+  segmentos (p. ej. residencial vs. comercial), no a distintos períodos.
+  Los filtros que deciden a qué predios aplica una tarifa (`filters()`,
+  `BelongsToMany` a `ConceptRateFilter`) están asociados al `ConceptRate`,
+  no al `Concept`, ya que la segmentación es lo que varía de una tarifa a
+  otra. Una tarifa también lleva una ventana de aplicabilidad *opcional*
+  (`applies_from/to_year`, `applies_from/to_month`) para el caso
+  excepcional en que un valor deba cambiar a mitad de período — la mayoría
+  de las tarifas la dejan sin definir y aplican indefinidamente.
+- `ConceptRateFilter`: condiciones que deciden a qué predios aplica una
+  tarifa de concepto (tipo de predio, destino económico, estrato, rango de
+  unidad fiscal, etc.) — la forma principal en que un Concept termina
+  teniendo más de un `ConceptRate`.
 - `ConceptCap`: configuración de topes, implementada y conectada en
   `AssessmentDetailCalculator` vía `ConceptCapCallables` (ver "TODOs de
   Cálculo Conocidos" más abajo — esto ya no es un TODO).
@@ -184,8 +190,13 @@ configuran credenciales de proveedor compartidas entre toda la plataforma:
 
 - `App\Admin\Models\ElectronicPaymentSetting`.
 
-Las configuraciones son dependientes del tiempo. Usar `InYearRangeScope` y
-`InMonthRangeScope` en vez de reimplementar el filtrado por fecha.
+La mayoría de las configuraciones son dependientes del tiempo. Usar
+`InYearRangeScope` y `InMonthRangeScope` donde estén disponibles en vez de
+reimplementar el filtrado por fecha. `ConceptRate` es la excepción: su
+ventana es configuración opcional/excepcional en lugar de su propósito
+principal — ver la nota de `ConceptRate` arriba — pero ambos scopes ya
+tratan los límites nulos como abiertos, así que los mismos traits aplican
+sin cambios.
 
 Los modelos de impuesto predial viven bajo el namespace `PropertyTax` mientras
 que sus tablas tenant usan el prefijo `property_tax_`. La inferencia de nombre
@@ -197,36 +208,39 @@ de tabla antes de runtime.
 
 ## Flujo de Cálculo del Avalúo
 
-### Servicios y Calculadores
+Servicios de orquestación principales:
 
-Servicios de orquestación:
+- `App\Private\Services\Treasury\PropertyTaxCalculationService`;
+- `App\Private\Services\Treasury\PropertyTaxCalculationContextResolver`.
 
-- `App\Private\Services\Treasury\PropertyTaxCalculationService`
-- `App\Private\Services\Treasury\PropertyTaxCalculationContextResolver`
-- `App\Private\Services\Treasury\PropertyTaxDueDateResolver`
+Calculadores de dominio principales:
 
-Calculadores de dominio:
+- `App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator`;
+- `App\Private\Calculators\Treasury\PropertyTax\FiscalYearAssessmentCalculator`;
+- `App\Private\Calculators\Treasury\PropertyTax\AssessmentDetailCalculator`;
+- `App\Private\Calculators\Treasury\PropertyTax\LateInterestCalculator`.
 
-- `PropertyTaxCalculator` — nivel de predio (múltiples vigencias)
-- `FiscalYearAssessmentCalculator` — una vigencia fiscal
-- `AssessmentDetailCalculator` — un detalle de tarifa
-- `LateInterestCalculator` — interés de mora
+DTOs de cálculo y objetos de resultado:
+
+- `CalculationContext`;
+- `AssessmentCalculationResult`;
+- `DetailCalculationResult`.
 
 ### Paso 1: Orquestar el Flujo
 
-Los controladores y jobs deben llamar a `PropertyTaxCalculationService`:
+Los controladores y jobs deben llamar a `PropertyTaxCalculationService`. Este
+servicio es responsable de:
 
-```php
-// Vista previa sin persistir (para Create page)
-$assessments = $this->taxService->calculate($property);
+- cargar los registros de vigencia fiscal del predio;
+- resolver los contextos de cálculo;
+- coordinar el calculador a nivel de predio;
+- convertir los objetos de resultado en modelos de avalúo;
+- envolver la persistencia en una transacción;
+- guardar el avalúo y sus detalles.
 
-// Cálculo y persistencia (para store)
-$invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
-```
-
-Usar `calculate()` cuando la pantalla necesite previsualizaciones sin persistir.
-Usar `calculateAndPersist()` o los métodos del servicio de documentos cuando se
-requieren avalúos persistidos.
+Usar `calculate()` cuando una pantalla necesite previsualizaciones de avalúo
+sin persistir. Usar `calculateAndPersist()` cuando se requieren avalúos
+persistidos.
 
 ### Paso 2: Resolver el Contexto de Cálculo
 
@@ -234,173 +248,149 @@ requieren avalúos persistidos.
 inmutable para un `PropertyRecord`. Resuelve:
 
 1. el estatuto aplicable;
-2. las tarifas aplicables (con sus filtros);
-3. el descuento de incentivo (si está habilitado);
-4. el calculador de interés de mora (si está habilitado);
-5. el descuento de interés (si está habilitado).
+2. los conceptos aplicables (vía el `ConceptRate` cuyos filtros coincidan con
+   este predio, si alguna de sus tarifas lleva una ventana de aplicabilidad);
+3. el descuento de incentivo si está habilitado;
+4. el calculador de interés de mora si está habilitado;
+5. el descuento de interés si está habilitado.
 
-**Comportamiento del descuento de incentivo:** si un descuento de incentivo
-aplica, los intereses y los descuentos de interés se deshabilitan para ese
-avalúo.
+Resolución del estatuto:
+
+- busca un estatuto en la vigencia fiscal del registro;
+- además filtra por mes para la vigencia fiscal actual;
+- deshabilita el descuento de incentivo fuera de la vigencia fiscal actual;
+- puede habilitar/deshabilitar el interés según el año/mes de inicio del
+  estatuto.
+
+Resolución de tarifa:
+
+- carga las filas candidatas de `ConceptRate` para la vigencia fiscal del
+  registro (vía `inYearRange`/`inMonthRange` en `ConceptRate`, unido a su
+  `Concept` padre) — la mayoría de las tarifas no tiene ventana definida,
+  así que este paso es un filtro sin efecto para ellas y solo reduce
+  candidatos cuando la ventana de una tarifa fue configurada explícitamente;
+- aplica los filtros de cada `ConceptRate` candidato contra el registro —
+  este es el paso de selección principal: es lo que elige, entre las varias
+  tarifas simultáneas de un Concept, la que corresponde al segmento de este
+  predio;
+- rechaza múltiples tarifas aplicables del mismo tipo de Concept en un
+  mismo cálculo (es decir, filtros que no son mutuamente excluyentes para
+  este registro), y el `ConceptRate` resuelto se adjunta a su `Concept` vía
+  `Concept::withResolvedRate()` para el resto del cálculo.
+
+**Hotfix temporal (2026-08-18):** para el concepto `property` específicamente,
+`PropertyTaxCalculationContextResolver::resolve()` actualmente revisa el
+`rate_per_mille` cacheado del registro (poblado por `MigrateDFU` desde el
+`tasa_por_mil` legacy, o cacheado de un cálculo previo) *antes* de la
+`ConceptRate` configurada arriba, recurriendo a la tarifa configurada solo
+cuando `rate_per_mille` es null. Esto está invertido respecto al diseño
+permanente previsto — mientras se corrige la configuración de tarifa del
+concepto predial, se confía en los valores legacy/cacheados por-mil por
+encima de ella. Ver el comentario `HOTFIX` en `resolve()` para el plan de
+reversión.
+
+Comportamiento del descuento de incentivo:
+
+- si un descuento de incentivo aplica, el interés y los descuentos de
+  interés se deshabilitan para ese avalúo.
+
+Comportamiento del interés:
+
+- resuelve un `LateInterestCalculator` desde la fecha de inicio de interés
+  hasta la fecha objetivo/actual;
+- la configuración de tasa de interés faltante actualmente resulta en un
+  calculador de interés nulo en algunos caminos.
 
 ### Paso 3: Calcular Resultados por Predio
 
-`PropertyTaxCalculator` acepta un array de `CalculationContext` y retorna un
-array de `AssessmentCalculationResult`. Representa la jerarquía donde un predio
-puede tener múltiples vigencias con deuda.
+`PropertyTaxCalculator` acepta un array de objetos `CalculationContext` y
+retorna un array de objetos `AssessmentCalculationResult`. Representa la
+jerarquía de negocio donde un predio contiene deuda de múltiples vigencias
+fiscales.
+
+`FiscalYearAssessmentCalculator` calcula el avalúo de una vigencia fiscal. No
+carga modelos, no persiste registros, ni muta estado compartido del
+calculador.
+
+Cada `AssessmentCalculationResult` puede crear un modelo `Assessment` con:
+
+- `record_id`;
+- `fiscal_year`;
+- referencia al estatuto;
+- días de mora;
+- referencia al descuento de incentivo;
+- referencia al descuento de interés.
 
 ### Paso 4: Calcular Detalles
 
-Para cada tarifa aplicable, `AssessmentDetailCalculator` calcula:
+Para cada concepto aplicable, un `AssessmentDetailCalculator` calcula:
 
-1. monto base (valor catastral por defecto);
-2. valor bruto (`gross_value` — antes del tope);
-3. valor neto (`net_value` — después del tope, base para intereses);
-4. descuento de incentivo;
-5. ajuste de valor mínimo;
-6. interés de mora;
-7. descuento de interés;
-8. total de línea.
+1. monto base;
+2. valor bruto;
+3. descuento de incentivo;
+4. ajuste de valor mínimo;
+5. interés de mora;
+6. descuento de interés;
+7. total final del detalle.
 
-**Orden de aplicación (importante — difiere del 0.1):**
-Los topes se aplican **antes** de los descuentos de incentivo. El `net_value`
-post-tope es la base para el cálculo de intereses.
+Monto base:
 
-### Topes de Tarifa (Rate Caps)
+- por defecto usa `PropertyRecord::appraisal_value`;
+- puede usar el resultado con descuento de un concepto padre
+  (`parent_concept_id`, o `parent_concept_type` comparado contra los otros
+  conceptos ya resueltos en el mismo cálculo). Cuando el padre aún no está
+  resuelto para este registro, `AssessmentDetailCalculator::getBaseAmount()`
+  recurre a una búsqueda explícita de `ConceptRate` acotada por año en el
+  `Concept` padre.
 
-`ConceptCapCallables` implementa los topes legales:
+Interés:
 
-- `law44of1990`: el incremento no puede superar el porcentaje configurado sobre
-  el valor del año anterior. Se omite para construcciones nuevas
-  (`isNewConstruction()`).
-- `law1995of2019`: igual a la Ley 44, pero además se omite cuando el destino
-  económico del predio es `'R'` (residencial) o `'S'` (vivienda de interés
-  social). La Ley 44 tiene prioridad y se aplica primero.
+- usa `LateInterestCalculator` y aplica una tasa diaria al valor del
+  detalle.
+
+Valor mínimo:
+
+- la lógica actual fija el valor del resultado en `min_value` cuando el
+  valor con descuento es menor o igual a `min_value`.
+
+Topes:
+
+- los topes de tarifa están implementados y conectados:
+  `AssessmentDetailCalculator` itera `$concept->caps` (aún acotado por
+  Concept, no por período), resuelve el callable de cada `ConceptCapType`, y
+  lo aplica. `ConceptCapCallables::law44of1990()`/`law1995of2019()`
+  implementan las protecciones de cambio de predio y exención por destino
+  económico:
+  - `law44of1990`: el incremento no puede superar el porcentaje configurado
+    sobre el valor del año anterior. Se omite para construcciones nuevas
+    (`isNewConstruction()`).
+  - `law1995of2019`: igual a la Ley 44, pero además se omite cuando el
+    destino económico del predio es `'R'` (residencial) o `'S'` (vivienda
+    de interés social). La Ley 44 tiene prioridad y se aplica primero.
+  - ver `gaps.md` §1 para el detalle de paridad v0.1 y `tests/Private/Unit`
+    para la cobertura de
+    `prevAmountPercentage`/`prevAmountPercentageIncrease`/sin-avalúo-previo.
 
 ### Paso 5: Acumular Totales
 
 `FiscalYearAssessmentCalculator` acumula los valores de los detalles en:
 
-- `total_value`
-- `total_incentive_discount`
-- `total_interest`
-- `total_interest_discount`
-- `total`
+- `total_value`;
+- `total_incentive_discount`;
+- `total_interest`;
+- `total_interest_discount`;
+- `total`.
 
 ### Paso 6: Persistir
 
-`PropertyTaxCalculationService::calculateAndPersist()` envuelve la persistencia
-en una transacción de base de datos:
+`PropertyTaxCalculationService::calculateAndPersist()` envuelve la
+persistencia en una transacción de base de datos:
 
 - guarda el avalúo;
 - guarda cada detalle con `assessment_id`.
 
-Los calculadores **no deben guardar modelos**. Retornan objetos de resultado
+Los calculadores no deben guardar modelos. Retornan objetos de resultado
 deterministas.
-
-## Generación de Documentos
-
-La generación de estados de cuenta, facturas y certificados está centralizada
-en `PropertyTaxDocumentGenerationService`. Usar este servicio desde
-controladores y jobs en lugar de componer PDFs/arrays inline.
-
-### Fecha de Vencimiento
-
-`PropertyTaxDueDateResolver::resolve()` calcula la fecha de vencimiento con
-esta prioridad:
-
-1. **Deuda de vigencias anteriores:** vence inmediatamente (`now` + offset).
-2. **Descuento de incentivo activo:** vence al final del mes de aplicación del descuento (+ offset).
-3. **Sin descuento:** último día antes de que empiece `interest_start_month` (+ offset).
-
-El campo `due_date_offset` en el estatuto agrega días de gracia al resultado.
-
-### PDFs
-
-Los PDFs se generan con DOMPDF mediante `Pdf::view()->driver('dompdf')`.
-Las plantillas viven en `resources/views/pdf/treasury/property-tax/`.
-
-Documentos disponibles:
-
-- `Invoice` — Factura predial (con stubs de pago y código de barras GS1-128)
-- `AccountStatement` — Estado de cuenta (secciones A–D)
-- `PersuasiveInvoice` — Cobro persuasivo
-- `OfficialLiquidationNotice` — Acto de liquidación oficial (notificaciones)
-
-Los bloques compartidos de plantillas viven en
-`resources/views/pdf/treasury/partials/`.
-
-### Reglas de Negocio de la Factura
-
-- **Traslape de facturas pendientes:** no se puede generar una factura normal
-  si alguna de sus vigencias ya aparece en una factura pendiente (sin pagar,
-  no vencida, no anulada) del mismo predio. La generación masiva omite esta
-  verificación. El flujo de pago público reutiliza la factura pendiente.
-- **Anulación automática:** el comando `treasury:annul-expired-invoices`
-  (programado diariamente) hace soft-delete de facturas sin pagar pasada su
-  fecha de vencimiento.
-- **Código de barras GS1-128:** generado por `PropertyTaxBarcodeService` al
-  crear la factura, leyendo la configuración bancaria (`codigo`, `codini`)
-  desde Financiero (`codigosbarras`). Null-safe cuando Financiero no está
-  configurado. Existe un único formato de código de barras fijo; se eliminó
-  la ramificación de formatos basada en `tipo_barras`, ya que solo un
-  formato está en uso.
-
-### Reglas de la Factura de Cobro Persuasivo
-
-Las vigencias deben ser **consecutivas e incluir la última vigencia con deuda
-pendiente**. La deuda más antigua se agrega en los campos `prior_years_*` porque
-fue detallada en una factura anterior.
-
-## Flujo Público del Impuesto Predial
-
-Rutas públicas activas:
-
-```
-GET  /predial                                           → búsqueda de predios
-GET  /predial/buscar                                    → resultado de búsqueda
-GET  /predial/{property}                                → detalle del predio
-POST /predial/{property}/pagar                          → iniciar pago electrónico
-GET  /predial/{property}/pago/{electronicPayment}       → resultado del pago
-GET  /predial/{property}/facturas/{invoice}/descargar   → descarga de factura
-GET  /predial/{property}/estados/{account}/descargar    → descarga de estado de cuenta
-```
-
-**Riesgo:** el controlador público actualmente consulta modelos Private de
-Tesorería directamente. Antes de expandir los payloads públicos, agregar
-transformación explícita o un resource de Public para evitar exponer campos
-sensibles.
-
-## Flujo Private del Impuesto Predial
-
-Rutas Private activas (bajo `private.treasury.*`):
-
-- `properties.*` — índice y detalle del predio
-- `properties.invoices.*` — facturas anidadas por predio (create, store, show, download)
-- `properties.account_statements.*` — estados de cuenta anidados (create, store, show, download)
-- `invoices.*` — índice plano de facturas
-- `account_statements.*` — índice plano de estados de cuenta
-- `mass_invoice_generations.*` — generación masiva de facturas
-- `mass_account_statement_generations.*` — generación masiva de estados de cuenta
-- `property_tax_settings.*` — configuración tributaria
-
-## Pagos Electrónicos
-
-Los proveedores de pago viven bajo `app/Private/Services/Treasury`:
-
-| Clase | Propósito |
-|---|---|
-| `ElectronicPaymentService` | Abstracción compartida |
-| `WompiElectronicPaymentService` | Integración Wompi |
-| `EcollectElectronicPaymentService` | Integración Ecollect |
-
-Estos servicios son dueños de los detalles del protocolo del proveedor
-(firmas, payloads, redirects). Los controladores orquestan el flujo y la
-persistencia a través de la abstracción compartida. El estado persistido vive
-en el modelo `ElectronicPayment`.
-
-El webhook de Ecollect está completamente conectado; el de Wompi está
-parcialmente conectado — ver `gaps.md` §3.
 
 ## TODOs de Cálculo Conocidos
 
@@ -453,6 +443,258 @@ No reintroducir reglas ya cerradas como estado ad hoc del calculador si se
 vuelve a tocar esta área — las configuraciones/campos de contexto/pruebas ya
 existen; extenderlos en lugar de duplicar lógica inline.
 
+## Generación de Documentos
+
+La generación de estados de cuenta, facturas y certificados de paz y salvo
+está centralizada en
+`App\Private\Services\Treasury\PropertyTaxDocumentGenerationService`. Usar
+este servicio desde controladores y jobs en lugar de componer PDFs/arrays de
+payload inline.
+
+La cobertura de pruebas vive en
+`tests/Private/Unit/PropertyTaxDocumentGenerationTest.php`. Agregar casos ahí
+al introducir un nuevo tipo de documento tributario o cambiar la forma del
+payload.
+
+### Fecha de Vencimiento
+
+`PropertyTaxDueDateResolver::resolve()` calcula la fecha de vencimiento con
+esta prioridad:
+
+1. **Deuda de vigencias anteriores:** vence inmediatamente (`now` + offset).
+2. **Descuento de incentivo activo:** vence al final del mes de aplicación
+   del descuento (+ offset).
+3. **Sin descuento:** último día antes de que empiece `interest_start_month`
+   (+ offset).
+
+El campo `due_date_offset` en el estatuto agrega días de gracia al
+resultado.
+
+### Plantillas PDF (Apariencia v0.1)
+
+Los documentos PDF de cara al ciudadano/funcionario mantienen el diseño
+visual oficial v0.1. Los bloques compartidos viven en
+`resources/views/pdf/treasury/partials/`:
+
+- `styles` — el CSS v0.1 (banners azul claro `#b5d8fc`, tablas con bordes,
+  pie de página fijo, marca de agua "anulado", tamaño de código de barras);
+- `tenant-header` / `tenant-footer` — tabla de encabezado con logo +
+  nombre/NIT/entidad y el pie de página con dirección/timestamps/IP/número
+  de página;
+- `liquidation-table` — la tabla ancha de fila-por-vigencia. Los valores de
+  fila se leen directamente de los accessors de `Assessment` /
+  `AssessmentDetail` (`property_detail`, `fire_department_detail`,
+  `environmental_detail`, `street_lighting_detail`, `net_amount`,
+  `surcharge_interest`); las banderas de columna condicional y los totales
+  de columna vienen de
+  `App\Private\Helpers\Treasury\AssessmentLiquidationTable`.
+
+Plantillas de documento bajo `resources/views/pdf/treasury/property-tax/`:
+`Invoice` (+ `InvoiceBundle` y los talonarios de pago "Copia contribuyente /
+Copia banco" con el código de barras GS1-128), `AccountStatement` (secciones
+lettered A–D), `PersuasiveInvoice`, y `OfficialLiquidationNotice` (+ bundle)
+para las notificaciones legales públicas.
+
+Las plantillas que renderizan referencias a artículos legales o la firma del
+tesorero usan
+`App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, un
+adaptador de solo lectura sobre la base de datos del sistema Financiero
+(null-safe cuando la integración no está disponible).
+
+### Reglas de Negocio de la Factura
+
+- **Código de barras**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`
+  construye el código de barras de pago GS1-128 (`barcode_bytes` crudo,
+  `barcode_string` legible) al crear la factura, leyendo la configuración
+  bancaria (`codigo`, `codini`) desde la tabla `codigosbarras` de Financiero.
+  Null-safe cuando Financiero no está configurado para el tenant. Existe un
+  único formato de código de barras fijo (segmento consecutivo AI 8020 `1` +
+  consecutivo de 7 dígitos, monto AI 3900 de 8 dígitos, fecha de vencimiento
+  AI 96); la ramificación de formato basada en `tipo_barras` legacy fue
+  eliminada ya que solo un formato está en uso.
+- **Traslape de facturas pendientes**: no se puede generar una factura normal
+  cuando alguna de sus vigencias aparece en una factura pendiente (sin pagar,
+  no vencida, no anulada) del mismo predio. El job de generación masiva
+  omite esta verificación. El flujo de pago público reutiliza una factura
+  pendiente que cubra las vigencias solicitadas en lugar de fallar.
+- **Anulación automática**: `treasury:annul-expired-invoices` (programado
+  diariamente en `routes/console.php`) hace soft-delete de facturas sin
+  pagar pasada su fecha de vencimiento — ya no pueden pagarse y dejan de
+  bloquear la regeneración.
+
+### Reglas de la Factura de Cobro Persuasivo
+
+- Las vigencias fiscales deben ser **consecutivas e incluir la última
+  vigencia con deuda pendiente**; la deuda más antigua se agrega en los
+  campos persistidos "Años anteriores" (`prior_years_amount`,
+  `prior_years_from/to`) porque ya fue detallada en una factura anterior.
+
+### Notificaciones Legales Públicas
+
+`App\Public\Http\Controllers\Page\LegalNotificationController` publica las
+facturas generadas masivamente como actos de liquidación oficial bajo
+`/notificaciones` (búsqueda + descarga de PDF individual/masiva),
+reemplazando al `NotificacionesController` v0.1 que leía la tabla
+`facturas_masivas` poblada externamente.
+
+## Servicios de Pago Electrónico
+
+El código de integración de proveedores vive bajo
+`app/Private/Services/Treasury`:
+
+- `ElectronicPaymentService` (abstracción compartida);
+- `WompiElectronicPaymentService`;
+- `EcollectElectronicPaymentService`.
+
+Estos servicios son dueños de los detalles del protocolo del proveedor
+(firmas, payloads, redirects). Los controladores y jobs orquestan el flujo y
+la persistencia a través de la abstracción compartida. El estado persistido
+vive en el modelo `ElectronicPayment`.
+
+Las pruebas unitarias viven en
+`tests/Private/Unit/ElectronicPaymentServiceTest.php`.
+
+### Flujo de pago saliente (checkout)
+
+`ElectronicPaymentController::initiate()` (Public) redirige al ciudadano a
+la página de checkout alojada del proveedor. Cada servicio de proveedor
+construye su propia URL de callback de webhook al crear la transacción,
+identificada por el ULID propio del `ElectronicPayment` (parámetro de ruta
+`{electronicPayment}`) como medida de redundancia — el callback no depende
+únicamente de que el proveedor devuelva el ticket/referencia correcto. Los
+controladores de webhook son específicos por proveedor
+(`EcollectWebhookController`, `WompiWebhookController` bajo
+`App\Private\Http\Controllers\Api`), cada uno resolviendo su
+`ElectronicPayment` vía route-model binding en lugar de buscar por
+`service_transaction_id`. Las rutas viven bajo
+`private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`
+en `routes/private/api.php`.
+
+### Agente ERP de eCollect (entrante)
+
+Separado del flujo de pago saliente de arriba: la integración del Agente
+ERP de eCollect permite que su propia red de recaudo (cajeros bancarios,
+ATMs, apps) consulte y pague facturas de AMS sin que el ciudadano visite
+nunca la página de checkout de eCollect. Según el manual de eCollect,
+exactamente dos métodos son entrantes (AMS los expone para que eCollect los
+llame) — todos los demás métodos de ese manual (`getSessionToken`,
+`GetUserExternalLogin`, `SendRecordsForPayment`, comandos de pago recurrente)
+son salientes, llamados *por* AMS. El equipo de integración de eCollect
+confirmó que por ahora solo se requieren estos dos endpoints entrantes para
+la integración.
+
+- `App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController@store`
+  (`POST private/api/v1/ecollect/invoices/query`) — "Consulta de Factura",
+  el `GetRecordsForPayment` de eCollect. Resuelve filas de `Invoice`
+  pendientes por `Reference1` (número de identificación del propietario)
+  y/o `Reference2` (`consecutive` de la factura).
+- `App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController@store`
+  (`POST private/api/v1/ecollect/payments`) — "Pago de Factura", el
+  `NotifyPayments` de eCollect. Idempotente sobre `TicketId` (una repetición
+  retorna directamente `SUCCESS` sin reprocesar, según el requisito de
+  reintento del manual), crea un `ElectronicPayment` y lo concilia a través
+  del mismo camino `updateStatus()`/`PaymentReconciliationService` que usa
+  el webhook saliente.
+
+Ambos endpoints comparten la lógica de resolución de referencia vía
+`App\Private\Services\Treasury\EcollectAgentInvoiceLookupService`, ya que el
+manual especifica que el mismo `ReferenceArray` identifica un documento
+tanto en la consulta como en la notificación de pago.
+
+#### Sin autenticación de solicitud (confirmado con eCollect)
+
+**`invoices/query` y `payments` no tienen autenticación de solicitud.** El
+propio manual del Agente ERP de eCollect no documenta ningún endpoint de
+login/emisión de token expuesto al comercio (el único campo `Password` en
+todo el manual es un campo opcional suelto en la solicitud de
+`GetRecordsForPayment`, sin un username que lo acompañe), y el equipo de
+integración de eCollect confirmó directamente que la autenticación en estos
+dos endpoints es opcional y típicamente no la implementan los
+integradores. AMS los publica sin autenticación en consecuencia — esto
+coincide con el patrón de integración esperado por eCollect, no es una
+decisión pendiente.
+
+Las pruebas viven en `tests/Private/Feature/Api/Ecollect/`.
+
+## Flujo Público del Impuesto Predial
+
+Rutas públicas activas:
+
+```
+GET  /predial                                           → búsqueda de predios
+GET  /predial/buscar                                    → resultado de búsqueda
+GET  /predial/{property}                                → detalle del predio
+POST /predial/{property}/pagar                          → iniciar pago electrónico
+GET  /predial/{property}/pago/{electronicPayment}       → resultado del pago
+GET  /predial/{property}/facturas/{invoice}/descargar   → descarga de factura
+GET  /predial/{property}/estados/{account}/descargar    → descarga de estado de cuenta
+```
+
+Controladores públicos:
+
+- `App\Public\Http\Controllers\Page\PropertyTaxController`;
+- `App\Public\Http\Controllers\Page\ElectronicPaymentController` (actualmente
+  un placeholder que se está conectando junto con los servicios de pago
+  electrónico).
+
+Comportamiento público actual:
+
+- busca por ID de predio, número de registro, código catastral o dirección;
+- muestra registros y propietarios con paginación;
+- usa las páginas públicas bajo `resources/js/public/pages/property-tax`.
+
+**Riesgo:** el controlador público actualmente consulta modelos Private de
+Tesorería directamente. Eso solo es aceptable si los campos retornados son
+seguros. Antes de expandir los payloads públicos, agregar transformación
+explícita o un resource de Public para evitar exponer campos sensibles.
+
+## Flujo Private del Impuesto Predial
+
+Páginas Private:
+
+- `resources/js/private/pages/treasury/properties`;
+- `resources/js/private/pages/treasury/assessments`;
+- `resources/js/private/pages/treasury/account-statements`;
+- `resources/js/private/pages/treasury/settings`.
+
+Rutas Private activas (bajo `private.treasury.*`):
+
+- `properties.*` — índice y detalle del predio;
+- `properties.invoices.*` — facturas anidadas por predio (create, store,
+  show, download);
+- `properties.account_statements.*` — estados de cuenta anidados (create,
+  store, show, download);
+- `invoices.*` — índice plano de facturas;
+- `account_statements.*` — índice plano de estados de cuenta;
+- `mass_invoice_generations.*` — generación masiva de facturas;
+- `mass_account_statement_generations.*` — generación masiva de estados de
+  cuenta;
+- `property_tax_settings.*` — configuración tributaria.
+
+El archivo de rutas Private actual contiene rutas activas y rutas legacy
+comentadas. Al habilitar una funcionalidad Private, conectarla a través de
+controladores y páginas 0.2 activos en lugar de descomentar grupos de rutas
+viejos.
+
+## Reglas de Implementación de Configuraciones de Tesorería
+
+Al agregar una configuración:
+
+1. Crear un modelo bajo `app/Private/Models/Treasury/PropertyTax/` (nombre
+   de clase sin prefijo — no existe un subdirectorio `Settings` separado).
+2. Agregar scopes/traits de aplicabilidad por año/mes cuando corresponda.
+3. Crear un controlador bajo
+   `App\Private\Http\Controllers\Treasury\PropertyTax` (p. ej.
+   `StatuteController`, `ConceptController` — mismo namespace que el
+   modelo, no un namespace `Settings` separado).
+4. Crear páginas bajo
+   `resources/js/private/pages/treasury/settings/<resource>`.
+5. Agregar tipos TypeScript bajo
+   `resources/js/private/types/treasury/settings`.
+6. Agregar datos de seed solo cuando se necesiten para comportamiento
+   local/de pruebas.
+7. Agregar pruebas para cualquier regla que afecte el cálculo del avalúo.
+
 ## Notas sobre el Módulo Legacy `Liquidacion`
 
 `Liquidacion` sigue existiendo bajo los helpers de Private porque la migración
@@ -468,3 +710,31 @@ Usarlo solo cuando:
 El código nuevo debe usar `PropertyTaxCalculationService` para flujos de trabajo
 y las clases bajo `app/Private/Calculators/Treasury/PropertyTax` para pruebas
 de cálculo aisladas.
+
+## Refactors Planeados
+
+### Gestión de Logo y Firma
+
+Las plantillas PDF actuales (vistas Blade renderizadas por dompdf) incrustan
+logos y firmas como strings codificados en base64, lo que dificulta
+actualizarlos y acopla activos binarios al código de las plantillas.
+
+Dirección prevista:
+
+- **UI de Admin para logos de tenant**: un flujo de carga de archivos en la
+  subapp Admin donde un operador central puede subir y gestionar el logo de
+  cada tenant. Los logos se almacenan vía la Storage API (disco local por
+  ahora, compatible con S3 después). La plantilla Blade referencia el logo
+  vía `Storage::path()` para que dompdf pueda leerlo directamente del
+  sistema de archivos sin codificación base64.
+
+- **UI de Private para firmas**: un flujo de carga similar en la subapp
+  Private donde el personal del tenant puede gestionar la imagen de firma
+  del firmante autorizado usada en facturas y otros documentos oficiales.
+
+- **Limpieza de plantillas**: una vez existan ambos flujos de carga,
+  eliminar todos los datos de imagen base64 codificados en las plantillas
+  Blade y reemplazarlos con referencias directas a `Storage::path()`. Esto
+  también facilita cambiar el driver de disco (p. ej. a S3) sin tocar las
+  plantillas, ya que dompdf siempre recibirá una ruta absoluta local
+  resuelta por Storage.
