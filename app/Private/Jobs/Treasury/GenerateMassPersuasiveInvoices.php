@@ -48,7 +48,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
     {
         $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
-        $now = $this->now ?? now();
+        $now = $this->now ?? $batch->created_at;
         $disk = Storage::disk('local');
 
         $query = Property::query()
