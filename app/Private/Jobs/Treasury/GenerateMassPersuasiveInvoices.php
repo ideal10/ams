@@ -90,7 +90,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
                 $isFirst = false;
 
-                $persuasiveInvoice->created_at = $now;
+                $persuasiveInvoice->created_at = $batch->created_at;
                 $persuasiveInvoice->save();
 
                 $entry = [

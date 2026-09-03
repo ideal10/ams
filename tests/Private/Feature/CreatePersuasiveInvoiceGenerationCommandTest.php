@@ -44,6 +44,11 @@ class CreatePersuasiveInvoiceGenerationCommandTest extends TenantTestCase
         Queue::assertPushed(GenerateMassPersuasiveInvoices::class, function (GenerateMassPersuasiveInvoices $job) {
             return $job->now?->equalTo(Carbon::parse('2026-01-15 10:00:00')) ?? false;
         });
+
+        tenancy()->initialize($this->tenant);
+
+        $generation = PersuasiveInvoiceGeneration::latest()->firstOrFail();
+        $this->assertTrue($generation->created_at->equalTo(Carbon::parse('2026-01-15 10:00:00')));
     }
 
     public function test_accepts_property_type_ids(): void

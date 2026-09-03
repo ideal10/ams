@@ -208,6 +208,40 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $this->assertFileExists($folder.'/bundle.zip');
     }
 
+    public function test_persuasive_invoice_created_at_matches_the_generation_created_at(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-01-01'));
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
+
+        // Simulate the job running later than the generation was created, as happens on a retry/regenerate.
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        (new GenerateMassPersuasiveInvoices($generation))->handle(
+            app(PropertyTaxDocumentGenerationService::class),
+            app(FinancieroTreasuryParameters::class),
+        );
+
+        $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
+        $this->assertTrue($persuasiveInvoice->created_at->equalTo($generation->created_at));
+        $this->assertTrue($persuasiveInvoice->created_at->equalTo(Carbon::parse('2026-01-01')));
+    }
+
     public function test_two_separate_generation_runs_never_produce_duplicate_consecutives(): void
     {
         // Regression test: before the consecutive numbering was made transactionally

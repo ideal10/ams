@@ -90,6 +90,11 @@ class CreatePersuasiveInvoiceGeneration extends Command
 
         $generation = PersuasiveInvoiceGeneration::create($attributes);
 
+        if ($now) {
+            $generation->created_at = $now;
+            $generation->save();
+        }
+
         GenerateMassPersuasiveInvoices::dispatch($generation, $now);
 
         $this->info("Created persuasive invoice generation {$generation->id} for tenant ".tenant('id').'.');
