@@ -3,7 +3,7 @@ import Layout from '~Layouts/Private.vue'
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 
-const props = defineProps({ predio: Object })
+const props = defineProps({ predio: Object, propietarios: Array })
 
 const title = 'Consultar Factura Persuasiva: Predio ' + props.predio.codigo_catastro + ' - ID ' + props.predio.id
 
@@ -66,6 +66,7 @@ function create() {
     props.predio.private = true;
 
     let { factura_persuasivas: _, ...clean_predio } = props.predio;
+    clean_predio.propietarios = props.propietarios;
 
     axios.post(route('facturas_persuasivas.store'), { data: clean_predio, fecha_factura: fecha_factura.value })
     .then(res => {

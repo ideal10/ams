@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.1.x).
 
+## [0.1.17] - 2026-09-10
+
+feat(persuasive-invoice): multi-owner, barcode 8020, San Juan format and pagination
+
+- Multi-owner persuasive invoice with consecutive number.
+- Barcode reference 8020 and verification code for collection type.
+- San Juan persuasive format; pagination for statements and invoices.
+
 ## [0.1.16] - 2026-05-19
 
 build: Docker build and deployment

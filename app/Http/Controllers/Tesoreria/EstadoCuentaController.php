@@ -19,19 +19,44 @@ class EstadoCuentaController extends Controller
      */
     public function index(Request $request)
     {
-        return inertia('EstadoCuentas/Index', [
-            'estadoCuentas' => EstadoCuenta::orderByDesc('id')->get()->map(function ($estadoCuenta) {
+        $search = $request->input('searchQuery') ?? $request->input('search');
+        $perPage = (int) $request->input('per_page', 10);
+        if ($perPage <= 0 || $perPage > 100) {
+            $perPage = 10;
+        }
+
+        $query = EstadoCuenta::orderByDesc('id');
+
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('id', 'like', "%{$search}%")
+                    ->orWhere('data->codigo_catastro', 'like', "%{$search}%")
+                    ->orWhere('data->documento', 'like', "%{$search}%")
+                    ->orWhere('data->nombre_propietario', 'like', "%{$search}%")
+                    ->orWhere('data->direccion', 'like', "%{$search}%");
+            });
+        }
+
+        $estadoCuentas = $query->paginate($perPage)
+            ->withQueryString()
+            ->through(function ($estadoCuenta) {
                 return [
                     'id' => $estadoCuenta->id,
                     'created_at' => $estadoCuenta->created_at,
-                    'codigo_catastro' => $estadoCuenta->data['codigo_catastro'],
-                    'contribuyente' => $estadoCuenta->data['documento'] . ' - ' . $estadoCuenta->data['nombre_propietario'],
-                    'direccion' => $estadoCuenta->data['direccion'],
-                    'total' => $estadoCuenta->data['totales']['liquidacion'],
-                    // 'canDelete' => ! $estadoCuenta->trashed(),
-                    'state' => true // ! $estadoCuenta->trashed()
+                    'codigo_catastro' => $estadoCuenta->data['codigo_catastro'] ?? '',
+                    'contribuyente' => ($estadoCuenta->data['documento'] ?? '') . ' - ' . ($estadoCuenta->data['nombre_propietario'] ?? ''),
+                    'direccion' => $estadoCuenta->data['direccion'] ?? '',
+                    'total' => $estadoCuenta->data['totales']['liquidacion'] ?? 0,
+                    'state' => true
                 ];
-            })
+            });
+
+        return inertia('EstadoCuentas/Index', [
+            'estadoCuentas' => $estadoCuentas,
+            'filters' => [
+                'searchQuery' => $search,
+                'per_page' => $perPage
+            ]
         ]);
     }
 

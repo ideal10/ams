@@ -85,13 +85,13 @@ async function softDelete(selectedElements) {
                 <Table
                     empty-message="No hay facturas registradas."
                     soft-delete-text="Eliminar Selección"
-                    :headers="['Id', 'Fecha de Elaboración', 'Código Catastro', 'Contribuyente', 'Total', 'Estado', 'Acción']"
+                    :headers="['Consecutivo', 'Fecha de Elaboración', 'Código Catastro', 'Contribuyente', 'Total', 'Estado', 'Acción']"
                     :elements="facturasPersuasivas"
                     allow-create allow-soft-delete
                     @create="router.get(route('facturas_persuasivas.search'))"
                     @soft-delete="softDelete"
                 >
-                    <template #id="{ element }">{{ element.id }}</template>
+                    <template #id="{ element }">{{ element.consecutivo }}</template>
 
                     <template #row="{ element }">
                         <td class="px-3 py-4">
@@ -128,11 +128,11 @@ async function softDelete(selectedElements) {
                                     <path fill-rule="evenodd" d="M9 2.2V7H4.2l.4-.5 3.9-4 .5-.3Zm2-.2v5a2 2 0 0 1-2 2H4a2 2 0 0 0-2 2v7c0 1.1.9 2 2 2 0 1.1.9 2 2 2h12a2 2 0 0 0 2-2 2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2V4a2 2 0 0 0-2-2h-7Zm-6 9a1 1 0 0 0-1 1v5a1 1 0 1 0 2 0v-1h.5a2.5 2.5 0 0 0 0-5H5Zm1.5 3H6v-1h.5a.5.5 0 0 1 0 1Zm4.5-3a1 1 0 0 0-1 1v5c0 .6.4 1 1 1h1.4a2.6 2.6 0 0 0 2.6-2.6v-1.8a2.6 2.6 0 0 0-2.6-2.6H11Zm1 5v-3h.4a.6.6 0 0 1 .6.6v1.8a.6.6 0 0 1-.6.6H12Zm5-5a1 1 0 0 0-1 1v5a1 1 0 1 0 2 0v-1h1a1 1 0 1 0 0-2h-1v-1h1a1 1 0 1 0 0-2h-2Z" clip-rule="evenodd"/>
                                 </svg>
                             </a>
-                            <a :href="route('facturas_persuasivas.word', { facturas_persuasiva: element.id })" target="_blank" class="text-white bg-gradient-to-r from-blue-400 via-blue-500 to-blue-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 font-medium rounded-lg px-2.5 py-2.5 text-center" title="Descargar Word">
+                            <!-- <a :href="route('facturas_persuasivas.word', { facturas_persuasiva: element.id })" target="_blank" class="text-white bg-gradient-to-r from-blue-400 via-blue-500 to-blue-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 font-medium rounded-lg px-2.5 py-2.5 text-center" title="Descargar Word">
                                 <svg class="w-8 h-8 pointer-events-none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24">
                                     <path fill-rule="evenodd" d="M9 2.2V7H4.2l.4-.5 3.9-4 .5-.3Zm2-.2v5a2 2 0 0 1-2 2H4a2 2 0 0 0-2 2v7c0 1.1.9 2 2 2 0 1.1.9 2 2 2h12a2 2 0 0 0 2-2 2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2V4a2 2 0 0 0-2-2h-7Zm-2.7 13.8L6 10H4.6l1.7 4.2L4.6 18.5H6l1.5-4h.1l1.5 4h1.3l-1.7-4.3L10.4 10H9l-1.4 4h-.1Z" clip-rule="evenodd"/>
                                 </svg>
-                            </a>
+                            </a> -->
                         </td>
                     </template>
                 </Table>

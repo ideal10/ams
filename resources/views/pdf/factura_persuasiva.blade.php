@@ -329,7 +329,7 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                     </table>
                     <table class="border-none">
                         <tr>
-                            <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $facturaPersuasiva->id }} - {{ $vigenciRes }}</td>
+                            <td colspan="10" class="border-none fw-bold text-center fs-2">Factura No. {{ $facturaPersuasiva->consecutivo }} - {{ $vigenciRes }}</td>
                         </tr>
                         <tr>
                             <td colspan="10" class="border-none fw-bold text-center fs-2">DETERMINACIÓN Y/O LIQUIDACIÓN DEL IMPUESTO PREDIAL UNIFICADO Y SUS SOBRETASAS A TRAVÉS DEL SISTEMA DE FACTURACIÓN {{ strtoupper(tenant()->nombre) }}</td>
@@ -338,17 +338,58 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                         <tr>
                             <td colspan="10" class="border-none">
                                 <p>
-                                    La Secretaría de Hacienda del {{ tenant()->nombre }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; articulo 69 de la ley 1111 del 2006, modificado por el artículo 58 de la ley 1430 del 2010, posteriormente modificada por el artículo 354 de la ley 1819 del 2016 y {{ $configBasica->art_predial }} del Estatuto de Rentas Municipal profiere el presente acto administrativo de determinación y liquidación del Impuesto Predial Unificado, tasas y sobretasas, a través del sistema de facturación con relación al predio identificado con cedula catastral No.{{ $facturaPersuasiva->data['codigo_catastro'] }} denominado y/o ubicado en {{ $facturaPersuasiva->data['direccion'] }} zona {{ subStr($facturaPersuasiva->data['codigo_catastro'], 0, 2) === '00' ? 'Rural' : 'Urbana' }}, del {{ tenant()->nombre }} , y con cargo al contribuyente {{ $facturaPersuasiva->data['nombre_propietario'] }} identificado con la C.C./Nit. No. {{ $facturaPersuasiva->data['documento'] }}, y/o actual propietario, poseedor, usufructuario, solidario o responsable del predio referido, obligación que equivale a la suma de {{ $deudaLetras }} M/CTE (${{ number_format($deudaTotal,2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                                    La Secretaría de Hacienda del {{ tenant()->nombre }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; articulo 69 de la ley 1111 del 2006, modificado por el artículo 58 de la ley 1430 del 2010, posteriormente modificada por el artículo 354 de la ley 1819 del 2016 y {{ $configBasica->art_predial }} profiere el presente acto administrativo de determinación y liquidación del Impuesto Predial Unificado, tasas y sobretasas, a través del sistema de facturación con relación al predio identificado con cedula catastral No.{{ $facturaPersuasiva->data['codigo_catastro'] }} denominado y/o ubicado en {{ $facturaPersuasiva->data['direccion'] }} zona {{ subStr($facturaPersuasiva->data['codigo_catastro'], 0, 2) === '00' ? 'Rural' : 'Urbana' }}, del {{ tenant()->nombre }} , y con cargo al contribuyente {{ $facturaPersuasiva->data['nombre_propietario'] }} identificado con la C.C./Nit. No. {{ $facturaPersuasiva->data['documento'] }}, y/o actual propietario, poseedor, usufructuario, solidario o responsable del predio referido, obligación que equivale a la suma de {{ $deudaLetras }} M/CTE (${{ number_format($deudaTotal,2) }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                                 </p>
                             </td>
 
                         </tr>
                     </table>
+
+                    <!-- Recorrer las el array de propietarios si hay mas de uno crear una tabla para mostrar cedula y nombres  -->
+                    @if (count($facturaPersuasiva->data['propietarios']) > 1)
+                        <table class="w-full border border-gray-400 border-collapse mt-4">
+
+                            <tr>
+                                <td colspan="2"
+                                    class="text-center font-bold text-lg py-2 border border-gray-400 bg-gray-200">
+                                    Propietarios
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th class="border border-gray-400 px-3 py-2 text-left font-bold bg-gray-100">
+                                    Identificación
+                                </th>
+
+                                <th class="border border-gray-400 px-3 py-2 text-left font-bold bg-gray-100">
+                                    Nombres y apellidos
+                                </th>
+                            </tr>
+
+                            @foreach ($facturaPersuasiva->data['propietarios'] as $propietario)
+                                <tr>
+                                    <td class="border border-gray-400 px-3 py-2 w-1/4">
+                                        {{ $propietario['documento'] }}
+                                    </td>
+
+                                    <td class="border border-gray-400 px-3 py-2">
+                                        {{ $propietario['nombre_propietario'] }}
+                                    </td>
+                                </tr>
+                            @endforeach
+
+                        </table>
+                    @endif
+
                     <table>
                         <tr>
-                            <td colspan="3" >
+                            <td colspan="2" >
                                 <p class="fs-1 vertical-top fw-bold">Referencia Catastral</p>
                                 <p class="fs-1">{{ $facturaPersuasiva->data['codigo_catastro'] }}</p>
+                            </td>
+                            <td>
+                                <p class="fs-1 vertical-top fw-bold">Matricula inmobiliaria</p>
+                                <p class="fs-1">{{ $facturaPersuasiva->data['matricula_inmobiliaria'] ?? 'N/A' }}</p>
                             </td>
                             <td colspan="3" >
                                 <p class="fs-1 vertical-top fw-bold">Dirección</p>
@@ -386,7 +427,6 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                         <td class="fs-0">Interes</td>
                         <td class="fs-0">Ambiental</td>
                         <td class="fs-0">Interes</td>
-                        <td class="fs-0">Descuentos</td>
                         <td class="fs-0">Total</td>
                     </tr>
                     <tbody>
@@ -396,7 +436,7 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['valor_avaluo'] ?? 0,0,',','.')}} </td>
                                 <td class="fs-s-1">{{ $v['tasa_por_mil'] ?? '' }}</td>
 
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['predial'] ?? 0,0,',','.')}} </td>
+                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['predial'] + ($v['predial_descuento'] ?? 0) + ($v['predial_descuento_intereses'] ?? 0) + ($v['bomberil_descuento_intereses'] ?? 0) + ($v['ambiental_descuento_intereses'] ?? 0) ?? 0,0,',','.')}} </td>
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['predial_intereses'] ?? 0,0,',','.') }}</td>
 
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['bomberil'] ?? 0,0,',','.') }}  </td>
@@ -405,8 +445,6 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['ambiental'] ?? 0,0,',','.') }}</td>
 
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['ambiental_intereses'] ?? 0,0,',','.') }}</td>
-
-                                <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(($v['predial_descuento'] ?? 0) + ($v['predial_descuento_intereses'] ?? 0) + ($v['bomberil_descuento_intereses'] ?? 0) + ($v['ambiental_descuento_intereses'] ?? 0),0,',','.') }}</td>
 
                                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format($v['total_liquidacion'] ?? 0,0,',','.') }}</td>
                             </tr>
@@ -428,7 +466,7 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                     <tr>
                         <td colspan="10" class="border-none">
                             <p>
-                                Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante la Secretaría de Hacienda, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de los {{ $configBasica->art_notificacion }} {{ $configBasica->art_predial }} Una vez en firme el presente acto administrativo presta merito ejecutivo.
+                                Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante la Secretaría de Hacienda, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de los {{ $configBasica->art_notificacion }} y siguientes del {{ $configBasica->art_predial }} Una vez en firme el presente acto administrativo presta merito ejecutivo.
                             </p>
                         </td>
                     </tr>
@@ -483,6 +521,25 @@ $deudaLetras = strtoupper(numero_a_letras(floor($deudaTotal))) . ' PESOS';
                         </td>
                     </tr>
                 </table>
+                <!-- 
+                agregar quien proyecto la factura, en la aprte de abajo con una letra pequeña
+                Proyectó:
+                Carlos Stiven Rojas Mosquera
+                Asesor Tributario
+                CPS 050 de 2026
+                -->
+
+                <div class="margin-break">
+                    <p class="text-xs text-left">
+                        Proyectó: Carlos Stiven Rojas Mosquera
+                    </p>
+                    <p class="text-xs text-left">
+                        Asesor Tributario
+                    </p>
+                    <p class="text-xs text-left">
+                        CPS 050 de 2026
+                    </p>
+                </div>
 
         </main>
         

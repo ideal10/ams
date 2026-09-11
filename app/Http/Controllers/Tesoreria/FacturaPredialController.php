@@ -22,27 +22,53 @@ class FacturaPredialController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        return inertia('FacturaPredials/Index', [
-            'facturaPredials' => FacturaPredial::withTrashed()->orderByDesc('id')->get()->map(function ($facturaPredial) {
-                $total_liquidacion = array_reduce(array_values(array_filter($facturaPredial->data['liquidacion']['vigencias'], function($v) {
+        $search = $request->input('searchQuery') ?? $request->input('search');
+        $perPage = (int) $request->input('per_page', 10);
+        if ($perPage <= 0 || $perPage > 100) {
+            $perPage = 10;
+        }
+
+        $query = FacturaPredial::withTrashed()->orderByDesc('id');
+
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('id', 'like', "%{$search}%")
+                    ->orWhere('data->codigo_catastro', 'like', "%{$search}%")
+                    ->orWhere('data->documento', 'like', "%{$search}%")
+                    ->orWhere('data->nombre_propietario', 'like', "%{$search}%")
+                    ->orWhere('data->direccion', 'like', "%{$search}%");
+            });
+        }
+
+        $facturaPredials = $query->paginate($perPage)
+            ->withQueryString()
+            ->through(function ($facturaPredial) {
+                $total_liquidacion = array_reduce(array_values(array_filter($facturaPredial->data['liquidacion']['vigencias'] ?? [], function($v) {
                     return $v['selected'] ?? $v['isSelected'] ?? false;
                 })), function($a, $v) {
-                    return $a + $v['total_liquidacion'];
+                    return $a + ($v['total_liquidacion'] ?? 0);
                 }, 0);
 
                 return [
                     'id' => $facturaPredial->id,
                     'created_at' => $facturaPredial->created_at,
-                    'codigo_catastro' => $facturaPredial->data['codigo_catastro'],
-                    'contribuyente' => $facturaPredial->data['documento'] . ' - ' . $facturaPredial->data['nombre_propietario'],
+                    'codigo_catastro' => $facturaPredial->data['codigo_catastro'] ?? '',
+                    'contribuyente' => ($facturaPredial->data['documento'] ?? '') . ' - ' . ($facturaPredial->data['nombre_propietario'] ?? ''),
                     'total_liquidacion' => $total_liquidacion,
-                    'pague_hasta' => $facturaPredial->data['pague_hasta'],
-                    'factura_pagada' => $facturaPredial->data['factura_pagada'],
+                    'pague_hasta' => $facturaPredial->data['pague_hasta'] ?? null,
+                    'factura_pagada' => $facturaPredial->data['factura_pagada'] ?? false,
                     'state' => ! $facturaPredial->trashed()
                 ];
-            })
+            });
+
+        return inertia('FacturaPredials/Index', [
+            'facturaPredials' => $facturaPredials,
+            'filters' => [
+                'searchQuery' => $search,
+                'per_page' => $perPage
+            ]
         ]);
     }
 

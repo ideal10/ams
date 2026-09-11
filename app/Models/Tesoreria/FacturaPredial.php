@@ -72,20 +72,18 @@ class FacturaPredial extends Model
             chr(241) . '3900' . sprintf('%010d', $total_liquidacion) .
             chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
-            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)01' .
+            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)1' .
             sprintf('%07d', $id) . '111005001' .
             '(3900)' . sprintf('%010d', $total_liquidacion) .
             '(96)' . (new Carbon($pague_hasta))->format('Ymd');
         }else{
-            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '8020' . 
-            (new Carbon($pague_hasta))->format('Y') .
-            sprintf('%04d', $id) .
+            $barcode = chr(241) . $codigo_barras->codini . $codigo_barras->codigo . '80201' . 
+            sprintf('%07d', $id) .
             chr(241) . '3900' . sprintf('%08d', $total_liquidacion) .
             chr(241) . '96' . (new Carbon($pague_hasta))->format('Ymd');
 
-            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)' .
-            (new Carbon($pague_hasta))->format('Y') .
-            sprintf('%04d', $id) .
+            $barcode_human = '(' . $codigo_barras->codini . ')' . $codigo_barras->codigo . '(8020)1' .
+            sprintf('%07d', $id) .
             '(3900)' . sprintf('%08d', $total_liquidacion) .
             '(96)' . (new Carbon($pague_hasta))->format('Ymd');
         }

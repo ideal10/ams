@@ -141,7 +141,10 @@ class Liquidacion
 
         // FIXME: Is this needed?
         $estatuto->norma_predial_tasa ??= 100;
-        if (empty($estatuto->norma_predial_tasa) || $this->predio->informacion_on($avaluo->vigencia)->hectareas > 100) {
+        /* if (empty($estatuto->norma_predial_tasa) || $this->predio->informacion_on($avaluo->vigencia)->hectareas > 100) {
+            $estatuto->norma_predial_tasa = 100;
+        } */
+        if (empty($estatuto->norma_predial_tasa)) {
             $estatuto->norma_predial_tasa = 100;
         }
 
