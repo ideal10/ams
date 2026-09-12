@@ -33,14 +33,16 @@ const tab = ref<string>('assessment');
         </template>
 
         <div class="card-pub mb-3">
-            <FieldGrid>
-                <FieldGroup label="Matrícula Inmobiliaria" :cols="6">
-                    {{ property.registration_number ?? 'N/A' }}
-                </FieldGroup>
-                <FieldGroup label="Cédula Catastral" :cols="6">
-                    {{ property.cadastral_code }}
-                </FieldGroup>
-            </FieldGrid>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="field-label mb-1">Cédula Catastral</label>
+                    <div class="fw-medium">{{ property.cadastral_code }}</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="field-label mb-1">Matrícula Inmobiliaria</label>
+                    <div class="fw-medium">{{ property.registration_number ?? 'N/A' }}</div>
+                </div>
+            </div>
         </div>
 
         <ul class="nav nav-tabs-priv mb-4">
