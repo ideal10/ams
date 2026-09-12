@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -68,5 +69,87 @@ class AccountStatementControllerTest extends TenantTestCase
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_index_renders_with_account_statements(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.account_statements.index', $property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/account-statements/Index')
+            ->has('account_statements.data', 1)
+            ->where('account_statements.data.0.total', fn ($total) => $total !== null)
+        );
+    }
+
+    public function test_global_index_renders_with_property_data_and_computed_total(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '123456789'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'address' => 'Calle Falsa 123'])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        /** @var AccountStatement $accountStatement */
+        $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $expectedTotal = $accountStatement->assessments->reduce(
+            fn ($carry, $assessment) => $carry->add($assessment->total),
+            MoneyFactory::zero(),
+        );
+        $expectedTotalString = MoneyFactory::toDecimalString($expectedTotal);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.account_statements.index'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/account-statements/Index')
+            ->where('account_statements.data.0.property.latest_main_owner.name', 'Juan Pérez')
+            ->where('account_statements.data.0.property.latest_record.address', 'Calle Falsa 123')
+            ->where('account_statements.data.0.total', $expectedTotalString)
+        );
     }
 }

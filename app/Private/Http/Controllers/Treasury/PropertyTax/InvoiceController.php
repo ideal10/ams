@@ -47,7 +47,7 @@ class InvoiceController extends Controller
         }
 
         $invoices = Invoice::query()
-            ->with('property')
+            ->with(['property.owners', 'property.records'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)

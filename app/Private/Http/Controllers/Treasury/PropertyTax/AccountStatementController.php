@@ -34,6 +34,7 @@ class AccountStatementController extends Controller
     {
         if ($property) {
             $account_statements = $property->accountStatements()
+                ->with('assessments')
                 ->withTrashed()
                 ->orderByDesc('valid_before')
                 ->paginate(15)
@@ -46,7 +47,7 @@ class AccountStatementController extends Controller
         }
 
         $account_statements = AccountStatement::query()
-            ->with('property')
+            ->with(['property.owners', 'property.records', 'assessments'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
