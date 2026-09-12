@@ -150,7 +150,6 @@ function reloadOwners() {
 
         <ResourceTable :paginator="records" empty-title="No hay avalúos registrados.">
             <template #headers>
-                <th>Id</th>
                 <th>Vigencia</th>
                 <th>Dirección</th>
                 <th class="text-end">Avalúo</th>
@@ -161,7 +160,6 @@ function reloadOwners() {
             </template>
             <template #rows="{ items }">
                 <tr v-for="record in items" :key="record.id">
-                    <td class="text-center">{{ record.id }}</td>
                     <td class="text-center">{{ record.fiscal_year }}</td>
                     <td>{{ record.address }}</td>
                     <td class="text-end">{{ formatCurrency(record.appraisal_value) }}</td>
@@ -184,7 +182,6 @@ function reloadOwners() {
 
         <ResourceTable :paginator="owners" empty-title="No hay propietarios registrados.">
             <template #headers>
-                <th>Id</th>
                 <th>Vigencia</th>
                 <th>Orden</th>
                 <th>Documento</th>
@@ -193,7 +190,6 @@ function reloadOwners() {
             </template>
             <template #rows="{ items }">
                 <tr v-for="owner in items" :key="owner.id">
-                    <td class="text-center">{{ owner.id }}</td>
                     <td class="text-center">{{ owner.fiscal_year }}</td>
                     <td class="text-center">{{ owner.order }}</td>
                     <td>{{ owner.identification_type }} {{ owner.identification_number }}</td>
