@@ -25,7 +25,7 @@ const form = useForm({
 });
 
 const total = computed(() =>
-    assessments.filter((a) => form.years.includes(a.fiscal_year)).reduce((sum, a) => sum + a.total, 0),
+    assessments.filter((a) => form.years.includes(a.fiscal_year)).reduce((sum, a) => sum + Number(a.total), 0),
 );
 
 function toggleYear(year: number) {
@@ -36,6 +36,12 @@ function toggleYear(year: number) {
     } else {
         form.years.splice(index, 1);
     }
+}
+
+const selectedCount = computed(() => form.years.length);
+
+function formatSelectedTotal(value: number): string {
+    return selectedCount.value === 0 ? '—' : formatCurrency(value);
 }
 </script>
 
@@ -57,6 +63,21 @@ function toggleYear(year: number) {
                 <DateInput id="notice_date" v-model="form.notice_date"></DateInput>
             </FormField>
         </FormSection>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <div class="text-muted small">Vigencias seleccionadas</div>
+                        <div class="fw-medium fs-5">{{ selectedCount || '—' }}</div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="text-muted small">Total a incluir</div>
+                        <div class="fw-bold fs-5">{{ formatSelectedTotal(total) }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="card">
             <div class="card-header">Vigencias a incluir</div>
@@ -82,13 +103,6 @@ function toggleYear(year: number) {
                         <td>{{ formatCurrency(a.total) }}</td>
                     </tr>
                 </tbody>
-                <tfoot>
-                    <tr>
-                        <td></td>
-                        <td class="fw-bold">Total seleccionado</td>
-                        <td class="fw-bold">{{ formatCurrency(total) }}</td>
-                    </tr>
-                </tfoot>
             </table>
         </div>
         <div v-if="form.errors.years" class="text-danger small mt-1">{{ form.errors.years }}</div>

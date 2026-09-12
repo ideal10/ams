@@ -97,6 +97,14 @@ const toggleYear = (year: number) => {
     }
 };
 
+const allSelected = computed(() =>
+    props.assessments.data.length > 0 && props.assessments.data.every(a => selectedYears.value.includes(a.fiscal_year)),
+);
+
+function toggleAll() {
+    selectedYears.value = allSelected.value ? [] : props.assessments.data.map(a => a.fiscal_year);
+}
+
 const serviceLabel: Record<string, string> = {
     ecollect: 'Pagar con E-Collect',
     wompi: 'Pagar con Wompi',
@@ -143,6 +151,22 @@ const taxTabs = [
     { key: 'general', label: 'Periodos a liquidar' },
     { key: 'history', label: 'Liquidaciones generadas' },
 ];
+
+const selectedTotals = computed(() => {
+    const selected = props.assessments.data.filter(a => selectedYears.value.includes(a.fiscal_year));
+
+    return {
+        count: selected.length,
+        interest: selected.reduce((sum, a) => sum + Number(a.total_interest), 0),
+        interestDiscount: selected.reduce((sum, a) => sum + Number(a.total_interest_discount), 0),
+        incentiveDiscount: selected.reduce((sum, a) => sum + Number(a.total_incentive_discount), 0),
+        total: selected.reduce((sum, a) => sum + Number(a.total), 0),
+    };
+});
+
+function formatSelectedTotal(value: number): string {
+    return selectedYears.value.length === 0 ? '—' : formatCurrency(value);
+}
 
 const combinedDocuments = computed<DocumentRow[]>(() => {
     const invoiceRows: DocumentRow[] = props.invoices.map(inv => ({
@@ -350,13 +374,44 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                         </InlineAlert>
                     </div>
 
+                    <div class="card-soft mb-3">
+                        <div class="row g-3">
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Vigencias seleccionadas</div>
+                                <div class="fw-semibold fs-5">{{ selectedTotals.count || '—' }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Intereses</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.interest) }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Desc. interés</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.interestDiscount) }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Desc. incentivo</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.incentiveDiscount) }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Total a pagar</div>
+                                <div class="fw-bold fs-5 text-accent">{{ formatSelectedTotal(selectedTotals.total) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="table-pub-wrapper">
                         <div class="table-responsive">
                             <table class="table table-pub align-middle">
                                 <thead>
                                     <tr>
                                         <th title="Selecciona las vigencias que deseas incluir en tu pago" style="width: 2.5rem;">
-                                            <i class="bi bi-check2-square"></i>
+                                            <input
+                                                type="checkbox"
+                                                class="form-check-input"
+                                                :disabled="paymentPending()"
+                                                :checked="allSelected"
+                                                @change="toggleAll"
+                                            >
                                         </th>
                                         <th>Vigencia</th>
                                         <th>Tipo de tasa</th>
@@ -374,7 +429,7 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                                 <input
                                                     type="checkbox"
                                                     class="form-check-input"
-                                                    :disabled="paymentServices.length === 0 || paymentPending()"
+                                                    :disabled="paymentPending()"
                                                     :checked="selectedYears.includes(assessment.fiscal_year)"
                                                     @change="toggleYear(assessment.fiscal_year)"
                                                 >

@@ -39,7 +39,7 @@ export function formatCurrency(
     // rounding.
     roundingMode: Intl.NumberFormatOptions['roundingMode'] = 'ceil',
 ): string {
-    if (value === undefined || value === null) return 'N/A';
+    if (value === undefined || value === null) return '—';
     return new Intl.NumberFormat(locales ?? locale(), {
         style: 'currency', maximumFractionDigits: 0, useGrouping: true, currency, currencyDisplay, roundingMode,
     }).format(value);
