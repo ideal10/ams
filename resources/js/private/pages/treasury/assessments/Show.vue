@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import AssessmentDetailRow from '@/private/pages/treasury/properties/pieces/AssessmentDetailRow.vue';
 import { formatCurrency } from '@/private/formatting';
+import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
 const { assessment } = defineProps<{
     assessment: PropertyTaxAssessment;
+    lookups: PropertyTaxModifierLookups;
 }>();
 </script>
 
@@ -35,33 +38,29 @@ const { assessment } = defineProps<{
 
         <div v-if="assessment.details?.length" class="card mt-3">
             <div class="card-header">Conceptos</div>
-            <div class="table-responsive">
-                <table class="table table-sm mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Concepto</th>
-                            <th>Valor bruto</th>
-                            <th>Valor</th>
-                            <th>Dto. incentivo</th>
-                            <th>Valor neto</th>
-                            <th>Interés</th>
-                            <th>Dto. interés</th>
-                            <th>Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="d in assessment.details" :key="d.id">
-                            <td>{{ d.type }}</td>
-                            <td>{{ formatCurrency(d.gross_value) }}</td>
-                            <td>{{ formatCurrency(d.value) }}</td>
-                            <td>{{ formatCurrency(d.incentive_discount) }}</td>
-                            <td>{{ formatCurrency(d.net_value) }}</td>
-                            <td>{{ formatCurrency(d.interest) }}</td>
-                            <td>{{ formatCurrency(d.interest_discount) }}</td>
-                            <td class="fw-bold">{{ formatCurrency(d.total) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="table-pub-wrapper">
+                <div class="table-responsive">
+                    <table class="table table-pub table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Concepto</th>
+                                <th class="text-end">Valor</th>
+                                <th class="text-end">Interés</th>
+                                <th class="text-end">Dto. interés</th>
+                                <th class="text-end">Dto. incentivo</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <AssessmentDetailRow
+                                v-for="d in assessment.details"
+                                :key="d.id"
+                                :detail="d"
+                                :lookups="lookups"
+                            ></AssessmentDetailRow>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </Layout>

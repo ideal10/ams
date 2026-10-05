@@ -152,4 +152,51 @@ class AccountStatementControllerTest extends TenantTestCase
             ->where('account_statements.data.0.total', $expectedTotalString)
         );
     }
+
+    /**
+     * The Show page renders each assessment detail's concept-rate "why this
+     * rate" tooltip, which needs the property type/economic destination/fiscal
+     * unit range lookups to resolve filter values into names.
+     */
+    public function test_show_includes_property_tax_lookups_for_assessment_detail_tooltips(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        /** @var AccountStatement $accountStatement */
+        $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $response = $this->actingAs($this->user, 'private')->get(route(
+            'private.treasury.properties.account_statements.show',
+            ['property' => $property->id, 'account_statement' => $accountStatement->id],
+        ));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/account-statements/Show')
+            ->has('lookups.propertyTypes')
+            ->has('lookups.economicDestinations')
+            ->has('lookups.fiscalUnitRanges')
+            ->where('account_statement.assessments.0.details.0.type', 'property')
+        );
+    }
 }

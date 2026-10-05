@@ -13,6 +13,7 @@ import {
     filterTypeShortLabels,
     capTypeLabels,
     capTypeShortLabels,
+    rateSettingTypeLabels,
     buildCapDetail,
 } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
@@ -51,13 +52,6 @@ const props = defineProps<{
     economicDestinations: { id: number; name: string }[];
     fiscalUnitRanges: { id: number; name: string }[];
 }>();
-
-const rateTypeLabels: Record<string, string> = {
-    property: 'Predial',
-    fire_department: 'Bomberos',
-    environmental: 'Ambiental',
-    street_lighting: 'Alumbrado Público',
-};
 
 // Concepts sorted by type (property, fire_department, environmental,
 // street_lighting), then by id — no more per-type tabs, this is a flat
@@ -306,7 +300,7 @@ async function runDebug() {
                     </p>
                     <div v-for="rate in debugResult.rates" :key="rate.id" class="border rounded p-2 mb-2 small">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-medium">{{ rateTypeLabels[rate.type] ?? rate.type }}</span>
+                            <span class="fw-medium">{{ rateSettingTypeLabels[rate.type] ?? rate.type }}</span>
                             <span :class="['badge', rate.would_apply ? 'bg-success' : 'bg-secondary']">
                                 {{ rate.would_apply ? 'Aplica' : 'No aplica' }}
                             </span>

@@ -133,6 +133,7 @@ class InvoiceController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'invoice' => $invoice,
+            'lookups' => $this->propertyTaxLookups(),
         ]);
     }
 

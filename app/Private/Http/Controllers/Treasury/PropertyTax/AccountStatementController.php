@@ -131,6 +131,7 @@ class AccountStatementController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'account_statement' => $account_statement,
+            'lookups' => $this->propertyTaxLookups(),
         ]);
     }
 

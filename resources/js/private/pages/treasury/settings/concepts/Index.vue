@@ -10,17 +10,10 @@ import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { create, edit, destroy, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatFloat } from '@/private/formatting';
-import { buildRatePeriodDetail } from '@/private/formatting/propertyTaxModifiers';
+import { buildRatePeriodDetail, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
-
-const rateTypeLabels: Record<string, string> = {
-    property: 'Predial',
-    fire_department: 'Bomberos',
-    environmental: 'Ambiental',
-    street_lighting: 'Alumbrado Público',
-};
 
 defineProps<{
     concepts: LengthAwarePaginator<PropertyTaxConcept & { statute?: PropertyTaxStatute }>;
@@ -66,7 +59,7 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
             <template #rows="{ items }">
                 <tr v-for="concept in items" :key="concept.id">
                     <td class="text-center">{{ concept.id }}</td>
-                    <td>{{ rateTypeLabels[concept.type] ?? concept.type }}</td>
+                    <td>{{ rateSettingTypeLabels[concept.type] ?? concept.type }}</td>
                     <td class="text-end">{{ formatFloat(concept.rates?.[0]?.value ?? 0) }}</td>
                     <td class="text-end">{{ concept.rates?.[0]?.divisor ?? '—' }}</td>
                     <td class="text-center small">{{ concept.rates?.length ?? 0 }}</td>

@@ -12,7 +12,7 @@ import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { create as createRate, edit as editRate, destroy as destroyRate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptRateController';
 import { formatFloat } from '@/private/formatting';
-import { capTypeLabels, buildCapDetail, filterTypeShortLabels, buildFilterDetail, buildRatePeriodDetail } from '@/private/formatting/propertyTaxModifiers';
+import { capTypeLabels, rateSettingTypeLabels, buildCapDetail, filterTypeShortLabels, buildFilterDetail, buildRatePeriodDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxConceptRate } from '@/private/types/treasury/settings/PropertyTaxConceptRate';
@@ -32,18 +32,11 @@ const props = defineProps<{
     fiscalUnitRanges: { id: number; name: string }[];
 }>();
 
-const rateTypeLabels: Record<string, string> = {
-    property: 'Predial',
-    fire_department: 'Bomberos',
-    environmental: 'Ambiental',
-    street_lighting: 'Alumbrado Público',
-};
-
 const rateTypeOptions = [
-    { value: 'property', label: rateTypeLabels.property },
-    { value: 'fire_department', label: rateTypeLabels.fire_department },
-    { value: 'environmental', label: rateTypeLabels.environmental },
-    { value: 'street_lighting', label: rateTypeLabels.street_lighting },
+    { value: 'property', label: rateSettingTypeLabels.property },
+    { value: 'fire_department', label: rateSettingTypeLabels.fire_department },
+    { value: 'environmental', label: rateSettingTypeLabels.environmental },
+    { value: 'street_lighting', label: rateSettingTypeLabels.street_lighting },
 ];
 
 const form = useForm({
@@ -62,7 +55,7 @@ const form = useForm({
 // the calculator only considers concepts loaded for the current statute.
 const parentConceptOptions = computed(() => props.concepts
     .filter((c) => c.statute_id === form.statute_id)
-    .map((c) => ({ value: c.id, label: `${rateTypeLabels[c.type] ?? c.type} (#${c.id})` })));
+    .map((c) => ({ value: c.id, label: `${rateSettingTypeLabels[c.type] ?? c.type} (#${c.id})` })));
 
 function toggleCap(id: number) {
     const idx = form.cap_ids.indexOf(id);
