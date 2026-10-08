@@ -455,7 +455,7 @@ return new class extends Migration
         Schema::create('property_tax_persuasive_invoices', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
-            $table->ulid('persuasive_invoice_generation_id');
+            $table->ulid('persuasive_invoice_generation_id')->nullable();
             $table->integer('consecutive');
             $table->decimal('amount', 29, 2);
             $table->decimal('administrative_charge', 10, 2)->nullable();
@@ -481,7 +481,7 @@ return new class extends Migration
 
             $table->foreign('persuasive_invoice_generation_id', 'pt_persuasive_invs_gen_fk')
                 ->references('id')->on('property_tax_persuasive_invoice_generations')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
         });
 
         Schema::create('property_tax_payment_receipts', function (Blueprint $table) {

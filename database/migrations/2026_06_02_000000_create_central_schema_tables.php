@@ -32,6 +32,7 @@ return new class extends Migration
             $table->string('phone_number')->nullable();
             $table->string('bank_account')->nullable();
             $table->string('payroll_operator')->nullable();
+            $table->string('persuasive_invoice_template')->nullable();
             $table->timestamps();
             $table->json('data')->nullable();
         });
