@@ -526,6 +526,8 @@ return new class extends Migration
             $table->json('service_data')->nullable();
             $table->timestamp('processed_at')->nullable();
             $table->timestamps();
+
+            $table->unique(['service_transaction_id', 'payable_type', 'payable_id'], 'electronic_payments_ticket_unique');
         });
 
         Schema::create('property_tax_assessments', function (Blueprint $table) {

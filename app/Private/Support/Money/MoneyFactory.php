@@ -70,6 +70,16 @@ class MoneyFactory
         return self::toWholeUnitDecimalString($money).'00';
     }
 
+    /**
+     * Whether a gateway-reported amount (whole currency units, e.g. eCollect's
+     * `TransValue`) equals the expected amount rounded up to a whole unit, the
+     * same rounding the amount was sent to the gateway with.
+     */
+    public static function equalsWholeUnits(Money $expected, string $reported): bool
+    {
+        return self::ceilToMajorUnit($expected)->equals(self::fromDecimalString($reported, $expected->getCurrency()->getCode()));
+    }
+
     private static function currencies(): FixedSubunitCurrencies
     {
         return self::$currencies ??= new FixedSubunitCurrencies;
