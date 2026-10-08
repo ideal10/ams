@@ -31,7 +31,7 @@ const rows = (p?: LengthAwarePaginator<any>, i?: any[]) => p?.data ?? i ?? [];
         ></EmptyState>
 
         <template v-else>
-            <Table>
+            <Table pub>
                 <template #headers>
                     <slot name="headers"></slot>
                 </template>
