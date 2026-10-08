@@ -1,0 +1,87 @@
+<?php
+
+namespace Tests\Private\Feature;
+
+use App\Models\Tenant;
+use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
+use Database\Factories\TenantFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Tests\TenantTestCase;
+
+class AnnulExpiredInvoicesTest extends TenantTestCase
+{
+    use RefreshDatabase;
+
+    private int $consecutive = 0;
+
+    private function invoice(Carbon $dueDate, array $overrides = []): Invoice
+    {
+        return Invoice::create([
+            'consecutive' => ++$this->consecutive,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => $dueDate,
+            ...$overrides,
+        ]);
+    }
+
+    private function annul(): void
+    {
+        $this->artisan('treasury:annul-expired-invoices', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+
+        tenancy()->initialize($this->tenant);
+    }
+
+    public function test_invoice_due_today_is_still_payable_all_day(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-07 00:30:00'));
+
+        $dueToday = $this->invoice(Carbon::parse('2026-10-07 00:00:00'));
+        $dueYesterday = $this->invoice(Carbon::parse('2026-10-06 23:59:59'));
+
+        $this->annul();
+
+        $this->assertNull($dueToday->fresh()->deleted_at);
+        $this->assertSoftDeleted('property_tax_invoices', ['id' => $dueYesterday->id]);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_invoice_with_a_recent_open_electronic_payment_is_kept(): void
+    {
+        $invoice = $this->invoice(now()->subDays(3));
+        ElectronicPayment::fromPayable($invoice, ['currency' => 'COP', 'status' => TransactionStatus::PROCESSING])->save();
+
+        $this->annul();
+
+        $this->assertNull($invoice->fresh()->deleted_at);
+    }
+
+    public function test_abandoned_open_payment_does_not_keep_an_expired_invoice_alive(): void
+    {
+        $invoice = $this->invoice(now()->subDays(3));
+        $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP', 'status' => TransactionStatus::CREATED]);
+        $payment->save();
+        $payment->forceFill(['updated_at' => now()->subDays(2)])->saveQuietly();
+
+        $this->annul();
+
+        $this->assertSoftDeleted('property_tax_invoices', ['id' => $invoice->id]);
+    }
+
+    public function test_a_failing_tenant_does_not_stop_the_others_and_is_reported(): void
+    {
+        Tenant::withoutEvents(fn () => TenantFactory::new()->create(['id' => (string) Str::ulid(), 'is_active' => true]));
+        $expired = $this->invoice(now()->subDays(2));
+
+        $this->artisan('treasury:annul-expired-invoices')->assertExitCode(1);
+
+        tenancy()->initialize($this->tenant);
+
+        $this->assertSoftDeleted('property_tax_invoices', ['id' => $expired->id]);
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
+use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
@@ -51,6 +53,11 @@ class Invoice extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function electronicPayments(): MorphMany
+    {
+        return $this->morphMany(ElectronicPayment::class, 'payable');
     }
 
     public function assessments(): MorphToMany
