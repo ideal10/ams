@@ -68,6 +68,7 @@ class FinancieroElectronicPaymentVoucher
             'payment_provider' => $payment->provider,
             'amount' => MoneyFactory::toDecimalString($payment->amount),
             'debit_account' => tenant()->bank_account,
+            'administrative_charge' => MoneyFactory::toDecimalString($payable->administrative_charge ?? MoneyFactory::zero()),
             'assessments' => $payable->assessments->map(fn ($assessment) => [
                 'fiscal_year' => $assessment->fiscal_year,
                 'details' => $assessment->details->map(fn (AssessmentDetail $detail) => [

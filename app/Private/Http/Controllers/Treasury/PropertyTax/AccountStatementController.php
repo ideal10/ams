@@ -12,7 +12,6 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -65,19 +64,6 @@ class AccountStatementController extends Controller
         } catch (PropertyTaxCalculationException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
-        $page = LengthAwarePaginator::resolveCurrentPage('page');
-
-        $assessment_paginator = new LengthAwarePaginator(
-            array_values($assessments->forPage($page, 10)->toArray()),
-            $assessments->count(),
-            10,
-            $page,
-            [
-                'path' => LengthAwarePaginator::resolveCurrentPath(),
-                'query' => $request->query(),
-            ]
-        );
-
         $filter_record_year = $request->query('record_year');
 
         // Property Information
@@ -107,7 +93,7 @@ class AccountStatementController extends Controller
             'property' => $property,
             'records' => $records,
             'owners' => $owners,
-            'assessments' => $assessment_paginator,
+            'assessments' => $assessments->sortByDesc('fiscal_year')->values(),
             'assessment_date' => now(),
             'lookups' => $this->propertyTaxLookups(),
         ]);
@@ -126,7 +112,7 @@ class AccountStatementController extends Controller
 
     public function show(Property $property, AccountStatement $account_statement): Response
     {
-        $account_statement->load('assessments.details');
+        $account_statement->load('assessments.details', 'assessments.record');
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,

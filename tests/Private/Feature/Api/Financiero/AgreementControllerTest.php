@@ -90,7 +90,7 @@ class AgreementControllerTest extends TenantTestCase
             ],
         ]);
 
-        $response->assertStatus(500);
+        $response->assertUnprocessable();
     }
 
     public function test_recording_payments_for_all_installments_marks_the_agreement_paid(): void

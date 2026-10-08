@@ -351,16 +351,14 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 ## 3. Payment Flows
 
-### PARTIAL — Wompi / Ecollect webhooks
+### CLOSED — Wompi / Ecollect webhooks
 
 **v0.1:** Webhook controllers handled transaction state machines and triggered accounting entries. Routes were live.
 
-**v0.2 (updated 2026-07-20):** Consolidated into a single `App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController` (correct namespace, resolved the earlier wrong-namespace issue) wired to `POST /private/api/v1/electronic-payments/webhook` (`private.api.v1.electronic-payments.webhook`).
+**v0.2 (updated 2026-07-20):** Consolidated into a single `App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController` (correct namespace, resolved the earlier wrong-namespace issue) superseded by one provider-specific webhook per gateway, keyed by the `ElectronicPayment` ULID: `POST /private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`.
 
 - **Ecollect: CLOSED.** `EcollectElectronicPaymentService::createTransaction()` now actively sets `redirect_url`/`webhook_url` (previously commented out). `updateTransaction()` is fully implemented, including `SessionToken` verification on every incoming webhook call (commit `b23a9c32`, 2026-07-15) — service_data is now persisted in the same write that transitions status, and in the error catch path too. Test: `tests/Public/Feature/ElectronicPaymentTest.php`.
-- **Wompi: still open.** `WompiElectronicPaymentService::updateElectronicPayment()` still has an empty body. `createElectronicPayment()` is implemented.
-
-**Fix:** Implement `WompiElectronicPaymentService::updateElectronicPayment()` to reach parity with the Ecollect path.
+- **Wompi: CLOSED.** `WompiElectronicPaymentService::updateTransaction()` verifies the event checksum locally, matches the reference to the payment and maps the status. Both gateways now also compare the reported amount with the payment before marking it paid (2026-10-08), and `ElectronicPayment::updateStatus()` re-reads the stored status under a row lock so duplicate notifications settle once. Tests: `tests/Private/Unit/ElectronicPaymentServiceTest.php`.
 
 ---
 
@@ -497,6 +495,20 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `treasury-parameters`, `payroll-sheet-audit`, `forgiveness-vouchers`,
   `terceros` and `terceros-search`; the last two have no AMS caller yet
   (reserved for the ICA work).
+- **Electronic-payment voucher (`/electronic-payment-voucher`)**: built on the
+  `feat/electronic-payment-voucher` branch of `ams/financiero`
+  (`api/electronic-payment-voucher.php` + `Modelos/Tesoreria/Predial/ContabilidadPredialShared.php`,
+  2026-10-08), replacing the retired abono flow's accounting. It records the
+  payment as a predial cash receipt (comprobante type 5) debiting the tenant's
+  `bank_account`, is idempotent on `electronic_payment_id`
+  (`ams_electronic_payment_vouchers` table, created on first use), checks that the
+  entries balance and that every non-zero amount produced entries, and refuses a
+  payment that carries an `administrative_charge` because the receipt fee has no
+  accounting concept yet. **It has only been exercised against a scratch schema
+  built from the old code's column usage, not a real Financiero database**: run it
+  against a staging Financiero and compare the entries before relying on it. AMS
+  posts it from the queued `PostElectronicPaymentVoucher` job;
+  `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
   not finished): `PropertyTaxBarcodeService` (reads `codigosbarras`),
   `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
@@ -644,7 +656,7 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 | `appraisalInFiscalUnitRange` filter callable | Covered (2026-07-27) — `TreasuryCalculationTest`, also fixed a real bug in the callable itself, see §9 |
 | Ecollect HTTP interaction (mocked) | Covered — `ElectronicPaymentServiceTest`/`ElectronicPaymentTest` now use `Http::fake()`, confirmed 2026-07-27 (this row previously, incorrectly, said "no test — flaky live call" for both processors) |
 | Wompi HTTP interaction (mocked) | **No test** — only constructor-validation is covered; still a real gap, confirmed still open 2026-07-27 |
-| Wompi webhook `updateElectronicPayment()` | **No test** — method itself is an empty stub, see §3 |
+| Wompi webhook `updateTransaction()` | Covered — valid/invalid checksum, reference mismatch, amount mismatch (`ElectronicPaymentServiceTest`) |
 | `Agreement`/`AgreementInstallment`/`AgreementPayment` calculation and annulment behavior | **Only covered via the Financiero API feature test** — no dedicated unit test for the installment-splitting logic in `createAgreementFromAccountStatement()`. Note (2026-07-27): "installment-splitting" is a misnomer — installments are caller-supplied by financiero, not computed by AMS; see §9. |
 | `financiero_service` guard real bearer-token auth (not `Sanctum::actingAs()`) | Covered (2026-07-27) — `tests/Private/Feature/PropertySearchControllerTest.php`, see §9 for the real bug this caught |
 | `EmbedTokenController` ability check | Covered (2026-07-27) — `EmbedTokenControllerTest::test_forbids_token_without_embed_login_ability` |
@@ -990,7 +1002,7 @@ loaded. Operational data-freshness gap, not a code bug.
 - [ ] Add XLSX export to `AccountStatementController` (not CSV — follow `MassPersuasiveInvoiceExport`'s pattern)
 - [x] Implement clearance certificate generation (model → service → controller → route → PDF) — closed 2026-07-20, see §2
 - [x] Wire Ecollect webhook controller (namespace fixed, route wired, token verification + service_data persistence added 2026-07-15)
-- [ ] Implement `WompiElectronicPaymentService::updateElectronicPayment()` (still an empty stub — only remaining webhook item)
+- [x] Implement the Wompi webhook handler (`WompiElectronicPaymentService::updateTransaction()`, with checksum and amount verification)
 - [ ] Remove Nuvei controllers and `Review.vue` (intentionally dropped)
 - [x] Remove legacy `FacturaMasivaController` and `CarteraPredialController` — already gone from this codebase
 - [x] Confirm whether v0.1's plain mass-invoice-generation behavior was intentionally folded into `PersuasiveInvoiceGenerationController` — confirmed intentional, not a gap

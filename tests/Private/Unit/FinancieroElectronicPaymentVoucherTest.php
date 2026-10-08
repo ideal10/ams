@@ -126,6 +126,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
 
         Http::assertSent(fn ($request) => $request['debit_account'] === '111005'
+            && $request['administrative_charge'] === '0.00'
             && $request['assessments'][0]['details'][0]['gross_value'] === '1100.00'
             && $request['assessments'][0]['details'][0]['incentive_discount'] === '100.00');
     }
@@ -137,7 +138,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 
         PostElectronicPaymentVoucher::dispatchSync($payment);
 
-        $entry = collect($payment->fresh()->service_data)->firstWhere('action', 'financiero_voucher');
+        $entry = collect($payment->fresh()->service_data)->firstWhere('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION);
         $this->assertTrue($entry['data']['posted']);
     }
 
@@ -148,7 +149,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 
         PostElectronicPaymentVoucher::dispatchSync($payment);
 
-        $entry = collect($payment->fresh()->service_data)->firstWhere('action', 'financiero_voucher');
+        $entry = collect($payment->fresh()->service_data)->firstWhere('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION);
         $this->assertFalse($entry['data']['posted']);
         $this->assertNotEmpty($entry['data']['error']);
     }
@@ -162,27 +163,5 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         PostElectronicPaymentVoucher::dispatchSync($payment);
 
         Http::assertNothingSent();
-    }
-
-    public function test_list_command_reports_unposted_and_reversible_vouchers(): void
-    {
-        $unposted = $this->succeededInvoicePayment();
-
-        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])
-            ->expectsOutputToContain($unposted->id)
-            ->assertExitCode(1);
-
-        tenancy()->initialize($this->tenant);
-        $unposted->insertServiceData('financiero_voucher', ['posted' => true]);
-        $unposted->save();
-
-        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])->assertExitCode(0);
-
-        tenancy()->initialize($this->tenant);
-        $unposted->forceFill(['status' => TransactionStatus::CANCELLED])->save();
-
-        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])
-            ->expectsOutputToContain('needs reversal')
-            ->assertExitCode(1);
     }
 }

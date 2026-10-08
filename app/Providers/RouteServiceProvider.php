@@ -30,5 +30,11 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('financiero-api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Gateways notify from a handful of shared egress IPs and retry anything that
+        // is not answered successfully, so a 429 here would turn a burst into more load.
+        RateLimiter::for('payment-gateways', function (Request $request) {
+            return Limit::perMinute(600)->by($request->ip());
+        });
     }
 }

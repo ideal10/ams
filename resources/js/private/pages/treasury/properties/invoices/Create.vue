@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import PropertyComponent from '@/private/pages/treasury/properties/pieces/PropertyComponent.vue';
 import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
@@ -14,8 +15,8 @@ import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
-const { property, lookups } = defineProps<{
-    assessments: LengthAwarePaginator<PropertyTaxAssessment>;
+const { assessments, property, lookups } = defineProps<{
+    assessments: PropertyTaxAssessment[];
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
@@ -24,13 +25,21 @@ const { property, lookups } = defineProps<{
 }>();
 
 const tab = ref<string>('assessment');
+const page = usePage<{ errors: Record<string, string> }>();
+
+const form = useForm({
+    years: assessments.map((a) => a.fiscal_year),
+});
 </script>
 
 <template>
     <Layout title="Generar Factura Predial">
         <template #actions>
-            <ActionButtons enable-submit @submit="router.post(store(property))"></ActionButtons>
+            <ActionButtons enable-submit @submit="form.post(store(property).url)"></ActionButtons>
         </template>
+
+        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
+        <ErrorAlert v-if="form.errors.years" :key="form.errors.years" :message="form.errors.years"></ErrorAlert>
 
         <div class="card-pub mb-3">
             <div class="row g-3">
@@ -65,7 +74,7 @@ const tab = ref<string>('assessment');
                     :value="formatDate(assessment_date)">
             </div>
 
-            <AssessmentLiquidationTable :assessments :lookups></AssessmentLiquidationTable>
+            <AssessmentLiquidationTable v-model:selected-years="form.years" :assessments :lookups></AssessmentLiquidationTable>
         </template>
 
         <template v-if="tab === 'property'">

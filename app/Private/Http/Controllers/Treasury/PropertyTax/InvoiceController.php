@@ -13,7 +13,6 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -65,19 +64,6 @@ class InvoiceController extends Controller
         } catch (PropertyTaxCalculationException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
-        $page = LengthAwarePaginator::resolveCurrentPage('page');
-
-        $assessment_paginator = new LengthAwarePaginator(
-            array_values($assessments->forPage($page, 10)->toArray()),
-            $assessments->count(),
-            10,
-            $page,
-            [
-                'path' => LengthAwarePaginator::resolveCurrentPath(),
-                'query' => $request->query(),
-            ]
-        );
-
         $filter_record_year = $request->query('record_year');
 
         // Property Information
@@ -107,7 +93,7 @@ class InvoiceController extends Controller
             'property' => $property,
             'records' => $records,
             'owners' => $owners,
-            'assessments' => $assessment_paginator,
+            'assessments' => $assessments->sortByDesc('fiscal_year')->values(),
             'assessment_date' => now(),
             'lookups' => $this->propertyTaxLookups(),
         ]);
@@ -115,8 +101,16 @@ class InvoiceController extends Controller
 
     public function store(Request $request, Property $property): RedirectResponse
     {
+        $validated = $request->validate([
+            'years' => 'required|array|min:1',
+            'years.*' => 'integer|min:2000|max:2100',
+        ]);
+
         try {
-            $invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
+            $invoice = $this->documentService->generateAndPersistInvoiceForProperty(
+                property: $property,
+                filter_years: array_map('intval', $validated['years']),
+            );
         } catch (PropertyTaxPendingInvoiceOverlapException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         } catch (PropertyTaxCalculationException $e) {
@@ -128,7 +122,7 @@ class InvoiceController extends Controller
 
     public function show(Property $property, Invoice $invoice): Response
     {
-        $invoice->load('assessments.details');
+        $invoice->load('assessments.details', 'assessments.record');
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,

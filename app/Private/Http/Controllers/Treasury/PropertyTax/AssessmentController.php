@@ -25,10 +25,8 @@ class AssessmentController extends Controller
     public function index(Property $property): Response
     {
         $assessments = $property->assessments()
-            ->with('details')
             ->orderByDesc('fiscal_year')
-            ->paginate(15)
-            ->withQueryString();
+            ->get();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', [
             'property' => $property,

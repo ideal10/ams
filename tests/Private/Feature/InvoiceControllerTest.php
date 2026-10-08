@@ -12,11 +12,12 @@ use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
 class InvoiceControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
+    use MakesBillableProperty, RefreshDatabase;
 
     private PrivateUser $user;
 
@@ -151,6 +152,189 @@ class InvoiceControllerTest extends TenantTestCase
             ->has('lookups.economicDestinations')
             ->has('lookups.fiscalUnitRanges')
             ->where('invoice.assessments.0.details.0.type', 'property')
+        );
+    }
+
+    /**
+     * The Neto tooltip on the Show page lists the caps that fired, so the
+     * bulk insert of the details must store them (it used to drop the column).
+     */
+    public function test_generated_invoice_keeps_the_applied_caps_on_its_details(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $detail = $invoice->assessments()->first()->details()->first();
+
+        $this->assertSame([], $detail->applied_caps);
+    }
+
+    /**
+     * Details calculated from a cached rate_per_mille are saved without a
+     * concept rate, yet the Show page still has to flag the minimum value.
+     */
+    public function test_saved_detail_without_a_concept_rate_still_reports_the_minimum_value_applied(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'rate_per_mille' => 10])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+            'min_value' => 500,
+        ])->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $detail = $invoice->assessments()->first()->details()->first();
+
+        $this->assertNull($detail->concept_rate_id);
+        $this->assertTrue($detail->min_value_applied);
+    }
+
+    public function test_store_requires_at_least_one_selected_year(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.invoices.store', $property), ['years' => []])
+            ->assertSessionHasErrors('years');
+
+        $this->assertSame(0, Invoice::count());
+    }
+
+    public function test_store_generates_the_invoice_for_the_selected_years(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.invoices.store', $property), ['years' => [2026]])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame([2026], Invoice::first()->assessments->pluck('fiscal_year')->map(fn ($year) => (int) $year)->all());
+    }
+
+    public function test_store_ignores_years_that_were_not_selected(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.invoices.store', $property), ['years' => [2025]])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame(0, Invoice::first()->assessments->count());
+    }
+
+    public function test_store_reports_the_pending_invoice_that_overlaps_the_selected_years(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+        $url = route('private.treasury.properties.invoices.store', $property);
+
+        $this->actingAs($this->user, 'private')->post($url, ['years' => [2026]]);
+        Invoice::query()->update(['due_date' => now()->addDays(10)]);
+
+        $this->actingAs($this->user, 'private')
+            ->post($url, ['years' => [2026]])
+            ->assertSessionHasErrors('error');
+
+        $this->assertSame(1, Invoice::count());
+    }
+
+    /**
+     * The create page picks years out of the property's whole debt, so the
+     * assessments arrive as one list (a paginated one lost the totals of
+     * selections made on other pages).
+     */
+    public function test_create_sends_the_assessments_as_one_unpaginated_list(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $response = $this->actingAs($this->user, 'private')->get(route('private.treasury.properties.invoices.create', $property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/invoices/Create')
+            ->has('assessments', 1)
+            ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
+        );
+    }
+
+    /**
+     * The calculator needs the oldest year first, but the table is read
+     * newest year first (same as the PDFs).
+     */
+    public function test_create_sends_the_assessments_newest_fiscal_year_first(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $response = $this->actingAs($this->user, 'private')->get(route('private.treasury.properties.invoices.create', $property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->has('assessments', 2)
+            ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
+            ->where('assessments.1.fiscal_year', fn ($year) => (int) $year === 2025)
         );
     }
 }

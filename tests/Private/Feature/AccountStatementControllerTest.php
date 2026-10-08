@@ -13,11 +13,12 @@ use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
 class AccountStatementControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
+    use MakesBillableProperty, RefreshDatabase;
 
     private PrivateUser $user;
 
@@ -197,6 +198,62 @@ class AccountStatementControllerTest extends TenantTestCase
             ->has('lookups.economicDestinations')
             ->has('lookups.fiscalUnitRanges')
             ->where('account_statement.assessments.0.details.0.type', 'property')
+        );
+    }
+
+    /**
+     * The create page picks years out of the property's whole debt, so the
+     * assessments arrive as one list (a paginated one lost the totals of
+     * selections made on other pages).
+     */
+    public function test_create_sends_the_assessments_as_one_unpaginated_list(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $response = $this->actingAs($this->user, 'private')->get(route('private.treasury.properties.account_statements.create', $property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/account-statements/Create')
+            ->has('assessments', 1)
+            ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
+        );
+    }
+
+    /**
+     * The calculator needs the oldest year first, but the table is read
+     * newest year first (same as the PDFs).
+     */
+    public function test_create_sends_the_assessments_newest_fiscal_year_first(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $response = $this->actingAs($this->user, 'private')->get(route('private.treasury.properties.account_statements.create', $property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->has('assessments', 2)
+            ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
+            ->where('assessments.1.fiscal_year', fn ($year) => (int) $year === 2025)
         );
     }
 }

@@ -2,10 +2,16 @@
 
 namespace Tests\Private\Feature;
 
+use App\Console\Commands\MigrateDFU;
+use App\Models\Tenant;
+use Illuminate\Console\OutputStyle;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 use Tests\TenantTestCase;
 
 /**
@@ -431,10 +437,94 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions([
             '--tenant' => $this->tenantId,
             '--remigrate' => true,
+            '--force' => true,
         ]))->assertExitCode(0);
 
         $this->assertSame(1, DB::table('properties')->count());
         $this->assertSame(0, DB::table('dfu_migration_log')->where('section', 'stray')->count());
+    }
+
+    public function test_remigrate_drops_nothing_unless_the_operator_confirms(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $this->assertSame(1, DB::table('properties')->count());
+
+        $this->artisan('migrate:dfu', $this->commandOptions([
+            '--tenant' => $this->tenantId,
+            '--remigrate' => true,
+        ]))
+            ->expectsConfirmation('Continue?', 'no')
+            ->expectsOutputToContain('nothing was dropped')
+            ->assertExitCode(1);
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(1, DB::table('properties')->count());
+    }
+
+    public function test_a_failed_section_stops_the_run_unless_continue_on_error_is_passed(): void
+    {
+        $this->seedFullSourceData();
+        Schema::connection('dfu_source')->drop('estatutos');
+
+        $this->artisan('migrate:dfu', $this->commandOptions())
+            ->expectsOutputToContain('Stopping after the failed section')
+            ->assertExitCode(1);
+
+        $this->assertSame(0, DB::table('properties')->count());
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--continue-on-error' => true]))
+            ->assertExitCode(1);
+
+        $this->assertSame(1, DB::table('properties')->count());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function v1TenantWithProductionFinancieroCredentials(): array
+    {
+        return ['nombre' => 'Municipio de Prueba', 'departamento' => 'Antioquia', 'financiero_db' => ['host' => 'prod-financiero.internal', 'password' => 'secret']];
+    }
+
+    private function migrateV1Tenant(array $options): Tenant
+    {
+        $command = app(MigrateDFU::class);
+        $command->setLaravel($this->app);
+        $input = new ArrayInput($options, $command->getDefinition());
+
+        (function () use ($input) {
+            $this->input = $input;
+            $this->output = new OutputStyle($input, new NullOutput);
+            $this->dryRun = false;
+        })->call($command);
+
+        $method = new \ReflectionMethod($command, 'findOrCreateV2Tenant');
+
+        return $method->invoke($command, (string) Str::uuid(), $this->v1TenantWithProductionFinancieroCredentials(), null);
+    }
+
+    public function test_production_financiero_credentials_are_not_copied_by_default(): void
+    {
+        $tenant = $this->migrateV1Tenant([]);
+
+        try {
+            $this->assertEmpty($tenant->fresh()->legacy_database_credentials);
+        } finally {
+            $tenant->delete();
+        }
+    }
+
+    public function test_financiero_credentials_are_copied_when_explicitly_requested(): void
+    {
+        $tenant = $this->migrateV1Tenant(['--copy-legacy-credentials' => true]);
+
+        try {
+            $this->assertSame('prod-financiero.internal', $tenant->fresh()->legacy_database_credentials['host']);
+        } finally {
+            $tenant->delete();
+        }
     }
 
     public function test_remigrate_requires_tenant_option(): void

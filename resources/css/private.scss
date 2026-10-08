@@ -183,6 +183,13 @@
         box-shadow: var(--priv-shadow-sm);
     }
 
+    // The wrapper already draws the border; don't stack the legacy .table-responsive frame on it
+    .table-pub-wrapper .table-responsive {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
     .table-pub {
         margin-bottom: 0;
         font-size: 0.85rem;

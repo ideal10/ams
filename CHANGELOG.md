@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.20] - 2026-10-08
+
+feat(financiero): add ICA wage floor, shared tables and ecollect voucher data
+
+- ICA minimum wage floor read from treasury parameters; administrative charge and debit account sent with the electronic payment voucher.
+- Debounced table search, ResourceTable in the table-pub design, whole-property assessment listing with in-browser search and sort, newest-first liquidation table.
+- Third-party-safe session cookie for the Financiero embed; test workflow on PHP 8.5.
+
 ## [0.2.19] - 2026-10-08
 
 feat(treasury): index redesign, shared labels and PHP 8.5

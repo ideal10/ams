@@ -2,17 +2,31 @@
 import { Link } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
+import SortableHeader from '@/private/components/tables/SortableHeader.vue';
+import { useClientTableState } from '@/private/composables/useClientTableState';
 import { formatCurrency } from '@/private/formatting';
-import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 import { show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AssessmentController';
 
 const { property, assessments, preview } = defineProps<{
     property: Property;
-    assessments: LengthAwarePaginator<PropertyTaxAssessment> | PropertyTaxAssessment[];
+    assessments: PropertyTaxAssessment[];
     preview?: boolean;
 }>();
+
+const { state, setSort, visibleRows } = useClientTableState(() => assessments, {
+    searchText: (a) => String(a.fiscal_year),
+    sortValues: {
+        fiscal_year: (a) => Number(a.fiscal_year),
+        total_interest: (a) => Number(a.total_interest),
+        total_incentive_discount: (a) => Number(a.total_incentive_discount),
+        total_interest_discount: (a) => Number(a.total_interest_discount),
+        total: (a) => Number(a.total),
+    },
+});
 </script>
 
 <template>
@@ -21,17 +35,22 @@ const { property, assessments, preview } = defineProps<{
             <div class="card-header">
                 {{ preview ? 'Vista previa de liquidaciones' : 'Liquidaciones' }} — {{ property.cadastral_code }}
             </div>
+
+            <ResourceFilters>
+                <FilterField id="filter-fiscal-year" v-model="state.search" label="Vigencia" type="search"></FilterField>
+            </ResourceFilters>
+
             <ResourceTable
-                :paginator="!Array.isArray(assessments) ? assessments : undefined"
-                :items="Array.isArray(assessments) ? assessments : undefined"
+                :items="visibleRows"
                 empty-title="No hay liquidaciones registradas."
+                empty-message="Ajusta la búsqueda de vigencia."
             >
                 <template #headers>
-                    <th>Vigencia</th>
-                    <th>Total intereses</th>
-                    <th>Dto. incentivo</th>
-                    <th>Dto. interés</th>
-                    <th>Total</th>
+                    <SortableHeader column="fiscal_year" label="Vigencia" :current-sort="state.sort" :direction="state.direction" @sort="setSort"></SortableHeader>
+                    <SortableHeader column="total_interest" label="Total intereses" :current-sort="state.sort" :direction="state.direction" @sort="setSort"></SortableHeader>
+                    <SortableHeader column="total_incentive_discount" label="Dto. incentivo" :current-sort="state.sort" :direction="state.direction" @sort="setSort"></SortableHeader>
+                    <SortableHeader column="total_interest_discount" label="Dto. interés" :current-sort="state.sort" :direction="state.direction" @sort="setSort"></SortableHeader>
+                    <SortableHeader column="total" label="Total" :current-sort="state.sort" :direction="state.direction" @sort="setSort"></SortableHeader>
                     <th></th>
                 </template>
                 <template #rows="{ items }">

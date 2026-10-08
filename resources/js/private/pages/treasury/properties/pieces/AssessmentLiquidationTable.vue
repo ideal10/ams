@@ -1,29 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import { computed } from 'vue';
+import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { formatCurrency, formatFloat } from '@/private/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
-import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
 
-const { assessments, lookups } = defineProps<{
-    assessments: LengthAwarePaginator<PropertyTaxAssessment>;
+const { assessments, lookups, selectable = true } = defineProps<{
+    assessments: PropertyTaxAssessment[];
     lookups: PropertyTaxModifierLookups;
+    selectable?: boolean;
 }>();
 
-const hoveredInfo = ref<{ title: string; lines: string[] } | null>(null);
-const infoPopoverPos = ref({ x: 0, y: 0 });
-
-function showInfo(e: MouseEvent, title: string, lines: string[]) {
-    hoveredInfo.value = { title, lines };
-    infoPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
-}
-
-function hideInfo() {
-    hoveredInfo.value = null;
-}
+const { hoveredInfo, infoPopoverPos, showInfo, hideInfo } = useHoverPopover();
 
 function showCapPopover(e: MouseEvent, detail: PropertyTaxAssessmentDetail) {
     showInfo(e, 'Topes aplicados', buildCapAndMinValueLines(detail));
@@ -37,27 +27,26 @@ function formatRateValueWithDivisor(detail: PropertyTaxAssessmentDetail): string
     return buildRateValueLabel(detail.concept_rate, formatFloat);
 }
 
-const selectedYears = ref<number[]>([]);
+/** Fiscal years ticked in the table; bind it to read or preset the selection. */
+const selectedYears = defineModel<number[]>('selectedYears', { default: () => [] });
 
 function toggleYear(year: number) {
     const idx = selectedYears.value.indexOf(year);
-    if (idx === -1) {
-        selectedYears.value.push(year);
-    } else {
-        selectedYears.value.splice(idx, 1);
-    }
+    selectedYears.value = idx === -1
+        ? [...selectedYears.value, year]
+        : selectedYears.value.filter(selected => selected !== year);
 }
 
 const allSelected = computed(() =>
-    assessments.data.length > 0 && assessments.data.every(a => selectedYears.value.includes(a.fiscal_year)),
+    assessments.length > 0 && assessments.every(a => selectedYears.value.includes(a.fiscal_year)),
 );
 
 function toggleAll() {
-    selectedYears.value = allSelected.value ? [] : assessments.data.map(a => a.fiscal_year);
+    selectedYears.value = allSelected.value ? [] : assessments.map(a => a.fiscal_year);
 }
 
 const selectedTotals = computed(() => {
-    const selected = assessments.data.filter(a => selectedYears.value.includes(a.fiscal_year));
+    const selected = assessments.filter(a => selectedYears.value.includes(a.fiscal_year));
 
     return {
         count: selected.length,
@@ -74,7 +63,7 @@ function formatSelectedTotal(value: number): string {
 </script>
 
 <template>
-    <div class="card-pub p-3 mb-3 assessment-totals-card">
+    <div v-if="selectable" class="card-pub p-3 mb-3 assessment-totals-card">
         <div class="row g-3">
             <div class="col-6 col-md">
                 <label class="field-label mb-1">Vigencias seleccionadas</label>
@@ -104,7 +93,7 @@ function formatSelectedTotal(value: number): string {
             <table class="table table-pub table-hover align-middle">
                 <thead>
                     <tr>
-                        <th style="width: 2.25rem;">
+                        <th v-if="selectable" style="width: 2.25rem;">
                             <input
                                 type="checkbox"
                                 class="form-check-input"
@@ -122,9 +111,9 @@ function formatSelectedTotal(value: number): string {
                     </tr>
                 </thead>
                 <tbody>
-                    <template v-for="assessment in assessments.data" :key="assessment.id">
+                    <template v-for="assessment in assessments" :key="assessment.id">
                         <tr>
-                            <td>
+                            <td v-if="selectable">
                                 <input
                                     type="checkbox"
                                     class="form-check-input"
@@ -154,7 +143,7 @@ function formatSelectedTotal(value: number): string {
                             :key="detail.id"
                             class="table-pub-row-detail"
                         >
-                            <td></td>
+                            <td v-if="selectable"></td>
                             <td class="ps-3">
                                 <i class="bi bi-arrow-return-right opacity-50"></i>
                             </td>
@@ -194,10 +183,6 @@ function formatSelectedTotal(value: number): string {
                 </tbody>
             </table>
         </div>
-    </div>
-
-    <div class="pagination-priv mt-3">
-        <LengthAwarePaginatorLinks :paginator="assessments"></LengthAwarePaginatorLinks>
     </div>
 
     <Teleport to="body">

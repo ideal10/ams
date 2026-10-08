@@ -134,6 +134,7 @@ class PropertyTaxCalculationService
                 'interest' => $this->toNullableDecimalString($detail->interest),
                 'interest_discount' => $this->toNullableDecimalString($detail->interest_discount),
                 'total' => $this->toNullableDecimalString($detail->total),
+                'applied_caps' => $detail->applied_caps === null ? null : json_encode($detail->applied_caps),
                 'concept_rate_id' => $detail->concept_rate_id,
                 'assessment_id' => $detail->assessment_id,
                 'created_at' => $now,

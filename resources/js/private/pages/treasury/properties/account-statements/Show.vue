@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import AssessmentDetailRow from '@/private/pages/treasury/properties/pieces/AssessmentDetailRow.vue';
+import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
 import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
@@ -48,47 +48,11 @@ const { property, account_statement, lookups } = defineProps<{
             </div>
         </div>
 
-        <div v-if="account_statement.assessments?.length" class="card">
-            <div class="card-header">Liquidaciones incluidas</div>
-            <div v-for="a in account_statement.assessments" :key="a.id" class="border-bottom">
-                <div class="px-3 pt-3 pb-1 d-flex justify-content-between align-items-center">
-                    <strong>Vigencia {{ a.fiscal_year }}</strong>
-                    <span class="fw-bold">{{ formatCurrency(a.total) }}</span>
-                </div>
-                <div v-if="a.details?.length" class="table-pub-wrapper">
-                    <div class="table-responsive">
-                        <table class="table table-pub table-hover align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Concepto</th>
-                                    <th class="text-end">Valor</th>
-                                    <th class="text-end">Interés</th>
-                                    <th class="text-end">Dto. interés</th>
-                                    <th class="text-end">Dto. incentivo</th>
-                                    <th class="text-end">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <AssessmentDetailRow
-                                    v-for="d in a.details"
-                                    :key="d.id"
-                                    :detail="d"
-                                    :lookups="lookups"
-                                ></AssessmentDetailRow>
-                            </tbody>
-                            <tfoot class="table-secondary">
-                                <tr>
-                                    <td colspan="2"><small class="text-muted">Subtotales</small></td>
-                                    <td class="text-end">{{ formatCurrency(a.total_interest) }}</td>
-                                    <td class="text-end">{{ formatCurrency(a.total_interest_discount) }}</td>
-                                    <td class="text-end">{{ formatCurrency(a.total_incentive_discount) }}</td>
-                                    <td class="text-end fw-bold">{{ formatCurrency(a.total) }}</td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <AssessmentLiquidationTable
+            v-if="account_statement.assessments?.length"
+            :assessments="account_statement.assessments"
+            :lookups
+            :selectable="false"
+        ></AssessmentLiquidationTable>
     </Layout>
 </template>

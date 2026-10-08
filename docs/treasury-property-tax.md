@@ -327,7 +327,10 @@ record's cached `rate_per_mille` (populated by `MigrateDFU` from legacy
 `ConceptRate` above, falling back to the configured rate only when
 `rate_per_mille` is null. This is inverted from the intended permanent
 design — while property concept rate configuration is being corrected, the
-legacy/cached per-mille values are trusted over it. See the `HOTFIX` comment
+legacy/cached per-mille values are trusted over it. **Before any staging or
+production run on imported data**, sample about 20 properties (mixed strata,
+prior-year debt) and compare their 0.2 assessments with the v0.1 liquidations;
+the hotfix has no removal date yet, so set one once the sample matches. See the `HOTFIX` comment
 in `resolve()` for the revert plan.
 
 Incentive discount behavior:

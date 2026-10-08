@@ -50,6 +50,7 @@ class EnsureFinancieroServiceToken extends Command
             'property-tax:read',
             'property-tax:write',
             'payroll:read',
+            'payroll:write',
             'embed-login:write',
         ])->plainTextToken;
 
