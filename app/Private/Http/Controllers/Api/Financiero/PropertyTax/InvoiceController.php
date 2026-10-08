@@ -17,7 +17,8 @@ class InvoiceController extends Controller
     {
         $request->user()->tokenCan('property-tax:write') || abort(403);
 
-        $invoice = Invoice::where('consecutive', $consecutive)->firstOrFail();
+        // withTrashed: financiero retries an annulment it did not see succeed, and the repeat must not 404.
+        $invoice = Invoice::withTrashed()->where('consecutive', $consecutive)->firstOrFail();
 
         if (! $invoice->trashed()) {
             $invoice->delete();
