@@ -32,6 +32,8 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = self::RUN_TIMEOUT_SECONDS;
 
+    public int $tries = 1;
+
     public int $concatenationChunkSize = 100;
 
     public function __construct(
