@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-alpine AS vendor
+FROM php:8.5-fpm-alpine AS vendor
 
 WORKDIR /app
 
@@ -36,7 +36,7 @@ COPY package*.json ./
 RUN npm ci
 RUN npm run build
 
-FROM dunglas/frankenphp:php8.4-alpine
+FROM dunglas/frankenphp:php8.5-alpine
 
 WORKDIR /app
 
