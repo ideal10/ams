@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { Link, router, useHttp } from '@inertiajs/vue3';
 import Layout from '@/public/layouts/Default.vue';
 import PageContainer from '@/public/components/PageContainer.vue';
@@ -61,17 +62,7 @@ const filters = ref({
 const selectedYears = ref<number[]>([]);
 const paymentError = ref<string | null>(null);
 
-const hoveredInfo = ref<{ title: string; lines: string[] } | null>(null);
-const infoPopoverPos = ref({ x: 0, y: 0 });
-
-function showInfo(e: MouseEvent, title: string, lines: string[]) {
-    hoveredInfo.value = { title, lines };
-    infoPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
-}
-
-function hideInfo() {
-    hoveredInfo.value = null;
-}
+const { hoveredInfo, infoPopoverPos, showInfo, hideInfo } = useHoverPopover();
 
 function showCapPopover(e: MouseEvent, detail: PropertyTaxAssessmentDetail) {
     showInfo(e, 'Topes aplicados', buildCapAndMinValueLines(detail));

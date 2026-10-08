@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { formatCurrency, formatFloat } from '@/private/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
@@ -10,17 +10,7 @@ const { detail, lookups } = defineProps<{
     lookups: PropertyTaxModifierLookups;
 }>();
 
-const hoveredInfo = ref<{ title: string; lines: string[] } | null>(null);
-const infoPopoverPos = ref({ x: 0, y: 0 });
-
-function showInfo(e: MouseEvent, title: string, lines: string[]) {
-    hoveredInfo.value = { title, lines };
-    infoPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
-}
-
-function hideInfo() {
-    hoveredInfo.value = null;
-}
+const { hoveredInfo, infoPopoverPos, showInfo, hideInfo } = useHoverPopover();
 
 function showCapPopover(e: MouseEvent) {
     showInfo(e, 'Topes aplicados', buildCapAndMinValueLines(detail));
