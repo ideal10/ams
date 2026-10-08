@@ -226,6 +226,62 @@ class InvoiceControllerTest extends TenantTestCase
         $this->assertTrue($detail->min_value_applied);
     }
 
+    public function test_store_requires_at_least_one_selected_year(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.invoices.store', $property), ['years' => []])
+            ->assertSessionHasErrors('years');
+
+        $this->assertSame(0, Invoice::count());
+    }
+
+    public function test_store_generates_the_invoice_for_the_selected_years(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.invoices.store', $property), ['years' => [2026]])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame([2026], Invoice::first()->assessments->pluck('fiscal_year')->map(fn ($year) => (int) $year)->all());
+    }
+
+    public function test_store_ignores_years_that_were_not_selected(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.invoices.store', $property), ['years' => [2025]])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame(0, Invoice::first()->assessments->count());
+    }
+
+    public function test_store_reports_the_pending_invoice_that_overlaps_the_selected_years(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = $this->makeBillableProperty2026();
+        $url = route('private.treasury.properties.invoices.store', $property);
+
+        $this->actingAs($this->user, 'private')->post($url, ['years' => [2026]]);
+        Invoice::query()->update(['due_date' => now()->addDays(10)]);
+
+        $this->actingAs($this->user, 'private')
+            ->post($url, ['years' => [2026]])
+            ->assertSessionHasErrors('error');
+
+        $this->assertSame(1, Invoice::count());
+    }
+
     /**
      * The create page picks years out of the property's whole debt, so the
      * assessments arrive as one list (a paginated one lost the totals of

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { formatCurrency, formatFloat } from '@/private/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
@@ -27,15 +27,14 @@ function formatRateValueWithDivisor(detail: PropertyTaxAssessmentDetail): string
     return buildRateValueLabel(detail.concept_rate, formatFloat);
 }
 
-const selectedYears = ref<number[]>([]);
+/** Fiscal years ticked in the table; bind it to read or preset the selection. */
+const selectedYears = defineModel<number[]>('selectedYears', { default: () => [] });
 
 function toggleYear(year: number) {
     const idx = selectedYears.value.indexOf(year);
-    if (idx === -1) {
-        selectedYears.value.push(year);
-    } else {
-        selectedYears.value.splice(idx, 1);
-    }
+    selectedYears.value = idx === -1
+        ? [...selectedYears.value, year]
+        : selectedYears.value.filter(selected => selected !== year);
 }
 
 const allSelected = computed(() =>

@@ -101,8 +101,16 @@ class InvoiceController extends Controller
 
     public function store(Request $request, Property $property): RedirectResponse
     {
+        $validated = $request->validate([
+            'years' => 'required|array|min:1',
+            'years.*' => 'integer|min:2000|max:2100',
+        ]);
+
         try {
-            $invoice = $this->documentService->generateAndPersistInvoiceForProperty($property);
+            $invoice = $this->documentService->generateAndPersistInvoiceForProperty(
+                property: $property,
+                filter_years: array_map('intval', $validated['years']),
+            );
         } catch (PropertyTaxPendingInvoiceOverlapException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         } catch (PropertyTaxCalculationException $e) {
