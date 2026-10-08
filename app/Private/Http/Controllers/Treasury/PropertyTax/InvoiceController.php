@@ -93,7 +93,7 @@ class InvoiceController extends Controller
             'property' => $property,
             'records' => $records,
             'owners' => $owners,
-            'assessments' => $assessments->values(),
+            'assessments' => $assessments->sortByDesc('fiscal_year')->values(),
             'assessment_date' => now(),
             'lookups' => $this->propertyTaxLookups(),
         ]);
