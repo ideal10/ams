@@ -25,7 +25,7 @@ use Tighten\Ziggy\Ziggy;
 Route::name('v1.')->prefix('v1')->group(function () {
     Route::get('ziggy', fn () => response()->json(new Ziggy))->name('ziggy');
 
-    Route::prefix('electronic-payments')->name('electronic-payments.')->middleware('throttle:financiero-api')->group(function () {
+    Route::prefix('electronic-payments')->name('electronic-payments.')->middleware('throttle:payment-gateways')->group(function () {
         Route::post('ecollect/{electronicPayment}/webhook', EcollectWebhookController::class)->name('ecollect.webhook');
         Route::post('wompi/{electronicPayment}/webhook', WompiWebhookController::class)->name('wompi.webhook');
     });
@@ -34,7 +34,7 @@ Route::name('v1.')->prefix('v1')->group(function () {
     // confirmed directly that auth on these endpoints is optional and
     // typically left unimplemented by integrators. See
     // docs/treasury-property-tax.md "eCollect ERP Agent (inbound)".
-    Route::prefix('ecollect')->name('ecollect.')->middleware('throttle:financiero-api')->group(function () {
+    Route::prefix('ecollect')->name('ecollect.')->middleware('throttle:payment-gateways')->group(function () {
         Route::post('invoices/query', [InvoiceQueryController::class, 'store'])->name('invoices.query');
         Route::post('payments', [PaymentNotificationController::class, 'store'])->name('payments.store');
     });
