@@ -516,7 +516,7 @@ regulares a la vez" en v0.2 por diseño, no por descuido.
 
 ## 3. Flujos de Pago
 
-### PARCIAL — Webhooks de Wompi / Ecollect
+### CERRADO — Webhooks de Wompi / Ecollect
 
 **v0.1:** Los controladores de webhook manejaban las máquinas de estado de
 la transacción y disparaban asientos contables. Las rutas estaban activas.
@@ -524,8 +524,8 @@ la transacción y disparaban asientos contables. Las rutas estaban activas.
 **v0.2 (actualizado 2026-07-20):** Consolidado en un único
 `App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController`
 (namespace correcto, resolvió el problema anterior de namespace equivocado)
-conectado a `POST /private/api/v1/electronic-payments/webhook`
-(`private.api.v1.electronic-payments.webhook`).
+reemplazado por un webhook específico por pasarela, con la ULID del
+`ElectronicPayment`: `POST /private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`.
 
 - **Ecollect: CERRADO.** `EcollectElectronicPaymentService::createTransaction()`
   ahora fija activamente `redirect_url`/`webhook_url` (antes comentado).
@@ -534,13 +534,13 @@ conectado a `POST /private/api/v1/electronic-payments/webhook`
   `b23a9c32`, 2026-07-15) — `service_data` ahora se persiste en la misma
   escritura que transiciona el estado, y también en el camino de captura de
   errores. Prueba: `tests/Public/Feature/ElectronicPaymentTest.php`.
-- **Wompi: aún abierto.** `WompiElectronicPaymentService::updateElectronicPayment()`
-  todavía tiene un cuerpo vacío. `createElectronicPayment()` está
-  implementado.
-
-**Corrección:** Implementar
-`WompiElectronicPaymentService::updateElectronicPayment()` para alcanzar
-paridad con el camino de Ecollect.
+- **Wompi: CERRADO.** `WompiElectronicPaymentService::updateTransaction()`
+  verifica localmente el checksum del evento, compara la referencia con el
+  pago y mapea el estado. Ambas pasarelas ahora también comparan el monto
+  reportado con el del pago antes de marcarlo pagado (2026-10-08), y
+  `ElectronicPayment::updateStatus()` relee el estado guardado bajo un bloqueo
+  de fila para que las notificaciones duplicadas liquiden una sola vez.
+  Pruebas: `tests/Private/Unit/ElectronicPaymentServiceTest.php`.
 
 ---
 
@@ -951,7 +951,7 @@ entonces se ha construido (commit `6fee31ab`, 2026-07-15):
 | Callable de filtro `appraisalInFiscalUnitRange` | Cubierto (2026-07-27) — `TreasuryCalculationTest`, también corrigió un bug real en el propio callable, ver §9 |
 | Interacción HTTP de Ecollect (mockeada) | Cubierto — `ElectronicPaymentServiceTest`/`ElectronicPaymentTest` ahora usan `Http::fake()`, confirmado 2026-07-27 (esta fila decía antes, incorrectamente, "sin prueba — llamada real inestable" para ambos procesadores) |
 | Interacción HTTP de Wompi (mockeada) | **Sin prueba** — solo está cubierta la validación del constructor; sigue siendo una brecha real, confirmado aún abierto 2026-07-27 |
-| Webhook `updateElectronicPayment()` de Wompi | **Sin prueba** — el propio método es un stub vacío, ver §3 |
+| Webhook `updateTransaction()` de Wompi | Cubierto — checksum válido/inválido, referencia distinta, monto distinto (`ElectronicPaymentServiceTest`) |
 | Comportamiento de cálculo y anulación de `Agreement`/`AgreementInstallment`/`AgreementPayment` | **Solo cubierto vía la prueba de feature de la API de Financiero** — no hay una prueba unitaria dedicada para la lógica de división en cuotas en `createAgreementFromAccountStatement()`. Nota (2026-07-27): "división en cuotas" es un nombre inapropiado — las cuotas las suministra financiero como llamador, no las calcula AMS; ver §9. |
 | Autenticación real por bearer-token del guard `financiero_service` (no `Sanctum::actingAs()`) | Cubierto (2026-07-27) — `tests/Private/Feature/PropertySearchControllerTest.php`, ver §9 para el bug real que esto atrapó |
 | Verificación de ability de `EmbedTokenController` | Cubierto (2026-07-27) — `EmbedTokenControllerTest::test_forbids_token_without_embed_login_ability` |
@@ -1362,8 +1362,8 @@ la prueba).
 - [x] Conectar el controlador de webhook de Ecollect (namespace corregido,
   ruta conectada, verificación de token + persistencia de service_data
   agregadas el 2026-07-15)
-- [ ] Implementar `WompiElectronicPaymentService::updateElectronicPayment()`
-  (todavía un stub vacío — único punto de webhook restante)
+- [x] Implementar el manejador de webhook de Wompi
+  (`WompiElectronicPaymentService::updateTransaction()`, con verificación de checksum y monto)
 - [ ] Eliminar los controladores de Nuvei y `Review.vue` (descartado
   intencionalmente)
 - [x] Eliminar `FacturaMasivaController` y `CarteraPredialController`
