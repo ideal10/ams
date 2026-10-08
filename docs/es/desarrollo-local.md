@@ -7,7 +7,7 @@ No es una guía de despliegue — para eso ver [`despliegue.md`](./despliegue.md
 
 **Backend:**
 
-- PHP 8.4;
+- PHP 8.5;
 - Laravel 13;
 - MariaDB como base de datos principal;
 - Stancl Tenancy para multi-tenancy;

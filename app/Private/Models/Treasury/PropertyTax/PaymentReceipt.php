@@ -5,12 +5,14 @@ namespace App\Private\Models\Treasury\PropertyTax;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\PrivateUser;
 use App\Private\Services\Treasury\PaymentReconciliationService;
+use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Property Tax Payment Receipt
@@ -32,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class PaymentReceipt extends Model
 {
-    use HasFactory, HasUlids;
+    use HasConsecutive, HasFactory, HasUlids;
 
     protected $table = 'property_tax_payment_receipts';
 
@@ -58,19 +60,21 @@ class PaymentReceipt extends Model
 
     public static function record(Model $payable, float $amount, ?string $ip = null, ?string $privateUserId = null): self
     {
-        $receipt = new self([
-            'consecutive' => ((int) static::max('consecutive')) + 1,
-            'amount' => $amount,
-            'ip' => $ip,
-            'private_user_id' => $privateUserId,
-        ]);
+        return DB::transaction(function () use ($payable, $amount, $ip, $privateUserId) {
+            $receipt = new self([
+                'consecutive' => static::nextConsecutive(),
+                'amount' => $amount,
+                'ip' => $ip,
+                'private_user_id' => $privateUserId,
+            ]);
 
-        $receipt->payable()->associate($payable);
-        $receipt->save();
+            $receipt->payable()->associate($payable);
+            $receipt->save();
 
-        app(PaymentReconciliationService::class)->markPaid($payable);
+            app(PaymentReconciliationService::class)->markPaid($payable);
 
-        return $receipt;
+            return $receipt;
+        });
     }
 
     public function reverse(): void

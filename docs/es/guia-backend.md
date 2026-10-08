@@ -166,7 +166,7 @@ Ejemplos actuales:
 - `PropertyTaxDocumentGenerationService`;
 - `ElectronicPaymentService` (con las implementaciones de proveedor
   `WompiElectronicPaymentService` y `EcollectElectronicPaymentService`);
-- `FinancieroAudit` (bridge legacy, mantenido durante el refactor de auth);
+- `FinancieroPayrollSheetAudit` (entradas de auditoría de planillas, vía `FinancieroApiClient`);
 - `FinancieroPropertyTaxAssessmentStorage` (bridge legacy).
 
 Usar un servicio cuando:

@@ -12,10 +12,10 @@ Coolify-specific guidance where it differs from the defaults.
 The production Dockerfile lives at `docker/deploy/Dockerfile`. It is a
 multi-stage build:
 
-1. **vendor stage** (`php:8.4-fpm-alpine`): installs PHP extensions, Composer
+1. **vendor stage** (`php:8.5-fpm-alpine`): installs PHP extensions, Composer
    dependencies, runs `php artisan wayfinder:generate`, installs Node/npm,
    builds frontend assets with `npm run build`.
-2. **final stage** (`dunglas/frankenphp:php8.4-alpine`): copies vendor and
+2. **final stage** (`dunglas/frankenphp:php8.5-alpine`): copies vendor and
    built assets from stage 1, copies source code, caches views with
    `php artisan view:cache`, installs WeasyPrint and Puppeteer/Chromium for
    PDF generation.
@@ -291,8 +291,14 @@ Queue workers pick up jobs dispatched by tenant operations:
 Default queue worker config:
 
 ```sh
-php artisan queue:work --sleep=3 --tries=3
+php artisan queue:work --timeout=10850 --sleep=3 --tries=3
 ```
+
+The mass-generation and import jobs declare a 10800s `$timeout`, are
+`ShouldBeUnique` and run with `$tries = 1` (a retry would restart from scratch and
+duplicate documents). A connection's `retry_after` must stay above the longest job
+timeout, otherwise a second worker re-runs a job that is still running. The Redis
+connections read it from `REDIS_QUEUE_RETRY_AFTER` (default `11000`).
 
 Adjust `--tries` and `--timeout` based on the longest expected job. Mass
 generation jobs can take several minutes for large tenants.

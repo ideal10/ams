@@ -9,19 +9,29 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Throwable;
 
-class GenerateMassAccountStatements implements ShouldQueue
+class GenerateMassAccountStatements implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 10800;
 
+    public int $uniqueFor = 10800;
+
+    public int $tries = 1;
+
     public function __construct(public MassAccountStatementGeneration $massAccountStatementGeneration) {}
+
+    public function uniqueId(): string
+    {
+        return $this->massAccountStatementGeneration->id;
+    }
 
     public function handle(PropertyTaxDocumentGenerationService $documentService): void
     {

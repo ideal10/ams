@@ -26,11 +26,11 @@ const { property, invoices } = defineProps<{
                 <thead>
                     <tr>
                         <th>#</th>
-                        <th>Vigencias</th>
+                        <th>Fecha de Elaboración</th>
                         <th>Total</th>
-                        <th>Vence</th>
+                        <th>Pague Hasta</th>
                         <th>Estado</th>
-                        <th></th>
+                        <th>Acción</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -40,7 +40,7 @@ const { property, invoices } = defineProps<{
                     <tr v-for="invoice in invoices.data" :key="invoice.id"
                         :class="{ 'table-secondary': invoice.deleted_at }">
                         <td>{{ invoice.consecutive }}</td>
-                        <td>{{ invoice.years?.join(', ') }}</td>
+                        <td>{{ formatDate(invoice.created_at) }}</td>
                         <td>{{ formatCurrency(invoice.amount) }}</td>
                         <td>{{ formatDate(invoice.due_date) }}</td>
                         <td>

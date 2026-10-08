@@ -133,7 +133,7 @@ class PersuasiveInvoiceController extends Controller
      */
     protected function viewData(Property $property, PersuasiveInvoice $persuasiveInvoice): array
     {
-        $persuasiveInvoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
+        $persuasiveInvoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property', 'generation');
 
         return [
             'invoice' => $persuasiveInvoice,

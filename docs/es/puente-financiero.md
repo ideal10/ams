@@ -23,8 +23,10 @@ Existen dos direcciones independientes, cada una con su propia autenticación:
    a la API JSON `/private/api/financiero/*` de AMS para datos de impuesto
    predial y nómina que ahora viven en AMS.
 2. **AMS → financiero**: AMS llama a un pequeño conjunto de endpoints que
-   financiero todavía expone, para datos que aún no se han migrado (p. ej.
-   `FinancieroAudit`, `FinancieroTreasuryParameters`).
+   financiero todavía expone, para datos que aún no se han migrado
+   (`FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`) y para
+   registrar comprobantes contables en él (`FinancieroForgivenessVoucher`,
+   `FinancieroElectronicPaymentVoucher`).
 
 También existe un **flujo de embed**: financiero renderiza páginas de AMS
 dentro de un iframe para que el personal no necesite dos UIs separadas
@@ -38,7 +40,9 @@ durante la migración.
   `App\Models\FinancieroServicePrincipal` — un modelo del esquema
   **central**, una fila por tenant, usando `HasApiTokens` de Sanctum. Los
   tokens llevan abilities delimitadas: `property-tax:read`,
-  `property-tax:write`, `payroll:read`.
+  `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`.
+  Un principal solo funciona en el host del tenant para el que fue acuñado
+  (`EnsureFinancieroPrincipalBelongsToTenant`).
 - Cada acción de controlador del bridge verifica su ability explícitamente,
   p. ej. `$request->user()->tokenCan('property-tax:read') || abort(403);` —
   el guard por sí solo no implica una ability.
@@ -91,7 +95,10 @@ durante la migración.
 
 - `FinancieroApiClient` (cliente HTTP, no acceso directo a BD) es el
   equivalente del lado AMS para llamadas en la dirección contraria.
-  Actualmente respalda a `FinancieroAudit` y `FinancieroTreasuryParameters`.
+  Actualmente respalda a `FinancieroTreasuryParameters` (`/treasury-parameters`),
+  `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
+  `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) y
+  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`).
   Seguir el mismo patrón de client-wrapper usado allí para cualquier nueva
   llamada AMS → financiero — no agregar un nuevo sitio de llamada a
   `Tenant::legacyDatabase()`; ese mecanismo se está eliminando gradualmente
@@ -193,5 +200,5 @@ esto; no agregar un nuevo sitio de llamada sin protección.
    para el patrón actual) que llame primero a `ams_require_inbound_token()`,
    antes de tocar cualquier dato del request.
 2. Hacer que `FinancieroApiClient` (lado AMS) lo llame, siguiendo el patrón
-   existente de `FinancieroAudit`/`FinancieroTreasuryParameters` en lugar de
+   existente de `FinancieroTreasuryParameters`/`FinancieroPayrollSheetAudit` en lugar de
    agregar una nueva lectura directa con `Tenant::legacyDatabase()`.

@@ -6,12 +6,14 @@ use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\PrivateUser;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use App\Private\Support\Money\MoneyFactory;
+use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
 use Money\Money;
 
 /**
@@ -35,7 +37,7 @@ use Money\Money;
  */
 class AgreementPayment extends Model
 {
-    use HasFactory, HasUlids;
+    use HasConsecutive, HasFactory, HasUlids;
 
     protected $table = 'property_tax_agreement_payments';
 
@@ -78,38 +80,40 @@ class AgreementPayment extends Model
         ?string $ip = null,
         ?string $privateUserId = null,
     ): self {
-        $amount = array_sum($installmentAmounts);
+        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $privateUserId) {
+            $amount = array_sum($installmentAmounts);
 
-        $payment = new self([
-            'agreement_id' => $agreement->id,
-            'consecutive' => ((int) static::max('consecutive')) + 1,
-            'amount' => $amount,
-            'ip' => $ip,
-            'private_user_id' => $privateUserId,
-        ]);
-        $payment->save();
+            $payment = new self([
+                'agreement_id' => $agreement->id,
+                'consecutive' => static::nextConsecutive(),
+                'amount' => $amount,
+                'ip' => $ip,
+                'private_user_id' => $privateUserId,
+            ]);
+            $payment->save();
 
-        foreach ($installmentAmounts as $installmentId => $installmentAmount) {
-            $payment->installments()->attach($installmentId, ['amount' => $installmentAmount]);
-        }
-
-        $installments = $agreement->installments()->whereIn('id', array_keys($installmentAmounts))->get();
-
-        foreach ($installments as $installment) {
-            $covered = $installment->payments()
-                ->whereNull('property_tax_agreement_payments.reversed_at')
-                ->sum('property_tax_agreement_payment_installments.amount');
-
-            if (bccomp((string) $covered, MoneyFactory::toDecimalString($installment->amount), 2) >= 0) {
-                $installment->forceFill(['paid_at' => $installment->paid_at ?? now()])->save();
+            foreach ($installmentAmounts as $installmentId => $installmentAmount) {
+                $payment->installments()->attach($installmentId, ['amount' => $installmentAmount]);
             }
-        }
 
-        if ($agreement->installments()->whereNull('paid_at')->doesntExist()) {
-            app(PaymentReconciliationService::class)->markPaid($agreement);
-        }
+            $installments = $agreement->installments()->whereIn('id', array_keys($installmentAmounts))->get();
 
-        return $payment;
+            foreach ($installments as $installment) {
+                $covered = $installment->payments()
+                    ->whereNull('property_tax_agreement_payments.reversed_at')
+                    ->sum('property_tax_agreement_payment_installments.amount');
+
+                if (bccomp((string) $covered, MoneyFactory::toDecimalString($installment->amount), 2) >= 0) {
+                    $installment->forceFill(['paid_at' => $installment->paid_at ?? now()])->save();
+                }
+            }
+
+            if ($agreement->installments()->whereNull('paid_at')->doesntExist()) {
+                app(PaymentReconciliationService::class)->markPaid($agreement);
+            }
+
+            return $payment;
+        });
     }
 
     public function reverse(): void

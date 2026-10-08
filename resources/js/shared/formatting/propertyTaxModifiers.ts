@@ -36,7 +36,7 @@ export const capTypeShortLabels: Record<string, string> = {
 
 export const rateSettingTypeLabels: Record<string, string> = {
     property: 'Predial',
-    fire_department: 'Bomberos',
+    fire_department: 'Bomberil',
     environmental: 'Ambiental',
     street_lighting: 'Alumbrado Público',
 };

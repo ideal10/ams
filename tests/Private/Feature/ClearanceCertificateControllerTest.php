@@ -56,6 +56,25 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         );
     }
 
+    public function test_global_index_renders_with_property_owner_and_record_data(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '123456789'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'address' => 'Calle Falsa 123'])
+            ->create();
+        ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.clearance_certificates.index'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/clearance-certificates/Index')
+            ->where('clearanceCertificates.data.0.property.latest_main_owner.name', 'Juan Pérez')
+            ->where('clearanceCertificates.data.0.property.latest_record.address', 'Calle Falsa 123')
+        );
+    }
+
     public function test_create_renders(): void
     {
         $response = $this->actingAs($this->user, 'private')

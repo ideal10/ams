@@ -32,7 +32,9 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = self::RUN_TIMEOUT_SECONDS;
 
-    public int $concatenationChunkSize = 50;
+    public int $tries = 1;
+
+    public int $concatenationChunkSize = 100;
 
     public function __construct(
         public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
@@ -48,7 +50,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
     {
         $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
-        $now = $this->now ?? now();
+        $now = $this->now ?? $batch->created_at;
         $disk = Storage::disk('local');
 
         $query = Property::query()
@@ -92,6 +94,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
                 $persuasiveInvoice->created_at = $batch->created_at;
                 $persuasiveInvoice->save();
+                $persuasiveInvoice->setRelation('generation', $batch);
 
                 $entry = [
                     'invoice' => $persuasiveInvoice,
@@ -193,57 +196,82 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
     /**
      * Concatenate PDFs page-by-page via FPDI so dompdf never renders all invoices at once.
      *
-     * Source files are merged in small chunks, each chunk flushed to a fresh
-     * intermediate file on disk before the next chunk starts. A single long-lived
-     * Fpdi instance would otherwise (a) keep a file handle open per source PDF for
-     * the whole run, exhausting the process' file descriptor limit on large
-     * batches, and (b) accumulate every page of every invoice in memory before the
-     * final Output() call, exhausting available memory.
+     * Runs in two passes so no invoice page is ever re-imported as a page of an
+     * already-merged document:
+     *
+     * 1. Source files are merged in small chunks, each chunk flushed to its own
+     *    intermediate file on disk. Each source PDF is imported exactly once here.
+     * 2. The intermediate files are merged once more into the final output, each
+     *    imported exactly once.
+     *
+     * Every invoice therefore ends up nested exactly two Form XObjects deep,
+     * regardless of how many chunks it took to get there. A single long-lived
+     * Fpdi instance across all invoices, or re-feeding a chunk's own output back
+     * into itself as a source page, would otherwise (a) keep a file handle open
+     * per source PDF for the whole run, exhausting the process' file descriptor
+     * limit on large batches, (b) accumulate every page of every invoice in
+     * memory before the final Output() call, exhausting available memory, and/or
+     * (c) wrap earlier chunks' pages in one more nested transparency-group Form
+     * XObject per subsequent chunk, producing PDFs that only lenient readers
+     * (e.g. Firefox) can open.
      *
      * @param  string[]  $pdfPaths
      */
     private function concatenatePdfs(array $pdfPaths, string $outputPath): void
     {
-        $chunkSize = $this->concatenationChunkSize;
-        $previousOutput = null;
+        $chunkPaths = [];
         $chunkIndex = 0;
 
-        foreach (array_chunk($pdfPaths, $chunkSize) as $chunk) {
+        foreach (array_chunk($pdfPaths, $this->concatenationChunkSize) as $chunk) {
             $chunkIndex++;
             $fpdi = new Fpdi;
 
-            if ($previousOutput !== null) {
-                $chunk = [$previousOutput, ...$chunk];
-            }
-
             foreach ($chunk as $pdfPath) {
-                $pageCount = $fpdi->setSourceFile($pdfPath);
-
-                for ($page = 1; $page <= $pageCount; $page++) {
-                    $template = $fpdi->importPage($page);
-                    $size = $fpdi->getTemplateSize($template);
-
-                    $fpdi->AddPage(
-                        ($size['width'] > $size['height']) ? 'L' : 'P',
-                        [$size['width'], $size['height']]
-                    );
-
-                    $fpdi->useTemplate($template);
-                }
+                $this->importPdfPages($fpdi, $pdfPath);
             }
 
             $chunkOutput = $outputPath.'.part'.$chunkIndex;
             $fpdi->Output($chunkOutput, 'F');
             unset($fpdi);
 
-            if ($previousOutput !== null) {
-                unlink($previousOutput);
-            }
-
-            $previousOutput = $chunkOutput;
+            $chunkPaths[] = $chunkOutput;
             gc_collect_cycles();
         }
 
-        rename($previousOutput, $outputPath);
+        if (count($chunkPaths) === 1) {
+            rename($chunkPaths[0], $outputPath);
+
+            return;
+        }
+
+        $fpdi = new Fpdi;
+
+        foreach ($chunkPaths as $chunkPath) {
+            $this->importPdfPages($fpdi, $chunkPath);
+        }
+
+        $fpdi->Output($outputPath, 'F');
+        unset($fpdi);
+
+        foreach ($chunkPaths as $chunkPath) {
+            unlink($chunkPath);
+        }
+    }
+
+    private function importPdfPages(Fpdi $fpdi, string $pdfPath): void
+    {
+        $pageCount = $fpdi->setSourceFile($pdfPath);
+
+        for ($page = 1; $page <= $pageCount; $page++) {
+            $template = $fpdi->importPage($page);
+            $size = $fpdi->getTemplateSize($template);
+
+            $fpdi->AddPage(
+                ($size['width'] > $size['height']) ? 'L' : 'P',
+                [$size['width'], $size['height']]
+            );
+
+            $fpdi->useTemplate($template);
+        }
     }
 }

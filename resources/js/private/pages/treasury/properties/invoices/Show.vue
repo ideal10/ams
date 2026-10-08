@@ -2,14 +2,17 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import AssessmentDetailRow from '@/private/pages/treasury/properties/pieces/AssessmentDetailRow.vue';
 import { download, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { formatDate, formatCurrency } from '@/private/formatting';
+import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
 
-const { property, invoice } = defineProps<{
+const { property, invoice, lookups } = defineProps<{
     property: Property;
     invoice: PropertyTaxInvoice;
+    lookups: PropertyTaxModifierLookups;
 }>();
 </script>
 
@@ -66,43 +69,38 @@ const { property, invoice } = defineProps<{
                     <strong>Vigencia {{ a.fiscal_year }}</strong>
                     <span class="fw-bold">{{ formatCurrency(a.total) }}</span>
                 </div>
-                <div v-if="a.details?.length" class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Concepto</th>
-                                <th>Valor bruto</th>
-                                <th>Valor</th>
-                                <th>Dto. incentivo</th>
-                                <th>Valor neto</th>
-                                <th>Interés</th>
-                                <th>Dto. interés</th>
-                                <th>Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="d in a.details" :key="d.id">
-                                <td>{{ d.type }}</td>
-                                <td>{{ formatCurrency(d.gross_value) }}</td>
-                                <td>{{ formatCurrency(d.value) }}</td>
-                                <td>{{ formatCurrency(d.incentive_discount) }}</td>
-                                <td>{{ formatCurrency(d.net_value) }}</td>
-                                <td>{{ formatCurrency(d.interest) }}</td>
-                                <td>{{ formatCurrency(d.interest_discount) }}</td>
-                                <td class="fw-bold">{{ formatCurrency(d.total) }}</td>
-                            </tr>
-                        </tbody>
-                        <tfoot class="table-secondary">
-                            <tr>
-                                <td colspan="3"><small class="text-muted">Subtotales</small></td>
-                                <td>{{ formatCurrency(a.total_incentive_discount) }}</td>
-                                <td></td>
-                                <td>{{ formatCurrency(a.total_interest) }}</td>
-                                <td></td>
-                                <td class="fw-bold">{{ formatCurrency(a.total) }}</td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                <div v-if="a.details?.length" class="table-pub-wrapper">
+                    <div class="table-responsive">
+                        <table class="table table-pub table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Concepto</th>
+                                    <th class="text-end">Valor</th>
+                                    <th class="text-end">Interés</th>
+                                    <th class="text-end">Dto. interés</th>
+                                    <th class="text-end">Dto. incentivo</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <AssessmentDetailRow
+                                    v-for="d in a.details"
+                                    :key="d.id"
+                                    :detail="d"
+                                    :lookups="lookups"
+                                ></AssessmentDetailRow>
+                            </tbody>
+                            <tfoot class="table-secondary">
+                                <tr>
+                                    <td colspan="2"><small class="text-muted">Subtotales</small></td>
+                                    <td class="text-end">{{ formatCurrency(a.total_interest) }}</td>
+                                    <td class="text-end">{{ formatCurrency(a.total_interest_discount) }}</td>
+                                    <td class="text-end">{{ formatCurrency(a.total_incentive_discount) }}</td>
+                                    <td class="text-end fw-bold">{{ formatCurrency(a.total) }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>

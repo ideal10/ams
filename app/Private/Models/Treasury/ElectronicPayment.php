@@ -5,13 +5,15 @@ namespace App\Private\Models\Treasury;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Enums\Treasury\TransactionStatus;
-use App\Private\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Money\Money;
 
 /**
@@ -80,23 +82,37 @@ class ElectronicPayment extends Model
      * Transition status and, on a terminal outcome, reconcile the payable's
      * paid state through the shared reconciliation service (the same one
      * `PaymentReceipt` uses for cash-desk payments).
+     *
+     * The stored status is read under a row lock so two simultaneous
+     * notifications for the same payment cannot both see it as not yet
+     * succeeded and settle the payable twice. The Financiero voucher is queued
+     * and only dispatched once the transaction commits.
      */
     public function updateStatus(TransactionStatus $status): void
     {
-        $wasSucceeded = $this->status === TransactionStatus::SUCCEEDED;
+        DB::transaction(function () use ($status) {
+            $storedStatus = $this->exists
+                ? static::query()->whereKey($this->getKey())->lockForUpdate()->first(['id', 'status'])?->status
+                : null;
+            $wasSucceeded = ($storedStatus ?? $this->status) === TransactionStatus::SUCCEEDED;
 
-        $this->status = $status;
-        $this->processed_at = $status->isTerminal() ? ($this->processed_at ?? now()) : $this->processed_at;
-        $this->save();
+            $this->status = $status;
+            $this->processed_at = $status->isTerminal() ? ($this->processed_at ?? now()) : $this->processed_at;
+            $this->save();
 
-        $service = app(PaymentReconciliationService::class);
+            $service = app(PaymentReconciliationService::class);
 
-        if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
-            $service->markPaid($this->payable);
-            app(FinancieroElectronicPaymentVoucher::class)->post($this);
-        } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
-            $service->markUnpaid($this->payable);
-        }
+            if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
+                $service->markPaid($this->payable);
+                PostElectronicPaymentVoucher::dispatch($this)->afterCommit();
+            } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
+                $service->markUnpaid($this->payable);
+
+                Log::warning('Electronic payment left SUCCEEDED; its Financiero voucher is not reversed.', [
+                    'electronic_payment_id' => $this->id,
+                ]);
+            }
+        });
 
         ElectronicPaymentStatusUpdated::dispatch($this);
     }

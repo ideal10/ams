@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureFinancieroPrincipalBelongsToTenant;
 use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Private\Http\Controllers\Api\EcollectWebhookController;
@@ -41,7 +42,7 @@ Route::name('v1.')->prefix('v1')->group(function () {
 
 // financiero bridge: server-to-server API consumed by the legacy financiero
 // application, replacing its previous direct tenant-database access.
-Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])->group(function () {
+Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, 'throttle:financiero-api'])->group(function () {
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
 
     Route::prefix('property-tax')->name('property-tax.')->group(function () {

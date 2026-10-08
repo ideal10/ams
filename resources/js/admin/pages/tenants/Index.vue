@@ -34,7 +34,7 @@ watch(filters, (filters) => {
             </div>
         </div>
 
-        <Table :headers="['Id', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
+        <Table :headers="['ULID', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
             <template #rows>
                 <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(edit(tenant))">
                     <td class="text-center">{{ tenant.id }}</td>

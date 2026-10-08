@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.19] - 2026-10-08
+
+feat(treasury): index redesign, shared labels and PHP 8.5
+
+- Invoice, account statement and clearance certificate index columns redesigned, with ActionButtons on certificates.
+- Real-time totals card on assessment fiscal-year tables and shared property-tax lookup labels.
+- Persuasive-invoice migrations folded into the master schema; dev and deploy images and the platform constraint moved to PHP 8.5.
+
 ## [0.2.18] - 2026-09-02
 
 feat(treasury): persuasive invoice runs, templates and namespace flatten

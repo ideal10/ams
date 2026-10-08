@@ -9,33 +9,42 @@ use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Financiero\FinancieroApiClient;
 use App\Private\Support\Money\MoneyFactory;
-use Illuminate\Support\Facades\Log;
-use Throwable;
+use Illuminate\Http\Client\RequestException;
 
 /**
- * Non-blocking push of an electronic payment's accounting breakdown into
- * Financiero, which remains the system of record for treasury accounting
- * entries. AMS's electronic-payment path creates its own
- * `property_tax_invoices` row with no Financiero write-back, so — unlike
- * `FinancieroForgivenessVoucher`, which references an existing Financiero
- * record — this payload is self-contained: Financiero has nothing to look
- * up by legacy ID for an AMS-originated payment.
+ * Pushes an electronic payment's accounting breakdown into Financiero, which
+ * remains the system of record for treasury accounting entries. AMS's
+ * electronic-payment path creates its own `property_tax_invoices` row with no
+ * Financiero write-back, so, unlike `FinancieroForgivenessVoucher`, which
+ * references an existing Financiero record, this payload is self-contained:
+ * Financiero has nothing to look up by legacy ID for an AMS-originated payment.
+ *
+ * Failures throw so the caller (`PostElectronicPaymentVoucher`) can retry and
+ * record them; the citizen's payment confirmation never waits on this.
  */
 class FinancieroElectronicPaymentVoucher
 {
-    public function post(ElectronicPayment $payment): void
+    public static function supports(mixed $payable): bool
+    {
+        return $payable instanceof Invoice || $payable instanceof AuthorizedInvoice || $payable instanceof Agreement;
+    }
+
+    /**
+     * @return bool false when the payable type has no voucher, true once Financiero accepted it
+     *
+     * @throws RequestException
+     */
+    public function post(ElectronicPayment $payment): bool
     {
         $payable = $payment->payable;
 
-        if (! $payable instanceof Invoice && ! $payable instanceof AuthorizedInvoice && ! $payable instanceof Agreement) {
-            return;
+        if (! self::supports($payable)) {
+            return false;
         }
 
-        try {
-            app(FinancieroApiClient::class)->post('/electronic-payment-voucher', $this->buildPayload($payment, $payable));
-        } catch (Throwable $e) {
-            Log::error('FinancieroElectronicPaymentVoucher post exception: '.$e->getMessage());
-        }
+        app(FinancieroApiClient::class)->post('/electronic-payment-voucher', $this->buildPayload($payment, $payable));
+
+        return true;
     }
 
     /**
@@ -58,12 +67,16 @@ class FinancieroElectronicPaymentVoucher
             'payer_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
             'payment_provider' => $payment->provider,
             'amount' => MoneyFactory::toDecimalString($payment->amount),
+            'debit_account' => tenant()->bank_account,
             'assessments' => $payable->assessments->map(fn ($assessment) => [
                 'fiscal_year' => $assessment->fiscal_year,
                 'details' => $assessment->details->map(fn (AssessmentDetail $detail) => [
                     'type' => $detail->type,
+                    'gross_value' => MoneyFactory::toDecimalString($detail->gross_value ?? $detail->net_value ?? MoneyFactory::zero()),
                     'net_value' => MoneyFactory::toDecimalString($detail->net_value ?? MoneyFactory::zero()),
+                    'incentive_discount' => MoneyFactory::toDecimalString($detail->incentive_discount ?? MoneyFactory::zero()),
                     'interest' => MoneyFactory::toDecimalString($detail->interest ?? MoneyFactory::zero()),
+                    'interest_discount' => MoneyFactory::toDecimalString($detail->interest_discount ?? MoneyFactory::zero()),
                     'total' => MoneyFactory::toDecimalString($detail->total),
                 ])->all(),
             ])->all(),

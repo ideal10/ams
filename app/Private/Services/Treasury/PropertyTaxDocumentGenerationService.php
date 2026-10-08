@@ -260,7 +260,7 @@ class PropertyTaxDocumentGenerationService
         }
 
         $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate) {
-            $consecutive = Invoice::lockForUpdate()->max('consecutive') + 1;
+            $consecutive = Invoice::nextConsecutive();
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
@@ -321,9 +321,7 @@ class PropertyTaxDocumentGenerationService
      */
     private function nextPersuasiveInvoiceConsecutive(?int $floor = null): int
     {
-        $next = PersuasiveInvoice::lockForUpdate()->max('consecutive') + 1;
-
-        return $floor !== null ? max($next, $floor) : $next;
+        return PersuasiveInvoice::nextConsecutive($floor ?? 1);
     }
 
     /**
@@ -540,7 +538,7 @@ class PropertyTaxDocumentGenerationService
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments) {
-            $consecutive = AuthorizedInvoice::lockForUpdate()->max('consecutive') + 1;
+            $consecutive = AuthorizedInvoice::nextConsecutive();
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
@@ -620,7 +618,7 @@ class PropertyTaxDocumentGenerationService
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         $agreement = DB::transaction(function () use ($accountStatement, $amount, $years, $installments, $assessments, $now) {
-            $consecutive = Agreement::lockForUpdate()->max('consecutive') + 1;
+            $consecutive = Agreement::nextConsecutive();
 
             $agreement = Agreement::create([
                 'property_id' => $accountStatement->property_id,
@@ -778,7 +776,7 @@ class PropertyTaxDocumentGenerationService
         );
 
         DB::transaction(function () use ($account_statement, $assessments) {
-            $account_statement->consecutive = AccountStatement::lockForUpdate()->max('consecutive') + 1;
+            $account_statement->consecutive = AccountStatement::nextConsecutive();
             $account_statement->save();
             $account_statement->assessments()->attach($assessments);
         });
@@ -799,7 +797,7 @@ class PropertyTaxDocumentGenerationService
         return DB::transaction(function () use ($property, $attrs, $now) {
             return ClearanceCertificate::create([
                 'property_id' => $property->id,
-                'consecutive' => ClearanceCertificate::lockForUpdate()->max('consecutive') + 1,
+                'consecutive' => ClearanceCertificate::nextConsecutive(),
                 'valid_until' => $now->copy()->endOfYear(),
                 'purpose' => $attrs['purpose'] ?? null,
                 'ip' => request()?->ip(),
@@ -827,7 +825,7 @@ class PropertyTaxDocumentGenerationService
                 'reason' => $reason,
                 'resolution_number' => $resolutionNumber,
                 'amount' => $amount,
-                'consecutive' => Forgiveness::lockForUpdate()->max('consecutive') + 1,
+                'consecutive' => Forgiveness::nextConsecutive(),
                 'document_path' => $documentPath,
                 'document_filename' => $document->getClientOriginalName(),
                 'ip' => request()?->ip(),

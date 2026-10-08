@@ -65,9 +65,9 @@ inferencia):
 3. **Campos ambientales de `Statute`** — **ya estaba resuelto antes de que
    comenzara esta sesión; la nota previa "NEXT SESSION" estaba obsoleta.**
    `RateSetting` (`type=environmental`) más el endpoint del bridge
-   `RateSettingController::environmental()` ya reemplazan la búsqueda legacy
+   `ConceptController::environmental()` ya reemplazan la búsqueda legacy
    de `estatutos.ambiental_*`/`vigencia_hasta` — confirmado con pruebas
-   (`tests/Private/Feature/Api/Financiero/RateSettingControllerTest.php`) y
+   (`tests/Private/Feature/Api/Financiero/ConceptControllerTest.php`) y
    confirmado en uso activo por
    `financiero/tesoreria/reconocimiento_predial/buscar/teso-reconocimientoPredial.php`
    vía `AMS\PropertyTax::getEnvironmentalRateSetting()`. Nunca hizo falta un
@@ -83,7 +83,7 @@ inferencia):
    (`app/Private/Http/Controllers/Api/Financiero/HumanResources/PayrollOperatorSettingController.php`).
 
 Limpieza no relacionada realizada en la misma sesión: el bridge genérico
-`FinancieroAudit`/`api/audit-entries.php` (usado solo por
+de auditoría (`api/audit-entries.php`, usado solo por
 `PayrollSheetController` para entradas de auditoría de "planilla de nómina
 subida/anulada") fue reemplazado por un `api/payroll-sheet-audit.php` +
 servicio `FinancieroPayrollSheetAudit` acotados y de propósito específico,
@@ -784,7 +784,8 @@ lados). Contexto de diseño completo:
 - **Auth**: nuevo guard `financiero_service` (`config/auth.php`), respaldado
   por `App\Models\FinancieroServicePrincipal` (esquema central, una fila por
   tenant, `HasApiTokens` de Sanctum) con abilities de token
-  (`property-tax:read`, `property-tax:write`, `payroll:read`).
+  (`property-tax:read`, `property-tax:write`, `payroll:read`, `payroll:write`,
+  `embed-login:write`), y cada ruta rechaza a un principal acuñado para otro tenant.
 - **Superficie de API del lado de AMS**: `routes/private/api.php`, prefijo
   `/private/api/financiero`, protegido por `auth:financiero_service`. Los
   controladores viven bajo
@@ -793,7 +794,7 @@ lados). Contexto de diseño completo:
   `AssessmentController`, `PropertyOwnerController`, `InvoiceController`,
   `PaymentReceiptController`, `AuthorizedInvoiceController`,
   `AgreementController`, `AgreementPaymentController`,
-  `ExogenaReportController`, `RateSettingController` (tasa ambiental),
+  `ExogenaReportController`, `ConceptController` (tasa ambiental),
   `PayrollOperatorSettingController`, `RawPayrollSheetController`.
 - **Login embebido**: financiero embebe páginas de AMS en iframes.
   `EmbedTokenController::store()` (`POST /private/api/financiero/embed-tokens`)
@@ -801,19 +802,21 @@ lados). Contexto de diseño completo:
   ámbito `embed-login`; `GET /private/embed/login` (`EmbedLoginController`)
   lo valida, inicia sesión con el `PrivateUser` mapeado, y redirige a
   `{redirect}?embedded=1`. La tabla `usuarios` de financiero sigue siendo
-  autoritativa para la identidad — ante un fallo de coincidencia de
-  `PrivateUser`, `EmbedTokenController` requiere una contraseña, la verifica
-  contra el endpoint `/verify-credentials` de financiero vía
-  `FinancieroApiClient`, y crea la fila `PrivateUser` espejada antes de
-  acuñar el token. Ninguna contraseña en texto plano llega jamás a la base
-  de datos ni a los logs de AMS. El antiguo round trip de "desafío de
-  credenciales" fue eliminado (commit `7500b28d`) ya que financiero ya es un
-  llamador servidor-a-servidor autenticado; la sincronización de embed ahora
-  solo espeja campos de identidad (`identification_number`, `email`,
-  con `identification_type` por defecto a `IdType::BLANK`).
+  autoritativa para la identidad. No hay desafío de credenciales: financiero
+  ya es un llamador servidor-a-servidor autenticado, así que ante un fallo de
+  coincidencia de `PrivateUser`, `EmbedTokenController` crea la fila espejada
+  directamente con los campos de identidad que financiero afirma (`username`,
+  `name`, `identification_number`, `email`, con `identification_type` por
+  defecto a `IdType::BLANK`) y acuña el token. AMS nunca recibe ni guarda una
+  contraseña en este flujo (el antiguo round trip a `/verify-credentials` se
+  eliminó, commit `7500b28d`).
 - **Dirección AMS → financiero**: `FinancieroApiClient` (HTTP, no BD cruda)
-  respalda a `FinancieroAudit` y `FinancieroTreasuryParameters` — ambos ya
-  migrados fuera de `Tenant::legacyDatabase()`.
+  respalda a `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`,
+  `FinancieroForgivenessVoucher` y `FinancieroElectronicPaymentVoucher`, todos
+  ya fuera de `Tenant::legacyDatabase()`. El `api/` de financiero tiene
+  `treasury-parameters`, `payroll-sheet-audit`, `forgiveness-vouchers`,
+  `terceros` y `terceros-search`; los dos últimos aún no tienen llamador en
+  AMS (reservados para el trabajo de ICA).
 - **Aún sobre `Tenant::legacyDatabase()` crudo** (la Fase 3 del plan del
   bridge no está terminada): `PropertyTaxBarcodeService` (lee
   `codigosbarras`), `PazYSalvoController`, `PrescripcionController`,
@@ -889,7 +892,7 @@ escritura separado del formulario de Admin). Este es un paso intencional
 hacia el estado final: **ningún código de AMS debería conectarse
 directamente a la base de datos de Financiero** — los siete sitios de
 llamada restantes deberían migrar a `FinancieroApiClient` (HTTP) de la misma
-forma en que ya lo hicieron `FinancieroAudit`/`FinancieroTreasuryParameters`,
+forma en que ya lo hicieron `FinancieroTreasuryParameters`/`FinancieroPayrollSheetAudit`,
 y una vez hecho eso, `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, y
 el propio `legacy_database_credentials` pueden eliminarse por completo.
 

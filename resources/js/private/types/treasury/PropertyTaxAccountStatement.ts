@@ -8,6 +8,7 @@ export type PropertyTaxAccountStatement = {
     consecutive?: number;
     years: Array<number>;
     valid_before?: string;
+    total?: number;
     administrative_charge?: number | null;
     ip?: string | null;
     assessments?: Array<PropertyTaxAssessment>;

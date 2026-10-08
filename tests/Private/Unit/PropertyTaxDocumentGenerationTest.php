@@ -290,7 +290,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $this->assertDatabaseHas('property_tax_invoices', [
             'id' => $invoice->id,
-            'due_date' => '2026-04-30 00:00:00',
+            'due_date' => '2026-04-30 23:59:59',
         ]);
     }
 
@@ -328,7 +328,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $this->assertDatabaseHas('property_tax_invoices', [
             'id' => $invoice->id,
-            'due_date' => '2026-05-15 00:00:00',
+            'due_date' => '2026-05-15 23:59:59',
         ]);
     }
 

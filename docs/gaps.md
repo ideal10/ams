@@ -61,9 +61,9 @@ now resolved (verified by direct code/test inspection, not inferred):
 3. **`Statute` ambiental fields** — **already resolved before this session
    started; the prior "NEXT SESSION" note was stale.** `RateSetting`
    (`type=environmental`) plus the bridge endpoint
-   `RateSettingController::environmental()` already replace the legacy
+   `ConceptController::environmental()` already replace the legacy
    `estatutos.ambiental_*`/`vigencia_hasta` lookup — confirmed tested
-   (`tests/Private/Feature/Api/Financiero/RateSettingControllerTest.php`) and
+   (`tests/Private/Feature/Api/Financiero/ConceptControllerTest.php`) and
    confirmed in active use by
    `financiero/tesoreria/reconocimiento_predial/buscar/teso-reconocimientoPredial.php`
    via `AMS\PropertyTax::getEnvironmentalRateSetting()`. No `Statute` schema
@@ -78,7 +78,7 @@ now resolved (verified by direct code/test inspection, not inferred):
    (`app/Private/Http/Controllers/Api/Financiero/HumanResources/PayrollOperatorSettingController.php`).
 
 Unrelated cleanup done in the same session: the generic
-`FinancieroAudit`/`api/audit-entries.php` bridge (only used by
+audit-entries bridge (`api/audit-entries.php`, only used by
 `PayrollSheetController` for "payroll sheet uploaded/voided" audit entries)
 was replaced with a narrow, purpose-built `api/payroll-sheet-audit.php` +
 `FinancieroPayrollSheetAudit` service, matching the single-purpose-endpoint
@@ -467,7 +467,8 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
 - **Auth**: new guard `financiero_service` (`config/auth.php`), backed by
   `App\Models\FinancieroServicePrincipal` (central schema, one row per tenant,
   Sanctum `HasApiTokens`) with token abilities (`property-tax:read`,
-  `property-tax:write`, `payroll:read`).
+  `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`), and
+  every route rejects a principal minted for a different tenant.
 - **AMS-side API surface**: `routes/private/api.php`, prefix
   `/private/api/financiero`, guarded by `auth:financiero_service`. Controllers
   live under `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`:
@@ -475,25 +476,27 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `AssessmentController`, `PropertyOwnerController`, `InvoiceController`,
   `PaymentReceiptController`, `AuthorizedInvoiceController`,
   `AgreementController`, `AgreementPaymentController`,
-  `ExogenaReportController`, `RateSettingController` (environmental rate),
+  `ExogenaReportController`, `ConceptController` (environmental rate),
   `PayrollOperatorSettingController`, `RawPayrollSheetController`.
 - **Embed login**: financiero embeds AMS pages in iframes. `EmbedTokenController::store()`
   (`POST /private/api/financiero/embed-tokens`) mints a short-TTL (2-minute)
   Sanctum personal-access token scoped to `embed-login`; `GET /private/embed/login`
   (`EmbedLoginController`) validates it, logs the mapped `PrivateUser` in, and
   redirects to `{redirect}?embedded=1`. financiero's `usuarios` table remains
-  authoritative for identity — on a `PrivateUser` miss, `EmbedTokenController`
-  requires a password, verifies it against financiero's `/verify-credentials`
-  endpoint via `FinancieroApiClient`, and creates the mirrored `PrivateUser`
-  row before minting the token. No plaintext password ever reaches AMS's
-  database or logs. The old "credential challenge" round trip was dropped
-  (commit `7500b28d`) since financiero is already an authenticated
-  server-to-server caller; the embed sync now just mirrors identity fields
-  (`identification_number`, `email`, defaulting `identification_type` to
-  `IdType::BLANK`).
+  authoritative for identity. There is no credential challenge: financiero is
+  already an authenticated server-to-server caller, so on a `PrivateUser` miss
+  `EmbedTokenController` creates the mirrored row directly from the identity
+  fields financiero asserts (`username`, `name`, `identification_number`,
+  `email`, defaulting `identification_type` to `IdType::BLANK`) and mints the
+  token. No password is ever sent to or stored by AMS for this flow (the
+  earlier `/verify-credentials` round trip was dropped, commit `7500b28d`).
 - **AMS → financiero direction**: `FinancieroApiClient` (HTTP, not raw DB)
-  backs `FinancieroAudit` and `FinancieroTreasuryParameters` — both migrated
-  off `Tenant::legacyDatabase()` already.
+  backs `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`,
+  `FinancieroForgivenessVoucher` and `FinancieroElectronicPaymentVoucher`, all
+  off `Tenant::legacyDatabase()` already. financiero's `api/` has
+  `treasury-parameters`, `payroll-sheet-audit`, `forgiveness-vouchers`,
+  `terceros` and `terceros-search`; the last two have no AMS caller yet
+  (reserved for the ICA work).
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
   not finished): `PropertyTaxBarcodeService` (reads `codigosbarras`),
   `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
@@ -561,8 +564,8 @@ seven call sites listed above are unchanged for now (`MigrateDFU` still writes
 migration, since that's a separate write path from the admin form). This is an
 intentional step toward the end state: **no AMS code should connect directly
 to Financiero's database** — all seven remaining call sites should migrate to
-`FinancieroApiClient` (HTTP) the same way `FinancieroAudit`/
-`FinancieroTreasuryParameters` already did, and once that's done
+`FinancieroApiClient` (HTTP) the same way `FinancieroTreasuryParameters`/
+`FinancieroPayrollSheetAudit` already did, and once that's done
 `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, and
 `legacy_database_credentials` itself can be deleted entirely.
 

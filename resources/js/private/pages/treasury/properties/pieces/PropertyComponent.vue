@@ -6,8 +6,6 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
 import InfoCard from '@/private/components/layout/InfoCard.vue';
-import FieldGrid from '@/private/components/layout/FieldGrid.vue';
-import FieldGroup from '@/private/components/layout/FieldGroup.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import { show as showInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
@@ -86,44 +84,59 @@ function reloadOwners() {
         <div class="row">
             <div class="col-lg-7">
                 <InfoCard v-if="property.latest_record" title="Información vigente" icon="house-door">
-                    <FieldGrid>
-                        <FieldGroup label="Dirección" :cols="12">
-                            {{ property.latest_record.address }}
-                        </FieldGroup>
-                        <FieldGroup label="Avalúo" :cols="6">
-                            <span class="text-accent-priv">{{ formatCurrency(property.latest_record.appraisal_value) }}</span>
-                        </FieldGroup>
-                        <FieldGroup label="Tipo de predio" :cols="6">
-                            {{ property.latest_record.property_type?.name ?? '—' }}
-                        </FieldGroup>
-                        <FieldGroup label="Destino económico" :cols="6">
-                            {{ formatRecordEconomicDestination(property.latest_record) }}
-                        </FieldGroup>
-                        <FieldGroup label="Área del terreno" :cols="3">
-                            {{ formatRecordArea(property.latest_record) }}
-                        </FieldGroup>
-                        <FieldGroup label="Área construida" :cols="3">
-                            {{ property.latest_record.built_area ? `${formatFloat(property.latest_record.built_area)} m²` : 'N/A' }}
-                        </FieldGroup>
-                    </FieldGrid>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="field-label mb-1">Cédula Catastral</label>
+                            <div class="fw-medium">{{ property.cadastral_code }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="field-label mb-1">Avalúo</label>
+                            <div class="fw-medium"><span class="text-accent-priv">{{ formatCurrency(property.latest_record.appraisal_value) }}</span></div>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="field-label mb-1">Dirección</label>
+                            <div class="fw-medium">{{ property.latest_record.address }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="field-label mb-1">Tipo de predio</label>
+                            <div class="fw-medium">{{ property.latest_record.property_type?.name ?? '—' }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="field-label mb-1">Destino económico</label>
+                            <div class="fw-medium">{{ formatRecordEconomicDestination(property.latest_record) }}</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="field-label mb-1">Área del terreno</label>
+                            <div class="fw-medium">{{ formatRecordArea(property.latest_record) }}</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="field-label mb-1">Área construida</label>
+                            <div class="fw-medium">{{ property.latest_record.built_area ? `${formatFloat(property.latest_record.built_area)} m²` : 'N/A' }}</div>
+                        </div>
+                    </div>
                 </InfoCard>
                 <div v-else class="card-pub text-muted-priv">No hay información disponible.</div>
             </div>
 
             <div class="col-lg-5">
                 <InfoCard v-if="property.latest_main_owner" title="Propietario principal vigente" icon="person-vcard">
-                    <FieldGrid>
-                        <FieldGroup label="Nombre completo" :cols="12">
-                            {{ property.latest_main_owner.name }}
-                        </FieldGroup>
-                        <FieldGroup label="Documento" :cols="8">
-                            {{ property.latest_main_owner.identification_type }}
-                            {{ property.latest_main_owner.identification_number }}
-                        </FieldGroup>
-                        <FieldGroup label="Orden" :cols="4">
-                            {{ property.latest_main_owner.order }}
-                        </FieldGroup>
-                    </FieldGrid>
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label class="field-label mb-1">Nombre completo</label>
+                            <div class="fw-medium">{{ property.latest_main_owner.name }}</div>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="field-label mb-1">Documento</label>
+                            <div class="fw-medium">
+                                {{ property.latest_main_owner.identification_type }}
+                                {{ property.latest_main_owner.identification_number }}
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="field-label mb-1">Orden</label>
+                            <div class="fw-medium">{{ property.latest_main_owner.order }}</div>
+                        </div>
+                    </div>
                 </InfoCard>
                 <div v-else class="card-pub text-muted-priv">No hay información disponible.</div>
             </div>
@@ -137,7 +150,6 @@ function reloadOwners() {
 
         <ResourceTable :paginator="records" empty-title="No hay avalúos registrados.">
             <template #headers>
-                <th>Id</th>
                 <th>Vigencia</th>
                 <th>Dirección</th>
                 <th class="text-end">Avalúo</th>
@@ -148,7 +160,6 @@ function reloadOwners() {
             </template>
             <template #rows="{ items }">
                 <tr v-for="record in items" :key="record.id">
-                    <td class="text-center">{{ record.id }}</td>
                     <td class="text-center">{{ record.fiscal_year }}</td>
                     <td>{{ record.address }}</td>
                     <td class="text-end">{{ formatCurrency(record.appraisal_value) }}</td>
@@ -171,7 +182,6 @@ function reloadOwners() {
 
         <ResourceTable :paginator="owners" empty-title="No hay propietarios registrados.">
             <template #headers>
-                <th>Id</th>
                 <th>Vigencia</th>
                 <th>Orden</th>
                 <th>Documento</th>
@@ -180,7 +190,6 @@ function reloadOwners() {
             </template>
             <template #rows="{ items }">
                 <tr v-for="owner in items" :key="owner.id">
-                    <td class="text-center">{{ owner.id }}</td>
                     <td class="text-center">{{ owner.fiscal_year }}</td>
                     <td class="text-center">{{ owner.order }}</td>
                     <td>{{ owner.identification_type }} {{ owner.identification_number }}</td>

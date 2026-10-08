@@ -105,7 +105,12 @@ class Property extends Model
     protected function latestMainOwner(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->owners()->main()->latest()->first(),
+            get: fn () => $this->relationLoaded('owners')
+                ? $this->owners->sortBy([
+                    ['is_main', 'desc'],
+                    ['created_at', 'desc'],
+                ])->first()
+                : $this->owners()->main()->latest()->first(),
         );
     }
 

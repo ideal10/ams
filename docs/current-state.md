@@ -180,7 +180,7 @@ directly into each other's databases:
   `EmbedTokenController`, then `GET /private/embed/login` establishes the AMS
   session and redirects with `?embedded=1`.
 - AMS-to-financiero direction (`FinancieroApiClient`, HTTP) backs
-  `FinancieroAudit` and `FinancieroTreasuryParameters`; several other legacy
+  `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit` and the forgiveness / electronic-payment voucher services; several other legacy
   call sites still use raw `Tenant::legacyDatabase()` (see `gaps.md` §6 for the
   list) — the bridge migration is not finished.
 - financiero-side client (in the `ams/financiero` repo, not this one): a

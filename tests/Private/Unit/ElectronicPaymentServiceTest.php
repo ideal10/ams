@@ -15,6 +15,7 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Services\Treasury\WompiElectronicPaymentService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
@@ -249,7 +250,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
     }
 
-    private function makeWompiWebhookRequest(string $reference, string $status, string $eventsSecret): Request
+    private function makeWompiWebhookRequest(string $reference, string $status, string $eventsSecret, int $amountInCents = 10000): Request
     {
         $timestamp = now()->timestamp;
         $data = [
@@ -257,7 +258,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
                 'id' => 'TXN-001',
                 'status' => $status,
                 'reference' => $reference,
-                'amount_in_cents' => 10000,
+                'amount_in_cents' => $amountInCents,
             ],
         ];
         $properties = ['transaction.id', 'transaction.status', 'transaction.amount_in_cents'];
@@ -406,5 +407,92 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $payment->updateStatus(TransactionStatus::PROCESSING);
 
         Http::assertNothingSent();
+    }
+
+    private function makeProcessingInvoicePayment(int $amount = 100): ElectronicPayment
+    {
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => $amount,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        return ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => $amount,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+    }
+
+    public function test_wompi_webhook_rejects_an_approved_amount_that_differs_from_the_payment(): void
+    {
+        Http::fake();
+
+        $payment = $this->makeProcessingInvoicePayment(100);
+        $eventsSecret = 'test_events_secret';
+        $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', $eventsSecret, amountInCents: 5000);
+
+        $settings = new ElectronicPaymentSetting(['type' => 'wompi', 'settings' => ['test_mode' => true, 'events_secret' => $eventsSecret]]);
+        $response = app(WompiElectronicPaymentService::class, ['settings' => $settings])->updateTransaction($payment, $request);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
+        $this->assertNull($payment->payable->fresh()->paid_at);
+        Http::assertNothingSent();
+    }
+
+    private function ecollectWebhook(ElectronicPayment $payment, string $transValue): JsonResponse
+    {
+        Http::fake(['*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'st']), '*/verifySessionToken' => Http::response(['ReturnCode' => 'SUCCESS'])]);
+
+        $settings = new ElectronicPaymentSetting(['type' => 'ecollect', 'settings' => ['test_mode' => true, 'entity_code' => '1', 'api_key' => 'k', 'service_code' => '1']]);
+
+        return app(EcollectElectronicPaymentService::class, ['settings' => $settings])->updateTransaction($payment, Request::create('/webhook', 'POST', [
+            'SessionToken' => 'token',
+            'TicketId' => 'TICKET-9',
+            'TranState' => 'OK',
+            'TransValue' => $transValue,
+        ]));
+    }
+
+    public function test_ecollect_webhook_rejects_an_ok_amount_that_differs_from_the_payment(): void
+    {
+        $payment = $this->makeProcessingInvoicePayment(100);
+
+        $response = $this->ecollectWebhook($payment, '5');
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
+        $this->assertNull($payment->payable->fresh()->paid_at);
+    }
+
+    public function test_ecollect_webhook_marks_the_payment_paid_when_the_amount_matches(): void
+    {
+        $payment = $this->makeProcessingInvoicePayment(100);
+
+        $response = $this->ecollectWebhook($payment, '100');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
+        $this->assertNotNull($payment->payable->fresh()->paid_at);
+    }
+
+    public function test_update_status_reads_the_stored_status_so_a_stale_copy_cannot_settle_twice(): void
+    {
+        Http::fake();
+
+        $payment = $this->makeProcessingInvoicePayment(1000);
+        $staleCopy = ElectronicPayment::find($payment->id);
+
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        Http::assertSentCount(1);
+
+        // The second notification loaded its copy before the first one committed.
+        $staleCopy->updateStatus(TransactionStatus::SUCCEEDED);
+
+        Http::assertSentCount(1);
     }
 }

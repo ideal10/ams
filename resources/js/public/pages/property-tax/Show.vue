@@ -5,8 +5,6 @@ import Layout from '@/public/layouts/Default.vue';
 import PageContainer from '@/public/components/PageContainer.vue';
 import AppCard from '@/public/components/AppCard.vue';
 import TabNav from '@/public/components/TabNav.vue';
-import FieldGroup from '@/public/components/FieldGroup.vue';
-import FieldGrid from '@/public/components/FieldGrid.vue';
 import SearchInput from '@/public/components/SearchInput.vue';
 import PayButton from '@/public/components/PayButton.vue';
 import Badge from '@/public/components/Badge.vue';
@@ -99,6 +97,14 @@ const toggleYear = (year: number) => {
     }
 };
 
+const allSelected = computed(() =>
+    props.assessments.data.length > 0 && props.assessments.data.every(a => selectedYears.value.includes(a.fiscal_year)),
+);
+
+function toggleAll() {
+    selectedYears.value = allSelected.value ? [] : props.assessments.data.map(a => a.fiscal_year);
+}
+
 const serviceLabel: Record<string, string> = {
     ecollect: 'Pagar con E-Collect',
     wompi: 'Pagar con Wompi',
@@ -145,6 +151,22 @@ const taxTabs = [
     { key: 'general', label: 'Periodos a liquidar' },
     { key: 'history', label: 'Liquidaciones generadas' },
 ];
+
+const selectedTotals = computed(() => {
+    const selected = props.assessments.data.filter(a => selectedYears.value.includes(a.fiscal_year));
+
+    return {
+        count: selected.length,
+        interest: selected.reduce((sum, a) => sum + Number(a.total_interest), 0),
+        interestDiscount: selected.reduce((sum, a) => sum + Number(a.total_interest_discount), 0),
+        incentiveDiscount: selected.reduce((sum, a) => sum + Number(a.total_incentive_discount), 0),
+        total: selected.reduce((sum, a) => sum + Number(a.total), 0),
+    };
+});
+
+function formatSelectedTotal(value: number): string {
+    return selectedYears.value.length === 0 ? '—' : formatCurrency(value);
+}
 
 const combinedDocuments = computed<DocumentRow[]>(() => {
     const invoiceRows: DocumentRow[] = props.invoices.map(inv => ({
@@ -203,56 +225,74 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                     <div class="row g-3 mb-3">
                         <div class="col-lg-7">
                             <AppCard v-if="property.latest_record" title="Información vigente" icon="house-door" class="h-100">
-                                <FieldGrid>
-                                    <FieldGroup label="Dirección" :cols="12">
-                                        {{ property.latest_record.address }}
-                                    </FieldGroup>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="text-muted small">Cédula catastral</label>
+                                        <div class="fw-medium">{{ property.cadastral_code }}</div>
+                                    </div>
 
-                                    <FieldGroup label="Avalúo catastral" :cols="6">
-                                        <span class="fw-semibold">
-                                            {{ formatCurrency(property.latest_record.appraisal_value) }}
-                                        </span>
-                                    </FieldGroup>
+                                    <div class="col-md-6">
+                                        <label class="text-muted small">Avalúo catastral</label>
+                                        <div class="fw-medium">
+                                            <span class="fw-semibold">
+                                                {{ formatCurrency(property.latest_record.appraisal_value) }}
+                                            </span>
+                                        </div>
+                                    </div>
 
-                                    <FieldGroup label="Tipo de predio" :cols="6">
-                                        {{ property.latest_record.property_type?.name ?? '—' }}
-                                    </FieldGroup>
+                                    <div class="col-md-12">
+                                        <label class="text-muted small">Dirección</label>
+                                        <div class="fw-medium">{{ property.latest_record.address }}</div>
+                                    </div>
 
-                                    <FieldGroup label="Destino económico" :cols="6">
-                                        {{ formatRecordEconomicDestination(property.latest_record) }}
-                                    </FieldGroup>
+                                    <div class="col-md-6">
+                                        <label class="text-muted small">Tipo de predio</label>
+                                        <div class="fw-medium">{{ property.latest_record.property_type?.name ?? '—' }}</div>
+                                    </div>
 
-                                    <FieldGroup label="Área terreno" :cols="3">
-                                        {{ formatRecordArea(property.latest_record) }}
-                                    </FieldGroup>
+                                    <div class="col-md-6">
+                                        <label class="text-muted small">Destino económico</label>
+                                        <div class="fw-medium">{{ formatRecordEconomicDestination(property.latest_record) }}</div>
+                                    </div>
 
-                                    <FieldGroup label="Área construida" :cols="3">
-                                        {{ property.latest_record.built_area
+                                    <div class="col-md-3">
+                                        <label class="text-muted small">Área terreno</label>
+                                        <div class="fw-medium">{{ formatRecordArea(property.latest_record) }}</div>
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <label class="text-muted small">Área construida</label>
+                                        <div class="fw-medium">{{ property.latest_record.built_area
                                             ? `${formatFloat(property.latest_record.built_area)} m²`
                                             : '—'
-                                        }}
-                                    </FieldGroup>
-                                </FieldGrid>
+                                        }}</div>
+                                    </div>
+                                </div>
                             </AppCard>
                             <InlineAlert v-else variant="secondary" message="No hay información vigente disponible para este predio." />
                         </div>
 
                         <div class="col-lg-5">
                             <AppCard title="Propietario principal" icon="person-vcard" class="h-100">
-                                <FieldGrid v-if="property.latest_main_owner">
-                                    <FieldGroup label="Nombre" :cols="12">
-                                        {{ property.latest_main_owner.name }}
-                                    </FieldGroup>
+                                <div v-if="property.latest_main_owner" class="row g-3">
+                                    <div class="col-md-12">
+                                        <label class="text-muted small">Nombre</label>
+                                        <div class="fw-medium">{{ property.latest_main_owner.name }}</div>
+                                    </div>
 
-                                    <FieldGroup label="Documento" :cols="8">
-                                        {{ property.latest_main_owner.identification_type }}
-                                        {{ property.latest_main_owner.identification_number }}
-                                    </FieldGroup>
+                                    <div class="col-md-8">
+                                        <label class="text-muted small">Documento</label>
+                                        <div class="fw-medium">
+                                            {{ property.latest_main_owner.identification_type }}
+                                            {{ property.latest_main_owner.identification_number }}
+                                        </div>
+                                    </div>
 
-                                    <FieldGroup label="Orden" :cols="4">
-                                        {{ property.latest_main_owner.order }}
-                                    </FieldGroup>
-                                </FieldGrid>
+                                    <div class="col-md-4">
+                                        <label class="text-muted small">Orden</label>
+                                        <div class="fw-medium">{{ property.latest_main_owner.order }}</div>
+                                    </div>
+                                </div>
                                 <p v-else class="text-muted-pub mb-0">
                                     No hay propietario principal registrado.
                                 </p>
@@ -263,9 +303,9 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
 
                 <section v-if="infoTab === 'records'">
                     <AppCard title="Histórico de avalúos" icon="clock-history">
-                        <FieldGrid class="mb-3">
+                        <div class="row g-3 mb-3">
                             <SearchInput id="filter-record-year" label="Vigencia" :cols="3" v-model="filters.record_year" />
-                        </FieldGrid>
+                        </div>
 
                         <div class="table-pub-wrapper">
                             <div class="table-responsive">
@@ -334,13 +374,44 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                         </InlineAlert>
                     </div>
 
+                    <div class="card-soft mb-3">
+                        <div class="row g-3">
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Vigencias seleccionadas</div>
+                                <div class="fw-semibold fs-5">{{ selectedTotals.count || '—' }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Intereses</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.interest) }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Desc. interés</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.interestDiscount) }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Desc. incentivo</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.incentiveDiscount) }}</div>
+                            </div>
+                            <div class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Total a pagar</div>
+                                <div class="fw-bold fs-5 text-accent">{{ formatSelectedTotal(selectedTotals.total) }}</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="table-pub-wrapper">
                         <div class="table-responsive">
                             <table class="table table-pub align-middle">
                                 <thead>
                                     <tr>
                                         <th title="Selecciona las vigencias que deseas incluir en tu pago" style="width: 2.5rem;">
-                                            <i class="bi bi-check2-square"></i>
+                                            <input
+                                                type="checkbox"
+                                                class="form-check-input"
+                                                :disabled="paymentPending()"
+                                                :checked="allSelected"
+                                                @change="toggleAll"
+                                            >
                                         </th>
                                         <th>Vigencia</th>
                                         <th>Tipo de tasa</th>
@@ -358,7 +429,7 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                                 <input
                                                     type="checkbox"
                                                     class="form-check-input"
-                                                    :disabled="paymentServices.length === 0 || paymentPending()"
+                                                    :disabled="paymentPending()"
                                                     :checked="selectedYears.includes(assessment.fiscal_year)"
                                                     @change="toggleYear(assessment.fiscal_year)"
                                                 >

@@ -30,19 +30,19 @@ const { property, clearanceCertificates } = defineProps<{
         >
             <template #headers>
                 <th>#</th>
+                <th>Fecha de Elaboración</th>
                 <th>Propósito</th>
-                <th>Válido hasta</th>
-                <th>Expedido</th>
+                <th>Válido Hasta</th>
                 <th>Estado</th>
-                <th></th>
+                <th>Acción</th>
             </template>
             <template #rows="{ items }">
                 <tr v-for="certificate in items" :key="certificate.id"
                     :class="{ 'table-secondary': certificate.deleted_at }">
                     <td>{{ certificate.consecutive }}</td>
+                    <td>{{ formatDate(certificate.created_at) }}</td>
                     <td>{{ certificate.purpose ?? '—' }}</td>
                     <td>{{ formatDate(certificate.valid_until) }}</td>
-                    <td>{{ formatDate(certificate.created_at) }}</td>
                     <td>
                         <StatusBadge
                             :label="certificate.deleted_at ? 'Anulado' : 'Activo'"

@@ -5,7 +5,8 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import { formatDate, formatDatetime } from '@/private/formatting';
+import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import { formatDate, formatCurrency, formatMainOwner } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/private/types/treasury/Property';
@@ -35,20 +36,29 @@ const subRoutePrefix = 'private.treasury.properties.account_statements';
         >
             <template #headers>
                 <th>#</th>
-                <th>Predio</th>
-                <th>Vigencias</th>
-                <th>Válido Hasta</th>
-                <th>Generado</th>
-                <th></th>
+                <th>Fecha de Elaboración</th>
+                <th>Código Catastro</th>
+                <th>Contribuyente</th>
+                <th>Dirección</th>
+                <th>Total</th>
+                <th>Estado</th>
+                <th>Acción</th>
             </template>
             <template #rows="{ items }">
                 <tr v-for="account_statement in items" :key="account_statement.id"
                     :class="{ 'table-secondary': account_statement.deleted_at }">
                     <td>{{ account_statement.consecutive }}</td>
+                    <td>{{ formatDate(account_statement.created_at) }}</td>
                     <td>{{ account_statement.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ account_statement.years.join(', ') }}</td>
-                    <td>{{ formatDate(account_statement.valid_before) }}</td>
-                    <td>{{ formatDatetime(account_statement.created_at) }}</td>
+                    <td>{{ formatMainOwner(account_statement.property?.latest_main_owner) }}</td>
+                    <td>{{ account_statement.property?.latest_record?.address ?? '—' }}</td>
+                    <td>{{ formatCurrency(account_statement.total) }}</td>
+                    <td>
+                        <StatusBadge
+                            :label="account_statement.deleted_at ? 'Anulado' : 'Activo'"
+                            :variant="account_statement.deleted_at ? 'secondary' : 'primary'"
+                        ></StatusBadge>
+                    </td>
                     <td class="text-end text-nowrap">
                         <template v-if="account_statement.property">
                             <button

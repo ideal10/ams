@@ -4,7 +4,10 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
+use App\Private\Support\Money\MoneyFactory;
+use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Money\Money;
 
 /**
  * Property Tax Account Statement
@@ -29,11 +33,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class AccountStatement extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use HasConsecutive, HasFactory, HasUlids, SoftDeletes;
 
     protected $table = 'property_tax_account_statements';
 
     protected $guarded = ['ip'];
+
+    protected $appends = ['total'];
 
     protected function casts(): array
     {
@@ -71,5 +77,27 @@ class AccountStatement extends Model
     public function agreements(): HasMany
     {
         return $this->hasMany(Agreement::class);
+    }
+
+    protected function total(): Attribute
+    {
+        return Attribute::make(
+            get: function (): string {
+                $assessments = $this->relationLoaded('assessments')
+                    ? $this->assessments
+                    : $this->assessments()->get();
+
+                $total = $assessments->reduce(
+                    fn (Money $carry, Assessment $assessment) => $carry->add($assessment->total),
+                    MoneyFactory::zero(),
+                );
+
+                if ($this->administrative_charge !== null) {
+                    $total = $total->add($this->administrative_charge);
+                }
+
+                return MoneyFactory::toDecimalString($total);
+            },
+        );
     }
 }

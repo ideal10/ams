@@ -4,7 +4,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { formatDate, formatCurrency } from '@/private/formatting';
+import { formatDate, formatCurrency, formatMainOwner } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
 import type { Property } from '@/private/types/treasury/Property';
@@ -36,19 +36,23 @@ const subRoutePrefix = 'private.treasury.properties.invoices';
         >
             <template #headers>
                 <th>#</th>
-                <th>Predio</th>
-                <th>Vigencias</th>
+                <th>Fecha de Elaboración</th>
+                <th>Código Catastro</th>
+                <th>Contribuyente</th>
+                <th>Dirección</th>
                 <th>Total</th>
-                <th>Vence</th>
+                <th>Pague Hasta</th>
                 <th>Estado</th>
-                <th></th>
+                <th>Acción</th>
             </template>
             <template #rows="{ items }">
                 <tr v-for="invoice in items" :key="invoice.id"
                     :class="{ 'table-secondary': invoice.deleted_at }">
                     <td>{{ invoice.consecutive }}</td>
+                    <td>{{ formatDate(invoice.created_at) }}</td>
                     <td>{{ invoice.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ invoice.years?.join(', ') }}</td>
+                    <td>{{ formatMainOwner(invoice.property?.latest_main_owner) }}</td>
+                    <td>{{ invoice.property?.latest_record?.address ?? '—' }}</td>
                     <td>{{ formatCurrency(invoice.amount) }}</td>
                     <td>{{ formatDate(invoice.due_date) }}</td>
                     <td>

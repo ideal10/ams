@@ -8,6 +8,7 @@ use App\Private\Services\Treasury\PropertyDataImport\IgacLineParser;
 use App\Private\Services\Treasury\PropertyDataImport\IgacMutationApplier;
 use App\Private\Services\Treasury\PropertyDataImport\IgacR1Data;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -16,13 +17,22 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
-class ProcessPropertyDataImport implements ShouldQueue
+class ProcessPropertyDataImport implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 10800;
 
+    public int $uniqueFor = 10800;
+
+    public int $tries = 1;
+
     public function __construct(public PropertyDataImportResult $importResult) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->importResult->getKey();
+    }
 
     public function handle(IgacLineParser $parser, IgacMutationApplier $applier): void
     {

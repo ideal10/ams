@@ -58,6 +58,7 @@ class PropertyTaxCalculationContextResolver
         ?CarbonInterface $now = null,
     ): CalculationContext {
         $now ??= now();
+        $to ??= $now;
         $incentive_discount_enabled = $incentive_discount_enabled && $this->isCurrentFiscalYear($record, $now);
         $statute = $this->resolveStatute($record, $now);
         $property_concept = $this->resolvePropertyConcept($record, $statute);
@@ -135,7 +136,7 @@ class PropertyTaxCalculationContextResolver
         }
 
         if ($interest_enabled) {
-            $interest_calculator = $this->resolveInterestCalculator($record, $statute, $to, $now);
+            $interest_calculator = $this->resolveInterestCalculator($record, $statute, $to);
         }
 
         if ($interest_discount_enabled) {
@@ -174,7 +175,8 @@ class PropertyTaxCalculationContextResolver
 
         if ($statute === null) {
             throw new PropertyTaxCalculationException(
-                'exceptions.private.treasury.no_applicable_statute'
+                'exceptions.private.treasury.no_applicable_statute',
+                ['fiscal_year' => $record->fiscal_year]
             );
         }
 
@@ -287,12 +289,10 @@ class PropertyTaxCalculationContextResolver
         PropertyRecord $record,
         Statute $statute,
         ?CarbonInterface $to,
-        CarbonInterface $now,
     ): LateInterestCalculator {
         return LateInterestCalculator::fromDates(
             $this->getInterestStartDate($record, $statute),
             $to,
-            $now,
         );
     }
 

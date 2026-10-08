@@ -5,10 +5,16 @@ namespace App\Private\Http\Controllers\Api\Ecollect;
 use App\Http\Controllers\Controller;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Support\Money\MoneyFactory;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Money\Money;
+use Throwable;
 
 /**
  * "Pago de Factura" — eCollect ERP Agent's NotifyPayments.
@@ -41,15 +47,16 @@ class PaymentNotificationController extends Controller
                     return 'SUCCESS';
                 }
 
-                foreach ($validated['DocumentsArray'] as $document) {
+                $invoices = collect($validated['DocumentsArray'])->map(function (array $document) {
                     [$reference1, $reference2] = $document['ReferenceArray'];
 
-                    $invoice = $this->invoices->resolve($reference1, $reference2)->first();
+                    return $this->invoices->resolve($reference1, $reference2)->first()
+                        ?? throw new \RuntimeException("No matching invoice for reference [{$reference1}, {$reference2}].");
+                });
 
-                    if (! $invoice) {
-                        throw new \RuntimeException("No matching invoice for reference [{$reference1}, {$reference2}].");
-                    }
+                $this->assertPaidAmountMatches($invoices->all(), (string) $validated['TransValue']);
 
+                foreach ($invoices as $invoice) {
                     $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP']);
                     $payment->save();
                     $payment->setServiceTransactionId($validated['TicketId']);
@@ -61,8 +68,36 @@ class PaymentNotificationController extends Controller
             });
 
             return response()->json(['ReturnCode' => $returnCode]);
-        } catch (\Throwable) {
+        } catch (UniqueConstraintViolationException) {
+            // A concurrent retry of the same ticket won the race; it is already processed.
+            return response()->json(['ReturnCode' => 'SUCCESS']);
+        } catch (Throwable $e) {
+            Log::error('eCollect payment notification rejected: '.$e->getMessage(), [
+                'ticket_id' => $validated['TicketId'],
+                'exception' => $e,
+            ]);
+
             return response()->json(['ReturnCode' => 'FAIL_SYSTEM'], 422);
+        }
+    }
+
+    /**
+     * @param  array<int, Invoice>  $invoices
+     */
+    private function assertPaidAmountMatches(array $invoices, string $reportedAmount): void
+    {
+        $expected = array_reduce(
+            $invoices,
+            fn (Money $total, Invoice $invoice) => $total->add($invoice->amount),
+            MoneyFactory::zero(),
+        );
+
+        if (! MoneyFactory::equalsWholeUnits($expected, $reportedAmount)) {
+            throw new \RuntimeException(sprintf(
+                'Reported amount %s does not match the invoices total %s.',
+                $reportedAmount,
+                MoneyFactory::toWholeUnitDecimalString($expected),
+            ));
         }
     }
 }

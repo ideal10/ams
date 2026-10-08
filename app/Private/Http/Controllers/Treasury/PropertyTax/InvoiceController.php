@@ -47,7 +47,7 @@ class InvoiceController extends Controller
         }
 
         $invoices = Invoice::query()
-            ->with('property')
+            ->with(['property.owners', 'property.records'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -133,6 +133,7 @@ class InvoiceController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'invoice' => $invoice,
+            'lookups' => $this->propertyTaxLookups(),
         ]);
     }
 

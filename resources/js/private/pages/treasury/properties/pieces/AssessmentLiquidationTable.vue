@@ -55,9 +55,50 @@ const allSelected = computed(() =>
 function toggleAll() {
     selectedYears.value = allSelected.value ? [] : assessments.data.map(a => a.fiscal_year);
 }
+
+const selectedTotals = computed(() => {
+    const selected = assessments.data.filter(a => selectedYears.value.includes(a.fiscal_year));
+
+    return {
+        count: selected.length,
+        interest: selected.reduce((sum, a) => sum + Number(a.total_interest), 0),
+        interestDiscount: selected.reduce((sum, a) => sum + Number(a.total_interest_discount), 0),
+        incentiveDiscount: selected.reduce((sum, a) => sum + Number(a.total_incentive_discount), 0),
+        total: selected.reduce((sum, a) => sum + Number(a.total), 0),
+    };
+});
+
+function formatSelectedTotal(value: number): string {
+    return selectedYears.value.length === 0 ? '—' : formatCurrency(value);
+}
 </script>
 
 <template>
+    <div class="card-pub p-3 mb-3 assessment-totals-card">
+        <div class="row g-3">
+            <div class="col-6 col-md">
+                <label class="field-label mb-1">Vigencias seleccionadas</label>
+                <div class="fw-medium fs-5">{{ selectedTotals.count || '—' }}</div>
+            </div>
+            <div class="col-6 col-md">
+                <label class="field-label mb-1">Intereses</label>
+                <div class="fw-medium fs-5">{{ formatSelectedTotal(selectedTotals.interest) }}</div>
+            </div>
+            <div class="col-6 col-md">
+                <label class="field-label mb-1">Desc. interés</label>
+                <div class="fw-medium fs-5">{{ formatSelectedTotal(selectedTotals.interestDiscount) }}</div>
+            </div>
+            <div class="col-6 col-md">
+                <label class="field-label mb-1">Desc. incentivo</label>
+                <div class="fw-medium fs-5">{{ formatSelectedTotal(selectedTotals.incentiveDiscount) }}</div>
+            </div>
+            <div class="col-6 col-md">
+                <label class="field-label mb-1">Total a pagar</label>
+                <div class="fw-bold fs-5 total-cell">{{ formatSelectedTotal(selectedTotals.total) }}</div>
+            </div>
+        </div>
+    </div>
+
     <div class="table-pub-wrapper assessment-liquidation-table">
         <div class="table-responsive">
             <table class="table table-pub table-hover align-middle">

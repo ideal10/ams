@@ -2,6 +2,8 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
@@ -11,6 +13,7 @@ use App\Private\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -74,10 +77,8 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         });
     }
 
-    public function test_never_throws_when_the_http_call_fails(): void
+    private function succeededInvoicePayment(): ElectronicPayment
     {
-        Http::fake(['*' => Http::response(null, 500)]);
-
         $property = PropertyFactory::new()->create();
         $invoice = Invoice::create([
             'property_id' => $property->id,
@@ -87,16 +88,101 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'due_date' => now()->addMonth(),
         ]);
 
-        $payment = ElectronicPayment::create([
+        return ElectronicPayment::create([
             'status' => 'succeeded',
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
             'payable_type' => Invoice::class,
         ]);
+    }
 
-        app(FinancieroElectronicPaymentVoucher::class)->post($payment);
+    public function test_throws_when_financiero_rejects_the_call(): void
+    {
+        Http::fake(['*' => Http::response(null, 500)]);
 
-        $this->assertTrue(true);
+        $this->expectException(RequestException::class);
+
+        app(FinancieroElectronicPaymentVoucher::class)->post($this->succeededInvoicePayment());
+    }
+
+    public function test_payload_carries_the_debit_account_and_per_detail_discounts(): void
+    {
+        Http::fake();
+        $this->tenant->update(['bank_account' => '111005']);
+
+        $payment = $this->succeededInvoicePayment();
+        $record = PropertyRecordFactory::new()->for($payment->payable->property)->create(['fiscal_year' => 2024]);
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2024]);
+        $assessment = Assessment::forceCreate([
+            'fiscal_year' => 2024, 'total_value' => 1000, 'total' => 1000, 'record_id' => $record->id, 'statute_id' => $statute->id,
+        ]);
+        AssessmentDetail::forceCreate([
+            'type' => 'property', 'value' => 1100, 'gross_value' => 1100, 'net_value' => 1000,
+            'incentive_discount' => 100, 'interest' => 0, 'interest_discount' => 0, 'total' => 1000, 'assessment_id' => $assessment->id,
+        ]);
+        $payment->payable->assessments()->attach($assessment);
+
+        app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
+
+        Http::assertSent(fn ($request) => $request['debit_account'] === '111005'
+            && $request['assessments'][0]['details'][0]['gross_value'] === '1100.00'
+            && $request['assessments'][0]['details'][0]['incentive_discount'] === '100.00');
+    }
+
+    public function test_job_records_a_successful_post(): void
+    {
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        $payment = $this->succeededInvoicePayment();
+
+        PostElectronicPaymentVoucher::dispatchSync($payment);
+
+        $entry = collect($payment->fresh()->service_data)->firstWhere('action', 'financiero_voucher');
+        $this->assertTrue($entry['data']['posted']);
+    }
+
+    public function test_job_records_a_failure_without_failing_a_synchronous_caller(): void
+    {
+        Http::fake(['*' => Http::response(null, 500)]);
+        $payment = $this->succeededInvoicePayment();
+
+        PostElectronicPaymentVoucher::dispatchSync($payment);
+
+        $entry = collect($payment->fresh()->service_data)->firstWhere('action', 'financiero_voucher');
+        $this->assertFalse($entry['data']['posted']);
+        $this->assertNotEmpty($entry['data']['error']);
+    }
+
+    public function test_job_does_nothing_for_a_payment_that_is_no_longer_succeeded(): void
+    {
+        Http::fake();
+        $payment = $this->succeededInvoicePayment();
+        $payment->forceFill(['status' => TransactionStatus::CANCELLED])->save();
+
+        PostElectronicPaymentVoucher::dispatchSync($payment);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_list_command_reports_unposted_and_reversible_vouchers(): void
+    {
+        $unposted = $this->succeededInvoicePayment();
+
+        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])
+            ->expectsOutputToContain($unposted->id)
+            ->assertExitCode(1);
+
+        tenancy()->initialize($this->tenant);
+        $unposted->insertServiceData('financiero_voucher', ['posted' => true]);
+        $unposted->save();
+
+        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+
+        tenancy()->initialize($this->tenant);
+        $unposted->forceFill(['status' => TransactionStatus::CANCELLED])->save();
+
+        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])
+            ->expectsOutputToContain('needs reversal')
+            ->assertExitCode(1);
     }
 }

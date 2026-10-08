@@ -9,7 +9,7 @@ import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
-import { filterTypeLabels, capTypeLabels, buildFilterDetail, buildCapDetail } from '@/private/formatting/propertyTaxModifiers';
+import { filterTypeLabels, capTypeLabels, rateSettingTypeLabels, buildFilterDetail, buildCapDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';
 import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
@@ -25,18 +25,11 @@ const props = defineProps<{
     preselectedStatuteId?: number | null;
 }>();
 
-const rateTypeLabels: Record<string, string> = {
-    property: 'Predial',
-    fire_department: 'Bomberos',
-    environmental: 'Ambiental',
-    street_lighting: 'Alumbrado Público',
-};
-
 const rateTypeOptions = [
-    { value: 'property', label: rateTypeLabels.property },
-    { value: 'fire_department', label: rateTypeLabels.fire_department },
-    { value: 'environmental', label: rateTypeLabels.environmental },
-    { value: 'street_lighting', label: rateTypeLabels.street_lighting },
+    { value: 'property', label: rateSettingTypeLabels.property },
+    { value: 'fire_department', label: rateSettingTypeLabels.fire_department },
+    { value: 'environmental', label: rateSettingTypeLabels.environmental },
+    { value: 'street_lighting', label: rateSettingTypeLabels.street_lighting },
 ];
 
 const form = useForm({
@@ -62,7 +55,7 @@ const form = useForm({
 // the calculator only considers concepts loaded for the current statute.
 const parentConceptOptions = computed(() => props.concepts
     .filter((c) => c.statute_id === form.statute_id)
-    .map((c) => ({ value: c.id, label: `${rateTypeLabels[c.type] ?? c.type} (#${c.id})` })));
+    .map((c) => ({ value: c.id, label: `${rateSettingTypeLabels[c.type] ?? c.type} (#${c.id})` })));
 
 function toggleFilter(id: number) {
     const idx = form.filter_ids.indexOf(id);

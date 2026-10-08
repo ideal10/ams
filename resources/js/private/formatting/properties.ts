@@ -1,5 +1,11 @@
 import { formatFloat, formatUnit } from './numbers';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
+import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
+
+export function formatMainOwner(owner?: PropertyOwner | null): string {
+    if (!owner) return '—';
+    return `${owner.identification_number} - ${owner.name}`;
+}
 
 export function formatRecordEconomicDestination(record: PropertyRecord): string {
     const dest = record.economic_destination_code as any;
