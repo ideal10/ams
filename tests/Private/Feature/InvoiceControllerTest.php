@@ -191,6 +191,42 @@ class InvoiceControllerTest extends TenantTestCase
     }
 
     /**
+     * Details calculated from a cached rate_per_mille are saved without a
+     * concept rate, yet the Show page still has to flag the minimum value.
+     */
+    public function test_saved_detail_without_a_concept_rate_still_reports_the_minimum_value_applied(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'rate_per_mille' => 10])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+            'min_value' => 500,
+        ])->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $detail = $invoice->assessments()->first()->details()->first();
+
+        $this->assertNull($detail->concept_rate_id);
+        $this->assertTrue($detail->min_value_applied);
+    }
+
+    /**
      * The create page picks years out of the property's whole debt, so the
      * assessments arrive as one list (a paginated one lost the totals of
      * selections made on other pages).

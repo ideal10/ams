@@ -93,11 +93,27 @@ class AssessmentDetail extends Model
     {
         return Attribute::make(
             get: function (): bool {
-                $minValue = $this->conceptRate?->concept?->min_value;
+                $minValue = $this->conceptRate !== null
+                    ? $this->conceptRate->concept?->min_value
+                    : $this->statuteConceptMinValue();
 
                 return $minValue !== null && $this->net_value !== null && $this->net_value->equals($minValue);
             },
         );
+    }
+
+    /**
+     * Details calculated from a record's cached rate_per_mille carry no
+     * concept rate, so the concept is found through the assessment's statute
+     * and the detail's type instead.
+     */
+    protected function statuteConceptMinValue(): ?Money
+    {
+        return Concept::query()
+            ->whereIn('statute_id', Assessment::query()->whereKey($this->assessment_id)->select('statute_id'))
+            ->where('type', $this->type)
+            ->first()
+            ?->min_value;
     }
 
     public function conceptRate(): BelongsTo
