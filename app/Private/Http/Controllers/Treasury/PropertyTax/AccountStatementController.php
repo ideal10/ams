@@ -112,7 +112,7 @@ class AccountStatementController extends Controller
 
     public function show(Property $property, AccountStatement $account_statement): Response
     {
-        $account_statement->load('assessments.details');
+        $account_statement->load('assessments.details', 'assessments.record');
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,

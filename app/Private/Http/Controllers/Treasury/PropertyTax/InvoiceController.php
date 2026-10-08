@@ -114,7 +114,7 @@ class InvoiceController extends Controller
 
     public function show(Property $property, Invoice $invoice): Response
     {
-        $invoice->load('assessments.details');
+        $invoice->load('assessments.details', 'assessments.record');
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
