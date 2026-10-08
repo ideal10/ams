@@ -495,6 +495,20 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `treasury-parameters`, `payroll-sheet-audit`, `forgiveness-vouchers`,
   `terceros` and `terceros-search`; the last two have no AMS caller yet
   (reserved for the ICA work).
+- **Electronic-payment voucher (`/electronic-payment-voucher`)**: built on the
+  `feat/electronic-payment-voucher` branch of `ams/financiero`
+  (`api/electronic-payment-voucher.php` + `Modelos/Tesoreria/Predial/ContabilidadPredialShared.php`,
+  2026-10-08), replacing the retired abono flow's accounting. It records the
+  payment as a predial cash receipt (comprobante type 5) debiting the tenant's
+  `bank_account`, is idempotent on `electronic_payment_id`
+  (`ams_electronic_payment_vouchers` table, created on first use), checks that the
+  entries balance and that every non-zero amount produced entries, and refuses a
+  payment that carries an `administrative_charge` because the receipt fee has no
+  accounting concept yet. **It has only been exercised against a scratch schema
+  built from the old code's column usage, not a real Financiero database**: run it
+  against a staging Financiero and compare the entries before relying on it. AMS
+  posts it from the queued `PostElectronicPaymentVoucher` job;
+  `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
   not finished): `PropertyTaxBarcodeService` (reads `codigosbarras`),
   `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
