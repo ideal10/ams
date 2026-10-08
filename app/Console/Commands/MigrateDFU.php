@@ -342,12 +342,6 @@ class MigrateDFU extends Command
     // ═══════════════════════════════════════════════════════════════════════
 
     /**
-     * Drop and recreate a single tenant's physical v0.2 database, then run
-     * its tenant migrations to restore a clean v0.2 schema. Only this
-     * tenant's database is touched — the central DB and every other tenant
-     * are left untouched.
-     */
-    /**
      * --remigrate and --remigrate-all drop and recreate tenant databases, so
      * name them and require an explicit yes (or --force) before touching anything.
      *
@@ -374,6 +368,12 @@ class MigrateDFU extends Command
         return true;
     }
 
+    /**
+     * Drop and recreate a single tenant's physical v0.2 database, then run
+     * its tenant migrations to restore a clean v0.2 schema. Only this
+     * tenant's database is touched — the central DB and every other tenant
+     * are left untouched.
+     */
     private function resetTenantDatabase(Tenant $tenant): void
     {
         if ($this->dryRun) {
