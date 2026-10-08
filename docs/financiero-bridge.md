@@ -23,8 +23,9 @@ Two independent directions exist, each with its own auth:
    `/private/api/financiero/*` JSON API for property-tax and payroll data
    that now lives in AMS.
 2. **AMS → financiero**: AMS calls a small set of endpoints financiero still
-   exposes, for data that hasn't migrated yet (e.g. `FinancieroAudit`,
-   `FinancieroTreasuryParameters`).
+   exposes, for data that hasn't migrated yet (`FinancieroTreasuryParameters`,
+   `FinancieroPayrollSheetAudit`) and to push accounting vouchers into it
+   (`FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`).
 
 There is also an **embed flow**: financiero renders AMS pages inside an
 iframe so staff don't need two separate UIs during the migration.
@@ -36,7 +37,9 @@ iframe so staff don't need two separate UIs during the migration.
 - Guard `financiero_service` (`config/auth.php`), backed by
   `App\Models\FinancieroServicePrincipal` — a **central**-schema model, one
   row per tenant, using Sanctum's `HasApiTokens`. Tokens carry scoped
-  abilities: `property-tax:read`, `property-tax:write`, `payroll:read`.
+  abilities: `property-tax:read`, `property-tax:write`, `payroll:read`,
+  `payroll:write`, `embed-login:write`. A principal only works on the host of
+  the tenant it was minted for (`EnsureFinancieroPrincipalBelongsToTenant`).
 - Every bridge controller action checks its ability explicitly, e.g.
   `$request->user()->tokenCan('property-tax:read') || abort(403);` — the
   guard alone does not imply an ability.
@@ -84,8 +87,10 @@ iframe so staff don't need two separate UIs during the migration.
 ### AMS → financiero direction
 
 - `FinancieroApiClient` (HTTP client, not raw DB) is the AMS-side equivalent
-  for calls going the other way. It currently backs `FinancieroAudit` and
-  `FinancieroTreasuryParameters`. Follow the same client-wrapper pattern used
+  for calls going the other way. It currently backs `FinancieroTreasuryParameters`
+  (`/treasury-parameters`), `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
+  `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
+  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`). Follow the same client-wrapper pattern used
   there for any new AMS → financiero call — do not add a new
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
@@ -179,5 +184,5 @@ call site.
    the current pattern) that calls `ams_require_inbound_token()` first, before
    touching any request data.
 2. Have `FinancieroApiClient` (AMS side) call it, following the existing
-   `FinancieroAudit`/`FinancieroTreasuryParameters` pattern rather than adding
+   `FinancieroTreasuryParameters`/`FinancieroPayrollSheetAudit` pattern rather than adding
    a new raw `Tenant::legacyDatabase()` read.

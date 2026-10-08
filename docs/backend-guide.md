@@ -158,7 +158,7 @@ Current examples:
 - `PropertyTaxDocumentGenerationService`;
 - `ElectronicPaymentService` (with `WompiElectronicPaymentService` and
   `EcollectElectronicPaymentService` provider implementations);
-- `FinancieroAudit` (legacy bridge, kept during the auth refactor);
+- `FinancieroPayrollSheetAudit` (payroll-sheet audit entries, via `FinancieroApiClient`);
 - `FinancieroPropertyTaxAssessmentStorage` (legacy bridge).
 
 Use a service when:

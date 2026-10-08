@@ -189,7 +189,7 @@ mutuas:
   `EmbedTokenController`, luego `GET /private/embed/login` establece la
   sesión de AMS y redirige con `?embedded=1`.
 - La dirección AMS-a-financiero (`FinancieroApiClient`, HTTP) respalda a
-  `FinancieroAudit` y `FinancieroTreasuryParameters`; varios otros puntos de
+  `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit` y los servicios de comprobantes de condonación y pago electrónico; varios otros puntos de
   código legacy todavía usan `Tenant::legacyDatabase()` directamente (ver
   `./brechas.md` §6 para el listado) — la migración del bridge no está
   terminada.
