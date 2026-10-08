@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Models\Treasury\Property;
+use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,7 +31,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 class ClearanceCertificate extends Model
 {
-    use HasFactory, HasUlids, LogsActivity, SoftDeletes;
+    use HasConsecutive, HasFactory, HasUlids, LogsActivity, SoftDeletes;
 
     protected $table = 'property_tax_clearance_certificates';
 

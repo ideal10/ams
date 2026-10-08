@@ -301,7 +301,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
             $table->ulid('mass_account_statement_generation_id')->nullable();
-            $table->integer('consecutive')->default(0);
+            $table->integer('consecutive')->default(0)->unique();
             $table->json('years');
             $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->timestamp('valid_before');
@@ -320,7 +320,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
             $table->ulid('account_statement_id')->nullable();
-            $table->integer('consecutive');
+            $table->integer('consecutive')->unique();
             $table->decimal('amount', 29, 2);
             $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->json('years');
@@ -344,7 +344,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
             $table->ulid('account_statement_id')->nullable();
-            $table->integer('consecutive');
+            $table->integer('consecutive')->unique();
             $table->decimal('total_amount', 29, 2);
             $table->json('years');
             $table->timestamp('agreed_at');
@@ -381,7 +381,7 @@ return new class extends Migration
         Schema::create('property_tax_agreement_payments', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('agreement_id');
-            $table->integer('consecutive');
+            $table->integer('consecutive')->unique();
             $table->decimal('amount', 29, 2);
             $table->string('ip')->nullable();
             $table->ulid('private_user_id')->nullable();
@@ -418,7 +418,7 @@ return new class extends Migration
         Schema::create('property_tax_invoices', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
-            $table->integer('consecutive');
+            $table->integer('consecutive')->unique();
             $table->decimal('amount', 29, 2);
             $table->decimal('administrative_charge', 10, 2)->nullable();
             $table->json('years');
@@ -486,7 +486,7 @@ return new class extends Migration
 
         Schema::create('property_tax_payment_receipts', function (Blueprint $table) {
             $table->ulid('id')->primary();
-            $table->integer('consecutive');
+            $table->integer('consecutive')->unique();
             $table->ulidMorphs('payable');
             $table->decimal('amount', 29, 2);
             $table->string('ip')->nullable();
@@ -500,7 +500,7 @@ return new class extends Migration
         Schema::create('property_tax_clearance_certificates', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('property_id')->nullable();
-            $table->integer('consecutive')->nullable();
+            $table->integer('consecutive')->nullable()->unique();
             $table->timestamp('valid_until')->nullable();
             $table->string('purpose')->nullable();
             $table->string('ip')->nullable();
@@ -576,7 +576,7 @@ return new class extends Migration
             $table->json('years')->nullable();
             $table->decimal('amount', 29, 2)->nullable();
             $table->string('resolution_number')->nullable();
-            $table->integer('consecutive')->nullable();
+            $table->integer('consecutive')->nullable()->unique();
             $table->string('document_path')->nullable();
             $table->string('document_filename')->nullable();
             $table->string('ip')->nullable();
