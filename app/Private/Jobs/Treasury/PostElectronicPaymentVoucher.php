@@ -27,6 +27,9 @@ class PostElectronicPaymentVoucher implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** Key under which each attempt is stored in the payment's service data. */
+    public const SERVICE_DATA_ACTION = 'financiero_voucher';
+
     public int $tries = 5;
 
     public function __construct(public ElectronicPayment $electronicPayment) {}
@@ -79,7 +82,7 @@ class PostElectronicPaymentVoucher implements ShouldQueue
      */
     private function record(ElectronicPayment $payment, array $result): void
     {
-        $payment->insertServiceData('financiero_voucher', $result);
+        $payment->insertServiceData(self::SERVICE_DATA_ACTION, $result);
         $payment->save();
     }
 }

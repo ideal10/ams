@@ -311,20 +311,6 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * Next persuasive invoice consecutive, locked against concurrent runs.
-     *
-     * Shared by both the mass-generation job and manual single-invoice
-     * creation, so the two paths (and separate generation runs) can never
-     * collide on the same number. $floor lets a generation honor its own
-     * from_consecutive as a starting point for its first invoice without
-     * affecting the globally-locked sequence for any invoice after that.
-     */
-    private function nextPersuasiveInvoiceConsecutive(?int $floor = null): int
-    {
-        return PersuasiveInvoice::nextConsecutive($floor ?? 1);
-    }
-
-    /**
      * Persuasive invoices must cover consecutive fiscal years starting at the
      * latest year with outstanding debt; older debt is carried as the
      * "Años anteriores" aggregate instead of being re-detailed. Only enforced
@@ -365,7 +351,7 @@ class PropertyTaxDocumentGenerationService
      * picking one property's years) and set for one produced by a
      * PersuasiveInvoiceGeneration mass-generation run. $consecutive lets a
      * caller supply an explicit number (e.g. a fixed test fixture); leave it
-     * null to have it resolved transactionally via nextPersuasiveInvoiceConsecutive().
+     * null to have it resolved transactionally via PersuasiveInvoice::nextConsecutive().
      *
      * @throws PropertyTaxDebtOutOfRangeException
      * @throws PropertyTaxInvalidNoticeYearsException
@@ -468,7 +454,7 @@ class PropertyTaxDocumentGenerationService
             $property, $batch, $consecutive, $floor, $total, $adminCharge, $years, $dueDate,
             $prior_amount, $prior_fiscal_years, $prior_predial, $prior_interest, $prior_sobretasa, $prior_descuento,
         ) {
-            $resolvedConsecutive = $consecutive ?? $this->nextPersuasiveInvoiceConsecutive($floor);
+            $resolvedConsecutive = $consecutive ?? PersuasiveInvoice::nextConsecutive($floor ?? 1);
             $barcode = $this->barcode_service->generate($resolvedConsecutive, MoneyFactory::toDecimalString($total), $dueDate);
 
             return PersuasiveInvoice::create([

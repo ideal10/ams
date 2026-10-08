@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Tenant;
 use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use Illuminate\Console\Command;
@@ -60,7 +61,7 @@ class ListUnpostedVouchers extends Command
     private function voucherWasPosted(ElectronicPayment $payment): bool
     {
         return collect($payment->service_data ?? [])
-            ->where('action', 'financiero_voucher')
+            ->where('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION)
             ->contains(fn (array $entry) => ($entry['data']['posted'] ?? false) === true);
     }
 }

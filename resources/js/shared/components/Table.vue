@@ -2,7 +2,8 @@
 /**
  * `pub` renders the `table-pub` design (the same wrapper/table markup Public
  * and the newer Private pages use). Without it the legacy `table-blue` look is
- * kept, which Admin and the older Private pages still rely on.
+ * kept, which Admin and the older Private pages still rely on. Drop the prop and
+ * the `table-blue` branch once those pages move to `table-pub`.
  */
 defineProps<{ headers?: string[]; pub?: boolean }>();
 </script>
