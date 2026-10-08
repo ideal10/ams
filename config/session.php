@@ -196,6 +196,20 @@ return [
     |
     */
 
-    'same_site' => null,
+    'same_site' => env('SESSION_SAME_SITE'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Partitioned Cookies
+    |--------------------------------------------------------------------------
+    |
+    | Financiero embeds AMS pages in an iframe. When it lives on another site,
+    | the session cookie only survives in that third-party context as
+    | SameSite=None; Secure; Partitioned, so set SESSION_SAME_SITE=none,
+    | SESSION_SECURE_COOKIE=true and SESSION_PARTITIONED_COOKIE=true there.
+    |
+    */
+
+    'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
 
 ];

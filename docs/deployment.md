@@ -95,6 +95,21 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 | `LOG_CHANNEL` | `stderr` (Coolify captures stdout/stderr) |
 | `LOG_LEVEL` | `error` |
 
+### Embedding in Financiero (cross-site)
+
+When Financiero embeds AMS pages from a different site than the tenant host,
+the session cookie must be third-party safe or the embedded login silently
+fails. Set these on the AMS web service (HTTPS is required):
+
+| Variable | Value |
+|---|---|
+| `SESSION_SAME_SITE` | `none` |
+| `SESSION_SECURE_COOKIE` | `true` |
+| `SESSION_PARTITIONED_COOKIE` | `true` |
+
+Safari blocks third-party cookies outright, so embedded use there needs both
+apps on the same site.
+
 ### Observability (Disabled by Default)
 
 | Variable | Notes |
