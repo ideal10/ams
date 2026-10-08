@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -94,6 +95,7 @@ class WompiElectronicPaymentService implements ElectronicPaymentGateway
                 'data.transaction.id' => 'required|string',
                 'data.transaction.status' => 'required|string',
                 'data.transaction.reference' => 'required|string',
+                'data.transaction.amount_in_cents' => 'required|integer',
                 'signature.checksum' => 'required|string',
                 'signature.properties' => 'required|array',
                 'signature.timestamp' => 'required',
@@ -119,12 +121,22 @@ class WompiElectronicPaymentService implements ElectronicPaymentGateway
                 default => TransactionStatus::ERROR,
             };
 
+            if ($status === TransactionStatus::SUCCEEDED) {
+                $reportedAmount = bcdiv((string) $validated['data']['transaction']['amount_in_cents'], '100', 2);
+
+                if (! MoneyFactory::equalsWholeUnits($payment->amount, $reportedAmount)) {
+                    throw new \RuntimeException("Wompi reported {$reportedAmount} but the payment is for ".MoneyFactory::toWholeUnitDecimalString($payment->amount).'.');
+                }
+            }
+
             $payment->service_transaction_id = $validated['data']['transaction']['id'];
             $payment->insertServiceData('update_transaction', $validated);
             $payment->updateStatus($status);
 
             return response()->json(['status' => 'ok']);
         } catch (\Throwable $e) {
+            Log::warning('Wompi webhook rejected: '.$e->getMessage(), ['electronic_payment_id' => $payment?->id]);
+
             $payment?->insertServiceData('update_transaction', ['exception' => (string) $e]);
             $payment?->save();
 

@@ -9,6 +9,7 @@ use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -181,11 +182,17 @@ class EcollectElectronicPaymentService implements ElectronicPaymentGateway
                 default => TransactionStatus::ERROR,
             };
 
+            if ($status === TransactionStatus::SUCCEEDED && ! MoneyFactory::equalsWholeUnits($payment->amount, (string) $validated['TransValue'])) {
+                throw new \RuntimeException("eCollect reported {$validated['TransValue']} but the payment is for ".MoneyFactory::toWholeUnitDecimalString($payment->amount).'.');
+            }
+
             $payment->insertServiceData('update_transaction', $validated);
             $payment->updateStatus($status);
 
             return response()->json(['ReturnCode' => 'SUCCESS']);
         } catch (\Throwable $e) {
+            Log::warning('eCollect webhook rejected: '.$e->getMessage(), ['electronic_payment_id' => $payment?->id]);
+
             $payment?->insertServiceData('update_transaction', ['exception' => (string) $e]);
             $payment?->save();
 
