@@ -199,4 +199,39 @@ class AccountStatementControllerTest extends TenantTestCase
             ->where('account_statement.assessments.0.details.0.type', 'property')
         );
     }
+
+    /**
+     * The create page picks years out of the property's whole debt, so the
+     * assessments arrive as one list (a paginated one lost the totals of
+     * selections made on other pages).
+     */
+    public function test_create_sends_the_assessments_as_one_unpaginated_list(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        $response = $this->actingAs($this->user, 'private')->get(route('private.treasury.properties.account_statements.create', $property));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('treasury/properties/account-statements/Create')
+            ->has('assessments', 1)
+            ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
+        );
+    }
 }

@@ -1,29 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
+import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { formatCurrency, formatFloat } from '@/private/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
-import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
 
 const { assessments, lookups } = defineProps<{
-    assessments: LengthAwarePaginator<PropertyTaxAssessment>;
+    assessments: PropertyTaxAssessment[];
     lookups: PropertyTaxModifierLookups;
 }>();
 
-const hoveredInfo = ref<{ title: string; lines: string[] } | null>(null);
-const infoPopoverPos = ref({ x: 0, y: 0 });
-
-function showInfo(e: MouseEvent, title: string, lines: string[]) {
-    hoveredInfo.value = { title, lines };
-    infoPopoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
-}
-
-function hideInfo() {
-    hoveredInfo.value = null;
-}
+const { hoveredInfo, infoPopoverPos, showInfo, hideInfo } = useHoverPopover();
 
 function showCapPopover(e: MouseEvent, detail: PropertyTaxAssessmentDetail) {
     showInfo(e, 'Topes aplicados', buildCapAndMinValueLines(detail));
@@ -49,15 +38,15 @@ function toggleYear(year: number) {
 }
 
 const allSelected = computed(() =>
-    assessments.data.length > 0 && assessments.data.every(a => selectedYears.value.includes(a.fiscal_year)),
+    assessments.length > 0 && assessments.every(a => selectedYears.value.includes(a.fiscal_year)),
 );
 
 function toggleAll() {
-    selectedYears.value = allSelected.value ? [] : assessments.data.map(a => a.fiscal_year);
+    selectedYears.value = allSelected.value ? [] : assessments.map(a => a.fiscal_year);
 }
 
 const selectedTotals = computed(() => {
-    const selected = assessments.data.filter(a => selectedYears.value.includes(a.fiscal_year));
+    const selected = assessments.filter(a => selectedYears.value.includes(a.fiscal_year));
 
     return {
         count: selected.length,
@@ -122,7 +111,7 @@ function formatSelectedTotal(value: number): string {
                     </tr>
                 </thead>
                 <tbody>
-                    <template v-for="assessment in assessments.data" :key="assessment.id">
+                    <template v-for="assessment in assessments" :key="assessment.id">
                         <tr>
                             <td>
                                 <input
@@ -194,10 +183,6 @@ function formatSelectedTotal(value: number): string {
                 </tbody>
             </table>
         </div>
-    </div>
-
-    <div class="pagination-priv mt-3">
-        <LengthAwarePaginatorLinks :paginator="assessments"></LengthAwarePaginatorLinks>
     </div>
 
     <Teleport to="body">

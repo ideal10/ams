@@ -15,7 +15,7 @@ import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';
 
 const { property, lookups } = defineProps<{
-    assessments: LengthAwarePaginator<PropertyTaxAssessment>;
+    assessments: PropertyTaxAssessment[];
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
