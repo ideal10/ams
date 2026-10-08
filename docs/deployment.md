@@ -12,10 +12,10 @@ Coolify-specific guidance where it differs from the defaults.
 The production Dockerfile lives at `docker/deploy/Dockerfile`. It is a
 multi-stage build:
 
-1. **vendor stage** (`php:8.4-fpm-alpine`): installs PHP extensions, Composer
+1. **vendor stage** (`php:8.5-fpm-alpine`): installs PHP extensions, Composer
    dependencies, runs `php artisan wayfinder:generate`, installs Node/npm,
    builds frontend assets with `npm run build`.
-2. **final stage** (`dunglas/frankenphp:php8.4-alpine`): copies vendor and
+2. **final stage** (`dunglas/frankenphp:php8.5-alpine`): copies vendor and
    built assets from stage 1, copies source code, caches views with
    `php artisan view:cache`, installs WeasyPrint and Puppeteer/Chromium for
    PDF generation.

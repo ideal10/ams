@@ -52,7 +52,7 @@ docker run --rm \
   composer install --ignore-platform-reqs
 ```
 
-If you already have PHP 8.4 installed locally, you can just run:
+If you already have PHP 8.5 installed locally, you can just run:
 
 ```bash
 composer install
@@ -160,9 +160,9 @@ On Ubuntu/Debian:
 ```bash
 sudo apt update
 sudo apt install -y \
-  php8.4 php8.4-cli php8.4-fpm \
-  php8.4-mysql php8.4-mbstring php8.4-xml php8.4-bcmath \
-  php8.4-zip php8.4-gd php8.4-intl php8.4-pcntl php8.4-redis \
+  php8.5 php8.5-cli php8.5-fpm \
+  php8.5-mysql php8.5-mbstring php8.5-xml php8.5-bcmath \
+  php8.5-zip php8.5-gd php8.5-intl php8.5-pcntl php8.5-redis \
   mariadb-server \
   redis-server \
   nodejs npm \
@@ -292,16 +292,16 @@ Inside the WSL2 Ubuntu terminal:
 sudo apt update && sudo apt upgrade -y
 
 sudo apt install -y \
-  php8.4 php8.4-cli php8.4-fpm \
-  php8.4-mysql php8.4-mbstring php8.4-xml php8.4-bcmath \
-  php8.4-zip php8.4-gd php8.4-intl php8.4-pcntl php8.4-redis \
+  php8.5 php8.5-cli php8.5-fpm \
+  php8.5-mysql php8.5-mbstring php8.5-xml php8.5-bcmath \
+  php8.5-zip php8.5-gd php8.5-intl php8.5-pcntl php8.5-redis \
   mariadb-server \
   redis-server \
   nodejs npm \
   git curl unzip
 ```
 
-If PHP 8.4 is not available from the default Ubuntu repos, add the Ondřej
+If PHP 8.5 is not available from the default Ubuntu repos, add the Ondřej
 PPA first:
 
 ```bash

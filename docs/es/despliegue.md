@@ -12,10 +12,10 @@ general con orientación específica para Coolify.
 El Dockerfile de producción está en `docker/deploy/Dockerfile`. Es un build
 multi-etapa:
 
-1. **Etapa vendor** (`php:8.4-fpm-alpine`): instala extensiones PHP y
+1. **Etapa vendor** (`php:8.5-fpm-alpine`): instala extensiones PHP y
    dependencias Composer, corre `php artisan wayfinder:generate`, instala
    Node/npm y construye los assets del frontend con `npm run build`.
-2. **Etapa final** (`dunglas/frankenphp:php8.4-alpine`): copia vendor y assets
+2. **Etapa final** (`dunglas/frankenphp:php8.5-alpine`): copia vendor y assets
    compilados de la etapa 1, copia el código fuente, cachea vistas con
    `php artisan view:cache`, instala WeasyPrint y Puppeteer/Chromium para la
    generación de PDFs.
