@@ -23,6 +23,14 @@
  *                          already-migrated tenant, resolving each one's
  *                          v0.1 source DB automatically — central DB and
  *                          other tenants are never touched)
+ *     --force             (skip the confirmation before --remigrate/--remigrate-all
+ *                          drop databases; required when not interactive)
+ *     --continue-on-error (keep running the remaining sections after one fails;
+ *                          by default the run stops at the first failed section)
+ *     --copy-legacy-credentials
+ *                         (store each v0.1 tenant's Financiero DB credentials on
+ *                          the new tenant; off by default so a staging import never
+ *                          points at the production Financiero database)
  *
  * REQUIREMENTS:
  *   - Laravel 13+
@@ -75,6 +83,9 @@ class MigrateDFU extends Command
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s v0.2 database}
         {--remigrate : With --tenant, drop and recreate that tenant\'s v0.2 database before re-running the migration against --source-db. Leaves the central DB and other tenants untouched.}
         {--remigrate-all : With --central-db, apply --remigrate to every already-migrated tenant, resolving each one\'s v0.1 source DB automatically. Leaves the central DB and unmigrated tenants untouched.}
+        {--force : Do not ask for confirmation before --remigrate/--remigrate-all drop databases}
+        {--continue-on-error : Keep running the remaining sections after one fails (default: stop at the first failed section)}
+        {--copy-legacy-credentials : Copy each v0.1 tenant\'s Financiero DB credentials onto the new tenant (default: do not)}
     ';
 
     protected $description = 'Migrate v0.1 tenant database to v0.2 schema (DFU)';
@@ -83,6 +94,8 @@ class MigrateDFU extends Command
     private string $src = 'dfu_source';
 
     private bool $dryRun = false;
+
+    private bool $sectionFailed = false;
 
     private int $batchSize = 500;
 
@@ -152,6 +165,10 @@ class MigrateDFU extends Command
             }
 
             if ($this->option('remigrate')) {
+                if (! $this->confirmDestructiveReset([$tenant->tenancy_db_name])) {
+                    return self::FAILURE;
+                }
+
                 $this->resetTenantDatabase($tenant);
             }
 
@@ -330,6 +347,33 @@ class MigrateDFU extends Command
      * tenant's database is touched — the central DB and every other tenant
      * are left untouched.
      */
+    /**
+     * --remigrate and --remigrate-all drop and recreate tenant databases, so
+     * name them and require an explicit yes (or --force) before touching anything.
+     *
+     * @param  array<int, string|null>  $databaseNames
+     */
+    private function confirmDestructiveReset(array $databaseNames): bool
+    {
+        if ($this->dryRun || $this->option('force')) {
+            return true;
+        }
+
+        $this->warn('This will DROP and recreate these v0.2 tenant databases:');
+
+        foreach ($databaseNames as $name) {
+            $this->line("  - {$name}");
+        }
+
+        if (! $this->confirm('Continue?', false)) {
+            $this->error('Aborted: nothing was dropped. Pass --force to run without confirmation.');
+
+            return false;
+        }
+
+        return true;
+    }
+
     private function resetTenantDatabase(Tenant $tenant): void
     {
         if ($this->dryRun) {
@@ -404,6 +448,10 @@ class MigrateDFU extends Command
 
         $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')->get();
         $this->info("Found {$v2Tenants->count()} already-migrated v0.2 tenant(s).");
+
+        if (! $this->confirmDestructiveReset($v2Tenants->map(fn (Tenant $tenant) => $tenant->tenancy_db_name)->all())) {
+            return self::FAILURE;
+        }
 
         $overallFailures = 0;
 
@@ -520,8 +568,9 @@ class MigrateDFU extends Command
             'bank_account' => $data['cuentaBanco'] ?? null,
         ];
 
-        // Store v0.1 credentials in legacy_database_credentials for future legacyDatabase() use
-        $legacyCreds = $data['financiero_db'] ?? [];
+        // Only copied on request: the v0.1 credentials point at the production Financiero
+        // database, and a non-production import must not inherit them.
+        $legacyCreds = $this->option('copy-legacy-credentials') ? ($data['financiero_db'] ?? []) : [];
 
         if ($this->dryRun) {
             $name = $attrs['name'];
@@ -677,8 +726,16 @@ class MigrateDFU extends Command
             'Payroll' => fn () => $this->migratePayrollSheets(),
         ];
 
+        $this->sectionFailed = false;
+
         foreach ($sections as $label => $fn) {
             $this->runSection($label, $fn);
+
+            if ($this->sectionFailed && ! $this->option('continue-on-error')) {
+                $this->error("Stopping after the failed section '{$label}': later sections depend on it. Fix it and re-run, or pass --continue-on-error.");
+
+                return;
+            }
         }
 
         $this->runIntegrityChecks();
@@ -2627,6 +2684,7 @@ class MigrateDFU extends Command
             }
             $this->info('  ✓ Section complete.');
         } catch (Throwable $e) {
+            $this->sectionFailed = true;
             $this->error("  ✗ Section failed: {$e->getMessage()}");
             $this->addWarning($label, 'section', $e->getMessage());
             Log::error("DFU section '{$label}' failed", ['exception' => $e]);
