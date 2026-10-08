@@ -126,6 +126,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
 
         Http::assertSent(fn ($request) => $request['debit_account'] === '111005'
+            && $request['administrative_charge'] === '0.00'
             && $request['assessments'][0]['details'][0]['gross_value'] === '1100.00'
             && $request['assessments'][0]['details'][0]['incentive_discount'] === '100.00');
     }
