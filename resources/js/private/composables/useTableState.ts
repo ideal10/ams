@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 
 export interface TableState {
@@ -8,6 +8,9 @@ export interface TableState {
     direction?: 'asc' | 'desc';
     [key: string]: string | number | undefined;
 }
+
+/** Wait for a pause in typing before reloading; sort and filter changes reload at once. */
+export const SEARCH_DEBOUNCE_MS = 300;
 
 export function useTableState(initialFilters: Record<string, string | number | undefined> = {}) {
     const params = new URLSearchParams(window.location.search);
@@ -23,9 +26,27 @@ export function useTableState(initialFilters: Record<string, string | number | u
         ),
     });
 
+    let reloadedSearch = state.value.search;
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function reload() {
+        clearTimeout(searchTimer);
+        reloadedSearch = state.value.search;
+        router.reload({ data: { ...state.value, page: undefined }, preserveScroll: true });
+    }
+
     watch(state, (value) => {
-        router.reload({ data: { ...value, page: undefined }, preserveScroll: true });
+        if (value.search !== reloadedSearch) {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(reload, SEARCH_DEBOUNCE_MS);
+
+            return;
+        }
+
+        reload();
     }, { deep: true });
+
+    onBeforeUnmount(() => clearTimeout(searchTimer));
 
     function setSort(column: string) {
         if (state.value.sort === column) {
