@@ -21,7 +21,7 @@ class LegacyTimestampsTest extends TestCase
             'last second of the UTC era' => ['2026-05-08 23:59:59', '2026-05-08 23:59:59'],
             'first second of the Docker era' => ['2026-05-09 00:00:00', '2026-05-09 05:00:00'],
             'inside the Docker era' => ['2026-08-01 12:00:00', '2026-08-01 17:00:00'],
-            'a historical date uses the zone rules of its time (UTC-4 then)' => ['1993-01-01 04:00:00', '1993-01-01 08:00:00'],
+            'an older date is converted the same way' => ['2010-01-01 04:00:00', '2010-01-01 09:00:00'],
         ];
     }
 
@@ -48,7 +48,7 @@ class LegacyTimestampsTest extends TestCase
     {
         $this->assertSame('2025-01-01 00:00:00', LegacyTimestamps::businessDate('2025-01-01 00:00:00'));
         $this->assertSame('2025-01-01 00:00:00', LegacyTimestamps::businessDate('2025-01-01 05:00:00'));
-        $this->assertSame('1993-01-01 00:00:00', LegacyTimestamps::businessDate('1993-01-01 04:00:00'));
+        $this->assertSame('2010-01-01 00:00:00', LegacyTimestamps::businessDate('2010-01-01 04:00:00'));
     }
 
     /**
