@@ -2096,15 +2096,16 @@ class MigrateDFU extends Command
         $this->info('  → Migrating factura_predials → property_tax_invoices + assessments...');
         $invoiceCount = 0;
         $assessmentCount = 0;
+        $barcodeMismatches = [];
 
         DB::connection($this->src)
             ->table('factura_predials')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($rows) use (&$invoiceCount, &$assessmentCount) {
+            ->chunk($this->batchSize, function ($rows) use (&$invoiceCount, &$assessmentCount, &$barcodeMismatches) {
                 foreach ($rows as $row) {
                     $data = json_decode($row->data, true) ?? [];
                     $liquidacion = $data['liquidacion'] ?? [];
-                    $vigencias = $liquidacion['vigencias'] ?? [];
+                    $vigencias = $this->billedVigencias($liquidacion['vigencias'] ?? []);
 
                     // years: integer array of fiscal years covered by this invoice
                     $years = array_values(array_map(fn ($v) => (int) $v['vigencia'], $vigencias));
@@ -2113,7 +2114,14 @@ class MigrateDFU extends Command
                     $barcodeString = $data['barcode']['human'] ?? $data['barcode_string'] ?? '';
 
                     // real invoice total is in liquidacion, not top-level "total" (which is owner count)
-                    $amount = (float) ($liquidacion['total_liquidacion'] ?? $data['totales']['liquidacion'] ?? 0);
+                    $amount = count($vigencias) === count($liquidacion['vigencias'] ?? [])
+                        ? (float) ($liquidacion['total_liquidacion'] ?? $data['totales']['liquidacion'] ?? 0)
+                        : (float) array_sum(array_column($vigencias, 'total_liquidacion'));
+
+                    $billedAmount = $this->barcodeAmount($barcodeString);
+                    if ($billedAmount !== null && abs($billedAmount - $amount) > 1) {
+                        $barcodeMismatches[] = "#{$row->id} ({$amount} vs barcode {$billedAmount})";
+                    }
                     $dueDate = $data['pague_hasta'] ?? null;
 
                     // If pague_hasta is absent or more than 10 years in the past, fall back to resolver
@@ -2189,9 +2197,36 @@ class MigrateDFU extends Command
                 }
             });
 
+        if ($barcodeMismatches !== []) {
+            $this->addWarning('property_tax_invoices', 0, count($barcodeMismatches).' invoice(s) whose total differs from the amount in their barcode, e.g. '.implode(', ', array_slice($barcodeMismatches, 0, 5)));
+        }
+
         $this->recordStat('property_tax_invoices', $invoiceCount);
         $this->recordStat('property_tax_invoices_assessments', $assessmentCount);
         $this->info("    ✓ {$invoiceCount} invoices, {$assessmentCount} assessments");
+    }
+
+    /**
+     * v0.1 invoices list every vigencia of the property but flag the ones actually billed
+     * with `selected`; when any vigencia is flagged, only those were billed. Documents
+     * without flags bill everything.
+     *
+     * @param  array<int, array<string, mixed>>  $vigencias
+     * @return array<int, array<string, mixed>>
+     */
+    private function billedVigencias(array $vigencias): array
+    {
+        $selected = array_values(array_filter($vigencias, fn (array $vigencia) => ($vigencia['selected'] ?? null) === true));
+
+        return $selected === [] ? $vigencias : $selected;
+    }
+
+    /**
+     * The amount (in pesos) printed in a v0.1 invoice barcode, application identifier (3900).
+     */
+    private function barcodeAmount(string $humanReadable): ?float
+    {
+        return preg_match('/\(3900\)(\d+)/', $humanReadable, $matches) === 1 ? (float) $matches[1] : null;
     }
 
     /**

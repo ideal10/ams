@@ -1666,6 +1666,51 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('100000.00', $fireDepartment->value);
     }
 
+    public function test_invoice_covers_only_the_vigencias_v01_flagged_as_selected(): void
+    {
+        $this->seedFullSourceData();
+        $vigencia = fn (string $year, int $total, ?bool $selected) => [
+            'vigencia' => $year, 'predial' => $total, 'predial_descuento' => 0, 'predial_intereses' => 0,
+            'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+            'total_liquidacion' => $total, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            'selected' => $selected,
+        ];
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => [
+                'predio_id' => 1,
+                // v0.1 sums every vigencia here even though only 2026 was billed.
+                'total_liquidacion' => 1500,
+                'vigencias' => [$vigencia('2025', 1000, null), $vigencia('2026', 500, true)],
+            ],
+            'barcode' => ['human' => '(415)7709998105867(8020)010000000001(3900)0000000500(96)20260331'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $invoice = DB::table('property_tax_invoices')->where('consecutive', 1)->first();
+        $this->assertSame([2026], json_decode($invoice->years, true));
+        $this->assertSame('500.00', $invoice->amount);
+        $this->assertSame(1, DB::table('property_tax_assessments_documents')->where('document_id', $invoice->id)->count());
+        $this->assertSame(0, DB::table('dfu_migration_log')->where('entity', 'property_tax_invoices')->count(), 'the total now matches the barcode');
+    }
+
+    public function test_invoice_total_that_disagrees_with_its_barcode_is_reported_once(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => ['predio_id' => 1, 'total_liquidacion' => 500000, 'vigencias' => []],
+            'barcode' => ['human' => '(415)7709998105867(8020)010000000001(3900)0000123456(96)20260331'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'property_tax_invoices')->where('message', 'like', '%differs from the amount in their barcode%')->count());
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone
