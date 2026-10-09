@@ -53,6 +53,7 @@ use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
@@ -1726,7 +1727,11 @@ class MigrateDFU extends Command
             $propietariosQuery->orderBy('vigencia_anio', 'asc');
         }
 
-        $propietariosQuery->chunk($this->batchSize, function ($propietarios) use (&$count, &$skipCount) {
+        // Owners have no legacy id to key on and nothing references them, so a re-run replaces
+        // each property's owners once (a property's rows can span several chunks).
+        $replacedProperties = [];
+
+        $propietariosQuery->chunk($this->batchSize, function ($propietarios) use (&$count, &$skipCount, &$replacedProperties) {
             $inserts = [];
 
             // Load main_propietario for referenced predios
@@ -1778,7 +1783,11 @@ class MigrateDFU extends Command
             }
 
             if (! $this->dryRun && count($inserts)) {
-                DB::table('property_owners')->insertOrIgnore($inserts);
+                $unreplaced = array_values(array_diff(array_unique(array_column($inserts, 'property_id')), array_keys($replacedProperties)));
+                DB::table('property_owners')->whereIn('property_id', $unreplaced)->delete();
+                $replacedProperties += array_fill_keys($unreplaced, true);
+
+                DB::table('property_owners')->insert($inserts);
             }
         });
 
@@ -1818,6 +1827,7 @@ class MigrateDFU extends Command
             ->table('predio_avaluos')
             ->orderBy('predio_id')
             ->orderBy('vigencia')
+            ->orderBy('id')
             ->chunk($this->batchSize, function ($avaluos) use (&$count, &$skipCount, &$warnCount, $ecoCodeMap, $ecoDestIdMap, $estratoMap) {
                 $predioIds = $avaluos->pluck('predio_id')->unique()->values();
 
@@ -1937,7 +1947,8 @@ class MigrateDFU extends Command
                 }
 
                 if (! $this->dryRun && count($inserts)) {
-                    DB::table('property_records')->insertOrIgnore($inserts);
+                    $rows = $this->withExistingRecordIds($inserts);
+                    DB::table('property_records')->upsert($rows, ['id'], array_keys(Arr::except($rows[0], 'id')));
                 }
             });
 
@@ -1945,6 +1956,34 @@ class MigrateDFU extends Command
         $this->recordStat('property_records_skipped', $skipCount);
         $this->recordStat('property_records_warnings', $warnCount);
         $this->info("    ✓ {$count} property records ({$skipCount} skipped, {$warnCount} warnings)");
+    }
+
+    /**
+     * Point each record at the row a previous run already created for the same
+     * property and fiscal year (the n-th avaluo of a year takes the n-th existing
+     * row), so a re-run updates records in place and keeps assessments attached.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function withExistingRecordIds(array $rows): array
+    {
+        $existing = DB::table('property_records')
+            ->whereIn('property_id', array_unique(array_column($rows, 'property_id')))
+            ->orderBy('id')
+            ->get(['id', 'property_id', 'fiscal_year'])
+            ->groupBy(fn (object $record) => $record->property_id.'|'.$record->fiscal_year)
+            ->map(fn (Collection $records) => $records->pluck('id')->all());
+
+        $taken = [];
+
+        foreach ($rows as &$row) {
+            $key = $row['property_id'].'|'.$row['fiscal_year'];
+            $row['id'] = $existing[$key][$taken[$key] ?? 0] ?? $row['id'];
+            $taken[$key] = ($taken[$key] ?? 0) + 1;
+        }
+
+        return $rows;
     }
 
     private function enrichPropertyRecordDestinations(array $caps): void
