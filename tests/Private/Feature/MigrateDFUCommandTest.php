@@ -485,6 +485,59 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('properties')->count());
     }
 
+    public function test_central_run_keeps_going_when_one_tenant_throws_outside_a_section(): void
+    {
+        $directory = sys_get_temp_dir().'/dfu-central-'.Str::random(8);
+        mkdir($directory);
+
+        $central = new \PDO('sqlite:'.$directory.'/central.sqlite');
+        $central->exec('create table tenants (id text, data text, created_at text)');
+        $central->exec('create table domains (tenant_id text, domain text)');
+
+        $v1Ids = [];
+        foreach (['first', 'second', 'third'] as $label) {
+            $v1Id = (string) Str::uuid();
+            $v1Ids[$label] = $v1Id;
+            $source = $directory."/{$label}.sqlite";
+            new \PDO('sqlite:'.$source);
+
+            $data = json_encode(['nombre' => "Municipio {$label}", 'departamento' => 'Antioquia', 'tenancy_db_name' => $source]);
+            $central->prepare('insert into tenants values (?, ?, ?)')->execute([$v1Id, $data, null]);
+            // The second tenant claims a domain that already belongs to the first one,
+            // which makes its domain creation throw outside any migration section.
+            $central->prepare('insert into domains values (?, ?)')->execute([
+                $v1Id,
+                $label === 'third' ? 'third.dfu-central.test' : 'shared.dfu-central.test',
+            ]);
+        }
+
+        tenancy()->end();
+        $created = [];
+
+        try {
+            $this->artisan('migrate:dfu', [
+                '--central-db' => $directory.'/central.sqlite',
+                '--source-driver' => 'sqlite',
+            ])
+                ->expectsOutputToContain('Tenant aborted:')
+                ->expectsOutputToContain('CENTRAL MIGRATION COMPLETE — 3 tenants processed')
+                ->assertExitCode(1);
+
+            $created = Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get();
+            $this->assertNotNull($created->firstWhere('v0_1_id', $v1Ids['third']));
+            $this->assertTrue(
+                $created->firstWhere('v0_1_id', $v1Ids['third'])->domains()->where('domain', 'third.dfu-central.test')->exists()
+            );
+        } finally {
+            tenancy()->end();
+            foreach (Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get() as $tenant) {
+                $tenant->delete();
+            }
+            array_map('unlink', glob($directory.'/*'));
+            rmdir($directory);
+        }
+    }
+
     public function test_a_failed_section_stops_the_run_unless_continue_on_error_is_passed(): void
     {
         $this->seedFullSourceData();

@@ -243,86 +243,94 @@ class MigrateDFU extends Command
             $this->info('══════════════════════════════════════════════════════');
             $this->info("TENANT: {$v1Tenant->id}");
 
-            $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
-
-            // ── Resolve source DB for this tenant ────────────────────────
-            $sourceDb = $data['tenancy_db_name'] ?? null;
-            if (! $sourceDb && $prefix !== null) {
-                $sourceDb = $prefix.$v1Tenant->id;
-            } elseif (! $sourceDb) {
-                $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
-                $overallFailures++;
-
-                continue;
-            }
-
-            // ── Wire v0.2 source connection ───────────────────────────────
-            config(['database.connections.'.$this->src => [
-                'driver' => $this->option('source-driver') ?? 'mysql',
-                'host' => $this->option('source-host'),
-                'port' => (int) $this->option('source-port'),
-                'database' => $sourceDb,
-                'username' => $this->option('source-user'),
-                'password' => $this->option('source-password') ?? '',
-                'charset' => 'utf8',
-                'prefix' => '',
-            ]]);
-            DB::purge($this->src);
-
             try {
-                DB::connection($this->src)->getPdo();
-                $this->info("  ✓ Connected to source DB: {$sourceDb}");
-            } catch (Throwable $e) {
-                $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
-                $overallFailures++;
+                $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
 
-                continue;
-            }
+                // ── Resolve source DB for this tenant ────────────────────────
+                $sourceDb = $data['tenancy_db_name'] ?? null;
+                if (! $sourceDb && $prefix !== null) {
+                    $sourceDb = $prefix.$v1Tenant->id;
+                } elseif (! $sourceDb) {
+                    $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
+                    $overallFailures++;
 
-            // ── Create or find the v0.2 Tenant ───────────────────────────
-            tenancy()->end();
-
-            $v2Tenant = $this->findOrCreateV2Tenant($v1Tenant->id, $data, $v1Tenant->created_at);
-
-            if (! $v2Tenant) {
-                $overallFailures++;
-
-                continue;
-            }
-
-            $this->migrateTenantImages($v2Tenant, $v1Tenant, $data, $imageColumns);
-
-            // ── Create domains ────────────────────────────────────────────
-            if (! $this->dryRun) {
-                foreach ($domains[$v1Tenant->id] ?? [] as $domain) {
-                    $v2Tenant->domains()->firstOrCreate(['domain' => $domain->domain]);
+                    continue;
                 }
-            }
 
-            // ── Initialize tenancy → writes go to this tenant's v0.2 DB ──
-            tenancy()->initialize($v2Tenant);
-            $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+                // ── Wire v0.2 source connection ───────────────────────────────
+                config(['database.connections.'.$this->src => [
+                    'driver' => $this->option('source-driver') ?? 'mysql',
+                    'host' => $this->option('source-host'),
+                    'port' => (int) $this->option('source-port'),
+                    'database' => $sourceDb,
+                    'username' => $this->option('source-user'),
+                    'password' => $this->option('source-password') ?? '',
+                    'charset' => 'utf8',
+                    'prefix' => '',
+                ]]);
+                DB::purge($this->src);
 
-            // ── Reset per-tenant state ────────────────────────────────────
-            $this->predioIdMap = [];
-            $this->userIdMap = [];
-            $this->stats = [];
-            $this->warnings = [];
-            $this->statuteByYearCache = [];
-            $this->conceptRateIdCache = [];
-            $this->propertyRecordCache = [];
+                try {
+                    DB::connection($this->src)->getPdo();
+                    $this->info("  ✓ Connected to source DB: {$sourceDb}");
+                } catch (Throwable $e) {
+                    $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                    $overallFailures++;
 
-            // ── Ensure migration log ──────────────────────────────────────
-            if (! $this->dryRun) {
-                $this->ensureMigrationLogTable();
-            }
+                    continue;
+                }
 
-            // ── Run all data migration sections ───────────────────────────
-            $this->runAllSections();
-            $this->printSummary();
+                // ── Create or find the v0.2 Tenant ───────────────────────────
+                tenancy()->end();
 
-            if (count($this->warnings) > 0) {
+                $v2Tenant = $this->findOrCreateV2Tenant($v1Tenant->id, $data, $v1Tenant->created_at);
+
+                if (! $v2Tenant) {
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                $this->migrateTenantImages($v2Tenant, $v1Tenant, $data, $imageColumns);
+
+                // ── Create domains ────────────────────────────────────────────
+                if (! $this->dryRun) {
+                    foreach ($domains[$v1Tenant->id] ?? [] as $domain) {
+                        $v2Tenant->domains()->firstOrCreate(['domain' => $domain->domain]);
+                    }
+                }
+
+                // ── Initialize tenancy → writes go to this tenant's v0.2 DB ──
+                tenancy()->initialize($v2Tenant);
+                $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+
+                // ── Reset per-tenant state ────────────────────────────────────
+                $this->predioIdMap = [];
+                $this->userIdMap = [];
+                $this->stats = [];
+                $this->warnings = [];
+                $this->statuteByYearCache = [];
+                $this->conceptRateIdCache = [];
+                $this->propertyRecordCache = [];
+
+                // ── Ensure migration log ──────────────────────────────────────
+                if (! $this->dryRun) {
+                    $this->ensureMigrationLogTable();
+                }
+
+                // ── Run all data migration sections ───────────────────────────
+                $this->runAllSections();
+                $this->printSummary();
+
+                if (count($this->warnings) > 0) {
+                    $overallFailures++;
+                }
+            } catch (Throwable $e) {
+                $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
+                Log::error('DFU tenant run failed', ['exception' => $e]);
                 $overallFailures++;
+            } finally {
+                tenancy()->end();
             }
         }
 
@@ -461,73 +469,81 @@ class MigrateDFU extends Command
             $this->info('══════════════════════════════════════════════════════');
             $this->info("TENANT: {$v2Tenant->id} (v0.1 id: {$v1Id})");
 
-            if (! $v1Tenant) {
-                $this->error("  ✗ No v0.1 tenant {$v1Id} found in central DB; skipping.");
-                $overallFailures++;
-
-                continue;
-            }
-
-            $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
-
-            $sourceDb = $data['tenancy_db_name'] ?? null;
-            if (! $sourceDb && $prefix !== null) {
-                $sourceDb = $prefix.$v1Id;
-            } elseif (! $sourceDb) {
-                $this->error("  ✗ No tenancy_db_name for v0.1 tenant {$v1Id}; skipping.");
-                $overallFailures++;
-
-                continue;
-            }
-
-            config(['database.connections.'.$this->src => [
-                'driver' => $this->option('source-driver') ?? 'mysql',
-                'host' => $this->option('source-host'),
-                'port' => (int) $this->option('source-port'),
-                'database' => $sourceDb,
-                'username' => $this->option('source-user'),
-                'password' => $this->option('source-password') ?? '',
-                'charset' => 'utf8',
-                'prefix' => '',
-            ]]);
-            DB::purge($this->src);
-
             try {
-                DB::connection($this->src)->getPdo();
-                $this->info("  ✓ Connected to source DB: {$sourceDb}");
+                if (! $v1Tenant) {
+                    $this->error("  ✗ No v0.1 tenant {$v1Id} found in central DB; skipping.");
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
+
+                $sourceDb = $data['tenancy_db_name'] ?? null;
+                if (! $sourceDb && $prefix !== null) {
+                    $sourceDb = $prefix.$v1Id;
+                } elseif (! $sourceDb) {
+                    $this->error("  ✗ No tenancy_db_name for v0.1 tenant {$v1Id}; skipping.");
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                config(['database.connections.'.$this->src => [
+                    'driver' => $this->option('source-driver') ?? 'mysql',
+                    'host' => $this->option('source-host'),
+                    'port' => (int) $this->option('source-port'),
+                    'database' => $sourceDb,
+                    'username' => $this->option('source-user'),
+                    'password' => $this->option('source-password') ?? '',
+                    'charset' => 'utf8',
+                    'prefix' => '',
+                ]]);
+                DB::purge($this->src);
+
+                try {
+                    DB::connection($this->src)->getPdo();
+                    $this->info("  ✓ Connected to source DB: {$sourceDb}");
+                } catch (Throwable $e) {
+                    $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                $this->resetTenantDatabase($v2Tenant);
+
+                tenancy()->initialize($v2Tenant);
+                $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+
+                // ── Reset per-tenant state ────────────────────────────────────
+                $this->predioIdMap = [];
+                $this->userIdMap = [];
+                $this->stats = [];
+                $this->warnings = [];
+                $this->statuteByYearCache = [];
+                $this->conceptRateIdCache = [];
+                $this->propertyRecordCache = [];
+
+                if (! $this->dryRun) {
+                    $this->ensureMigrationLogTable();
+                }
+
+                $this->runAllSections();
+                $this->printSummary();
+
+                if (count($this->warnings) > 0) {
+                    $overallFailures++;
+                }
+
+                tenancy()->end();
             } catch (Throwable $e) {
-                $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
+                Log::error('DFU tenant run failed', ['exception' => $e]);
                 $overallFailures++;
-
-                continue;
+            } finally {
+                tenancy()->end();
             }
-
-            $this->resetTenantDatabase($v2Tenant);
-
-            tenancy()->initialize($v2Tenant);
-            $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
-
-            // ── Reset per-tenant state ────────────────────────────────────
-            $this->predioIdMap = [];
-            $this->userIdMap = [];
-            $this->stats = [];
-            $this->warnings = [];
-            $this->statuteByYearCache = [];
-            $this->conceptRateIdCache = [];
-            $this->propertyRecordCache = [];
-
-            if (! $this->dryRun) {
-                $this->ensureMigrationLogTable();
-            }
-
-            $this->runAllSections();
-            $this->printSummary();
-
-            if (count($this->warnings) > 0) {
-                $overallFailures++;
-            }
-
-            tenancy()->end();
         }
 
         $this->info('');
