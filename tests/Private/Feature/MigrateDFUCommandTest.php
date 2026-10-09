@@ -286,7 +286,19 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
 
         $this->assertSame(2, (int) DB::table('property_records')->value('property_type_id'));
-        $this->assertSame(1, DB::table('dfu_migration_log')->where('message', 'like', '%disagrees with their cadastral code prefix%')->count());
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('message', 'like', '%opposite to their cadastral code prefix%')->count());
+    }
+
+    public function test_a_disagreement_inside_the_urban_classes_keeps_the_recorded_type(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('predio_tipos')->where('id', 1)->update(['codigo' => '01']);
+        $this->src()->table('predio_tipos')->insert(['id' => 2, 'nombre' => 'Urbano 2', 'codigo' => '02', 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('predio_informacions')->update(['predio_tipo_id' => 2]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(2, (int) DB::table('property_records')->value('property_type_id'), 'prefix 01 vs Urbano 2 is not a rural/urban crossing');
     }
 
     public function test_record_keeps_the_recorded_property_type_when_no_type_matches_the_prefix(): void
