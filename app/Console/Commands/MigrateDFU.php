@@ -1091,7 +1091,7 @@ class MigrateDFU extends Command
         foreach ($rows as $row) {
             if (! $this->dryRun) {
                 if ($row->es_nacional) {
-                    // es_nacional=1: interest discount (Descuento::getDescuentoIntereses) — 'hasta' is a year deadline.
+                    // es_nacional=1: interest discount (Descuento::getDescuentoIntereses) — 'hasta' is the first year it is in force.
                     // Uses insertGetId (not the source `descuentos.id`): this table is also written by the
                     // bomberil desc_intereses_bomberil branch below via autoincrement, so pinning the source id
                     // here risks colliding with — and silently overwriting — an unrelated row from that branch.
@@ -1099,8 +1099,8 @@ class MigrateDFU extends Command
                     DB::table('property_tax_interest_discounts')->updateOrInsert(
                         [
                             'value' => $row->porcentaje,
-                            'applies_from_year' => null,
-                            'applies_to_year' => $row->hasta,
+                            'applies_from_year' => $row->hasta,
+                            'applies_to_year' => null,
                         ],
                         [
                             'is_active' => ($row->deleted_at ?? null) === null,
