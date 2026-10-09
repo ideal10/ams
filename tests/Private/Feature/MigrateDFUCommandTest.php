@@ -1711,6 +1711,18 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'property_tax_invoices')->where('message', 'like', '%differs from the amount in their barcode%')->count());
     }
 
+    public function test_clearance_and_forgiveness_keep_the_numbers_v01_issued(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->where('id', 1)->update(['id' => 5217]);
+        $this->src()->table('prescripcions')->where('id', 1)->update(['id' => 605]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame([5217], DB::table('property_tax_clearance_certificates')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
+        $this->assertSame([605], DB::table('property_tax_forgiveness')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone

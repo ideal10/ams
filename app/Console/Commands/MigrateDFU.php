@@ -2567,10 +2567,13 @@ class MigrateDFU extends Command
                     $data = json_decode($row->data ?? '{}', true) ?? [];
                     $predioId = $data['id'] ?? null;
 
+                    $count++;
+
+                    // The certificate keeps the number v0.1 printed on it (its primary key).
                     $inserts[] = [
-                        'id' => $this->ulid(),
+                        'id' => $this->stableId('property_tax_clearance_certificates', ['consecutive' => $row->id]),
                         'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
-                        'consecutive' => ++$count,
+                        'consecutive' => $row->id,
                         'valid_until' => $data['hasta'] ?? null,
                         'purpose' => $data['concepto'] ?? null,
                         'ip' => $row->ip ?? null,
@@ -2581,7 +2584,7 @@ class MigrateDFU extends Command
                 }
 
                 if (! $this->dryRun && $inserts) {
-                    DB::table('property_tax_clearance_certificates')->insertOrIgnore($inserts);
+                    DB::table('property_tax_clearance_certificates')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
                 }
             });
 
@@ -2607,14 +2610,15 @@ class MigrateDFU extends Command
 
             $count++;
 
+            // The resolution keeps the number v0.1 gave it (its primary key).
             $inserts[] = [
-                'id' => $this->ulid(),
+                'id' => $this->stableId('property_tax_forgiveness', ['consecutive' => $row->id]),
                 'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                 'reason' => $row->resolucion,
                 'years' => $years !== [] ? json_encode($years) : null,
                 'amount' => $data['totales']['liquidacion'] ?? null,
                 'resolution_number' => $row->resolucion,
-                'consecutive' => $count,
+                'consecutive' => $row->id,
                 'ip' => $row->ip ?? null,
                 'deleted_at' => $row->deleted_at ?? null,
                 'created_at' => $row->created_at ?? now(),
@@ -2625,7 +2629,7 @@ class MigrateDFU extends Command
         }
 
         if (! $this->dryRun && $inserts) {
-            DB::table('property_tax_forgiveness')->insertOrIgnore($inserts);
+            DB::table('property_tax_forgiveness')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
         }
 
         $this->recordStat('property_tax_forgiveness', $count);
