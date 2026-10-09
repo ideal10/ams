@@ -143,7 +143,7 @@ class MigrateDFU extends Command
 
     private PropertyTaxDueDateResolver $dueDateResolver;
 
-    protected function ulid(): string
+    private function ulid(): string
     {
         return strtolower((string) Str::ulid());
     }
@@ -382,17 +382,7 @@ class MigrateDFU extends Command
         // Connect to the v0.1 central database using --source-* credentials
         $this->info("Connecting to v0.1 central DB: {$centralDb}");
         $centralConnection = 'dfu_central';
-        config(['database.connections.'.$centralConnection => [
-            'driver' => $this->option('source-driver') ?? 'mysql',
-            'host' => $this->option('source-host'),
-            'port' => (int) $this->option('source-port'),
-            'database' => $centralDb,
-            'username' => $this->option('source-user'),
-            'password' => $this->sourcePassword(),
-            'charset' => 'utf8',
-            'timezone' => '+00:00',
-            'prefix' => '',
-        ]]);
+        config(['database.connections.'.$centralConnection => $this->sourceConnectionConfig($centralDb)]);
 
         try {
             DB::connection($centralConnection)->getPdo();
@@ -448,17 +438,7 @@ class MigrateDFU extends Command
                 }
 
                 // ── Wire v0.2 source connection ───────────────────────────────
-                config(['database.connections.'.$this->src => [
-                    'driver' => $this->option('source-driver') ?? 'mysql',
-                    'host' => $this->option('source-host'),
-                    'port' => (int) $this->option('source-port'),
-                    'database' => $sourceDb,
-                    'username' => $this->option('source-user'),
-                    'password' => $this->sourcePassword(),
-                    'charset' => 'utf8',
-                    'timezone' => '+00:00',
-                    'prefix' => '',
-                ]]);
+                config(['database.connections.'.$this->src => $this->sourceConnectionConfig($sourceDb)]);
                 DB::purge($this->src);
 
                 try {
@@ -614,17 +594,7 @@ class MigrateDFU extends Command
 
         $this->info("Connecting to v0.1 central DB: {$centralDb}");
         $centralConnection = 'dfu_central';
-        config(['database.connections.'.$centralConnection => [
-            'driver' => $this->option('source-driver') ?? 'mysql',
-            'host' => $this->option('source-host'),
-            'port' => (int) $this->option('source-port'),
-            'database' => $centralDb,
-            'username' => $this->option('source-user'),
-            'password' => $this->sourcePassword(),
-            'charset' => 'utf8',
-            'timezone' => '+00:00',
-            'prefix' => '',
-        ]]);
+        config(['database.connections.'.$centralConnection => $this->sourceConnectionConfig($centralDb)]);
 
         try {
             DB::connection($centralConnection)->getPdo();
@@ -685,17 +655,7 @@ class MigrateDFU extends Command
                     continue;
                 }
 
-                config(['database.connections.'.$this->src => [
-                    'driver' => $this->option('source-driver') ?? 'mysql',
-                    'host' => $this->option('source-host'),
-                    'port' => (int) $this->option('source-port'),
-                    'database' => $sourceDb,
-                    'username' => $this->option('source-user'),
-                    'password' => $this->sourcePassword(),
-                    'charset' => 'utf8',
-                    'timezone' => '+00:00',
-                    'prefix' => '',
-                ]]);
+                config(['database.connections.'.$this->src => $this->sourceConnectionConfig($sourceDb)]);
                 DB::purge($this->src);
 
                 try {
@@ -883,17 +843,7 @@ class MigrateDFU extends Command
             return null;
         }
 
-        return $this->looksLikeImageBinary($binary) ? $binary : null;
-    }
-
-    private function looksLikeImageBinary(string $binary): bool
-    {
-        return str_starts_with($binary, "\xFF\xD8\xFF")
-            || str_starts_with($binary, "\x89PNG\r\n\x1a\n")
-            || str_starts_with($binary, 'GIF87a')
-            || str_starts_with($binary, 'GIF89a')
-            || str_starts_with($binary, 'BM')
-            || (str_starts_with($binary, 'RIFF') && str_contains(substr($binary, 8, 4), 'WEBP'));
+        return $this->detectImageExtension($binary) !== null ? $binary : null;
     }
 
     private function detectImageExtension(string $binary): ?string
@@ -903,7 +853,7 @@ class MigrateDFU extends Command
             str_starts_with($binary, "\x89PNG\r\n\x1a\n") => 'png',
             str_starts_with($binary, 'GIF87a'), str_starts_with($binary, 'GIF89a') => 'gif',
             str_starts_with($binary, 'BM') => 'bmp',
-            str_starts_with($binary, 'RIFF') => 'webp',
+            str_starts_with($binary, 'RIFF') && str_contains(substr($binary, 8, 4), 'WEBP') => 'webp',
             default => null,
         };
     }
@@ -970,25 +920,7 @@ class MigrateDFU extends Command
             return false;
         }
 
-        if ($driver === 'sqlite') {
-            $config = [
-                'driver' => 'sqlite',
-                'database' => $this->option('source-db'),
-                'prefix' => '',
-            ];
-        } else {
-            $config = [
-                'driver' => $driver,
-                'host' => $this->option('source-host'),
-                'port' => (int) $this->option('source-port'),
-                'database' => $this->option('source-db'),
-                'username' => $this->option('source-user'),
-                'password' => $this->sourcePassword(),
-                'charset' => 'utf8',
-                'timezone' => '+00:00',
-                'prefix' => '',
-            ];
-        }
+        $config = $this->sourceConnectionConfig((string) $this->option('source-db'));
 
         config(['database.connections.'.$this->src => $config]);
 
@@ -2084,29 +2016,26 @@ class MigrateDFU extends Command
                             $this->logInfo("No informacion on/before {$yearEnd} for predio_id={$avaluo->predio_id}; using earliest from {$avaluo->vigencia} onwards.");
                         } else {
                             // No informacion at all — create a minimal record to preserve the avaluo data
-                            $propertyUlid2 = $this->predioIdMap[(string) $avaluo->predio_id] ?? null;
-                            if ($propertyUlid2) {
-                                $inserts[] = [
-                                    'id' => $this->ulid(),
-                                    'fiscal_year' => $avaluo->vigencia,
-                                    'address' => '',
-                                    'appraisal_value' => $avaluo->valor_avaluo,
-                                    'stratum' => null,
-                                    'hectares' => 0,
-                                    'square_meters' => 0,
-                                    'built_area' => 0,
-                                    'rate_per_mille' => isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil >= 0 ? (float) $avaluo->tasa_por_mil : null,
-                                    'property_id' => $propertyUlid2,
-                                    'property_type_id' => $this->propertyTypeIdFromCadastralPrefix($propertyUlid2, null, $typeIdsByCode, $typeCodesById, $cadastralCodesByPropertyId, $typeOverrides),
-                                    'economic_destination_code' => null,
-                                    'economic_destination_id' => null,
-                                    'paid_at' => null,
-                                    'deleted_at' => null,
-                                    'created_at' => $this->legacyTime($avaluo->created_at),
-                                    'updated_at' => $this->legacyTime($avaluo->updated_at),
-                                ];
-                                $count++;
-                            }
+                            $inserts[] = [
+                                'id' => $this->ulid(),
+                                'fiscal_year' => $avaluo->vigencia,
+                                'address' => '',
+                                'appraisal_value' => $avaluo->valor_avaluo,
+                                'stratum' => null,
+                                'hectares' => 0,
+                                'square_meters' => 0,
+                                'built_area' => 0,
+                                'rate_per_mille' => isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil >= 0 ? (float) $avaluo->tasa_por_mil : null,
+                                'property_id' => $propertyUlid,
+                                'property_type_id' => $this->propertyTypeIdFromCadastralPrefix($propertyUlid, null, $typeIdsByCode, $typeCodesById, $cadastralCodesByPropertyId, $typeOverrides),
+                                'economic_destination_code' => null,
+                                'economic_destination_id' => null,
+                                'paid_at' => null,
+                                'deleted_at' => null,
+                                'created_at' => $this->legacyTime($avaluo->created_at),
+                                'updated_at' => $this->legacyTime($avaluo->updated_at),
+                            ];
+                            $count++;
 
                             continue;
                         }
@@ -3779,6 +3708,33 @@ class MigrateDFU extends Command
         }
 
         return 'pending';
+    }
+
+    /**
+     * The v0.1 source is only ever read. A UTC session keeps its timestamps comparable, and utf8mb4 keeps
+     * four-byte characters intact.
+     *
+     * @return array<string, mixed>
+     */
+    private function sourceConnectionConfig(string $database): array
+    {
+        $driver = $this->option('source-driver') ?? 'mysql';
+
+        if ($driver === 'sqlite') {
+            return ['driver' => 'sqlite', 'database' => $database, 'prefix' => ''];
+        }
+
+        return [
+            'driver' => $driver,
+            'host' => $this->option('source-host'),
+            'port' => (int) $this->option('source-port'),
+            'database' => $database,
+            'username' => $this->option('source-user'),
+            'password' => $this->sourcePassword(),
+            'charset' => 'utf8mb4',
+            'timezone' => '+00:00',
+            'prefix' => '',
+        ];
     }
 
     /**
