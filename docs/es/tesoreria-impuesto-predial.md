@@ -278,16 +278,16 @@ Resolución de tarifa:
   este registro), y el `ConceptRate` resuelto se adjunta a su `Concept` vía
   `Concept::withResolvedRate()` para el resto del cálculo.
 
-**Hotfix temporal (2026-08-18):** para el concepto `property` específicamente,
-`PropertyTaxCalculationContextResolver::resolve()` actualmente revisa el
-`rate_per_mille` cacheado del registro (poblado por `MigrateDFU` desde el
-`tasa_por_mil` legacy, o cacheado de un cálculo previo) *antes* de la
-`ConceptRate` configurada arriba, recurriendo a la tarifa configurada solo
-cuando `rate_per_mille` es null. Esto está invertido respecto al diseño
-permanente previsto — mientras se corrige la configuración de tarifa del
-concepto predial, se confía en los valores legacy/cacheados por-mil por
-encima de ella. Ver el comentario `HOTFIX` en `resolve()` para el plan de
-reversión.
+**Política de tarifa predial.** Para el concepto `property`,
+`PropertyTaxCalculationContextResolver::resolvePropertyRate()` cobra una
+**vigencia cerrada** (anterior al año de la fecha de cálculo) con la tarifa
+registrada en su registro del predio (`rate_per_mille`): es la tarifa con la que
+se liquidó ese año. `MigrateDFU` la importa desde el `tasa_por_mil` por avalúo de
+v0.1 (las tarifas configuradas en v0.1 se editaron después y solo cubren algunos
+años), o se cachea desde el primer cálculo del año. La **vigencia abierta** usa
+la `ConceptRate` configurada de arriba (y la cachea en el registro), y recurre a
+la tarifa registrada mientras el año aún no tenga tarifa configurada. Un año sin
+ninguna de las dos no se puede calcular.
 
 Comportamiento del descuento de incentivo:
 

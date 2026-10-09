@@ -320,18 +320,16 @@ Rate resolution:
   and the resolved `ConceptRate` is attached to its `Concept` via
   `Concept::withResolvedRate()` for the rest of the calculation.
 
-**Temporary hotfix (2026-08-18):** for the `property` concept specifically,
-`PropertyTaxCalculationContextResolver::resolve()` currently checks the
-record's cached `rate_per_mille` (populated by `MigrateDFU` from legacy
-`tasa_por_mil`, or cached from a prior calculation) *before* the configured
-`ConceptRate` above, falling back to the configured rate only when
-`rate_per_mille` is null. This is inverted from the intended permanent
-design — while property concept rate configuration is being corrected, the
-legacy/cached per-mille values are trusted over it. **Before any staging or
-production run on imported data**, sample about 20 properties (mixed strata,
-prior-year debt) and compare their 0.2 assessments with the v0.1 liquidations;
-the hotfix has no removal date yet, so set one once the sample matches. See the `HOTFIX` comment
-in `resolve()` for the revert plan.
+**Property rate policy.** For the `property` concept,
+`PropertyTaxCalculationContextResolver::resolvePropertyRate()` charges a
+**closed fiscal year** (before the calculation date's year) at the rate recorded
+on its property record (`rate_per_mille`): that is what the year was liquidated
+with. It is imported by `MigrateDFU` from v0.1's per-appraisal `tasa_por_mil`
+(the v0.1 rate cards were edited after the fact and only cover some years), or
+cached from the year's first calculation. The **open year** uses the configured
+`ConceptRate` above (and caches it on the record), falling back to the recorded
+rate while the year has no configured rate yet. A year with neither cannot be
+calculated.
 
 Incentive discount behavior:
 

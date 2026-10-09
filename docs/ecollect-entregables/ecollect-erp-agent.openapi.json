@@ -1,0 +1,207 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "AMS - eCollect ERP Agent (endpoints entrantes)",
+    "description": "Servicios que AMS expone para que eCollect consuma: Consulta de Factura (GetRecordsForPayment) y Pago de Factura (NotifyPayments), según el manual eCollectERPAgent.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://{host}/private/api/v1/ecollect",
+      "description": "Ambiente de pruebas - reemplazar {host} por el dominio del tenant de pruebas asignado",
+      "variables": {
+        "host": {
+          "default": "demo.stg.webams.co"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/invoices/query": {
+      "post": {
+        "summary": "Consulta de Factura (GetRecordsForPayment)",
+        "operationId": "consultaDeFactura",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GetRecordsForPaymentRequest" },
+              "example": {
+                "ReferenceArray": [
+                  { "Reference1": "900123456", "Reference2": null }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SUCCESS o NO_RECORDS",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GetRecordsForPaymentResponse" },
+                "examples": {
+                  "conResultados": {
+                    "value": {
+                      "ReturnCode": "SUCCESS",
+                      "RecordsArray": [
+                        {
+                          "ReferenceArray": ["900123456", "1001"],
+                          "ItemArray": [
+                            {
+                              "ItemCode": "00",
+                              "ItemDesc": "Factura Nro. 1001",
+                              "FlagDbCr": "0",
+                              "ItemValue": "50000"
+                            }
+                          ],
+                          "MaxDateArray": ["2026-09-04T00:00:00"],
+                          "ValueDateArray": ["50000"],
+                          "SrvCurrency": "COP"
+                        }
+                      ]
+                    }
+                  },
+                  "sinResultados": {
+                    "value": { "ReturnCode": "NO_RECORDS", "RecordsArray": [] }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Solicitud inválida (validación de campos)"
+          },
+          "500": {
+            "description": "FAIL_SYSTEM - excepción en el sistema de AMS",
+            "content": {
+              "application/json": {
+                "example": { "ReturnCode": "FAIL_SYSTEM" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments": {
+      "post": {
+        "summary": "Pago de Factura (NotifyPayments)",
+        "operationId": "pagoDeFactura",
+        "description": "Idempotente por TicketId: un reintento con el mismo TicketId responde SUCCESS sin reprocesar.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NotifyPaymentsRequest" },
+              "example": {
+                "TicketId": "TICKET-AGENT-001",
+                "TrazabilityCode": "TRZ-001",
+                "TransValue": 50000,
+                "BankProcessDate": "2026-08-05",
+                "DocumentsArray": [
+                  { "ReferenceArray": ["900123456", "1001"] }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SUCCESS",
+            "content": {
+              "application/json": {
+                "example": { "ReturnCode": "SUCCESS" }
+              }
+            }
+          },
+          "422": {
+            "description": "FAIL_SYSTEM - referencia no encontrada o error de negocio",
+            "content": {
+              "application/json": {
+                "example": { "ReturnCode": "FAIL_SYSTEM" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ReferenceRecord": {
+        "type": "object",
+        "properties": {
+          "Reference1": { "type": ["string", "null"], "description": "Identificación del propietario (NIT/Cédula)" },
+          "Reference2": { "type": ["string", "null"], "description": "Número de factura (consecutivo)" }
+        }
+      },
+      "GetRecordsForPaymentRequest": {
+        "type": "object",
+        "required": ["ReferenceArray"],
+        "properties": {
+          "ReferenceArray": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/ReferenceRecord" }
+          }
+        }
+      },
+      "GetRecordsForPaymentResponse": {
+        "type": "object",
+        "properties": {
+          "ReturnCode": { "type": "string", "enum": ["SUCCESS", "NO_RECORDS", "FAIL_SYSTEM"] },
+          "RecordsArray": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ReferenceArray": { "type": "array", "items": { "type": "string" } },
+                "ItemArray": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ItemCode": { "type": "string" },
+                      "ItemDesc": { "type": "string" },
+                      "FlagDbCr": { "type": "string" },
+                      "ItemValue": { "type": "string" }
+                    }
+                  }
+                },
+                "MaxDateArray": { "type": "array", "items": { "type": "string", "format": "date-time" } },
+                "ValueDateArray": { "type": "array", "items": { "type": "string" } },
+                "SrvCurrency": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "NotifyPaymentsRequest": {
+        "type": "object",
+        "required": ["TicketId", "TransValue", "DocumentsArray"],
+        "properties": {
+          "TicketId": { "type": "string" },
+          "TrazabilityCode": { "type": ["string", "null"] },
+          "TransValue": { "type": "number" },
+          "BankProcessDate": { "type": ["string", "null"] },
+          "DocumentsArray": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["ReferenceArray"],
+              "properties": {
+                "ReferenceArray": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": { "type": "string" },
+                  "description": "[Reference1, Reference2, ...] - mismo arreglo recibido en GetRecordsForPayment"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

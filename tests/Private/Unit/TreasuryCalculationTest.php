@@ -1765,23 +1765,26 @@ class TreasuryCalculationTest extends TenantTestCase
      * concept must appear in the resolved context. See the HOTFIX comment in
      * PropertyTaxCalculationContextResolver::resolve() for the revert plan.
      */
-    public function test_rate_per_mille_takes_priority_over_a_matching_configured_rate(): void
+    /**
+     * @return array{0: PropertyRecord, 1: Concept}
+     */
+    private function recordWithRecordedRateAndConfiguredRate(int $fiscalYear, ?float $recordedRate, float $configuredRate = 10.0, bool $withConfiguredRate = true): array
     {
         $property = PropertyFactory::new()->create();
         $record = $property->records()->create([
-            'fiscal_year' => 2026,
+            'fiscal_year' => $fiscalYear,
             'address' => 'Calle 1',
             'appraisal_value' => 50_000_000,
             'hectares' => 0.1,
             'square_meters' => 100,
             'built_area' => 80,
-            'rate_per_mille' => 7.5,
+            'rate_per_mille' => $recordedRate,
             'paid_at' => null,
         ]);
 
         $statute = StatuteFactory::new()->create([
-            'applies_from_year' => 2026,
-            'applies_to_year' => 2026,
+            'applies_from_year' => $fiscalYear,
+            'applies_to_year' => $fiscalYear,
             'applies_from_month' => 1,
             'applies_to_month' => null,
             'interest_start_year' => null,
@@ -1794,20 +1797,57 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
-        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
-        $resolver = app(PropertyTaxCalculationContextResolver::class);
-        $context = $resolver->resolve($record, now: Carbon::parse('2026-06-01'));
+        if ($withConfiguredRate) {
+            $concept->rates()->create(['value' => $configuredRate, 'divisor' => 1000]);
+        }
+
+        return [$record, $concept];
+    }
+
+    public function test_a_closed_year_keeps_its_recorded_rate_over_a_matching_configured_rate(): void
+    {
+        [$record, $concept] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2025, recordedRate: 7.5);
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
 
         $propertyConcepts = collect($context->concepts)->filter(fn (Concept $c) => $c->type === 'property');
         $this->assertCount(1, $propertyConcepts, 'Expected exactly one property concept, not one per source');
         $propertyConcept = $propertyConcepts->first();
-        $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value, 'Expected the cached rate_per_mille, not the configured ConceptRate value of 10');
+        $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value, 'Expected the recorded rate, not the configured ConceptRate value of 10');
         $this->assertSame(1000, (int) $propertyConcept->requireResolvedRate()->divisor);
-        $this->assertTrue($propertyConcept->is($concept), 'Fallback rate must still be attached to the real, persisted property concept');
-
-        // rate_per_mille was already set, so it must not be overwritten by the (ignored) configured rate.
+        $this->assertTrue($propertyConcept->is($concept), 'The recorded rate must still be attached to the real, persisted property concept');
         $this->assertSame(7.5, (float) $record->fresh()->rate_per_mille);
+    }
+
+    public function test_the_open_year_uses_the_configured_rate_and_caches_it_on_the_record(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: 7.5);
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+        $this->assertSame(10.0, (float) $rate->value);
+        $this->assertSame(10.0, (float) $record->fresh()->rate_per_mille, 'Once the year closes, this is the rate it keeps');
+    }
+
+    public function test_the_open_year_falls_back_to_the_recorded_rate_when_it_has_no_configured_rate_yet(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: 7.5, withConfiguredRate: false);
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+        $this->assertSame(7.5, (float) $rate->value);
+    }
+
+    public function test_a_year_with_neither_a_recorded_nor_a_configured_rate_cannot_be_calculated(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: null, withConfiguredRate: false);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
     }
 
     /**
