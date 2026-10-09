@@ -278,8 +278,17 @@ vendor/bin/sail artisan migrate:dfu \
   write. The source connection runs in a UTC session. A v0.1 tenant's source database name comes from the
   `tenancy_db_name` stored in its central row; `--source-db-prefix` is only a fallback.
 - **Safe to re-run.** Every table is written by natural key and keeps its ids (users, properties, records,
-  assessments, settings), so a second run changes nothing. Owners and assessment details are replaced
-  per property / assessment because nothing references them.
+  assessments, settings), so a second run changes no row count and no id. Owners and assessment details are
+  replaced per property / assessment because nothing references them, so their ids are new. `dfu_migration_log`
+  only grows; each run tags its rows with a `run_id`. Only one run can be active at a time (a cache lock).
+- **Before the first run.** Always pass `--tenant` for a single tenant (without tenancy the command refuses to
+  run, so it can never write into the central database). Inside Sail the source host is `mariadb`, not the
+  default `127.0.0.1`. Prefer the `DFU_SOURCE_PASSWORD` environment variable to `--source-password`, which is
+  visible in the process list. `--dry-run` reads the source and exercises every section without writing, but it
+  needs a tenant that already exists. `--continue-on-error` keeps going after a failed section;
+  `--copy-legacy-credentials` copies each v0.1 tenant's Financiero credentials (off by default);
+  `--batch-size` sets the rows per chunk. Suggested order for staging: `--dry-run`, the real run, then read
+  `dfu_migration_log` (`WARN` means migrated with warnings; each one is explained in its `message`).
 - **Result and exit code.** A central run prints one line per tenant (`OK`, `WARN`, `FAILED`, `SKIPPED`)
   and `--json=<path>` writes the same data. Exit code `0` is clean, `2` means everything migrated but warnings
   were logged (`dfu_migration_log`), `1` means a section failed or a tenant failed or was skipped. A failure

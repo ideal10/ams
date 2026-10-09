@@ -285,8 +285,18 @@ vendor/bin/sail artisan migrate:dfu \
   escritura. La conexión a la fuente usa sesión UTC. El nombre de la base fuente de cada tenant sale de
   `tenancy_db_name` en su fila central; `--source-db-prefix` es solo un respaldo.
 - **Se puede repetir.** Cada tabla se escribe por clave natural y conserva sus ids (usuarios, predios,
-  registros, liquidaciones, configuración), así que una segunda ejecución no cambia nada. Los propietarios y
-  los detalles de liquidación se reemplazan por predio / liquidación porque nada los referencia.
+  registros, liquidaciones, configuración), así que una segunda ejecución no cambia ningún conteo ni id. Los
+  propietarios y los detalles de liquidación se reemplazan por predio / liquidación porque nada los referencia,
+  así que sus ids son nuevos. `dfu_migration_log` solo crece; cada ejecución marca sus filas con un `run_id`.
+  Solo puede haber una ejecución activa a la vez (un candado de caché).
+- **Antes de la primera ejecución.** Para un solo tenant pasa siempre `--tenant` (sin tenancy el comando se
+  niega a correr, así que nunca escribe en la base central). Dentro de Sail el host de la fuente es `mariadb`,
+  no el `127.0.0.1` por defecto. Prefiere la variable de entorno `DFU_SOURCE_PASSWORD` a `--source-password`,
+  que se ve en la lista de procesos. `--dry-run` lee la fuente y recorre todas las secciones sin escribir, pero
+  necesita un tenant que ya exista. `--continue-on-error` sigue tras una sección fallida;
+  `--copy-legacy-credentials` copia las credenciales de Financiero de cada tenant v0.1 (apagado por defecto);
+  `--batch-size` fija las filas por bloque. Orden sugerido para staging: `--dry-run`, la ejecución real y luego
+  leer `dfu_migration_log` (`WARN` significa migrado con advertencias; cada una se explica en su `message`).
 - **Resultado y código de salida.** Una ejecución central imprime una línea por tenant (`OK`, `WARN`, `FAILED`,
   `SKIPPED`) y `--json=<ruta>` escribe lo mismo. Código `0` limpio, `2` todo migró pero hay advertencias
   (`dfu_migration_log`), `1` una sección falló o un tenant falló o se omitió. El fallo de un tenant nunca detiene
