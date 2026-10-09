@@ -92,8 +92,7 @@ class PropertyTaxCalculationService
     ): array {
         return $property->records()
             ->whereNull('paid_at')
-            ->orderBy('fiscal_year')
-            ->latest()
+            ->newestVersionFirst()
             ->get()
             ->unique('fiscal_year')
             ->values()

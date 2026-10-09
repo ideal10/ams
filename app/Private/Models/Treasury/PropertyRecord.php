@@ -69,6 +69,20 @@ class PropertyRecord extends Model
         ];
     }
 
+    /**
+     * A property can hold several versions of the same fiscal year's record (IGAC re-issues, imported
+     * history). Ordered by year, the newest version of each year comes first, by creation then by last
+     * update, so `->get()->unique('fiscal_year')` keeps the version a calculation must use.
+     */
+    #[Scope]
+    protected function newestVersionFirst(Builder $query): void
+    {
+        $query->orderBy('fiscal_year')
+            ->orderByDesc('created_at')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id');
+    }
+
     #[Scope]
     protected function inYear(Builder $query, int $year): void
     {

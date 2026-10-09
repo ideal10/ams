@@ -2511,12 +2511,14 @@ class MigrateDFU extends Command
         $record = DB::table('property_records')
             ->where('property_id', $propertyUlid)
             ->where('fiscal_year', $year)
+            ->orderByDesc('created_at')->orderByDesc('updated_at')->orderByDesc('id')
             ->first();
 
         if (! $record) {
             $record = DB::table('property_records')
                 ->where('property_id', $propertyUlid)
                 ->orderByRaw('ABS(CAST(fiscal_year AS SIGNED) - ?)', [$year])
+                ->orderByDesc('created_at')->orderByDesc('updated_at')->orderByDesc('id')
                 ->first();
         }
 
