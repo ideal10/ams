@@ -29,7 +29,7 @@ class StatuteFactory extends Factory
             'has_incentive_discount_on_debt' => $this->faker->boolean(),
             'interest_start_year' => now()->year,
             'interest_start_month' => 1,
-            'round_to_thousands' => $this->faker->boolean(),
+            'round_to_thousands' => false,
         ];
     }
 }

@@ -38,9 +38,14 @@ class FiscalUnitRange extends Model
 
     protected $appends = ['is_from_infinity', 'is_to_infinity'];
 
-    public function isInRange(float $value): bool
+    /**
+     * Whether an appraisal falls in this range. In a fiscal unit the appraisal is converted with that
+     * unit's value for `$year` and rounded up to the next whole unit before comparing, the way v0.1
+     * did, so 10.4 units counts as 11.
+     */
+    public function isInRange(float $value, ?int $year = null): bool
     {
-        $value = $this->fiscal_unit ? $this->fiscal_unit->exchangeFrom($value) : $value;
+        $value = $this->fiscal_unit ? ceil(round($this->fiscal_unit->exchangeFrom($value, $year), 6)) : $value;
 
         return ($this->start === null || $value >= $this->start) &&
                 ($this->end === null || $value <= $this->end);

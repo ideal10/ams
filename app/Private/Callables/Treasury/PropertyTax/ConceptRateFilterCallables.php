@@ -36,7 +36,7 @@ class ConceptRateFilterCallables
 
             $appraisalValue = (float) MoneyFactory::toDecimalString($record->appraisal_value);
 
-            if ($fiscalUnitRange !== null && $fiscalUnitRange->isInRange($appraisalValue)) {
+            if ($fiscalUnitRange !== null && $fiscalUnitRange->isInRange($appraisalValue, (int) $record->fiscal_year)) {
                 return true;
             }
         }

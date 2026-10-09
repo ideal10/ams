@@ -77,6 +77,18 @@ class PropertyTaxCalculationContextResolver
             }
         }
 
+        // A statute without an explicit interest start (what v0.1's `inicio_anio=1` becomes) charged late
+        // interest on the open year only once no incentive window was open: while one is, the year gets
+        // the discount and no interest. A statute that sets its interest start keeps that start.
+        if (
+            $statute->interest_start_year === null &&
+            $interest_enabled &&
+            $incentive_discount_enabled &&
+            $this->resolveIncentiveDiscount($record, $now) !== null
+        ) {
+            $interest_enabled = false;
+        }
+
         // Guard: interest and incentive discounts are mutually exclusive.
         // When interest applies the incentive window has closed, so block discounts
         // before they are resolved to avoid reducing the base amount interest runs on.
@@ -86,44 +98,13 @@ class PropertyTaxCalculationContextResolver
 
         $concepts = $this->resolveConcepts($record);
 
-        // The property concept's rate is always resolved independently below (HOTFIX:
-        // rate_per_mille first, then the concept's own configured rates) rather than
-        // through the general multi-type pass above — drop any property-type match
-        // resolveConcepts() found so it can't disagree with or duplicate the one we
-        // resolve next.
+        // The property concept's rate is always resolved independently below (see
+        // resolvePropertyRate()) rather than through the general multi-type pass above —
+        // drop any property-type match resolveConcepts() found so it can't disagree with
+        // or duplicate the one we resolve next.
         $concepts = array_values(array_filter($concepts, fn (Concept $c) => $c->type !== 'property'));
 
-        // HOTFIX (2026-08-18, temporary): prefer the record's cached rate_per_mille
-        // (populated from legacy tasa_por_mil by MigrateDFU, or cached below from a prior
-        // calculation) over the property concept's own configured ConceptRate, falling
-        // back to the configured rate only when rate_per_mille is missing. This inverts
-        // the normal priority while property concept rate configuration is being
-        // corrected — it is NOT the intended permanent behavior. Once concept rates are
-        // trustworthy again, remove this branch so the configured rate
-        // (resolveApplicablePropertyRate()) is preferred first, as designed.
-        if ($record->rate_per_mille !== null) {
-            $property_rate = new ConceptRate([
-                'value' => $record->rate_per_mille,
-                'divisor' => 1000,
-            ]);
-            $property_rate->setRelation('filters', collect());
-            $property_rate->setRelation('concept', $property_concept);
-        } else {
-            $property_rate = $this->resolveApplicablePropertyRate($property_concept, $record);
-
-            if ($property_rate === null) {
-                throw new PropertyTaxCalculationException(
-                    'exceptions.private.treasury.missing_property_concept',
-                    ['fiscal_year' => $record->fiscal_year]
-                );
-            }
-
-            if ($record->exists) {
-                // Cache the effective rate on the record so it can serve as fallback in future calculations.
-                $record->rate_per_mille = $property_rate->value / $property_rate->divisor * 1000;
-                $record->saveQuietly();
-            }
-        }
+        $property_rate = $this->resolvePropertyRate($property_concept, $record, $now);
 
         $concepts[] = $property_concept->withResolvedRate($property_rate);
 
@@ -232,6 +213,12 @@ class PropertyTaxCalculationContextResolver
         foreach ($concept_rates as $concept_rate) {
             $concept = $concept_rate->concept;
 
+            // The property concept's rate is resolved on its own (resolvePropertyRate()); letting its overlapping
+            // rate cards compete here would make a property uncalculable even for a closed, recorded year.
+            if ($concept->type === 'property') {
+                continue;
+            }
+
             if ($this->conceptApplies($concept_rate, $record)) {
                 $duplicate = collect($applicable_concepts)->first(fn ($c) => $c->type === $concept->type);
 
@@ -276,6 +263,49 @@ class PropertyTaxCalculationContextResolver
         }
 
         return $applicable_rates->first();
+    }
+
+    /**
+     * The rate a fiscal year's property tax is charged at.
+     *
+     * A closed year keeps the rate recorded on its property record: it is what the year was liquidated
+     * with (imported from the legacy per-appraisal rate, or cached from the year's first calculation),
+     * and the legacy rate cards were edited after the fact and cover only some years. The open year uses
+     * the configured rate cards, and falls back to the recorded rate while it has no card yet.
+     */
+    protected function resolvePropertyRate(Concept $property_concept, PropertyRecord $record, CarbonInterface $now): ConceptRate
+    {
+        $recorded_rate = null;
+
+        if ($record->rate_per_mille !== null) {
+            $recorded_rate = new ConceptRate([
+                'value' => $record->rate_per_mille,
+                'divisor' => 1000,
+            ]);
+            $recorded_rate->setRelation('filters', collect());
+            $recorded_rate->setRelation('concept', $property_concept);
+        }
+
+        if ($recorded_rate !== null && $record->fiscal_year < $now->year) {
+            return $recorded_rate;
+        }
+
+        $configured_rate = $this->resolveApplicablePropertyRate($property_concept, $record);
+
+        if ($configured_rate !== null) {
+            if ($record->exists && $record->rate_per_mille === null) {
+                // Remember the rate the year was first calculated with: it becomes the closed year's rate.
+                $record->rate_per_mille = $configured_rate->value / $configured_rate->divisor * 1000;
+                $record->saveQuietly();
+            }
+
+            return $configured_rate;
+        }
+
+        return $recorded_rate ?? throw new PropertyTaxCalculationException(
+            'exceptions.private.treasury.missing_property_concept',
+            ['fiscal_year' => $record->fiscal_year]
+        );
     }
 
     public function resolveIncentiveDiscount(PropertyRecord $record, CarbonInterface $now): ?IncentiveDiscount

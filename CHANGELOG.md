@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.22] - 2026-10-09
+
+feat(treasury): law cap timing and dfu run reporting
+
+- Law 1995 joins Law 44 only in the year after Law 44 bound; statute round-to-thousands honoured; closed fiscal years keep their recorded rate while the open year uses configured rates.
+- Newest version of a fiscal year's property record used in calculations.
+- migrate:dfu per-tenant results table, --json output, distinct exit codes, and persuasive notices imported as staff-only documents without a due date.
+
 ## [0.2.21] - 2026-10-08
 
 feat(dfu): stricter options and gateway payment history import

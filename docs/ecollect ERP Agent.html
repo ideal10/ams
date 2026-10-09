@@ -1,0 +1,1980 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>ecollect ERP Agent</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="msapplication-TileColor" content="#000000">
+    <link rel="stylesheet" type="text/css" href="../../css/docs.css" media="screen">
+	  <link rel="stylesheet" type="text/css" href="../../css/print.css" media="print">
+    <link rel="icon" type="image/png" href="../../images/ecollect_icon.png">
+  </head>
+  <body class="dx-docs dx-apis">
+    <header class="dx-head" id="header">
+      <div class="dx-core" style="width: 70%;max-width:306px;">
+        <a class="dx-brand dx-head-block" href="https://www.ecollect.co" style="position: absolute;"><span class="sr-only">ecollect Developer</span></a>
+		<nav id="navigation">
+			<div class="control-menu">
+				<a href="#navigation" class="open dx-trigger-nav-0 dx-head-block sr-only" data-trigger-nav="dx-nav-open-0" style="padding-left: 63px;padding-top: 0px;padding-bottom: 36px;bottom: 5px;left: 64px;"></a>
+				<a href="#" class="close dx-trigger-nav-0 dx-head-block sr-only" data-trigger-nav="dx-nav-open-0" style="left: 64px;"></a>
+			</div>
+		 <ul class="nav-items" style="padding-left: 0px;">
+		   	<iframe src="./MenueCollectERPAgent.html" width="300" height="350" scrolling="yes" style="margin-top: 0.05em;"></iframe>
+     </ul>
+		</nav>
+        <!-- <a class="dx-trigger-nav-0 dx-head-block sr-only" data-trigger-nav="dx-nav-open-0">Toggle top-level navigation</a> -->
+        <div class="dx-trigger-nav-2" data-trigger-nav="dx-nav-open-2"></div>
+        <div class="dx-head-nav dx-head-block dx-mobile-nav">
+          <ul class="dx-nav-0 dx-nav-0-docs">
+            <li class="dx-nav-0-item dx-nav-active">
+              <a class="dx-nav-0-link" href="#file-integration">Documentación</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+    <main class="dx-main">
+    <div class="dx-flex dx-core">
+    <div class="dx-main-nav-slug"></div>
+      <nav class="dx-main-nav dx-mobile-nav">
+		    <iframe class="iframe-menu" src="./MenueCollectERPAgent.html" scrolling="yes"></iframe>
+        <!-- <iframe src="Menu.html" id="iframemenu" scrolling="yes"></iframe> -->
+      </nav>
+      <article class="dx-content dx-flex-block ">
+    <h1 class="dx-content-title" id="Introducción"></br>Integración ecollect ERP Agent</h1>
+      <p>Contiene la especificación para la integración 100% en línea entre ecollect y el sistema de información del Comercio. Para la implementación tener en cuenta:</p>
+      <ul>
+      <li><code>HTTPS</code><br>El servico debe estar publicado sobre un sitio seguro con un certificado SSL emitido por una entidad certificadora reconocida.</li>
+      <li><code>API (recomendado)</code><br>Puede implementar un servicio REST API sincrónico que acepte peticiones tipo POST.</li>
+      <li><code>XML SOAP</code><br>Puede implementar un servicio web basado en mensajes XML sobre protocolo SOAP (no XML embebido).</li>
+      </ul>
+      <br><br>
+    <h1 class="dx-content-title" id="GetRecordsForPayment">GetRecordsForPayment</h1>
+      <p>Este servicio permite obtener en tiempo real el estado de cartera o cuentas por pagar actualizado de un cliente.</p>
+    <h3 id="GetRecordsForPaymentType">GetRecordsForPaymentType (Request)</h3>
+    <table>
+      <tbody>
+        <tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code> ReferenceArray </code>  </p>
+          </td>
+          <td>
+            <p> <code> List&lt;ReferenceRecordsArrayType&gt; </code>  </p>
+            <p> Cada arreglo de esta lista, compone la información para la consulta de las cuentas a pagar por el cliente. (Ver definición <em>ReferenceRecordsArrayType</em>) </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code> QueryDateFrom </code>  </p>
+          </td>
+          <td>
+            <p> <code> DateTime </code>  </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code> QueryDateTo </code>  </p>
+          </td>
+          <td>
+            <p> <code> DateTime </code>  </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code> Password </code>  </p>
+          </td>
+          <td>
+            <p> <code> string </code>  </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code> DivCode </code>  </p>
+          </td>
+          <td>
+            <p> <code> string </code>  </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <br><br>
+    <h3 id="ReferenceRecordsArrayType-GetRecords">ReferenceRecordsArrayType</h3>
+    <table>
+      <tbody>
+        <tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>EntityCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código de Comercio asignado por ecollect.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>Reference1</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Primera referencia de pago que identifica a su cliente. El servicio debe responder todas cuentas por pagar y notas crédito del cliente. <code>Ejemplos:</code>
+          <ul>
+              <li>
+                <p> <code>Colombia</code> — NIT, Cédula de Ciudadania.</p>
+              </li>
+              <li>
+                <p> <code>México</code> — RFC, IFE.</p>
+              </li>
+              <li>
+                <p> <code>Rep. Dominicana</code> — RNC.</p>
+              </li>
+            </ul>
+          </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>Reference2</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em> Segunda referencia de pago que identifica el documento a pagar. El servicio debe responder solo el(los) documento(s) que coinciden con <code>Reference2</code>; si la consulta retorna varios registros se debe asegurar que corresponden al mismo cliente.<code>Ejemplo</code> Nro. Factura, Nro. Crédito, Nro. Orden, Nro. Pedido, Nro. Póliza, etc.</p>
+            <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Se recomienda implementar ambos criterios de consulta, por <code>Reference1</code> y por <code>Reference2</code>. En este caso la consulta es excluyente, es decir, si la consulta es por cliente, entonces <code>Reference2</code> debe estar en blanco y si la consulta es por el Nro. de documento, entonces  <code>Reference1</code> debe estar en blanco.</blockquote>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>Reference3</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em>.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ServiceCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em> Código asignado por el Comercio para identificar el concepto de pago.
+          <ul>
+              <li>
+                <p> <code>blanco</code> — <em>(Default)</em> Se retornan todas los documentos asociados al cliente.</p>
+              </li>
+              <li>
+                <p> <code>Otro</code> — Se retornan sólo los documentos del cliente que pertenecen a este concepto.</p>
+              </li>
+            </ul>
+          </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ChildPerId</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em>.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>CurrentValue</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> <em>(Opcional)</em>.</p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <br><br>
+    <h3 id="GetRecordsForPaymentResponseType">GetRecordsForPaymentResponseType (Response)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>RecordsArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;RecordsType&gt;</code> </p>
+              <p> Cada item de este arreglo corresponde a un documento (cuenta por pagar o nota crédito). (Ver definición <em>RecordsArray</em>)</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnDesc</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Descripción de excepción si el requerimiento no fué exitoso. Esta información no se muestra al usuario, se utiliza para trazabilidad.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <h3 id="RecordsType-GetRecords">RecordsType</h3>
+      <table>
+      <tbody>
+        <tr>
+          <th> Field </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>EntityCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código de Comercio asignado por ecollect.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ServiceCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código asignado por el Comercio para identificar el concepto de pago.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>FlagDbCr</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Indica la naturaleza del documento a pagar. Valores permitidos:</p>
+            <ul>
+              <li>
+                <p> <code>0</code> — Naturaleza débito. <em>(deuda del usuario)</em></p>
+              </li>
+              <li>
+                <p> <code>1</code> — Naturaleza crédito. <em> (a favor del usuario)</em></p>
+              </li>
+            </ul>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ReferenceArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;string&gt;</code> </p>
+            <p> Arreglo de las referencias asociadas a este documento, debe contener al menos las dos primeras referencias. Este mismo arreglo será enviado por ecollect en la notificación del pago.
+            <ul>
+              <li>
+                <p> <code>[0]</code> — Se envia identificación del cliente (<code>Reference1</code>). <em>(Obligatoria)</em></p>
+              </li>
+              <li>
+                <p> <code>[1]</code> — Se envia identificación del documento (<code>Reference2</code>). <em>(Obligatoria)</em></p>
+              </li>
+              <li>
+                <p> <code>[2..n]</code> — <em>(Opcional)</em> Referencias adicionales requeridas por el Comercio para registrar el pago en su sistema de información.</p>
+              </li>
+            </ul>
+          </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ItemArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;ItemType&gt;</code> </p>
+            <p> Contiene la descripción del documento que se presentará al usuario y <em>(Opcional)</em> el desglose a nivel informativo para el cliente. (Ver definición <em>ItemType</em>)
+            <blockquote class="dx-blockquote-note"><strong>Nota:</strong> <code>00</code> se requiere enviar al menos ItemArray[0] con ItemCode = 00. Ver definición de <code>ItemType</code> más adelante.</blockquote>
+          </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>MaxDateArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;datetime&gt;</code> </p>
+            <p> Arreglo de fechas de vencimientos. Se debe enviar al menos una fecha y máximo tres; las fechas estar en orden ascendente. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+            <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Se reciben máximo 3 fechas de vencimiento con sus respectivos valores.</blockquote>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ValueDateArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;decimal&gt;</code> </p>
+            <p> Arreglo de valores a pagar correspondiente a cada de vencimiento en <code>MaxDateArray</code>.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>IssueDate</code> </p>
+          </td>
+          <td>
+            <p> <code>datetime</code> </p>
+            <p> <em>(Opcional)</em>. Fecha de emisión del documento. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>DueDate</code> </p>
+          </td>
+          <td>
+            <p> <code>datetime</code> </p>
+            <p> <em>(Opcional)</em> Fecha final de la obligación, aplica sólo para el caso de créditos o planes de pago. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>DueValue</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>BalanceValue</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> <em>(Opcional)</em> Saldo total de la obligación, aplica sólo para el caso de créditos o planes de pago.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>SrvCurrency</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código ISO 4217 de moneda en la cual está representado el documento. <code>Ejemplos:</code>
+              <ul>
+                <li>
+                  <p> <code>COP</code> — Peso Colombiano</p>
+                </li>
+                <li>
+                  <p> <code>MXN</code> — Peso Mexicano</p>
+                </li>
+                <li>
+                  <p> <code>DOP</code> — Peso Dominicano</p>
+                </li>
+                <li>
+                  <p> <code>USD</code> — Dólar Americano</p>
+                </li>
+              </ul>
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>CurrencyRate</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> <em>(Opcional)</em> Tasa de Cambio pactada para este documento.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>SubservicesArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;subserviceType&gt;</code> </p>
+            <p> <em>(Opcional)</em> Permite indicar cómo se debe dispersar el pago de esta factura. (Ver definición <em>subserviceType</em>)</p>
+            <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Esta funcionalidad no está disponible para todos los medios de pago y tiene algunas restricciones que deben ser validadas según el alcance del proyecto. Es responsabilidad del Comercio asegurar que las dispersiones, ya sea en valores fijos o porcentajes, sumen el 100% del total de la factura.</blockquote>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>OperationArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;OperationType&gt;</code> </p>
+            <p> <em>(Opcional)</em> (Ver definición <em>OperationType</em>) </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ChildPerId</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ParentPerid</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PayCurrencyCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> <em>(Opcional)</em> Se mapea solo para moneda distinta que utiliza el país del comercio. </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>Periodicity</code> </p>
+          </td>
+          <td>
+            <p> <code>int</code> </p>
+            <p> <em>(Opcional)</em> Solo debe de recibir los estándares, omitiendo la periocidad parametrizada. <code></code>
+              <ul>
+                <li>
+                  <p> <code>0</code> — SINGLE </p>
+                </li>
+                <li>
+                  <p> <code>1</code> — MONTHLY </p>
+                </li>
+                <li>
+                  <p> <code>2</code> — BIMONTHLY </p>
+                </li>
+                <li>
+                  <p> <code>3</code> — QUARTERLY </p>
+                </li>
+                <li>
+                  <p> <code>6</code> — SEMMIANNUAL </p>
+                </li>
+                <li>
+                  <p> <code>12</code> — ANNUAL </p>
+                </li>
+              </ul>
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>rOrder</code> </p>
+          </td>
+          <td>
+            <p> <code>int</code> </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ValMin</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> <em>(Opcional)</em> </p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 id="ItemType-GetRecords">ItemType</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ItemCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código del concepto. Ver valores posible en la tabla <code>ItemCode Values</code> más adelante.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ItemDesc</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Descripción del concepto.</p>
+              <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Los campos enviados en <code>ReferenceArray</code> son para uso interno del sistema, es decir, no se muestran al usuario; por esta razón el Comercio debe enviar al menos un item en este arreglo con código <code>00</code> con la descripcón del documento a pagar <code>Ejemplo</code> Factura Nro. 1000645.</blockquote>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>FlagDbCr</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Indica la naturaleza del concepto. Valores permitidos:</p>
+              <ul>
+                <li>
+                  <p> <code>0</code> — Naturaleza débito. <em>(deuda del usuario)</em></p>
+                </li>
+                <li>
+                  <p> <code>1</code> — Naturaleza crédito. <em> (a favor del usuario)</em></p>
+                </li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ItemValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> Valor de este concepto. Para <code>ItemCode 00</code> enviar el mismo valor en <code>MaxValueArray[0]</code>.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <h3 id="ItemCode-values-GetRecords">ItemCode Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>00</p>
+            </td>
+            <td>
+              <p>Descripción del documento que se presentará al usuario.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>01</p>
+            </td>
+            <td>Otros conceptos informativos al usuario. Se pueden agregar varios conceptos con <code>ItemCode 01</code></td>
+            <td>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>02</p>
+            </td>
+            <td>
+              <p>Impuesto del IVA.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>03</p>
+            </td>
+            <td>
+              <p>Retención en la fuente (Colombia).</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>03</p>
+            </td>
+            <td>
+              <p>Retención de IVA (Colombia).</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>03</p>
+            </td>
+            <td>
+              <p>Retención de ICA (Colombia).</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <h3 id="subserviceType-CreateTransaction">subserviceType</h3>
+    <p> Contiene las instrucciones para disepersar el pago en varias cuentas bancarias</p>
+    <table>
+      <tbody>
+        <tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>EntityCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código del Comercio asignado por ecollect de la cuenta bancaria receptora.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>SrvCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código del concepto que se está dispersando</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ValueType</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Indica qué tipo de valor ha sido enviado en los campos <em>TransValue</em> y <em>TransVatValue</em>. Valores permitidos:</p>
+            <ul>
+              <li>
+                <p> <code>0</code> — Valor. <em>(valor fijo)</em></p>
+              </li>
+              <li>
+                <p> <code>1</code> — Porcentaje. <em>(1-100)</em></em></p>
+              </li>
+            </ul>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>TransValue</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> Valor fijo o porcentaje a dispersar en la cuenta receptora.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>TransVatValue</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> <em>(Opcional)</em> Valor fijo o porcentaje a dispersar en la cuenta receptora. </p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 id="OperationArray-CreateTransaction">OperationType</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>operationCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>operationValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>operationDesc</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>operationDBCR</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> </p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <h3 id="ReturnCode-values-GetRecords">ReturnCode Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>SUCCESS</p>
+            </td>
+            <td>
+              <p>Requerimiento exitoso, se encontraron documentos.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>NO_RECORDS</p>
+            </td>
+            <td>
+              <p>No existen documentos pendiente de pago. </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_SYSTEM</p>
+            </td>
+            <td>
+              <p>Requerimiento fallido, se presentó excepción en el sistema de información del Comercio.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>PAID</p>
+            </td>
+            <td>
+              <p> <code>BANK AGENT</code> Cuando la factura se encuentra pagada, estado solo valido para BankAgent</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    <h1 class="dx-content-title" id="NotifyPayments">NotifyPayments</h1>
+    <p>Este servicio recibe en tiempo real la confirmación de los pagos realizados por sus clientes. ecollect enviará en el mensaje todos los documentos pagados por el cliente en una misma transacción.</p>
+    <h3 id="NotifyPaymentsType">NotifyPaymentsType (Request)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+		      <tr>
+			      <td>
+			        <p> <code>EntityCode</code> </p>
+			      </td>
+			      <td>
+			        <p> <code>string</code> </p>
+			        <p> Código de Comercio asignado por ecollect.</p>
+			      </td>
+		      </tr>
+          <tr>
+			      <td>
+			        <p> <code>TicketId</code> </p>
+			      </td>
+			      <td>
+			        <p> <code>string</code> </p>
+			        <p> Número de confirmación generado por ecollect. </p>
+			      </td>
+		      </tr>
+          <tr>
+            <td>
+              <p> <code>TrazabilityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Número de confirmación o autorización generado por el canal de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> Valor total de la transacción. </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransVatValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> Valor total del impuesto pagado en esta transacción, solo si se envíó en el servcio <code>GetRecordsForPayment</code></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransCashValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> Valor total de la transacción pagado en efectivo</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransCheckValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> Valor total de la transacción pagado en cheque</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TranState</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <code>OK</code> — <em>(Default)</em> Estado de la transacción.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>BankProcessDate</code> </p>
+            </td>
+            <td>
+              <p> <code>datetime</code> </p>
+              <p> Fecha y hora cuando fué confirmado el pago por la entidad autorizadora. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>UserMail</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Correo electrónico del usuario que realiza la transacción - Pagador</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>Comments</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Comentarios relacionados a la transacción. </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>Invoice</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Código del cupón generado cuando el pago es por banco. </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>DocumentsArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;DocumentsArrayType&gt;</code> </p>
+              <p> Cada item de este arreglo corresponde a un documento (cuenta por pagar o nota crédito) incluido en la transacción. (Ver definición <em>DocumentsArrayType</em>)</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PaymentsArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;PaymentsArrayType&gt;</code> </p>
+              <p> Contiene información detallada del medio de pago, por defecto este arreglo retorna un solo ítem, sin embargo, para la funcionalidad <code>multi-payment</code> retornará un registro por cada medio de pago utilizado en la transacción. (Ver definición <em>PaymentsArrayType</em>)</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+		<h3 id="notifyPaymentsResponseType">notifyPaymentsResponseType (Response)</h3>
+        <table>
+          <tbody><tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnDesc</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Descripción de excepción si el requerimiento no fué exitoso. Esta información no se muestra al usuario, se utiliza para trazabilidad.</p>
+            </td>
+          </tr>
+        </tbody></table>
+
+    <h3 id="DocumentsArrayType">DocumentsArrayType</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>EntityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de Comercio asignado por ecollect.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ServiceCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código asignado por el Comercio para identificar el concepto de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReferenceArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;string&gt;</code> </p>
+              <p> Arreglo de las referencias asociadas a este documento, se envían el mismo <code>ReferenceArray</code> recibido en el servicio <code>GetRecordsForPayment</code>.
+              <ul>
+                <li>
+                  <p> <code>[0]</code> — Se envia identificación del cliente (<code>Reference1</code>).</p>
+                </li>
+                <li>
+                  <p> <code>[1]</code> — Se envia identificación del documento (<code>Reference2</code>).</p>
+                </li>
+                <li>
+                  <p> <code>[2..n]</code> — <em>(Opcional)</em> Referencias adicionales requeridas por el Comercio para registrar el pago en su sistema de información.</p>
+                </li>
+              </ul>
+            </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> Valor pagado para este documento.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransVatValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> Valor de impuesto pagado para este documento, solo si se envíó en el servicio <code>GetRecordsForPayment</code></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>Comments</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Comentarios ingresados por el usuario, aplica solo para el caso de anticipos (valor abierto).</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>FlagDBCR</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PaidValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>SrvCurrency</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PayCurrency</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>OperationArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;OperationType&gt;</code> </p>
+              <p> <em>(Opcional)</em> (Ver definición <em>OperationType</em>) </p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+		
+    <h3 id="PaymentsArrayType">PaymentsArrayType</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TrazabilityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Número de confirmación o autorización generado por el canal de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> Valor pagado con este medio de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransVatValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> Valor de impuesto pagado con este medio de pago, solo si se envíó en el servcio <code>GetRecordsForPayment</code></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TranState</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <code>OK</code> — <em>(Default)</em> Estado de esta transacción.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>FiCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de la entidad autorizadora.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>FiName</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Nombre de la entidad autorizadora.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>BankProcessDate</code> </p>
+            </td>
+            <td>
+              <p> <code>datetime</code> </p>
+              <p> Fecha y hora cuando fué confirmado el pago por la entidad autorizadora. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PaymentSystem</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> Código del canal de pago</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransCycle</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Número de ciclo en el cual esta transacción fue abonada en la cuenta recaudadora. Los ciclos dependen de cada medio de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PayCurrency</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Código ISO 4217  de la moneda en la cual se realizó el pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>CurrencyRate</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> La tasa con la cual se liquidó el pago. Solo cuando el documento original está en una moneda diferente a la moneda de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>AccountingDate</code> </p>
+            </td>
+            <td>
+              <p> <code>datetime</code> </p>
+              <p> <em>(Opcional)</em> Fecha contable del pago. </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>AccountType</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>AccountNumber</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em>  </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>OperationArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;OperationType&gt;</code> </p>
+              <p> <em>(Opcional)</em> (Ver definición <em>OperationType</em>) </p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    <h3 id="ReturnCode-values-Notify">ReturnCode Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>SUCCESS</p>
+            </td>
+            <td>
+              <p>Requerimiento exitoso, se recibió correctamente la información.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_SYSTEM</p>
+            </td>
+            <td>
+              <p>Requerimiento fallido, se presentó excepción en el sistema de información del Comercio.
+              <blockquote class="dx-blockquote-note"><strong>Notas:</strong> </br>
+              <ul>
+                <li>
+                  <p>Si al enviar una notificación de pago ecollect no recibe una respuesta exitosa, se realiza un proceso de persistencia unos minutos después para reintentar la notificación hasta que el servicio responda <code>SUCCESS</code></p>
+                </li>
+                <li>
+                  <p>Si se presenta un reinteto de la notificación, el servicio debe verificar si la transacción ya ha sido registrada correctamente en el sistema, si este es el escenario se debe reponder <code>SUCCESS</code> para que ecollect no vuelva a reintentar.</p>
+                </li>
+                <li>
+                  <p>El servicio puede utilizar los campos <code>TrazabilityCode</code> y <code>TicketId</code> para identificar si la transacción se está reintentando.</p>
+                </li>
+              </ul>
+            </blockquote>
+            </p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <br><br>
+    <h1 class="dx-content-title" id="GetUserExternalLogin">GetUserExternalLogin</h1>
+      <p>Se implementa cuando el Cliente realiza el proceso de Login en el sitio web de la Entidad y posteriormente consulta la cartera en ecollect.</p>
+    <h3 id="GetUserExternalLoginType">GetUserExternalLoginType (Request)</h3>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>EntityCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código de Comercio asignado por ecollect.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>SessionToken</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PerId1</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Primera llave de ingreso que identifica al Cliente “padre”, corresponde al PerId1 en el ingreso a ecollect (CheckUserLogin). Sin caracteres especiales.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PerId2</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Segunda llave de ingreso que identifica al Cliente “padre”, corresponde al PerId1 en el ingreso a ecollect (CheckUserLogin). Sin caracteres especiales.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PerName</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Nombre de Cliente o Nombre de Empresa.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PerLast</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Apellido de Cliente o blanco para Empresas.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PerEmail</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Dirección de Correo Electrónico del Cliente “padre”.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PertypeDoc</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Tipo de documento.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>PertypePer</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Tipo de persona.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>UserProfile</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Código de perfil del Cliente “padre”.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>UrlRedirectOri</code> </p>
+          </td>
+          <td>
+            <p> <code>String</code> </p>
+            <p> Dirección del comercio donde debe ser enviado el usuario una vez finalice la transacción y de click en <em>"Salida Segura"</em>.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>DetValueDate</code> </p>
+          </td>
+          <td>
+            <p> <code>decimal</code> </p>
+            <p> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ServiceName</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ItemDesc</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> </p>
+          </td>
+        </tr>
+        </tr>
+        <tr>
+          <td>
+            <p> <code> ReferenceArray </code>  </p>
+          </td>
+          <td>
+            <p> <code> List&lt;ReferenceRecordsArrayType&gt; </code>  </p>
+            <p> Cada arreglo de esta lista, compone la información para la consulta de las cuentas a pagar por el cliente. (Ver definición <em>ReferenceRecordsArrayType</em>) </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>RecordsArray</code> </p>
+          </td>
+          <td>
+            <p> <code>List&lt;RecordsType&gt;</code> </p>
+            <p> Cada item de este arreglo contiene a un documento (Factura, Nota Crédito, Nota Débito) y el tipo de comando que se desea ejecutar. (Ver definición <em>RecordsType</em>)</p>
+          </td>
+        </tr>
+      </tbody></table>
+      <br><br>
+    <h3 id="GetUserExternalLoginResponseType">GetUserExternalLoginType (Response)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>URLRedirect</code> </p>
+            </td>
+            <td>
+              <p> <code>String</code> </p>
+              <p> Dirección de ecollect a donde debe ser enviado el usuario una vez esté autenticado y seleccione la opción de consulta y pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnCode</code> </p>
+            </td>
+            <td>
+              <p> <code>String</code> </p>
+              <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnDesc</code> </p>
+            </td>
+            <td>
+              <p> <code>String</code> </p>
+              <p> Descripción de excepción si el requerimiento no fué exitoso. Esta información no se muestra al usuario, se utiliza para trazabilidad.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TokenId</code> </p>
+            </td>
+            <td>
+              <p> string</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <br><br>
+    <h3 id="ReturnCode-values-GetUser">ReturnCode Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>SUCCESS</p>
+            </td>
+            <td>
+              <p>Requerimiento exitoso.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_SYSTEM</p>
+            </td>
+            <td>Requerimiento fallido o se presentó excepción generada en el ERP.</td>
+            <td>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_TIMEOUT</p>
+            </td>
+            <td>
+              <p>Excedió el tiempo para resolver la consulta.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <br><br>
+
+  <h1 class="dx-content-title" id="getSessionToken">Obtener Token de Sesión</h1>
+    <p>Este servicio permite obtener la llave pública para realizar el consumo de todos los servicios que provee el API.</p>
+    <h2><em>Recurso: /api/getSessionToken<br/>Método: POST</em></h2>
+    <h3 id="getSessionTokenType">getSessionTokenType (Request)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>EntityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de Comercio asignado por ecollect.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ApiKey</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p>Clave privada de acceso a ecollect, se suministra una llave para ambiente de pruebas y otra diferente para producción.</p>
+			        <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Esta clave solo puede ser utilizada desde la parte Server de tu aplicación. Una vez obtengas las clave pública podrás consumir los servicios del API desde tu aplicación web o App sin exponer la llave privada, aunque siempre será recomendado consumir los servicios desde la parte server, es decir, que tu aplicación Web/App se conecta con el Server y éste con el API de ecollect.</blockquote>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    <h3 id="getSessionTokenResponseType">getSessionTokenResponseType (Response)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>SessionToken</code> </p>
+            </td>
+            <td>
+              <p>Clave pública generada por ecollect para consumir los servicios del API. </p>
+			        <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Esta clave es requerida para consumir los recursos disponibles en el API, puede ser utilizada varias veces siempre y cuando no haya cumplido el tiempo de expiración, luego de lo cual deberás solicitar un nuevo token de sesión.</blockquote>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>LifetimeSecs</code> </p>
+            </td>
+            <td>
+              <p> int </p>
+              <p>Cantidad de segundos que restan para expirar la clave pública enviada en <em>SessionToken</em>.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnDesc</code> </p>
+            </td>
+            <td>
+              <p>string</p>
+            </td>
+          </tr>
+		    </tbody>
+      </table>
+    <h3 id="ReturnCode-values-getSessionToken">ReturnCode Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>SUCCESS</p>
+            </td>
+            <td>
+              <p>Requerimiento exitoso.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_INVALIDENTITYCODE</p>
+            </td>
+            <td><code>EntityCode</code> inválido o no existe.</td>
+            <td>
+              <p> </p>
+            </td>
+          </tr>
+		      <tr>
+		        <td>
+		          <p>FAIL_ACCESSDENIED</p>
+		        </td>
+		        <td><code>ApiKey</code> autenticación inválida o el Comercio se encuentra Inactivo o bloqueado.</td>
+		        <td>
+		          <p> </p>
+		        </td>
+		      </tr>
+          <tr>
+            <td>
+              <p>FAIL_SYSTEM</p>
+            </td>
+            <td>
+              <p>Requerimiento fallido, se presentó excepción en ecollect al procesar la solicitud.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+	   
+  <h1 class="dx-content-title" id="SendRecordsForPayment">SendRecordsForPayment</h1>
+    <p>Este servicio permite a un sistema externo alimentar el repositorio de ecollect con obligaciones pendientes de pago.</p>
+    <h3 id="SendRecordsForPaymentType">SendRecordsForPaymentType (Request)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>EntityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de Comercio asignado por ecollect.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>SessionToken</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PaidValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>DueValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> </p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>RecordsArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;RecordsType&gt;</code> </p>
+              <p> Cada item de este arreglo contiene a un documento (Factura, Nota Crédito, Nota Débito) y el tipo de comando que se desea ejecutar. (Ver definición RecordsArray)</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <br><br>
+
+    <h3 id="SendRecordsForPaymentResponseType">SendRecordsForPaymentResponseType (Response)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>SendResponseArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;SendResponseType&gt;</code> </p>
+              <p> Cada item de este arreglo contiene el estado de procesamiento de cada documento. (Ver definición <em>SendResponseType</em>)</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>Records</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;RecordsType&gt;</code> </p>
+              <p> (Ver definición <em>RecordsArray</em>)</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>ReturnDesc</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Descripción de excepción si el requerimiento no fué exitoso. Esta información no se muestra al usuario, se utiliza para trazabilidad.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    <h3 id="SendResponseType">SendResponseType</h3>
+        <table>
+          <tbody>
+            <tr>
+              <th> Field</th>
+              <th>Description</th>
+            </tr>
+            <tr>
+              <td>
+                <p> <code>EntityCode</code> </p>
+              </td>
+              <td>
+                <p> <code>string</code> </p>
+                <p> Código de Comercio asignado por ecollect.</p>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <p> <code>ServiceCode</code> </p>
+              </td>
+              <td>
+                <p> <code>string</code> </p>
+                <p> Código asignado por el Comercio para identificar el concepto de pago.</p>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <p> <code>ReferenceArray</code> </p>
+              </td>
+              <td>
+                <p> <code>List&lt;string&gt;</code> </p>
+                <p> Arreglo de las referencias asociadas a este documento, se envían el mismo <code>ReferenceArray</code> recibido en el servicio <code>SendRecordsForPayment</code>.</p>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <p> <code>EnrollId</code> </p>
+              </td>
+              <td>
+                <p> <code>List&lt;string&gt;</code> </p>
+                <p> <em>(Opcional)</em> Identificador único de enrrolamiento cuando este registro se encuentra vinculado al servicio de Débito Automático</p>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <p> <code>ProcessState</code> </p>
+              </td>
+              <td>
+                <p> <code>string</code> </p>
+                <p> Código de resultado de procesamiento de cada registro, ver valores posibles en <code>ProcessState Values</code>.</p>
+              </td>
+            </tr>
+         </tbody>
+        </table>
+
+    <h3 id="ReturnCode-values-SendRecords">ReturnCode Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>SUCCESS</p>
+            </td>
+            <td>
+              <p>Requerimiento exitoso, sin embargo, pueden existir algunos registros no procesados, por lo que es necesario revisar el estado individual en el campo <code>ProcessState</code></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_SYSTEM</p>
+            </td>
+            <td>
+              <p>Requerimiento fallido, se presentó excepción en ecollect al procesar la solicitud. <code>Ningún registro fue procesado.</code></p>
+            </td>
+          </tr>
+       </tbody>
+      </table>
+
+    <h3 id="ProcessState-values-SendRecords">ProcessState Values</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Code </th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p>PROCESSED</p>
+            </td>
+            <td>
+              <p>Documento procesado con éxito</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_ALREADYEXISTS</p>
+            </td>
+            <td>
+              <p>Documento con las mismas referencias ya existe en la base de datos</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_ALREADYPAID</p>
+            </td>
+            <td>
+              <p>Documento ya fue pagado</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_NOTIFYPENDING</p>
+            </td>
+            <td>
+              <p>Documento tiene un pago pendiente en proceso de notificación que no ha sido recibido por el ERP del Comercio</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_NOTFOUND</p>
+            </td>
+            <td>
+              <p>Documento no fue encontrado</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_INVALIDREQUESTTYPE</p>
+            </td>
+            <td>
+              <p>Tipo de Requerimiento inválido</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAIL_MAXDATENOTMATCH</p>
+            </td>
+            <td>
+              <p>Indica que el arreglo de fecha de vencimientos no corresponde con el arreglo de valores a pagar</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>FAILED</p>
+            </td>
+            <td>
+              <p>Se presentó una falla técnica sin identificar al procesar este documento</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+  <h1 class="dx-content-title" id="recurrentPayment">Pagos Recurrentes</h1>
+    <p>Permite enviar novedades a la plataforma ecollect para el servicio de Débito Automático.</p>
+    <h2><em>Recurso: /api/SendRecordsForPayment<br/>Método: POST</em></h2>
+    <h3 id="SendRecordsForPaymentType-recurrent">SendRecordsForPaymentType (Request)</h3>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>EntityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de Comercio asignado por ecollect.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>SessionToken</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>RecordsArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;RecordsType&gt;</code> </p>
+              <p> Cada item de este arreglo contiene a un documento (Factura, Nota Crédito, Nota Débito) y el tipo de comando que se desea ejecutar. (Ver definición <em>RecordsType</em>)</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    <h3 id="RecordsType-recurrent">RecordsType</h3>
+    <p>Adicional a los campos ya especificados se debe enviar la siguiente información:</br> <em>(Ver definición RecordsType)</em></p>
+      <table>
+        <tbody>
+          <tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>NewReferenceArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;string&gt;</code> </p>
+              <p> Arreglo de las nuevas referencias asociadas a este documento.</p>
+            </td>
+          </tr>
+	        <tr>
+		        <td>
+		          <p> <code>EnrollId</code> </p>
+		        </td>
+		        <td>
+		          <p> <code>List&lt;string&gt;</code> </p>
+		          <p> <em>(Opcional)</em> Identificador único de enrrolamiento cuando este registro se encuentra vinculado al servicio de Débito Automático</p>
+		        </td>
+	        </tr>
+	        <tr>
+		        <td>
+		          <p> <code>RequestType</code> </p>
+		        </td>
+		        <td>
+		          <p> <code>string</code> </p>
+		          <p> Indica el tipo de operación a realizar en la plataforma ecollect: </p>
+		        </td>
+	        </tr>
+	      </tbody>
+      </table>
+
+    <h3 id="ProcessState-values-SendRecords">RequestType Values</h3>
+	  <table>
+		  <tbody>
+        <tr>
+		      <th> Command </th>
+		      <th>Required Fields</th>
+		    </tr>
+		    <tr>
+		      <td>
+			      <p><code>QUERY_ENROLL</code></p>
+		      </td>
+		      <td>
+			      <p>Consulta las referencias de un documento vinculado a Débito Automático</p>
+			      <p>
+				      EntityCode</br>
+				      ServiceCode</br>
+				      ReferenceArray <em><strong>(Referencias actuales)</strong></em></br>
+			      </p>
+			      <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Para la consulta se utilizan solamente las 3 primeras posiciones de <code>ReferenceArray</code>, Sin embargo, puede enviar en blanco la posición del arreglo que no será parte de la consulta. <code>Ejemplo:</code> Si la consulta se realiza solo por ReferenceArray[1], entonces debe enviar en blanco las posiciones ReferenceArray[0] y ReferenceArray[2] </blockquote>
+		      </td>
+		    </tr>
+		    <tr>
+		      <td>
+			      <p><code>UPDATE_ENROLL</code></p>
+		      </td>
+		      <td>
+			      <p>Actualiza las referencias de un documento vinculado a Débito Automático</p>
+			      <p>
+				      EntityCode</br>
+				      ServiceCode</br>
+				      EnrollId <em>(Opcional)</em> <em><strong>(Recomendado)</strong></em></br>
+				      ReferenceArray <em>(Opcional)</em> <em><strong>(Referencias actuales)</strong></em></br>
+				      NewReferenceArray <em><strong>(Nuevas referencias)</strong></em></br>
+			      </p>
+			      <blockquote class="dx-blockquote-note"><strong>Notas:</strong> 
+			        <p>Con el comando <code>QUERY_ENROLL</code> obtendrá las referencias que tiene ecollect registrada en su base de datos, actualice las referencias que considere encesario y posteriomente envíe todas las referencias en <code>NewReferenceArray</code> </p>
+			        <p>Si se envía el campo <code>EnrollId</code> no es necesario enviar <code>ReferenceArray</code>, sin embargo, al menos uno de los dos es requerido. </p>
+			      </blockquote>
+		      </td>
+		    </tr>
+			 <tr>
+		      <td>
+			      <p><code>AT-GD-MAN001 MANUAL REST API ERP AGENT v2</code></p>
+		      </td>
+			  </tr>
+	    </tbody>
+    </table>  	  
+  </body>
+</html>

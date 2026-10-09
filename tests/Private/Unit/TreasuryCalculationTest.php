@@ -581,6 +581,41 @@ class TreasuryCalculationTest extends TenantTestCase
         ], $model->applied_caps);
     }
 
+    public function test_statute_rounding_to_thousands_rounds_value_and_discounts_half_up(): void
+    {
+        $build = function (bool $round): array {
+            $rate = (new Concept([
+                'type' => 'property',
+                'has_incentive_discount' => true,
+                'has_interest' => false,
+                'has_interest_discount' => false,
+            ]))->withResolvedRate(new ConceptRate(['value' => 7, 'divisor' => 1000]));
+
+            $context = new CalculationContext(
+                // 7 per mille of 183,333,333 = 1,283,333.33
+                record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 183_333_333]),
+                statute: new Statute(['name' => 'Test', 'round_to_thousands' => $round]), concepts: [],
+                interestEnabled: false, incentiveDiscountEnabled: true, interestDiscountEnabled: false,
+                incentiveDiscount: new IncentiveDiscount(['value' => 10]), interestDiscount: null, interestCalculator: null,
+                now: Carbon::parse('2026-02-01'), to: null,
+            );
+
+            return [$rate, $context];
+        };
+
+        [$rate, $context] = $build(true);
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $context);
+
+        // 1,283,333.33 -> 1,283,000; 10% of that is 128,300 -> 128,000; net = 1,155,000.
+        $this->assertSame('1283000.00', MoneyFactory::toDecimalString($detail->grossValue));
+        $this->assertSame('128000.00', MoneyFactory::toDecimalString($detail->incentiveDiscount));
+        $this->assertSame('1155000.00', MoneyFactory::toDecimalString($detail->netValue));
+
+        [$rate, $context] = $build(false);
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $context);
+        $this->assertSame('1283333.33', MoneyFactory::toDecimalString($detail->grossValue));
+    }
+
     /**
      * Exercises the full intermediate-value chain end to end: grossValue (pre-cap),
      * value (post-cap), incentiveDiscount (blocked by mutual exclusivity with interest),
@@ -1070,7 +1105,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
-    private function capContextForDestination(?string $code): array
+    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true): array
     {
         $rate = (new Concept([
             'type' => 'property',
@@ -1079,7 +1114,8 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_interest_discount' => false,
         ]))->withResolvedRate(new ConceptRate(['value' => 10, 'divisor' => 1000]));
 
-        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $law44 = new ConceptCap(['type' => 'law44_of_1990', 'values' => [80]]);
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), $previousYearBoundLaw44 ? [$law44] : [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -1104,6 +1140,29 @@ class TreasuryCalculationTest extends TenantTestCase
         $value = $this->money(2000.0);
         $this->assertFalse(ConceptCapCallables::law44of1990($value, [80, ['R', 'S']], $rate, $context));
         $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+    }
+
+    public function test_law_caps_do_not_apply_against_a_zero_previous_amount(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U');
+        $zeroDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(0.0), $this->money(0.0), null, $this->money(0.0), null, null, $this->money(0.0));
+        $zeroPrevious = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 0, 'built_area' => 50.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$zeroDetail], $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(0.0),
+        );
+        $context = new CalculationContext(
+            record: $context->record, statute: $context->statute, concepts: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: $context->now, to: null, previousAssessment: $zeroPrevious,
+        );
+
+        foreach (['law44of1990', 'prevAmountPercentage', 'prevAmountPercentageIncrease'] as $callable) {
+            $value = $this->money(2000.0);
+            $this->assertFalse(ConceptCapCallables::$callable($value, [80], $rate, $context), $callable);
+            $this->assertSame('2000.00', MoneyFactory::toDecimalString($value), "{$callable} must not zero the year");
+        }
     }
 
     public function test_law44_still_caps_every_destination_when_its_values_list_none(): void
@@ -1229,32 +1288,9 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
-    public function test_law1995_applies_cap_when_guards_pass(): void
+    public function test_law1995_applies_cap_when_guards_pass_and_law44_bound_the_previous_year(): void
     {
-        $rate = (new Concept([
-            'type' => 'property',
-            'has_incentive_discount' => false,
-            'has_interest' => false,
-            'has_interest_discount' => false,
-        ]))->withResolvedRate(new ConceptRate([
-            'value' => 10,
-            'divisor' => 1000,
-        ]));
-
-        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
-        $prevResult = new AssessmentCalculationResult(
-            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
-                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
-        );
-
-        $context = new CalculationContext(
-            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 55.0, 'economic_destination_code' => 'U']),
-            statute: new Statute(['name' => 'Test']), concepts: [],
-            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
-            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
-        );
+        [$rate, $context] = $this->capContextForDestination('U');
 
         // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
         $value = $this->money(2000.0);
@@ -1262,6 +1298,45 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $this->assertTrue($result);
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
+    }
+
+    public function test_law1995_does_not_apply_the_first_year_law44_binds(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U', previousYearBoundLaw44: false);
+
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80], $rate, $context));
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+
+        // Law 44 still binds that same year; the next year both will.
+        $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+    }
+
+    public function test_law1995_reads_law44_from_a_persisted_previous_detail(): void
+    {
+        $rate = (new Concept(['type' => 'property', 'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]))
+            ->withResolvedRate(new ConceptRate(['value' => 10, 'divisor' => 1000]));
+
+        $build = function (?array $appliedCaps): CalculationContext {
+            $detail = new AssessmentDetail(['type' => 'property', 'value' => $this->money(1000.0), 'net_value' => $this->money(1000.0), 'applied_caps' => $appliedCaps]);
+            $previous = new Assessment;
+            $previous->setRelation('details', collect([$detail]));
+            $previous->setRelation('record', new PropertyRecord(['fiscal_year' => 2025, 'built_area' => 50.0]));
+
+            return new CalculationContext(
+                record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 50.0, 'economic_destination_code' => 'U']),
+                statute: new Statute(['name' => 'Test']), concepts: [],
+                interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+                incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+                now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $previous,
+            );
+        };
+
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $build([['type' => 'law44_of_1990', 'values' => [80]]])));
+
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80], $rate, $build(null)), 'v0.1 history carries no applied caps, so the first v0.2 year starts the sequence');
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1713,23 +1788,26 @@ class TreasuryCalculationTest extends TenantTestCase
      * concept must appear in the resolved context. See the HOTFIX comment in
      * PropertyTaxCalculationContextResolver::resolve() for the revert plan.
      */
-    public function test_rate_per_mille_takes_priority_over_a_matching_configured_rate(): void
+    /**
+     * @return array{0: PropertyRecord, 1: Concept}
+     */
+    private function recordWithRecordedRateAndConfiguredRate(int $fiscalYear, ?float $recordedRate, float $configuredRate = 10.0, bool $withConfiguredRate = true): array
     {
         $property = PropertyFactory::new()->create();
         $record = $property->records()->create([
-            'fiscal_year' => 2026,
+            'fiscal_year' => $fiscalYear,
             'address' => 'Calle 1',
             'appraisal_value' => 50_000_000,
             'hectares' => 0.1,
             'square_meters' => 100,
             'built_area' => 80,
-            'rate_per_mille' => 7.5,
+            'rate_per_mille' => $recordedRate,
             'paid_at' => null,
         ]);
 
         $statute = StatuteFactory::new()->create([
-            'applies_from_year' => 2026,
-            'applies_to_year' => 2026,
+            'applies_from_year' => $fiscalYear,
+            'applies_to_year' => $fiscalYear,
             'applies_from_month' => 1,
             'applies_to_month' => null,
             'interest_start_year' => null,
@@ -1742,20 +1820,92 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
             'statute_id' => $statute->id,
         ]);
-        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
-        $resolver = app(PropertyTaxCalculationContextResolver::class);
-        $context = $resolver->resolve($record, now: Carbon::parse('2026-06-01'));
+        if ($withConfiguredRate) {
+            $concept->rates()->create(['value' => $configuredRate, 'divisor' => 1000]);
+        }
+
+        return [$record, $concept];
+    }
+
+    public function test_a_closed_year_keeps_its_recorded_rate_over_a_matching_configured_rate(): void
+    {
+        [$record, $concept] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2025, recordedRate: 7.5);
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
 
         $propertyConcepts = collect($context->concepts)->filter(fn (Concept $c) => $c->type === 'property');
         $this->assertCount(1, $propertyConcepts, 'Expected exactly one property concept, not one per source');
         $propertyConcept = $propertyConcepts->first();
-        $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value, 'Expected the cached rate_per_mille, not the configured ConceptRate value of 10');
+        $this->assertSame(7.5, (float) $propertyConcept->requireResolvedRate()->value, 'Expected the recorded rate, not the configured ConceptRate value of 10');
         $this->assertSame(1000, (int) $propertyConcept->requireResolvedRate()->divisor);
-        $this->assertTrue($propertyConcept->is($concept), 'Fallback rate must still be attached to the real, persisted property concept');
-
-        // rate_per_mille was already set, so it must not be overwritten by the (ignored) configured rate.
+        $this->assertTrue($propertyConcept->is($concept), 'The recorded rate must still be attached to the real, persisted property concept');
         $this->assertSame(7.5, (float) $record->fresh()->rate_per_mille);
+    }
+
+    public function test_the_open_year_uses_the_configured_rate_and_caches_it_on_the_record(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: 7.5);
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+        $this->assertSame(10.0, (float) $rate->value);
+        $this->assertSame(7.5, (float) $record->fresh()->rate_per_mille, 'An imported or earlier rate is never overwritten by a calculation');
+    }
+
+    public function test_the_first_calculation_of_a_year_remembers_its_configured_rate(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: null);
+
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $this->assertSame(10.0, (float) $record->fresh()->rate_per_mille);
+    }
+
+    public function test_the_open_year_falls_back_to_the_recorded_rate_when_it_has_no_configured_rate_yet(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: 7.5, withConfiguredRate: false);
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+        $this->assertSame(7.5, (float) $rate->value);
+    }
+
+    public function test_the_open_year_gets_the_incentive_discount_and_no_interest_while_a_window_is_open(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: null);
+        DB::table('property_tax_incentive_discounts')->insert(['value' => 10, 'applies_to_month' => 6, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 7, 'late_rate' => 36.6, 'current_rate' => 0]);
+
+        $duringWindow = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        $afterWindow = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-07-01'));
+
+        $this->assertFalse($duringWindow->interestEnabled);
+        $this->assertEquals(10, $duringWindow->incentiveDiscount?->value);
+        $this->assertTrue($afterWindow->interestEnabled);
+        $this->assertNull($afterWindow->incentiveDiscount);
+    }
+
+    public function test_overlapping_property_rate_cards_do_not_stop_a_closed_year_with_a_recorded_rate(): void
+    {
+        [$record, $concept] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2025, recordedRate: 7.5);
+        $concept->rates()->create(['value' => 12, 'divisor' => 1000]); // a second card that also matches
+
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
+        $this->assertSame(7.5, (float) $rate->value);
+    }
+
+    public function test_a_year_with_neither_a_recorded_nor_a_configured_rate_cannot_be_calculated(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: null, withConfiguredRate: false);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
     }
 
     /**

@@ -117,6 +117,7 @@ class ConceptCapController extends Controller
         $previousAmount = (float) $request->input('previous_amount', 0);
         $isNewConstruction = (bool) $request->input('is_new_construction', false);
         $economicDestinationCode = $request->input('economic_destination_code', '');
+        $previousYearBoundLaw44 = $request->boolean('previous_year_bound_law44', true);
 
         $type = ConceptCapType::from($concept_cap->type);
         $percentage = (float) ($concept_cap->values[0] ?? 0);
@@ -128,6 +129,8 @@ class ConceptCapController extends Controller
             $skippedReason = 'Sin monto del año anterior.';
         } elseif ($isNewConstruction && in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019])) {
             $skippedReason = 'Predio de nueva construcción — tope no aplica.';
+        } elseif ($type === ConceptCapType::LAW1995_OF_2019 && ! $previousYearBoundLaw44) {
+            $skippedReason = 'La Ley 44 de 1990 no aplicó el año anterior — la Ley 1995 aún no aplica.';
         } elseif (in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019], true)
             && in_array($economicDestinationCode, ConceptCapCallables::exemptDestinationCodes($concept_cap->values, $type === ConceptCapType::LAW1995_OF_2019 ? ['R', 'S'] : []), true)) {
             $skippedReason = 'Destino económico exento — el tope no aplica.';

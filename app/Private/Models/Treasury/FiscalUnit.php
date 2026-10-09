@@ -31,15 +31,22 @@ class FiscalUnit extends Model
 
     protected $appends = ['latest_value'];
 
-    public function exchangeFrom(float $value): float
+    /**
+     * Express a currency amount in this unit. With a fiscal year the unit's value for that year is
+     * used (or, if the year has none yet, the latest earlier one), because a 2019 appraisal is
+     * measured in 2019 UVT; without one, the latest value. A unit with no values is the plain currency.
+     */
+    public function exchangeFrom(float $value, ?int $year = null): float
     {
-        $latestValue = $this->latest_value;
+        $unitValue = $year === null
+            ? $this->latest_value
+            : $this->values()->where('applies_in_year', '<=', $year)->orderByDesc('applies_in_year')->first();
 
-        if ($latestValue === null) {
+        if ($unitValue === null) {
             return $value;
         }
 
-        return $value / $latestValue->value;
+        return $value / $unitValue->value;
     }
 
     protected function latestValue(): Attribute

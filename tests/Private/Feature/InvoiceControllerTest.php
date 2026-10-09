@@ -199,11 +199,11 @@ class InvoiceControllerTest extends TenantTestCase
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
 
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
-            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'rate_per_mille' => 10])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2025, 'appraisal_value' => 10000, 'rate_per_mille' => 10])
             ->create();
 
-        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2025]);
         Concept::create([
             'type' => 'property',
             'has_incentive_discount' => false,

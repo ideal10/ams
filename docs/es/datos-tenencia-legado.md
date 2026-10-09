@@ -270,6 +270,51 @@ Modelos destino actuales:
 - `PropertyOwner`;
 - modelos de configuración según se necesite.
 
+### Ejecutar `migrate:dfu`
+
+```bash
+vendor/bin/sail artisan migrate:dfu \
+  --central-db=<base central v0.1> --source-host=<host> --source-user=<usuario> --source-password=<clave>
+```
+
+- **Modos.** `--central-db` migra todos los tenants v0.1 (`--only-v1-tenant=<uuid>` lo limita a uno);
+  `--tenant=<id v0.2> --source-db=<base del tenant v0.1>` migra un tenant ya creado.
+  `--remigrate` / `--remigrate-all` eliminan y recrean primero la(s) base(s) del tenant (piden confirmación,
+  o `--force`); la fuente v0.1 se valida antes de eliminar nada.
+- **La fuente solo se lee.** Apunta el comando a una copia de las bases v0.1, con un usuario sin permisos de
+  escritura. La conexión a la fuente usa sesión UTC. El nombre de la base fuente de cada tenant sale de
+  `tenancy_db_name` en su fila central; `--source-db-prefix` es solo un respaldo.
+- **Se puede repetir.** Cada tabla se escribe por clave natural y conserva sus ids (usuarios, predios,
+  registros, liquidaciones, configuración), así que una segunda ejecución no cambia ningún conteo ni id. Los
+  propietarios y los detalles de liquidación se reemplazan por predio / liquidación porque nada los referencia,
+  así que sus ids son nuevos. `dfu_migration_log` solo crece; cada ejecución marca sus filas con un `run_id`.
+  Solo puede haber una ejecución activa a la vez (un candado de caché).
+- **Antes de la primera ejecución.** Para un solo tenant pasa siempre `--tenant` (sin tenancy el comando se
+  niega a correr, así que nunca escribe en la base central). Dentro de Sail el host de la fuente es `mariadb`,
+  no el `127.0.0.1` por defecto. Prefiere la variable de entorno `DFU_SOURCE_PASSWORD` a `--source-password`,
+  que se ve en la lista de procesos. `--dry-run` lee la fuente y recorre todas las secciones sin escribir, pero
+  necesita un tenant que ya exista. `--continue-on-error` sigue tras una sección fallida;
+  `--copy-legacy-credentials` copia las credenciales de Financiero de cada tenant v0.1 (apagado por defecto);
+  `--batch-size` fija las filas por bloque. Orden sugerido para staging: `--dry-run`, la ejecución real y luego
+  leer `dfu_migration_log` (`WARN` significa migrado con advertencias; cada una se explica en su `message`).
+- **Resultado y código de salida.** Una ejecución central imprime una línea por tenant (`OK`, `WARN`, `FAILED`,
+  `SKIPPED`) y `--json=<ruta>` escribe lo mismo. Código `0` limpio, `2` todo migró pero hay advertencias
+  (`dfu_migration_log`), `1` una sección falló o un tenant falló o se omitió. El fallo de un tenant nunca detiene
+  a los demás.
+- **Marcas de tiempo.** v0.1 escribió hora local de Bogotá hasta la migración de servidor del 2025-03-04/05,
+  UTC real hasta el 2026-05-08, y hora local de Bogotá de nuevo desde el 2026-05-09. Las marcas de evento se
+  convierten según la época en que caen; una factura que demuestra otro desfase con su propio `pague_hasta`
+  usa ese. Las fechas de negocio del IGAC (propietarios) se conservan como fechas. Los plazos (`due_date`,
+  `valid_until` del paz y salvo) se guardan como el fin del día en Bogotá.
+- **Conversiones que no son 1:1** (acordadas con el propietario): la configuración eliminada en v0.1 se importa
+  inactiva; el descuento nacional de intereses aplica desde el año en que v0.1 lo puso en vigor y se elige por
+  el año del cálculo; las facturas cubren solo las vigencias que v0.1 marcó `selected`; el cobro administrativo
+  queda fuera de los totales de las liquidaciones; el historial de pagos se importa solo como referencia y nunca
+  cambia el estado de pago; las notificaciones persuasivas se importan solo para funcionarios y sin fecha límite,
+  resumen de años anteriores, código de barras ni cobro administrativo; los paz y salvos y las prescripciones
+  conservan su numeración v0.1; los topes de ley llevan los destinos exentos (`R`, `S`) en sus valores, de modo
+  que cambiar la lista es editar datos.
+
 ## Lista de Verificación para Cambios de Datos
 
 Antes de cambiar la forma de la base de datos:

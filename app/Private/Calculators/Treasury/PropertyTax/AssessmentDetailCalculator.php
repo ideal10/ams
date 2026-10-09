@@ -72,9 +72,27 @@ class AssessmentDetailCalculator
             );
         }
 
-        return $amount
-            ->multiply((string) $resolved->value, Money::ROUND_HALF_UP)
-            ->divide((string) $resolved->divisor, Money::ROUND_HALF_UP);
+        return $this->roundForStatute(
+            $amount
+                ->multiply((string) $resolved->value, Money::ROUND_HALF_UP)
+                ->divide((string) $resolved->divisor, Money::ROUND_HALF_UP),
+            $context,
+        );
+    }
+
+    /**
+     * Statutes with `round_to_thousands` bill every computed amount (value, incentive discount,
+     * interest discount) to the nearest thousand pesos, half up, as v0.1 did.
+     */
+    protected function roundForStatute(Money $amount, CalculationContext $context): Money
+    {
+        if (! $context->statute->round_to_thousands) {
+            return $amount;
+        }
+
+        $thousandPesos = 100_000; // minor units (centavos)
+
+        return $amount->divide($thousandPesos, Money::ROUND_HALF_UP)->multiply($thousandPesos);
     }
 
     protected function getBaseAmount(Concept $concept, CalculationContext $context): Money
@@ -132,9 +150,12 @@ class AssessmentDetailCalculator
             return null;
         }
 
-        return $value
-            ->multiply((string) $context->incentiveDiscount->value, Money::ROUND_HALF_UP)
-            ->divide(100, Money::ROUND_HALF_UP);
+        return $this->roundForStatute(
+            $value
+                ->multiply((string) $context->incentiveDiscount->value, Money::ROUND_HALF_UP)
+                ->divide(100, Money::ROUND_HALF_UP),
+            $context,
+        );
     }
 
     protected function calculateInterest(
@@ -165,9 +186,12 @@ class AssessmentDetailCalculator
             return null;
         }
 
-        return ($interest ?? MoneyFactory::zero())
-            ->multiply((string) $context->interestDiscount->value, Money::ROUND_HALF_UP)
-            ->divide(100, Money::ROUND_HALF_UP);
+        return $this->roundForStatute(
+            ($interest ?? MoneyFactory::zero())
+                ->multiply((string) $context->interestDiscount->value, Money::ROUND_HALF_UP)
+                ->divide(100, Money::ROUND_HALF_UP),
+            $context,
+        );
     }
 
     protected function applyMinValue(Concept $concept, Money $value, ?Money $incentive_discount): Money

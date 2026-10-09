@@ -5,6 +5,7 @@ namespace App\Private\Callables\Treasury\PropertyTax;
 use App\Private\Calculators\Treasury\PropertyTax\AssessmentCalculationResult;
 use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
 use App\Private\Calculators\Treasury\PropertyTax\DetailCalculationResult;
+use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
@@ -86,6 +87,39 @@ class ConceptCapCallables
     }
 
     /**
+     * A cap is measured against the previous year's net amount. Without one, or when it was zero, there
+     * is nothing to cap against (v0.1 required the baseline to be greater than zero); capping to a zero
+     * baseline would zero out the year and carry the zero forward.
+     */
+    protected static function isUsableBaseline(Money|false $prevDetailNetValue): bool
+    {
+        return $prevDetailNetValue !== false && $prevDetailNetValue->isPositive();
+    }
+
+    /**
+     * Whether Law 44 of 1990 actually capped the previous fiscal year's detail of this concept (it
+     * is then recorded among that detail's applied caps). Law 1995 builds on it: it only joins in
+     * the year after Law 44 bound, and a year in which Law 44 did not bind starts the sequence over.
+     */
+    protected static function previousYearBoundLaw44(Concept $concept, CalculationContext $context): bool
+    {
+        if ($context->previousAssessment === null) {
+            return false;
+        }
+
+        $prevDetail = collect($context->previousAssessment->details)
+            ->first(fn (AssessmentDetail|DetailCalculationResult $d) => $d->type === $concept->type);
+
+        $appliedTypes = match (true) {
+            $prevDetail instanceof DetailCalculationResult => array_map(fn ($cap) => $cap->type->value, $prevDetail->appliedCaps),
+            $prevDetail instanceof AssessmentDetail => array_column($prevDetail->applied_caps ?? [], 'type'),
+            default => [],
+        };
+
+        return in_array(ConceptCapType::LAW44_OF_1990->value, $appliedTypes, true);
+    }
+
+    /**
      * Cap the value of a detail based on a percentage of the value of the previous detail.
      *
      * @param  array<string|int,float>  $values  The percentage of the amount of the previous detail to use as the cap amount (in $values[0]).
@@ -94,7 +128,7 @@ class ConceptCapCallables
     {
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
@@ -114,7 +148,7 @@ class ConceptCapCallables
     {
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
@@ -153,7 +187,7 @@ class ConceptCapCallables
 
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
@@ -169,8 +203,10 @@ class ConceptCapCallables
     /**
      * Law 1995 of 2019 rate cap.
      *
-     * Extension of law44of1990. Same cap arithmetic; the exempt destinations default to 'R' and 'S'
-     * (as v0.1 did) unless `$values[1]` lists others.
+     * Extension of law44of1990. Same cap arithmetic and guards (the exempt destinations default to
+     * 'R' and 'S', as v0.1 had them, unless `$values[1]` lists others), but it only applies in the year
+     * after Law 44 actually bound: the first year a cap binds only Law 44 applies, the next consecutive
+     * year both do, and a year in which Law 44 did not bind starts the sequence over.
      * law44of1990 has priority and must be applied first via a lower priority value on the ConceptCap.
      *
      * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
@@ -185,13 +221,17 @@ class ConceptCapCallables
             return false;
         }
 
+        if (! static::previousYearBoundLaw44($concept, $context)) {
+            return false;
+        }
+
         if (static::isNewConstruction($context)) {
             return false;
         }
 
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
