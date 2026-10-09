@@ -116,6 +116,9 @@ class MigrateDFU extends Command
 
     private string $runId = '';
 
+    /** @var array<string, int> Owner document types v0.1 wrote that v0.2 has no equivalent for, with how many owners carry each. */
+    private array $unknownDocumentTypes = [];
+
     private int $batchSize = 500;
 
     /** @var array<string,string> v0.1 bigint predio_id → v0.2 ULID property_id */
@@ -1905,7 +1908,7 @@ class MigrateDFU extends Command
                     'id' => $this->ulid(),
                     'fiscal_year' => $fiscalYear,
                     'name' => $row->nombre_propietario,
-                    'identification_type' => $this->mapTipoDocumento($row->tipo_documento, $row->id),
+                    'identification_type' => $this->mapTipoDocumento($row->tipo_documento),
                     'identification_number' => $row->documento,
                     'order' => $row->orden,
                     'total' => null, // computed separately
@@ -1926,6 +1929,11 @@ class MigrateDFU extends Command
                 DB::table('property_owners')->insert($inserts);
             }
         });
+
+        if ($this->unknownDocumentTypes !== []) {
+            $this->addWarning('predio_propietarios', 0, 'owner(s) with a document type v0.2 does not know were saved as unknown (x): '.collect($this->unknownDocumentTypes)->map(fn ($owners, $type) => "{$type} x{$owners}")->implode(', '));
+            $this->unknownDocumentTypes = [];
+        }
 
         $this->recordStat('property_owners', $count);
         $this->info("    ✓ {$count} property owners ({$skipCount} skipped)");
@@ -3089,11 +3097,12 @@ class MigrateDFU extends Command
 
         $this->info('  → Migrating paz_y_salvos → property_tax_clearance_certificates...');
         $count = 0;
+        $longPurposes = [];
 
         DB::connection($this->src)
             ->table('paz_y_salvos')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($rows) use (&$count) {
+            ->chunk($this->batchSize, function ($rows) use (&$count, &$longPurposes) {
                 $inserts = [];
                 foreach ($rows as $row) {
                     $data = json_decode($row->data ?? '{}', true) ?? [];
@@ -3107,7 +3116,7 @@ class MigrateDFU extends Command
                         'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                         'consecutive' => $row->id,
                         'valid_until' => $this->legacyValidUntil($data['hasta'] ?? null),
-                        'purpose' => $data['concepto'] ?? null,
+                        'purpose' => $this->clearancePurpose($data['concepto'] ?? null, $row->id, $longPurposes),
                         'ip' => $row->ip ?? null,
                         'deleted_at' => $this->legacyTime($row->deleted_at, false),
                         'created_at' => $this->legacyTime($row->created_at),
@@ -3120,8 +3129,29 @@ class MigrateDFU extends Command
                 }
             });
 
+        if ($longPurposes !== []) {
+            $this->addWarning('paz_y_salvos', 0, count($longPurposes).' clearance certificate(s) had a purpose longer than 255 characters, which was cut to fit: #'.implode(', #', array_slice($longPurposes, 0, 10)));
+        }
+
         $this->recordStat('property_tax_clearance_certificates', $count);
         $this->info("    ✓ {$count} clearance certificates");
+    }
+
+    /**
+     * The purpose column holds 255 characters. Cutting it here (instead of letting the database do it)
+     * makes the loss visible in the log.
+     *
+     * @param  array<int, int|string>  $longPurposes
+     */
+    private function clearancePurpose(?string $purpose, int|string $certificateId, array &$longPurposes): ?string
+    {
+        if ($purpose !== null && mb_strlen($purpose) > 255) {
+            $longPurposes[] = $certificateId;
+
+            return mb_substr($purpose, 0, 255);
+        }
+
+        return $purpose;
     }
 
     private function migrateForgiveness(): void
@@ -3661,7 +3691,7 @@ class MigrateDFU extends Command
         };
     }
 
-    private function mapTipoDocumento(?string $tipo, $rowId): string
+    private function mapTipoDocumento(?string $tipo): string
     {
         // Covers both v0.1 full codes and single-letter IGAC codes (IdType::maps()['igac'])
         $map = [
@@ -3693,7 +3723,7 @@ class MigrateDFU extends Command
             return $map[$tipoNormalized];
         }
         // Unknown type — use blank placeholder; 'x' signals an invalid/unresolvable document
-        $this->logInfo("Unknown tipo_documento='{$tipo}' for row {$rowId}; defaulting to 'x'.");
+        $this->unknownDocumentTypes["'{$tipo}'"] = ($this->unknownDocumentTypes["'{$tipo}'"] ?? 0) + 1;
 
         return 'x';
     }

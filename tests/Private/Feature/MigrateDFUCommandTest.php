@@ -952,8 +952,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             'updated_at' => now(),
         ]);
 
-        // No warning — blank placeholder is a valid outcome for unresolvable document types
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        // The blank placeholder is the outcome for an unresolvable document type, and the run says so.
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
 
         $owner = DB::table('property_owners')->first();
         $this->assertNotNull($owner);
@@ -2128,6 +2128,32 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('2026-03-31 23:59:59', $due(2));
         $this->assertSame('2026-03-31 23:59:59', $due(3));
         $this->assertNotSame('2026-05-01 23:59:59', $due(4), 'an impossible date must not roll over into the next month');
+    }
+
+    public function test_a_clearance_purpose_longer_than_the_column_is_cut_and_reported(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->delete();
+        $this->src()->table('paz_y_salvos')->insert([
+            'id' => 1, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode(['id' => 1, 'hasta' => '2025-12-31T23:59:59.999999-05:00', 'concepto' => str_repeat('á', 400)]),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $this->assertSame(255, mb_strlen(DB::table('property_tax_clearance_certificates')->value('purpose')));
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'paz_y_salvos')->count());
+    }
+
+    public function test_owner_document_types_unknown_to_v02_are_reported_once_with_counts(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('predio_propietarios')->update(['tipo_documento' => '0']);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $this->assertSame('x', DB::table('property_owners')->value('identification_type'));
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'predio_propietarios')->where('message', 'like', "%'0' x1%")->count());
     }
 
     public function test_clearance_validity_is_normalised_to_the_end_of_the_year_in_bogota_time(): void
