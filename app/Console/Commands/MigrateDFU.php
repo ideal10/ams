@@ -76,10 +76,6 @@ class MigrateDFU extends Command
         {--source-db-prefix= : In central mode, prepend this to each v0.1 tenant UUID to resolve the local DB name, e.g. "tenant" gives tenant<uuid>}
         {--dry-run : Validate without writing}
         {--batch-size=500 : Records per batch}
-        {--skip-users : Skip user migration}
-        {--skip-properties : Skip property migration}
-        {--skip-settings : Skip settings migration}
-        {--skip-documents : Skip document migration}
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s v0.2 database}
         {--remigrate : With --tenant, drop and recreate that tenant\'s v0.2 database before re-running the migration against --source-db. Leaves the central DB and other tenants untouched.}
         {--remigrate-all : With --central-db, apply --remigrate to every already-migrated tenant, resolving each one\'s v0.1 source DB automatically. Leaves the central DB and unmigrated tenants untouched.}
