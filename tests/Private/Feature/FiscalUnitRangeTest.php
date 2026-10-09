@@ -45,6 +45,15 @@ class FiscalUnitRangeTest extends TenantTestCase
         $this->assertFalse($range->isInRange(10_001, 2025), '10.001 units counts as 11');
     }
 
+    public function test_an_exact_multiple_of_the_unit_value_is_not_pushed_to_the_next_unit(): void
+    {
+        $unit = $this->unitWithValues([2025 => 47_065.1]);
+        $range = $this->range($unit, 3, 3);
+
+        // 3 x 47,065.1 divided by 47,065.1 can come out as 3.0000000000000004: it is still 3 units.
+        $this->assertTrue($range->isInRange(3 * 47_065.1, 2025));
+    }
+
     public function test_a_year_without_a_value_uses_the_latest_earlier_one(): void
     {
         $unit = $this->unitWithValues([2024 => 1_000, 2025 => 2_000]);

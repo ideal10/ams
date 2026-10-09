@@ -45,7 +45,7 @@ class FiscalUnitRange extends Model
      */
     public function isInRange(float $value, ?int $year = null): bool
     {
-        $value = $this->fiscal_unit ? ceil($this->fiscal_unit->exchangeFrom($value, $year)) : $value;
+        $value = $this->fiscal_unit ? ceil(round($this->fiscal_unit->exchangeFrom($value, $year), 6)) : $value;
 
         return ($this->start === null || $value >= $this->start) &&
                 ($this->end === null || $value <= $this->end);

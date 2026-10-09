@@ -1466,6 +1466,19 @@ class MigrateDFU extends Command
                             $applicable = $applicable->merge($urbanPredioTipoIds);
                         }
 
+                        $streetLightingConceptRateId = DB::table('property_tax_concept_rates')
+                            ->where('concept_id', $streetLightingRateId)
+                            ->value('id');
+
+                        // A re-run must converge: drop the property-type filter a previous run attached before
+                        // deciding whether the statute's current flags still need one.
+                        if ($streetLightingConceptRateId !== null) {
+                            DB::table('property_tax_concept_rate_applied_filters')
+                                ->where('concept_rate_id', $streetLightingConceptRateId)
+                                ->whereIn('concept_rate_filter_id', DB::table('property_tax_concept_rate_filters')->where('type', 'property_type_matches')->select('id'))
+                                ->delete();
+                        }
+
                         // Only add filter when NOT all types are covered (partial coverage)
                         if ($applicable->count() < $allPredioTipoIds->count()) {
                             $alumbradoFilterId = $this->findOrCreateFilter(
@@ -1474,10 +1487,6 @@ class MigrateDFU extends Command
                                 $createdAt,
                                 $updatedAt
                             );
-                            $streetLightingConceptRateId = DB::table('property_tax_concept_rates')
-                                ->where('concept_id', $streetLightingRateId)
-                                ->value('id');
-
                             if ($streetLightingConceptRateId !== null) {
                                 $this->attachFilterToRate($alumbradoFilterId, $streetLightingConceptRateId);
                             }
@@ -1516,15 +1525,6 @@ class MigrateDFU extends Command
             ->orderBy('destino_economico_id')
             ->get();
 
-        // Build statute lookup: vigencia year → statute id
-        $statuteByYear = [];
-        $statutes = DB::table('property_tax_statutes')->get();
-        foreach ($statutes as $statute) {
-            for ($y = (int) $statute->applies_from_year; $y <= (int) ($statute->applies_to_year ?? 9999); $y++) {
-                $statuteByYear[$y] = $statute;
-            }
-        }
-
         // v0.1's minimum predial floor (estatutos.min_predial) has no v0.2 equivalent on
         // property_tax_statutes — it lives on the property Concept's min_value instead,
         // same as bomberil already reads min_bomberil in migrateRateSettingsFromStatutes().
@@ -1548,7 +1548,7 @@ class MigrateDFU extends Command
                 continue;
             }
 
-            $statute = $statuteByYear[(int) $e->vigencia] ?? null;
+            $statute = $this->statuteForYear((int) $e->vigencia);
             if (! $statute) {
                 $skipCount++;
 
@@ -1557,7 +1557,7 @@ class MigrateDFU extends Command
 
             // Fingerprint distinguishes by tarifa_id for RangoAvaluo and by tasa for PredioEstrato
             $fingerprint = $filterType === 'appraisal_in_fiscal_unit_range'
-                ? "range_{$e->tarifa_id}"
+                ? "range_{$e->tarifa_id}_{$e->tasa}"
                 : "tasa_{$e->tasa}";
 
             $bucketKey = "{$e->predio_tipo_id}|{$e->destino_economico_id}|{$filterType}|{$fingerprint}|{$statute->id}";
@@ -1796,7 +1796,7 @@ class MigrateDFU extends Command
             $cadastralCode = $predio->codigo_catastro;
 
             // Handle cancelado → deleted_at
-            $deletedAt = $predio->deleted_at;
+            $deletedAt = $this->legacyTime($predio->deleted_at, false);
             if (! $deletedAt && isset($predio->cancelado) && $predio->cancelado) {
                 $deletedAt = $this->legacyTime($predio->updated_at ?? $predio->created_at);
                 $this->addWarning('predios', $predio->id, "cancelado=1 without deleted_at; setting deleted_at={$deletedAt}");
@@ -2542,22 +2542,25 @@ class MigrateDFU extends Command
     {
         $key = "{$type}:{$year}";
 
-        if (isset($this->conceptRateIdCache[$key])) {
-            return $this->conceptRateIdCache[$key];
+        if (array_key_exists($key, $this->conceptRateIdCache)) {
+            return $this->conceptRateIdCache[$key] ?: null;
         }
 
-        $rateId = DB::table('property_tax_concepts as c')
+        $rateIds = DB::table('property_tax_concepts as c')
             ->join('property_tax_concept_rates as cr', 'cr.concept_id', '=', 'c.id')
             ->where('c.type', $type)
+            ->where('c.statute_id', $this->statuteForYear($year)?->id)
             ->where('cr.applies_from_year', '<=', $year)
             ->where(fn ($q) => $q->where('cr.applies_to_year', '>=', $year)->orWhereNull('cr.applies_to_year'))
-            ->value('cr.id');
+            ->limit(2)
+            ->pluck('cr.id');
 
-        if ($rateId) {
-            $this->conceptRateIdCache[$key] = $rateId;
-        }
+        // Which rate a property detail used depends on the property (stratum, type, destination...), which
+        // is not known here: link only when the year has a single candidate, else leave the link empty.
+        $rateId = $rateIds->count() === 1 ? $rateIds->first() : false;
+        $this->conceptRateIdCache[$key] = $rateId;
 
-        return $rateId;
+        return $rateId ?: null;
     }
 
     /**

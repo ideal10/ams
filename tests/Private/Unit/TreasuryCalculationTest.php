@@ -1828,7 +1828,16 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
         $this->assertSame(10.0, (float) $rate->value);
-        $this->assertSame(10.0, (float) $record->fresh()->rate_per_mille, 'Once the year closes, this is the rate it keeps');
+        $this->assertSame(7.5, (float) $record->fresh()->rate_per_mille, 'An imported or earlier rate is never overwritten by a calculation');
+    }
+
+    public function test_the_first_calculation_of_a_year_remembers_its_configured_rate(): void
+    {
+        [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: null);
+
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+
+        $this->assertSame(10.0, (float) $record->fresh()->rate_per_mille);
     }
 
     public function test_the_open_year_falls_back_to_the_recorded_rate_when_it_has_no_configured_rate_yet(): void

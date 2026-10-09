@@ -275,8 +275,8 @@ class PropertyTaxCalculationContextResolver
         $configured_rate = $this->resolveApplicablePropertyRate($property_concept, $record);
 
         if ($configured_rate !== null) {
-            if ($record->exists) {
-                // Cache the effective rate on the record so it can serve as the closed year's rate later.
+            if ($record->exists && $record->rate_per_mille === null) {
+                // Remember the rate the year was first calculated with: it becomes the closed year's rate.
                 $record->rate_per_mille = $configured_rate->value / $configured_rate->divisor * 1000;
                 $record->saveQuietly();
             }
