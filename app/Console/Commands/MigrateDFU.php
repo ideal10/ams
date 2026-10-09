@@ -53,6 +53,7 @@ use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
@@ -76,10 +77,7 @@ class MigrateDFU extends Command
         {--source-db-prefix= : In central mode, prepend this to each v0.1 tenant UUID to resolve the local DB name, e.g. "tenant" gives tenant<uuid>}
         {--dry-run : Validate without writing}
         {--batch-size=500 : Records per batch}
-        {--skip-users : Skip user migration}
-        {--skip-properties : Skip property migration}
-        {--skip-settings : Skip settings migration}
-        {--skip-documents : Skip document migration}
+        {--only-v1-tenant= : In central mode, migrate only the tenant with this v0.1 UUID}
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s v0.2 database}
         {--remigrate : With --tenant, drop and recreate that tenant\'s v0.2 database before re-running the migration against --source-db. Leaves the central DB and other tenants untouched.}
         {--remigrate-all : With --central-db, apply --remigrate to every already-migrated tenant, resolving each one\'s v0.1 source DB automatically. Leaves the central DB and unmigrated tenants untouched.}
@@ -129,12 +127,30 @@ class MigrateDFU extends Command
         return strtolower((string) Str::ulid());
     }
 
+    /**
+     * The id a row already has in the target, or a fresh ULID when it is new, so
+     * that re-running the import updates rows in place instead of re-keying them
+     * (which would orphan everything that points at the old id).
+     *
+     * @param  array<string, mixed>  $key  Natural key identifying the row.
+     */
+    private function stableId(string $table, array $key): string
+    {
+        return DB::table($table)->where($key)->value('id') ?? $this->ulid();
+    }
+
     public function handle(): int
     {
         $this->dryRun = (bool) $this->option('dry-run');
         $this->batchSize = (int) $this->option('batch-size');
         $this->migrationDate = Carbon::now();
         $this->dueDateResolver = app(PropertyTaxDueDateResolver::class);
+
+        if ($message = $this->invalidOptionCombination()) {
+            $this->error($message);
+
+            return self::FAILURE;
+        }
 
         $this->info('=== AMS Data Fixer Upper (DFU) — Laravel Migration ===');
         if ($this->dryRun) {
@@ -155,7 +171,12 @@ class MigrateDFU extends Command
             return self::FAILURE;
         }
 
-        // ── 0. Optional: initialize tenancy so writes go to tenant's v0.2 DB ─
+        // ── 0. Validate the source before anything destructive happens ───
+        if (! $this->configureSourceConnection()) {
+            return self::FAILURE;
+        }
+
+        // ── 1. Optional: initialize tenancy so writes go to tenant's v0.2 DB ─
         if ($tenantId = $this->option('tenant')) {
             $tenant = Tenant::query()->where('id', $tenantId)->first();
             if (! $tenant) {
@@ -176,9 +197,6 @@ class MigrateDFU extends Command
             $this->info("✓ Tenancy initialized for tenant: {$tenant->id} → DB: {$tenant->tenancy_db_name}");
         }
 
-        // ── 1. Configure source connection ────────────────────────────────
-        $this->configureSourceConnection();
-
         // ── 2. Ensure migration log table exists (skipped in dry-run) ────────
         if (! $this->dryRun) {
             $this->ensureMigrationLogTable();
@@ -191,6 +209,31 @@ class MigrateDFU extends Command
         $this->printSummary();
 
         return count($this->warnings) > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * Options that contradict each other would otherwise be resolved silently
+     * (one of them ignored), which is the wrong default for a destructive tool.
+     */
+    private function invalidOptionCombination(): ?string
+    {
+        if ($this->batchSize < 1) {
+            return '--batch-size must be at least 1.';
+        }
+
+        if ($this->option('central-db') && $this->option('tenant')) {
+            return '--central-db and --tenant cannot be combined; use --only-v1-tenant to limit central mode to one tenant.';
+        }
+
+        if ($this->option('central-db') && $this->option('remigrate') && ! $this->option('remigrate-all')) {
+            return '--remigrate applies to a single --tenant; use --remigrate-all with --central-db.';
+        }
+
+        if ($this->option('only-v1-tenant') && ! $this->option('central-db')) {
+            return '--only-v1-tenant requires --central-db.';
+        }
+
+        return null;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -225,7 +268,9 @@ class MigrateDFU extends Command
             return self::FAILURE;
         }
 
-        $v1Tenants = DB::connection($centralConnection)->table('tenants')->get();
+        $v1Tenants = DB::connection($centralConnection)->table('tenants')
+            ->when($this->option('only-v1-tenant'), fn ($query, $v1Id) => $query->where('id', $v1Id))
+            ->get();
         $domains = DB::connection($centralConnection)->table('domains')->get()->groupBy('tenant_id');
 
         // ── Detect whether this source install has 'firma'/'imagen' as real
@@ -245,86 +290,94 @@ class MigrateDFU extends Command
             $this->info('══════════════════════════════════════════════════════');
             $this->info("TENANT: {$v1Tenant->id}");
 
-            $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
-
-            // ── Resolve source DB for this tenant ────────────────────────
-            $sourceDb = $data['tenancy_db_name'] ?? null;
-            if (! $sourceDb && $prefix !== null) {
-                $sourceDb = $prefix.$v1Tenant->id;
-            } elseif (! $sourceDb) {
-                $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
-                $overallFailures++;
-
-                continue;
-            }
-
-            // ── Wire v0.2 source connection ───────────────────────────────
-            config(['database.connections.'.$this->src => [
-                'driver' => $this->option('source-driver') ?? 'mysql',
-                'host' => $this->option('source-host'),
-                'port' => (int) $this->option('source-port'),
-                'database' => $sourceDb,
-                'username' => $this->option('source-user'),
-                'password' => $this->option('source-password') ?? '',
-                'charset' => 'utf8',
-                'prefix' => '',
-            ]]);
-            DB::purge($this->src);
-
             try {
-                DB::connection($this->src)->getPdo();
-                $this->info("  ✓ Connected to source DB: {$sourceDb}");
-            } catch (Throwable $e) {
-                $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
-                $overallFailures++;
+                $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
 
-                continue;
-            }
+                // ── Resolve source DB for this tenant ────────────────────────
+                $sourceDb = $data['tenancy_db_name'] ?? null;
+                if (! $sourceDb && $prefix !== null) {
+                    $sourceDb = $prefix.$v1Tenant->id;
+                } elseif (! $sourceDb) {
+                    $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
+                    $overallFailures++;
 
-            // ── Create or find the v0.2 Tenant ───────────────────────────
-            tenancy()->end();
-
-            $v2Tenant = $this->findOrCreateV2Tenant($v1Tenant->id, $data, $v1Tenant->created_at);
-
-            if (! $v2Tenant) {
-                $overallFailures++;
-
-                continue;
-            }
-
-            $this->migrateTenantImages($v2Tenant, $v1Tenant, $data, $imageColumns);
-
-            // ── Create domains ────────────────────────────────────────────
-            if (! $this->dryRun) {
-                foreach ($domains[$v1Tenant->id] ?? [] as $domain) {
-                    $v2Tenant->domains()->firstOrCreate(['domain' => $domain->domain]);
+                    continue;
                 }
-            }
 
-            // ── Initialize tenancy → writes go to this tenant's v0.2 DB ──
-            tenancy()->initialize($v2Tenant);
-            $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+                // ── Wire v0.2 source connection ───────────────────────────────
+                config(['database.connections.'.$this->src => [
+                    'driver' => $this->option('source-driver') ?? 'mysql',
+                    'host' => $this->option('source-host'),
+                    'port' => (int) $this->option('source-port'),
+                    'database' => $sourceDb,
+                    'username' => $this->option('source-user'),
+                    'password' => $this->option('source-password') ?? '',
+                    'charset' => 'utf8',
+                    'prefix' => '',
+                ]]);
+                DB::purge($this->src);
 
-            // ── Reset per-tenant state ────────────────────────────────────
-            $this->predioIdMap = [];
-            $this->userIdMap = [];
-            $this->stats = [];
-            $this->warnings = [];
-            $this->statuteByYearCache = [];
-            $this->conceptRateIdCache = [];
-            $this->propertyRecordCache = [];
+                try {
+                    DB::connection($this->src)->getPdo();
+                    $this->info("  ✓ Connected to source DB: {$sourceDb}");
+                } catch (Throwable $e) {
+                    $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                    $overallFailures++;
 
-            // ── Ensure migration log ──────────────────────────────────────
-            if (! $this->dryRun) {
-                $this->ensureMigrationLogTable();
-            }
+                    continue;
+                }
 
-            // ── Run all data migration sections ───────────────────────────
-            $this->runAllSections();
-            $this->printSummary();
+                // ── Create or find the v0.2 Tenant ───────────────────────────
+                tenancy()->end();
 
-            if (count($this->warnings) > 0) {
+                $v2Tenant = $this->findOrCreateV2Tenant($v1Tenant->id, $data, $v1Tenant->created_at);
+
+                if (! $v2Tenant) {
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                $this->migrateTenantImages($v2Tenant, $v1Tenant, $data, $imageColumns);
+
+                // ── Create domains ────────────────────────────────────────────
+                if (! $this->dryRun) {
+                    foreach ($domains[$v1Tenant->id] ?? [] as $domain) {
+                        $v2Tenant->domains()->firstOrCreate(['domain' => $domain->domain]);
+                    }
+                }
+
+                // ── Initialize tenancy → writes go to this tenant's v0.2 DB ──
+                tenancy()->initialize($v2Tenant);
+                $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+
+                // ── Reset per-tenant state ────────────────────────────────────
+                $this->predioIdMap = [];
+                $this->userIdMap = [];
+                $this->stats = [];
+                $this->warnings = [];
+                $this->statuteByYearCache = [];
+                $this->conceptRateIdCache = [];
+                $this->propertyRecordCache = [];
+
+                // ── Ensure migration log ──────────────────────────────────────
+                if (! $this->dryRun) {
+                    $this->ensureMigrationLogTable();
+                }
+
+                // ── Run all data migration sections ───────────────────────────
+                $this->runAllSections();
+                $this->printSummary();
+
+                if (count($this->warnings) > 0) {
+                    $overallFailures++;
+                }
+            } catch (Throwable $e) {
+                $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
+                Log::error('DFU tenant run failed', ['exception' => $e]);
                 $overallFailures++;
+            } finally {
+                tenancy()->end();
             }
         }
 
@@ -446,7 +499,9 @@ class MigrateDFU extends Command
 
         tenancy()->end();
 
-        $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')->get();
+        $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')
+            ->when($this->option('only-v1-tenant'), fn ($query, $v1Id) => $query->where('data->v0_1_id', $v1Id))
+            ->get();
         $this->info("Found {$v2Tenants->count()} already-migrated v0.2 tenant(s).");
 
         if (! $this->confirmDestructiveReset($v2Tenants->map(fn (Tenant $tenant) => $tenant->tenancy_db_name)->all())) {
@@ -463,73 +518,81 @@ class MigrateDFU extends Command
             $this->info('══════════════════════════════════════════════════════');
             $this->info("TENANT: {$v2Tenant->id} (v0.1 id: {$v1Id})");
 
-            if (! $v1Tenant) {
-                $this->error("  ✗ No v0.1 tenant {$v1Id} found in central DB; skipping.");
-                $overallFailures++;
-
-                continue;
-            }
-
-            $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
-
-            $sourceDb = $data['tenancy_db_name'] ?? null;
-            if (! $sourceDb && $prefix !== null) {
-                $sourceDb = $prefix.$v1Id;
-            } elseif (! $sourceDb) {
-                $this->error("  ✗ No tenancy_db_name for v0.1 tenant {$v1Id}; skipping.");
-                $overallFailures++;
-
-                continue;
-            }
-
-            config(['database.connections.'.$this->src => [
-                'driver' => $this->option('source-driver') ?? 'mysql',
-                'host' => $this->option('source-host'),
-                'port' => (int) $this->option('source-port'),
-                'database' => $sourceDb,
-                'username' => $this->option('source-user'),
-                'password' => $this->option('source-password') ?? '',
-                'charset' => 'utf8',
-                'prefix' => '',
-            ]]);
-            DB::purge($this->src);
-
             try {
-                DB::connection($this->src)->getPdo();
-                $this->info("  ✓ Connected to source DB: {$sourceDb}");
+                if (! $v1Tenant) {
+                    $this->error("  ✗ No v0.1 tenant {$v1Id} found in central DB; skipping.");
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                $data = json_decode($v1Tenant->data ?? '{}', true) ?? [];
+
+                $sourceDb = $data['tenancy_db_name'] ?? null;
+                if (! $sourceDb && $prefix !== null) {
+                    $sourceDb = $prefix.$v1Id;
+                } elseif (! $sourceDb) {
+                    $this->error("  ✗ No tenancy_db_name for v0.1 tenant {$v1Id}; skipping.");
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                config(['database.connections.'.$this->src => [
+                    'driver' => $this->option('source-driver') ?? 'mysql',
+                    'host' => $this->option('source-host'),
+                    'port' => (int) $this->option('source-port'),
+                    'database' => $sourceDb,
+                    'username' => $this->option('source-user'),
+                    'password' => $this->option('source-password') ?? '',
+                    'charset' => 'utf8',
+                    'prefix' => '',
+                ]]);
+                DB::purge($this->src);
+
+                try {
+                    DB::connection($this->src)->getPdo();
+                    $this->info("  ✓ Connected to source DB: {$sourceDb}");
+                } catch (Throwable $e) {
+                    $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                    $overallFailures++;
+
+                    continue;
+                }
+
+                $this->resetTenantDatabase($v2Tenant);
+
+                tenancy()->initialize($v2Tenant);
+                $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+
+                // ── Reset per-tenant state ────────────────────────────────────
+                $this->predioIdMap = [];
+                $this->userIdMap = [];
+                $this->stats = [];
+                $this->warnings = [];
+                $this->statuteByYearCache = [];
+                $this->conceptRateIdCache = [];
+                $this->propertyRecordCache = [];
+
+                if (! $this->dryRun) {
+                    $this->ensureMigrationLogTable();
+                }
+
+                $this->runAllSections();
+                $this->printSummary();
+
+                if (count($this->warnings) > 0) {
+                    $overallFailures++;
+                }
+
+                tenancy()->end();
             } catch (Throwable $e) {
-                $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
+                $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
+                Log::error('DFU tenant run failed', ['exception' => $e]);
                 $overallFailures++;
-
-                continue;
+            } finally {
+                tenancy()->end();
             }
-
-            $this->resetTenantDatabase($v2Tenant);
-
-            tenancy()->initialize($v2Tenant);
-            $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
-
-            // ── Reset per-tenant state ────────────────────────────────────
-            $this->predioIdMap = [];
-            $this->userIdMap = [];
-            $this->stats = [];
-            $this->warnings = [];
-            $this->statuteByYearCache = [];
-            $this->conceptRateIdCache = [];
-            $this->propertyRecordCache = [];
-
-            if (! $this->dryRun) {
-                $this->ensureMigrationLogTable();
-            }
-
-            $this->runAllSections();
-            $this->printSummary();
-
-            if (count($this->warnings) > 0) {
-                $overallFailures++;
-            }
-
-            tenancy()->end();
         }
 
         $this->info('');
@@ -745,18 +808,25 @@ class MigrateDFU extends Command
     // SETUP
     // ═══════════════════════════════════════════════════════════════════════
 
-    private function configureSourceConnection(): void
+    /**
+     * Wire the `dfu_source` connection and prove it points at a v0.1 tenant
+     * database. Returns false (after printing why) instead of exiting, so callers
+     * can validate the source before they touch any target database.
+     */
+    private function configureSourceConnection(): bool
     {
         $driver = $this->option('source-driver') ?? 'mysql';
 
         if (! $this->option('source-db')) {
             $this->error('--source-db is required.');
-            exit(self::FAILURE);
+
+            return false;
         }
 
         if ($driver !== 'sqlite' && ! $this->option('source-user')) {
             $this->error('--source-user is required.');
-            exit(self::FAILURE);
+
+            return false;
         }
 
         if ($driver === 'sqlite') {
@@ -785,8 +855,17 @@ class MigrateDFU extends Command
             $this->info("✓ Connected to source DB: {$this->option('source-db')}");
         } catch (Throwable $e) {
             $this->error("✗ Cannot connect to source DB: {$e->getMessage()}");
-            exit(self::FAILURE);
+
+            return false;
         }
+
+        if (! $this->sourceHasTable('predios')) {
+            $this->error("✗ {$this->option('source-db')} does not look like a v0.1 tenant database (no 'predios' table).");
+
+            return false;
+        }
+
+        return true;
     }
 
     private function ensureMigrationLogTable(): void
@@ -863,7 +942,8 @@ class MigrateDFU extends Command
                     [
                         'name' => $row->nombre,
                         'code' => $row->codigo,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -910,7 +990,8 @@ class MigrateDFU extends Command
                     ['id' => $row->id],
                     [
                         'name' => $row->nombre,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -928,7 +1009,8 @@ class MigrateDFU extends Command
                         'value' => $row->valor,
                         'applies_in_year' => $row->vigencia,
                         'unit_id' => $row->unidad_monetaria_id,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -947,7 +1029,8 @@ class MigrateDFU extends Command
                         'start' => $row->desde,
                         'end' => ($row->hasta == -1) ? null : $row->hasta,
                         'unit_id' => $row->unidad_monetaria_id,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -980,7 +1063,8 @@ class MigrateDFU extends Command
                         'applies_in_month' => $row->mes,
                         'late_rate' => $row->moratorio,
                         'current_rate' => $row->corriente,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -1007,18 +1091,24 @@ class MigrateDFU extends Command
         foreach ($rows as $row) {
             if (! $this->dryRun) {
                 if ($row->es_nacional) {
-                    // es_nacional=1: interest discount (Descuento::getDescuentoIntereses) — 'hasta' is a year deadline.
+                    // es_nacional=1: interest discount (Descuento::getDescuentoIntereses) — 'hasta' is the first year it is in force.
                     // Uses insertGetId (not the source `descuentos.id`): this table is also written by the
                     // bomberil desc_intereses_bomberil branch below via autoincrement, so pinning the source id
                     // here risks colliding with — and silently overwriting — an unrelated row from that branch.
-                    DB::table('property_tax_interest_discounts')->insertOrIgnore([[
-                        'value' => $row->porcentaje,
-                        'applies_from_year' => null,
-                        'applies_to_year' => $row->hasta,
-                        'deleted_at' => $row->deleted_at ?? null,
-                        'created_at' => $row->created_at ?? now(),
-                        'updated_at' => $row->updated_at ?? now(),
-                    ]]);
+                    // A re-run finds the row by the discount's own terms instead of adding another.
+                    DB::table('property_tax_interest_discounts')->updateOrInsert(
+                        [
+                            'value' => $row->porcentaje,
+                            'applies_from_year' => $row->hasta,
+                            'applies_to_year' => null,
+                        ],
+                        [
+                            'is_active' => ($row->deleted_at ?? null) === null,
+                            'deleted_at' => null,
+                            'created_at' => $row->created_at ?? now(),
+                            'updated_at' => $row->updated_at ?? now(),
+                        ]
+                    );
                     $interestCount++;
                 } else {
                     // es_nacional=0: incentive discount (Descuento::getDescuentoIncentivo) — 'hasta' is a month deadline
@@ -1030,7 +1120,8 @@ class MigrateDFU extends Command
                             'applies_to_month' => $row->hasta,
                             'applies_from_year' => null,
                             'applies_to_year' => null,
-                            'deleted_at' => $row->deleted_at ?? null,
+                            'is_active' => ($row->deleted_at ?? null) === null,
+                            'deleted_at' => null,
                             'created_at' => $row->created_at ?? now(),
                             'updated_at' => $row->updated_at ?? now(),
                         ]
@@ -1052,6 +1143,7 @@ class MigrateDFU extends Command
     private function migrateTaxSettings(): void
     {
         $this->migrateStatutes();
+        $this->ensurePropertyConceptForEveryStatute();
         $this->migrateRateSettingsFromStatutes();
         $this->migrateStratificacionRates();
         $this->attachAllStatuteLawCaps();
@@ -1063,7 +1155,20 @@ class MigrateDFU extends Command
         $rows = DB::connection($this->src)->table('estatutos')->get();
         $count = 0;
 
+        // v0.1 (Descuento::getLastDescuentoIncentivo, soft-deletes honored): statutes with
+        // inicio_anio=0 charge interest from the month after the last incentive window closes.
+        $lastIncentiveMonth = DB::connection($this->src)->table('descuentos')
+            ->where('es_nacional', 0)
+            ->whereNull('deleted_at')
+            ->max('hasta');
+
         foreach ($rows as $row) {
+            $startsAfterIncentiveWindow = ! ($row->inicio_anio ?? 1) && $lastIncentiveMonth !== null;
+            if ($startsAfterIncentiveWindow && $lastIncentiveMonth >= 12) {
+                $this->addWarning('estatutos', $row->id, "Incentive window ends in month {$lastIncentiveMonth}; interest start falls in the next year and was kept at month 1.");
+                $startsAfterIncentiveWindow = false;
+            }
+
             // Validate recibo_caja range
             $adminCharge = $row->recibo_caja;
             if ($adminCharge < 0 || $adminCharge > 1_000_000) {
@@ -1081,10 +1186,11 @@ class MigrateDFU extends Command
                         'applies_to_month' => null,
                         'administrative_charge' => $adminCharge,
                         'has_incentive_discount_on_debt' => (bool) $row->descuento_incentivo_deuda,
-                        'interest_start_month' => $row->inicio_anio ?? 1,
-                        'interest_start_year' => null,
+                        'interest_start_month' => $startsAfterIncentiveWindow ? (int) $lastIncentiveMonth + 1 : 1,
+                        'interest_start_year' => $startsAfterIncentiveWindow ? $row->vigencia_desde : null,
                         'round_to_thousands' => property_exists($row, 'redondeo_miles') ? (bool) $row->redondeo_miles : false,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -1095,6 +1201,34 @@ class MigrateDFU extends Command
 
         $this->recordStat('property_tax_statutes', $count);
         $this->info("    ✓ {$count} statutes");
+    }
+
+    /**
+     * The calculation requires exactly one 'property' Concept per statute (bomberil and
+     * ambiental hang off it), but v0.1 only has estratificaciones for some years, so a
+     * statute without them would otherwise have no property Concept and every
+     * calculation under it would fail. Rates are added later by the estratificacion pass.
+     */
+    private function ensurePropertyConceptForEveryStatute(): void
+    {
+        if ($this->dryRun) {
+            return;
+        }
+
+        $sourceEstatutosById = DB::connection($this->src)->table('estatutos')->get()->keyBy('id');
+        $cache = [];
+        $createdCount = 0;
+
+        foreach (DB::table('property_tax_statutes')->whereNull('deleted_at')->get() as $statute) {
+            $this->findOrCreatePropertyConcept(
+                $statute,
+                $sourceEstatutosById,
+                $cache,
+                $statute->created_at ?? now(),
+                $statute->updated_at ?? now(),
+                $createdCount,
+            );
+        }
     }
 
     private function migrateRateSettingsFromStatutes(): void
@@ -1242,12 +1376,7 @@ class MigrateDFU extends Command
                                 ->value('id');
 
                             if ($streetLightingConceptRateId !== null) {
-                                DB::table('property_tax_concept_rate_applied_filters')->insertOrIgnore([
-                                    'concept_rate_filter_id' => $alumbradoFilterId,
-                                    'concept_rate_id' => $streetLightingConceptRateId,
-                                    'created_at' => now(),
-                                    'updated_at' => now(),
-                                ]);
+                                $this->attachFilterToRate($alumbradoFilterId, $streetLightingConceptRateId);
                             }
                         }
                     }
@@ -1437,11 +1566,9 @@ class MigrateDFU extends Command
             }
 
             // Attach all three filters, scoped to this concept rate
-            DB::table('property_tax_concept_rate_applied_filters')->insertOrIgnore([
-                ['concept_rate_filter_id' => $filterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
-                ['concept_rate_filter_id' => $propTypeFilterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
-                ['concept_rate_filter_id' => $ecoFilterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
-            ]);
+            foreach ([$filterId, $propTypeFilterId, $ecoFilterId] as $attachedFilterId) {
+                $this->attachFilterToRate($attachedFilterId, $conceptRateId);
+            }
             $filterCount += 3;
         }
 
@@ -1512,7 +1639,7 @@ class MigrateDFU extends Command
         $count = 0;
 
         foreach ($users as $user) {
-            $ulid = $this->ulid();
+            $ulid = $this->stableId('private_users', ['username' => $user->username]);
             $this->userIdMap[(string) $user->id] = $ulid;
 
             if (! $this->dryRun) {
@@ -1610,7 +1737,7 @@ class MigrateDFU extends Command
                 $matricula = $latestInfo;
             }
 
-            $ulid = $this->ulid();
+            $ulid = $this->stableId('properties', ['cadastral_code' => $cadastralCode]);
             $this->predioIdMap[(string) $predio->id] = $ulid;
 
             if (! $this->dryRun) {
@@ -1648,7 +1775,11 @@ class MigrateDFU extends Command
             $propietariosQuery->orderBy('vigencia_anio', 'asc');
         }
 
-        $propietariosQuery->chunk($this->batchSize, function ($propietarios) use (&$count, &$skipCount) {
+        // Owners have no legacy id to key on and nothing references them, so a re-run replaces
+        // each property's owners once (a property's rows can span several chunks).
+        $replacedProperties = [];
+
+        $propietariosQuery->chunk($this->batchSize, function ($propietarios) use (&$count, &$skipCount, &$replacedProperties) {
             $inserts = [];
 
             // Load main_propietario for referenced predios
@@ -1700,7 +1831,11 @@ class MigrateDFU extends Command
             }
 
             if (! $this->dryRun && count($inserts)) {
-                DB::table('property_owners')->insertOrIgnore($inserts);
+                $unreplaced = array_values(array_diff(array_unique(array_column($inserts, 'property_id')), array_keys($replacedProperties)));
+                DB::table('property_owners')->whereIn('property_id', $unreplaced)->delete();
+                $replacedProperties += array_fill_keys($unreplaced, true);
+
+                DB::table('property_owners')->insert($inserts);
             }
         });
 
@@ -1740,6 +1875,7 @@ class MigrateDFU extends Command
             ->table('predio_avaluos')
             ->orderBy('predio_id')
             ->orderBy('vigencia')
+            ->orderBy('id')
             ->chunk($this->batchSize, function ($avaluos) use (&$count, &$skipCount, &$warnCount, $ecoCodeMap, $ecoDestIdMap, $estratoMap) {
                 $predioIds = $avaluos->pluck('predio_id')->unique()->values();
 
@@ -1859,7 +1995,8 @@ class MigrateDFU extends Command
                 }
 
                 if (! $this->dryRun && count($inserts)) {
-                    DB::table('property_records')->insertOrIgnore($inserts);
+                    $rows = $this->withExistingRecordIds($inserts);
+                    DB::table('property_records')->upsert($rows, ['id'], array_keys(Arr::except($rows[0], 'id')));
                 }
             });
 
@@ -1867,6 +2004,34 @@ class MigrateDFU extends Command
         $this->recordStat('property_records_skipped', $skipCount);
         $this->recordStat('property_records_warnings', $warnCount);
         $this->info("    ✓ {$count} property records ({$skipCount} skipped, {$warnCount} warnings)");
+    }
+
+    /**
+     * Point each record at the row a previous run already created for the same
+     * property and fiscal year (the n-th avaluo of a year takes the n-th existing
+     * row), so a re-run updates records in place and keeps assessments attached.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function withExistingRecordIds(array $rows): array
+    {
+        $existing = DB::table('property_records')
+            ->whereIn('property_id', array_unique(array_column($rows, 'property_id')))
+            ->orderBy('id')
+            ->get(['id', 'property_id', 'fiscal_year'])
+            ->groupBy(fn (object $record) => $record->property_id.'|'.$record->fiscal_year)
+            ->map(fn (Collection $records) => $records->pluck('id')->all());
+
+        $taken = [];
+
+        foreach ($rows as &$row) {
+            $key = $row['property_id'].'|'.$row['fiscal_year'];
+            $row['id'] = $existing[$key][$taken[$key] ?? 0] ?? $row['id'];
+            $taken[$key] = ($taken[$key] ?? 0) + 1;
+        }
+
+        return $rows;
     }
 
     private function enrichPropertyRecordDestinations(array $caps): void
@@ -1931,15 +2096,16 @@ class MigrateDFU extends Command
         $this->info('  → Migrating factura_predials → property_tax_invoices + assessments...');
         $invoiceCount = 0;
         $assessmentCount = 0;
+        $barcodeMismatches = [];
 
         DB::connection($this->src)
             ->table('factura_predials')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($rows) use (&$invoiceCount, &$assessmentCount) {
+            ->chunk($this->batchSize, function ($rows) use (&$invoiceCount, &$assessmentCount, &$barcodeMismatches) {
                 foreach ($rows as $row) {
                     $data = json_decode($row->data, true) ?? [];
                     $liquidacion = $data['liquidacion'] ?? [];
-                    $vigencias = $liquidacion['vigencias'] ?? [];
+                    $vigencias = $this->billedVigencias($liquidacion['vigencias'] ?? []);
 
                     // years: integer array of fiscal years covered by this invoice
                     $years = array_values(array_map(fn ($v) => (int) $v['vigencia'], $vigencias));
@@ -1948,15 +2114,19 @@ class MigrateDFU extends Command
                     $barcodeString = $data['barcode']['human'] ?? $data['barcode_string'] ?? '';
 
                     // real invoice total is in liquidacion, not top-level "total" (which is owner count)
-                    $amount = (float) ($liquidacion['total_liquidacion'] ?? $data['totales']['liquidacion'] ?? 0);
-                    $dueDate = $data['pague_hasta'] ?? null;
+                    $amount = count($vigencias) === count($liquidacion['vigencias'] ?? [])
+                        ? (float) ($liquidacion['total_liquidacion'] ?? $data['totales']['liquidacion'] ?? 0)
+                        : (float) array_sum(array_column($vigencias, 'total_liquidacion'));
 
-                    // If pague_hasta is absent or more than 10 years in the past, fall back to resolver
-                    if ($dueDate !== null) {
-                        $parsedDate = Carbon::parse($dueDate);
-                        if ($parsedDate->lt($this->migrationDate->copy()->subYears(10))) {
-                            $dueDate = null; // treat as invalid, fall back
-                        }
+                    $billedAmount = $this->barcodeAmount($barcodeString);
+                    if ($billedAmount !== null && abs($billedAmount - $amount) > 1) {
+                        $barcodeMismatches[] = "#{$row->id} ({$amount} vs barcode {$billedAmount})";
+                    }
+                    // Absent, unparseable (v0.1 wrote e.g. April 31st) or more than 10 years in the past:
+                    // fall back to the resolver.
+                    $dueDate = $this->legacyDeadlineDay($data['pague_hasta'] ?? null);
+                    if ($dueDate !== null && Carbon::parse($dueDate)->lt($this->migrationDate->copy()->subYears(10))) {
+                        $dueDate = null;
                     }
 
                     if (! $this->dryRun) {
@@ -2024,9 +2194,76 @@ class MigrateDFU extends Command
                 }
             });
 
+        if ($barcodeMismatches !== []) {
+            $this->addWarning('property_tax_invoices', 0, count($barcodeMismatches).' invoice(s) whose total differs from the amount in their barcode, e.g. '.implode(', ', array_slice($barcodeMismatches, 0, 5)));
+        }
+
         $this->recordStat('property_tax_invoices', $invoiceCount);
         $this->recordStat('property_tax_invoices_assessments', $assessmentCount);
         $this->info("    ✓ {$invoiceCount} invoices, {$assessmentCount} assessments");
+    }
+
+    /**
+     * Parse a v0.1 ISO-8601 timestamp (it carries its own offset: `Z` or `-05:00`) and express it in
+     * Bogota local time, the zone the municipalities' deadlines are defined in. Null when the value
+     * is empty or not a real date (v0.1 wrote impossible days such as April 31st).
+     */
+    private function legacyBogotaTime(mixed $iso): ?Carbon
+    {
+        if (! is_string($iso) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})T/', $iso, $date) || ! checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
+            return null;
+        }
+
+        return Carbon::parse($iso)->setTimezone('America/Bogota');
+    }
+
+    /**
+     * v0.1's `pague_hasta` is an instant, often 04:59:59Z, which is 23:59:59 of the *previous* day in
+     * Bogota. The deadline is the end of the Bogota day it falls on, stored the way v0.2 stores
+     * deadlines (a date at 23:59:59, see PropertyTaxDueDateResolver).
+     */
+    private function legacyDeadlineDay(mixed $iso): ?string
+    {
+        return $this->legacyBogotaTime($iso)?->endOfDay()->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * v0.1 certificates ran to the end of the year, written either as `...-12-31T23:59:59-05:00` or
+     * as the same instant in UTC (`...-01-01T04:59:59Z`, which reads as the next year). Both end at
+     * 23:59:59 Bogota time on the last day, so both are stored as that wall-clock time.
+     */
+    private function legacyValidUntil(mixed $iso): ?string
+    {
+        $local = $this->legacyBogotaTime($iso);
+
+        if ($local === null) {
+            return is_string($iso) && $iso !== '' ? $iso : null;
+        }
+
+        return ($local->hour === 23 && $local->minute === 59 ? $local->endOfDay() : $local)->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * v0.1 invoices list every vigencia of the property but flag the ones actually billed
+     * with `selected`; when any vigencia is flagged, only those were billed. Documents
+     * without flags bill everything.
+     *
+     * @param  array<int, array<string, mixed>>  $vigencias
+     * @return array<int, array<string, mixed>>
+     */
+    private function billedVigencias(array $vigencias): array
+    {
+        $selected = array_values(array_filter($vigencias, fn (array $vigencia) => ($vigencia['selected'] ?? null) === true));
+
+        return $selected === [] ? $vigencias : $selected;
+    }
+
+    /**
+     * The amount (in pesos) printed in a v0.1 invoice barcode, application identifier (3900).
+     */
+    private function barcodeAmount(string $humanReadable): ?float
+    {
+        return preg_match('/\(3900\)(\d+)/', $humanReadable, $matches) === 1 ? (float) $matches[1] : null;
     }
 
     /**
@@ -2134,17 +2371,17 @@ class MigrateDFU extends Command
             return 0;
         }
 
-        // Delete existing assessments (and their details) so re-runs don't create duplicates.
-        // The link is via the pivot table, not the stale assessable morph columns.
-        $existingIds = DB::table('property_tax_assessments_documents')
-            ->where('document_type', $assessableType)
-            ->where('document_id', $assessableId)
-            ->pluck('assessment_id');
-        if ($existingIds->isNotEmpty()) {
-            DB::table('property_tax_assessment_details')->whereIn('assessment_id', $existingIds)->delete();
-            DB::table('property_tax_assessments_documents')->whereIn('assessment_id', $existingIds)->delete();
-            DB::table('property_tax_assessments')->whereIn('id', $existingIds)->delete();
-        }
+        // Reuse the assessment a previous run created for the same document and fiscal year (the
+        // link is the pivot table, not the stale assessable morph columns); anything left over is
+        // removed once the document's current vigencias are written.
+        $existing = DB::table('property_tax_assessments_documents as pivot')
+            ->join('property_tax_assessments as assessment', 'assessment.id', '=', 'pivot.assessment_id')
+            ->where('pivot.document_type', $assessableType)
+            ->where('pivot.document_id', $assessableId)
+            ->orderBy('pivot.id')
+            ->get(['assessment.id', 'assessment.fiscal_year']);
+        $reusableIds = $existing->unique('fiscal_year')->pluck('id', 'fiscal_year');
+        $keptIds = [];
 
         $processedYears = [];
 
@@ -2173,22 +2410,31 @@ class MigrateDFU extends Command
                 continue;
             }
 
+            // v0.1's `predial` is already net of `predial_descuento` (and floored at the minimum),
+            // while a v0.2 detail's `value` is the amount before the incentive discount.
             $predial = (float) ($vigencia['predial'] ?? 0);
+            $predialDiscount = (float) ($vigencia['predial_descuento'] ?? 0);
+            $predialBeforeDiscount = $predial + $predialDiscount;
             $bomberil = (float) ($vigencia['bomberil'] ?? 0);
             $ambiental = (float) ($vigencia['ambiental'] ?? 0);
             $alumbrado = (float) ($vigencia['alumbrado'] ?? 0);
             $diasMora = (float) ($vigencia['dias_mora'] ?? 0);
 
-            $assessmentId = $this->ulid();
+            $assessmentId = $reusableIds[$year] ?? $this->ulid();
+            $keptIds[] = $assessmentId;
 
-            DB::table('property_tax_assessments')->insert([
+            DB::table('property_tax_assessments')->upsert([[
                 'id' => $assessmentId,
                 'fiscal_year' => $year,
-                'total_value' => $predial + $bomberil + $ambiental + $alumbrado,
-                'total_interest' => (float) ($vigencia['total_intereses'] ?? 0) ?: null,
+                'total_value' => $predialBeforeDiscount + $bomberil + $ambiental + $alumbrado,
+                // v0.2 keeps interest gross and the interest discount separate.
+                'total_interest' => (float) ($vigencia['intereses_totales_sin_descuento']
+                    ?? (($vigencia['total_intereses'] ?? 0) + ($vigencia['descuento_intereses'] ?? 0))) ?: null,
                 'total_incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0) ?: null,
                 'total_interest_discount' => (float) ($vigencia['descuento_intereses'] ?? 0) ?: null,
-                'total' => (float) ($vigencia['total_liquidacion'] ?? 0),
+                // v0.1 folds the administrative charge (`recibo_caja`) into the vigencia total; v0.2
+                // keeps it on the document, so leaving it here would charge it twice.
+                'total' => (float) ($vigencia['total_liquidacion'] ?? 0) - (float) ($vigencia['cobro_recibo_caja'] ?? 0),
                 'days_of_delay' => $diasMora > 0 ? $diasMora : null,
                 'record_id' => $record->id,
                 'statute_id' => $statute->id,
@@ -2196,22 +2442,30 @@ class MigrateDFU extends Command
                 'interest_discount_id' => null,
                 'created_at' => $createdAt,
                 'updated_at' => now(),
+            ]], ['id'], [
+                'fiscal_year', 'total_value', 'total_interest', 'total_incentive_discount', 'total_interest_discount',
+                'total', 'days_of_delay', 'record_id', 'statute_id', 'incentive_discount_id', 'interest_discount_id',
+                'created_at', 'updated_at',
             ]);
 
-            DB::table('property_tax_assessments_documents')->insert([
-                'assessment_id' => $assessmentId,
-                'document_type' => $assessableType,
-                'document_id' => $assessableId,
-                'created_at' => $createdAt,
-                'updated_at' => now(),
-            ]);
+            if (! isset($reusableIds[$year])) {
+                DB::table('property_tax_assessments_documents')->insert([
+                    'assessment_id' => $assessmentId,
+                    'document_type' => $assessableType,
+                    'document_id' => $assessableId,
+                    'created_at' => $createdAt,
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::table('property_tax_assessment_details')->where('assessment_id', $assessmentId)->delete();
 
             // Details per rate type — only for types with a non-zero amount
             $typeDetails = [
-                'property' => ['value' => $predial,   'interest' => (float) ($vigencia['predial_intereses'] ?? 0),   'incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0),   'interest_discount' => (float) ($vigencia['predial_descuento_intereses'] ?? 0)],
-                'fire_department' => ['value' => $bomberil,  'interest' => (float) ($vigencia['bomberil_intereses'] ?? 0),  'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['bomberil_descuento_intereses'] ?? 0)],
-                'environmental' => ['value' => $ambiental, 'interest' => (float) ($vigencia['ambiental_intereses'] ?? 0), 'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['ambiental_descuento_intereses'] ?? 0)],
-                'street_lighting' => ['value' => $alumbrado, 'interest' => 0.0, 'incentive_discount' => 0.0, 'interest_discount' => 0.0],
+                'property' => ['value' => $predialBeforeDiscount, 'net' => $predial, 'interest' => (float) ($vigencia['predial_intereses'] ?? 0),   'incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0),   'interest_discount' => (float) ($vigencia['predial_descuento_intereses'] ?? 0)],
+                'fire_department' => ['value' => $bomberil, 'net' => $bomberil,  'interest' => (float) ($vigencia['bomberil_intereses'] ?? 0),  'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['bomberil_descuento_intereses'] ?? 0)],
+                'environmental' => ['value' => $ambiental, 'net' => $ambiental, 'interest' => (float) ($vigencia['ambiental_intereses'] ?? 0), 'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['ambiental_descuento_intereses'] ?? 0)],
+                'street_lighting' => ['value' => $alumbrado, 'net' => $alumbrado, 'interest' => 0.0, 'incentive_discount' => 0.0, 'interest_discount' => 0.0],
             ];
 
             foreach ($typeDetails as $type => $amounts) {
@@ -2222,31 +2476,21 @@ class MigrateDFU extends Command
                 $conceptRateId = $this->conceptRateIdFor($type, $year);
 
                 if (! $conceptRateId) {
-                    if ($type !== 'property') {
-                        $this->logInfo("No concept for type={$type} year={$year}; skipping detail.");
-
-                        continue;
-                    }
-
-                    // No configured concept covers this property/year (expected for years without
-                    // full estratificacion coverage, e.g. an economic destination that was never given
-                    // its own rate table row). The detail's value/interest are already fully resolved
-                    // absolute amounts from v0.1, so record it with no concept_rate_id link rather than
+                    // No configured concept covers this type/year (expected for years without full
+                    // estratificacion coverage, or a surcharge that was never configured). The
+                    // detail's value/interest are already fully resolved absolute amounts from v0.1,
+                    // so record it with no concept_rate_id link rather than dropping the amount or
                     // fabricating a placeholder concept that would leak into live calculations.
-                    $this->logInfo("No concept for type=property year={$year}; recording detail without a concept_rate_id link.");
+                    $this->logInfo("No concept for type={$type} year={$year}; recording detail without a concept_rate_id link.");
                 }
 
-                $detailTotal = max(0.0,
-                    $amounts['value']
-                    - $amounts['incentive_discount']
-                    + $amounts['interest']
-                    - $amounts['interest_discount']
-                );
+                $detailTotal = max(0.0, $amounts['net'] + $amounts['interest'] - $amounts['interest_discount']);
 
                 DB::table('property_tax_assessment_details')->insert([
                     'id' => $this->ulid(),
                     'type' => $type,
                     'value' => $amounts['value'],
+                    'net_value' => $amounts['net'],
                     'interest' => $amounts['interest'] ?: null,
                     'incentive_discount' => $amounts['incentive_discount'] ?: null,
                     'interest_discount' => $amounts['interest_discount'] ?: null,
@@ -2261,15 +2505,97 @@ class MigrateDFU extends Command
             $count++;
         }
 
+        $staleIds = $existing->pluck('id')->diff($keptIds);
+        if ($staleIds->isNotEmpty()) {
+            // The pivot and detail rows go with the assessment (cascade).
+            DB::table('property_tax_assessments')->whereIn('id', $staleIds)->delete();
+        }
+
         return $count;
     }
 
+    /**
+     * Gateway history is imported for reference only: the invoice's paid status stays exactly as
+     * v0.1 recorded it, and rows go in through the query builder so no payment event fires (no
+     * Financiero voucher is queued for a payment that was settled long ago).
+     *
+     * A v0.1 `pending` transaction never completed, so it is imported as `expired`; an open status
+     * would block annulling and re-paying the invoice.
+     */
     private function migratePaymentTransactions(): void
     {
-        // v0.1 predial_transactions has no direct v0.2 equivalent.
-        // The v0.2 schema uses the generic electronic_payments morph table instead.
-        // Payment transaction history is preserved inside factura_predials JSON blobs (migrated via migrateInvoices).
-        $this->info('  → Skipping predial_transactions (no direct v0.2 target; data preserved in invoice JSON).');
+        if (! $this->sourceHasTable('predial_transactions')) {
+            return;
+        }
+
+        $this->info('  → Migrating predial_transactions → electronic_payments...');
+        $count = 0;
+        $skipped = 0;
+        $invoiceType = 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice';
+
+        DB::connection($this->src)
+            ->table('predial_transactions')
+            ->orderBy('id')
+            ->chunk($this->batchSize, function ($transactions) use (&$count, &$skipped, $invoiceType) {
+                $rows = [];
+
+                foreach ($transactions as $transaction) {
+                    $invoiceId = DB::table('property_tax_invoices')->where('consecutive', $transaction->factura_predial_id)->value('id');
+
+                    if ($invoiceId === null) {
+                        $this->addWarning('predial_transactions', $transaction->id, "No migrated invoice #{$transaction->factura_predial_id}; skipping payment.");
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    $ticketData = json_decode($transaction->data_transaction ?? '', true) ?? [];
+                    $webhookData = json_decode($transaction->data_webhook ?? '', true) ?? [];
+                    $status = match ($transaction->status) {
+                        'success' => 'succeeded',
+                        'failed' => 'declined',
+                        default => 'expired',
+                    };
+
+                    $rows[] = [
+                        'id' => $this->stableId('electronic_payments', [
+                            'payable_type' => $invoiceType,
+                            'payable_id' => $invoiceId,
+                            'created_at' => $transaction->created_at,
+                            'amount' => $transaction->amount,
+                        ]),
+                        'status' => $status,
+                        'provider' => $transaction->payment_provider,
+                        'amount' => $transaction->amount,
+                        'currency' => 'COP',
+                        'service_transaction_id' => $ticketData['TicketId'] ?? $webhookData['TicketId'] ?? null,
+                        'payable_type' => $invoiceType,
+                        'payable_id' => $invoiceId,
+                        'service_data' => json_encode([[
+                            'action' => 'dfu_import',
+                            'timestamp' => $this->migrationDate->toISOString(),
+                            'data' => [
+                                'v0_1_uuid' => $transaction->uuid,
+                                'v0_1_status' => $transaction->status,
+                                'transaction' => $ticketData,
+                                'webhook' => $webhookData,
+                            ],
+                        ]]),
+                        'processed_at' => in_array($status, ['succeeded', 'declined'], true) ? $transaction->updated_at : null,
+                        'created_at' => $transaction->created_at ?? now(),
+                        'updated_at' => $transaction->updated_at ?? now(),
+                    ];
+                    $count++;
+                }
+
+                if (! $this->dryRun && $rows !== []) {
+                    DB::table('electronic_payments')->upsert($rows, ['id'], array_keys(Arr::except($rows[0], 'id')));
+                }
+            });
+
+        $this->recordStat('electronic_payments', $count);
+        $this->recordStat('electronic_payments_skipped', $skipped);
+        $this->info("    ✓ {$count} payments ({$skipped} skipped)");
     }
 
     private function migrateAccountStatements(): void
@@ -2356,11 +2682,14 @@ class MigrateDFU extends Command
                     $data = json_decode($row->data ?? '{}', true) ?? [];
                     $predioId = $data['id'] ?? null;
 
+                    $count++;
+
+                    // The certificate keeps the number v0.1 printed on it (its primary key).
                     $inserts[] = [
-                        'id' => $this->ulid(),
+                        'id' => $this->stableId('property_tax_clearance_certificates', ['consecutive' => $row->id]),
                         'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
-                        'consecutive' => ++$count,
-                        'valid_until' => $data['hasta'] ?? null,
+                        'consecutive' => $row->id,
+                        'valid_until' => $this->legacyValidUntil($data['hasta'] ?? null),
                         'purpose' => $data['concepto'] ?? null,
                         'ip' => $row->ip ?? null,
                         'deleted_at' => $row->deleted_at ?? null,
@@ -2370,7 +2699,7 @@ class MigrateDFU extends Command
                 }
 
                 if (! $this->dryRun && $inserts) {
-                    DB::table('property_tax_clearance_certificates')->insertOrIgnore($inserts);
+                    DB::table('property_tax_clearance_certificates')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
                 }
             });
 
@@ -2396,14 +2725,15 @@ class MigrateDFU extends Command
 
             $count++;
 
+            // The resolution keeps the number v0.1 gave it (its primary key).
             $inserts[] = [
-                'id' => $this->ulid(),
+                'id' => $this->stableId('property_tax_forgiveness', ['consecutive' => $row->id]),
                 'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                 'reason' => $row->resolucion,
                 'years' => $years !== [] ? json_encode($years) : null,
                 'amount' => $data['totales']['liquidacion'] ?? null,
                 'resolution_number' => $row->resolucion,
-                'consecutive' => $count,
+                'consecutive' => $row->id,
                 'ip' => $row->ip ?? null,
                 'deleted_at' => $row->deleted_at ?? null,
                 'created_at' => $row->created_at ?? now(),
@@ -2414,7 +2744,7 @@ class MigrateDFU extends Command
         }
 
         if (! $this->dryRun && $inserts) {
-            DB::table('property_tax_forgiveness')->insertOrIgnore($inserts);
+            DB::table('property_tax_forgiveness')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
         }
 
         $this->recordStat('property_tax_forgiveness', $count);
@@ -2478,17 +2808,17 @@ class MigrateDFU extends Command
                         'import_result_id' => $importResultId,
                         'line' => $detail->line ?? $detail->linea ?? null,
                         'exception' => $detail->exception ?? $detail->error ?? null,
-                        'date' => $detail->date ?? $detail->fecha ?? null,
+                        'date' => $detail->vigencia ?? $detail->date ?? $detail->fecha ?? null,
                         'cadastral_code' => $detail->cadastral_code ?? $detail->codigo_catastro ?? null,
                         'property_type' => $detail->property_type ?? $detail->tipo_predio ?? null,
-                        'owner_order' => $detail->owner_order ?? $detail->orden_propietario ?? null,
-                        'owner_total' => $detail->owner_total ?? $detail->total_propietarios ?? null,
+                        'owner_order' => $detail->orden ?? $detail->owner_order ?? $detail->orden_propietario ?? null,
+                        'owner_total' => $detail->total ?? $detail->owner_total ?? $detail->total_propietarios ?? null,
                         'stratum' => $detail->stratum ?? $detail->estrato ?? null,
                         'owner_name' => $detail->owner_name ?? $detail->nombre_propietario ?? null,
                         'document_type' => $detail->document_type ?? $detail->tipo_documento ?? null,
                         'document' => $detail->document ?? $detail->documento ?? null,
                         'address' => $detail->address ?? $detail->direccion ?? null,
-                        'economic_destination' => $detail->economic_destination ?? $detail->destino_economico ?? null,
+                        'economic_destination' => $detail->codigo_destino_economico ?? $detail->economic_destination ?? $detail->destino_economico ?? null,
                         'hectares' => $detail->hectares ?? $detail->hectareas ?? null,
                         'square_meters' => $detail->square_meters ?? $detail->metros_cuadrados ?? null,
                         'constructed_area' => $detail->constructed_area ?? $detail->area_construida ?? null,
@@ -2499,7 +2829,7 @@ class MigrateDFU extends Command
                     $detailCount++;
                 }
                 if (! $this->dryRun && count($inserts)) {
-                    DB::table('property_data_import_result_details')->insertOrIgnore($inserts);
+                    DB::table('property_data_import_result_details')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
                 }
             });
 
@@ -2692,10 +3022,11 @@ class MigrateDFU extends Command
     }
 
     /**
-     * Inserts a Concept + its single ConceptRate from a flat array (identity
-     * fields alongside value/period fields). Returns the Concept id —
-     * callers attaching caps (Concept-scoped) can use it directly; callers
-     * attaching filters must look up the ConceptRate id via `concept_id`.
+     * Creates (or, on a re-run, updates in place) the Concept for a statute and type
+     * together with its single ConceptRate from a flat array (identity fields
+     * alongside value/period fields). Returns the Concept id — callers attaching
+     * caps (Concept-scoped) can use it directly; callers attaching filters must
+     * look up the ConceptRate id via `concept_id`.
      */
     private function insertConcept(array $data): ?int
     {
@@ -2707,13 +3038,29 @@ class MigrateDFU extends Command
         $rateData = array_intersect_key($data, array_flip($rateFields));
         $conceptData = array_diff_key($data, array_flip($rateFields));
 
-        $conceptId = DB::table('property_tax_concepts')->insertGetId($conceptData);
+        $conceptId = DB::table('property_tax_concepts')
+            ->where('statute_id', $data['statute_id'])
+            ->where('type', $data['type'])
+            ->value('id');
 
-        DB::table('property_tax_concept_rates')->insert($rateData + [
+        if ($conceptId === null) {
+            $conceptId = DB::table('property_tax_concepts')->insertGetId($conceptData);
+        } else {
+            DB::table('property_tax_concepts')->where('id', $conceptId)->update(Arr::except($conceptData, ['created_at']));
+        }
+
+        $rateId = DB::table('property_tax_concept_rates')->where('concept_id', $conceptId)->orderBy('id')->value('id');
+        $rateRow = $rateData + [
             'concept_id' => $conceptId,
             'created_at' => $conceptData['created_at'] ?? now(),
             'updated_at' => $conceptData['updated_at'] ?? now(),
-        ]);
+        ];
+
+        if ($rateId === null) {
+            DB::table('property_tax_concept_rates')->insert($rateRow);
+        } else {
+            DB::table('property_tax_concept_rates')->where('id', $rateId)->update(Arr::except($rateRow, ['created_at']));
+        }
 
         return $conceptId;
     }
@@ -2724,15 +3071,39 @@ class MigrateDFU extends Command
             return;
         }
 
+        $this->applyCapToConcept($conceptId, 'prev_amount_percentage_increase', $percentage, $createdAt, $updatedAt);
+    }
+
+    /**
+     * Gives the concept a cap of this type, or updates the percentage of the one it
+     * already has (a re-run), so each concept owns its caps and editing one never
+     * touches another statute's.
+     */
+    private function applyCapToConcept(int $conceptId, string $type, float $percentage, mixed $createdAt, mixed $updatedAt): void
+    {
+        $values = json_encode([$percentage]);
+
+        $capId = DB::table('property_tax_concept_applied_caps as applied')
+            ->join('property_tax_concept_caps as cap', 'cap.id', '=', 'applied.concept_cap_id')
+            ->where('applied.concept_id', $conceptId)
+            ->where('cap.type', $type)
+            ->value('cap.id');
+
+        if ($capId !== null) {
+            DB::table('property_tax_concept_caps')->where('id', $capId)->update(['values' => $values, 'updated_at' => $updatedAt]);
+
+            return;
+        }
+
         $capId = DB::table('property_tax_concept_caps')->insertGetId([
-            'type' => 'prev_amount_percentage',
-            'values' => json_encode([$percentage]),
+            'type' => $type,
+            'values' => $values,
             'deleted_at' => null,
             'created_at' => $createdAt,
             'updated_at' => $updatedAt,
         ]);
 
-        DB::table('property_tax_concept_applied_caps')->insertOrIgnore([
+        DB::table('property_tax_concept_applied_caps')->insert([
             'concept_cap_id' => $capId,
             'concept_id' => $conceptId,
             'created_at' => now(),
@@ -2746,45 +3117,14 @@ class MigrateDFU extends Command
             return;
         }
 
-        $law44Id = DB::table('property_tax_concept_caps')->insertGetId([
-            'type' => 'law44_of_1990',
-            'values' => json_encode([$percentage]),
-            'deleted_at' => null,
-            'created_at' => $createdAt,
-            'updated_at' => $updatedAt,
-        ]);
-
-        $law1995Id = DB::table('property_tax_concept_caps')->insertGetId([
-            'type' => 'law1995_of_2019',
-            'values' => json_encode([$percentage]),
-            'deleted_at' => null,
-            'created_at' => $createdAt,
-            'updated_at' => $updatedAt,
-        ]);
-
         $conceptIds = DB::table('property_tax_concepts')
             ->where('statute_id', $statuteId)
             ->where('type', 'property')
             ->pluck('id');
 
-        $modifiers = [];
         foreach ($conceptIds as $conceptId) {
-            $modifiers[] = [
-                'concept_cap_id' => $law44Id,
-                'concept_id' => $conceptId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-            $modifiers[] = [
-                'concept_cap_id' => $law1995Id,
-                'concept_id' => $conceptId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        }
-
-        if (! empty($modifiers)) {
-            DB::table('property_tax_concept_applied_caps')->insertOrIgnore($modifiers);
+            $this->applyCapToConcept($conceptId, 'law44_of_1990', $percentage, $createdAt, $updatedAt);
+            $this->applyCapToConcept($conceptId, 'law1995_of_2019', $percentage, $createdAt, $updatedAt);
         }
     }
 
@@ -2817,6 +3157,23 @@ class MigrateDFU extends Command
                 createdAt: $statute->created_at ?? now(),
                 updatedAt: $statute->updated_at ?? now(),
             );
+        }
+    }
+
+    private function attachFilterToRate(int $filterId, int $conceptRateId): void
+    {
+        $attached = DB::table('property_tax_concept_rate_applied_filters')
+            ->where('concept_rate_filter_id', $filterId)
+            ->where('concept_rate_id', $conceptRateId)
+            ->exists();
+
+        if (! $attached) {
+            DB::table('property_tax_concept_rate_applied_filters')->insert([
+                'concept_rate_filter_id' => $filterId,
+                'concept_rate_id' => $conceptRateId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
     }
 

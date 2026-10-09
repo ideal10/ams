@@ -140,7 +140,7 @@ class PropertyTaxCalculationContextResolver
         }
 
         if ($interest_discount_enabled) {
-            $interest_discount = $this->resolveInterestDiscount($record);
+            $interest_discount = $this->resolveInterestDiscount($now);
         }
 
         return new CalculationContext(
@@ -168,6 +168,7 @@ class PropertyTaxCalculationContextResolver
         }
 
         $statute = Statute::query()
+            ->active()
             ->inYearRange($record->fiscal_year)
             ->when($isCurrentFiscalYear, fn ($q) => $q->inMonthRange($now->month))
             ->orderByDesc('created_at')
@@ -280,8 +281,10 @@ class PropertyTaxCalculationContextResolver
     public function resolveIncentiveDiscount(PropertyRecord $record, CarbonInterface $now): ?IncentiveDiscount
     {
         return IncentiveDiscount::query()
+            ->active()
             ->inYearRange($record->fiscal_year)
             ->inMonthRange($now->month)
+            ->orderBy('applies_to_month')
             ->first();
     }
 
@@ -296,10 +299,17 @@ class PropertyTaxCalculationContextResolver
         );
     }
 
-    public function resolveInterestDiscount(PropertyRecord $record): ?InterestDiscount
+    /**
+     * The national interest discount in force on the calculation date: the latest one whose
+     * start year has been reached, applied to every fiscal year being paid (so a past debt
+     * settled today gets today's discount), matching how v0.1 chose it.
+     */
+    public function resolveInterestDiscount(CarbonInterface $now): ?InterestDiscount
     {
         return InterestDiscount::query()
-            ->inYearRange($record->fiscal_year)
+            ->active()
+            ->inYearRange($now->year)
+            ->orderByDesc('applies_from_year')
             ->first();
     }
 

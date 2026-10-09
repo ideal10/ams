@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.21] - 2026-10-08
+
+feat(dfu): stricter options and gateway payment history import
+
+- Options that nothing read dropped; contradicting options rejected; --only-v1-tenant for central mode.
+- Gateway payment history imported for reference without changing paid status.
+- Destinations exempt from the law caps become a data point of each cap.
+
 ## [0.2.20] - 2026-10-08
 
 feat(financiero): add ICA wage floor, shared tables and ecollect voucher data

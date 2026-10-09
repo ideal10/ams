@@ -14,6 +14,20 @@ use Money\Money;
 class ConceptCapCallables
 {
     /**
+     * Economic destination codes a law cap does not apply to, read from the cap's own values
+     * (`$values[1]`, e.g. ['R', 'S']) so each cap can be tuned without code changes. A cap saved
+     * without that entry keeps the behavior it always had: `$default`.
+     *
+     * @param  array<int|string, mixed>  $values
+     * @param  array<int, string>  $default
+     * @return array<int, string>
+     */
+    public static function exemptDestinationCodes(array $values, array $default = []): array
+    {
+        return is_array($values[1] ?? null) ? array_values(array_map('strval', $values[1])) : $default;
+    }
+
+    /**
      * Resolve the PropertyRecord from a previous assessment (in-memory or persisted).
      */
     protected static function getPrevRecord(CalculationContext $context): ?PropertyRecord
@@ -117,14 +131,19 @@ class ConceptCapCallables
      * Law 44 of 1990 rate cap.
      *
      * Caps the assessed value to the previous year's total plus a percentage increase.
-     * Skipped when: no prior assessment exists, or the property is newly constructed
-     * (built_area changed from zero to positive between years).
+     * Skipped when: no prior assessment exists, the property's economic destination is listed in
+     * `$values[1]` (none by default), or the property is newly constructed (built_area changed from
+     * zero to positive between years).
      *
-     * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
+     * @param  array<int, float|array<int, string>>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%); optional $values[1] lists exempt economic destination codes.
      */
     public static function law44of1990(Money &$value, array $values, Concept $concept, CalculationContext $context): bool
     {
         if ($context->previousAssessment === null) {
+            return false;
+        }
+
+        if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values), true)) {
             return false;
         }
 
@@ -150,8 +169,8 @@ class ConceptCapCallables
     /**
      * Law 1995 of 2019 rate cap.
      *
-     * Extension of law44of1990. Same cap arithmetic but skipped additionally when the
-     * property's economic destination is 'R' (residential) or 'S' (social interest housing).
+     * Extension of law44of1990. Same cap arithmetic; the exempt destinations default to 'R' and 'S'
+     * (as v0.1 did) unless `$values[1]` lists others.
      * law44of1990 has priority and must be applied first via a lower priority value on the ConceptCap.
      *
      * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
@@ -162,7 +181,7 @@ class ConceptCapCallables
             return false;
         }
 
-        if (in_array($context->record->economic_destination_code, ['R', 'S'], true)) {
+        if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, ['R', 'S']), true)) {
             return false;
         }
 

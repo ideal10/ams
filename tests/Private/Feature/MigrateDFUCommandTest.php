@@ -288,7 +288,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             ->values()
             ->all();
 
-        $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage', 'prev_amount_percentage'], $capTypes);
+        $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage_increase', 'prev_amount_percentage_increase'], $capTypes);
 
         // Each modifier also points to a real concept row
         foreach ($capModifiers as $modifier) {
@@ -414,6 +414,45 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_data_import_results')->count());
     }
 
+    /**
+     * @return array<string, array{count: int, ids: string}>
+     */
+    private function tenantTableFingerprints(): array
+    {
+        $ignored = ['dfu_migration_log', 'migrations'];
+        // Nothing references these rows, so a re-run may replace them; their count must still hold.
+        $replaceable = ['property_owners', 'property_tax_assessment_details'];
+        $fingerprints = [];
+
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+            if (in_array($table, $ignored, true) || ! Schema::hasColumn($table, 'id')) {
+                continue;
+            }
+
+            $ids = DB::table($table)->orderBy('id')->pluck('id');
+            $fingerprints[$table] = [
+                'count' => $ids->count(),
+                'ids' => in_array($table, $replaceable, true) ? null : md5($ids->implode(',')),
+            ];
+        }
+
+        return $fingerprints;
+    }
+
+    public function test_a_second_run_changes_no_row_count_and_no_id_in_any_table(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $first = $this->tenantTableFingerprints();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $second = $this->tenantTableFingerprints();
+
+        $this->assertGreaterThan(10, count(array_filter($first, fn (array $f) => $f['count'] > 0)), 'The seed must populate many tables for this test to mean anything.');
+        $this->assertSame($first, $second);
+    }
+
     public function test_remigrate_drops_and_recreates_tenant_database_before_rerunning(): void
     {
         $this->seedFullSourceData();
@@ -461,6 +500,100 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         tenancy()->initialize($this->tenant);
         $this->assertSame(1, DB::table('properties')->count());
+    }
+
+    public function test_remigrate_keeps_the_tenant_database_when_the_source_is_not_a_v01_database(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $this->assertSame(1, DB::table('properties')->count());
+
+        Schema::connection('dfu_source')->drop('predios');
+        tenancy()->end();
+
+        $this->artisan('migrate:dfu', $this->commandOptions([
+            '--tenant' => $this->tenantId,
+            '--remigrate' => true,
+            '--force' => true,
+        ]))
+            ->expectsOutputToContain("no 'predios' table")
+            ->assertExitCode(1);
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(1, DB::table('properties')->count());
+    }
+
+    public function test_central_run_keeps_going_when_one_tenant_throws_outside_a_section(): void
+    {
+        $directory = sys_get_temp_dir().'/dfu-central-'.Str::random(8);
+        mkdir($directory);
+
+        $central = new \PDO('sqlite:'.$directory.'/central.sqlite');
+        $central->exec('create table tenants (id text, data text, created_at text)');
+        $central->exec('create table domains (tenant_id text, domain text)');
+
+        $v1Ids = [];
+        foreach (['first', 'second', 'third'] as $label) {
+            $v1Id = (string) Str::uuid();
+            $v1Ids[$label] = $v1Id;
+            $source = $directory."/{$label}.sqlite";
+            new \PDO('sqlite:'.$source);
+
+            $data = json_encode(['nombre' => "Municipio {$label}", 'departamento' => 'Antioquia', 'tenancy_db_name' => $source]);
+            $central->prepare('insert into tenants values (?, ?, ?)')->execute([$v1Id, $data, null]);
+            // The second tenant claims a domain that already belongs to the first one,
+            // which makes its domain creation throw outside any migration section.
+            $central->prepare('insert into domains values (?, ?)')->execute([
+                $v1Id,
+                $label === 'third' ? 'third.dfu-central.test' : 'shared.dfu-central.test',
+            ]);
+        }
+
+        tenancy()->end();
+        $created = [];
+
+        try {
+            $this->artisan('migrate:dfu', [
+                '--central-db' => $directory.'/central.sqlite',
+                '--source-driver' => 'sqlite',
+            ])
+                ->expectsOutputToContain('Tenant aborted:')
+                ->expectsOutputToContain('CENTRAL MIGRATION COMPLETE — 3 tenants processed')
+                ->assertExitCode(1);
+
+            $created = Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get();
+            $this->assertNotNull($created->firstWhere('v0_1_id', $v1Ids['third']));
+            $this->assertTrue(
+                $created->firstWhere('v0_1_id', $v1Ids['third'])->domains()->where('domain', 'third.dfu-central.test')->exists()
+            );
+        } finally {
+            tenancy()->end();
+            foreach (Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get() as $tenant) {
+                $tenant->delete();
+            }
+            array_map('unlink', glob($directory.'/*'));
+            rmdir($directory);
+        }
+    }
+
+    public function test_contradicting_options_are_rejected_before_anything_runs(): void
+    {
+        $this->artisan('migrate:dfu', $this->commandOptions(['--batch-size' => 0]))
+            ->expectsOutputToContain('--batch-size must be at least 1')
+            ->assertExitCode(1);
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--central-db' => 'x', '--tenant' => 'y']))
+            ->expectsOutputToContain('cannot be combined')
+            ->assertExitCode(1);
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--central-db' => 'x', '--remigrate' => true]))
+            ->expectsOutputToContain('use --remigrate-all')
+            ->assertExitCode(1);
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--only-v1-tenant' => 'z']))
+            ->expectsOutputToContain('--only-v1-tenant requires --central-db')
+            ->assertExitCode(1);
     }
 
     public function test_a_failed_section_stops_the_run_unless_continue_on_error_is_passed(): void
@@ -1062,18 +1195,39 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->timestamps();
         });
 
+        $s->create('predial_transactions', function (Blueprint $table) {
+            $table->id();
+            $table->char('uuid', 36)->unique();
+            $table->string('status')->default('pending');
+            $table->double('amount')->default(0);
+            $table->foreignId('factura_predial_id');
+            $table->string('payment_provider')->nullable();
+            $table->longText('data_transaction')->nullable();
+            $table->longText('data_webhook')->nullable();
+            $table->timestamps();
+        });
+
+        // Same columns as the real v0.1 table.
         $s->create('predial_igac_update_details', function (Blueprint $table) {
             $table->id();
             $table->foreignId('predial_igac_update_id');
+            $table->integer('line')->default(0);
             $table->string('codigo_catastro')->nullable();
+            $table->string('tipo_predio')->nullable();
+            $table->string('orden')->nullable();
+            $table->string('total')->nullable();
+            $table->string('estrato')->nullable();
             $table->string('nombre_propietario')->nullable();
             $table->string('tipo_documento')->nullable();
             $table->string('documento')->nullable();
-            $table->text('direccion')->nullable();
-            $table->decimal('hectareas', 11, 2)->nullable();
-            $table->decimal('metros_cuadrados', 11, 2)->nullable();
-            $table->decimal('area_construida', 11, 2)->nullable();
-            $table->decimal('avaluo', 29, 2)->nullable();
+            $table->string('direccion')->nullable();
+            $table->string('codigo_destino_economico')->nullable();
+            $table->double('hectareas')->nullable();
+            $table->double('metros_cuadrados')->nullable();
+            $table->double('area_construida')->nullable();
+            $table->double('valor_avaluo')->nullable();
+            $table->date('vigencia')->nullable();
+            $table->longText('exception')->nullable();
             $table->timestamps();
         });
     }
@@ -1303,6 +1457,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             'id' => 1, 'predial_igac_update_id' => 1,
             'codigo_catastro' => '01-02-0001-0000-000',
             'nombre_propietario' => 'Juan Pérez',
+            'line' => 4, 'tipo_predio' => '00', 'orden' => '2', 'total' => '3',
+            'codigo_destino_economico' => 'D', 'valor_avaluo' => 24076000, 'vigencia' => '2025-01-01',
             'created_at' => now(), 'updated_at' => now(),
         ]);
     }
@@ -1398,6 +1554,321 @@ class MigrateDFUCommandTest extends TenantTestCase
         foreach ($caps as $cap) {
             $this->assertEquals([100.0], json_decode($cap->values, true), "cap id={$cap->id} should carry norma_predial_tasa");
         }
+    }
+
+    public function test_every_statute_gets_a_property_concept_even_without_estratificaciones(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estratificacions')->delete();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $propertyConcept = DB::table('property_tax_concepts')->where('type', 'property')->where('statute_id', 1)->first();
+
+        $this->assertNotNull($propertyConcept);
+        $this->assertSame(0, DB::table('property_tax_concept_rates')->where('concept_id', $propertyConcept->id)->count());
+        $this->assertSame(
+            2,
+            DB::table('property_tax_concept_applied_caps')->where('concept_id', $propertyConcept->id)->count(),
+            'The law caps attach to the property concept even though it has no rates yet.'
+        );
+    }
+
+    public function test_statute_starting_interest_after_the_incentive_window_stores_the_following_month(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estatutos')->update(['inicio_anio' => 0]);
+        $this->src()->table('descuentos')->insert([
+            ['es_nacional' => 0, 'hasta' => 3, 'porcentaje' => 15, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['es_nacional' => 0, 'hasta' => 6, 'porcentaje' => 5, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            // v0.1 ignores soft-deleted discounts when it finds the last window.
+            ['es_nacional' => 0, 'hasta' => 9, 'porcentaje' => 1, 'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statute = DB::table('property_tax_statutes')->first();
+        $this->assertSame(7, (int) $statute->interest_start_month);
+        $this->assertSame((int) $statute->applies_from_year, (int) $statute->interest_start_year);
+    }
+
+    public function test_statute_without_an_incentive_window_keeps_interest_starting_in_january(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estatutos')->update(['inicio_anio' => 0]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statute = DB::table('property_tax_statutes')->first();
+        $this->assertSame(1, (int) $statute->interest_start_month);
+        $this->assertNull($statute->interest_start_year);
+    }
+
+    public function test_settings_deleted_in_v01_are_imported_inactive_not_live(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('descuentos')->insert([
+            ['es_nacional' => 1, 'hasta' => 2026, 'porcentaje' => 80, 'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['es_nacional' => 0, 'hasta' => 3, 'porcentaje' => 15, 'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['es_nacional' => 0, 'hasta' => 6, 'porcentaje' => 5, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $this->src()->table('rango_avaluos')->update(['deleted_at' => now()]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $interest = DB::table('property_tax_interest_discounts')->where('value', 80)->first();
+        $this->assertFalse((bool) $interest->is_active);
+        $this->assertNull($interest->deleted_at);
+        // v0.1's `hasta` is the first year the national discount is in force; it has no end.
+        $this->assertSame(2026, (int) $interest->applies_from_year);
+        $this->assertNull($interest->applies_to_year);
+
+        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->where('is_active', true)->count());
+        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->where('is_active', false)->count());
+        $this->assertSame(0, DB::table('fiscal_unit_ranges')->where('is_active', true)->count());
+    }
+
+    public function test_imported_details_do_not_subtract_the_incentive_discount_twice(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => [
+                'predio_id' => 1,
+                'total_liquidacion' => 91000,
+                'vigencias' => [[
+                    'vigencia' => '2026',
+                    // v0.1 stores predial already net of the discount: 92,680 - 18,536.
+                    'predial' => 74144,
+                    'predial_descuento' => 18536,
+                    'predial_intereses' => 3000,
+                    'predial_descuento_intereses' => 1000,
+                    'bomberil' => 10000,
+                    'bomberil_intereses' => 500,
+                    'bomberil_descuento_intereses' => 0,
+                    'ambiental' => 5000,
+                    'ambiental_intereses' => 0,
+                    'ambiental_descuento_intereses' => 0,
+                    'alumbrado' => 0,
+                    'intereses_totales_sin_descuento' => 3500,
+                    'total_intereses' => 2500,
+                    'descuento_intereses' => 1000,
+                    'total_liquidacion' => 91644,
+                    'dias_mora' => 0,
+                ]],
+            ],
+            'barcode' => ['human' => 'TEST-BAR-001'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $property = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
+        $this->assertSame('92680.00', $property->value);
+        $this->assertSame('74144.00', $property->net_value);
+        $this->assertSame('18536.00', $property->incentive_discount);
+        $this->assertSame('76144.00', $property->total, 'net value + interest - interest discount');
+
+        $assessment = DB::table('property_tax_assessments')->where('fiscal_year', 2026)->first();
+        $this->assertSame('107680.00', $assessment->total_value, 'predial before discount + bomberil + ambiental');
+        $this->assertSame('3500.00', $assessment->total_interest, 'interest stays gross; its discount is kept separately');
+        $this->assertSame('18536.00', $assessment->total_incentive_discount);
+    }
+
+    public function test_surcharge_details_without_a_configured_concept_are_kept(): void
+    {
+        $this->seedFullSourceData();
+        DB::table('property_tax_concepts')->whereIn('type', ['fire_department', 'environmental'])->delete();
+        $this->src()->table('estatutos')->update(['bomberil' => 0, 'ambiental' => 0]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $fireDepartment = DB::table('property_tax_assessment_details')->where('type', 'fire_department')->first();
+        $this->assertNotNull($fireDepartment, 'the v0.1 amount must not be dropped');
+        $this->assertNull($fireDepartment->concept_rate_id);
+        $this->assertSame('100000.00', $fireDepartment->value);
+    }
+
+    public function test_invoice_covers_only_the_vigencias_v01_flagged_as_selected(): void
+    {
+        $this->seedFullSourceData();
+        $vigencia = fn (string $year, int $total, ?bool $selected) => [
+            'vigencia' => $year, 'predial' => $total, 'predial_descuento' => 0, 'predial_intereses' => 0,
+            'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+            'total_liquidacion' => $total, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            'selected' => $selected,
+        ];
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => [
+                'predio_id' => 1,
+                // v0.1 sums every vigencia here even though only 2026 was billed.
+                'total_liquidacion' => 1500,
+                'vigencias' => [$vigencia('2025', 1000, null), $vigencia('2026', 500, true)],
+            ],
+            'barcode' => ['human' => '(415)7709998105867(8020)010000000001(3900)0000000500(96)20260331'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $invoice = DB::table('property_tax_invoices')->where('consecutive', 1)->first();
+        $this->assertSame([2026], json_decode($invoice->years, true));
+        $this->assertSame('500.00', $invoice->amount);
+        $this->assertSame(1, DB::table('property_tax_assessments_documents')->where('document_id', $invoice->id)->count());
+        $this->assertSame(0, DB::table('dfu_migration_log')->where('entity', 'property_tax_invoices')->count(), 'the total now matches the barcode');
+    }
+
+    public function test_invoice_total_that_disagrees_with_its_barcode_is_reported_once(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => ['predio_id' => 1, 'total_liquidacion' => 500000, 'vigencias' => []],
+            'barcode' => ['human' => '(415)7709998105867(8020)010000000001(3900)0000123456(96)20260331'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'property_tax_invoices')->where('message', 'like', '%differs from the amount in their barcode%')->count());
+    }
+
+    public function test_clearance_and_forgiveness_keep_the_numbers_v01_issued(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->where('id', 1)->update(['id' => 5217]);
+        $this->src()->table('prescripcions')->where('id', 1)->update(['id' => 605]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame([5217], DB::table('property_tax_clearance_certificates')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
+        $this->assertSame([605], DB::table('property_tax_forgiveness')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
+    }
+
+    public function test_import_result_details_carry_the_columns_v01_actually_has(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $detail = DB::table('property_data_import_result_details')->first();
+        $this->assertSame(4, (int) $detail->line);
+        $this->assertSame('2025-01-01', $detail->date);
+        $this->assertSame('2', $detail->owner_order);
+        $this->assertSame('3', $detail->owner_total);
+        $this->assertSame('D', $detail->economic_destination);
+        $this->assertSame('24076000.00', $detail->appraisal_value);
+    }
+
+    public function test_administrative_charge_folded_into_a_vigencia_total_is_not_charged_twice(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => [
+                'predio_id' => 1,
+                'total_liquidacion' => 10000,
+                'vigencias' => [[
+                    'vigencia' => '2026', 'predial' => 7400, 'predial_descuento' => 0, 'predial_intereses' => 0,
+                    'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+                    'cobro_recibo_caja' => 2600, 'total_liquidacion' => 10000, 'total_intereses' => 0,
+                    'descuento_intereses' => 0, 'dias_mora' => 0,
+                ]],
+            ],
+            'barcode' => ['human' => '(415)7709998105867(8020)010000000001(3900)0000010000(96)20260331'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $invoice = DB::table('property_tax_invoices')->where('consecutive', 1)->first();
+        $assessmentTotal = DB::table('property_tax_assessments_documents as document')
+            ->join('property_tax_assessments as assessment', 'assessment.id', '=', 'document.assessment_id')
+            ->where('document.document_id', $invoice->id)
+            ->value('assessment.total');
+
+        $this->assertSame('10000.00', $invoice->amount);
+        $this->assertSame('7400.00', $assessmentTotal, 'invoice amount = assessments + administrative_charge');
+    }
+
+    public function test_payment_history_is_imported_for_reference_without_touching_paid_status(): void
+    {
+        $this->seedFullSourceData();
+        $transaction = fn (int $id, string $status, string $ticket) => [
+            'id' => $id, 'uuid' => (string) Str::uuid(), 'status' => $status, 'amount' => 24637,
+            'factura_predial_id' => 1, 'payment_provider' => 'ecollect',
+            'data_transaction' => json_encode(['ReturnCode' => 'SUCCESS', 'TicketId' => $ticket]),
+            'data_webhook' => json_encode(['TicketId' => $ticket, 'TranState' => 'OK']),
+            'created_at' => '2025-01-12 10:00:00', 'updated_at' => '2025-01-12 10:05:00',
+        ];
+        $this->src()->table('predial_transactions')->insert([
+            $transaction(1, 'success', '111'), $transaction(2, 'failed', '222'), $transaction(3, 'pending', '333'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $payments = DB::table('electronic_payments')->orderBy('service_transaction_id')->get();
+        $this->assertSame(['succeeded', 'declined', 'expired'], $payments->pluck('status')->all());
+        $this->assertSame('111', $payments[0]->service_transaction_id);
+        $this->assertSame('ecollect', $payments[0]->provider);
+        $this->assertSame('24637.00', $payments[0]->amount);
+
+        // The invoice was not paid in v0.1 and the successful transaction does not change that.
+        $this->assertNull(DB::table('property_tax_invoices')->where('consecutive', 1)->value('paid_at'));
+    }
+
+    public function test_legacy_deadlines_become_the_end_of_the_bogota_day(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estado_cuentas')->delete();
+        $this->src()->table('factura_predials')->delete();
+        $invoice = fn (int $id, string $paidUntil) => [
+            'id' => $id, 'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode([
+                'liquidacion' => ['predio_id' => 1, 'total_liquidacion' => 0, 'vigencias' => []],
+                'barcode' => ['human' => ''], 'pague_hasta' => $paidUntil, 'factura_pagada' => false,
+            ]),
+        ];
+        $this->src()->table('factura_predials')->insert([
+            // 04:59:59Z is 23:59:59 of the previous day in Bogota.
+            $invoice(1, '2026-03-31T04:59:59.999999Z'),
+            // Bogota midnight of a day.
+            $invoice(2, '2026-03-31T05:00:00.000000Z'),
+            // An instant in the afternoon (UTC) is the same day in Bogota.
+            $invoice(3, '2026-03-31T14:05:32.000000Z'),
+            // v0.1 wrote an impossible date once.
+            $invoice(4, '2026-04-31T04:59:59.999999Z'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $due = fn (int $consecutive) => DB::table('property_tax_invoices')->where('consecutive', $consecutive)->value('due_date');
+        $this->assertSame('2026-03-30 23:59:59', $due(1));
+        $this->assertSame('2026-03-31 23:59:59', $due(2));
+        $this->assertSame('2026-03-31 23:59:59', $due(3));
+        $this->assertNotSame('2026-05-01 23:59:59', $due(4), 'an impossible date must not roll over into the next month');
+    }
+
+    public function test_clearance_validity_is_normalised_to_the_end_of_the_year_in_bogota_time(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->delete();
+        $certificate = fn (int $id, string $until) => [
+            'id' => $id, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode(['id' => 1, 'hasta' => $until, 'concepto' => 'Venta']),
+        ];
+        $this->src()->table('paz_y_salvos')->insert([
+            $certificate(1, '2024-12-31T23:59:59.999999-05:00'),
+            $certificate(2, '2025-01-01T04:59:59.999999Z'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(
+            ['2024-12-31 23:59:59', '2024-12-31 23:59:59'],
+            DB::table('property_tax_clearance_certificates')->orderBy('consecutive')->pluck('valid_until')->all()
+        );
     }
 
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
@@ -1528,8 +1999,9 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
-        // No real (or fabricated) property rate_setting exists for this year.
-        $this->assertSame(0, DB::table('property_tax_concepts')->where('type', 'property')->count());
+        // The statute has its property concept, but no real (or fabricated) rate exists for this year.
+        $this->assertSame(1, DB::table('property_tax_concepts')->where('type', 'property')->count());
+        $this->assertSame(0, DB::table('property_tax_concept_rates')->count());
 
         $detail = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
         $this->assertNotNull($detail, 'the historical predial detail must still be migrated');
