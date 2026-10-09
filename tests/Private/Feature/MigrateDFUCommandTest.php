@@ -1552,7 +1552,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertCount(2, $caps);
 
         foreach ($caps as $cap) {
-            $this->assertEquals([100.0], json_decode($cap->values, true), "cap id={$cap->id} should carry norma_predial_tasa");
+            $this->assertEquals([100.0, ['R', 'S']], json_decode($cap->values, true), "cap id={$cap->id} should carry norma_predial_tasa and the exempt destinations");
         }
     }
 

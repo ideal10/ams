@@ -88,6 +88,15 @@ class MigrateDFU extends Command
 
     protected $description = 'Migrate v0.1 tenant database to v0.2 schema (DFU)';
 
+    /**
+     * Economic destination codes the law caps are exempt for, as v0.1's do_norma_predial had it.
+     * It lives in each cap's values (second entry), so changing it (e.g. to the codes the law names:
+     * Q and R) is a data edit, not a code change.
+     *
+     * @var array<int, string>
+     */
+    private const LAW_CAP_EXEMPT_DESTINATIONS = ['R', 'S'];
+
     /** @var string Source DB connection name */
     private string $src = 'dfu_source';
 
@@ -3079,9 +3088,9 @@ class MigrateDFU extends Command
      * already has (a re-run), so each concept owns its caps and editing one never
      * touches another statute's.
      */
-    private function applyCapToConcept(int $conceptId, string $type, float $percentage, mixed $createdAt, mixed $updatedAt): void
+    private function applyCapToConcept(int $conceptId, string $type, float $percentage, mixed $createdAt, mixed $updatedAt, array $extraValues = []): void
     {
-        $values = json_encode([$percentage]);
+        $values = json_encode([$percentage, ...$extraValues]);
 
         $capId = DB::table('property_tax_concept_applied_caps as applied')
             ->join('property_tax_concept_caps as cap', 'cap.id', '=', 'applied.concept_cap_id')
@@ -3123,8 +3132,8 @@ class MigrateDFU extends Command
             ->pluck('id');
 
         foreach ($conceptIds as $conceptId) {
-            $this->applyCapToConcept($conceptId, 'law44_of_1990', $percentage, $createdAt, $updatedAt);
-            $this->applyCapToConcept($conceptId, 'law1995_of_2019', $percentage, $createdAt, $updatedAt);
+            $this->applyCapToConcept($conceptId, 'law44_of_1990', $percentage, $createdAt, $updatedAt, [self::LAW_CAP_EXEMPT_DESTINATIONS]);
+            $this->applyCapToConcept($conceptId, 'law1995_of_2019', $percentage, $createdAt, $updatedAt, [self::LAW_CAP_EXEMPT_DESTINATIONS]);
         }
     }
 
