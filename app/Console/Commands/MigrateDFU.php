@@ -2251,17 +2251,17 @@ class MigrateDFU extends Command
             return 0;
         }
 
-        // Delete existing assessments (and their details) so re-runs don't create duplicates.
-        // The link is via the pivot table, not the stale assessable morph columns.
-        $existingIds = DB::table('property_tax_assessments_documents')
-            ->where('document_type', $assessableType)
-            ->where('document_id', $assessableId)
-            ->pluck('assessment_id');
-        if ($existingIds->isNotEmpty()) {
-            DB::table('property_tax_assessment_details')->whereIn('assessment_id', $existingIds)->delete();
-            DB::table('property_tax_assessments_documents')->whereIn('assessment_id', $existingIds)->delete();
-            DB::table('property_tax_assessments')->whereIn('id', $existingIds)->delete();
-        }
+        // Reuse the assessment a previous run created for the same document and fiscal year (the
+        // link is the pivot table, not the stale assessable morph columns); anything left over is
+        // removed once the document's current vigencias are written.
+        $existing = DB::table('property_tax_assessments_documents as pivot')
+            ->join('property_tax_assessments as assessment', 'assessment.id', '=', 'pivot.assessment_id')
+            ->where('pivot.document_type', $assessableType)
+            ->where('pivot.document_id', $assessableId)
+            ->orderBy('pivot.id')
+            ->get(['assessment.id', 'assessment.fiscal_year']);
+        $reusableIds = $existing->unique('fiscal_year')->pluck('id', 'fiscal_year');
+        $keptIds = [];
 
         $processedYears = [];
 
@@ -2296,9 +2296,10 @@ class MigrateDFU extends Command
             $alumbrado = (float) ($vigencia['alumbrado'] ?? 0);
             $diasMora = (float) ($vigencia['dias_mora'] ?? 0);
 
-            $assessmentId = $this->ulid();
+            $assessmentId = $reusableIds[$year] ?? $this->ulid();
+            $keptIds[] = $assessmentId;
 
-            DB::table('property_tax_assessments')->insert([
+            DB::table('property_tax_assessments')->upsert([[
                 'id' => $assessmentId,
                 'fiscal_year' => $year,
                 'total_value' => $predial + $bomberil + $ambiental + $alumbrado,
@@ -2313,15 +2314,23 @@ class MigrateDFU extends Command
                 'interest_discount_id' => null,
                 'created_at' => $createdAt,
                 'updated_at' => now(),
+            ]], ['id'], [
+                'fiscal_year', 'total_value', 'total_interest', 'total_incentive_discount', 'total_interest_discount',
+                'total', 'days_of_delay', 'record_id', 'statute_id', 'incentive_discount_id', 'interest_discount_id',
+                'created_at', 'updated_at',
             ]);
 
-            DB::table('property_tax_assessments_documents')->insert([
-                'assessment_id' => $assessmentId,
-                'document_type' => $assessableType,
-                'document_id' => $assessableId,
-                'created_at' => $createdAt,
-                'updated_at' => now(),
-            ]);
+            if (! isset($reusableIds[$year])) {
+                DB::table('property_tax_assessments_documents')->insert([
+                    'assessment_id' => $assessmentId,
+                    'document_type' => $assessableType,
+                    'document_id' => $assessableId,
+                    'created_at' => $createdAt,
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::table('property_tax_assessment_details')->where('assessment_id', $assessmentId)->delete();
 
             // Details per rate type — only for types with a non-zero amount
             $typeDetails = [
@@ -2376,6 +2385,12 @@ class MigrateDFU extends Command
             }
 
             $count++;
+        }
+
+        $staleIds = $existing->pluck('id')->diff($keptIds);
+        if ($staleIds->isNotEmpty()) {
+            // The pivot and detail rows go with the assessment (cascade).
+            DB::table('property_tax_assessments')->whereIn('id', $staleIds)->delete();
         }
 
         return $count;
