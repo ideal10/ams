@@ -2179,6 +2179,7 @@ class MigrateDFU extends Command
     private function migrateDocuments(): void
     {
         $this->migrateInvoices();
+        $this->migratePersuasiveInvoices();
         $this->migratePaymentTransactions();
         $this->migrateAccountStatements();
         $this->migrateClearanceCertificates();
@@ -2689,6 +2690,95 @@ class MigrateDFU extends Command
         }
 
         return $count;
+    }
+
+    /**
+     * Staff-issued persuasive notices. v0.1 saved the whole property snapshot; what was billed is the
+     * `selected` vigencias (their sum is `totales.liquidacion`). v0.1 recorded no due date, barcode,
+     * payment or administrative charge for them, so those stay empty, and they belong to no mass
+     * generation, so they stay staff-only.
+     */
+    private function migratePersuasiveInvoices(): void
+    {
+        if (! $this->sourceHasTable('facturas_persuasivas')) {
+            return;
+        }
+
+        $this->info('  → Migrating facturas_persuasivas → property_tax_persuasive_invoices...');
+        $count = 0;
+        $noProperty = [];
+        $unnumbered = [];
+        $incomplete = [];
+        $nextConsecutive = (int) DB::connection($this->src)->table('facturas_persuasivas')->max('consecutivo');
+        $persuasiveType = 'App\\Private\\Models\\Treasury\\PropertyTax\\PersuasiveInvoice';
+
+        DB::connection($this->src)->table('facturas_persuasivas')->orderBy('id')->chunk($this->batchSize, function ($rows) use (&$count, &$noProperty, &$unnumbered, &$incomplete, &$nextConsecutive, $persuasiveType) {
+            foreach ($rows as $row) {
+                $data = json_decode($row->data ?? '', true) ?? [];
+                $predioId = (int) ($data['liquidacion']['predio_id'] ?? $data['id'] ?? 0);
+                $vigencias = collect($this->billedVigencias($data['liquidacion']['vigencias'] ?? []))
+                    ->unique(fn (array $vigencia) => (int) $vigencia['vigencia'])
+                    ->values()
+                    ->all();
+                $years = collect($vigencias)->map(fn (array $vigencia) => (int) $vigencia['vigencia'])->sort()->values()->all();
+                $propertyId = $this->predioIdMap[(string) $predioId] ?? null;
+
+                if ($propertyId === null) {
+                    $noProperty[] = $row->id;
+                }
+
+                if ($row->consecutivo === null) {
+                    $row->consecutivo = ++$nextConsecutive;
+                    $unnumbered[] = $row->id;
+                }
+
+                $createdAt = $this->legacyTime($row->created_at);
+                $notice = [
+                    'id' => $this->stableId('property_tax_persuasive_invoices', ['consecutive' => $row->consecutivo]),
+                    'property_id' => $propertyId,
+                    'persuasive_invoice_generation_id' => null,
+                    'consecutive' => $row->consecutivo,
+                    'amount' => array_sum(array_column($vigencias, 'total_liquidacion')),
+                    'years' => json_encode($years),
+                    'due_date' => null,
+                    'ip' => $row->ip ?? '',
+                    'paid_at' => null,
+                    'deleted_at' => $this->legacyTime($row->deleted_at, false),
+                    'created_at' => $createdAt,
+                    'updated_at' => $this->legacyTime($row->updated_at),
+                ];
+
+                if (! $this->dryRun) {
+                    DB::table('property_tax_persuasive_invoices')->upsert([$notice], ['id'], array_keys(Arr::except($notice, 'id')));
+
+                    $assessments = $this->createAssessmentsFromVigencias(
+                        vigencias: $vigencias,
+                        predioId: $predioId,
+                        assessableType: $persuasiveType,
+                        assessableId: $notice['id'],
+                        createdAt: $createdAt,
+                    );
+
+                    if ($assessments !== count($years)) {
+                        $incomplete[] = $row->id;
+                    }
+                }
+                $count++;
+            }
+        });
+
+        foreach ([
+            [$noProperty, 'persuasive notice(s) whose property was not migrated; saved without a property and without assessments'],
+            [$unnumbered, 'persuasive notice(s) had no consecutive in v0.1 and were numbered after the last one'],
+            [$incomplete, 'persuasive notice(s) with billed years that could not get an assessment (no property record or statute for that year)'],
+        ] as [$ids, $message]) {
+            if ($ids !== []) {
+                $this->addWarning('facturas_persuasivas', 0, count($ids)." {$message}, e.g. ids ".implode(', ', array_slice($ids, 0, 5)));
+            }
+        }
+
+        $this->recordStat('property_tax_persuasive_invoices', $count);
+        $this->info("    ✓ {$count} persuasive notices");
     }
 
     /**

@@ -467,7 +467,7 @@ return new class extends Migration
             $table->decimal('prior_years_sobretasa', 29, 2)->nullable();
             $table->decimal('prior_years_descuento', 29, 2)->nullable();
             $table->json('years');
-            $table->timestamp('due_date');
+            $table->timestamp('due_date')->nullable();
             $table->string('barcode_string')->nullable();
             $table->binary('barcode_bytes')->nullable();
             $table->string('ip')->nullable();

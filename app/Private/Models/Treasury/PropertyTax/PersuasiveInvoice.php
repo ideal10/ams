@@ -29,7 +29,7 @@ use Money\Money;
  * @property Money $amount
  * @property Money|null $administrative_charge
  * @property array<int> $years
- * @property CarbonInterface $due_date
+ * @property CarbonInterface|null $due_date Null on notices imported from v0.1, which never recorded one.
  * @property string|null $barcode_string
  * @property string|null $barcode_bytes
  * @property string|null $ip

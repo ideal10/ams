@@ -961,6 +961,16 @@ class MigrateDFUCommandTest extends TenantTestCase
     {
         $this->seedReferenceData();
 
+        $this->src()->table('facturas_persuasivas')->insert([
+            'id' => 1, 'consecutivo' => 7, 'ip' => '127.0.0.1', 'fecha_factura' => '2026-03-01',
+            'data' => json_encode(['liquidacion' => ['predio_id' => 1, 'vigencias' => [[
+                'vigencia' => '2026', 'selected' => true, 'predial' => 300000, 'predial_descuento' => 0, 'predial_intereses' => 0,
+                'predial_descuento_intereses' => 0, 'bomberil' => 100000, 'bomberil_intereses' => 0, 'bomberil_descuento_intereses' => 0,
+                'ambiental' => 100000, 'ambiental_intereses' => 0, 'ambiental_descuento_intereses' => 0, 'alumbrado' => 0,
+                'total_liquidacion' => 500000, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            ]]]]),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
         $this->src()->table('estado_cuentas')->insert([
             'id' => 1,
             'data' => json_encode(['2026' => []]),
@@ -1249,6 +1259,17 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->string('file');
             $table->text('exception')->nullable();
             $table->timestamp('finished_at')->nullable();
+            $table->timestamps();
+        });
+
+        $s->create('facturas_persuasivas', function (Blueprint $table) {
+            $table->id();
+            $table->integer('consecutivo')->nullable();
+            $table->string('ip')->nullable();
+            $table->longText('data')->nullable();
+            $table->date('fecha_factura')->nullable();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->timestamp('deleted_at')->nullable();
             $table->timestamps();
         });
 
@@ -1993,6 +2014,55 @@ class MigrateDFUCommandTest extends TenantTestCase
         $owner = DB::table('property_owners')->first();
         $this->assertSame(2025, (int) $owner->fiscal_year);
         $this->assertSame('2025-01-01 00:00:00', $owner->created_at);
+    }
+
+    public function test_persuasive_notices_keep_what_v01_billed_and_stay_staff_only(): void
+    {
+        $this->seedFullSourceData();
+        $vigencia = fn (string $year, int $total, ?bool $selected) => [
+            'vigencia' => $year, 'predial' => $total, 'predial_descuento' => 0, 'predial_intereses' => 0,
+            'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+            'total_liquidacion' => $total, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            'selected' => $selected,
+        ];
+        $this->src()->table('facturas_persuasivas')->delete();
+        $this->src()->table('facturas_persuasivas')->insert([
+            // Billed 2026 only; 2025 was on the property's debt but not selected.
+            ['id' => 10, 'consecutivo' => 5, 'ip' => '10.0.0.1', 'fecha_factura' => '2026-03-01', 'created_at' => now(), 'updated_at' => now(),
+                'data' => json_encode(['liquidacion' => ['predio_id' => 1, 'vigencias' => [$vigencia('2025', 1000, false), $vigencia('2026', 500, true)]]])],
+            // Written before v0.1 numbered its notices.
+            ['id' => 11, 'consecutivo' => null, 'ip' => '10.0.0.1', 'fecha_factura' => '2026-03-01', 'created_at' => now(), 'updated_at' => now(),
+                'data' => json_encode(['liquidacion' => ['predio_id' => 1, 'vigencias' => [$vigencia('2026', 700, true)]]])],
+            // A property that was never migrated.
+            ['id' => 12, 'consecutivo' => 6, 'ip' => '10.0.0.1', 'fecha_factura' => '2026-03-01', 'created_at' => now(), 'updated_at' => now(),
+                'data' => json_encode(['liquidacion' => ['predio_id' => 999, 'vigencias' => [$vigencia('2026', 300, true)]]])],
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $notices = DB::table('property_tax_persuasive_invoices')->orderBy('consecutive')->get()->keyBy('consecutive');
+        $this->assertSame([5, 6, 7], $notices->keys()->map(fn ($key) => (int) $key)->all(), 'unnumbered notice is numbered after the last v0.1 one');
+
+        $first = $notices[5];
+        $this->assertSame('500.00', $first->amount, 'only the selected vigencia was billed');
+        $this->assertSame([2026], json_decode($first->years, true));
+        $this->assertNull($first->due_date);
+        $this->assertNull($first->persuasive_invoice_generation_id);
+        $this->assertNull($first->paid_at);
+        $this->assertNull($first->administrative_charge);
+        $this->assertNull($first->barcode_string);
+        $this->assertSame(
+            1,
+            DB::table('property_tax_assessments_documents')->where('document_id', $first->id)->count(),
+            'one assessment for the billed year, none for the unselected one'
+        );
+
+        $this->assertNull($notices[6]->property_id);
+        $this->assertSame(
+            3,
+            DB::table('dfu_migration_log')->where('entity', 'facturas_persuasivas')->count(),
+            'one aggregated warning per kind of problem'
+        );
     }
 
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
