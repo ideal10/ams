@@ -11,7 +11,6 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\PropertyTaxBarcodeService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
-use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -141,7 +140,7 @@ class InvoiceController extends Controller
         if (! $invoice->barcode_string || ! $invoice->barcode_bytes) {
             $barcode = $this->barcodeService->generate(
                 $invoice->consecutive,
-                MoneyFactory::toDecimalString($invoice->amount),
+                $invoice->amount,
                 $invoice->due_date,
             );
 

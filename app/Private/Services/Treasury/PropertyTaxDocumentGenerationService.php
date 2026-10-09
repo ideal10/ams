@@ -262,7 +262,7 @@ class PropertyTaxDocumentGenerationService
         $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate) {
             $consecutive = Invoice::nextConsecutive();
             $total = $amount->add($adminCharge);
-            $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
+            $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);
 
             return Invoice::create([
                 'property_id' => $property->id,
@@ -455,7 +455,7 @@ class PropertyTaxDocumentGenerationService
             $prior_amount, $prior_fiscal_years, $prior_predial, $prior_interest, $prior_sobretasa, $prior_descuento,
         ) {
             $resolvedConsecutive = $consecutive ?? PersuasiveInvoice::nextConsecutive($floor ?? 1);
-            $barcode = $this->barcode_service->generate($resolvedConsecutive, MoneyFactory::toDecimalString($total), $dueDate);
+            $barcode = $this->barcode_service->generate($resolvedConsecutive, $total, $dueDate);
 
             return PersuasiveInvoice::create([
                 'property_id' => $property->id,
@@ -526,7 +526,7 @@ class PropertyTaxDocumentGenerationService
         $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments) {
             $consecutive = AuthorizedInvoice::nextConsecutive();
             $total = $amount->add($adminCharge);
-            $barcode = $this->barcode_service->generate($consecutive, MoneyFactory::toDecimalString($total), $dueDate);
+            $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);
 
             $authorizedInvoice = AuthorizedInvoice::create([
                 'property_id' => $accountStatement->property_id,

@@ -2,7 +2,9 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
+use Money\Money;
 use Throwable;
 
 /**
@@ -18,16 +20,10 @@ use Throwable;
 class PropertyTaxBarcodeService
 {
     /**
-     * @param  string  $amount  Full-precision decimal string (e.g. from
-     *                          `MoneyFactory::toDecimalString()`); truncated
-     *                          (not rounded) to whole currency units internally
-     *                          to preserve the legacy `floor()`-based barcode
-     *                          contract even though other display surfaces
-     *                          now round up.
      * @return array{raw: string, human: string}|null Null when the legacy
      *                                                database or an active barcode configuration is unavailable.
      */
-    public function generate(int $consecutive, string $amount, CarbonInterface $due_date): ?array
+    public function generate(int $consecutive, Money $amount, CarbonInterface $due_date): ?array
     {
         $config = null;
 
@@ -58,15 +54,15 @@ class PropertyTaxBarcodeService
      * Build the barcode strings from an already-resolved `codigosbarras` row.
      *
      * @param  object{codigo: string, codini: string, tipo_barras: int|string}  $config
-     * @param  string  $amount  Full-precision decimal string; truncated (not
-     *                          rounded) to whole currency units, see `generate()`.
      * @return array{raw: string, human: string}
      */
-    public function fromConfig(object $config, int $consecutive, string $amount, CarbonInterface $due_date): array
+    public function fromConfig(object $config, int $consecutive, Money $amount, CarbonInterface $due_date): array
     {
-        // Truncate via string split (not (int) floor((float) $amount)) to avoid
-        // float-precision edge cases at large amounts.
-        $amount = (int) explode('.', $amount, 2)[0];
+        // Round up to whole currency units, matching v0.1's Round::pesos()
+        // (ceil), which is applied to the liquidation total before it ever
+        // reaches the barcode or eCollect's TransValue — see MoneyFactory::
+        // toWholeUnitDecimalString().
+        $amount = (int) MoneyFactory::toWholeUnitDecimalString($amount);
 
         $raw = \chr(241).$config->codini.$config->codigo.'802001'.
             \sprintf('%07d', $consecutive).'111005001'.
