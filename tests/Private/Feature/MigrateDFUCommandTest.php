@@ -1195,6 +1195,18 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->timestamps();
         });
 
+        $s->create('predial_transactions', function (Blueprint $table) {
+            $table->id();
+            $table->char('uuid', 36)->unique();
+            $table->string('status')->default('pending');
+            $table->double('amount')->default(0);
+            $table->foreignId('factura_predial_id');
+            $table->string('payment_provider')->nullable();
+            $table->longText('data_transaction')->nullable();
+            $table->longText('data_webhook')->nullable();
+            $table->timestamps();
+        });
+
         // Same columns as the real v0.1 table.
         $s->create('predial_igac_update_details', function (Blueprint $table) {
             $table->id();
@@ -1778,6 +1790,32 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->assertSame('10000.00', $invoice->amount);
         $this->assertSame('7400.00', $assessmentTotal, 'invoice amount = assessments + administrative_charge');
+    }
+
+    public function test_payment_history_is_imported_for_reference_without_touching_paid_status(): void
+    {
+        $this->seedFullSourceData();
+        $transaction = fn (int $id, string $status, string $ticket) => [
+            'id' => $id, 'uuid' => (string) Str::uuid(), 'status' => $status, 'amount' => 24637,
+            'factura_predial_id' => 1, 'payment_provider' => 'ecollect',
+            'data_transaction' => json_encode(['ReturnCode' => 'SUCCESS', 'TicketId' => $ticket]),
+            'data_webhook' => json_encode(['TicketId' => $ticket, 'TranState' => 'OK']),
+            'created_at' => '2025-01-12 10:00:00', 'updated_at' => '2025-01-12 10:05:00',
+        ];
+        $this->src()->table('predial_transactions')->insert([
+            $transaction(1, 'success', '111'), $transaction(2, 'failed', '222'), $transaction(3, 'pending', '333'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $payments = DB::table('electronic_payments')->orderBy('service_transaction_id')->get();
+        $this->assertSame(['succeeded', 'declined', 'expired'], $payments->pluck('status')->all());
+        $this->assertSame('111', $payments[0]->service_transaction_id);
+        $this->assertSame('ecollect', $payments[0]->provider);
+        $this->assertSame('24637.00', $payments[0]->amount);
+
+        // The invoice was not paid in v0.1 and the successful transaction does not change that.
+        $this->assertNull(DB::table('property_tax_invoices')->where('consecutive', 1)->value('paid_at'));
     }
 
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void

@@ -2477,12 +2477,88 @@ class MigrateDFU extends Command
         return $count;
     }
 
+    /**
+     * Gateway history is imported for reference only: the invoice's paid status stays exactly as
+     * v0.1 recorded it, and rows go in through the query builder so no payment event fires (no
+     * Financiero voucher is queued for a payment that was settled long ago).
+     *
+     * A v0.1 `pending` transaction never completed, so it is imported as `expired`; an open status
+     * would block annulling and re-paying the invoice.
+     */
     private function migratePaymentTransactions(): void
     {
-        // v0.1 predial_transactions has no direct v0.2 equivalent.
-        // The v0.2 schema uses the generic electronic_payments morph table instead.
-        // Payment transaction history is preserved inside factura_predials JSON blobs (migrated via migrateInvoices).
-        $this->info('  → Skipping predial_transactions (no direct v0.2 target; data preserved in invoice JSON).');
+        if (! $this->sourceHasTable('predial_transactions')) {
+            return;
+        }
+
+        $this->info('  → Migrating predial_transactions → electronic_payments...');
+        $count = 0;
+        $skipped = 0;
+        $invoiceType = 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice';
+
+        DB::connection($this->src)
+            ->table('predial_transactions')
+            ->orderBy('id')
+            ->chunk($this->batchSize, function ($transactions) use (&$count, &$skipped, $invoiceType) {
+                $rows = [];
+
+                foreach ($transactions as $transaction) {
+                    $invoiceId = DB::table('property_tax_invoices')->where('consecutive', $transaction->factura_predial_id)->value('id');
+
+                    if ($invoiceId === null) {
+                        $this->addWarning('predial_transactions', $transaction->id, "No migrated invoice #{$transaction->factura_predial_id}; skipping payment.");
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    $ticketData = json_decode($transaction->data_transaction ?? '', true) ?? [];
+                    $webhookData = json_decode($transaction->data_webhook ?? '', true) ?? [];
+                    $status = match ($transaction->status) {
+                        'success' => 'succeeded',
+                        'failed' => 'declined',
+                        default => 'expired',
+                    };
+
+                    $rows[] = [
+                        'id' => $this->stableId('electronic_payments', [
+                            'payable_type' => $invoiceType,
+                            'payable_id' => $invoiceId,
+                            'created_at' => $transaction->created_at,
+                            'amount' => $transaction->amount,
+                        ]),
+                        'status' => $status,
+                        'provider' => $transaction->payment_provider,
+                        'amount' => $transaction->amount,
+                        'currency' => 'COP',
+                        'service_transaction_id' => $ticketData['TicketId'] ?? $webhookData['TicketId'] ?? null,
+                        'payable_type' => $invoiceType,
+                        'payable_id' => $invoiceId,
+                        'service_data' => json_encode([[
+                            'action' => 'dfu_import',
+                            'timestamp' => $this->migrationDate->toISOString(),
+                            'data' => [
+                                'v0_1_uuid' => $transaction->uuid,
+                                'v0_1_status' => $transaction->status,
+                                'transaction' => $ticketData,
+                                'webhook' => $webhookData,
+                            ],
+                        ]]),
+                        'processed_at' => in_array($status, ['succeeded', 'declined'], true) ? $transaction->updated_at : null,
+                        'created_at' => $transaction->created_at ?? now(),
+                        'updated_at' => $transaction->updated_at ?? now(),
+                    ];
+                    $count++;
+                }
+
+                if (! $this->dryRun && $rows !== []) {
+                    DB::table('electronic_payments')->upsert($rows, ['id'], array_keys(Arr::except($rows[0], 'id')));
+                }
+            });
+
+        $this->recordStat('electronic_payments', $count);
+        $this->recordStat('electronic_payments_skipped', $skipped);
+        $this->info("    ✓ {$count} payments ({$skipped} skipped)");
     }
 
     private function migrateAccountStatements(): void
