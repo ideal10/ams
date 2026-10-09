@@ -2900,7 +2900,7 @@ class MigrateDFU extends Command
             return;
         }
 
-        $this->applyCapToConcept($conceptId, 'prev_amount_percentage', $percentage, $createdAt, $updatedAt);
+        $this->applyCapToConcept($conceptId, 'prev_amount_percentage_increase', $percentage, $createdAt, $updatedAt);
     }
 
     /**

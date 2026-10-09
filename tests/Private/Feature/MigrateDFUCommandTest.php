@@ -288,7 +288,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             ->values()
             ->all();
 
-        $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage', 'prev_amount_percentage'], $capTypes);
+        $this->assertSame(['law1995_of_2019', 'law44_of_1990', 'prev_amount_percentage_increase', 'prev_amount_percentage_increase'], $capTypes);
 
         // Each modifier also points to a real concept row
         foreach ($capModifiers as $modifier) {
