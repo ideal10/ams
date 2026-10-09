@@ -253,6 +253,27 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, (int) DB::table('property_records')->value('economic_destination_id'));
     }
 
+    public function test_street_lighting_with_both_rural_and_urban_off_matches_no_property(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estatutos')->update(['alumbrado' => 1, 'alumbrado_tasa' => 1, 'alumbrado_tarifa' => 1, 'alumbrado_rural' => 0, 'alumbrado_urbano' => 0]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $rateId = DB::table('property_tax_concept_rates')
+            ->join('property_tax_concepts', 'property_tax_concepts.id', '=', 'property_tax_concept_rates.concept_id')
+            ->where('property_tax_concepts.type', 'street_lighting')
+            ->value('property_tax_concept_rates.id');
+        $filter = DB::table('property_tax_concept_rate_applied_filters as applied')
+            ->join('property_tax_concept_rate_filters as filter', 'filter.id', '=', 'applied.concept_rate_filter_id')
+            ->where('applied.concept_rate_id', $rateId)
+            ->first();
+
+        $this->assertNotNull($filter, 'a statute charging alumbrado to neither rural nor urban must not charge everybody');
+        $this->assertSame('property_type_matches', $filter->type);
+        $this->assertSame([], json_decode($filter->values, true));
+    }
+
     public function test_property_record_maps_stratum_from_source_lookup(): void
     {
         $this->seedFullSourceData();
@@ -1048,6 +1069,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->boolean('alumbrado')->default(false);
             $table->decimal('alumbrado_tasa', 8, 2)->nullable();
             $table->boolean('alumbrado_tarifa')->default(false);
+            $table->boolean('alumbrado_rural')->nullable();
+            $table->boolean('alumbrado_urbano')->nullable();
             // norma predial
             $table->boolean('norma_predial')->default(false);
             $table->decimal('norma_predial_tasa', 8, 2)->nullable();
@@ -1294,7 +1317,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             'norma_bomberil' => 1, 'norma_bomberil_tasa' => 80,
             'ambiental' => 1, 'ambiental_tasa' => 0.3, 'ambiental_tarifa' => 0, 'ambiental_predial' => 0,
             'desc_intereses_ambiental' => 0, 'norma_ambiental' => 1, 'norma_ambiental_tasa' => 90,
-            'alumbrado' => 1, 'alumbrado_tasa' => 1.5, 'alumbrado_tarifa' => 0,
+            'alumbrado' => 1, 'alumbrado_tasa' => 1.5, 'alumbrado_tarifa' => 0, 'alumbrado_rural' => 1, 'alumbrado_urbano' => 1,
             'norma_predial' => 1, 'norma_predial_tasa' => 100,
             'created_at' => now(), 'updated_at' => now(),
         ]);

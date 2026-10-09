@@ -1365,10 +1365,10 @@ class MigrateDFU extends Command
 
                 // Add property_type filter for alumbrado_urbano/alumbrado_rural flags
                 if ($streetLightingRateId !== null && ! $this->dryRun) {
-                    $hasUrbanCol = isset($estatuto->alumbrado_urbano);
-                    $hasRuralCol = isset($estatuto->alumbrado_rural);
-
-                    if ($hasUrbanCol && $hasRuralCol) {
+                    // v0.1 charges alumbrado only where the rural/urban flag matches the property, so a
+                    // missing flag means "no" and a statute with both off charges nobody. Both off needs a
+                    // filter too (an empty list matches nothing); without one everybody would be charged.
+                    if (array_key_exists('alumbrado_urbano', (array) $estatuto) && array_key_exists('alumbrado_rural', (array) $estatuto)) {
                         $applicable = collect();
                         if ($estatuto->alumbrado_rural) {
                             $applicable = $applicable->merge($ruralPredioTipoIds);
@@ -1378,7 +1378,7 @@ class MigrateDFU extends Command
                         }
 
                         // Only add filter when NOT all types are covered (partial coverage)
-                        if ($applicable->isNotEmpty() && $applicable->count() < $allPredioTipoIds->count()) {
+                        if ($applicable->count() < $allPredioTipoIds->count()) {
                             $alumbradoFilterId = $this->findOrCreateFilter(
                                 'property_type_matches',
                                 $applicable->unique()->values()->all(),
