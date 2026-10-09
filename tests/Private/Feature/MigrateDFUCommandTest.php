@@ -414,6 +414,45 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_data_import_results')->count());
     }
 
+    /**
+     * @return array<string, array{count: int, ids: string}>
+     */
+    private function tenantTableFingerprints(): array
+    {
+        $ignored = ['dfu_migration_log', 'migrations'];
+        // Nothing references these rows, so a re-run may replace them; their count must still hold.
+        $replaceable = ['property_owners', 'property_tax_assessment_details'];
+        $fingerprints = [];
+
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+            if (in_array($table, $ignored, true) || ! Schema::hasColumn($table, 'id')) {
+                continue;
+            }
+
+            $ids = DB::table($table)->orderBy('id')->pluck('id');
+            $fingerprints[$table] = [
+                'count' => $ids->count(),
+                'ids' => in_array($table, $replaceable, true) ? null : md5($ids->implode(',')),
+            ];
+        }
+
+        return $fingerprints;
+    }
+
+    public function test_a_second_run_changes_no_row_count_and_no_id_in_any_table(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $first = $this->tenantTableFingerprints();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $second = $this->tenantTableFingerprints();
+
+        $this->assertGreaterThan(10, count(array_filter($first, fn (array $f) => $f['count'] > 0)), 'The seed must populate many tables for this test to mean anything.');
+        $this->assertSame($first, $second);
+    }
+
     public function test_remigrate_drops_and_recreates_tenant_database_before_rerunning(): void
     {
         $this->seedFullSourceData();

@@ -1090,14 +1090,19 @@ class MigrateDFU extends Command
                     // Uses insertGetId (not the source `descuentos.id`): this table is also written by the
                     // bomberil desc_intereses_bomberil branch below via autoincrement, so pinning the source id
                     // here risks colliding with — and silently overwriting — an unrelated row from that branch.
-                    DB::table('property_tax_interest_discounts')->insertOrIgnore([[
-                        'value' => $row->porcentaje,
-                        'applies_from_year' => null,
-                        'applies_to_year' => $row->hasta,
-                        'deleted_at' => $row->deleted_at ?? null,
-                        'created_at' => $row->created_at ?? now(),
-                        'updated_at' => $row->updated_at ?? now(),
-                    ]]);
+                    // A re-run finds the row by the discount's own terms instead of adding another.
+                    DB::table('property_tax_interest_discounts')->updateOrInsert(
+                        [
+                            'value' => $row->porcentaje,
+                            'applies_from_year' => null,
+                            'applies_to_year' => $row->hasta,
+                        ],
+                        [
+                            'deleted_at' => $row->deleted_at ?? null,
+                            'created_at' => $row->created_at ?? now(),
+                            'updated_at' => $row->updated_at ?? now(),
+                        ]
+                    );
                     $interestCount++;
                 } else {
                     // es_nacional=0: incentive discount (Descuento::getDescuentoIncentivo) — 'hasta' is a month deadline
@@ -1321,12 +1326,7 @@ class MigrateDFU extends Command
                                 ->value('id');
 
                             if ($streetLightingConceptRateId !== null) {
-                                DB::table('property_tax_concept_rate_applied_filters')->insertOrIgnore([
-                                    'concept_rate_filter_id' => $alumbradoFilterId,
-                                    'concept_rate_id' => $streetLightingConceptRateId,
-                                    'created_at' => now(),
-                                    'updated_at' => now(),
-                                ]);
+                                $this->attachFilterToRate($alumbradoFilterId, $streetLightingConceptRateId);
                             }
                         }
                     }
@@ -1516,11 +1516,9 @@ class MigrateDFU extends Command
             }
 
             // Attach all three filters, scoped to this concept rate
-            DB::table('property_tax_concept_rate_applied_filters')->insertOrIgnore([
-                ['concept_rate_filter_id' => $filterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
-                ['concept_rate_filter_id' => $propTypeFilterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
-                ['concept_rate_filter_id' => $ecoFilterId, 'concept_rate_id' => $conceptRateId, 'created_at' => now(), 'updated_at' => now()],
-            ]);
+            foreach ([$filterId, $propTypeFilterId, $ecoFilterId] as $attachedFilterId) {
+                $this->attachFilterToRate($attachedFilterId, $conceptRateId);
+            }
             $filterCount += 3;
         }
 
@@ -2824,10 +2822,11 @@ class MigrateDFU extends Command
     }
 
     /**
-     * Inserts a Concept + its single ConceptRate from a flat array (identity
-     * fields alongside value/period fields). Returns the Concept id —
-     * callers attaching caps (Concept-scoped) can use it directly; callers
-     * attaching filters must look up the ConceptRate id via `concept_id`.
+     * Creates (or, on a re-run, updates in place) the Concept for a statute and type
+     * together with its single ConceptRate from a flat array (identity fields
+     * alongside value/period fields). Returns the Concept id — callers attaching
+     * caps (Concept-scoped) can use it directly; callers attaching filters must
+     * look up the ConceptRate id via `concept_id`.
      */
     private function insertConcept(array $data): ?int
     {
@@ -2839,13 +2838,29 @@ class MigrateDFU extends Command
         $rateData = array_intersect_key($data, array_flip($rateFields));
         $conceptData = array_diff_key($data, array_flip($rateFields));
 
-        $conceptId = DB::table('property_tax_concepts')->insertGetId($conceptData);
+        $conceptId = DB::table('property_tax_concepts')
+            ->where('statute_id', $data['statute_id'])
+            ->where('type', $data['type'])
+            ->value('id');
 
-        DB::table('property_tax_concept_rates')->insert($rateData + [
+        if ($conceptId === null) {
+            $conceptId = DB::table('property_tax_concepts')->insertGetId($conceptData);
+        } else {
+            DB::table('property_tax_concepts')->where('id', $conceptId)->update(Arr::except($conceptData, ['created_at']));
+        }
+
+        $rateId = DB::table('property_tax_concept_rates')->where('concept_id', $conceptId)->orderBy('id')->value('id');
+        $rateRow = $rateData + [
             'concept_id' => $conceptId,
             'created_at' => $conceptData['created_at'] ?? now(),
             'updated_at' => $conceptData['updated_at'] ?? now(),
-        ]);
+        ];
+
+        if ($rateId === null) {
+            DB::table('property_tax_concept_rates')->insert($rateRow);
+        } else {
+            DB::table('property_tax_concept_rates')->where('id', $rateId)->update(Arr::except($rateRow, ['created_at']));
+        }
 
         return $conceptId;
     }
@@ -2856,15 +2871,39 @@ class MigrateDFU extends Command
             return;
         }
 
+        $this->applyCapToConcept($conceptId, 'prev_amount_percentage', $percentage, $createdAt, $updatedAt);
+    }
+
+    /**
+     * Gives the concept a cap of this type, or updates the percentage of the one it
+     * already has (a re-run), so each concept owns its caps and editing one never
+     * touches another statute's.
+     */
+    private function applyCapToConcept(int $conceptId, string $type, float $percentage, mixed $createdAt, mixed $updatedAt): void
+    {
+        $values = json_encode([$percentage]);
+
+        $capId = DB::table('property_tax_concept_applied_caps as applied')
+            ->join('property_tax_concept_caps as cap', 'cap.id', '=', 'applied.concept_cap_id')
+            ->where('applied.concept_id', $conceptId)
+            ->where('cap.type', $type)
+            ->value('cap.id');
+
+        if ($capId !== null) {
+            DB::table('property_tax_concept_caps')->where('id', $capId)->update(['values' => $values, 'updated_at' => $updatedAt]);
+
+            return;
+        }
+
         $capId = DB::table('property_tax_concept_caps')->insertGetId([
-            'type' => 'prev_amount_percentage',
-            'values' => json_encode([$percentage]),
+            'type' => $type,
+            'values' => $values,
             'deleted_at' => null,
             'created_at' => $createdAt,
             'updated_at' => $updatedAt,
         ]);
 
-        DB::table('property_tax_concept_applied_caps')->insertOrIgnore([
+        DB::table('property_tax_concept_applied_caps')->insert([
             'concept_cap_id' => $capId,
             'concept_id' => $conceptId,
             'created_at' => now(),
@@ -2878,45 +2917,14 @@ class MigrateDFU extends Command
             return;
         }
 
-        $law44Id = DB::table('property_tax_concept_caps')->insertGetId([
-            'type' => 'law44_of_1990',
-            'values' => json_encode([$percentage]),
-            'deleted_at' => null,
-            'created_at' => $createdAt,
-            'updated_at' => $updatedAt,
-        ]);
-
-        $law1995Id = DB::table('property_tax_concept_caps')->insertGetId([
-            'type' => 'law1995_of_2019',
-            'values' => json_encode([$percentage]),
-            'deleted_at' => null,
-            'created_at' => $createdAt,
-            'updated_at' => $updatedAt,
-        ]);
-
         $conceptIds = DB::table('property_tax_concepts')
             ->where('statute_id', $statuteId)
             ->where('type', 'property')
             ->pluck('id');
 
-        $modifiers = [];
         foreach ($conceptIds as $conceptId) {
-            $modifiers[] = [
-                'concept_cap_id' => $law44Id,
-                'concept_id' => $conceptId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-            $modifiers[] = [
-                'concept_cap_id' => $law1995Id,
-                'concept_id' => $conceptId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        }
-
-        if (! empty($modifiers)) {
-            DB::table('property_tax_concept_applied_caps')->insertOrIgnore($modifiers);
+            $this->applyCapToConcept($conceptId, 'law44_of_1990', $percentage, $createdAt, $updatedAt);
+            $this->applyCapToConcept($conceptId, 'law1995_of_2019', $percentage, $createdAt, $updatedAt);
         }
     }
 
@@ -2949,6 +2957,23 @@ class MigrateDFU extends Command
                 createdAt: $statute->created_at ?? now(),
                 updatedAt: $statute->updated_at ?? now(),
             );
+        }
+    }
+
+    private function attachFilterToRate(int $filterId, int $conceptRateId): void
+    {
+        $attached = DB::table('property_tax_concept_rate_applied_filters')
+            ->where('concept_rate_filter_id', $filterId)
+            ->where('concept_rate_id', $conceptRateId)
+            ->exists();
+
+        if (! $attached) {
+            DB::table('property_tax_concept_rate_applied_filters')->insert([
+                'concept_rate_filter_id' => $filterId,
+                'concept_rate_id' => $conceptRateId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
     }
 
