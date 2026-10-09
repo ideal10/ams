@@ -263,6 +263,40 @@ Current target models:
 - `PropertyOwner`;
 - settings models as needed.
 
+### Running `migrate:dfu`
+
+```bash
+vendor/bin/sail artisan migrate:dfu \
+  --central-db=<v0.1 central database> --source-host=<host> --source-user=<user> --source-password=<password>
+```
+
+- **Modes.** `--central-db` migrates every v0.1 tenant (`--only-v1-tenant=<uuid>` limits it to one);
+  `--tenant=<v0.2 id> --source-db=<v0.1 tenant database>` migrates one already-created tenant.
+  `--remigrate` / `--remigrate-all` drop and recreate the tenant database(s) first (asks for
+  confirmation, or `--force`); the v0.1 source is validated before anything is dropped.
+- **The source is only read.** Point the command at a copy of the v0.1 databases, with a user that cannot
+  write. The source connection runs in a UTC session. A v0.1 tenant's source database name comes from the
+  `tenancy_db_name` stored in its central row; `--source-db-prefix` is only a fallback.
+- **Safe to re-run.** Every table is written by natural key and keeps its ids (users, properties, records,
+  assessments, settings), so a second run changes nothing. Owners and assessment details are replaced
+  per property / assessment because nothing references them.
+- **Result and exit code.** A central run prints one line per tenant (`OK`, `WARN`, `FAILED`, `SKIPPED`)
+  and `--json=<path>` writes the same data. Exit code `0` is clean, `2` means everything migrated but warnings
+  were logged (`dfu_migration_log`), `1` means a section failed or a tenant failed or was skipped. A failure
+  in one tenant never stops the others.
+- **Timestamps.** v0.1 wrote Bogota wall-clock time until the server migration of 2025-03-04/05, true UTC
+  until 2026-05-08, and Bogota wall-clock again from 2026-05-09. Event timestamps are converted by the era
+  they fall in; an invoice that proves a different offset through its own `pague_hasta` uses that one. IGAC
+  business dates (owner records) are kept as dates. Deadlines (`due_date`, clearance `valid_until`) are stored as
+  the end of the Bogota day.
+- **Conversions that are not 1:1** (decided with the owner): settings deleted in v0.1 are imported inactive;
+  the national interest discount applies from the year v0.1 put it in force and is chosen by the calculation
+  year; invoices cover only the vigencias v0.1 flagged `selected`; the administrative charge is kept out of the
+  assessment totals; payment history is imported for reference only and never changes paid status; persuasive
+  notices are imported staff-only without a due date, prior-years summary, barcode or administrative charge;
+  clearances and forgiveness keep their v0.1 numbers; the law caps carry the exempt destinations (`R`, `S`)
+  in their values so a different list is a data edit.
+
 ## Data Change Checklist
 
 Before changing database shape:
