@@ -1070,6 +1070,64 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
+    private function capContextForDestination(?string $code): array
+    {
+        $rate = (new Concept([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]))->withResolvedRate(new ConceptRate(['value' => 10, 'divisor' => 1000]));
+
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $prevResult = new AssessmentCalculationResult(
+            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
+                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
+            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
+        );
+
+        $context = new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 50.0, 'economic_destination_code' => $code]),
+            statute: new Statute(['name' => 'Test']), concepts: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+        );
+
+        return [$rate, $context];
+    }
+
+    public function test_law44_skips_the_destinations_listed_in_its_values(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('R');
+
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law44of1990($value, [80, ['R', 'S']], $rate, $context));
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+    }
+
+    public function test_law44_still_caps_every_destination_when_its_values_list_none(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('R');
+
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
+    }
+
+    public function test_law1995_exempt_destinations_can_be_changed_through_its_values(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('R');
+
+        // R no longer exempt, e.g. exempting the lot types the law names (Q and R) is a data edit.
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80, ['Q']], $rate, $context));
+
+        [$rate, $context] = $this->capContextForDestination('Q');
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80, ['Q']], $rate, $context));
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // LAW 1995 OF 2019 CAP
     // ═══════════════════════════════════════════════════════════════════════

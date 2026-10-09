@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Callables\Treasury\PropertyTax\ConceptCapCallables;
 use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
 use App\Private\Models\Treasury\PropertyTax\ConceptCap;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +38,26 @@ class ConceptCapController extends Controller
         ]);
     }
 
+    /**
+     * The cap's values: the percentage, plus the exempt destination codes when given. An update that
+     * does not mention them keeps the ones the cap already has (e.g. from the DFU import).
+     *
+     * @param  array<int, mixed>|null  $current
+     * @return array<int, mixed>
+     */
+    private function capValues(Request $request, ?array $current = null): array
+    {
+        $values = [(float) $request->input('percentage')];
+
+        if ($request->has('exempt_destination_codes')) {
+            $values[] = array_values($request->input('exempt_destination_codes') ?? []);
+        } elseif (isset($current[1])) {
+            $values[] = $current[1];
+        }
+
+        return $values;
+    }
+
     public function create(): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
@@ -50,11 +71,13 @@ class ConceptCapController extends Controller
             'type' => 'required|string|in:'.implode(',', array_column(ConceptCapType::cases(), 'value')),
             'percentage' => 'required|numeric|min:0',
             'priority' => 'required|integer|min:1',
+            'exempt_destination_codes' => 'nullable|array',
+            'exempt_destination_codes.*' => 'string|max:5',
         ]);
 
         ConceptCap::create([
             'type' => $request->input('type'),
-            'values' => [(float) $request->input('percentage')],
+            'values' => $this->capValues($request),
             'priority' => $request->input('priority'),
         ]);
 
@@ -75,11 +98,13 @@ class ConceptCapController extends Controller
             'type' => 'required|string|in:'.implode(',', array_column(ConceptCapType::cases(), 'value')),
             'percentage' => 'required|numeric|min:0',
             'priority' => 'required|integer|min:1',
+            'exempt_destination_codes' => 'nullable|array',
+            'exempt_destination_codes.*' => 'string|max:5',
         ]);
 
         $concept_cap->update([
             'type' => $request->input('type'),
-            'values' => [(float) $request->input('percentage')],
+            'values' => $this->capValues($request, $concept_cap->values),
             'priority' => $request->input('priority'),
         ]);
 
@@ -103,8 +128,9 @@ class ConceptCapController extends Controller
             $skippedReason = 'Sin monto del año anterior.';
         } elseif ($isNewConstruction && in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019])) {
             $skippedReason = 'Predio de nueva construcción — tope no aplica.';
-        } elseif ($type === ConceptCapType::LAW1995_OF_2019 && in_array($economicDestinationCode, ['R', 'S'], true)) {
-            $skippedReason = 'Predio residencial o VIS — Ley 1995 no aplica.';
+        } elseif (in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019], true)
+            && in_array($economicDestinationCode, ConceptCapCallables::exemptDestinationCodes($concept_cap->values, $type === ConceptCapType::LAW1995_OF_2019 ? ['R', 'S'] : []), true)) {
+            $skippedReason = 'Destino económico exento — el tope no aplica.';
         } else {
             $capAmount = match ($type) {
                 ConceptCapType::PREV_AMOUNT_PERCENTAGE => $previousAmount * ($percentage / 100),

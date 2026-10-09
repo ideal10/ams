@@ -126,6 +126,51 @@ class ConceptCapControllerTest extends TenantTestCase
         $this->assertSame(75, $cap->priority);
     }
 
+    public function test_store_keeps_the_exempt_destination_codes_in_the_cap_values(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.property_tax_settings.concept_caps.store'), [
+                'type' => ConceptCapType::LAW44_OF_1990->value,
+                'percentage' => 100,
+                'priority' => 50,
+                'exempt_destination_codes' => ['Q', 'R'],
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals([100.0, ['Q', 'R']], ConceptCap::first()->values);
+    }
+
+    public function test_update_without_exempt_codes_keeps_the_ones_the_cap_already_has(): void
+    {
+        $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [100.0, ['R', 'S']], 'priority' => 100]);
+
+        $this->actingAs($this->user, 'private')
+            ->put(route('private.treasury.property_tax_settings.concept_caps.update', $cap), [
+                'type' => ConceptCapType::LAW1995_OF_2019->value,
+                'percentage' => 35,
+                'priority' => 100,
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals([35.0, ['R', 'S']], $cap->fresh()->values);
+    }
+
+    public function test_update_can_replace_the_exempt_destination_codes(): void
+    {
+        $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [100.0, ['R', 'S']], 'priority' => 100]);
+
+        $this->actingAs($this->user, 'private')
+            ->put(route('private.treasury.property_tax_settings.concept_caps.update', $cap), [
+                'type' => ConceptCapType::LAW1995_OF_2019->value,
+                'percentage' => 100,
+                'priority' => 100,
+                'exempt_destination_codes' => ['Q', 'R'],
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals([100.0, ['Q', 'R']], $cap->fresh()->values);
+    }
+
     public function test_destroy_soft_deletes_cap(): void
     {
         $cap = ConceptCapFactory::new()->create();
