@@ -1749,6 +1749,37 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('24076000.00', $detail->appraisal_value);
     }
 
+    public function test_administrative_charge_folded_into_a_vigencia_total_is_not_charged_twice(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => [
+                'predio_id' => 1,
+                'total_liquidacion' => 10000,
+                'vigencias' => [[
+                    'vigencia' => '2026', 'predial' => 7400, 'predial_descuento' => 0, 'predial_intereses' => 0,
+                    'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+                    'cobro_recibo_caja' => 2600, 'total_liquidacion' => 10000, 'total_intereses' => 0,
+                    'descuento_intereses' => 0, 'dias_mora' => 0,
+                ]],
+            ],
+            'barcode' => ['human' => '(415)7709998105867(8020)010000000001(3900)0000010000(96)20260331'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $invoice = DB::table('property_tax_invoices')->where('consecutive', 1)->first();
+        $assessmentTotal = DB::table('property_tax_assessments_documents as document')
+            ->join('property_tax_assessments as assessment', 'assessment.id', '=', 'document.assessment_id')
+            ->where('document.document_id', $invoice->id)
+            ->value('assessment.total');
+
+        $this->assertSame('10000.00', $invoice->amount);
+        $this->assertSame('7400.00', $assessmentTotal, 'invoice amount = assessments + administrative_charge');
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone

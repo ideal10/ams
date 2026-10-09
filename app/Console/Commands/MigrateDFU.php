@@ -2395,7 +2395,9 @@ class MigrateDFU extends Command
                     ?? (($vigencia['total_intereses'] ?? 0) + ($vigencia['descuento_intereses'] ?? 0))) ?: null,
                 'total_incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0) ?: null,
                 'total_interest_discount' => (float) ($vigencia['descuento_intereses'] ?? 0) ?: null,
-                'total' => (float) ($vigencia['total_liquidacion'] ?? 0),
+                // v0.1 folds the administrative charge (`recibo_caja`) into the vigencia total; v0.2
+                // keeps it on the document, so leaving it here would charge it twice.
+                'total' => (float) ($vigencia['total_liquidacion'] ?? 0) - (float) ($vigencia['cobro_recibo_caja'] ?? 0),
                 'days_of_delay' => $diasMora > 0 ? $diasMora : null,
                 'record_id' => $record->id,
                 'statute_id' => $statute->id,
