@@ -1596,6 +1596,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         $interest = DB::table('property_tax_interest_discounts')->where('value', 80)->first();
         $this->assertFalse((bool) $interest->is_active);
         $this->assertNull($interest->deleted_at);
+        // v0.1's `hasta` is the first year the national discount is in force; it has no end.
+        $this->assertSame(2026, (int) $interest->applies_from_year);
+        $this->assertNull($interest->applies_to_year);
 
         $this->assertSame(1, DB::table('property_tax_incentive_discounts')->where('is_active', true)->count());
         $this->assertSame(1, DB::table('property_tax_incentive_discounts')->where('is_active', false)->count());
