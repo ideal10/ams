@@ -42,6 +42,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -95,6 +96,19 @@ class MigrateDFU extends Command
 
     private float $tenantStartedAt = 0.0;
 
+    /** @var array<string, int> How many records of each "property|fiscal year" this run has written so far (versions of a year can span chunks). */
+    private array $recordOccurrences = [];
+
+    /** Administrative charge found folded into the vigencias of the document being migrated. */
+    private float $foldedAdministrativeCharge = 0.0;
+
+    /** @var array<int, array<string, mixed>> Log rows waiting to be written once the section's transaction is over. */
+    private array $logBuffer = [];
+
+    private ?string $currentSection = null;
+
+    private string $runId = '';
+
     private int $batchSize = 500;
 
     /** @var array<string,string> v0.1 bigint predio_id → v0.2 ULID property_id */
@@ -141,6 +155,7 @@ class MigrateDFU extends Command
 
     public function handle(): int
     {
+        $this->runId = $this->ulid();
         $this->dryRun = (bool) $this->option('dry-run');
         $this->batchSize = (int) $this->option('batch-size');
         $this->migrationDate = Carbon::now();
@@ -157,6 +172,23 @@ class MigrateDFU extends Command
             $this->warn('[DRY RUN] No data will be written.');
         }
 
+        // Two runs at once would race on natural keys, and a reset would drop a database mid-import.
+        $lock = Cache::lock('migrate-dfu', 6 * 3600);
+        if (! $lock->get()) {
+            $this->error('Another migrate:dfu run is in progress; wait for it to finish.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            return $this->migrate();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function migrate(): int
+    {
         if ($this->option('remigrate-all')) {
             return $this->remigrateAll();
         }
@@ -349,7 +381,7 @@ class MigrateDFU extends Command
             'port' => (int) $this->option('source-port'),
             'database' => $centralDb,
             'username' => $this->option('source-user'),
-            'password' => $this->option('source-password') ?? '',
+            'password' => $this->sourcePassword(),
             'charset' => 'utf8',
             'timezone' => '+00:00',
             'prefix' => '',
@@ -415,7 +447,7 @@ class MigrateDFU extends Command
                     'port' => (int) $this->option('source-port'),
                     'database' => $sourceDb,
                     'username' => $this->option('source-user'),
-                    'password' => $this->option('source-password') ?? '',
+                    'password' => $this->sourcePassword(),
                     'charset' => 'utf8',
                     'timezone' => '+00:00',
                     'prefix' => '',
@@ -581,7 +613,7 @@ class MigrateDFU extends Command
             'port' => (int) $this->option('source-port'),
             'database' => $centralDb,
             'username' => $this->option('source-user'),
-            'password' => $this->option('source-password') ?? '',
+            'password' => $this->sourcePassword(),
             'charset' => 'utf8',
             'timezone' => '+00:00',
             'prefix' => '',
@@ -652,7 +684,7 @@ class MigrateDFU extends Command
                     'port' => (int) $this->option('source-port'),
                     'database' => $sourceDb,
                     'username' => $this->option('source-user'),
-                    'password' => $this->option('source-password') ?? '',
+                    'password' => $this->sourcePassword(),
                     'charset' => 'utf8',
                     'timezone' => '+00:00',
                     'prefix' => '',
@@ -944,7 +976,7 @@ class MigrateDFU extends Command
                 'port' => (int) $this->option('source-port'),
                 'database' => $this->option('source-db'),
                 'username' => $this->option('source-user'),
-                'password' => $this->option('source-password') ?? '',
+                'password' => $this->sourcePassword(),
                 'charset' => 'utf8',
                 'timezone' => '+00:00',
                 'prefix' => '',
@@ -974,6 +1006,11 @@ class MigrateDFU extends Command
     private function ensureMigrationLogTable(): void
     {
         if (Schema::hasTable('dfu_migration_log')) {
+            // Logs created by earlier versions of the command (or by migrate:dfu-agreements) lack the run id.
+            if (! Schema::hasColumn('dfu_migration_log', 'run_id')) {
+                Schema::table('dfu_migration_log', fn (Blueprint $table) => $table->string('run_id', 26)->nullable());
+            }
+
             return;
         }
 
@@ -985,6 +1022,7 @@ class MigrateDFU extends Command
             $table->string('v0_2_id')->nullable();
             $table->string('status')->default('ok');
             $table->text('message')->nullable();
+            $table->string('run_id', 26)->nullable();
             $table->timestamp('created_at')->nullable();
             $table->index('section');
             $table->index('entity');
@@ -1949,6 +1987,7 @@ class MigrateDFU extends Command
     private function migratePropertyRecords(array $caps): void
     {
         $this->info('  → Migrating predio_avaluos + predio_informacions → property_records...');
+        $this->recordOccurrences = [];
         $count = 0;
         $skipCount = 0;
         $warnCount = 0;
@@ -2166,12 +2205,11 @@ class MigrateDFU extends Command
             ->groupBy(fn (object $record) => $record->property_id.'|'.$record->fiscal_year)
             ->map(fn (Collection $records) => $records->pluck('id')->all());
 
-        $taken = [];
-
         foreach ($rows as &$row) {
             $key = $row['property_id'].'|'.$row['fiscal_year'];
-            $row['id'] = $existing[$key][$taken[$key] ?? 0] ?? $row['id'];
-            $taken[$key] = ($taken[$key] ?? 0) + 1;
+            $occurrence = $this->recordOccurrences[$key] ?? 0;
+            $row['id'] = $existing[$key][$occurrence] ?? $row['id'];
+            $this->recordOccurrences[$key] = $occurrence + 1;
         }
 
         return $rows;
@@ -2256,11 +2294,12 @@ class MigrateDFU extends Command
         $invoiceCount = 0;
         $assessmentCount = 0;
         $barcodeMismatches = [];
+        $withoutAssessments = [];
 
         DB::connection($this->src)
             ->table('factura_predials')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($rows) use (&$invoiceCount, &$assessmentCount, &$barcodeMismatches) {
+            ->chunk($this->batchSize, function ($rows) use (&$invoiceCount, &$assessmentCount, &$barcodeMismatches, &$withoutAssessments) {
                 foreach ($rows as $row) {
                     $data = json_decode($row->data, true) ?? [];
 
@@ -2326,17 +2365,27 @@ class MigrateDFU extends Command
                             ],
                         );
 
-                        $assessmentCount += $this->createAssessmentsFromVigencias(
+                        $created = $this->createAssessmentsFromVigencias(
                             vigencias: $vigencias,
                             predioId: (int) ($liquidacion['predio_id'] ?? 0),
                             assessableType: 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice',
                             assessableId: $invoiceId,
                             createdAt: $this->legacyTime($row->created_at, offsetHours: $offsetHours),
                         );
+                        $assessmentCount += $created;
+                        $this->syncDocumentAdministrativeCharge('property_tax_invoices', $invoiceId);
+
+                        if ($created < count($years)) {
+                            $withoutAssessments[] = $row->id;
+                        }
 
                         if ($dueDate === null) {
                             // Load assessments as Eloquent models for the resolver
-                            $eloquentAssessments = Assessment::where('assessable_id', $invoiceId)
+                            $eloquentAssessments = Assessment::query()
+                                ->whereIn('id', DB::table('property_tax_assessments_documents')
+                                    ->where('document_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice')
+                                    ->where('document_id', $invoiceId)
+                                    ->select('assessment_id'))
                                 ->with('incentive_discount')
                                 ->get()
                                 ->all();
@@ -2361,6 +2410,8 @@ class MigrateDFU extends Command
         if ($barcodeMismatches !== []) {
             $this->addWarning('property_tax_invoices', 0, count($barcodeMismatches).' invoice(s) whose total differs from the amount in their barcode, e.g. '.implode(', ', array_slice($barcodeMismatches, 0, 5)));
         }
+
+        $this->warnAboutDocumentsWithoutAssessments('property_tax_invoices', $withoutAssessments);
 
         $this->recordStat('property_tax_invoices', $invoiceCount);
         $this->recordStat('property_tax_invoices_assessments', $assessmentCount);
@@ -2609,6 +2660,7 @@ class MigrateDFU extends Command
         mixed $createdAt,
     ): int {
         $count = 0;
+        $this->foldedAdministrativeCharge = 0.0;
         $propertyUlid = $this->predioIdMap[(string) $predioId] ?? null;
 
         if (! $propertyUlid) {
@@ -2659,6 +2711,9 @@ class MigrateDFU extends Command
 
             // v0.1's `predial` is already net of `predial_descuento` (and floored at the minimum),
             // while a v0.2 detail's `value` is the amount before the incentive discount.
+            $foldedCharge = $this->foldedAdministrativeCharge($vigencia);
+            $this->foldedAdministrativeCharge += $foldedCharge;
+
             $predial = (float) ($vigencia['predial'] ?? 0);
             $predialDiscount = (float) ($vigencia['predial_descuento'] ?? 0);
             $predialBeforeDiscount = $predial + $predialDiscount;
@@ -2681,7 +2736,7 @@ class MigrateDFU extends Command
                 'total_interest_discount' => (float) ($vigencia['descuento_intereses'] ?? 0) ?: null,
                 // v0.1 folds the administrative charge (`recibo_caja`) into the vigencia total; v0.2
                 // keeps it on the document, so leaving it here would charge it twice.
-                'total' => (float) ($vigencia['total_liquidacion'] ?? 0) - (float) ($vigencia['cobro_recibo_caja'] ?? 0),
+                'total' => (float) ($vigencia['total_liquidacion'] ?? 0) - $foldedCharge,
                 'days_of_delay' => $diasMora > 0 ? $diasMora : null,
                 'record_id' => $record->id,
                 'statute_id' => $statute->id,
@@ -2759,6 +2814,54 @@ class MigrateDFU extends Command
         }
 
         return $count;
+    }
+
+    /**
+     * A document's administrative charge is what v0.1 billed inside its vigencias (see
+     * foldedAdministrativeCharge()), not the statute's current charge: v0.2 adds the document's charge to
+     * its assessments, so the two together reproduce the amount v0.1 billed.
+     */
+    private function syncDocumentAdministrativeCharge(string $table, string $documentId): void
+    {
+        DB::table($table)->where('id', $documentId)->update([
+            'administrative_charge' => $this->foldedAdministrativeCharge > 0 ? $this->foldedAdministrativeCharge : null,
+        ]);
+    }
+
+    /**
+     * @param  array<int, int|string>  $documentIds
+     */
+    private function warnAboutDocumentsWithoutAssessments(string $table, array $documentIds): void
+    {
+        if ($documentIds !== []) {
+            $this->addWarning($table, 0, count($documentIds).' document(s) with billed years that got no assessment (the property has no record for that year, or no statute covers it); amount and years were kept, e.g. #'.implode(', #', array_slice($documentIds, 0, 5)));
+        }
+    }
+
+    /**
+     * v0.1 folds the administrative charge (`recibo_caja`) into every vigencia total, whether or not the
+     * vigencia carries a `cobro_recibo_caja` key. The amount is only trusted when it is the demonstrable
+     * difference between the vigencia total and its own components (net predial, surcharges, net
+     * interest), so a charge is never taken out of a total that did not contain it.
+     *
+     * @param  array<string, mixed>  $vigencia
+     */
+    private function foldedAdministrativeCharge(array $vigencia): float
+    {
+        $declared = (float) ($vigencia['cobro_recibo_caja'] ?? 0);
+        $statuteCharge = (float) ($vigencia['estatuto']['recibo_caja'] ?? 0);
+        $components = (float) ($vigencia['predial'] ?? 0) + (float) ($vigencia['bomberil'] ?? 0)
+            + (float) ($vigencia['ambiental'] ?? 0) + (float) ($vigencia['alumbrado'] ?? 0)
+            + (float) ($vigencia['total_intereses'] ?? 0);
+        $residual = (float) ($vigencia['total_liquidacion'] ?? 0) - $components;
+
+        foreach (array_filter([$declared, $statuteCharge]) as $candidate) {
+            if (abs($residual - $candidate) <= 1) {
+                return $candidate;
+            }
+        }
+
+        return $declared;
     }
 
     /**
@@ -2941,11 +3044,12 @@ class MigrateDFU extends Command
         $this->info('  → Migrating estado_cuentas → property_tax_account_statements...');
         $count = 0;
         $assessmentCount = 0;
+        $withoutAssessments = [];
 
         DB::connection($this->src)
             ->table('estado_cuentas')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($rows) use (&$count, &$assessmentCount) {
+            ->chunk($this->batchSize, function ($rows) use (&$count, &$assessmentCount, &$withoutAssessments) {
                 foreach ($rows as $row) {
                     $stmtData = json_decode($row->data, true) ?? [];
                     $stmtLiquidacion = $stmtData['liquidacion'] ?? [];
@@ -2985,17 +3089,25 @@ class MigrateDFU extends Command
                             ]
                         );
 
-                        $assessmentCount += $this->createAssessmentsFromVigencias(
+                        $created = $this->createAssessmentsFromVigencias(
                             vigencias: $stmtVigencias,
                             predioId: $stmtPredioId,
                             assessableType: 'App\\Private\\Models\\Treasury\\PropertyTax\\AccountStatement',
                             assessableId: $stmtId,
                             createdAt: $this->legacyTime($row->created_at),
                         );
+                        $assessmentCount += $created;
+                        $this->syncDocumentAdministrativeCharge('property_tax_account_statements', $stmtId);
+
+                        if ($created < count($years)) {
+                            $withoutAssessments[] = $row->id;
+                        }
                     }
                     $count++;
                 }
             });
+
+        $this->warnAboutDocumentsWithoutAssessments('property_tax_account_statements', $withoutAssessments);
 
         $this->recordStat('property_tax_account_statements', $count);
         $this->recordStat('property_tax_account_statements_assessments', $assessmentCount);
@@ -3326,6 +3438,22 @@ class MigrateDFU extends Command
             $this->addWarning('integrity', 'properties', "Count mismatch exceeds 5%: src={$srcCount} tgt={$tgtCount}");
         }
 
+        // Check 7: an assessment's detail lines add up to its total (v0.1 sometimes stored totals that do not
+        // follow from its own components; those are kept as billed and listed here).
+        $unbalanced = DB::table('property_tax_assessments as assessment')
+            ->joinSub(
+                DB::table('property_tax_assessment_details')->selectRaw('assessment_id, SUM(total) AS details_total')->groupBy('assessment_id'),
+                'detail',
+                'detail.assessment_id',
+                '=',
+                'assessment.id'
+            )
+            ->whereRaw('ABS(assessment.total - detail.details_total) > 1')
+            ->pluck('assessment.id');
+        if ($unbalanced->isNotEmpty()) {
+            $this->addWarning('integrity', 'assessment_details', $unbalanced->count().' assessment(s) whose detail lines do not add up to their total (inconsistent v0.1 figures, kept as billed), e.g. '.$unbalanced->take(5)->implode(', '));
+        }
+
         // Check 6: interest_rates count
         $srcIR = DB::connection($this->src)->table('interes')->count();
         $tgtIR = DB::table('interest_rates')->count();
@@ -3344,6 +3472,7 @@ class MigrateDFU extends Command
     {
         $this->info('');
         $this->info("── {$label} ──────────────────────────");
+        $this->currentSection = $label;
         try {
             if (! $this->dryRun) {
                 DB::transaction($fn);
@@ -3356,6 +3485,9 @@ class MigrateDFU extends Command
             $this->error("  ✗ Section failed: {$e->getMessage()}");
             $this->addWarning($label, 'section', $e->getMessage());
             Log::error("DFU section '{$label}' failed", ['exception' => $e]);
+        } finally {
+            $this->flushLog();
+            $this->currentSection = null;
         }
     }
 
@@ -3613,28 +3745,60 @@ class MigrateDFU extends Command
         return 'pending';
     }
 
+    /**
+     * `--source-password` shows up in the process list and shell history, so the password can also come
+     * from the DFU_SOURCE_PASSWORD environment variable.
+     */
+    private function sourcePassword(): string
+    {
+        return (string) ($this->option('source-password') ?? env('DFU_SOURCE_PASSWORD', ''));
+    }
+
     private function sourceHasTable(string $table): bool
     {
         return DB::connection($this->src)->getSchemaBuilder()->hasTable($table);
     }
 
-    private function addWarning(string $entity, $id, string $message): void
+    private function addWarning(string $entity, mixed $id, string $message): void
     {
         $this->warnings[] = compact('entity', 'id', 'message');
         if ($this->getOutput()->isVerbose()) {
             $this->warn("    ⚠ [{$entity}#{$id}] {$message}");
         }
         if (! $this->dryRun) {
-            DB::table('dfu_migration_log')->insert([
-                'section' => $entity,
+            // Written once the section's transaction is over, so a rolled-back section does not erase them.
+            $this->logBuffer[] = [
+                'section' => $this->currentSection ?? $entity,
                 'entity' => $entity,
                 'v0_1_id' => (string) $id,
                 'v0_2_id' => null,
                 'status' => 'warning',
                 'message' => $message,
+                'run_id' => $this->runId,
                 'created_at' => now(),
-            ]);
+            ];
         }
+    }
+
+    /**
+     * Write the buffered warnings to the tenant's migration log. A log failure must never fail the
+     * migration itself, so it is reported and the run continues.
+     */
+    private function flushLog(): void
+    {
+        if ($this->logBuffer === []) {
+            return;
+        }
+
+        try {
+            DB::table('dfu_migration_log')->insert($this->logBuffer);
+        } catch (Throwable $e) {
+            $rows = count($this->logBuffer);
+            Log::error('DFU could not write its migration log', ['exception' => $e, 'rows' => $rows]);
+            $this->error("  ✗ Could not write {$rows} warning(s) to dfu_migration_log: {$e->getMessage()}");
+        }
+
+        $this->logBuffer = [];
     }
 
     private function logInfo(string $message, array $context = []): void
@@ -3652,6 +3816,8 @@ class MigrateDFU extends Command
 
     private function printSummary(): void
     {
+        $this->flushLog();
+
         $this->info('');
         $this->info('═══════════════════════════════════════════════════════');
         $this->info('MIGRATION SUMMARY');
