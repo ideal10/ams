@@ -1551,6 +1551,36 @@ class MigrateDFUCommandTest extends TenantTestCase
         );
     }
 
+    public function test_statute_starting_interest_after_the_incentive_window_stores_the_following_month(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estatutos')->update(['inicio_anio' => 0]);
+        $this->src()->table('descuentos')->insert([
+            ['es_nacional' => 0, 'hasta' => 3, 'porcentaje' => 15, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['es_nacional' => 0, 'hasta' => 6, 'porcentaje' => 5, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            // v0.1 ignores soft-deleted discounts when it finds the last window.
+            ['es_nacional' => 0, 'hasta' => 9, 'porcentaje' => 1, 'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statute = DB::table('property_tax_statutes')->first();
+        $this->assertSame(7, (int) $statute->interest_start_month);
+        $this->assertSame((int) $statute->applies_from_year, (int) $statute->interest_start_year);
+    }
+
+    public function test_statute_without_an_incentive_window_keeps_interest_starting_in_january(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estatutos')->update(['inicio_anio' => 0]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statute = DB::table('property_tax_statutes')->first();
+        $this->assertSame(1, (int) $statute->interest_start_month);
+        $this->assertNull($statute->interest_start_year);
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone

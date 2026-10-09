@@ -1148,7 +1148,20 @@ class MigrateDFU extends Command
         $rows = DB::connection($this->src)->table('estatutos')->get();
         $count = 0;
 
+        // v0.1 (Descuento::getLastDescuentoIncentivo, soft-deletes honored): statutes with
+        // inicio_anio=0 charge interest from the month after the last incentive window closes.
+        $lastIncentiveMonth = DB::connection($this->src)->table('descuentos')
+            ->where('es_nacional', 0)
+            ->whereNull('deleted_at')
+            ->max('hasta');
+
         foreach ($rows as $row) {
+            $startsAfterIncentiveWindow = ! ($row->inicio_anio ?? 1) && $lastIncentiveMonth !== null;
+            if ($startsAfterIncentiveWindow && $lastIncentiveMonth >= 12) {
+                $this->addWarning('estatutos', $row->id, "Incentive window ends in month {$lastIncentiveMonth}; interest start falls in the next year and was kept at month 1.");
+                $startsAfterIncentiveWindow = false;
+            }
+
             // Validate recibo_caja range
             $adminCharge = $row->recibo_caja;
             if ($adminCharge < 0 || $adminCharge > 1_000_000) {
@@ -1166,8 +1179,8 @@ class MigrateDFU extends Command
                         'applies_to_month' => null,
                         'administrative_charge' => $adminCharge,
                         'has_incentive_discount_on_debt' => (bool) $row->descuento_incentivo_deuda,
-                        'interest_start_month' => $row->inicio_anio ?? 1,
-                        'interest_start_year' => null,
+                        'interest_start_month' => $startsAfterIncentiveWindow ? (int) $lastIncentiveMonth + 1 : 1,
+                        'interest_start_year' => $startsAfterIncentiveWindow ? $row->vigencia_desde : null,
                         'round_to_thousands' => property_exists($row, 'redondeo_miles') ? (bool) $row->redondeo_miles : false,
                         'deleted_at' => $row->deleted_at ?? null,
                         'created_at' => $row->created_at ?? now(),
