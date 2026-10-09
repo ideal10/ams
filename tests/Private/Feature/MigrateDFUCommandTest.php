@@ -1813,6 +1813,16 @@ class MigrateDFUCommandTest extends TenantTestCase
         );
     }
 
+    public function test_law_caps_run_in_order_law44_first(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $priorities = DB::table('property_tax_concept_caps')->whereIn('type', ['law44_of_1990', 'law1995_of_2019'])->pluck('priority', 'type');
+        $this->assertLessThan($priorities['law1995_of_2019'], $priorities['law44_of_1990']);
+    }
+
     public function test_statute_starting_interest_after_the_incentive_window_stores_the_following_month(): void
     {
         $this->seedFullSourceData();

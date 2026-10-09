@@ -84,6 +84,13 @@ class MigrateDFU extends Command
      */
     private const LAW_CAP_EXEMPT_DESTINATIONS = ['R', 'S'];
 
+    /**
+     * Caps run in ascending priority; Law 1995 builds on Law 44, which must therefore run first.
+     *
+     * @var array<string, int>
+     */
+    private const CAP_PRIORITIES = ['law44_of_1990' => 10, 'law1995_of_2019' => 20];
+
     /** @var string Source DB connection name */
     private string $src = 'dfu_source';
 
@@ -3588,7 +3595,7 @@ class MigrateDFU extends Command
             ->value('cap.id');
 
         if ($capId !== null) {
-            DB::table('property_tax_concept_caps')->where('id', $capId)->update(['values' => $values, 'updated_at' => $updatedAt]);
+            DB::table('property_tax_concept_caps')->where('id', $capId)->update(['values' => $values, 'priority' => self::CAP_PRIORITIES[$type] ?? 100, 'updated_at' => $updatedAt]);
 
             return;
         }
@@ -3596,6 +3603,7 @@ class MigrateDFU extends Command
         $capId = DB::table('property_tax_concept_caps')->insertGetId([
             'type' => $type,
             'values' => $values,
+            'priority' => self::CAP_PRIORITIES[$type] ?? 100,
             'deleted_at' => null,
             'created_at' => $createdAt,
             'updated_at' => $updatedAt,

@@ -77,6 +77,18 @@ class PropertyTaxCalculationContextResolver
             }
         }
 
+        // A statute without an explicit interest start (what v0.1's `inicio_anio=1` becomes) charged late
+        // interest on the open year only once no incentive window was open: while one is, the year gets
+        // the discount and no interest. A statute that sets its interest start keeps that start.
+        if (
+            $statute->interest_start_year === null &&
+            $interest_enabled &&
+            $incentive_discount_enabled &&
+            $this->resolveIncentiveDiscount($record, $now) !== null
+        ) {
+            $interest_enabled = false;
+        }
+
         // Guard: interest and incentive discounts are mutually exclusive.
         // When interest applies the incentive window has closed, so block discounts
         // before they are resolved to avoid reducing the base amount interest runs on.
@@ -200,6 +212,12 @@ class PropertyTaxCalculationContextResolver
 
         foreach ($concept_rates as $concept_rate) {
             $concept = $concept_rate->concept;
+
+            // The property concept's rate is resolved on its own (resolvePropertyRate()); letting its overlapping
+            // rate cards compete here would make a property uncalculable even for a closed, recorded year.
+            if ($concept->type === 'property') {
+                continue;
+            }
 
             if ($this->conceptApplies($concept_rate, $record)) {
                 $duplicate = collect($applicable_concepts)->first(fn ($c) => $c->type === $concept->type);

@@ -87,6 +87,16 @@ class ConceptCapCallables
     }
 
     /**
+     * A cap is measured against the previous year's net amount. Without one, or when it was zero, there
+     * is nothing to cap against (v0.1 required the baseline to be greater than zero); capping to a zero
+     * baseline would zero out the year and carry the zero forward.
+     */
+    protected static function isUsableBaseline(Money|false $prevDetailNetValue): bool
+    {
+        return $prevDetailNetValue !== false && $prevDetailNetValue->isPositive();
+    }
+
+    /**
      * Whether Law 44 of 1990 actually capped the previous fiscal year's detail of this concept (it
      * is then recorded among that detail's applied caps). Law 1995 builds on it: it only joins in
      * the year after Law 44 bound, and a year in which Law 44 did not bind starts the sequence over.
@@ -118,7 +128,7 @@ class ConceptCapCallables
     {
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
@@ -138,7 +148,7 @@ class ConceptCapCallables
     {
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
@@ -177,7 +187,7 @@ class ConceptCapCallables
 
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
@@ -221,7 +231,7 @@ class ConceptCapCallables
 
         $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
 
-        if (empty($values) || ! is_numeric($values[0]) || ! $prevDetailNetValue) {
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
             return false;
         }
 
