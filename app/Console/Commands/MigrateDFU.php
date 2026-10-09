@@ -2122,14 +2122,11 @@ class MigrateDFU extends Command
                     if ($billedAmount !== null && abs($billedAmount - $amount) > 1) {
                         $barcodeMismatches[] = "#{$row->id} ({$amount} vs barcode {$billedAmount})";
                     }
-                    $dueDate = $data['pague_hasta'] ?? null;
-
-                    // If pague_hasta is absent or more than 10 years in the past, fall back to resolver
-                    if ($dueDate !== null) {
-                        $parsedDate = Carbon::parse($dueDate);
-                        if ($parsedDate->lt($this->migrationDate->copy()->subYears(10))) {
-                            $dueDate = null; // treat as invalid, fall back
-                        }
+                    // Absent, unparseable (v0.1 wrote e.g. April 31st) or more than 10 years in the past:
+                    // fall back to the resolver.
+                    $dueDate = $this->legacyDeadlineDay($data['pague_hasta'] ?? null);
+                    if ($dueDate !== null && Carbon::parse($dueDate)->lt($this->migrationDate->copy()->subYears(10))) {
+                        $dueDate = null;
                     }
 
                     if (! $this->dryRun) {
@@ -2204,6 +2201,46 @@ class MigrateDFU extends Command
         $this->recordStat('property_tax_invoices', $invoiceCount);
         $this->recordStat('property_tax_invoices_assessments', $assessmentCount);
         $this->info("    ✓ {$invoiceCount} invoices, {$assessmentCount} assessments");
+    }
+
+    /**
+     * Parse a v0.1 ISO-8601 timestamp (it carries its own offset: `Z` or `-05:00`) and express it in
+     * Bogota local time, the zone the municipalities' deadlines are defined in. Null when the value
+     * is empty or not a real date (v0.1 wrote impossible days such as April 31st).
+     */
+    private function legacyBogotaTime(mixed $iso): ?Carbon
+    {
+        if (! is_string($iso) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})T/', $iso, $date) || ! checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
+            return null;
+        }
+
+        return Carbon::parse($iso)->setTimezone('America/Bogota');
+    }
+
+    /**
+     * v0.1's `pague_hasta` is an instant, often 04:59:59Z, which is 23:59:59 of the *previous* day in
+     * Bogota. The deadline is the end of the Bogota day it falls on, stored the way v0.2 stores
+     * deadlines (a date at 23:59:59, see PropertyTaxDueDateResolver).
+     */
+    private function legacyDeadlineDay(mixed $iso): ?string
+    {
+        return $this->legacyBogotaTime($iso)?->endOfDay()->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * v0.1 certificates ran to the end of the year, written either as `...-12-31T23:59:59-05:00` or
+     * as the same instant in UTC (`...-01-01T04:59:59Z`, which reads as the next year). Both end at
+     * 23:59:59 Bogota time on the last day, so both are stored as that wall-clock time.
+     */
+    private function legacyValidUntil(mixed $iso): ?string
+    {
+        $local = $this->legacyBogotaTime($iso);
+
+        if ($local === null) {
+            return is_string($iso) && $iso !== '' ? $iso : null;
+        }
+
+        return ($local->hour === 23 && $local->minute === 59 ? $local->endOfDay() : $local)->format('Y-m-d H:i:s');
     }
 
     /**
@@ -2652,7 +2689,7 @@ class MigrateDFU extends Command
                         'id' => $this->stableId('property_tax_clearance_certificates', ['consecutive' => $row->id]),
                         'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                         'consecutive' => $row->id,
-                        'valid_until' => $data['hasta'] ?? null,
+                        'valid_until' => $this->legacyValidUntil($data['hasta'] ?? null),
                         'purpose' => $data['concepto'] ?? null,
                         'ip' => $row->ip ?? null,
                         'deleted_at' => $row->deleted_at ?? null,

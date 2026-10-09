@@ -1818,6 +1818,59 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertNull(DB::table('property_tax_invoices')->where('consecutive', 1)->value('paid_at'));
     }
 
+    public function test_legacy_deadlines_become_the_end_of_the_bogota_day(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estado_cuentas')->delete();
+        $this->src()->table('factura_predials')->delete();
+        $invoice = fn (int $id, string $paidUntil) => [
+            'id' => $id, 'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode([
+                'liquidacion' => ['predio_id' => 1, 'total_liquidacion' => 0, 'vigencias' => []],
+                'barcode' => ['human' => ''], 'pague_hasta' => $paidUntil, 'factura_pagada' => false,
+            ]),
+        ];
+        $this->src()->table('factura_predials')->insert([
+            // 04:59:59Z is 23:59:59 of the previous day in Bogota.
+            $invoice(1, '2026-03-31T04:59:59.999999Z'),
+            // Bogota midnight of a day.
+            $invoice(2, '2026-03-31T05:00:00.000000Z'),
+            // An instant in the afternoon (UTC) is the same day in Bogota.
+            $invoice(3, '2026-03-31T14:05:32.000000Z'),
+            // v0.1 wrote an impossible date once.
+            $invoice(4, '2026-04-31T04:59:59.999999Z'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $due = fn (int $consecutive) => DB::table('property_tax_invoices')->where('consecutive', $consecutive)->value('due_date');
+        $this->assertSame('2026-03-30 23:59:59', $due(1));
+        $this->assertSame('2026-03-31 23:59:59', $due(2));
+        $this->assertSame('2026-03-31 23:59:59', $due(3));
+        $this->assertNotSame('2026-05-01 23:59:59', $due(4), 'an impossible date must not roll over into the next month');
+    }
+
+    public function test_clearance_validity_is_normalised_to_the_end_of_the_year_in_bogota_time(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->delete();
+        $certificate = fn (int $id, string $until) => [
+            'id' => $id, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode(['id' => 1, 'hasta' => $until, 'concepto' => 'Venta']),
+        ];
+        $this->src()->table('paz_y_salvos')->insert([
+            $certificate(1, '2024-12-31T23:59:59.999999-05:00'),
+            $certificate(2, '2025-01-01T04:59:59.999999Z'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(
+            ['2024-12-31 23:59:59', '2024-12-31 23:59:59'],
+            DB::table('property_tax_clearance_certificates')->orderBy('consecutive')->pluck('valid_until')->all()
+        );
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone
