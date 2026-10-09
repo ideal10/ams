@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
@@ -69,6 +70,75 @@ class InvoiceControllerTest extends TenantTestCase
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    /**
+     * Hotfix regression: invoices with a missing barcode (e.g. generated
+     * while the legacy barcode configuration was unavailable) must have it
+     * backfilled on download instead of shipping a PDF with no barcode.
+     */
+    public function test_download_retroactively_fills_in_a_missing_barcode(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
+
+        /** @var Invoice $invoice */
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertNull($invoice->barcode_string);
+        $this->assertNull($invoice->barcode_bytes);
+
+        $legacyDatabasePath = tempnam(sys_get_temp_dir(), 'legacy').'.sqlite';
+        touch($legacyDatabasePath);
+        config(['database.connections.financiero' => ['driver' => 'sqlite', 'database' => $legacyDatabasePath]]);
+
+        $legacyConnectionName = 'tenant'.$this->tenant->id.'legacy';
+        DB::connectUsing($legacyConnectionName, ['driver' => 'sqlite', 'database' => $legacyDatabasePath], true);
+        DB::connection($legacyConnectionName)->getSchemaBuilder()->create('codigosbarras', function ($table) {
+            $table->string('codigo');
+            $table->string('codini');
+            $table->string('estado');
+            $table->string('tipo');
+        });
+        DB::connection($legacyConnectionName)->table('codigosbarras')->insert([
+            'codigo' => '1234567',
+            'codini' => '891',
+            'estado' => 'S',
+            'tipo' => '01',
+        ]);
+        DB::disconnect($legacyConnectionName);
+
+        $response = $this->actingAs($this->user, 'private')->get(route(
+            'private.treasury.properties.invoices.download',
+            ['property' => $property->id, 'invoice' => $invoice->id],
+            false,
+        ));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+
+        $invoice->refresh();
+        $this->assertNotNull($invoice->barcode_string);
+        $this->assertNotNull($invoice->barcode_bytes);
     }
 
     public function test_global_index_renders_with_property_owner_and_record_data(): void

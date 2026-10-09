@@ -29,6 +29,8 @@ class PropertyTaxBarcodeService
      */
     public function generate(int $consecutive, string $amount, CarbonInterface $due_date): ?array
     {
+        $config = null;
+
         try {
             $db = tenant()->legacyDatabase();
 
@@ -39,7 +41,10 @@ class PropertyTaxBarcodeService
 
             tenant()->legacyDatabaseClose();
         } catch (Throwable) {
-            return null;
+        }
+
+        if ($config === null) {
+            $config = (object) tenant()->codigosbarras;
         }
 
         if ($config === null) {
