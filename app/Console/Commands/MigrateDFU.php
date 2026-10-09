@@ -2338,7 +2338,11 @@ class MigrateDFU extends Command
                 continue;
             }
 
+            // v0.1's `predial` is already net of `predial_descuento` (and floored at the minimum),
+            // while a v0.2 detail's `value` is the amount before the incentive discount.
             $predial = (float) ($vigencia['predial'] ?? 0);
+            $predialDiscount = (float) ($vigencia['predial_descuento'] ?? 0);
+            $predialBeforeDiscount = $predial + $predialDiscount;
             $bomberil = (float) ($vigencia['bomberil'] ?? 0);
             $ambiental = (float) ($vigencia['ambiental'] ?? 0);
             $alumbrado = (float) ($vigencia['alumbrado'] ?? 0);
@@ -2350,8 +2354,10 @@ class MigrateDFU extends Command
             DB::table('property_tax_assessments')->upsert([[
                 'id' => $assessmentId,
                 'fiscal_year' => $year,
-                'total_value' => $predial + $bomberil + $ambiental + $alumbrado,
-                'total_interest' => (float) ($vigencia['total_intereses'] ?? 0) ?: null,
+                'total_value' => $predialBeforeDiscount + $bomberil + $ambiental + $alumbrado,
+                // v0.2 keeps interest gross and the interest discount separate.
+                'total_interest' => (float) ($vigencia['intereses_totales_sin_descuento']
+                    ?? (($vigencia['total_intereses'] ?? 0) + ($vigencia['descuento_intereses'] ?? 0))) ?: null,
                 'total_incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0) ?: null,
                 'total_interest_discount' => (float) ($vigencia['descuento_intereses'] ?? 0) ?: null,
                 'total' => (float) ($vigencia['total_liquidacion'] ?? 0),
@@ -2382,10 +2388,10 @@ class MigrateDFU extends Command
 
             // Details per rate type — only for types with a non-zero amount
             $typeDetails = [
-                'property' => ['value' => $predial,   'interest' => (float) ($vigencia['predial_intereses'] ?? 0),   'incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0),   'interest_discount' => (float) ($vigencia['predial_descuento_intereses'] ?? 0)],
-                'fire_department' => ['value' => $bomberil,  'interest' => (float) ($vigencia['bomberil_intereses'] ?? 0),  'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['bomberil_descuento_intereses'] ?? 0)],
-                'environmental' => ['value' => $ambiental, 'interest' => (float) ($vigencia['ambiental_intereses'] ?? 0), 'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['ambiental_descuento_intereses'] ?? 0)],
-                'street_lighting' => ['value' => $alumbrado, 'interest' => 0.0, 'incentive_discount' => 0.0, 'interest_discount' => 0.0],
+                'property' => ['value' => $predialBeforeDiscount, 'net' => $predial, 'interest' => (float) ($vigencia['predial_intereses'] ?? 0),   'incentive_discount' => (float) ($vigencia['predial_descuento'] ?? 0),   'interest_discount' => (float) ($vigencia['predial_descuento_intereses'] ?? 0)],
+                'fire_department' => ['value' => $bomberil, 'net' => $bomberil,  'interest' => (float) ($vigencia['bomberil_intereses'] ?? 0),  'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['bomberil_descuento_intereses'] ?? 0)],
+                'environmental' => ['value' => $ambiental, 'net' => $ambiental, 'interest' => (float) ($vigencia['ambiental_intereses'] ?? 0), 'incentive_discount' => 0.0, 'interest_discount' => (float) ($vigencia['ambiental_descuento_intereses'] ?? 0)],
+                'street_lighting' => ['value' => $alumbrado, 'net' => $alumbrado, 'interest' => 0.0, 'incentive_discount' => 0.0, 'interest_discount' => 0.0],
             ];
 
             foreach ($typeDetails as $type => $amounts) {
@@ -2396,31 +2402,21 @@ class MigrateDFU extends Command
                 $conceptRateId = $this->conceptRateIdFor($type, $year);
 
                 if (! $conceptRateId) {
-                    if ($type !== 'property') {
-                        $this->logInfo("No concept for type={$type} year={$year}; skipping detail.");
-
-                        continue;
-                    }
-
-                    // No configured concept covers this property/year (expected for years without
-                    // full estratificacion coverage, e.g. an economic destination that was never given
-                    // its own rate table row). The detail's value/interest are already fully resolved
-                    // absolute amounts from v0.1, so record it with no concept_rate_id link rather than
+                    // No configured concept covers this type/year (expected for years without full
+                    // estratificacion coverage, or a surcharge that was never configured). The
+                    // detail's value/interest are already fully resolved absolute amounts from v0.1,
+                    // so record it with no concept_rate_id link rather than dropping the amount or
                     // fabricating a placeholder concept that would leak into live calculations.
-                    $this->logInfo("No concept for type=property year={$year}; recording detail without a concept_rate_id link.");
+                    $this->logInfo("No concept for type={$type} year={$year}; recording detail without a concept_rate_id link.");
                 }
 
-                $detailTotal = max(0.0,
-                    $amounts['value']
-                    - $amounts['incentive_discount']
-                    + $amounts['interest']
-                    - $amounts['interest_discount']
-                );
+                $detailTotal = max(0.0, $amounts['net'] + $amounts['interest'] - $amounts['interest_discount']);
 
                 DB::table('property_tax_assessment_details')->insert([
                     'id' => $this->ulid(),
                     'type' => $type,
                     'value' => $amounts['value'],
+                    'net_value' => $amounts['net'],
                     'interest' => $amounts['interest'] ?: null,
                     'incentive_discount' => $amounts['incentive_discount'] ?: null,
                     'interest_discount' => $amounts['interest_discount'] ?: null,

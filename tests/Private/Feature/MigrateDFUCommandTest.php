@@ -1605,6 +1605,67 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(0, DB::table('fiscal_unit_ranges')->where('is_active', true)->count());
     }
 
+    public function test_imported_details_do_not_subtract_the_incentive_discount_twice(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => [
+                'predio_id' => 1,
+                'total_liquidacion' => 91000,
+                'vigencias' => [[
+                    'vigencia' => '2026',
+                    // v0.1 stores predial already net of the discount: 92,680 - 18,536.
+                    'predial' => 74144,
+                    'predial_descuento' => 18536,
+                    'predial_intereses' => 3000,
+                    'predial_descuento_intereses' => 1000,
+                    'bomberil' => 10000,
+                    'bomberil_intereses' => 500,
+                    'bomberil_descuento_intereses' => 0,
+                    'ambiental' => 5000,
+                    'ambiental_intereses' => 0,
+                    'ambiental_descuento_intereses' => 0,
+                    'alumbrado' => 0,
+                    'intereses_totales_sin_descuento' => 3500,
+                    'total_intereses' => 2500,
+                    'descuento_intereses' => 1000,
+                    'total_liquidacion' => 91644,
+                    'dias_mora' => 0,
+                ]],
+            ],
+            'barcode' => ['human' => 'TEST-BAR-001'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $property = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
+        $this->assertSame('92680.00', $property->value);
+        $this->assertSame('74144.00', $property->net_value);
+        $this->assertSame('18536.00', $property->incentive_discount);
+        $this->assertSame('76144.00', $property->total, 'net value + interest - interest discount');
+
+        $assessment = DB::table('property_tax_assessments')->where('fiscal_year', 2026)->first();
+        $this->assertSame('107680.00', $assessment->total_value, 'predial before discount + bomberil + ambiental');
+        $this->assertSame('3500.00', $assessment->total_interest, 'interest stays gross; its discount is kept separately');
+        $this->assertSame('18536.00', $assessment->total_incentive_discount);
+    }
+
+    public function test_surcharge_details_without_a_configured_concept_are_kept(): void
+    {
+        $this->seedFullSourceData();
+        DB::table('property_tax_concepts')->whereIn('type', ['fire_department', 'environmental'])->delete();
+        $this->src()->table('estatutos')->update(['bomberil' => 0, 'ambiental' => 0]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $fireDepartment = DB::table('property_tax_assessment_details')->where('type', 'fire_department')->first();
+        $this->assertNotNull($fireDepartment, 'the v0.1 amount must not be dropped');
+        $this->assertNull($fireDepartment->concept_rate_id);
+        $this->assertSame('100000.00', $fireDepartment->value);
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone
