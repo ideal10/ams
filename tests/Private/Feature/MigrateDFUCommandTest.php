@@ -463,6 +463,28 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('properties')->count());
     }
 
+    public function test_remigrate_keeps_the_tenant_database_when_the_source_is_not_a_v01_database(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        $this->assertSame(1, DB::table('properties')->count());
+
+        Schema::connection('dfu_source')->drop('predios');
+        tenancy()->end();
+
+        $this->artisan('migrate:dfu', $this->commandOptions([
+            '--tenant' => $this->tenantId,
+            '--remigrate' => true,
+            '--force' => true,
+        ]))
+            ->expectsOutputToContain("no 'predios' table")
+            ->assertExitCode(1);
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(1, DB::table('properties')->count());
+    }
+
     public function test_a_failed_section_stops_the_run_unless_continue_on_error_is_passed(): void
     {
         $this->seedFullSourceData();

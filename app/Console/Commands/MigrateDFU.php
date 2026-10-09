@@ -155,7 +155,12 @@ class MigrateDFU extends Command
             return self::FAILURE;
         }
 
-        // ── 0. Optional: initialize tenancy so writes go to tenant's v0.2 DB ─
+        // ── 0. Validate the source before anything destructive happens ───
+        if (! $this->configureSourceConnection()) {
+            return self::FAILURE;
+        }
+
+        // ── 1. Optional: initialize tenancy so writes go to tenant's v0.2 DB ─
         if ($tenantId = $this->option('tenant')) {
             $tenant = Tenant::query()->where('id', $tenantId)->first();
             if (! $tenant) {
@@ -175,9 +180,6 @@ class MigrateDFU extends Command
             tenancy()->initialize($tenant);
             $this->info("✓ Tenancy initialized for tenant: {$tenant->id} → DB: {$tenant->tenancy_db_name}");
         }
-
-        // ── 1. Configure source connection ────────────────────────────────
-        $this->configureSourceConnection();
 
         // ── 2. Ensure migration log table exists (skipped in dry-run) ────────
         if (! $this->dryRun) {
@@ -745,18 +747,25 @@ class MigrateDFU extends Command
     // SETUP
     // ═══════════════════════════════════════════════════════════════════════
 
-    private function configureSourceConnection(): void
+    /**
+     * Wire the `dfu_source` connection and prove it points at a v0.1 tenant
+     * database. Returns false (after printing why) instead of exiting, so callers
+     * can validate the source before they touch any target database.
+     */
+    private function configureSourceConnection(): bool
     {
         $driver = $this->option('source-driver') ?? 'mysql';
 
         if (! $this->option('source-db')) {
             $this->error('--source-db is required.');
-            exit(self::FAILURE);
+
+            return false;
         }
 
         if ($driver !== 'sqlite' && ! $this->option('source-user')) {
             $this->error('--source-user is required.');
-            exit(self::FAILURE);
+
+            return false;
         }
 
         if ($driver === 'sqlite') {
@@ -785,8 +794,17 @@ class MigrateDFU extends Command
             $this->info("✓ Connected to source DB: {$this->option('source-db')}");
         } catch (Throwable $e) {
             $this->error("✗ Cannot connect to source DB: {$e->getMessage()}");
-            exit(self::FAILURE);
+
+            return false;
         }
+
+        if (! $this->sourceHasTable('predios')) {
+            $this->error("✗ {$this->option('source-db')} does not look like a v0.1 tenant database (no 'predios' table).");
+
+            return false;
+        }
+
+        return true;
     }
 
     private function ensureMigrationLogTable(): void
