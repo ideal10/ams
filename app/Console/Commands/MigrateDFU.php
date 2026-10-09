@@ -1136,6 +1136,7 @@ class MigrateDFU extends Command
     private function migrateTaxSettings(): void
     {
         $this->migrateStatutes();
+        $this->ensurePropertyConceptForEveryStatute();
         $this->migrateRateSettingsFromStatutes();
         $this->migrateStratificacionRates();
         $this->attachAllStatuteLawCaps();
@@ -1179,6 +1180,34 @@ class MigrateDFU extends Command
 
         $this->recordStat('property_tax_statutes', $count);
         $this->info("    ✓ {$count} statutes");
+    }
+
+    /**
+     * The calculation requires exactly one 'property' Concept per statute (bomberil and
+     * ambiental hang off it), but v0.1 only has estratificaciones for some years, so a
+     * statute without them would otherwise have no property Concept and every
+     * calculation under it would fail. Rates are added later by the estratificacion pass.
+     */
+    private function ensurePropertyConceptForEveryStatute(): void
+    {
+        if ($this->dryRun) {
+            return;
+        }
+
+        $sourceEstatutosById = DB::connection($this->src)->table('estatutos')->get()->keyBy('id');
+        $cache = [];
+        $createdCount = 0;
+
+        foreach (DB::table('property_tax_statutes')->whereNull('deleted_at')->get() as $statute) {
+            $this->findOrCreatePropertyConcept(
+                $statute,
+                $sourceEstatutosById,
+                $cache,
+                $statute->created_at ?? now(),
+                $statute->updated_at ?? now(),
+                $createdCount,
+            );
+        }
     }
 
     private function migrateRateSettingsFromStatutes(): void

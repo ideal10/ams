@@ -1533,6 +1533,24 @@ class MigrateDFUCommandTest extends TenantTestCase
         }
     }
 
+    public function test_every_statute_gets_a_property_concept_even_without_estratificaciones(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estratificacions')->delete();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $propertyConcept = DB::table('property_tax_concepts')->where('type', 'property')->where('statute_id', 1)->first();
+
+        $this->assertNotNull($propertyConcept);
+        $this->assertSame(0, DB::table('property_tax_concept_rates')->where('concept_id', $propertyConcept->id)->count());
+        $this->assertSame(
+            2,
+            DB::table('property_tax_concept_applied_caps')->where('concept_id', $propertyConcept->id)->count(),
+            'The law caps attach to the property concept even though it has no rates yet.'
+        );
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone
@@ -1661,8 +1679,9 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
-        // No real (or fabricated) property rate_setting exists for this year.
-        $this->assertSame(0, DB::table('property_tax_concepts')->where('type', 'property')->count());
+        // The statute has its property concept, but no real (or fabricated) rate exists for this year.
+        $this->assertSame(1, DB::table('property_tax_concepts')->where('type', 'property')->count());
+        $this->assertSame(0, DB::table('property_tax_concept_rates')->count());
 
         $detail = DB::table('property_tax_assessment_details')->where('type', 'property')->first();
         $this->assertNotNull($detail, 'the historical predial detail must still be migrated');
