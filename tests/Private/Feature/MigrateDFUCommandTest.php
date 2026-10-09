@@ -359,7 +359,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             ->get();
         $this->assertCount(2, $lawCaps);
         foreach ($lawCaps as $cap) {
-            $this->assertEquals([100.0], json_decode($cap->values, true));
+            $this->assertEquals([100.0, ['R', 'S']], json_decode($cap->values, true));
         }
 
         $appliedCaps = DB::table('property_tax_concept_applied_caps')
@@ -1869,6 +1869,73 @@ class MigrateDFUCommandTest extends TenantTestCase
             ['2024-12-31 23:59:59', '2024-12-31 23:59:59'],
             DB::table('property_tax_clearance_certificates')->orderBy('consecutive')->pluck('valid_until')->all()
         );
+    }
+
+    public function test_event_timestamps_are_converted_by_the_era_they_were_written_in(): void
+    {
+        $this->seedFullSourceData();
+        $user = fn (int $id, string $createdAt) => ['id' => $id, 'username' => "user{$id}", 'name' => "User {$id}", 'password' => 'x', 'created_at' => $createdAt, 'updated_at' => $createdAt];
+        $this->src()->table('users')->insert([
+            $user(10, '2024-06-01 12:00:00'),   // Bogota wall-clock until the 2025-03-05 server migration
+            $user(11, '2025-03-04 23:59:59'),   // last second of that era
+            $user(12, '2025-03-05 00:00:00'),   // true UTC from here
+            $user(13, '2025-06-01 12:00:00'),
+            $user(14, '2026-05-08 23:59:59'),   // last second of the UTC era
+            $user(15, '2026-05-09 00:00:00'),   // Bogota wall-clock again after the move to Docker
+            $user(16, '2026-08-01 12:00:00'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $created = fn (int $id) => DB::table('private_users')->where('username', "user{$id}")->value('created_at');
+        $this->assertSame('2024-06-01 17:00:00', $created(10));
+        $this->assertSame('2025-03-05 04:59:59', $created(11));
+        $this->assertSame('2025-03-05 00:00:00', $created(12));
+        $this->assertSame('2025-06-01 12:00:00', $created(13));
+        $this->assertSame('2026-05-08 23:59:59', $created(14));
+        $this->assertSame('2026-05-09 05:00:00', $created(15));
+        $this->assertSame('2026-08-01 17:00:00', $created(16));
+    }
+
+    public function test_an_invoice_written_with_another_offset_than_its_era_is_corrected_by_its_own_deadline(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('estado_cuentas')->delete();
+        $this->src()->table('factura_predials')->delete();
+        $invoice = fn (int $id, string $createdAt, string $paidUntil) => [
+            'id' => $id, 'ip' => '127.0.0.1', 'created_at' => $createdAt, 'updated_at' => $createdAt,
+            'data' => json_encode([
+                'liquidacion' => ['predio_id' => 1, 'total_liquidacion' => 0, 'vigencias' => []],
+                'barcode' => ['human' => ''], 'pague_hasta' => $paidUntil, 'factura_pagada' => false,
+            ]),
+        ];
+        $this->src()->table('factura_predials')->insert([
+            // UTC era (standard offset 0), but this write was Bogota wall-clock: pague_hasta is 17:00:03Z.
+            $invoice(1, '2025-06-01 12:00:00', '2025-06-01T17:00:03.000000Z'),
+            // UTC era and consistent with its own deadline: untouched.
+            $invoice(2, '2025-06-01 12:00:00', '2025-06-01T12:00:03.000000Z'),
+            // End-of-day deadline proves nothing: the era rule applies (UTC era => kept).
+            $invoice(3, '2025-06-01 12:00:00', '2025-06-30T04:59:59.999999Z'),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $created = fn (int $id) => DB::table('property_tax_invoices')->where('consecutive', $id)->value('created_at');
+        $this->assertSame('2025-06-01 17:00:00', $created(1));
+        $this->assertSame('2025-06-01 12:00:00', $created(2));
+        $this->assertSame('2025-06-01 12:00:00', $created(3));
+    }
+
+    public function test_business_dates_are_not_shifted_into_the_previous_fiscal_year(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('predio_propietarios')->update(['created_at' => '2025-01-01 00:00:00', 'updated_at' => '2025-01-01 00:00:00']);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $owner = DB::table('property_owners')->first();
+        $this->assertSame(2025, (int) $owner->fiscal_year);
+        $this->assertSame('2025-01-01 00:00:00', $owner->created_at);
     }
 
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
