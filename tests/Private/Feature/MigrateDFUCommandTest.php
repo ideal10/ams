@@ -274,6 +274,30 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame([], json_decode($filter->values, true));
     }
 
+    public function test_record_property_type_follows_the_cadastral_code_prefix_like_v01(): void
+    {
+        $this->seedFullSourceData();
+        // Types are named by the first two digits of the cadastral code; the seeded property is '01-...'.
+        $this->src()->table('predio_tipos')->where('id', 1)->update(['codigo' => '00']);
+        $this->src()->table('predio_tipos')->insert(['id' => 2, 'nombre' => 'Urbano', 'codigo' => '01', 'created_at' => now(), 'updated_at' => now()]);
+        // The informacion row says rural although the code is urban.
+        $this->src()->table('predio_informacions')->update(['predio_tipo_id' => 1]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $this->assertSame(2, (int) DB::table('property_records')->value('property_type_id'));
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('message', 'like', '%disagrees with their cadastral code prefix%')->count());
+    }
+
+    public function test_record_keeps_the_recorded_property_type_when_no_type_matches_the_prefix(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(1, (int) DB::table('property_records')->value('property_type_id'));
+    }
+
     public function test_property_record_maps_stratum_from_source_lookup(): void
     {
         $this->seedFullSourceData();

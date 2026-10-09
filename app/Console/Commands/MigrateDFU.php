@@ -1944,6 +1944,10 @@ class MigrateDFU extends Command
             ? $this->economicDestinationIdsByCode()
             : [];
 
+        $typeIdsByCode = DB::table('property_types')->pluck('id', 'code')->map(fn ($id) => (int) $id)->all();
+        $cadastralCodesByPropertyId = DB::table('properties')->pluck('cadastral_code', 'id')->all();
+        $typeOverrides = 0;
+
         // Preload stratum lookup (small table; avoids N+1 inside the chunk loop)
         $estratoMap = DB::connection($this->src)
             ->table('predio_estratos')
@@ -1955,7 +1959,7 @@ class MigrateDFU extends Command
             ->orderBy('predio_id')
             ->orderBy('vigencia')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($avaluos) use (&$count, &$skipCount, &$warnCount, $ecoCodeMap, $ecoDestIdMap, $estratoMap) {
+            ->chunk($this->batchSize, function ($avaluos) use (&$count, &$skipCount, &$warnCount, &$typeOverrides, $ecoCodeMap, $ecoDestIdMap, $estratoMap, $typeIdsByCode, $cadastralCodesByPropertyId) {
                 $predioIds = $avaluos->pluck('predio_id')->unique()->values();
 
                 // Preload informaciones for these predios
@@ -2026,7 +2030,7 @@ class MigrateDFU extends Command
                                     'built_area' => 0,
                                     'rate_per_mille' => isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil >= 0 ? (float) $avaluo->tasa_por_mil : null,
                                     'property_id' => $propertyUlid2,
-                                    'property_type_id' => null,
+                                    'property_type_id' => $this->propertyTypeIdFromCadastralPrefix($propertyUlid2, null, $typeIdsByCode, $cadastralCodesByPropertyId, $typeOverrides),
                                     'economic_destination_code' => null,
                                     'economic_destination_id' => null,
                                     'paid_at' => null,
@@ -2062,7 +2066,7 @@ class MigrateDFU extends Command
                         'built_area' => $info->area_construida,
                         'rate_per_mille' => isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil >= 0 ? (float) $avaluo->tasa_por_mil : null,
                         'property_id' => $propertyUlid,
-                        'property_type_id' => $info->predio_tipo_id,
+                        'property_type_id' => $this->propertyTypeIdFromCadastralPrefix($propertyUlid, $info->predio_tipo_id, $typeIdsByCode, $cadastralCodesByPropertyId, $typeOverrides),
                         'economic_destination_code' => $ecoCodeLetter,
                         'economic_destination_id' => $ecoDestId,
                         'paid_at' => ($avaluo->pagado ?? false) ? ($this->legacyTime($avaluo->updated_at)) : null,
@@ -2079,10 +2083,35 @@ class MigrateDFU extends Command
                 }
             });
 
+        if ($typeOverrides > 0) {
+            $this->addWarning('predio_informacions', 0, "{$typeOverrides} record(s) had a property type that disagrees with their cadastral code prefix; the type named by the prefix was used, as v0.1 did");
+        }
+
         $this->recordStat('property_records', $count);
         $this->recordStat('property_records_skipped', $skipCount);
         $this->recordStat('property_records_warnings', $warnCount);
         $this->info("    ✓ {$count} property records ({$skipCount} skipped, {$warnCount} warnings)");
+    }
+
+    /**
+     * v0.1 decided rural/urban (and the urban class) from the first two digits of the cadastral code,
+     * which are also a property type's `code`, not from the type typed on the informacion row, which
+     * often disagrees. Records get the type the prefix names; one without a matching type keeps the
+     * recorded one.
+     *
+     * @param  array<string, int>  $typeIdsByCode
+     * @param  array<string, string>  $cadastralCodesByPropertyId
+     */
+    private function propertyTypeIdFromCadastralPrefix(string $propertyId, mixed $recordedTypeId, array $typeIdsByCode, array $cadastralCodesByPropertyId, int &$overridden): mixed
+    {
+        $prefix = substr((string) ($cadastralCodesByPropertyId[$propertyId] ?? ''), 0, 2);
+        $derived = $typeIdsByCode[$prefix] ?? null;
+
+        if ($derived !== null && $recordedTypeId !== null && (int) $recordedTypeId !== $derived) {
+            $overridden++;
+        }
+
+        return $derived ?? $recordedTypeId;
     }
 
     /**
