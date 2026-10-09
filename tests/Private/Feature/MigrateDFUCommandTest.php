@@ -538,6 +538,25 @@ class MigrateDFUCommandTest extends TenantTestCase
         }
     }
 
+    public function test_contradicting_options_are_rejected_before_anything_runs(): void
+    {
+        $this->artisan('migrate:dfu', $this->commandOptions(['--batch-size' => 0]))
+            ->expectsOutputToContain('--batch-size must be at least 1')
+            ->assertExitCode(1);
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--central-db' => 'x', '--tenant' => 'y']))
+            ->expectsOutputToContain('cannot be combined')
+            ->assertExitCode(1);
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--central-db' => 'x', '--remigrate' => true]))
+            ->expectsOutputToContain('use --remigrate-all')
+            ->assertExitCode(1);
+
+        $this->artisan('migrate:dfu', $this->commandOptions(['--only-v1-tenant' => 'z']))
+            ->expectsOutputToContain('--only-v1-tenant requires --central-db')
+            ->assertExitCode(1);
+    }
+
     public function test_a_failed_section_stops_the_run_unless_continue_on_error_is_passed(): void
     {
         $this->seedFullSourceData();

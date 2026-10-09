@@ -76,6 +76,7 @@ class MigrateDFU extends Command
         {--source-db-prefix= : In central mode, prepend this to each v0.1 tenant UUID to resolve the local DB name, e.g. "tenant" gives tenant<uuid>}
         {--dry-run : Validate without writing}
         {--batch-size=500 : Records per batch}
+        {--only-v1-tenant= : In central mode, migrate only the tenant with this v0.1 UUID}
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s v0.2 database}
         {--remigrate : With --tenant, drop and recreate that tenant\'s v0.2 database before re-running the migration against --source-db. Leaves the central DB and other tenants untouched.}
         {--remigrate-all : With --central-db, apply --remigrate to every already-migrated tenant, resolving each one\'s v0.1 source DB automatically. Leaves the central DB and unmigrated tenants untouched.}
@@ -131,6 +132,12 @@ class MigrateDFU extends Command
         $this->batchSize = (int) $this->option('batch-size');
         $this->migrationDate = Carbon::now();
         $this->dueDateResolver = app(PropertyTaxDueDateResolver::class);
+
+        if ($message = $this->invalidOptionCombination()) {
+            $this->error($message);
+
+            return self::FAILURE;
+        }
 
         $this->info('=== AMS Data Fixer Upper (DFU) — Laravel Migration ===');
         if ($this->dryRun) {
@@ -191,6 +198,31 @@ class MigrateDFU extends Command
         return count($this->warnings) > 0 ? self::FAILURE : self::SUCCESS;
     }
 
+    /**
+     * Options that contradict each other would otherwise be resolved silently
+     * (one of them ignored), which is the wrong default for a destructive tool.
+     */
+    private function invalidOptionCombination(): ?string
+    {
+        if ($this->batchSize < 1) {
+            return '--batch-size must be at least 1.';
+        }
+
+        if ($this->option('central-db') && $this->option('tenant')) {
+            return '--central-db and --tenant cannot be combined; use --only-v1-tenant to limit central mode to one tenant.';
+        }
+
+        if ($this->option('central-db') && $this->option('remigrate') && ! $this->option('remigrate-all')) {
+            return '--remigrate applies to a single --tenant; use --remigrate-all with --central-db.';
+        }
+
+        if ($this->option('only-v1-tenant') && ! $this->option('central-db')) {
+            return '--only-v1-tenant requires --central-db.';
+        }
+
+        return null;
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // CENTRAL MODE — migrate all v0.1 tenants in one pass
     // ═══════════════════════════════════════════════════════════════════════
@@ -223,7 +255,9 @@ class MigrateDFU extends Command
             return self::FAILURE;
         }
 
-        $v1Tenants = DB::connection($centralConnection)->table('tenants')->get();
+        $v1Tenants = DB::connection($centralConnection)->table('tenants')
+            ->when($this->option('only-v1-tenant'), fn ($query, $v1Id) => $query->where('id', $v1Id))
+            ->get();
         $domains = DB::connection($centralConnection)->table('domains')->get()->groupBy('tenant_id');
 
         // ── Detect whether this source install has 'firma'/'imagen' as real
@@ -452,7 +486,9 @@ class MigrateDFU extends Command
 
         tenancy()->end();
 
-        $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')->get();
+        $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')
+            ->when($this->option('only-v1-tenant'), fn ($query, $v1Id) => $query->where('data->v0_1_id', $v1Id))
+            ->get();
         $this->info("Found {$v2Tenants->count()} already-migrated v0.2 tenant(s).");
 
         if (! $this->confirmDestructiveReset($v2Tenants->map(fn (Tenant $tenant) => $tenant->tenancy_db_name)->all())) {
