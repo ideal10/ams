@@ -1121,21 +1121,16 @@ class MigrateDFUCommandTest extends TenantTestCase
 
     public function test_statement_administrative_charge_is_the_one_v01_billed(): void
     {
-        $this->seedReferenceData();
+        $this->seedFullSourceData();
 
-        $this->src()->table('estado_cuentas')->insert([
-            'id' => 1,
-            'data' => json_encode(['liquidacion' => ['vigencias' => [[
-                'vigencia' => '2026', 'predial' => 7000, 'bomberil' => 2000, 'ambiental' => 1000, 'alumbrado' => 0,
+        $this->src()->table('estado_cuentas')->where('id', 1)->update([
+            'data' => json_encode(['id' => 1, 'liquidacion' => ['vigencias' => [[
+                'predio_id' => 1, 'vigencia' => '2026', 'predial' => 7000, 'bomberil' => 2000, 'ambiental' => 1000, 'alumbrado' => 0,
                 'cobro_recibo_caja' => 5000, 'total_liquidacion' => 15000, 'total_intereses' => 0,
             ]]]]),
-            'ip' => '127.0.0.1',
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
 
-        // The statement's property was not migrated, so its year gets no assessment (reported as a warning).
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
         $statement = DB::table('property_tax_account_statements')->first();
         $this->assertNotNull($statement);
