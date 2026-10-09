@@ -1581,6 +1581,27 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertNull($statute->interest_start_year);
     }
 
+    public function test_settings_deleted_in_v01_are_imported_inactive_not_live(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('descuentos')->insert([
+            ['es_nacional' => 1, 'hasta' => 2026, 'porcentaje' => 80, 'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['es_nacional' => 0, 'hasta' => 3, 'porcentaje' => 15, 'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['es_nacional' => 0, 'hasta' => 6, 'porcentaje' => 5, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $this->src()->table('rango_avaluos')->update(['deleted_at' => now()]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $interest = DB::table('property_tax_interest_discounts')->where('value', 80)->first();
+        $this->assertFalse((bool) $interest->is_active);
+        $this->assertNull($interest->deleted_at);
+
+        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->where('is_active', true)->count());
+        $this->assertSame(1, DB::table('property_tax_incentive_discounts')->where('is_active', false)->count());
+        $this->assertSame(0, DB::table('fiscal_unit_ranges')->where('is_active', true)->count());
+    }
+
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void
     {
         // seedReferenceData() always sets norma_predial=1; build a minimal standalone

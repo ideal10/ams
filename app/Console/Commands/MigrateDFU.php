@@ -942,7 +942,8 @@ class MigrateDFU extends Command
                     [
                         'name' => $row->nombre,
                         'code' => $row->codigo,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -989,7 +990,8 @@ class MigrateDFU extends Command
                     ['id' => $row->id],
                     [
                         'name' => $row->nombre,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -1007,7 +1009,8 @@ class MigrateDFU extends Command
                         'value' => $row->valor,
                         'applies_in_year' => $row->vigencia,
                         'unit_id' => $row->unidad_monetaria_id,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -1026,7 +1029,8 @@ class MigrateDFU extends Command
                         'start' => $row->desde,
                         'end' => ($row->hasta == -1) ? null : $row->hasta,
                         'unit_id' => $row->unidad_monetaria_id,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -1059,7 +1063,8 @@ class MigrateDFU extends Command
                         'applies_in_month' => $row->mes,
                         'late_rate' => $row->moratorio,
                         'current_rate' => $row->corriente,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
@@ -1098,7 +1103,8 @@ class MigrateDFU extends Command
                             'applies_to_year' => $row->hasta,
                         ],
                         [
-                            'deleted_at' => $row->deleted_at ?? null,
+                            'is_active' => ($row->deleted_at ?? null) === null,
+                            'deleted_at' => null,
                             'created_at' => $row->created_at ?? now(),
                             'updated_at' => $row->updated_at ?? now(),
                         ]
@@ -1114,7 +1120,8 @@ class MigrateDFU extends Command
                             'applies_to_month' => $row->hasta,
                             'applies_from_year' => null,
                             'applies_to_year' => null,
-                            'deleted_at' => $row->deleted_at ?? null,
+                            'is_active' => ($row->deleted_at ?? null) === null,
+                            'deleted_at' => null,
                             'created_at' => $row->created_at ?? now(),
                             'updated_at' => $row->updated_at ?? now(),
                         ]
@@ -1182,7 +1189,8 @@ class MigrateDFU extends Command
                         'interest_start_month' => $startsAfterIncentiveWindow ? (int) $lastIncentiveMonth + 1 : 1,
                         'interest_start_year' => $startsAfterIncentiveWindow ? $row->vigencia_desde : null,
                         'round_to_thousands' => property_exists($row, 'redondeo_miles') ? (bool) $row->redondeo_miles : false,
-                        'deleted_at' => $row->deleted_at ?? null,
+                        'is_active' => ($row->deleted_at ?? null) === null,
+                        'deleted_at' => null,
                         'created_at' => $row->created_at ?? now(),
                         'updated_at' => $row->updated_at ?? now(),
                     ]
