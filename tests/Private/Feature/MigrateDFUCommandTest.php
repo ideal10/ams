@@ -225,6 +225,34 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, (int) $record->economic_destination_id);
     }
 
+    public function test_blank_destination_code_does_not_map_to_a_destination(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('codigo_destino_economicos')->insert([
+            ['id' => 2, 'codigo' => '', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 3, 'codigo' => '0', 'destino_economico_id' => 1, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $this->src()->table('predio_informacions')->update(['codigo_destino_economico_id' => 2]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        $record = DB::table('property_records')->first();
+        $this->assertSame('', $record->economic_destination_code);
+        $this->assertNull($record->economic_destination_id, 'a blank code is no destination (v0.1 skipped it)');
+    }
+
+    public function test_numeric_destination_code_zero_only_matches_zero(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('codigo_destino_economicos')->insert(['id' => 3, 'codigo' => '0', 'destino_economico_id' => 2, 'created_at' => now(), 'updated_at' => now()]);
+        $this->src()->table('destino_economicos')->insert(['id' => 2, 'nombre' => 'Otros', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions());
+
+        // The seeded record is destination 'R' (id 1); the '0' mapping must not leak onto it.
+        $this->assertSame(1, (int) DB::table('property_records')->value('economic_destination_id'));
+    }
+
     public function test_property_record_maps_stratum_from_source_lookup(): void
     {
         $this->seedFullSourceData();

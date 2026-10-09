@@ -1872,11 +1872,7 @@ class MigrateDFU extends Command
 
         // Preload code → destino_economico_id mapping when the column is available
         $ecoDestIdMap = ($caps['codigo_destino_economicos.destino_economico_id'] ?? false)
-            ? DB::connection($this->src)
-                ->table('codigo_destino_economicos')
-                ->whereNotNull('destino_economico_id')
-                ->pluck('destino_economico_id', 'codigo')
-                ->toArray()
+            ? $this->economicDestinationIdsByCode()
             : [];
 
         // Preload stratum lookup (small table; avoids N+1 inside the chunk loop)
@@ -2048,6 +2044,23 @@ class MigrateDFU extends Command
         return $rows;
     }
 
+    /**
+     * IGAC destination code => economic destination id. A blank code means the property has no
+     * destination (v0.1 skipped it), so it must not be mapped to one.
+     *
+     * @return array<string, int>
+     */
+    private function economicDestinationIdsByCode(): array
+    {
+        return DB::connection($this->src)
+            ->table('codigo_destino_economicos')
+            ->whereNotNull('destino_economico_id')
+            ->get(['codigo', 'destino_economico_id'])
+            ->filter(fn (object $row) => trim((string) $row->codigo) !== '')
+            ->mapWithKeys(fn (object $row) => [(string) $row->codigo => (int) $row->destino_economico_id])
+            ->all();
+    }
+
     private function enrichPropertyRecordDestinations(array $caps): void
     {
         if (! ($caps['codigo_destino_economicos.destino_economico_id'] ?? false)) {
@@ -2058,11 +2071,7 @@ class MigrateDFU extends Command
 
         $this->info('  → Enriching property_records.economic_destination_id from codigo_destino_economicos mapping...');
 
-        $ecoDestIdMap = DB::connection($this->src)
-            ->table('codigo_destino_economicos')
-            ->whereNotNull('destino_economico_id')
-            ->pluck('destino_economico_id', 'codigo')
-            ->toArray();
+        $ecoDestIdMap = $this->economicDestinationIdsByCode();
 
         if (empty($ecoDestIdMap)) {
             $this->info('    ✓ No mappings found; skipping.');
@@ -2082,9 +2091,11 @@ class MigrateDFU extends Command
 
         $updated = 0;
         foreach ($ecoDestIdMap as $code => $destId) {
+            // PHP turns the numeric key '0' into an int; compared as a number the database would
+            // match every non-numeric code, so the code is always compared as the string it is.
             $updated += DB::table('property_records')
                 ->whereNull('economic_destination_id')
-                ->where('economic_destination_code', $code)
+                ->where('economic_destination_code', (string) $code)
                 ->update(['economic_destination_id' => $destId]);
         }
 
