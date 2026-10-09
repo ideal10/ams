@@ -15,6 +15,14 @@ use Money\Money;
 class ConceptCapCallables
 {
     /**
+     * Destinations Law 1995 caps skip when its values list none of their own: what v0.1 exempted.
+     * Each cap can carry a different list in its values (`$values[1]`).
+     *
+     * @var array<int, string>
+     */
+    public const DEFAULT_EXEMPT_DESTINATIONS = ['R', 'S'];
+
+    /**
      * Economic destination codes a law cap does not apply to, read from the cap's own values
      * (`$values[1]`, e.g. ['R', 'S']) so each cap can be tuned without code changes. A cap saved
      * without that entry keeps the behavior it always had: `$default`.
@@ -217,7 +225,7 @@ class ConceptCapCallables
             return false;
         }
 
-        if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, ['R', 'S']), true)) {
+        if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, self::DEFAULT_EXEMPT_DESTINATIONS), true)) {
             return false;
         }
 

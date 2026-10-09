@@ -32,6 +32,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Private\Callables\Treasury\PropertyTax\ConceptCapCallables;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
@@ -75,15 +76,6 @@ class MigrateDFU extends Command
     ';
 
     protected $description = 'Migrate v0.1 tenant database to v0.2 schema (DFU)';
-
-    /**
-     * Economic destination codes the law caps are exempt for, as v0.1's do_norma_predial had it.
-     * It lives in each cap's values (second entry), so changing it (e.g. to the codes the law names:
-     * Q and R) is a data edit, not a code change.
-     *
-     * @var array<int, string>
-     */
-    private const LAW_CAP_EXEMPT_DESTINATIONS = ['R', 'S'];
 
     /**
      * Caps run in ascending priority; Law 1995 builds on Law 44, which must therefore run first.
@@ -3460,8 +3452,8 @@ class MigrateDFU extends Command
             ->pluck('id');
 
         foreach ($conceptIds as $conceptId) {
-            $this->applyCapToConcept($conceptId, 'law44_of_1990', $percentage, $createdAt, $updatedAt, [self::LAW_CAP_EXEMPT_DESTINATIONS]);
-            $this->applyCapToConcept($conceptId, 'law1995_of_2019', $percentage, $createdAt, $updatedAt, [self::LAW_CAP_EXEMPT_DESTINATIONS]);
+            $this->applyCapToConcept($conceptId, 'law44_of_1990', $percentage, $createdAt, $updatedAt, [ConceptCapCallables::DEFAULT_EXEMPT_DESTINATIONS]);
+            $this->applyCapToConcept($conceptId, 'law1995_of_2019', $percentage, $createdAt, $updatedAt, [ConceptCapCallables::DEFAULT_EXEMPT_DESTINATIONS]);
         }
     }
 
