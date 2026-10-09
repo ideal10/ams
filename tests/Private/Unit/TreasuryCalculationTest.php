@@ -581,6 +581,41 @@ class TreasuryCalculationTest extends TenantTestCase
         ], $model->applied_caps);
     }
 
+    public function test_statute_rounding_to_thousands_rounds_value_and_discounts_half_up(): void
+    {
+        $build = function (bool $round): array {
+            $rate = (new Concept([
+                'type' => 'property',
+                'has_incentive_discount' => true,
+                'has_interest' => false,
+                'has_interest_discount' => false,
+            ]))->withResolvedRate(new ConceptRate(['value' => 7, 'divisor' => 1000]));
+
+            $context = new CalculationContext(
+                // 7 per mille of 183,333,333 = 1,283,333.33
+                record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 183_333_333]),
+                statute: new Statute(['name' => 'Test', 'round_to_thousands' => $round]), concepts: [],
+                interestEnabled: false, incentiveDiscountEnabled: true, interestDiscountEnabled: false,
+                incentiveDiscount: new IncentiveDiscount(['value' => 10]), interestDiscount: null, interestCalculator: null,
+                now: Carbon::parse('2026-02-01'), to: null,
+            );
+
+            return [$rate, $context];
+        };
+
+        [$rate, $context] = $build(true);
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $context);
+
+        // 1,283,333.33 -> 1,283,000; 10% of that is 128,300 -> 128,000; net = 1,155,000.
+        $this->assertSame('1283000.00', MoneyFactory::toDecimalString($detail->grossValue));
+        $this->assertSame('128000.00', MoneyFactory::toDecimalString($detail->incentiveDiscount));
+        $this->assertSame('1155000.00', MoneyFactory::toDecimalString($detail->netValue));
+
+        [$rate, $context] = $build(false);
+        $detail = (new AssessmentDetailCalculator)->calculate($rate, $context);
+        $this->assertSame('1283333.33', MoneyFactory::toDecimalString($detail->grossValue));
+    }
+
     /**
      * Exercises the full intermediate-value chain end to end: grossValue (pre-cap),
      * value (post-cap), incentiveDiscount (blocked by mutual exclusivity with interest),
