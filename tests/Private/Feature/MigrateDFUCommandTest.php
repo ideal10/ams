@@ -1914,6 +1914,34 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('18536.00', $assessment->total_incentive_discount);
     }
 
+    public function test_a_vigencia_that_stored_predial_before_its_discount_still_adds_up(): void
+    {
+        $this->seedFullSourceData();
+        // Older v0.1 vigencias: total_liquidacion = predial - descuento + bomberil + ambiental (predial is gross).
+        $this->src()->table('factura_predials')->where('id', 1)->update(['data' => json_encode([
+            'liquidacion' => ['predio_id' => 1, 'total_liquidacion' => 90000, 'vigencias' => [[
+                'vigencia' => '2026', 'predial' => 100000, 'predial_descuento' => 20000, 'predial_intereses' => 0,
+                'predial_descuento_intereses' => 0, 'bomberil' => 6000, 'ambiental' => 4000, 'alumbrado' => 0,
+                'total_liquidacion' => 90000, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            ]]],
+            'barcode' => ['human' => '(3900)0000090000'],
+            'pague_hasta' => '2026-03-31T05:00:00.000000Z',
+            'factura_pagada' => false,
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $property = DB::table('property_tax_assessment_details')->where('type', 'property')
+            ->join('property_tax_assessments_documents as document', 'document.assessment_id', '=', 'property_tax_assessment_details.assessment_id')
+            ->join('property_tax_invoices as invoice', 'invoice.id', '=', 'document.document_id')
+            ->where('invoice.consecutive', 1)->first();
+
+        $this->assertSame('100000.00', $property->value, 'predial before the discount');
+        $this->assertSame('80000.00', $property->net_value);
+        $this->assertSame('20000.00', $property->incentive_discount);
+        $this->assertSame('80000.00', $property->total);
+    }
+
     public function test_surcharge_details_without_a_configured_concept_are_kept(): void
     {
         $this->seedFullSourceData();

@@ -2717,6 +2717,11 @@ class MigrateDFU extends Command
             $predial = (float) ($vigencia['predial'] ?? 0);
             $predialDiscount = (float) ($vigencia['predial_descuento'] ?? 0);
             $predialBeforeDiscount = $predial + $predialDiscount;
+
+            if ($this->predialIsBeforeDiscount($vigencia, $foldedCharge)) {
+                $predialBeforeDiscount = $predial;
+                $predial -= $predialDiscount;
+            }
             $bomberil = (float) ($vigencia['bomberil'] ?? 0);
             $ambiental = (float) ($vigencia['ambiental'] ?? 0);
             $alumbrado = (float) ($vigencia['alumbrado'] ?? 0);
@@ -2836,6 +2841,29 @@ class MigrateDFU extends Command
         if ($documentIds !== []) {
             $this->addWarning($table, 0, count($documentIds).' document(s) with billed years that got no assessment (the property has no record for that year, or no statute covers it); amount and years were kept, e.g. #'.implode(', #', array_slice($documentIds, 0, 5)));
         }
+    }
+
+    /**
+     * Almost always v0.1's `predial` is already net of `predial_descuento`. A few older vigencias stored
+     * it before the discount instead; their total only adds up when the discount is subtracted from it.
+     * Both readings are tried and the one that reproduces the vigencia's total wins (net by default).
+     *
+     * @param  array<string, mixed>  $vigencia
+     */
+    private function predialIsBeforeDiscount(array $vigencia, float $foldedCharge): bool
+    {
+        $discount = (float) ($vigencia['predial_descuento'] ?? 0);
+
+        if ($discount <= 0) {
+            return false;
+        }
+
+        $others = (float) ($vigencia['bomberil'] ?? 0) + (float) ($vigencia['ambiental'] ?? 0)
+            + (float) ($vigencia['alumbrado'] ?? 0) + (float) ($vigencia['total_intereses'] ?? 0) + $foldedCharge;
+        $total = (float) ($vigencia['total_liquidacion'] ?? 0);
+        $predial = (float) ($vigencia['predial'] ?? 0);
+
+        return abs($total - ($predial + $others)) > 1 && abs($total - ($predial - $discount + $others)) <= 1;
     }
 
     /**
