@@ -23,6 +23,17 @@ class ConceptCapCallables
     public const DEFAULT_EXEMPT_DESTINATIONS = ['R', 'S'];
 
     /**
+     * Ley 1995 de 2019, art. 2 par. 7: the limit only applies to rural properties of less than 100 hectares.
+     * Rural is the property type coded '00' (the first two digits of the cadastral code).
+     */
+    protected static function isLargeRuralProperty(CalculationContext $context): bool
+    {
+        $record = $context->record;
+
+        return (float) ($record->hectares ?? 0) >= 100 && $record->property_type?->code === '00';
+    }
+
+    /**
      * Economic destination codes a law cap does not apply to, read from the cap's own values
      * (`$values[1]`, e.g. ['R', 'S']) so each cap can be tuned without code changes. A cap saved
      * without that entry keeps the behavior it always had: `$default`.
@@ -189,7 +200,7 @@ class ConceptCapCallables
             return false;
         }
 
-        if (static::isNewConstruction($context)) {
+        if (static::isNewConstruction($context) || static::isLargeRuralProperty($context)) {
             return false;
         }
 
@@ -233,7 +244,7 @@ class ConceptCapCallables
             return false;
         }
 
-        if (static::isNewConstruction($context)) {
+        if (static::isNewConstruction($context) || static::isLargeRuralProperty($context)) {
             return false;
         }
 
