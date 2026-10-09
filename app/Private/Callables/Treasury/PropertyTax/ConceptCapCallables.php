@@ -5,6 +5,7 @@ namespace App\Private\Callables\Treasury\PropertyTax;
 use App\Private\Calculators\Treasury\PropertyTax\AssessmentCalculationResult;
 use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
 use App\Private\Calculators\Treasury\PropertyTax\DetailCalculationResult;
+use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
@@ -83,6 +84,29 @@ class ConceptCapCallables
         }
 
         return $prevDetail instanceof DetailCalculationResult ? $prevDetail->netValue : $prevDetail->net_amount;
+    }
+
+    /**
+     * Whether Law 44 of 1990 actually capped the previous fiscal year's detail of this concept (it
+     * is then recorded among that detail's applied caps). Law 1995 builds on it: it only joins in
+     * the year after Law 44 bound, and a year in which Law 44 did not bind starts the sequence over.
+     */
+    protected static function previousYearBoundLaw44(Concept $concept, CalculationContext $context): bool
+    {
+        if ($context->previousAssessment === null) {
+            return false;
+        }
+
+        $prevDetail = collect($context->previousAssessment->details)
+            ->first(fn (AssessmentDetail|DetailCalculationResult $d) => $d->type === $concept->type);
+
+        $appliedTypes = match (true) {
+            $prevDetail instanceof DetailCalculationResult => array_map(fn ($cap) => $cap->type->value, $prevDetail->appliedCaps),
+            $prevDetail instanceof AssessmentDetail => array_column($prevDetail->applied_caps ?? [], 'type'),
+            default => [],
+        };
+
+        return in_array(ConceptCapType::LAW44_OF_1990->value, $appliedTypes, true);
     }
 
     /**
@@ -169,8 +193,10 @@ class ConceptCapCallables
     /**
      * Law 1995 of 2019 rate cap.
      *
-     * Extension of law44of1990. Same cap arithmetic; the exempt destinations default to 'R' and 'S'
-     * (as v0.1 did) unless `$values[1]` lists others.
+     * Extension of law44of1990. Same cap arithmetic and guards (the exempt destinations default to
+     * 'R' and 'S', as v0.1 had them, unless `$values[1]` lists others), but it only applies in the year
+     * after Law 44 actually bound: the first year a cap binds only Law 44 applies, the next consecutive
+     * year both do, and a year in which Law 44 did not bind starts the sequence over.
      * law44of1990 has priority and must be applied first via a lower priority value on the ConceptCap.
      *
      * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
@@ -182,6 +208,10 @@ class ConceptCapCallables
         }
 
         if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, ['R', 'S']), true)) {
+            return false;
+        }
+
+        if (! static::previousYearBoundLaw44($concept, $context)) {
             return false;
         }
 

@@ -1070,7 +1070,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
-    private function capContextForDestination(?string $code): array
+    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true): array
     {
         $rate = (new Concept([
             'type' => 'property',
@@ -1079,7 +1079,8 @@ class TreasuryCalculationTest extends TenantTestCase
             'has_interest_discount' => false,
         ]))->withResolvedRate(new ConceptRate(['value' => 10, 'divisor' => 1000]));
 
-        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
+        $law44 = new ConceptCap(['type' => 'law44_of_1990', 'values' => [80]]);
+        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), $previousYearBoundLaw44 ? [$law44] : [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
         $prevResult = new AssessmentCalculationResult(
             $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
                 interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
@@ -1229,32 +1230,9 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
-    public function test_law1995_applies_cap_when_guards_pass(): void
+    public function test_law1995_applies_cap_when_guards_pass_and_law44_bound_the_previous_year(): void
     {
-        $rate = (new Concept([
-            'type' => 'property',
-            'has_incentive_discount' => false,
-            'has_interest' => false,
-            'has_interest_discount' => false,
-        ]))->withResolvedRate(new ConceptRate([
-            'value' => 10,
-            'divisor' => 1000,
-        ]));
-
-        $prevDetail = new DetailCalculationResult($rate->requireResolvedRate(), [], 'property', $this->money(1000.0), $this->money(1000.0), null, $this->money(1000.0), null, null, $this->money(1000.0));
-        $prevResult = new AssessmentCalculationResult(
-            $this->context(record: new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 100_000, 'built_area' => 50.0]),
-                interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false),
-            [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
-        );
-
-        $context = new CalculationContext(
-            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 55.0, 'economic_destination_code' => 'U']),
-            statute: new Statute(['name' => 'Test']), concepts: [],
-            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
-            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
-        );
+        [$rate, $context] = $this->capContextForDestination('U');
 
         // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
         $value = $this->money(2000.0);
@@ -1262,6 +1240,45 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $this->assertTrue($result);
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
+    }
+
+    public function test_law1995_does_not_apply_the_first_year_law44_binds(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U', previousYearBoundLaw44: false);
+
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80], $rate, $context));
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+
+        // Law 44 still binds that same year; the next year both will.
+        $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+    }
+
+    public function test_law1995_reads_law44_from_a_persisted_previous_detail(): void
+    {
+        $rate = (new Concept(['type' => 'property', 'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false]))
+            ->withResolvedRate(new ConceptRate(['value' => 10, 'divisor' => 1000]));
+
+        $build = function (?array $appliedCaps): CalculationContext {
+            $detail = new AssessmentDetail(['type' => 'property', 'value' => $this->money(1000.0), 'net_value' => $this->money(1000.0), 'applied_caps' => $appliedCaps]);
+            $previous = new Assessment;
+            $previous->setRelation('details', collect([$detail]));
+            $previous->setRelation('record', new PropertyRecord(['fiscal_year' => 2025, 'built_area' => 50.0]));
+
+            return new CalculationContext(
+                record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 50.0, 'economic_destination_code' => 'U']),
+                statute: new Statute(['name' => 'Test']), concepts: [],
+                interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+                incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+                now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $previous,
+            );
+        };
+
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $build([['type' => 'law44_of_1990', 'values' => [80]]])));
+
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80], $rate, $build(null)), 'v0.1 history carries no applied caps, so the first v0.2 year starts the sequence');
     }
 
     // ═══════════════════════════════════════════════════════════════════════
