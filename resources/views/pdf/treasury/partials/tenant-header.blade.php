@@ -8,14 +8,21 @@
     - mixed|null  $date_value  Optional second value.
     - string|null $heading_class  Font-size class for the tenant name and label
                                   (v0.1 used fs-2 on invoices, fs-3 on estados de cuenta).
+    - string|null $tenant_logo_data_uri  Pre-resolved logo (see
+                                  App\Private\Helpers\Treasury\TreasuryLogoHelper), preferred
+                                  over the legacy tenant()->imagen field when given.
 --}}
 @php
-    $tenantImagePath = '';
+    use App\Private\Helpers\Treasury\TreasuryLogoHelper;
 
-    if (strstr((string) tenant()->imagen, 'tenants')) {
-        $tenantImagePath = url('storage/'.tenant()->imagen);
-    } elseif (tenant()->imagen) {
-        $tenantImagePath = 'data:image/png;base64,'.tenant()->imagen;
+    $tenantImagePath = $tenant_logo_data_uri ?? TreasuryLogoHelper::base64ForTenant() ?? '';
+
+    if (! $tenantImagePath) {
+        if (strstr((string) tenant()->imagen, 'tenants')) {
+            $tenantImagePath = url('storage/'.tenant()->imagen);
+        } elseif (tenant()->imagen) {
+            $tenantImagePath = 'data:image/png;base64,'.tenant()->imagen;
+        }
     }
 
     $headerRowspan = isset($date_label) ? 4 : 2;
