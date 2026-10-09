@@ -304,7 +304,7 @@ return new class extends Migration
             $table->integer('consecutive')->default(0)->unique();
             $table->json('years');
             $table->decimal('administrative_charge', 10, 2)->nullable();
-            $table->timestamp('valid_before');
+            $table->timestamp('valid_before')->nullable();
             $table->string('ip')->nullable();
             $table->softDeletes();
             $table->timestamps();

@@ -2267,10 +2267,6 @@ class MigrateDFU extends Command
                         $firstYear = $years[0] ?? 0;
                         $statute = $this->statuteForYear($firstYear);
 
-                        if (! $statute || $statute->administrative_charge === null) {
-                            $this->addWarning('property_tax_invoices', $row->id, "No administrative_charge for statute covering year {$firstYear}");
-                        }
-
                         DB::table('property_tax_invoices')->updateOrInsert(
                             ['consecutive' => $row->id],
                             [
@@ -2287,7 +2283,7 @@ class MigrateDFU extends Command
                                 'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
                                 'created_at' => LegacyTimestamps::event($row->created_at, offsetHours: $offsetHours),
                                 'updated_at' => LegacyTimestamps::event($row->updated_at, offsetHours: $updatedOffsetHours),
-                                'administrative_charge' => $statute?->administrative_charge,
+                                'administrative_charge' => null, // set from the charge found in the vigencias, below
                             ],
                         );
 
@@ -2889,19 +2885,9 @@ class MigrateDFU extends Command
                 foreach ($rows as $row) {
                     $stmtData = json_decode($row->data, true) ?? [];
                     $stmtLiquidacion = $stmtData['liquidacion'] ?? [];
-                    $stmtVigencias = $stmtLiquidacion['vigencias'] ?? [];
+                    // Like invoices, a statement lists the years v0.1 flagged as selected (all when none is).
+                    $stmtVigencias = $this->billedVigencias($stmtLiquidacion['vigencias'] ?? []);
                     $years = array_values(array_map(fn ($v) => (int) $v['vigencia'], $stmtVigencias));
-                    $firstYear = $years[0] ?? (int) ($row->created_at ? Carbon::parse($row->created_at)->year : now()->year);
-
-                    $statute = $this->statuteForYear($firstYear);
-
-                    $validBefore = LegacyTimestamps::event($row->created_at);
-                    if ($statute !== null) {
-                        $interestMonth = (int) ($statute->interest_start_month ?? 1);
-                        $validBefore = Carbon::create($firstYear, $interestMonth)->startOfMonth()->subDay()
-                            ->addDays((int) ($statute->due_date_offset ?? 0))
-                            ->toDateString();
-                    }
 
                     $stmtPredioId = (int) ($stmtData['id'] ?? 0);
                     $stmtPropertyId = $stmtPredioId > 0 ? ($this->predioIdMap[(string) $stmtPredioId] ?? null) : null;
@@ -2916,9 +2902,11 @@ class MigrateDFU extends Command
                                 'property_id' => $stmtPropertyId,
                                 'consecutive' => $row->id,
                                 'years' => json_encode($years),
-                                'valid_before' => $validBefore,
+                                // v0.1 statements had no validity, and a date derived from the interest start was
+                                // already past for most of them.
+                                'valid_before' => null,
                                 'ip' => $row->ip,
-                                'administrative_charge' => $statute?->administrative_charge,
+                                'administrative_charge' => null, // set from the charge found in the vigencias, below
                                 'deleted_at' => null, // no deleted_at in v0.1 estado_cuentas
                                 'created_at' => LegacyTimestamps::event($row->created_at),
                                 'updated_at' => LegacyTimestamps::event($row->updated_at),

@@ -2130,6 +2130,28 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertNotSame('2026-05-01 23:59:59', $due(4), 'an impossible date must not roll over into the next month');
     }
 
+    public function test_imported_statements_have_no_expiry_and_follow_the_selected_years(): void
+    {
+        $this->seedFullSourceData();
+        $vigencia = fn (string $year, int $total, ?bool $selected) => [
+            'vigencia' => $year, 'predial' => $total, 'predial_descuento' => 0, 'predial_intereses' => 0,
+            'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+            'total_liquidacion' => $total, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            'selected' => $selected,
+        ];
+        $this->src()->table('estado_cuentas')->where('id', 1)->update(['data' => json_encode([
+            'id' => 1,
+            'liquidacion' => ['vigencias' => [$vigencia('2025', 1000, false), $vigencia('2026', 500, true)]],
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statement = DB::table('property_tax_account_statements')->where('consecutive', 1)->first();
+        $this->assertNull($statement->valid_before);
+        $this->assertSame([2026], json_decode($statement->years, true));
+        $this->assertSame(1, DB::table('property_tax_assessments_documents')->where('document_id', $statement->id)->count());
+    }
+
     public function test_a_clearance_purpose_longer_than_the_column_is_cut_and_reported(): void
     {
         $this->seedFullSourceData();
