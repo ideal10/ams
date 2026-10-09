@@ -81,6 +81,7 @@ class MigrateDFU extends Command
         {--tenant= : Tenant ID — initializes tenancy before running so all writes go to that tenant\'s v0.2 database}
         {--remigrate : With --tenant, drop and recreate that tenant\'s v0.2 database before re-running the migration against --source-db. Leaves the central DB and other tenants untouched.}
         {--remigrate-all : With --central-db, apply --remigrate to every already-migrated tenant, resolving each one\'s v0.1 source DB automatically. Leaves the central DB and unmigrated tenants untouched.}
+        {--json= : Write the per-tenant results of a central run to this file as JSON}
         {--force : Do not ask for confirmation before --remigrate/--remigrate-all drop databases}
         {--continue-on-error : Keep running the remaining sections after one fails (default: stop at the first failed section)}
         {--copy-legacy-credentials : Copy each v0.1 tenant\'s Financiero DB credentials onto the new tenant (default: do not)}
@@ -103,6 +104,11 @@ class MigrateDFU extends Command
     private bool $dryRun = false;
 
     private bool $sectionFailed = false;
+
+    /** @var array<int, array{v1: string, v2: ?string, name: ?string, status: string, warnings: int, seconds: float, detail: ?string}> One row per v0.1 tenant of the run. */
+    private array $tenantResults = [];
+
+    private float $tenantStartedAt = 0.0;
 
     private int $batchSize = 500;
 
@@ -217,7 +223,7 @@ class MigrateDFU extends Command
         // ── 4. Summary ────────────────────────────────────────────────────
         $this->printSummary();
 
-        return count($this->warnings) > 0 ? self::FAILURE : self::SUCCESS;
+        return $this->exitCodeFor($this->currentTenantStatus());
     }
 
     /**
@@ -243,6 +249,80 @@ class MigrateDFU extends Command
         }
 
         return null;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // RESULTS AND EXIT CODES
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /** Everything migrated and no warning. */
+    private const EXIT_CLEAN = 0;
+
+    /** Something failed: a section, a whole tenant, or a tenant that had to be skipped. */
+    private const EXIT_FAILED = 1;
+
+    /** Everything migrated, but the run logged warnings worth reading (see dfu_migration_log). */
+    private const EXIT_WARNINGS = 2;
+
+    private function currentTenantStatus(): string
+    {
+        return match (true) {
+            $this->sectionFailed => 'FAILED',
+            count($this->warnings) > 0 => 'WARN',
+            default => 'OK',
+        };
+    }
+
+    private function exitCodeFor(string $status): int
+    {
+        return match ($status) {
+            'FAILED', 'SKIPPED' => self::EXIT_FAILED,
+            'WARN' => self::EXIT_WARNINGS,
+            default => self::EXIT_CLEAN,
+        };
+    }
+
+    private function recordTenantResult(string $status, string $v1Id, ?string $v2Id, ?string $name, ?string $detail = null): void
+    {
+        $this->tenantResults[] = [
+            'v1' => $v1Id,
+            'v2' => $v2Id,
+            'name' => $name,
+            'status' => $status,
+            'warnings' => in_array($status, ['OK', 'WARN', 'FAILED'], true) ? count($this->warnings) : 0,
+            'seconds' => round(microtime(true) - $this->tenantStartedAt, 1),
+            'detail' => $detail ?? ($status === 'FAILED' && $this->sectionFailed ? 'a section failed' : null),
+        ];
+    }
+
+    /**
+     * Print one line per v0.1 tenant, optionally write the same data as JSON, and turn the worst
+     * outcome into the command's exit code (0 clean, 2 warnings only, 1 failed or skipped).
+     */
+    private function finishRun(string $title): int
+    {
+        $this->info('');
+        $this->info('═══════════════════════════════════════════════════════');
+        $this->info($title.' — '.count($this->tenantResults).' tenant(s)');
+        $this->info('═══════════════════════════════════════════════════════');
+
+        $this->table(
+            ['v0.1 tenant', 'v0.2 tenant', 'Name', 'Result', 'Warnings', 'Seconds', 'Detail'],
+            array_map(fn (array $result) => [$result['v1'], $result['v2'] ?? '-', $result['name'] ?? '-', $result['status'], $result['warnings'], $result['seconds'], $result['detail'] ?? ''], $this->tenantResults),
+        );
+
+        if ($path = $this->option('json')) {
+            file_put_contents($path, json_encode(['tenants' => $this->tenantResults], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            $this->info("Results written to {$path}");
+        }
+
+        $statuses = array_column($this->tenantResults, 'status');
+
+        return match (true) {
+            in_array('FAILED', $statuses, true), in_array('SKIPPED', $statuses, true) => self::EXIT_FAILED,
+            in_array('WARN', $statuses, true) => self::EXIT_WARNINGS,
+            default => self::EXIT_CLEAN,
+        };
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -293,9 +373,11 @@ class MigrateDFU extends Command
 
         $this->info("Found {$v1Tenants->count()} tenants in central DB.");
 
-        $overallFailures = 0;
+        $this->tenantResults = [];
 
         foreach ($v1Tenants as $v1Tenant) {
+            $this->tenantStartedAt = microtime(true);
+            $tenantName = json_decode($v1Tenant->data ?? '{}', true)['nombre'] ?? null;
             $this->info('');
             $this->info('══════════════════════════════════════════════════════');
             $this->info("TENANT: {$v1Tenant->id}");
@@ -309,7 +391,7 @@ class MigrateDFU extends Command
                     $sourceDb = $prefix.$v1Tenant->id;
                 } elseif (! $sourceDb) {
                     $this->error("  ✗ No tenancy_db_name for tenant {$v1Tenant->id}; skipping.");
-                    $overallFailures++;
+                    $this->recordTenantResult('SKIPPED', $v1Tenant->id, null, $tenantName, 'no tenancy_db_name');
 
                     continue;
                 }
@@ -333,7 +415,7 @@ class MigrateDFU extends Command
                     $this->info("  ✓ Connected to source DB: {$sourceDb}");
                 } catch (Throwable $e) {
                     $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
-                    $overallFailures++;
+                    $this->recordTenantResult('SKIPPED', $v1Tenant->id, null, $tenantName, 'cannot connect to the source database');
 
                     continue;
                 }
@@ -344,7 +426,7 @@ class MigrateDFU extends Command
                 $v2Tenant = $this->findOrCreateV2Tenant($v1Tenant->id, $data, $v1Tenant->created_at);
 
                 if (! $v2Tenant) {
-                    $overallFailures++;
+                    $this->recordTenantResult($this->dryRun ? 'DRY RUN' : 'FAILED', $v1Tenant->id, null, $tenantName, $this->dryRun ? 'would create the tenant' : 'could not create the v0.2 tenant');
 
                     continue;
                 }
@@ -380,24 +462,17 @@ class MigrateDFU extends Command
                 $this->runAllSections();
                 $this->printSummary();
 
-                if (count($this->warnings) > 0) {
-                    $overallFailures++;
-                }
+                $this->recordTenantResult($this->currentTenantStatus(), $v1Tenant->id, $v2Tenant->id, $tenantName);
             } catch (Throwable $e) {
                 $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
                 Log::error('DFU tenant run failed', ['exception' => $e]);
-                $overallFailures++;
+                $this->recordTenantResult('FAILED', $v1Tenant->id, null, $tenantName, $e->getMessage());
             } finally {
                 tenancy()->end();
             }
         }
 
-        $this->info('');
-        $this->info('═══════════════════════════════════════════════════════');
-        $this->info("CENTRAL MIGRATION COMPLETE — {$v1Tenants->count()} tenants processed, {$overallFailures} with warnings.");
-        $this->info('═══════════════════════════════════════════════════════');
-
-        return $overallFailures > 0 ? self::FAILURE : self::SUCCESS;
+        return $this->finishRun('CENTRAL MIGRATION COMPLETE');
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -520,9 +595,10 @@ class MigrateDFU extends Command
             return self::FAILURE;
         }
 
-        $overallFailures = 0;
+        $this->tenantResults = [];
 
         foreach ($v2Tenants as $v2Tenant) {
+            $this->tenantStartedAt = microtime(true);
             $v1Id = $v2Tenant->v0_1_id;
             $v1Tenant = $v1Tenants->get($v1Id);
 
@@ -533,7 +609,7 @@ class MigrateDFU extends Command
             try {
                 if (! $v1Tenant) {
                     $this->error("  ✗ No v0.1 tenant {$v1Id} found in central DB; skipping.");
-                    $overallFailures++;
+                    $this->recordTenantResult('SKIPPED', $v1Id, $v2Tenant->id, $v2Tenant->name, 'v0.1 tenant not found in the central database');
 
                     continue;
                 }
@@ -545,7 +621,7 @@ class MigrateDFU extends Command
                     $sourceDb = $prefix.$v1Id;
                 } elseif (! $sourceDb) {
                     $this->error("  ✗ No tenancy_db_name for v0.1 tenant {$v1Id}; skipping.");
-                    $overallFailures++;
+                    $this->recordTenantResult('SKIPPED', $v1Id, $v2Tenant->id, $v2Tenant->name, 'no tenancy_db_name');
 
                     continue;
                 }
@@ -568,7 +644,7 @@ class MigrateDFU extends Command
                     $this->info("  ✓ Connected to source DB: {$sourceDb}");
                 } catch (Throwable $e) {
                     $this->error("  ✗ Cannot connect to source DB {$sourceDb}: {$e->getMessage()}; skipping.");
-                    $overallFailures++;
+                    $this->recordTenantResult('SKIPPED', $v1Id, $v2Tenant->id, $v2Tenant->name, 'cannot connect to the source database');
 
                     continue;
                 }
@@ -594,26 +670,19 @@ class MigrateDFU extends Command
                 $this->runAllSections();
                 $this->printSummary();
 
-                if (count($this->warnings) > 0) {
-                    $overallFailures++;
-                }
+                $this->recordTenantResult($this->currentTenantStatus(), $v1Id, $v2Tenant->id, $v2Tenant->name);
 
                 tenancy()->end();
             } catch (Throwable $e) {
                 $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
                 Log::error('DFU tenant run failed', ['exception' => $e]);
-                $overallFailures++;
+                $this->recordTenantResult('FAILED', $v1Id, $v2Tenant->id, $v2Tenant->name, $e->getMessage());
             } finally {
                 tenancy()->end();
             }
         }
 
-        $this->info('');
-        $this->info('═══════════════════════════════════════════════════════');
-        $this->info("RE-MIGRATION COMPLETE — {$v2Tenants->count()} tenant(s) processed, {$overallFailures} with warnings.");
-        $this->info('═══════════════════════════════════════════════════════');
-
-        return $overallFailures > 0 ? self::FAILURE : self::SUCCESS;
+        return $this->finishRun('RE-MIGRATION COMPLETE');
     }
 
     /**

@@ -606,10 +606,16 @@ class MigrateDFUCommandTest extends TenantTestCase
             $this->artisan('migrate:dfu', [
                 '--central-db' => $directory.'/central.sqlite',
                 '--source-driver' => 'sqlite',
+                '--json' => $directory.'/results.json',
             ])
                 ->expectsOutputToContain('Tenant aborted:')
-                ->expectsOutputToContain('CENTRAL MIGRATION COMPLETE — 3 tenants processed')
+                ->expectsOutputToContain('CENTRAL MIGRATION COMPLETE — 3 tenant(s)')
                 ->assertExitCode(1);
+
+            $results = collect(json_decode(file_get_contents($directory.'/results.json'), true)['tenants']);
+            $this->assertCount(3, $results);
+            $this->assertSame('FAILED', $results->firstWhere('v1', $v1Ids['second'])['status']);
+            $this->assertNotNull($results->firstWhere('v1', $v1Ids['second'])['detail']);
 
             $created = Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get();
             $this->assertNotNull($created->firstWhere('v0_1_id', $v1Ids['third']));
@@ -751,8 +757,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             ['id' => 2, 'codigo_catastro' => 'DUP-001', 'cancelado' => 0, 'main_propietario' => 1, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        // Duplicate cadastral code emits a warning → command exits with FAILURE
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+        // Duplicate cadastral code emits a warning → the run finishes, with the warnings exit code
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
 
         // Only the first predio should be migrated
         $this->assertSame(1, DB::table('properties')->where('cadastral_code', 'DUP-001')->count());
@@ -839,7 +845,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
 
         // Record still migrated despite warning
         $record = DB::table('property_records')->first();
@@ -1780,7 +1786,7 @@ class MigrateDFUCommandTest extends TenantTestCase
             'factura_pagada' => false,
         ])]);
 
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(1);
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
 
         $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'property_tax_invoices')->where('message', 'like', '%differs from the amount in their barcode%')->count());
     }
