@@ -649,7 +649,10 @@ class MigrateDFUCommandTest extends TenantTestCase
                 ->expectsOutputToContain('CENTRAL MIGRATION COMPLETE — 3 tenant(s)')
                 ->assertExitCode(1);
 
-            $results = collect(json_decode(file_get_contents($directory.'/results.json'), true)['tenants']);
+            $report = json_decode(file_get_contents($directory.'/results.json'), true);
+            $this->assertFalse($report['dry_run']);
+            $this->assertNotEmpty($report['run_id']);
+            $results = collect($report['tenants']);
             $this->assertCount(3, $results);
             $this->assertSame('FAILED', $results->firstWhere('v1', $v1Ids['second'])['status']);
             $this->assertNotNull($results->firstWhere('v1', $v1Ids['second'])['detail']);
@@ -774,7 +777,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions(['--continue-on-error' => true]))->assertExitCode(1);
 
-        $failure = DB::table('dfu_migration_log')->where('section', 'Documents')->first();
+        $failure = DB::table('dfu_migration_log')->where('section', 'Account Statements')->first();
         $this->assertNotNull($failure, 'the failed section is named in the log');
         $this->assertNotNull($failure->run_id);
     }

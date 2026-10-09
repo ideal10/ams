@@ -357,7 +357,13 @@ class MigrateDFU extends Command
 
         if ($path = $this->option('json')) {
             // The run is already over: an unwritable path must be reported, not turn it into a crash.
-            $written = @file_put_contents($path, json_encode(['tenants' => $this->tenantResults], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            $written = @file_put_contents($path, json_encode([
+                'run_id' => $this->runId,
+                'dry_run' => $this->dryRun,
+                'started_at' => $this->migrationDate->toIso8601String(),
+                'finished_at' => now()->toIso8601String(),
+                'tenants' => $this->tenantResults,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
             $written === false ? $this->error("Could not write the results to {$path}") : $this->info("Results written to {$path}");
         }
 
@@ -873,9 +879,18 @@ class MigrateDFU extends Command
             'Interest Rates' => fn () => $this->migrateInterestRates(),
             'Discounts' => fn () => $this->migrateDiscounts(),
             'Users' => fn () => $this->migrateUsers(),
-            'Properties' => fn () => $this->migrateProperties($caps),
+            'Properties' => fn () => $this->migratePredios($caps),
+            'Property Owners' => fn () => $this->migratePropietarios($caps),
+            'Property Records' => fn () => $this->migratePropertyRecords($caps),
             'Property Destination Enrichment' => fn () => $this->enrichPropertyRecordDestinations($caps),
-            'Documents' => fn () => $this->migrateDocuments(),
+            'Invoices' => fn () => $this->migrateInvoices(),
+            'Persuasive Invoices' => fn () => $this->migratePersuasiveInvoices(),
+            'Payments' => fn () => $this->migratePaymentTransactions(),
+            'Account Statements' => fn () => $this->migrateAccountStatements(),
+            'Clearance Certificates and Forgiveness' => function () {
+                $this->migrateClearanceCertificates();
+                $this->migrateForgiveness();
+            },
             'Import Results' => fn () => $this->migrateImportResults(),
             'Payroll' => fn () => $this->migratePayrollSheets(),
         ];
@@ -1751,13 +1766,6 @@ class MigrateDFU extends Command
     // PROPERTIES
     // ═══════════════════════════════════════════════════════════════════════
 
-    private function migrateProperties(array $caps): void
-    {
-        $this->migratePredios($caps);
-        $this->migratePropietarios($caps);
-        $this->migratePropertyRecords($caps);
-    }
-
     private function migratePredios(array $caps): void
     {
         $this->info('  → Migrating predios → properties...');
@@ -1946,6 +1954,7 @@ class MigrateDFU extends Command
         $typeCodesById = array_flip($typeIdsByCode);
         $cadastralCodesByPropertyId = DB::table('properties')->pluck('cadastral_code', 'id')->all();
         $typeOverrides = 0;
+        $sentinelRates = [];
 
         // Preload stratum lookup (small table; avoids N+1 inside the chunk loop)
         $estratoMap = DB::connection($this->src)
@@ -1958,7 +1967,7 @@ class MigrateDFU extends Command
             ->orderBy('predio_id')
             ->orderBy('vigencia')
             ->orderBy('id')
-            ->chunk($this->batchSize, function ($avaluos) use (&$count, &$skipCount, &$warnCount, &$typeOverrides, $ecoCodeMap, $ecoDestIdMap, $estratoMap, $typeIdsByCode, $typeCodesById, $cadastralCodesByPropertyId) {
+            ->chunk($this->batchSize, function ($avaluos) use (&$count, &$skipCount, &$warnCount, &$typeOverrides, &$sentinelRates, $ecoCodeMap, $ecoDestIdMap, $estratoMap, $typeIdsByCode, $typeCodesById, $cadastralCodesByPropertyId) {
                 $predioIds = $avaluos->pluck('predio_id')->unique()->values();
 
                 // Preload informaciones for these predios
@@ -1986,7 +1995,7 @@ class MigrateDFU extends Command
                     }
 
                     if (isset($avaluo->tasa_por_mil) && (float) $avaluo->tasa_por_mil < 0) {
-                        $this->addWarning('predio_avaluos', $avaluo->id, "Sentinel tasa_por_mil={$avaluo->tasa_por_mil} on vigencia={$avaluo->vigencia}; record migrated without derived rate.");
+                        $sentinelRates[] = "#{$avaluo->id}/{$avaluo->vigencia}";
                         $warnCount++;
                     }
 
@@ -2078,6 +2087,10 @@ class MigrateDFU extends Command
                     DB::table('property_records')->upsert($rows, ['id'], array_keys(Arr::except($rows[0], 'id')));
                 }
             });
+
+        if ($sentinelRates !== []) {
+            $this->addWarning('predio_avaluos', 0, count($sentinelRates).' avaluo(s) with the sentinel tasa_por_mil=-1 (v0.1 had no rate for them); migrated without a rate. First (avaluo id/year): '.implode(', ', array_slice($sentinelRates, 0, 20)));
+        }
 
         if ($typeOverrides > 0) {
             $this->addWarning('predio_informacions', 0, "{$typeOverrides} record(s) were typed rural or urban opposite to their cadastral code prefix; the type named by the prefix was used, as v0.1 did");
@@ -2213,16 +2226,6 @@ class MigrateDFU extends Command
     // ═══════════════════════════════════════════════════════════════════════
     // DOCUMENTS
     // ═══════════════════════════════════════════════════════════════════════
-
-    private function migrateDocuments(): void
-    {
-        $this->migrateInvoices();
-        $this->migratePersuasiveInvoices();
-        $this->migratePaymentTransactions();
-        $this->migrateAccountStatements();
-        $this->migrateClearanceCertificates();
-        $this->migrateForgiveness();
-    }
 
     private function migrateInvoices(): void
     {
@@ -3822,7 +3825,11 @@ class MigrateDFU extends Command
         $this->info('');
         $warnCount = count($this->warnings);
         if ($warnCount > 0) {
-            $this->warn("⚠  {$warnCount} warnings emitted. Review dfu_migration_log for details.");
+            $this->warn("⚠  {$warnCount} warning(s) emitted:");
+            foreach (collect($this->warnings)->countBy('entity') as $entity => $count) {
+                $this->warn(sprintf('     %-40s %d', $entity, $count));
+            }
+            $this->warn("   Details: SELECT section, entity, v0_1_id, message FROM dfu_migration_log WHERE run_id = '{$this->runId}';");
         } else {
             $this->info('✓  No warnings. Migration completed cleanly.');
         }
