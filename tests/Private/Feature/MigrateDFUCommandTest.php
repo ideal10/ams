@@ -1195,18 +1195,27 @@ class MigrateDFUCommandTest extends TenantTestCase
             $table->timestamps();
         });
 
+        // Same columns as the real v0.1 table.
         $s->create('predial_igac_update_details', function (Blueprint $table) {
             $table->id();
             $table->foreignId('predial_igac_update_id');
+            $table->integer('line')->default(0);
             $table->string('codigo_catastro')->nullable();
+            $table->string('tipo_predio')->nullable();
+            $table->string('orden')->nullable();
+            $table->string('total')->nullable();
+            $table->string('estrato')->nullable();
             $table->string('nombre_propietario')->nullable();
             $table->string('tipo_documento')->nullable();
             $table->string('documento')->nullable();
-            $table->text('direccion')->nullable();
-            $table->decimal('hectareas', 11, 2)->nullable();
-            $table->decimal('metros_cuadrados', 11, 2)->nullable();
-            $table->decimal('area_construida', 11, 2)->nullable();
-            $table->decimal('avaluo', 29, 2)->nullable();
+            $table->string('direccion')->nullable();
+            $table->string('codigo_destino_economico')->nullable();
+            $table->double('hectareas')->nullable();
+            $table->double('metros_cuadrados')->nullable();
+            $table->double('area_construida')->nullable();
+            $table->double('valor_avaluo')->nullable();
+            $table->date('vigencia')->nullable();
+            $table->longText('exception')->nullable();
             $table->timestamps();
         });
     }
@@ -1436,6 +1445,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             'id' => 1, 'predial_igac_update_id' => 1,
             'codigo_catastro' => '01-02-0001-0000-000',
             'nombre_propietario' => 'Juan Pérez',
+            'line' => 4, 'tipo_predio' => '00', 'orden' => '2', 'total' => '3',
+            'codigo_destino_economico' => 'D', 'valor_avaluo' => 24076000, 'vigencia' => '2025-01-01',
             'created_at' => now(), 'updated_at' => now(),
         ]);
     }
@@ -1721,6 +1732,21 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->assertSame([5217], DB::table('property_tax_clearance_certificates')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
         $this->assertSame([605], DB::table('property_tax_forgiveness')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
+    }
+
+    public function test_import_result_details_carry_the_columns_v01_actually_has(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $detail = DB::table('property_data_import_result_details')->first();
+        $this->assertSame(4, (int) $detail->line);
+        $this->assertSame('2025-01-01', $detail->date);
+        $this->assertSame('2', $detail->owner_order);
+        $this->assertSame('3', $detail->owner_total);
+        $this->assertSame('D', $detail->economic_destination);
+        $this->assertSame('24076000.00', $detail->appraisal_value);
     }
 
     public function test_law_caps_are_skipped_when_norma_predial_disabled(): void

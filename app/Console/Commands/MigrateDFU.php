@@ -2693,17 +2693,17 @@ class MigrateDFU extends Command
                         'import_result_id' => $importResultId,
                         'line' => $detail->line ?? $detail->linea ?? null,
                         'exception' => $detail->exception ?? $detail->error ?? null,
-                        'date' => $detail->date ?? $detail->fecha ?? null,
+                        'date' => $detail->vigencia ?? $detail->date ?? $detail->fecha ?? null,
                         'cadastral_code' => $detail->cadastral_code ?? $detail->codigo_catastro ?? null,
                         'property_type' => $detail->property_type ?? $detail->tipo_predio ?? null,
-                        'owner_order' => $detail->owner_order ?? $detail->orden_propietario ?? null,
-                        'owner_total' => $detail->owner_total ?? $detail->total_propietarios ?? null,
+                        'owner_order' => $detail->orden ?? $detail->owner_order ?? $detail->orden_propietario ?? null,
+                        'owner_total' => $detail->total ?? $detail->owner_total ?? $detail->total_propietarios ?? null,
                         'stratum' => $detail->stratum ?? $detail->estrato ?? null,
                         'owner_name' => $detail->owner_name ?? $detail->nombre_propietario ?? null,
                         'document_type' => $detail->document_type ?? $detail->tipo_documento ?? null,
                         'document' => $detail->document ?? $detail->documento ?? null,
                         'address' => $detail->address ?? $detail->direccion ?? null,
-                        'economic_destination' => $detail->economic_destination ?? $detail->destino_economico ?? null,
+                        'economic_destination' => $detail->codigo_destino_economico ?? $detail->economic_destination ?? $detail->destino_economico ?? null,
                         'hectares' => $detail->hectares ?? $detail->hectareas ?? null,
                         'square_meters' => $detail->square_meters ?? $detail->metros_cuadrados ?? null,
                         'constructed_area' => $detail->constructed_area ?? $detail->area_construida ?? null,
@@ -2714,7 +2714,7 @@ class MigrateDFU extends Command
                     $detailCount++;
                 }
                 if (! $this->dryRun && count($inserts)) {
-                    DB::table('property_data_import_result_details')->insertOrIgnore($inserts);
+                    DB::table('property_data_import_result_details')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
                 }
             });
 
