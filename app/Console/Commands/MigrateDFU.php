@@ -5,43 +5,28 @@
  *
  * PRIMARY IMPLEMENTATION
  *
- * Migrates production tenant data from v0.1 schema to v0.2 schema.
+ * Migrates production tenant data from the v0.1 schema to the v0.2 schema.
+ * See docs/data-tenancy-legacy.md ("Running migrate:dfu") for the operator guide.
  *
  * USAGE:
- *   php artisan migrate:dfu
- *     --source-db=<v0.1 database name>
- *     --source-host=<host>
- *     --source-port=<port>
- *     --source-user=<user>
- *     --source-password=<password>
- *     --dry-run          (validate only, no writes)
- *     --verbose          (extra logging)
- *     --batch-size=500   (records per batch, default 500)
- *     --remigrate         (with --tenant: drop and recreate that tenant's
- *                          v0.2 DB first, then re-run against --source-db)
- *     --remigrate-all     (with --central-db: apply --remigrate to every
- *                          already-migrated tenant, resolving each one's
- *                          v0.1 source DB automatically — central DB and
- *                          other tenants are never touched)
- *     --force             (skip the confirmation before --remigrate/--remigrate-all
- *                          drop databases; required when not interactive)
- *     --continue-on-error (keep running the remaining sections after one fails;
- *                          by default the run stops at the first failed section)
- *     --copy-legacy-credentials
- *                         (store each v0.1 tenant's Financiero DB credentials on
- *                          the new tenant; off by default so a staging import never
- *                          points at the production Financiero database)
+ *   php artisan migrate:dfu --central-db=<v0.1 central DB> --source-host --source-user --source-password
+ *       migrates every v0.1 tenant (limit it with --only-v1-tenant=<uuid>)
+ *   php artisan migrate:dfu --tenant=<v0.2 tenant id> --source-db=<v0.1 tenant DB> --source-user ...
+ *       migrates one already-created tenant
+ *   --remigrate (with --tenant) / --remigrate-all (with --central-db) drop and recreate the v0.2 tenant
+ *       database(s) first; --force skips the confirmation. The source is validated before anything is dropped.
+ *   --dry-run, --batch-size, --continue-on-error, --copy-legacy-credentials, --json=<path>
+ *       see `php artisan migrate:dfu --help`
  *
  * REQUIREMENTS:
- *   - Laravel 13+
- *   - Target DB configured as default DB connection (v0.2 schema already applied)
- *   - Source DB accessible from the same host
+ *   - Laravel 13+, the v0.2 central schema applied (tenant databases are created per tenant)
+ *   - Source DB(s) readable from the same host (use a read-only user, or a copy)
  *
  * SAFETY:
- *   - All writes are inside transactions per entity type
- *   - Source DB is never written to
- *   - Idempotent: re-running skips already-migrated records
- *   - Full logging to dfu_migration_log table
+ *   - The source is only read; each section's writes run in one transaction on the tenant's database
+ *   - Re-running is safe: rows are matched by natural key and keep their ids
+ *   - Exit code 0 = clean, 2 = migrated with warnings, 1 = a section or tenant failed or was skipped
+ *   - Warnings and failures are logged to the tenant's dfu_migration_log table
  */
 
 namespace App\Console\Commands;
@@ -212,6 +197,14 @@ class MigrateDFU extends Command
             $this->info("✓ Tenancy initialized for tenant: {$tenant->id} → DB: {$tenant->tenancy_db_name}");
         }
 
+        // Every write below goes to the default connection: without tenancy that is the central
+        // database, which must never receive tenant data.
+        if (! tenancy()->initialized) {
+            $this->error('Single-tenant mode needs --tenant=<v0.2 tenant id>; nothing was written. Use --central-db to migrate every v0.1 tenant.');
+
+            return self::FAILURE;
+        }
+
         // ── 2. Ensure migration log table exists (skipped in dry-run) ────────
         if (! $this->dryRun) {
             $this->ensureMigrationLogTable();
@@ -246,6 +239,18 @@ class MigrateDFU extends Command
 
         if ($this->option('only-v1-tenant') && ! $this->option('central-db')) {
             return '--only-v1-tenant requires --central-db.';
+        }
+
+        if ($this->option('central-db') && $this->option('source-db')) {
+            return '--source-db names a single tenant database and cannot be combined with --central-db.';
+        }
+
+        if (! in_array($this->option('source-driver'), ['mysql', 'pgsql', 'sqlite'], true)) {
+            return '--source-driver must be mysql, pgsql or sqlite.';
+        }
+
+        if ($this->option('source-driver') !== 'sqlite' && ($this->option('central-db') || $this->option('remigrate-all')) && ! $this->option('source-user')) {
+            return '--source-user is required.';
         }
 
         return null;
@@ -362,6 +367,12 @@ class MigrateDFU extends Command
         $v1Tenants = DB::connection($centralConnection)->table('tenants')
             ->when($this->option('only-v1-tenant'), fn ($query, $v1Id) => $query->where('id', $v1Id))
             ->get();
+        if ($this->option('only-v1-tenant') && $v1Tenants->isEmpty()) {
+            $this->error("✗ No v0.1 tenant '{$this->option('only-v1-tenant')}' in the central database.");
+
+            return self::FAILURE;
+        }
+
         $domains = DB::connection($centralConnection)->table('domains')->get()->groupBy('tenant_id');
 
         // ── Detect whether this source install has 'firma'/'imagen' as real
@@ -537,7 +548,9 @@ class MigrateDFU extends Command
 
         $manager->createDatabase($tenant);
 
-        Artisan::call('tenants:migrate', ['--tenants' => [$tenant->id]]);
+        if (Artisan::call('tenants:migrate', ['--tenants' => [$tenant->id]]) !== 0) {
+            throw new \RuntimeException("Tenant migrations failed for {$tenant->id}: ".trim(Artisan::output()));
+        }
 
         $this->info("  ✓ Recreated v0.2 database and ran tenant migrations for {$tenant->id}");
     }
@@ -590,6 +603,12 @@ class MigrateDFU extends Command
         $v2Tenants = Tenant::query()->whereNotNull('data->v0_1_id')
             ->when($this->option('only-v1-tenant'), fn ($query, $v1Id) => $query->where('data->v0_1_id', $v1Id))
             ->get();
+        if ($this->option('only-v1-tenant') && $v2Tenants->isEmpty()) {
+            $this->error("✗ No already-migrated v0.2 tenant for the v0.1 tenant '{$this->option('only-v1-tenant')}'.");
+
+            return self::FAILURE;
+        }
+
         $this->info("Found {$v2Tenants->count()} already-migrated v0.2 tenant(s).");
 
         if (! $this->confirmDestructiveReset($v2Tenants->map(fn (Tenant $tenant) => $tenant->tenancy_db_name)->all())) {

@@ -668,6 +668,38 @@ class MigrateDFUCommandTest extends TenantTestCase
         }
     }
 
+    public function test_single_tenant_mode_without_a_tenant_never_writes_to_the_central_database(): void
+    {
+        tenancy()->end();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())
+            ->expectsOutputToContain('needs --tenant')
+            ->assertExitCode(1);
+
+        $this->assertFalse(Schema::hasTable('dfu_migration_log'), 'the central database must not get a migration log');
+    }
+
+    public function test_an_unknown_v01_tenant_is_a_failure_not_an_empty_success(): void
+    {
+        $directory = sys_get_temp_dir().'/dfu-only-'.Str::random(8);
+        mkdir($directory);
+        $central = new \PDO('sqlite:'.$directory.'/central.sqlite');
+        $central->exec('create table tenants (id text, data text, created_at text)');
+        $central->exec('create table domains (tenant_id text, domain text)');
+        tenancy()->end();
+
+        try {
+            $this->artisan('migrate:dfu', [
+                '--central-db' => $directory.'/central.sqlite',
+                '--source-driver' => 'sqlite',
+                '--only-v1-tenant' => 'does-not-exist',
+            ])->expectsOutputToContain('No v0.1 tenant')->assertExitCode(1);
+        } finally {
+            array_map('unlink', glob($directory.'/*'));
+            rmdir($directory);
+        }
+    }
+
     public function test_contradicting_options_are_rejected_before_anything_runs(): void
     {
         $this->artisan('migrate:dfu', $this->commandOptions(['--batch-size' => 0]))
