@@ -190,8 +190,8 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('cc', $payrollSheetEntry->identification_type);
         $this->assertSame(30, $payrollSheetEntry->days);
 
-        // Assessments: 1 per document (invoice + account statement) × 1 fiscal year each
-        $this->assertSame(2, DB::table('property_tax_assessments')->count());
+        // Assessments: 1 per document (invoice + persuasive notice + account statement) × 1 fiscal year each
+        $this->assertSame(3, DB::table('property_tax_assessments')->count());
 
         // Each assessment is linked via the pivot
         $stmtId = DB::table('property_tax_account_statements')->value('id');
@@ -961,16 +961,6 @@ class MigrateDFUCommandTest extends TenantTestCase
     {
         $this->seedReferenceData();
 
-        $this->src()->table('facturas_persuasivas')->insert([
-            'id' => 1, 'consecutivo' => 7, 'ip' => '127.0.0.1', 'fecha_factura' => '2026-03-01',
-            'data' => json_encode(['liquidacion' => ['predio_id' => 1, 'vigencias' => [[
-                'vigencia' => '2026', 'selected' => true, 'predial' => 300000, 'predial_descuento' => 0, 'predial_intereses' => 0,
-                'predial_descuento_intereses' => 0, 'bomberil' => 100000, 'bomberil_intereses' => 0, 'bomberil_descuento_intereses' => 0,
-                'ambiental' => 100000, 'ambiental_intereses' => 0, 'ambiental_descuento_intereses' => 0, 'alumbrado' => 0,
-                'total_liquidacion' => 500000, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
-            ]]]]),
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
         $this->src()->table('estado_cuentas')->insert([
             'id' => 1,
             'data' => json_encode(['2026' => []]),
@@ -1425,6 +1415,16 @@ class MigrateDFUCommandTest extends TenantTestCase
                 'factura_pagada' => false,
             ]),
             'ip' => '127.0.0.1', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->src()->table('facturas_persuasivas')->insert([
+            'id' => 1, 'consecutivo' => 7, 'ip' => '127.0.0.1', 'fecha_factura' => '2026-03-01',
+            'data' => json_encode(['liquidacion' => ['predio_id' => 1, 'vigencias' => [[
+                'vigencia' => '2026', 'selected' => true, 'predial' => 300000, 'predial_descuento' => 0, 'predial_intereses' => 0,
+                'predial_descuento_intereses' => 0, 'bomberil' => 100000, 'bomberil_intereses' => 0, 'bomberil_descuento_intereses' => 0,
+                'ambiental' => 100000, 'ambiental_intereses' => 0, 'ambiental_descuento_intereses' => 0, 'alumbrado' => 0,
+                'total_liquidacion' => 500000, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            ]]]]),
+            'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->src()->table('estado_cuentas')->insert([
             'id' => 1,
