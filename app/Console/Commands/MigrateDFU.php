@@ -126,6 +126,18 @@ class MigrateDFU extends Command
         return strtolower((string) Str::ulid());
     }
 
+    /**
+     * The id a row already has in the target, or a fresh ULID when it is new, so
+     * that re-running the import updates rows in place instead of re-keying them
+     * (which would orphan everything that points at the old id).
+     *
+     * @param  array<string, mixed>  $key  Natural key identifying the row.
+     */
+    private function stableId(string $table, array $key): string
+    {
+        return DB::table($table)->where($key)->value('id') ?? $this->ulid();
+    }
+
     public function handle(): int
     {
         $this->dryRun = (bool) $this->option('dry-run');
@@ -1578,7 +1590,7 @@ class MigrateDFU extends Command
         $count = 0;
 
         foreach ($users as $user) {
-            $ulid = $this->ulid();
+            $ulid = $this->stableId('private_users', ['username' => $user->username]);
             $this->userIdMap[(string) $user->id] = $ulid;
 
             if (! $this->dryRun) {
@@ -1676,7 +1688,7 @@ class MigrateDFU extends Command
                 $matricula = $latestInfo;
             }
 
-            $ulid = $this->ulid();
+            $ulid = $this->stableId('properties', ['cadastral_code' => $cadastralCode]);
             $this->predioIdMap[(string) $predio->id] = $ulid;
 
             if (! $this->dryRun) {
