@@ -35,6 +35,7 @@ use App\Models\Tenant;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
+use App\Private\Support\Treasury\LegacyTimestamps;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
@@ -379,6 +380,33 @@ class MigrateDFU extends Command
         };
     }
 
+    /**
+     * Run every migration section into one v0.2 tenant (its database already exists and its v0.1 source
+     * connection is wired) and record the outcome. Shared by central mode and --remigrate-all.
+     */
+    private function migrateIntoTenant(Tenant $v2Tenant, string $v1Id, ?string $name): void
+    {
+        tenancy()->initialize($v2Tenant);
+        $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
+
+        $this->predioIdMap = [];
+        $this->userIdMap = [];
+        $this->stats = [];
+        $this->warnings = [];
+        $this->statuteByYearCache = [];
+        $this->conceptRateIdCache = [];
+        $this->propertyRecordCache = [];
+
+        if (! $this->dryRun) {
+            $this->ensureMigrationLogTable();
+        }
+
+        $this->runAllSections();
+        $this->printSummary();
+
+        $this->recordTenantResult($this->currentTenantStatus(), $v1Id, $v2Tenant->id, $name);
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // CENTRAL MODE — migrate all v0.1 tenants in one pass
     // ═══════════════════════════════════════════════════════════════════════
@@ -480,29 +508,7 @@ class MigrateDFU extends Command
                     }
                 }
 
-                // ── Initialize tenancy → writes go to this tenant's v0.2 DB ──
-                tenancy()->initialize($v2Tenant);
-                $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
-
-                // ── Reset per-tenant state ────────────────────────────────────
-                $this->predioIdMap = [];
-                $this->userIdMap = [];
-                $this->stats = [];
-                $this->warnings = [];
-                $this->statuteByYearCache = [];
-                $this->conceptRateIdCache = [];
-                $this->propertyRecordCache = [];
-
-                // ── Ensure migration log ──────────────────────────────────────
-                if (! $this->dryRun) {
-                    $this->ensureMigrationLogTable();
-                }
-
-                // ── Run all data migration sections ───────────────────────────
-                $this->runAllSections();
-                $this->printSummary();
-
-                $this->recordTenantResult($this->currentTenantStatus(), $v1Tenant->id, $v2Tenant->id, $tenantName);
+                $this->migrateIntoTenant($v2Tenant, $v1Tenant->id, $tenantName);
             } catch (Throwable $e) {
                 $this->error("  ✗ Tenant aborted: {$e->getMessage()}");
                 Log::error('DFU tenant run failed', ['exception' => $e]);
@@ -679,26 +685,7 @@ class MigrateDFU extends Command
 
                 $this->resetTenantDatabase($v2Tenant);
 
-                tenancy()->initialize($v2Tenant);
-                $this->info("  ✓ Tenancy initialized → DB: {$v2Tenant->tenancy_db_name}");
-
-                // ── Reset per-tenant state ────────────────────────────────────
-                $this->predioIdMap = [];
-                $this->userIdMap = [];
-                $this->stats = [];
-                $this->warnings = [];
-                $this->statuteByYearCache = [];
-                $this->conceptRateIdCache = [];
-                $this->propertyRecordCache = [];
-
-                if (! $this->dryRun) {
-                    $this->ensureMigrationLogTable();
-                }
-
-                $this->runAllSections();
-                $this->printSummary();
-
-                $this->recordTenantResult($this->currentTenantStatus(), $v1Id, $v2Tenant->id, $v2Tenant->name);
+                $this->migrateIntoTenant($v2Tenant, $v1Id, $v2Tenant->name);
 
                 tenancy()->end();
             } catch (Throwable $e) {
@@ -1040,10 +1027,10 @@ class MigrateDFU extends Command
                     [
                         'name' => $row->nombre,
                         'code' => $row->codigo,
-                        'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                        'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1066,9 +1053,9 @@ class MigrateDFU extends Command
                     ['id' => $row->id],
                     [
                         'name' => $row->nombre,
-                        'deleted_at' => $this->legacyTime($row->deleted_at, false),
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1088,10 +1075,10 @@ class MigrateDFU extends Command
                     ['id' => $row->id],
                     [
                         'name' => $row->nombre,
-                        'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                        'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1107,10 +1094,10 @@ class MigrateDFU extends Command
                         'value' => $row->valor,
                         'applies_in_year' => $row->vigencia,
                         'unit_id' => $row->unidad_monetaria_id,
-                        'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                        'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1127,10 +1114,10 @@ class MigrateDFU extends Command
                         'start' => $row->desde,
                         'end' => ($row->hasta == -1) ? null : $row->hasta,
                         'unit_id' => $row->unidad_monetaria_id,
-                        'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                        'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1161,10 +1148,10 @@ class MigrateDFU extends Command
                         'applies_in_month' => $row->mes,
                         'late_rate' => $row->moratorio,
                         'current_rate' => $row->corriente,
-                        'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                        'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1201,10 +1188,10 @@ class MigrateDFU extends Command
                             'applies_to_year' => null,
                         ],
                         [
-                            'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                            'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                             'deleted_at' => null,
-                            'created_at' => $this->legacyTime($row->created_at),
-                            'updated_at' => $this->legacyTime($row->updated_at),
+                            'created_at' => LegacyTimestamps::event($row->created_at),
+                            'updated_at' => LegacyTimestamps::event($row->updated_at),
                         ]
                     );
                     $interestCount++;
@@ -1218,10 +1205,10 @@ class MigrateDFU extends Command
                             'applies_to_month' => $row->hasta,
                             'applies_from_year' => null,
                             'applies_to_year' => null,
-                            'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                            'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                             'deleted_at' => null,
-                            'created_at' => $this->legacyTime($row->created_at),
-                            'updated_at' => $this->legacyTime($row->updated_at),
+                            'created_at' => LegacyTimestamps::event($row->created_at),
+                            'updated_at' => LegacyTimestamps::event($row->updated_at),
                         ]
                     );
                     $incentiveCount++;
@@ -1287,10 +1274,10 @@ class MigrateDFU extends Command
                         'interest_start_month' => $startsAfterIncentiveWindow ? (int) $lastIncentiveMonth + 1 : 1,
                         'interest_start_year' => $startsAfterIncentiveWindow ? $row->vigencia_desde : null,
                         'round_to_thousands' => property_exists($row, 'redondeo_miles') ? (bool) $row->redondeo_miles : false,
-                        'is_active' => ($this->legacyTime($row->deleted_at, false)) === null,
+                        'is_active' => (LegacyTimestamps::event($row->deleted_at, false)) === null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -1342,8 +1329,8 @@ class MigrateDFU extends Command
         $urbanPredioTipoIds = DB::connection($this->src)->table('predio_tipos')->whereNull('deleted_at')->where('codigo', '!=', '00')->pluck('id');
 
         foreach ($estatutos as $estatuto) {
-            $createdAt = $this->legacyTime($estatuto->created_at);
-            $updatedAt = $this->legacyTime($estatuto->updated_at);
+            $createdAt = LegacyTimestamps::event($estatuto->created_at);
+            $updatedAt = LegacyTimestamps::event($estatuto->updated_at);
 
             // ─── Fire department rate ─────────────────────────────────────
             if ($estatuto->bomberil) {
@@ -1567,8 +1554,8 @@ class MigrateDFU extends Command
                     'fingerprint' => $fingerprint,
                     'vigencias' => [],
                     'rows' => [],
-                    'created_at' => $this->legacyTime($e->created_at),
-                    'updated_at' => $this->legacyTime($e->updated_at),
+                    'created_at' => LegacyTimestamps::event($e->created_at),
+                    'updated_at' => LegacyTimestamps::event($e->updated_at),
                 ];
             }
 
@@ -1751,10 +1738,10 @@ class MigrateDFU extends Command
                         'email' => null,
                         'phone_number' => null,
                         'address' => null,
-                        'last_login_at' => $this->legacyTime($user->last_login_at, false),
+                        'last_login_at' => LegacyTimestamps::event($user->last_login_at, false),
                         'email_verified_at' => null,
-                        'created_at' => $this->legacyTime($user->created_at),
-                        'updated_at' => $this->legacyTime($user->updated_at),
+                        'created_at' => LegacyTimestamps::event($user->created_at),
+                        'updated_at' => LegacyTimestamps::event($user->updated_at),
                     ]
                 );
             }
@@ -1784,9 +1771,9 @@ class MigrateDFU extends Command
             $cadastralCode = $predio->codigo_catastro;
 
             // Handle cancelado → deleted_at
-            $deletedAt = $this->legacyTime($predio->deleted_at, false);
+            $deletedAt = LegacyTimestamps::event($predio->deleted_at, false);
             if (! $deletedAt && isset($predio->cancelado) && $predio->cancelado) {
-                $deletedAt = $this->legacyTime($predio->updated_at ?? $predio->created_at);
+                $deletedAt = LegacyTimestamps::event($predio->updated_at ?? $predio->created_at);
                 $this->addWarning('predios', $predio->id, "cancelado=1 without deleted_at; setting deleted_at={$deletedAt}");
             }
 
@@ -1839,8 +1826,8 @@ class MigrateDFU extends Command
                         'cadastral_code' => $cadastralCode,
                         'registration_number' => $matricula,
                         'deleted_at' => $deletedAt,
-                        'created_at' => $this->legacyTime($predio->created_at),
-                        'updated_at' => $this->legacyTime($predio->updated_at),
+                        'created_at' => LegacyTimestamps::event($predio->created_at),
+                        'updated_at' => LegacyTimestamps::event($predio->updated_at),
                     ]
                 );
             }
@@ -1891,9 +1878,9 @@ class MigrateDFU extends Command
                     continue;
                 }
 
-                $deletedAt = $this->legacyTime($row->deleted_at, false);
+                $deletedAt = LegacyTimestamps::event($row->deleted_at, false);
                 if (! $deletedAt && isset($row->cancelado) && $row->cancelado) {
-                    $deletedAt = $this->legacyTime($row->updated_at);
+                    $deletedAt = LegacyTimestamps::event($row->updated_at);
                 }
 
                 $mainPropietario = $predioMainMap[$row->predio_id] ?? 1;
@@ -1915,8 +1902,8 @@ class MigrateDFU extends Command
                     'is_main' => $isMain,
                     'property_id' => $propertyUlid,
                     'deleted_at' => $deletedAt,
-                    'created_at' => $this->legacyBusinessDate($row->created_at),
-                    'updated_at' => $this->legacyTime($row->updated_at),
+                    'created_at' => LegacyTimestamps::businessDate($row->created_at),
+                    'updated_at' => LegacyTimestamps::event($row->updated_at),
                 ];
                 $count++;
             }
@@ -2049,8 +2036,8 @@ class MigrateDFU extends Command
                                 'economic_destination_id' => null,
                                 'paid_at' => null,
                                 'deleted_at' => null,
-                                'created_at' => $this->legacyTime($avaluo->created_at),
-                                'updated_at' => $this->legacyTime($avaluo->updated_at),
+                                'created_at' => LegacyTimestamps::event($avaluo->created_at),
+                                'updated_at' => LegacyTimestamps::event($avaluo->updated_at),
                             ];
                             $count++;
 
@@ -2082,10 +2069,10 @@ class MigrateDFU extends Command
                         'property_type_id' => $this->propertyTypeIdFromCadastralPrefix($propertyUlid, $info->predio_tipo_id, $typeIdsByCode, $typeCodesById, $cadastralCodesByPropertyId, $typeOverrides),
                         'economic_destination_code' => $ecoCodeLetter,
                         'economic_destination_id' => $ecoDestId,
-                        'paid_at' => ($avaluo->pagado ?? false) ? ($this->legacyTime($avaluo->updated_at)) : null,
+                        'paid_at' => ($avaluo->pagado ?? false) ? (LegacyTimestamps::event($avaluo->updated_at)) : null,
                         'deleted_at' => null,
-                        'created_at' => $this->legacyTime($avaluo->created_at),
-                        'updated_at' => $this->legacyTime($avaluo->updated_at),
+                        'created_at' => LegacyTimestamps::event($avaluo->created_at),
+                        'updated_at' => LegacyTimestamps::event($avaluo->updated_at),
                     ];
                     $count++;
                 }
@@ -2252,7 +2239,7 @@ class MigrateDFU extends Command
 
                     // A few invoices were written with a different offset than their era's; their own
                     // pague_hasta proves it (see legacyInvoiceOffsetHours()).
-                    $offsetHours = $this->legacyInvoiceOffsetHours($row->created_at, $data['pague_hasta'] ?? null);
+                    $offsetHours = LegacyTimestamps::invoiceOffsetHours($row->created_at, $data['pague_hasta'] ?? null);
                     $updatedOffsetHours = $row->updated_at === $row->created_at ? $offsetHours : null;
                     $liquidacion = $data['liquidacion'] ?? [];
                     $vigencias = $this->billedVigencias($liquidacion['vigencias'] ?? []);
@@ -2274,7 +2261,7 @@ class MigrateDFU extends Command
                     }
                     // Absent, unparseable (v0.1 wrote e.g. April 31st) or more than 10 years in the past:
                     // fall back to the resolver.
-                    $dueDate = $this->legacyDeadlineDay($data['pague_hasta'] ?? null);
+                    $dueDate = LegacyTimestamps::deadlineDay($data['pague_hasta'] ?? null);
                     if ($dueDate !== null && Carbon::parse($dueDate)->lt($this->migrationDate->copy()->subYears(10))) {
                         $dueDate = null;
                     }
@@ -2304,10 +2291,10 @@ class MigrateDFU extends Command
                                 'barcode_bytes' => null,
                                 'ip' => $row->ip ?? '',
                                 'due_date' => $dueDate,
-                                'paid_at' => ($data['factura_pagada'] ?? false) ? ($this->legacyTime($row->updated_at, offsetHours: $updatedOffsetHours)) : null,
-                                'deleted_at' => $this->legacyTime($row->deleted_at, false),
-                                'created_at' => $this->legacyTime($row->created_at, offsetHours: $offsetHours),
-                                'updated_at' => $this->legacyTime($row->updated_at, offsetHours: $updatedOffsetHours),
+                                'paid_at' => ($data['factura_pagada'] ?? false) ? (LegacyTimestamps::event($row->updated_at, offsetHours: $updatedOffsetHours)) : null,
+                                'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                                'created_at' => LegacyTimestamps::event($row->created_at, offsetHours: $offsetHours),
+                                'updated_at' => LegacyTimestamps::event($row->updated_at, offsetHours: $updatedOffsetHours),
                                 'administrative_charge' => $statute?->administrative_charge,
                             ],
                         );
@@ -2317,7 +2304,7 @@ class MigrateDFU extends Command
                             predioId: (int) ($liquidacion['predio_id'] ?? 0),
                             assessableType: 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice',
                             assessableId: $invoiceId,
-                            createdAt: $this->legacyTime($row->created_at, offsetHours: $offsetHours),
+                            createdAt: LegacyTimestamps::event($row->created_at, offsetHours: $offsetHours),
                         );
                         $assessmentCount += $created;
                         $this->syncDocumentAdministrativeCharge('property_tax_invoices', $invoiceId);
@@ -2363,124 +2350,6 @@ class MigrateDFU extends Command
         $this->recordStat('property_tax_invoices', $invoiceCount);
         $this->recordStat('property_tax_invoices_assessments', $assessmentCount);
         $this->info("    ✓ {$invoiceCount} invoices, {$assessmentCount} assessments");
-    }
-
-    /**
-     * v0.1 timestamps are not in one timezone. The server wrote Bogota wall-clock time until a server
-     * migration on the night of 2025-03-04/05, true UTC from then until the move to Docker (writes
-     * resume 2026-05-13), and Bogota wall-clock again after that. v0.2 stores UTC, so a value from the
-     * first or last era is read as Bogota time and converted, and a value from the middle era is kept.
-     */
-    private const LEGACY_UTC_FROM = '2025-03-05 00:00:00';
-
-    private const LEGACY_UTC_UNTIL = '2026-05-09 00:00:00';
-
-    /**
-     * Convert a v0.1 event timestamp (created_at, updated_at, deleted_at, ...) to UTC. A row can carry
-     * its own proven offset (see legacyInvoiceOffsetHours()); otherwise the era the value falls in
-     * decides. With `$fallbackToNow` an absent value becomes now(), otherwise null.
-     */
-    private function legacyTime(mixed $value, bool $fallbackToNow = true, ?int $offsetHours = null): mixed
-    {
-        if ($value === null || $value === '') {
-            return $fallbackToNow ? now() : null;
-        }
-
-        $stored = Carbon::parse($value, 'UTC');
-
-        if ($offsetHours !== null) {
-            return $stored->copy()->addHours($offsetHours)->format('Y-m-d H:i:s');
-        }
-
-        $isUtcEra = $stored->gte(self::LEGACY_UTC_FROM) && $stored->lt(self::LEGACY_UTC_UNTIL);
-
-        return $isUtcEra
-            ? $stored->format('Y-m-d H:i:s')
-            : Carbon::parse($stored->format('Y-m-d H:i:s'), 'America/Bogota')->utc()->format('Y-m-d H:i:s');
-    }
-
-    /**
-     * IGAC business dates (an owner's or a record's `created_at`) are dates, written as local midnight
-     * in any era, so a timezone conversion would move them to the previous day (and fiscal year).
-     */
-    private function legacyBusinessDate(mixed $value): mixed
-    {
-        return $value === null || $value === '' ? now() : Carbon::parse($value, 'UTC')->format('Y-m-d').' 00:00:00';
-    }
-
-    /**
-     * An invoice proves its own offset: when `pague_hasta` is "the moment it was generated" (a true UTC
-     * instant), its distance from `created_at`, modulo a day, is the offset (0 or +/-5h) this row was
-     * written with. Returns that offset only when it differs from the era's standard, and null when the
-     * deadline is an end of day or midnight (no witness) or the distance is not a whole 5h/0h.
-     */
-    private function legacyInvoiceOffsetHours(mixed $createdAt, mixed $paidUntil): ?int
-    {
-        $witness = is_string($paidUntil) && $this->legacyBogotaTime($paidUntil) !== null ? Carbon::parse($paidUntil)->utc() : null;
-
-        if ($witness === null || $createdAt === null) {
-            return null;
-        }
-
-        $time = $witness->format('H:i:s');
-        if ($time === '04:59:59' || $time === '05:00:00' || $time === '23:59:59') {
-            return null;
-        }
-
-        $stored = Carbon::parse($createdAt, 'UTC');
-        $standard = $stored->gte(self::LEGACY_UTC_FROM) && $stored->lt(self::LEGACY_UTC_UNTIL) ? 0 : 5;
-        $secondsOfDay = fn (Carbon $date) => $date->hour * 3600 + $date->minute * 60 + $date->second;
-
-        foreach ([0, 5, -5] as $offset) {
-            $difference = ($secondsOfDay($witness) - $secondsOfDay($stored) - $offset * 3600) % 86400;
-            $difference = min(abs($difference), 86400 - abs($difference));
-
-            if ($difference <= 240) {
-                return $offset === $standard ? null : $offset;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Parse a v0.1 ISO-8601 timestamp (it carries its own offset: `Z` or `-05:00`) and express it in
-     * Bogota local time, the zone the municipalities' deadlines are defined in. Null when the value
-     * is empty or not a real date (v0.1 wrote impossible days such as April 31st).
-     */
-    private function legacyBogotaTime(mixed $iso): ?Carbon
-    {
-        if (! is_string($iso) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})T/', $iso, $date) || ! checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
-            return null;
-        }
-
-        return Carbon::parse($iso)->setTimezone('America/Bogota');
-    }
-
-    /**
-     * v0.1's `pague_hasta` is an instant, often 04:59:59Z, which is 23:59:59 of the *previous* day in
-     * Bogota. The deadline is the end of the Bogota day it falls on, stored the way v0.2 stores
-     * deadlines (a date at 23:59:59, see PropertyTaxDueDateResolver).
-     */
-    private function legacyDeadlineDay(mixed $iso): ?string
-    {
-        return $this->legacyBogotaTime($iso)?->endOfDay()->format('Y-m-d H:i:s');
-    }
-
-    /**
-     * v0.1 certificates ran to the end of the year, written either as `...-12-31T23:59:59-05:00` or
-     * as the same instant in UTC (`...-01-01T04:59:59Z`, which reads as the next year). Both end at
-     * 23:59:59 Bogota time on the last day, so both are stored as that wall-clock time.
-     */
-    private function legacyValidUntil(mixed $iso): ?string
-    {
-        $local = $this->legacyBogotaTime($iso);
-
-        if ($local === null) {
-            return is_string($iso) && $iso !== '' ? $iso : null;
-        }
-
-        return ($local->hour === 23 && $local->minute === 59 ? $local->endOfDay() : $local)->format('Y-m-d H:i:s');
     }
 
     /**
@@ -2879,7 +2748,7 @@ class MigrateDFU extends Command
                     $unnumbered[] = $row->id;
                 }
 
-                $createdAt = $this->legacyTime($row->created_at);
+                $createdAt = LegacyTimestamps::event($row->created_at);
                 $notice = [
                     'id' => $this->stableId('property_tax_persuasive_invoices', ['consecutive' => $row->consecutivo]),
                     'property_id' => $propertyId,
@@ -2890,9 +2759,9 @@ class MigrateDFU extends Command
                     'due_date' => null,
                     'ip' => $row->ip ?? '',
                     'paid_at' => null,
-                    'deleted_at' => $this->legacyTime($row->deleted_at, false),
+                    'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
                     'created_at' => $createdAt,
-                    'updated_at' => $this->legacyTime($row->updated_at),
+                    'updated_at' => LegacyTimestamps::event($row->updated_at),
                 ];
 
                 if (! $this->dryRun) {
@@ -2965,8 +2834,8 @@ class MigrateDFU extends Command
 
                     $ticketData = json_decode($transaction->data_transaction ?? '', true) ?? [];
                     $webhookData = json_decode($transaction->data_webhook ?? '', true) ?? [];
-                    $createdAt = $this->legacyTime($transaction->created_at);
-                    $updatedAt = $this->legacyTime($transaction->updated_at);
+                    $createdAt = LegacyTimestamps::event($transaction->created_at);
+                    $updatedAt = LegacyTimestamps::event($transaction->updated_at);
                     $status = match ($transaction->status) {
                         'success' => 'succeeded',
                         'failed' => 'declined',
@@ -3034,7 +2903,7 @@ class MigrateDFU extends Command
 
                     $statute = $this->statuteForYear($firstYear);
 
-                    $validBefore = $this->legacyTime($row->created_at);
+                    $validBefore = LegacyTimestamps::event($row->created_at);
                     if ($statute !== null) {
                         $interestMonth = (int) ($statute->interest_start_month ?? 1);
                         $validBefore = Carbon::create($firstYear, $interestMonth)->startOfMonth()->subDay()
@@ -3059,8 +2928,8 @@ class MigrateDFU extends Command
                                 'ip' => $row->ip,
                                 'administrative_charge' => $statute?->administrative_charge,
                                 'deleted_at' => null, // no deleted_at in v0.1 estado_cuentas
-                                'created_at' => $this->legacyTime($row->created_at),
-                                'updated_at' => $this->legacyTime($row->updated_at),
+                                'created_at' => LegacyTimestamps::event($row->created_at),
+                                'updated_at' => LegacyTimestamps::event($row->updated_at),
                             ]
                         );
 
@@ -3069,7 +2938,7 @@ class MigrateDFU extends Command
                             predioId: $stmtPredioId,
                             assessableType: 'App\\Private\\Models\\Treasury\\PropertyTax\\AccountStatement',
                             assessableId: $stmtId,
-                            createdAt: $this->legacyTime($row->created_at),
+                            createdAt: LegacyTimestamps::event($row->created_at),
                         );
                         $assessmentCount += $created;
                         $this->syncDocumentAdministrativeCharge('property_tax_account_statements', $stmtId);
@@ -3115,12 +2984,12 @@ class MigrateDFU extends Command
                         'id' => $this->stableId('property_tax_clearance_certificates', ['consecutive' => $row->id]),
                         'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
                         'consecutive' => $row->id,
-                        'valid_until' => $this->legacyValidUntil($data['hasta'] ?? null),
+                        'valid_until' => LegacyTimestamps::validUntil($data['hasta'] ?? null),
                         'purpose' => $this->clearancePurpose($data['concepto'] ?? null, $row->id, $longPurposes),
                         'ip' => $row->ip ?? null,
-                        'deleted_at' => $this->legacyTime($row->deleted_at, false),
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ];
                 }
 
@@ -3182,9 +3051,9 @@ class MigrateDFU extends Command
                 'resolution_number' => $row->resolucion,
                 'consecutive' => $row->id,
                 'ip' => $row->ip ?? null,
-                'deleted_at' => $this->legacyTime($row->deleted_at, false),
-                'created_at' => $this->legacyTime($row->created_at),
-                'updated_at' => $this->legacyTime($row->updated_at),
+                'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                'created_at' => LegacyTimestamps::event($row->created_at),
+                'updated_at' => LegacyTimestamps::event($row->updated_at),
             ];
 
             $this->logInfo('Migrated forgiveness has no proof document (v0.1 never captured one)', ['v0_1_id' => $row->id]);
@@ -3223,9 +3092,9 @@ class MigrateDFU extends Command
                         'file' => $row->file,
                         'exception' => $row->exception ?? null,
                         'ip' => null, // no IP in v0.1 predial_igac_updates
-                        'finished_at' => $this->legacyTime($row->finished_at, false),
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
+                        'finished_at' => LegacyTimestamps::event($row->finished_at, false),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ]
                 );
             }
@@ -3270,8 +3139,8 @@ class MigrateDFU extends Command
                         'square_meters' => $detail->square_meters ?? $detail->metros_cuadrados ?? null,
                         'constructed_area' => $detail->constructed_area ?? $detail->area_construida ?? null,
                         'appraisal_value' => $detail->appraisal_value ?? $detail->avaluo ?? $detail->valor_avaluo ?? null,
-                        'created_at' => $this->legacyTime($detail->created_at),
-                        'updated_at' => $this->legacyTime($detail->updated_at),
+                        'created_at' => LegacyTimestamps::event($detail->created_at),
+                        'updated_at' => LegacyTimestamps::event($detail->updated_at),
                     ];
                     $detailCount++;
                 }
@@ -3312,9 +3181,9 @@ class MigrateDFU extends Command
                         'operator' => $row->operador,
                         'approved' => $row->aprobada ?? false,
                         'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
-                        'created_at' => $this->legacyTime($row->created_at),
-                        'updated_at' => $this->legacyTime($row->updated_at),
-                        'deleted_at' => $this->legacyTime($row->deleted_at, false),
+                        'created_at' => LegacyTimestamps::event($row->created_at),
+                        'updated_at' => LegacyTimestamps::event($row->updated_at),
+                        'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
                     ]
                 );
             }
