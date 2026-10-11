@@ -82,7 +82,7 @@ class PropertyTaxController extends Controller
             $assessmentsCollection = collect();
         }
         $assessments = new LengthAwarePaginator(
-            $assessmentsCollection->forPage($assessmentsPage, 5),
+            $assessmentsCollection->forPage($assessmentsPage, 5)->values(),
             $assessmentsCollection->count(),
             5,
             $assessmentsPage,
