@@ -15,7 +15,6 @@ use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Services\PiiRedactor;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -71,7 +70,6 @@ class PropertyTaxController extends Controller
             ->paginate(5, pageName: 'records')
             ->withQueryString();
 
-        $assessmentsPage = LengthAwarePaginator::resolveCurrentPage('assessments');
         try {
             $assessmentsCollection = collect($this->taxService->calculate($property))
                 ->sortByDesc('fiscal_year')
@@ -81,13 +79,7 @@ class PropertyTaxController extends Controller
             session()->flash('public.error', __('exceptions.generic.public'));
             $assessmentsCollection = collect();
         }
-        $assessments = new LengthAwarePaginator(
-            $assessmentsCollection->forPage($assessmentsPage, 5)->values(),
-            $assessmentsCollection->count(),
-            5,
-            $assessmentsPage,
-            ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'assessments']
-        );
+        $assessments = $assessmentsCollection->values();
 
         $paymentServices = $this->paymentService->availableSettings()
             ->map(fn ($s) => ['type' => $s->type])
