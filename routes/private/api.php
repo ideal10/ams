@@ -5,6 +5,7 @@ use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Private\Http\Controllers\Api\EcollectWebhookController;
 use App\Private\Http\Controllers\Api\Financiero\EmbedTokenController;
+use App\Private\Http\Controllers\Api\Financiero\HealthController;
 use App\Private\Http\Controllers\Api\Financiero\HumanResources\PayrollOperatorSettingController;
 use App\Private\Http\Controllers\Api\Financiero\HumanResources\RawPayrollSheetController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AccountStatementController;
@@ -43,6 +44,7 @@ Route::name('v1.')->prefix('v1')->group(function () {
 // financiero bridge: server-to-server API consumed by the legacy financiero
 // application, replacing its previous direct tenant-database access.
 Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, 'throttle:financiero-api'])->group(function () {
+    Route::get('health', [HealthController::class, 'show'])->name('health.show');
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
 
     Route::prefix('property-tax')->name('property-tax.')->group(function () {
