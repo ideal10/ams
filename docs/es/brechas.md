@@ -353,8 +353,8 @@ vista DomPDF.
 `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()`
 construye el código de barras GS1-128 (`barcode_bytes` crudo,
 `barcode_string` legible por humanos), leyendo la configuración bancaria de
-la tabla `codigosbarras` de Financiero (todavía vía
-`tenant()->legacyDatabase()`, con manejo seguro de nulos cuando no está
+la tabla `codigosbarras` de Financiero (vía el puente
+`/barcode-configuration`, con manejo seguro de nulos cuando no está
 disponible). `PropertyTaxDocumentGenerationService` lo llama y persiste
 ambos campos en `Invoice` al momento de la generación;
 `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php`
@@ -880,6 +880,13 @@ lados). Contexto de diseño completo:
   la fecha de esta escritura) — el endurecimiento anterior no está
   verificado más allá de la revisión/uso manual.
 
+**Páginas de vista general/salud del bridge (2026-10-12):** AMS Admin ganó
+`/admin/financiero-bridge` (presencia de configuración por tenant, chequeo de
+conectividad AMS → financiero y una vía por UI para generar el token de
+servicio, antes solo por CLI) y financiero ganó una página oculta para
+superusuario `/administracion/sistema/ams-bridge/estado` (chequeo financiero →
+AMS). Ambos lados exponen un endpoint `/health`. Ver `puente-financiero.md`.
+
 **Superficie de Admin reducida (2026-07-21):** `legacy_database_credentials`
 fue eliminado de `StoreTenantRequest`/`UpdateTenantRequest` y del formulario
 Admin de Create/Edit de tenant (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) —
@@ -1320,6 +1327,29 @@ código.
 `test_historical_property_detail_migrates_without_rate_id_when_no_rate_setting_matches`
 (más una columna `min_predial` agregada al esquema fuente v0.1 simulado de
 la prueba).
+
+---
+
+## 11. 2026-10-12 Usuarios Private Migrados Sin Contraseña — Flujo de Restablecimiento No Implementado
+
+`migrate:dfu` ya no copia el hash `users.password` de v0.1 a
+`private_users.password`; guarda `NULL` (la columna admite nulos en la migración
+maestra del tenant). Los hashes de v0.1 no son credenciales válidas en v0.2 y el
+importador no conoce la contraseña en claro, por lo que cada usuario de personal
+migrado se crea sin contraseña y **no puede iniciar sesión** hasta que se defina
+una.
+
+- [ ] **ABIERTO — flujo de restablecimiento de contraseña para usuarios private
+  migrados.** Tras una migración, la aplicación debe pedir al usuario que defina
+  una contraseña (por ejemplo, un enlace de restablecimiento o un paso de
+  «defina su contraseña» en el primer ingreso) para que se almacene
+  correctamente con el hasher de v0.2. Aún no está implementado.
+  `private_users.email` también queda en `NULL` tras la importación, así que el
+  flujo debe completar primero el correo o verificar la identidad por
+  `username` más un token emitido por el personal.
+- Mientras tanto, defina las contraseñas manualmente por tenant (por ejemplo,
+  tinker `PrivateUser::where('username', …)->update(['password' => …])`), o cree
+  una cuenta nueva con `app:create-admin-user` para el dominio central.
 
 ---
 

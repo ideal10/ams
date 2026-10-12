@@ -132,7 +132,7 @@ class ConceptCapController extends Controller
         } elseif ($type === ConceptCapType::LAW1995_OF_2019 && ! $previousYearBoundLaw44) {
             $skippedReason = 'La Ley 44 de 1990 no aplicó el año anterior — la Ley 1995 aún no aplica.';
         } elseif (in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019], true)
-            && in_array($economicDestinationCode, ConceptCapCallables::exemptDestinationCodes($concept_cap->values, $type === ConceptCapType::LAW1995_OF_2019 ? ['R', 'S'] : []), true)) {
+            && in_array($economicDestinationCode, ConceptCapCallables::exemptDestinationCodes($concept_cap->values, $type === ConceptCapType::LAW1995_OF_2019 ? ConceptCapCallables::DEFAULT_EXEMPT_DESTINATIONS : []), true)) {
             $skippedReason = 'Destino económico exento — el tope no aplica.';
         } else {
             $capAmount = match ($type) {

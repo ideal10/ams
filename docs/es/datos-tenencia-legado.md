@@ -179,12 +179,10 @@ Durante la conversión, `property_tax_assessments.record_id` se normalizó a
 `char(26)` porque hace referencia a `property_records.id`, que está
 respaldado por ULID en el esquema y los modelos actuales.
 
-Los cambios de esquema se editan directamente en estas dos migraciones
-maestras; el proyecto hace squash en lugar de apilar migraciones
-incrementales (tampoco hay dumps SQL). Las bases de datos que ya ejecutaron
-una migración maestra no cambian al editarla: hay que reconstruirlas
-(`migrate:fresh` en central, bases tenant recreadas) o aplicar el cambio a
-mano. Las migraciones de paquete de Telescope y Pulse son aparte y se
+Los cambios de esquema se agregan como migraciones incrementales nuevas (central
+en `database/migrations`, tenant en `database/migrations/tenant`) para que las
+bases de datos que ya ejecutaron una migración maestra se actualicen en sitio;
+las dos migraciones maestras quedan como línea base. Las migraciones de paquete de Telescope y Pulse son aparte y se
 mantienen.
 
 ## Seeders y Factories

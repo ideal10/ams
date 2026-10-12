@@ -42,7 +42,7 @@ type DocumentRow = {
 const props = defineProps<{
     property: Property,
     records: LengthAwarePaginator<PropertyRecord>,
-    assessments: LengthAwarePaginator<PropertyTaxAssessment>,
+    assessments: PropertyTaxAssessment[],
     paymentServices: PaymentService[],
     invoices: PropertyTaxInvoice[],
     accountStatements: PropertyTaxAccountStatement[],
@@ -89,11 +89,11 @@ const toggleYear = (year: number) => {
 };
 
 const allSelected = computed(() =>
-    props.assessments.data.length > 0 && props.assessments.data.every(a => selectedYears.value.includes(a.fiscal_year)),
+    props.assessments.length > 0 && props.assessments.every(a => selectedYears.value.includes(a.fiscal_year)),
 );
 
 function toggleAll() {
-    selectedYears.value = allSelected.value ? [] : props.assessments.data.map(a => a.fiscal_year);
+    selectedYears.value = allSelected.value ? [] : props.assessments.map(a => a.fiscal_year);
 }
 
 const serviceLabel: Record<string, string> = {
@@ -144,7 +144,7 @@ const taxTabs = [
 ];
 
 const selectedTotals = computed(() => {
-    const selected = props.assessments.data.filter(a => selectedYears.value.includes(a.fiscal_year));
+    const selected = props.assessments.filter(a => selectedYears.value.includes(a.fiscal_year));
 
     return {
         count: selected.length,
@@ -414,7 +414,7 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template v-for="assessment in assessments.data" :key="assessment.id">
+                                    <template v-for="assessment in assessments" :key="assessment.id">
                                         <tr>
                                             <td>
                                                 <input
@@ -493,8 +493,6 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                             </table>
                         </div>
                     </div>
-
-                    <PublicPaginator :paginator="assessments" class="mt-3" />
                 </section>
 
                 <section v-if="taxTab === 'history'">

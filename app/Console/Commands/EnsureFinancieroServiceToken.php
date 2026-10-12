@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
+use App\Private\Services\Financiero\MintFinancieroServiceToken;
 use Illuminate\Console\Command;
 
 class EnsureFinancieroServiceToken extends Command
@@ -39,20 +39,7 @@ class EnsureFinancieroServiceToken extends Command
 
         $domain = $tenant->domains()->first()?->domain ?? $tenantIdOrDomain;
 
-        FinancieroServicePrincipal::where('tenant_id', $tenant->id)->get()->each->delete();
-
-        $principal = FinancieroServicePrincipal::create([
-            'tenant_id' => $tenant->id,
-            'name' => 'financiero-dev',
-        ]);
-
-        $token = $principal->createToken('financiero-dev', [
-            'property-tax:read',
-            'property-tax:write',
-            'payroll:read',
-            'payroll:write',
-            'embed-login:write',
-        ])->plainTextToken;
+        $token = (new MintFinancieroServiceToken)($tenant);
 
         $this->info("Token minted for tenant [{$domain}]. Run this in financiero to write .env:");
         $this->newLine();

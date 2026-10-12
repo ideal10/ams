@@ -397,11 +397,22 @@ Caps:
 - rate caps are implemented and wired: `AssessmentDetailCalculator` iterates
   `$concept->caps` (still Concept-scoped, not period-scoped), resolves each
   `ConceptCapType`'s callable, and applies it.
-  `ConceptCapCallables::law44of1990()`/`law1995of2019()` implement the
-  property-change and economic-destination-exemption guards; see `gaps.md`
-  §1 for the detailed v0.1 parity notes and `tests/Private/Unit` for
-  `prevAmountPercentage`/`prevAmountPercentageIncrease`/no-prior-assessment
-  coverage.
+  `ConceptCapCallables::law44of1990()`/`law1995of2019()` implement the law caps
+  (reference: `docs/leyes_predial_44_1990_y_1995_2019.md`):
+  - Law 44 caps the year at the previous year's net amount plus the cap's
+    percentage (`values[0]`). Law 1995 builds on it: it only applies in the year
+    after Law 44 actually bound (recorded in the previous detail's
+    `applied_caps`), so the first year a cap binds only Law 44 applies, the next
+    consecutive year both do, and a year in which Law 44 did not bind starts the
+    sequence over. Imported v0.1 history carries no applied caps, so its first
+    v0.2 year starts the sequence.
+  - Neither applies without a positive previous amount, to new construction,
+    to the economic destinations listed in the cap's `values[1]` (default
+    `['R', 'S']`, what v0.1 exempted; the law text names the lot types Q and R,
+    so this is meant to be edited as data), or to rural properties (type code
+    `'00'`) of 100 hectares or more (Ley 1995 art. 2 par. 7).
+  - Caps run in ascending `priority` (Law 44 before Law 1995). See `gaps.md` §1
+    for the v0.1 parity notes and `tests/Private/Unit` for the coverage.
 
 ### Step 5: Accumulate Totals
 

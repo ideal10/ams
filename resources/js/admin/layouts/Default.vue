@@ -4,6 +4,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { useAdminUser } from '../composables/useAdminUser';
 import { index as tenantsIndex } from '@/actions/App/Admin/Http/Controllers/TenantController';
 import { index as epsIndex } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
+import { index as bridgeIndex } from '@/actions/App/Admin/Http/Controllers/FinancieroBridgeController';
 import { destroy as logout } from '@/actions/App/Admin/Http/Controllers/Auth/AuthenticatedSessionController';
 
 const appName = useAppName();
@@ -34,6 +35,12 @@ defineProps<{ title?: string }>();
                 <li>
                     <Link :href="epsIndex()" class="nav-link link-body-emphasis">
                         Electronic Payment Settings
+                    </Link>
+                </li>
+
+                <li>
+                    <Link :href="bridgeIndex()" class="nav-link link-body-emphasis">
+                        Financiero Bridge
                     </Link>
                 </li>
 

@@ -115,7 +115,7 @@ existing tenant-logo/signature migration's documented limitation). Tests:
 
 Lower-confidence candidate, still not confirmed: migrating
 `PropertyTaxBarcodeService`'s bank/barcode config off `codigosbarras`
-(legacy DB) *might* need a new AMS-side settings table if the fix direction
+(now read via the bridge, `/barcode-configuration`) *might* need a new AMS-side settings table if the fix direction
 is "v0.2-native setting" rather than "read via the bridge" — check which
 direction is chosen before assuming a migration is needed here too (see §2).
 
@@ -264,7 +264,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** `FacturaPredialController::store()` generated a GS1-128 barcode and persisted it in the `data` JSON column. `show()` streamed a DomPDF view.
 
-**v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), reading bank configuration from the Financiero `codigosbarras` table (still via `tenant()->legacyDatabase()`, null-safe when unavailable). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
+**v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), reading bank configuration from the Financiero `codigosbarras` table (via the Financiero bridge `/barcode-configuration` through `FinancieroBarcodeConfiguration`, null-safe when unavailable). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
 
 **Kept PARTIAL (not CLOSED) per 2026-07-20 review:** the barcode itself works, but bank/barcode configuration reads raw `tenant()->legacyDatabase()` instead of going through the Financiero HTTP bridge (§6). This should be migrated to a bridge endpoint (or a v0.2-native setting) rather than left as a permanent legacy-DB adapter — track alongside the other `legacyDatabase()` call sites in §6.
 
@@ -510,8 +510,7 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   posts it from the queued `PostElectronicPaymentVoucher` job;
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
-  not finished): `PropertyTaxBarcodeService` (reads `codigosbarras`),
-  `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
+  not finished): `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
   `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
   `FinancieroPropertyTaxAssessmentStorage`. These overlap with the still-open
   clearance-certificate and debt-forgiveness gaps above — migrating them off
@@ -565,6 +564,13 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
 - No automated tests exist yet on the financiero side for the `\AMS`
   namespace itself (no PHPUnit setup in that repo as of this writing) — the
   hardening above is unverified by anything beyond manual review/use.
+
+**Bridge overview/health pages (2026-10-12):** AMS Admin gained
+`/admin/financiero-bridge` (config presence per tenant, AMS → financiero
+connectivity check, UI path for minting the service token — previously
+CLI-only) and financiero gained an unlisted superuser page
+`/administracion/sistema/ams-bridge/estado` (financiero → AMS check). Both
+sides expose a `/health` endpoint. See `financiero-bridge.md`.
 
 **Admin surface reduced (2026-07-21):** `legacy_database_credentials` was
 removed from `StoreTenantRequest`/`UpdateTenantRequest` and the admin
@@ -980,6 +986,26 @@ loaded. Operational data-freshness gap, not a code bug.
 `test_law_caps_are_skipped_when_norma_predial_disabled`,
 `test_historical_property_detail_migrates_without_rate_id_when_no_rate_setting_matches`
 (plus a `min_predial` column added to the test's mock v0.1 source schema).
+
+---
+
+## 11. 2026-10-12 Migrated Private Users Have No Password — Reset Flow Not Implemented
+
+`migrate:dfu` no longer copies the v0.1 `users.password` hash into
+`private_users.password`; it stores `NULL` (the column is nullable in the tenant
+master migration). v0.1 hashes are not valid v0.2 credentials, and the importer
+does not know the plaintext, so every migrated staff user is created without a
+password and **cannot log in** until one is set.
+
+- [ ] **OPEN — password reset flow for migrated private users.** After a
+  migration, the application must prompt the user to set a password (e.g. a
+  reset link / first-login "set your password" step) so it is stored correctly
+  with the v0.2 hasher. Not implemented yet. `private_users.email` is also
+  `NULL` after the import, so a reset flow either needs the email filled in
+  first or must verify identity by `username` plus a staff-issued token.
+- Until then, set passwords by hand per tenant (e.g. tinker
+  `PrivateUser::where('username', …)->update(['password' => …])`), or create a
+  fresh account with `app:create-admin-user` for the central domain.
 
 ---
 

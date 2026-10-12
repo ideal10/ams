@@ -24,7 +24,7 @@ use Money\Money;
  * @property string $id
  * @property int $consecutive The consecutive number of the account statement
  * @property array<int> $years Years for which the statement was generated
- * @property CarbonInterface $valid_before Valid before date for the statement
+ * @property CarbonInterface|null $valid_before Valid before date for the statement; null on statements imported from v0.1, which had none
  * @property string $ip The IP address from which the statement was generated
  * @property Collection $assessments Property tax assessments associated with this statement
  * @property CarbonInterface|null $deleted_at

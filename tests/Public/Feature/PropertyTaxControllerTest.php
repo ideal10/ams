@@ -248,4 +248,21 @@ class PropertyTaxControllerTest extends TenantTestCase
         $this->assertStringNotContainsString('Exception', $flash);
         $this->assertStringNotContainsString('interés', $flash);
     }
+
+    public function test_show_returns_all_assessments_as_a_list_without_pagination(): void
+    {
+        $property = PropertyFactory::new()->create();
+
+        $this->mock(PropertyTaxCalculationService::class)
+            ->shouldReceive('calculate')
+            ->andReturn(array_map(fn (int $year) => ['fiscal_year' => $year], range(2010, 2019)));
+
+        $response = $this->get(route('public.property-tax.show', ['property' => $property->id], false));
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->has('assessments', 10)
+            ->where('assessments.0.fiscal_year', 2019)
+        );
+    }
 }

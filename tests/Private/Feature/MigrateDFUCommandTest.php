@@ -143,6 +143,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         // Users
         $this->assertSame(1, DB::table('private_users')->count());
         $this->assertSame('admin', DB::table('private_users')->first()->username);
+        $this->assertNull(DB::table('private_users')->first()->password, 'v0.1 password hashes must not be carried over');
 
         // Properties
         $this->assertSame(1, DB::table('properties')->count());
@@ -649,7 +650,10 @@ class MigrateDFUCommandTest extends TenantTestCase
                 ->expectsOutputToContain('CENTRAL MIGRATION COMPLETE — 3 tenant(s)')
                 ->assertExitCode(1);
 
-            $results = collect(json_decode(file_get_contents($directory.'/results.json'), true)['tenants']);
+            $report = json_decode(file_get_contents($directory.'/results.json'), true);
+            $this->assertFalse($report['dry_run']);
+            $this->assertNotEmpty($report['run_id']);
+            $results = collect($report['tenants']);
             $this->assertCount(3, $results);
             $this->assertSame('FAILED', $results->firstWhere('v1', $v1Ids['second'])['status']);
             $this->assertNotNull($results->firstWhere('v1', $v1Ids['second'])['detail']);
@@ -774,7 +778,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions(['--continue-on-error' => true]))->assertExitCode(1);
 
-        $failure = DB::table('dfu_migration_log')->where('section', 'Documents')->first();
+        $failure = DB::table('dfu_migration_log')->where('section', 'Account Statements')->first();
         $this->assertNotNull($failure, 'the failed section is named in the log');
         $this->assertNotNull($failure->run_id);
     }
@@ -949,8 +953,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             'updated_at' => now(),
         ]);
 
-        // No warning — blank placeholder is a valid outcome for unresolvable document types
-        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+        // The blank placeholder is the outcome for an unresolvable document type, and the run says so.
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
 
         $owner = DB::table('property_owners')->first();
         $this->assertNotNull($owner);
@@ -2125,6 +2129,54 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('2026-03-31 23:59:59', $due(2));
         $this->assertSame('2026-03-31 23:59:59', $due(3));
         $this->assertNotSame('2026-05-01 23:59:59', $due(4), 'an impossible date must not roll over into the next month');
+    }
+
+    public function test_imported_statements_have_no_expiry_and_follow_the_selected_years(): void
+    {
+        $this->seedFullSourceData();
+        $vigencia = fn (string $year, int $total, ?bool $selected) => [
+            'vigencia' => $year, 'predial' => $total, 'predial_descuento' => 0, 'predial_intereses' => 0,
+            'predial_descuento_intereses' => 0, 'bomberil' => 0, 'ambiental' => 0, 'alumbrado' => 0,
+            'total_liquidacion' => $total, 'total_intereses' => 0, 'descuento_intereses' => 0, 'dias_mora' => 0,
+            'selected' => $selected,
+        ];
+        $this->src()->table('estado_cuentas')->where('id', 1)->update(['data' => json_encode([
+            'id' => 1,
+            'liquidacion' => ['vigencias' => [$vigencia('2025', 1000, false), $vigencia('2026', 500, true)]],
+        ])]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $statement = DB::table('property_tax_account_statements')->where('consecutive', 1)->first();
+        $this->assertNull($statement->valid_before);
+        $this->assertSame([2026], json_decode($statement->years, true));
+        $this->assertSame(1, DB::table('property_tax_assessments_documents')->where('document_id', $statement->id)->count());
+    }
+
+    public function test_a_clearance_purpose_longer_than_the_column_is_cut_and_reported(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->delete();
+        $this->src()->table('paz_y_salvos')->insert([
+            'id' => 1, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode(['id' => 1, 'hasta' => '2025-12-31T23:59:59.999999-05:00', 'concepto' => str_repeat('á', 400)]),
+        ]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $this->assertSame(255, mb_strlen(DB::table('property_tax_clearance_certificates')->value('purpose')));
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'paz_y_salvos')->count());
+    }
+
+    public function test_owner_document_types_unknown_to_v02_are_reported_once_with_counts(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('predio_propietarios')->update(['tipo_documento' => '0']);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $this->assertSame('x', DB::table('property_owners')->value('identification_type'));
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'predio_propietarios')->where('message', 'like', "%'0' x1%")->count());
     }
 
     public function test_clearance_validity_is_normalised_to_the_end_of_the_year_in_bogota_time(): void

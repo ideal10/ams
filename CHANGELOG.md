@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.23] - 2026-10-12
+
+refactor(dfu): review fixes, legacy timestamps and rural law cap exclusion
+
+- One source-connection builder, one transaction per entity, aggregated sentinel warning, run metadata and reports of unknown clearance purposes and owner document types.
+- Legacy timestamp rules moved into a unit-tested LegacyTimestamps class; imported statements have no expiry and follow the selected years.
+- Law caps do not apply to rural properties of 100 hectares or more; one definition of the default exempt destinations.
+- Docker Hub login before the staging build; service token minting extracted into an action.
+
 ## [0.2.22] - 2026-10-09
 
 feat(treasury): law cap timing and dfu run reporting

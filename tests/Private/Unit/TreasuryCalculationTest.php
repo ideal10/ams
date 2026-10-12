@@ -26,6 +26,7 @@ use App\Private\Models\Treasury\PropertyTax\ConceptRate;
 use App\Private\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\PropertyTaxCalculationContextResolver;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Support\Money\MoneyFactory;
@@ -1105,7 +1106,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
-    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true): array
+    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true, float $hectares = 1.0, ?string $typeCode = null): array
     {
         $rate = (new Concept([
             'type' => 'property',
@@ -1122,8 +1123,11 @@ class TreasuryCalculationTest extends TenantTestCase
             [$prevDetail], $this->money(1000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1000.0),
         );
 
+        $record = new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 50.0, 'hectares' => $hectares, 'economic_destination_code' => $code]);
+        $record->setRelation('property_type', $typeCode === null ? null : new PropertyType(['code' => $typeCode]));
+
         $context = new CalculationContext(
-            record: new PropertyRecord(['fiscal_year' => 2026, 'appraisal_value' => 150_000, 'built_area' => 50.0, 'economic_destination_code' => $code]),
+            record: $record,
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
@@ -1140,6 +1144,24 @@ class TreasuryCalculationTest extends TenantTestCase
         $value = $this->money(2000.0);
         $this->assertFalse(ConceptCapCallables::law44of1990($value, [80, ['R', 'S']], $rate, $context));
         $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+    }
+
+    public function test_law_caps_do_not_apply_to_rural_properties_of_100_hectares_or_more(): void
+    {
+        foreach (['law44of1990', 'law1995of2019'] as $callable) {
+            [$rate, $context] = $this->capContextForDestination('U', hectares: 100.0, typeCode: '00');
+            $value = $this->money(2000.0);
+            $this->assertFalse(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: 100 ha rural");
+            $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+
+            [$rate, $context] = $this->capContextForDestination('U', hectares: 99.99, typeCode: '00');
+            $value = $this->money(2000.0);
+            $this->assertTrue(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: under 100 ha rural");
+
+            [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '01');
+            $value = $this->money(2000.0);
+            $this->assertTrue(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: a large urban property is still capped");
+        }
     }
 
     public function test_law_caps_do_not_apply_against_a_zero_previous_amount(): void

@@ -8,6 +8,7 @@ use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Services\Treasury\PropertyTaxBarcodeService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,7 @@ class InvoiceController extends Controller
     public function __construct(
         protected PropertyTaxCalculationService $taxService,
         protected PropertyTaxDocumentGenerationService $documentService,
+        protected PropertyTaxBarcodeService $barcodeService,
     ) {}
 
     public function index(?Property $property = null): Response
@@ -134,6 +136,22 @@ class InvoiceController extends Controller
     public function download(Property $property, Invoice $invoice, Request $request): HttpResponse
     {
         $invoice->load('assessments.details.conceptRate.concept', 'assessments.record');
+
+        if (! $invoice->barcode_string || ! $invoice->barcode_bytes) {
+            $barcode = $this->barcodeService->generate(
+                $invoice->consecutive,
+                $invoice->amount,
+                $invoice->due_date,
+            );
+
+            if ($barcode !== null) {
+                $invoice->forceFill([
+                    'barcode_string' => $barcode['human'],
+                    'barcode_bytes' => $barcode['raw'],
+                ])->save();
+            }
+        }
+
         $latestRecord = $property->records()->latest()->first();
         $mainOwner = $property->owners()->main()->latest()->first();
 
