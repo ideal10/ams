@@ -880,6 +880,13 @@ lados). Contexto de diseño completo:
   la fecha de esta escritura) — el endurecimiento anterior no está
   verificado más allá de la revisión/uso manual.
 
+**Páginas de vista general/salud del bridge (2026-10-12):** AMS Admin ganó
+`/admin/financiero-bridge` (presencia de configuración por tenant, chequeo de
+conectividad AMS → financiero y una vía por UI para generar el token de
+servicio, antes solo por CLI) y financiero ganó una página oculta para
+superusuario `/administracion/sistema/ams-bridge/estado` (chequeo financiero →
+AMS). Ambos lados exponen un endpoint `/health`. Ver `puente-financiero.md`.
+
 **Superficie de Admin reducida (2026-07-21):** `legacy_database_credentials`
 fue eliminado de `StoreTenantRequest`/`UpdateTenantRequest` y del formulario
 Admin de Create/Edit de tenant (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) —

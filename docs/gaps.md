@@ -566,6 +566,13 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   namespace itself (no PHPUnit setup in that repo as of this writing) — the
   hardening above is unverified by anything beyond manual review/use.
 
+**Bridge overview/health pages (2026-10-12):** AMS Admin gained
+`/admin/financiero-bridge` (config presence per tenant, AMS → financiero
+connectivity check, UI path for minting the service token — previously
+CLI-only) and financiero gained an unlisted superuser page
+`/administracion/sistema/ams-bridge/estado` (financiero → AMS check). Both
+sides expose a `/health` endpoint. See `financiero-bridge.md`.
+
 **Admin surface reduced (2026-07-21):** `legacy_database_credentials` was
 removed from `StoreTenantRequest`/`UpdateTenantRequest` and the admin
 Create/Edit tenant form (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) — staff can

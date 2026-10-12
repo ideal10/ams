@@ -95,6 +95,23 @@ iframe so staff don't need two separate UIs during the migration.
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
 
+### Health checks and admin overview
+
+Each direction has a cheap authenticated `/health` endpoint:
+`GET /private/api/financiero/health` on AMS (financiero service token,
+tenant-bound, no DB access) and `api/health.php` on financiero
+(`ams_require_inbound_token()`, no DB access). AMS Admin → *Financiero Bridge*
+(`/admin/financiero-bridge`) shows per-tenant config presence (never the
+secret values), runs the AMS → financiero check, and can mint a new service
+token (`MintFinancieroServiceToken`, shared with
+`financiero:ensure-service-token`; the plaintext is shown once). Financiero
+has the mirror page at `/administracion/sistema/ams-bridge/estado`
+(superuser only, deliberately not in the menu) that checks financiero → AMS.
+Both pages also edit their side's config, write-only: AMS stores each tenant's
+`financiero_api_token`; financiero updates `AMS_SCHEME/HOST/PORT/TOKEN` in its
+`.env` (leaving other lines untouched) and can generate a new
+`AMS_INBOUND_TOKEN`, shown once, to paste into the AMS page.
+
 ### Embed login
 
 - financiero mints a short-TTL (2-minute) Sanctum token via

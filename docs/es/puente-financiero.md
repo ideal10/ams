@@ -105,6 +105,25 @@ durante la migración.
   (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
   usan).
 
+### Chequeos de salud y vista general en Admin
+
+Cada dirección tiene un endpoint `/health` autenticado y barato:
+`GET /private/api/financiero/health` en AMS (token de servicio de financiero,
+atado al tenant, sin acceso a BD) y `api/health.php` en financiero
+(`ams_require_inbound_token()`, sin acceso a BD). En AMS Admin → *Financiero
+Bridge* (`/admin/financiero-bridge`) se ve por tenant qué configuración existe
+(nunca los valores secretos), se ejecuta el chequeo AMS → financiero y se puede
+generar un nuevo token de servicio (`MintFinancieroServiceToken`, compartido
+con `financiero:ensure-service-token`; el texto plano se muestra una sola
+vez). Financiero tiene la página espejo en
+`/administracion/sistema/ams-bridge/estado` (solo superusuario, a propósito
+fuera del menú) que verifica financiero → AMS.
+Ambas páginas también editan la configuración de su lado, solo escritura: AMS
+guarda el `financiero_api_token` de cada tenant; financiero actualiza
+`AMS_SCHEME/HOST/PORT/TOKEN` en su `.env` (sin tocar las demás líneas) y puede
+generar un nuevo `AMS_INBOUND_TOKEN`, mostrado una sola vez, para pegarlo en la
+página de AMS.
+
 ### Inicio de sesión embed
 
 - financiero emite un token de Sanctum de TTL corto (2 minutos) mediante
