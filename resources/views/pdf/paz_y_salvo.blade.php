@@ -26,13 +26,9 @@ $totalPropietarios = count($propietarios);
 $totalBucle = $totalPropietarios < $limite ? $totalPropietarios : $limite;
 $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios / $porPagina) : 1;
 
-$imagePath = '';
+use App\Private\Helpers\Treasury\TreasuryLogoHelper;
 
-if (strstr((string) tenant()->imagen, 'tenants')) {
-    $imagePath = url('storage/' . tenant()->imagen);
-} elseif (tenant()->imagen) {
-    $imagePath = 'data:image/png;base64,' . tenant()->imagen;
-}
+$imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
 @endphp
 
 <!DOCTYPE html>

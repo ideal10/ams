@@ -44,13 +44,9 @@
         }
     });
 
-    $imagePath = '';
+    use App\Private\Helpers\Treasury\TreasuryLogoHelper;
 
-    if (strstr((string) tenant()->imagen, 'tenants')) {
-        $imagePath = url('storage/' . tenant()->imagen);
-    } elseif (tenant()->imagen) {
-        $imagePath = 'data:image/png;base64,' . tenant()->imagen;
-    }
+    $imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
 @endphp
 
 <!DOCTYPE html>
@@ -201,7 +197,7 @@
     </head>
     <body>
         <footer>
-            
+
             <table class="border-none">
                 <tr><td colspan="10" class="border-none"></td></tr>
 
@@ -259,7 +255,7 @@
                     <table>
                         <tr class="bg-primary ">
                             <td colspan="6" class="fw-bold">No. DE RESOLUCIÓN</td>
-                            
+
                         </tr>
                         <tr>
                             <td colspan="6">
