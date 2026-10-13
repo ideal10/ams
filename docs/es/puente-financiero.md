@@ -98,7 +98,8 @@ durante la migración.
   Actualmente respalda a `FinancieroTreasuryParameters` (`/treasury-parameters`),
   `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) y
-  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`).
+  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) y
+  `FinancieroBarcodeConfiguration` (`/barcode-configuration`).
   Seguir el mismo patrón de client-wrapper usado allí para cualquier nueva
   llamada AMS → financiero — no agregar un nuevo sitio de llamada a
   `Tenant::legacyDatabase()`; ese mecanismo se está eliminando gradualmente

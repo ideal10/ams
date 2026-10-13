@@ -90,7 +90,8 @@ iframe so staff don't need two separate UIs during the migration.
   for calls going the other way. It currently backs `FinancieroTreasuryParameters`
   (`/treasury-parameters`), `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
-  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`). Follow the same client-wrapper pattern used
+  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) and
+  `FinancieroBarcodeConfiguration` (`/barcode-configuration`). Follow the same client-wrapper pattern used
   there for any new AMS → financiero call — do not add a new
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).

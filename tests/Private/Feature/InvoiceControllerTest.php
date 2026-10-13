@@ -12,7 +12,7 @@ use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
@@ -74,7 +74,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     /**
      * Hotfix regression: invoices with a missing barcode (e.g. generated
-     * while the legacy barcode configuration was unavailable) must have it
+     * while the Financiero barcode configuration was unavailable) must have it
      * backfilled on download instead of shipping a PDF with no barcode.
      */
     public function test_download_retroactively_fills_in_a_missing_barcode(): void
@@ -107,25 +107,7 @@ class InvoiceControllerTest extends TenantTestCase
         $this->assertNull($invoice->barcode_string);
         $this->assertNull($invoice->barcode_bytes);
 
-        $legacyDatabasePath = tempnam(sys_get_temp_dir(), 'legacy').'.sqlite';
-        touch($legacyDatabasePath);
-        config(['database.connections.financiero' => ['driver' => 'sqlite', 'database' => $legacyDatabasePath]]);
-
-        $legacyConnectionName = 'tenant'.$this->tenant->id.'legacy';
-        DB::connectUsing($legacyConnectionName, ['driver' => 'sqlite', 'database' => $legacyDatabasePath], true);
-        DB::connection($legacyConnectionName)->getSchemaBuilder()->create('codigosbarras', function ($table) {
-            $table->string('codigo');
-            $table->string('codini');
-            $table->string('estado');
-            $table->string('tipo');
-        });
-        DB::connection($legacyConnectionName)->table('codigosbarras')->insert([
-            'codigo' => '1234567',
-            'codini' => '891',
-            'estado' => 'S',
-            'tipo' => '01',
-        ]);
-        DB::disconnect($legacyConnectionName);
+        Http::fake(['*/api/barcode-configuration' => Http::response(['codigo' => '1234567', 'codini' => '891'])]);
 
         $response = $this->actingAs($this->user, 'private')->get(route(
             'private.treasury.properties.invoices.download',

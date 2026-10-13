@@ -115,7 +115,7 @@ existing tenant-logo/signature migration's documented limitation). Tests:
 
 Lower-confidence candidate, still not confirmed: migrating
 `PropertyTaxBarcodeService`'s bank/barcode config off `codigosbarras`
-(legacy DB) *might* need a new AMS-side settings table if the fix direction
+(now read via the bridge, `/barcode-configuration`) *might* need a new AMS-side settings table if the fix direction
 is "v0.2-native setting" rather than "read via the bridge" — check which
 direction is chosen before assuming a migration is needed here too (see §2).
 
@@ -264,7 +264,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** `FacturaPredialController::store()` generated a GS1-128 barcode and persisted it in the `data` JSON column. `show()` streamed a DomPDF view.
 
-**v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), reading bank configuration from the Financiero `codigosbarras` table (still via `tenant()->legacyDatabase()`, null-safe when unavailable). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
+**v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), reading bank configuration from the Financiero `codigosbarras` table (via the Financiero bridge `/barcode-configuration` through `FinancieroBarcodeConfiguration`, null-safe when unavailable). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
 
 **Kept PARTIAL (not CLOSED) per 2026-07-20 review:** the barcode itself works, but bank/barcode configuration reads raw `tenant()->legacyDatabase()` instead of going through the Financiero HTTP bridge (§6). This should be migrated to a bridge endpoint (or a v0.2-native setting) rather than left as a permanent legacy-DB adapter — track alongside the other `legacyDatabase()` call sites in §6.
 
@@ -510,8 +510,7 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   posts it from the queued `PostElectronicPaymentVoucher` job;
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
-  not finished): `PropertyTaxBarcodeService` (reads `codigosbarras`),
-  `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
+  not finished): `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
   `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
   `FinancieroPropertyTaxAssessmentStorage`. These overlap with the still-open
   clearance-certificate and debt-forgiveness gaps above — migrating them off

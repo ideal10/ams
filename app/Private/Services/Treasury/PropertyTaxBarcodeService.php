@@ -2,10 +2,10 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Private\Services\Financiero\Treasury\FinancieroBarcodeConfiguration;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Money\Money;
-use Throwable;
 
 /**
  * GS1-128 payment barcode generation for property tax invoices.
@@ -13,35 +13,20 @@ use Throwable;
  * Faithful port of the v0.1 FacturaPredial::generateBarcode(): the bank
  * barcode configuration (EAN prefix, entity code and format variant) lives
  * in the `codigosbarras` table of the Financiero system — a separate
- * product AMS integrates with through the tenant's legacyDatabase()
- * connection. chr(241) is the FNC1 separator required by the GS1-128
+ * product AMS integrates with through the Financiero bridge
+ * (FinancieroBarcodeConfiguration). chr(241) is the FNC1 separator required by the GS1-128
  * symbology.
  */
 class PropertyTaxBarcodeService
 {
+    public function __construct(protected FinancieroBarcodeConfiguration $barcode_configuration) {}
+
     /**
-     * @return array{raw: string, human: string}|null Null when the legacy
-     *                                                database or an active barcode configuration is unavailable.
+     * @return array{raw: string, human: string}|null Null when no active barcode configuration is available.
      */
     public function generate(int $consecutive, Money $amount, CarbonInterface $due_date): ?array
     {
-        $config = null;
-
-        try {
-            $db = tenant()->legacyDatabase();
-
-            $config = $db->table('codigosbarras')
-                ->where('estado', 'S')
-                ->where('tipo', '01')
-                ->first(['codigo', 'codini']);
-
-            tenant()->legacyDatabaseClose();
-        } catch (Throwable) {
-        }
-
-        if ($config === null) {
-            $config = (object) tenant()->codigosbarras;
-        }
+        $config = $this->barcode_configuration->get() ?? (tenant()->codigosbarras === null ? null : (object) tenant()->codigosbarras);
 
         if ($config === null) {
             return null;

@@ -353,8 +353,8 @@ vista DomPDF.
 `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()`
 construye el código de barras GS1-128 (`barcode_bytes` crudo,
 `barcode_string` legible por humanos), leyendo la configuración bancaria de
-la tabla `codigosbarras` de Financiero (todavía vía
-`tenant()->legacyDatabase()`, con manejo seguro de nulos cuando no está
+la tabla `codigosbarras` de Financiero (vía el puente
+`/barcode-configuration`, con manejo seguro de nulos cuando no está
 disponible). `PropertyTaxDocumentGenerationService` lo llama y persiste
 ambos campos en `Invoice` al momento de la generación;
 `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php`
