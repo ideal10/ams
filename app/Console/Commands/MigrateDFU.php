@@ -33,6 +33,8 @@ namespace App\Console\Commands;
 
 use App\Models\Tenant;
 use App\Private\Callables\Treasury\PropertyTax\ConceptCapCallables;
+use App\Private\Enums\Authorization\RoleName;
+use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
@@ -119,6 +121,9 @@ class MigrateDFU extends Command
 
     /** @var array<string,string> v0.1 bigint user_id → v0.2 ULID private_user_id */
     private array $userIdMap = [];
+
+    /** Tenant's super_admin role id (false when missing), resolved lazily per tenant. */
+    private int|false|null $superAdminRoleId = null;
 
     /** @var array Track migration stats */
     private array $stats = [];
@@ -383,6 +388,7 @@ class MigrateDFU extends Command
 
         $this->predioIdMap = [];
         $this->userIdMap = [];
+        $this->superAdminRoleId = null;
         $this->stats = [];
         $this->warnings = [];
         $this->statuteByYearCache = [];
@@ -1736,12 +1742,39 @@ class MigrateDFU extends Command
                         'updated_at' => LegacyTimestamps::event($user->updated_at),
                     ]
                 );
+
+                $this->grantFullAccess($ulid);
             }
             $count++;
         }
 
         $this->recordStat('private_users', $count);
         $this->info("    ✓ {$count} users migrated");
+    }
+
+    /**
+     * v0.1 has no roles to import, and every v0.1 staff user could do
+     * everything, so imported users become super admins; tenants restrict
+     * them from the Private UI afterwards.
+     */
+    private function grantFullAccess(string $userId): void
+    {
+        $this->superAdminRoleId ??= DB::table('roles')
+            ->where('name', RoleName::SuperAdmin->value)
+            ->where('guard_name', 'private')
+            ->value('id') ?? false;
+
+        if ($this->superAdminRoleId === false) {
+            $this->addWarning('users', $userId, 'super_admin role not found in the tenant database; run private:sync-permissions');
+
+            return;
+        }
+
+        DB::table('model_has_roles')->insertOrIgnore([
+            'role_id' => $this->superAdminRoleId,
+            'model_type' => (new PrivateUser)->getMorphClass(),
+            'model_id' => $userId,
+        ]);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

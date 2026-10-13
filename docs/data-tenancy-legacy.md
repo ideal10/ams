@@ -71,6 +71,12 @@ Tenant examples:
 The central database additionally holds `electronic_payment_settings`, which
 stores provider configuration for the electronic payment services.
 
+Tenant databases also hold the authorization tables (`roles`, `permissions`,
+`model_has_roles`, `model_has_permissions`, `role_has_permissions`, created by
+`2026_10_13_150000_create_permission_tables.php`, with ULID model keys) and the
+tenant `activity_log`. The central database has its own `activity_log` for
+central models.
+
 Tenant schema migration:
 
 - `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
@@ -261,6 +267,10 @@ Current target models:
 - `PropertyRecord`;
 - `PropertyOwner`;
 - settings models as needed.
+
+v0.1 roles are not imported (v0.1 users could do everything): imported
+`private_users` receive the `super_admin` role, so tenants restrict them from the
+Private UI afterwards.
 
 ### Running `migrate:dfu`
 

@@ -4,6 +4,7 @@ namespace App\Private\Http\Controllers\Api\Financiero;
 
 use App\Enums\IdType;
 use App\Http\Controllers\Controller;
+use App\Private\Models\Authorization\Role;
 use App\Private\Models\PrivateUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,8 +35,10 @@ class EmbedTokenController extends Controller
             'email' => 'nullable|string',
         ]);
 
-        $user = PrivateUser::where('username', $validated['username'])->first()
-            ?? PrivateUser::create([
+        $user = PrivateUser::where('username', $validated['username'])->first();
+
+        if ($user === null) {
+            $user = PrivateUser::create([
                 'name' => $validated['name'],
                 'username' => $validated['username'],
                 'identification_type' => IdType::BLANK,
@@ -44,8 +47,24 @@ class EmbedTokenController extends Controller
                 'password' => Str::random(40),
             ]);
 
+            $this->assignDefaultRole($user);
+        }
+
         $token = $user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));
 
         return response()->json(['token' => $token->plainTextToken]);
+    }
+
+    /**
+     * Roles are managed in AMS, so a user created from an embed starts with
+     * the configured default role (see `config/private.php`).
+     */
+    private function assignDefaultRole(PrivateUser $user): void
+    {
+        $role = config('private.embed_default_role');
+
+        if ($role !== null && Role::where('name', $role)->where('guard_name', 'private')->exists()) {
+            $user->assignRole($role);
+        }
     }
 }

@@ -4,6 +4,7 @@ namespace Tests\Private\Feature;
 
 use App\Console\Commands\MigrateDFU;
 use App\Models\Tenant;
+use App\Private\Models\PrivateUser;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
@@ -144,6 +145,10 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('private_users')->count());
         $this->assertSame('admin', DB::table('private_users')->first()->username);
         $this->assertNull(DB::table('private_users')->first()->password, 'v0.1 password hashes must not be carried over');
+        $this->assertTrue(
+            PrivateUser::where('username', 'admin')->firstOrFail()->hasRole('super_admin'),
+            'v0.1 staff could do everything, so imported users become super admins',
+        );
 
         // Properties
         $this->assertSame(1, DB::table('properties')->count());
