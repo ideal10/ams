@@ -40,6 +40,14 @@ class Invoice extends Model
 
     protected $guarded = [];
 
+    /**
+     * The raw GS1-128 string holds FNC1 control bytes that are not valid UTF-8,
+     * so serializing it breaks JSON responses (Inertia props, API payloads).
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['barcode_bytes'];
+
     protected function casts(): array
     {
         return [
