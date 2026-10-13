@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury;
 
 use App\Events\ElectronicPaymentStatusUpdated;
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
@@ -42,7 +43,7 @@ use Money\Money;
  */
 class ElectronicPayment extends Model
 {
-    use HasFactory, HasUlids;
+    use AuditsChanges, HasFactory, HasUlids;
 
     protected $table = 'electronic_payments';
 
@@ -162,5 +163,10 @@ class ElectronicPayment extends Model
     public function payable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    protected function auditExcludedAttributes(): array
+    {
+        return ['redirect_url', 'payment_url'];
     }
 }

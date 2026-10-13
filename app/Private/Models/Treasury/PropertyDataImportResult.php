@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Enums\Treasury\PropertyDataImportType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -28,6 +29,8 @@ use Illuminate\Support\Collection;
  */
 class PropertyDataImportResult extends Model
 {
+    use AuditsChanges;
+
     protected $fillable = ['type', 'file', 'filename', 'ip'];
 
     protected $appends = ['readable_type'];

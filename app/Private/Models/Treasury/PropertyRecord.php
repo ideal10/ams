@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
@@ -43,7 +44,7 @@ use Money\Money;
  */
 class PropertyRecord extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, SoftDeletes;
 
     protected $fillable = [
         'fiscal_year',

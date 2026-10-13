@@ -3,6 +3,7 @@
 namespace App\Private\Models;
 
 use App\Enums\IdType;
+use App\Models\Concerns\AuditsChanges;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,7 +28,7 @@ use Spatie\Permission\Traits\HasRoles;
  */
 class PrivateUser extends Authenticatable
 {
-    use HasApiTokens, HasFactory, HasRoles, HasUlids, Notifiable;
+    use AuditsChanges, HasApiTokens, HasFactory, HasRoles, HasUlids, Notifiable;
 
     protected string $guard_name = 'private';
 
@@ -52,5 +53,10 @@ class PrivateUser extends Authenticatable
             'password' => 'hashed',
             'identification_type' => IdType::class,
         ];
+    }
+
+    protected function auditExcludedAttributes(): array
+    {
+        return ['last_login_at', 'email_verified_at'];
     }
 }

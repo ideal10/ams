@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -36,7 +37,7 @@ use Illuminate\Support\Collection;
  */
 class Property extends Model
 {
-    use HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $fillable = [];
 

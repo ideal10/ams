@@ -22,15 +22,16 @@ class AuthServiceProvider extends ServiceProvider
         // lets every other user fall through to the regular permission check.
         Gate::before(fn ($user) => $user instanceof PrivateUser && $user->hasRole(RoleName::SuperAdmin->value) ? true : null);
 
-        // PropertyTax document models (Agreement, AuthorizedInvoice,
-        // ClearanceCertificate, Forgiveness) are exclusively Private/Treasury
-        // staff-managed. The app has 4 guards (admin/private/public/
-        // financiero_service, default is 'admin') so activitylog's causer
-        // must resolve against the 'private' guard specifically, not the
-        // app-wide default — a global `activitylog.default_auth_driver`
-        // config value would misattribute causers if this app ever adopts
-        // activitylog for another subapp later.
-        $this->app->make(CauserResolver::class)->resolveUsing(fn () => Auth::guard('private')->user());
+        // The app has 4 guards (admin/private/public/financiero_service, default
+        // is 'admin'), so activitylog's causer must be resolved explicitly
+        // instead of through `activitylog.default_auth_driver`: Private staff
+        // inside a tenant, Admin users on the central side, nobody for
+        // webhooks, jobs and commands (logged as system activity).
+        $this->app->make(CauserResolver::class)->resolveUsing(
+            fn () => tenancy()->initialized
+                ? Auth::guard('private')->user()
+                : Auth::guard('admin')->user()
+        );
 
         Auth::extend('financiero_sanctum', function ($app, $name, array $config) {
             return new RequestGuard(

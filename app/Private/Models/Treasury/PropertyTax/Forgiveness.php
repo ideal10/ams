@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
@@ -12,8 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
-use Spatie\Activitylog\Models\Concerns\LogsActivity;
-use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Property Tax Forgiveness
@@ -37,7 +36,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 class Forgiveness extends Model
 {
-    use HasConsecutive, HasFactory, HasUlids, LogsActivity, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SoftDeletes;
 
     protected $table = 'property_tax_forgiveness';
 
@@ -56,11 +55,8 @@ class Forgiveness extends Model
         return $this->belongsTo(Property::class);
     }
 
-    public function getActivitylogOptions(): LogOptions
+    public function auditedAttributes(): array
     {
-        return LogOptions::defaults()
-            ->logOnly(['reason', 'amount', 'resolution_number'])
-            ->logOnlyDirty()
-            ->dontLogEmptyChanges();
+        return ['reason', 'amount', 'resolution_number'];
     }
 }

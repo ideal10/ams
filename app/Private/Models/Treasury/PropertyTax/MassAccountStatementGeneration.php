@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Models\Treasury\PropertyType;
 use App\Traits\InYearRangeScope;
 use Carbon\CarbonInterface;
@@ -32,7 +33,7 @@ use Illuminate\Support\Collection;
  */
 class MassAccountStatementGeneration extends Model
 {
-    use HasFactory, HasUlids, InYearRangeScope, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, InYearRangeScope, SoftDeletes;
 
     protected $table = 'property_tax_mass_account_statement_generations';
 
@@ -71,5 +72,10 @@ class MassAccountStatementGeneration extends Model
         return collect($this->property_type_ids)
             ->map(fn ($id) => PropertyType::find($id))
             ->filter();
+    }
+
+    protected function auditIgnoredOnlyChanges(): array
+    {
+        return ['state', 'total_count', 'processed_count'];
     }
 }
