@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { useAppName } from '@/shared/composables/useAppName';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
 import Navbar from '@/private/components/navbars/Navbar.vue';
+import PrivateNavigation from '@/private/components/navbars/PrivateNavigation.vue';
 
 const appName = useAppName();
 
@@ -17,7 +18,9 @@ defineProps<{ title?: string }>();
     <main class="d-flex flex-column w-100 h-100 overflow-hidden">
         <Navbar>
             <template #nav>
-                <slot name="nav"></slot>
+                <slot name="nav">
+                    <PrivateNavigation></PrivateNavigation>
+                </slot>
             </template>
         </Navbar>
 
