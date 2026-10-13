@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Traits\HasActiveState;
 use App\Traits\InYearRangeScope;
 use Carbon\CarbonInterface;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class InterestDiscount extends Model
 {
-    use HasActiveState, HasFactory, InYearRangeScope;
+    use AuditsChanges, HasActiveState, HasFactory, InYearRangeScope;
 
     protected $table = 'property_tax_interest_discounts';
 

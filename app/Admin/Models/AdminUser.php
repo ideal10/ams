@@ -2,6 +2,7 @@
 
 namespace App\Admin\Models;
 
+use App\Models\Concerns\AuditsChanges;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -21,7 +22,7 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class AdminUser extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use AuditsChanges, HasApiTokens, HasFactory, Notifiable;
 
     protected $table = 'admin_users';
 
@@ -38,5 +39,10 @@ class AdminUser extends Authenticatable
     protected function casts(): array
     {
         return ['password' => 'hashed'];
+    }
+
+    protected function auditExcludedAttributes(): array
+    {
+        return ['last_login_at'];
     }
 }

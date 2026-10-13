@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Traits\HasActiveState;
 use App\Traits\InMonthRangeScope;
@@ -34,7 +35,7 @@ use Money\Money;
  */
 class Statute extends Model
 {
-    use HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
+    use AuditsChanges, HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
 
     protected $table = 'property_tax_statutes';
 

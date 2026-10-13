@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Models\Concerns;
+
+use App\Models\Tenant;
+use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
+
+/**
+ * Audit trail for sensitive writable models. Logs old/new values of the
+ * business columns, only when something changed, and never the attributes in
+ * `NEVER_LOGGED` (secrets, binary blobs, gateway payloads, progress noise).
+ *
+ * By default every table column is audited except `NEVER_LOGGED` and the ones
+ * returned by `auditExcludedAttributes()`. A model can instead whitelist
+ * columns by overriding `auditedAttributes()`.
+ *
+ * @mixin Model
+ */
+trait AuditsChanges
+{
+    use LogsActivity;
+
+    /**
+     * Attributes that must never reach `activity_log`. Mirrors
+     * `activitylog.default_except_attributes` as defense in depth.
+     *
+     * @var list<string>
+     */
+    public const NEVER_LOGGED = [
+        'password',
+        'remember_token',
+        'token',
+        'barcode_bytes',
+        'file',
+        'service_data',
+        'settings',
+        'exception',
+        'log_entries',
+    ];
+
+    /**
+     * @var array<class-string, list<string>>
+     */
+    private static array $auditedAttributesCache = [];
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        $options = LogOptions::defaults()
+            ->logOnly($this->auditedAttributes())
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges()
+            ->useLogName($this->auditLogName());
+
+        if ($this->auditIgnoredOnlyChanges() !== []) {
+            $options->dontLogIfAttributesChangedOnly($this->auditIgnoredOnlyChanges());
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function auditedAttributes(): array
+    {
+        return self::$auditedAttributesCache[static::class] ??= array_values(array_diff(
+            $this->getConnection()->getSchemaBuilder()->getColumnListing($this->getTable()),
+            [
+                $this->getKeyName(),
+                $this->getCreatedAtColumn(),
+                $this->getUpdatedAtColumn(),
+                'deleted_at',
+                ...self::NEVER_LOGGED,
+                ...$this->auditExcludedAttributes(),
+            ],
+        ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function auditExcludedAttributes(): array
+    {
+        return [];
+    }
+
+    /**
+     * Updates that touch only these attributes are not logged (progress
+     * counters and similar churn).
+     *
+     * @return list<string>
+     */
+    protected function auditIgnoredOnlyChanges(): array
+    {
+        return [];
+    }
+
+    public function auditLogName(): string
+    {
+        return match (true) {
+            str_contains(static::class, '\\Treasury\\') => 'treasury',
+            str_contains(static::class, '\\HumanResources\\') => 'human_resources',
+            str_contains(static::class, '\\Admin\\'), static::class === Tenant::class => 'settings',
+            default => 'access',
+        };
+    }
+
+    /**
+     * Writes without an authenticated user (webhooks, jobs, scheduled
+     * commands) are marked as system activity.
+     */
+    public function beforeActivityLogged(Activity $activity, string $eventName): void
+    {
+        if ($activity->causer_id === null) {
+            $activity->properties = $activity->properties->put('source', 'system');
+        }
+    }
+}

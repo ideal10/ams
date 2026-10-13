@@ -2,6 +2,7 @@
 
 namespace App\Admin\Models;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Models\Tenant;
 use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class ElectronicPaymentSetting extends Model
 {
-    use SoftDeletes, TrashedAttribute;
+    use AuditsChanges, SoftDeletes, TrashedAttribute;
 
     /**
      * The service codes eCollect assigns to the ERP Agent requests: they tell
@@ -93,5 +94,31 @@ class ElectronicPaymentSetting extends Model
         }
 
         return parent::setAttribute($key, $value);
+    }
+
+    /**
+     * Gateway credentials live in `settings` and are never audited as
+     * values: an update that touches them is recorded as its own activity
+     * carrying only the names of the keys that changed.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $setting): void {
+            if (! $setting->wasChanged('settings')) {
+                return;
+            }
+
+            $old = json_decode($setting->getRawOriginal('settings') ?? '[]', true) ?: [];
+            $new = $setting->settings ?? [];
+
+            activity($setting->auditLogName())
+                ->performedOn($setting)
+                ->event('updated')
+                ->withProperties(['settings_changed_keys' => array_values(array_unique(array_merge(
+                    array_keys(array_diff_assoc($new, $old)),
+                    array_keys(array_diff_assoc($old, $new)),
+                )))])
+                ->log('updated');
+        });
     }
 }

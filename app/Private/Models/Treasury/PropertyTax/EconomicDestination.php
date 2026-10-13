@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class EconomicDestination extends Model
 {
-    use HasFactory, SoftDeletes, TrashedAttribute;
+    use AuditsChanges, HasFactory, SoftDeletes, TrashedAttribute;
 
     protected $table = 'property_tax_economic_destinations';
 

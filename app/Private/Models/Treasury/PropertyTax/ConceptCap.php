@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class ConceptCap extends Model
 {
-    use HasFactory, SoftDeletes;
+    use AuditsChanges, HasFactory, SoftDeletes;
 
     protected $table = 'property_tax_concept_caps';
 

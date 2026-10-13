@@ -5,6 +5,7 @@ namespace App\Private\Models\Treasury;
 use App\Contracts\HasPiiFields;
 use App\Enums\IdType;
 use App\Enums\PiiMaskType;
+use App\Models\Concerns\AuditsChanges;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +33,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class PropertyOwner extends Model implements HasPiiFields
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, SoftDeletes;
 
     public function piiFields(): array
     {

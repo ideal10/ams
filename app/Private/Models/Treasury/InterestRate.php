@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Traits\HasActiveState;
 use App\Traits\InMonthScope;
 use App\Traits\InYearScope;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class InterestRate extends Model
 {
-    use HasActiveState, HasFactory, InMonthScope, InYearScope;
+    use AuditsChanges, HasActiveState, HasFactory, InMonthScope, InYearScope;
 
     protected $fillable = [
         'applies_in_year',

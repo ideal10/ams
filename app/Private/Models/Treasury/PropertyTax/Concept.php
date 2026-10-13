@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Enums\Treasury\PropertyTax\RateSettingType;
 use App\Traits\HasActiveState;
@@ -42,7 +43,7 @@ use LogicException;
  */
 class Concept extends Model
 {
-    use HasActiveState, HasFactory;
+    use AuditsChanges, HasActiveState, HasFactory;
 
     protected $table = 'property_tax_concepts';
 

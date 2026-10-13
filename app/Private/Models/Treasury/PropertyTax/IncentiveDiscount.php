@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Traits\HasActiveState;
 use App\Traits\InMonthRangeScope;
 use App\Traits\InYearRangeScope;
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class IncentiveDiscount extends Model
 {
-    use HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
+    use AuditsChanges, HasActiveState, HasFactory, InMonthRangeScope, InYearRangeScope;
 
     protected $table = 'property_tax_incentive_discounts';
 
