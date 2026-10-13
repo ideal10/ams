@@ -13,6 +13,7 @@ Route::get('/embed/login', EmbedLoginController::class)->name('embed.login');
 Route::middleware(['auth:private', AuthorizeRoutePermission::class])->group(function () {
     require __DIR__.'/web/treasury.php';
     require __DIR__.'/web/human_resources.php';
+    require __DIR__.'/web/authorization.php';
 
     Route::get('/', fn () => redirect()->route('private.treasury.index'))->name('root');
 });
