@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * PrivateUser
@@ -26,7 +27,9 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class PrivateUser extends Authenticatable
 {
-    use HasApiTokens, HasFactory, HasUlids, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, HasUlids, Notifiable;
+
+    protected string $guard_name = 'private';
 
     protected $table = 'private_users';
 
