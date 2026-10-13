@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Auth\FinancieroServiceGuard;
+use App\Private\Enums\Authorization\RoleName;
+use App\Private\Models\PrivateUser;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,10 @@ class AuthServiceProvider extends ServiceProvider
     {
         Gate::define('viewPulse', fn () => Auth::guard('admin')->check() // && Auth::guard('admin')->user()->can('view pulse')
         );
+
+        // Super admins pass every ability check. Returning null (not false)
+        // lets every other user fall through to the regular permission check.
+        Gate::before(fn ($user) => $user instanceof PrivateUser && $user->hasRole(RoleName::SuperAdmin->value) ? true : null);
 
         // PropertyTax document models (Agreement, AuthorizedInvoice,
         // ClearanceCertificate, Forgiveness) are exclusively Private/Treasury
