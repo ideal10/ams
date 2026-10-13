@@ -204,4 +204,23 @@ class TenantImageUploadTest extends TestCase
                 ->where('signature', $this->storedSignature($tenant))
                 ->where('logo', null));
     }
+
+    /**
+     * PHP never populates $_FILES for a real PUT/PATCH request body, only
+     * POST, so the Edit page submits updates as POST with a spoofed
+     * `_method` field instead of an actual PUT. Exercise that exact shape
+     * here rather than Laravel's `put()` test helper, which builds the
+     * request object directly and would mask this PHP limitation.
+     */
+    public function test_update_via_method_spoofed_post_stores_the_logo(): void
+    {
+        $tenant = $this->makeTenant();
+
+        $this->post(route('admin.tenants.update', $tenant), $this->payload([
+            '_method' => 'put',
+            'image_file' => UploadedFile::fake()->image('logo.png'),
+        ]))->assertRedirect(route('admin.tenants.index'));
+
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedLogo($tenant));
+    }
 }

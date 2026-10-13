@@ -11,6 +11,13 @@ const { form, databaseCredentials, logo, signature } = defineProps<{
     signature?: string | null
 }>();
 
+// Inertia only submits fields present in the form's defaults, and neither
+// Create nor Edit seed the form with these (they aren't model attributes),
+// so without this the files are silently dropped from every request
+// regardless of whether one was picked.
+form.defaults('image_file', form.image_file ?? null);
+form.defaults('signature_file', form.signature_file ?? null);
+
 const imagePreview = computed(() => {
     return form.image_file ? URL.createObjectURL(form.image_file) : null
 });

@@ -14,14 +14,17 @@ const { tenant, databaseCredentials, logo, signature } = defineProps<{
     signature: string | null
 }>();
 
-const form = useForm(tenant);
+// PHP never populates $_FILES for PUT/PATCH requests, only POST, so a real
+// PUT with the logo/signature file would silently drop it. Spoof the method
+// instead: POST with `_method` so Laravel still routes it as an update.
+const form = useForm({ ...tenant, _method: 'put' });
 </script>
 
 <template>
     <Layout :title="`Edit Tenant: '${tenant.name}' (${tenant.id})`">
         <template #actions>
             <ActionButtons
-                enable-submit @submit="form.put(update(tenant))"
+                enable-submit @submit="form.post(update.url(tenant))"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>
