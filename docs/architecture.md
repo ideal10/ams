@@ -213,7 +213,9 @@ shared session store. The `raw_error` key has been removed from shared props.
 Subapp additions:
 
 - Admin shares `auth.user` from the `admin` guard.
-- Private shares `auth.user` from the `private` guard and `isEmbedded`.
+- Private shares `auth.user` from the `private` guard, `auth.permissions` (the
+  catalog permissions the user holds, for hiding controls only), `navigation`
+  (the menu built on the server for that user) and `isEmbedded`.
 - Public shares `auth.user` from the `public` guard.
 
 Each subapp has its own Blade root:

@@ -4,6 +4,7 @@ namespace Tests\Private\Feature\Api\Financiero;
 
 use App\Enums\IdType;
 use App\Models\FinancieroServicePrincipal;
+use App\Private\Enums\Authorization\RoleName;
 use App\Private\Models\PrivateUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,5 +133,37 @@ class EmbedTokenControllerTest extends TenantTestCase
             'identification_number' => null,
             'email' => null,
         ]);
+    }
+
+    public function test_new_embed_users_get_the_configured_default_role(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        config(['private.embed_default_role' => RoleName::Auditor->value]);
+
+        $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'brand-new',
+            'name' => 'Brand New',
+        ])->assertOk();
+
+        $user = PrivateUser::where('username', 'brand-new')->firstOrFail();
+
+        $this->assertSame([RoleName::Auditor->value], $user->getRoleNames()->all());
+    }
+
+    public function test_existing_embed_users_keep_their_roles(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        config(['private.embed_default_role' => RoleName::SuperAdmin->value]);
+
+        $user = PrivateUser::factory()->withRole(RoleName::HumanResources)->create(['username' => 'veteran']);
+
+        $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'veteran',
+            'name' => $user->name,
+        ])->assertOk();
+
+        $this->assertSame([RoleName::HumanResources->value], $user->fresh()->getRoleNames()->all());
     }
 }
