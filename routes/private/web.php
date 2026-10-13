@@ -14,6 +14,7 @@ Route::middleware(['auth:private', AuthorizeRoutePermission::class])->group(func
     require __DIR__.'/web/treasury.php';
     require __DIR__.'/web/human_resources.php';
     require __DIR__.'/web/authorization.php';
+    require __DIR__.'/web/audit.php';
 
     Route::get('/', fn () => redirect()->route('private.treasury.index'))->name('root');
 });

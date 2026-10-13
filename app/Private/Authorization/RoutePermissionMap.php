@@ -16,6 +16,8 @@ class RoutePermissionMap
 {
     private const TREASURY = 'private.treasury.';
 
+    private const AUDIT = 'private.audit.';
+
     /**
      * Routes any authenticated staff member may reach.
      */
@@ -108,6 +110,8 @@ class RoutePermissionMap
 
             self::resource('private.authorization.roles', Permission::RolesView, Permission::RolesManage, ['index'], ['create', 'store', 'edit', 'update', 'destroy']),
             self::resource('private.authorization.users', Permission::UsersView, Permission::UsersAssignRoles, ['index'], ['update']),
+
+            [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 
             self::resource('private.payroll_sheets', Permission::PayrollSheetsView, Permission::PayrollSheetsCreate, ['index', 'show'], ['create', 'store']),
             [
