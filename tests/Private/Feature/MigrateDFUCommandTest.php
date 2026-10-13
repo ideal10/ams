@@ -143,6 +143,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         // Users
         $this->assertSame(1, DB::table('private_users')->count());
         $this->assertSame('admin', DB::table('private_users')->first()->username);
+        $this->assertNull(DB::table('private_users')->first()->password, 'v0.1 password hashes must not be carried over');
 
         // Properties
         $this->assertSame(1, DB::table('properties')->count());

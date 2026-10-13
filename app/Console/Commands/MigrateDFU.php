@@ -1726,7 +1726,7 @@ class MigrateDFU extends Command
                         'id' => $ulid,
                         'username' => $user->username,
                         'name' => $user->name,
-                        'password' => $user->password,
+                        'password' => null,
                         'email' => null,
                         'phone_number' => null,
                         'address' => null,
