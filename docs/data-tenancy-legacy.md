@@ -175,11 +175,10 @@ During conversion, `property_tax_assessments.record_id` was normalized to
 `char(26)` because it references `property_records.id`, which is ULID-backed in
 the current schema and models.
 
-Schema changes are edited directly into these two master migrations; the
-project squashes instead of stacking incremental migration files (no SQL
-snapshot dumps either). Databases that already ran a master migration are not
-changed by editing it, so rebuild them (central `migrate:fresh`, tenant
-databases recreated) or apply the change by hand. The Telescope and Pulse
+Schema changes are added as new incremental migrations (central in
+`database/migrations`, tenant in `database/migrations/tenant`) so databases that
+already ran a master migration can be upgraded in place; the two master
+migrations stay as the baseline. The Telescope and Pulse
 package migrations are separate and stay as they are.
 
 ## Seeders and Factories

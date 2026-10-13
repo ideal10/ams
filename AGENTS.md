@@ -54,6 +54,11 @@ The database schema is represented by migrations, not SQL snapshot dumps:
 - tenant schema:
   `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
 
+Those two files are the baseline schema. Make schema changes as new incremental
+migrations (`database/migrations` for central, `database/migrations/tenant` for
+tenant) rather than editing the baseline files, so databases that already ran
+the baseline can be upgraded in place.
+
 Use `database-schema` when the Laravel Boost MCP server is available. Otherwise
 read the migration files directly before changing models, factories, seeders, or
 tenant data flows.
