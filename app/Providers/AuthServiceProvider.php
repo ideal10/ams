@@ -3,13 +3,19 @@
 namespace App\Providers;
 
 use App\Auth\FinancieroServiceGuard;
+use App\Private\Authorization\AuthorizationChangeLogger;
 use App\Private\Enums\Authorization\RoleName;
 use App\Private\Models\PrivateUser;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Activitylog\Support\CauserResolver;
+use Spatie\Permission\Events\PermissionAttachedEvent;
+use Spatie\Permission\Events\PermissionDetachedEvent;
+use Spatie\Permission\Events\RoleAttachedEvent;
+use Spatie\Permission\Events\RoleDetachedEvent;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -17,6 +23,11 @@ class AuthServiceProvider extends ServiceProvider
     {
         Gate::define('viewPulse', fn () => Auth::guard('admin')->check() // && Auth::guard('admin')->user()->can('view pulse')
         );
+
+        Event::listen(RoleAttachedEvent::class, [AuthorizationChangeLogger::class, 'roleAttached']);
+        Event::listen(RoleDetachedEvent::class, [AuthorizationChangeLogger::class, 'roleDetached']);
+        Event::listen(PermissionAttachedEvent::class, [AuthorizationChangeLogger::class, 'permissionAttached']);
+        Event::listen(PermissionDetachedEvent::class, [AuthorizationChangeLogger::class, 'permissionDetached']);
 
         // Super admins pass every ability check. Returning null (not false)
         // lets every other user fall through to the regular permission check.

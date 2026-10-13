@@ -35,6 +35,31 @@ class GenerateMassAccountStatements implements ShouldBeUnique, ShouldQueue
 
     public function handle(PropertyTaxDocumentGenerationService $documentService): void
     {
+        // Per-row logging would flood the audit trail; the run is recorded
+        // once, on the batch, when it finishes.
+        activity()->withoutLogging(fn () => $this->generate($documentService));
+
+        $this->logRunSummary();
+    }
+
+    private function logRunSummary(): void
+    {
+        $batch = $this->massAccountStatementGeneration->refresh();
+
+        activity('treasury')
+            ->performedOn($batch)
+            ->event('generated')
+            ->withProperties([
+                'source' => 'system',
+                'state' => $batch->state,
+                'total_count' => $batch->total_count,
+                'processed_count' => $batch->processed_count,
+            ])
+            ->log('Mass account statement generation run');
+    }
+
+    private function generate(PropertyTaxDocumentGenerationService $documentService): void
+    {
         $batch = $this->massAccountStatementGeneration;
 
         $query = Property::query()
