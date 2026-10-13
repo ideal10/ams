@@ -990,6 +990,26 @@ loaded. Operational data-freshness gap, not a code bug.
 
 ---
 
+## 11. 2026-10-12 Migrated Private Users Have No Password — Reset Flow Not Implemented
+
+`migrate:dfu` no longer copies the v0.1 `users.password` hash into
+`private_users.password`; it stores `NULL` (the column is nullable in the tenant
+master migration). v0.1 hashes are not valid v0.2 credentials, and the importer
+does not know the plaintext, so every migrated staff user is created without a
+password and **cannot log in** until one is set.
+
+- [ ] **OPEN — password reset flow for migrated private users.** After a
+  migration, the application must prompt the user to set a password (e.g. a
+  reset link / first-login "set your password" step) so it is stored correctly
+  with the v0.2 hasher. Not implemented yet. `private_users.email` is also
+  `NULL` after the import, so a reset flow either needs the email filled in
+  first or must verify identity by `username` plus a staff-issued token.
+- Until then, set passwords by hand per tenant (e.g. tinker
+  `PrivateUser::where('username', …)->update(['password' => …])`), or create a
+  fresh account with `app:create-admin-user` for the central domain.
+
+---
+
 ## Priority Checklist
 
 ### Critical for calculation correctness

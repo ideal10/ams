@@ -1330,6 +1330,29 @@ la prueba).
 
 ---
 
+## 11. 2026-10-12 Usuarios Private Migrados Sin Contraseña — Flujo de Restablecimiento No Implementado
+
+`migrate:dfu` ya no copia el hash `users.password` de v0.1 a
+`private_users.password`; guarda `NULL` (la columna admite nulos en la migración
+maestra del tenant). Los hashes de v0.1 no son credenciales válidas en v0.2 y el
+importador no conoce la contraseña en claro, por lo que cada usuario de personal
+migrado se crea sin contraseña y **no puede iniciar sesión** hasta que se defina
+una.
+
+- [ ] **ABIERTO — flujo de restablecimiento de contraseña para usuarios private
+  migrados.** Tras una migración, la aplicación debe pedir al usuario que defina
+  una contraseña (por ejemplo, un enlace de restablecimiento o un paso de
+  «defina su contraseña» en el primer ingreso) para que se almacene
+  correctamente con el hasher de v0.2. Aún no está implementado.
+  `private_users.email` también queda en `NULL` tras la importación, así que el
+  flujo debe completar primero el correo o verificar la identidad por
+  `username` más un token emitido por el personal.
+- Mientras tanto, defina las contraseñas manualmente por tenant (por ejemplo,
+  tinker `PrivateUser::where('username', …)->update(['password' => …])`), o cree
+  una cuenta nueva con `app:create-admin-user` para el dominio central.
+
+---
+
 ## Lista de Verificación de Prioridades
 
 ### Crítico para la corrección del cálculo
