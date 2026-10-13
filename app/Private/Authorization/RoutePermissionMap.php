@@ -106,6 +106,9 @@ class RoutePermissionMap
                 $t.'property_tax_settings.persuasive_invoice_template.update' => Permission::PersuasiveInvoiceTemplateManage,
             ],
 
+            self::resource('private.authorization.roles', Permission::RolesView, Permission::RolesManage, ['index'], ['create', 'store', 'edit', 'update', 'destroy']),
+            self::resource('private.authorization.users', Permission::UsersView, Permission::UsersAssignRoles, ['index'], ['update']),
+
             self::resource('private.payroll_sheets', Permission::PayrollSheetsView, Permission::PayrollSheetsCreate, ['index', 'show'], ['create', 'store']),
             [
                 'private.payroll_sheets.destroy' => Permission::PayrollSheetsDelete,
