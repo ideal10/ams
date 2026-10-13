@@ -4,9 +4,13 @@ namespace Tests\Private\Feature\Audit;
 
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\InterestRate;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
@@ -130,5 +134,52 @@ class AuditTrailTest extends TenantTestCase
         $this->assertContains('api_key', $changedKeys);
         $this->assertNotContains('entity_code', $changedKeys);
         $this->assertStringNotContainsString('secret', json_encode($activity));
+    }
+
+    public function test_expired_invoice_annulment_is_audited_as_system_activity(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $invoice = Invoice::create([
+            'property_id' => $property->id,
+            'amount' => 1000,
+            'administrative_charge' => 0,
+            'years' => [2025],
+            'due_date' => now()->subDays(3),
+            'barcode_string' => '0',
+            'barcode_bytes' => 'x',
+        ]);
+
+        $this->artisan('treasury:annul-expired-invoices', ['--tenant' => $this->tenantId])->assertSuccessful();
+
+        // The command ends tenancy when it is done.
+        tenancy()->initialize($this->tenant);
+
+        $activity = Activity::where('subject_type', Invoice::class)
+            ->where('subject_id', $invoice->id)
+            ->where('event', 'deleted')
+            ->firstOrFail();
+
+        $this->assertNull($activity->causer_id);
+        $this->assertSame('system', $activity->properties['source']);
+    }
+
+    public function test_mass_generation_run_writes_one_summary_activity_on_the_batch(): void
+    {
+        $parameters = $this->createMock(FinancieroTreasuryParameters::class);
+        $parameters->method('get')->willReturn([]);
+        $this->app->instance(FinancieroTreasuryParameters::class, $parameters);
+
+        $generation = PersuasiveInvoiceGeneration::create(['name' => 'Corrida']);
+
+        app()->call([new GenerateMassPersuasiveInvoices($generation), 'handle']);
+
+        $summaries = Activity::where('subject_type', PersuasiveInvoiceGeneration::class)
+            ->where('subject_id', $generation->id)
+            ->where('event', 'generated')
+            ->get();
+
+        $this->assertCount(1, $summaries);
+        $this->assertSame('completed', $summaries->first()->properties['state']);
+        $this->assertSame('system', $summaries->first()->properties['source']);
     }
 }

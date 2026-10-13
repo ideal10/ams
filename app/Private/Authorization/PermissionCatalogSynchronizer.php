@@ -19,6 +19,12 @@ class PermissionCatalogSynchronizer
 
     public function sync(): void
     {
+        // Seeding the catalog is not a staff decision; keep it out of the audit trail.
+        activity()->withoutLogging(fn () => $this->syncCatalog());
+    }
+
+    private function syncCatalog(): void
+    {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         foreach (Permission::cases() as $permission) {

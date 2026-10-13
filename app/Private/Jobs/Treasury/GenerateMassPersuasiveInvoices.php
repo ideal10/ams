@@ -48,6 +48,31 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
     public function handle(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
     {
+        // Per-row logging would flood the audit trail; the run is recorded
+        // once, on the batch, when it finishes.
+        activity()->withoutLogging(fn () => $this->generate($documentService, $financieroParameters));
+
+        $this->logRunSummary();
+    }
+
+    private function logRunSummary(): void
+    {
+        $batch = $this->persuasiveInvoiceGeneration->refresh();
+
+        activity('treasury')
+            ->performedOn($batch)
+            ->event('generated')
+            ->withProperties([
+                'source' => 'system',
+                'state' => $batch->state,
+                'total_count' => $batch->total_count,
+                'processed_count' => $batch->processed_count,
+            ])
+            ->log('Mass persuasive invoice generation run');
+    }
+
+    private function generate(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
+    {
         $financiero = $financieroParameters->get();
         $batch = $this->persuasiveInvoiceGeneration;
         $now = $this->now ?? $batch->created_at;

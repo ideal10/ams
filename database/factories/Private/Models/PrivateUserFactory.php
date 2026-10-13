@@ -42,8 +42,10 @@ class PrivateUserFactory extends Factory
     public function configure(): static
     {
         return $this->afterCreating(function (PrivateUser $user): void {
-            $this->ensureCatalog();
-            $user->assignRole(RoleName::SuperAdmin->value);
+            $this->withoutAudit(function () use ($user): void {
+                $this->ensureCatalog();
+                $user->assignRole(RoleName::SuperAdmin->value);
+            });
         });
     }
 
@@ -52,23 +54,35 @@ class PrivateUserFactory extends Factory
      */
     public function withoutRoles(): static
     {
-        return $this->afterCreating(fn (PrivateUser $user) => $user->syncRoles([]));
+        return $this->afterCreating(fn (PrivateUser $user) => $this->withoutAudit(fn () => $user->syncRoles([])));
     }
 
     public function withRole(RoleName $role): static
     {
         return $this->withoutRoles()->afterCreating(function (PrivateUser $user) use ($role): void {
-            $this->ensureCatalog();
-            $user->assignRole($role->value);
+            $this->withoutAudit(function () use ($user, $role): void {
+                $this->ensureCatalog();
+                $user->assignRole($role->value);
+            });
         });
     }
 
     public function withPermissions(Permission ...$permissions): static
     {
         return $this->withoutRoles()->afterCreating(function (PrivateUser $user) use ($permissions): void {
-            $this->ensureCatalog();
-            $user->givePermissionTo(array_map(fn (Permission $permission): string => $permission->value, $permissions));
+            $this->withoutAudit(function () use ($user, $permissions): void {
+                $this->ensureCatalog();
+                $user->givePermissionTo(array_map(fn (Permission $permission): string => $permission->value, $permissions));
+            });
         });
+    }
+
+    /**
+     * Test setup is not staff activity; keep it out of the audit trail.
+     */
+    private function withoutAudit(callable $callback): void
+    {
+        activity()->withoutLogging($callback);
     }
 
     private function ensureCatalog(): void

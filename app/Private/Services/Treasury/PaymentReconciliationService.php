@@ -32,7 +32,9 @@ class PaymentReconciliationService
 
             $payable->forceFill(['paid_at' => $paidAt])->save();
 
-            $this->propertyRecordsFor($payable)->whereNull('paid_at')->update(['paid_at' => $paidAt]);
+            // Per model (not a bulk query) so each record's paid_at change reaches the audit trail.
+            $this->propertyRecordsFor($payable)->whereNull('paid_at')->get()
+                ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => $paidAt]));
 
             $this->syncFinancieroLiquidation($payable);
         });
@@ -43,7 +45,8 @@ class PaymentReconciliationService
         DB::transaction(function () use ($payable): void {
             $payable->forceFill(['paid_at' => null])->save();
 
-            $this->propertyRecordsFor($payable)->update(['paid_at' => null]);
+            $this->propertyRecordsFor($payable)->get()
+                ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => null]));
 
             $this->syncFinancieroLiquidation($payable);
         });
