@@ -31,7 +31,8 @@ class EmbedLoginController extends Controller
                 && $accessToken->tokenable instanceof PrivateUser
                 && $accessToken->can('embed-login')
                 && ! $accessToken->expires_at?->isPast(),
-            403
+            403,
+            __('private.embed_login.invalid_token')
         );
 
         Auth::guard('private')->login($accessToken->tokenable);
