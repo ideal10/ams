@@ -644,9 +644,14 @@ rest is ignored for now. `EcollectAgentReference` does the reading for both
 endpoints; the service code in the field wins over the request's
 `ServiceCode`, and a code that is neither of the two means this entity does
 not collect it (`NO_RECORDS` on the query, a rejection on the notification).
-A `Reference2` that is not at least 9 digits (a plain consecutive) is used as
-is, with the request's `ServiceCode` choosing the kind and property tax as the
-default.
+
+Whenever `Reference2` is not shaped like that — a plain consecutive, or
+entirely absent (the `Reference1`-only "all of this owner's pending invoices"
+query mode) — there is no barcode to read a service code from, so the
+request's `ServiceCode` is required to pick the kind. A blank `ServiceCode`
+in that case is a hard error (`missing_service_code`, `FAIL_SYSTEM`: `500` on
+the query, `422` on the notification) rather than a silent default to
+property tax.
 
 #### Industry and Commerce Tax (ICA) over the same endpoints
 
@@ -707,10 +712,10 @@ accordingly — this matches eCollect's expected integration pattern, it is
 not a pending decision. Note what that means for `payments`: the
 `TicketId` is not confirmed with eCollect (an earlier check against
 `getTransactionInformation` was removed on purpose), so a call is accepted
-when its `EntityCode` (optional: checked only if both the call and the tenant
-have one), references and amount match an open document. `SessionToken` is
-optional and ignored, and a document without a `ServiceCode` is a property tax
-invoice. The audit trail below is what keeps forged calls visible.
+when its references and amount match an open document. `SessionToken` is
+optional and ignored. (`EntityCode` is not part of this flow at all — it's
+exclusive to eCollect's Webhook mechanism, not the ERP Agent.) The audit
+trail below is what keeps forged calls visible.
 
 Tests live at `tests/Private/Feature/Api/Ecollect/`.
 
