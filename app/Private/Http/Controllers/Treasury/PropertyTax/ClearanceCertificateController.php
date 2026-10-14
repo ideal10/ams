@@ -6,15 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Private\Services\Financiero\Treasury\FinancieroCashReceipt;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
+use Throwable;
 
 class ClearanceCertificateController extends Controller
 {
@@ -23,7 +26,8 @@ class ClearanceCertificateController extends Controller
     protected const ROUTE_PREFIX = 'private.treasury.properties.clearance_certificates';
 
     public function __construct(
-        protected PropertyTaxDocumentGenerationService $documentService
+        protected PropertyTaxDocumentGenerationService $documentService,
+        protected FinancieroCashReceipt $cashReceipts,
     ) {}
 
     public function index(?Property $property = null): Response
@@ -72,7 +76,28 @@ class ClearanceCertificateController extends Controller
     {
         $validated = $request->validate([
             'purpose' => 'nullable|string|max:255',
+            'cash_receipt_number' => [
+                'nullable',
+                'digits_between:1,50',
+                Rule::unique('property_tax_clearance_certificates', 'cash_receipt_number')->whereNull('deleted_at'),
+            ],
+        ], [
+            'cash_receipt_number.unique' => __('exceptions.private.treasury.property_tax.cash_receipt_already_used'),
         ]);
+
+        if (filled($validated['cash_receipt_number'] ?? null)) {
+            try {
+                $isValidReceipt = $this->cashReceipts->isValid($validated['cash_receipt_number']);
+            } catch (Throwable $e) {
+                report($e);
+
+                return back()->withErrors(['cash_receipt_number' => __('exceptions.private.treasury.property_tax.cash_receipt_unverifiable')]);
+            }
+
+            if (! $isValidReceipt) {
+                return back()->withErrors(['cash_receipt_number' => __('exceptions.private.treasury.property_tax.cash_receipt_invalid')]);
+            }
+        }
 
         try {
             $certificate = $this->documentService->createClearanceCertificateForProperty(

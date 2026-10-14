@@ -795,7 +795,7 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * @param  array{purpose?: string|null}  $attrs
+     * @param  array{purpose?: string|null, cash_receipt_number?: string|null}  $attrs
      *
      * @throws PropertyTaxCalculationException
      * @throws PropertyTaxOutstandingDebtException
@@ -822,6 +822,7 @@ class PropertyTaxDocumentGenerationService
                 'consecutive' => ClearanceCertificate::nextConsecutive(),
                 'valid_until' => $now->copy()->endOfYear(),
                 'purpose' => $attrs['purpose'] ?? null,
+                'cash_receipt_number' => $attrs['cash_receipt_number'] ?? null,
                 'ip' => request()?->ip(),
             ]);
         });

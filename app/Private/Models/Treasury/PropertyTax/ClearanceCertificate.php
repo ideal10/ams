@@ -24,6 +24,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $consecutive The consecutive number of the clearance certificate
  * @property CarbonInterface|null $valid_until The date through which the property is certified paid
  * @property string|null $purpose Free-text statement of what the certificate is valid for
+ * @property string|null $cash_receipt_number Financiero cash receipt (recibo de caja) with which the municipality charged the certificate
  * @property string|null $ip
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -52,7 +53,7 @@ class ClearanceCertificate extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['purpose', 'valid_until'])
+            ->logOnly(['purpose', 'valid_until', 'cash_receipt_number'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }

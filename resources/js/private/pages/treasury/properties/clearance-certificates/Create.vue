@@ -21,6 +21,7 @@ const page = usePage<{ errors: Record<string, string> }>();
 
 const form = useForm({
     purpose: null as string | null,
+    cash_receipt_number: null as string | null,
 });
 </script>
 
@@ -41,6 +42,9 @@ const form = useForm({
         <FormSection v-else>
             <FormField id="purpose" label="Propósito (opcional)" :error="form.errors.purpose">
                 <TextInput id="purpose" v-model="form.purpose"></TextInput>
+            </FormField>
+            <FormField id="cash_receipt_number" label="Recibo de caja (opcional)" :error="form.errors.cash_receipt_number">
+                <TextInput id="cash_receipt_number" v-model="form.cash_receipt_number"></TextInput>
             </FormField>
         </FormSection>
     </FormPage>

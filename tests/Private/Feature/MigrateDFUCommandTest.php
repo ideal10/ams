@@ -2200,6 +2200,24 @@ class MigrateDFUCommandTest extends TenantTestCase
         );
     }
 
+    public function test_clearance_certificates_keep_the_legacy_cash_receipt_number(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('paz_y_salvos')->delete();
+        $certificate = fn (int $id, int $receipt) => [
+            'id' => $id, 'ip' => '127.0.0.1', 'user_id' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'data' => json_encode(['id' => 1, 'hasta' => '2026-12-31T05:00:00.000000Z', 'concepto' => 'Venta', 'tesorecibocaja_id' => $receipt]),
+        ];
+        $this->src()->table('paz_y_salvos')->insert([$certificate(1, 321), $certificate(2, 0)]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(
+            ['321', null],
+            DB::table('property_tax_clearance_certificates')->orderBy('consecutive')->pluck('cash_receipt_number')->all()
+        );
+    }
+
     public function test_event_timestamps_are_converted_by_the_era_they_were_written_in(): void
     {
         $this->seedFullSourceData();

@@ -2966,6 +2966,7 @@ class MigrateDFU extends Command
                         'consecutive' => $row->id,
                         'valid_until' => LegacyTimestamps::validUntil($data['hasta'] ?? null),
                         'purpose' => $this->clearancePurpose($data['concepto'] ?? null, $row->id, $longPurposes),
+                        'cash_receipt_number' => ((int) ($data['tesorecibocaja_id'] ?? 0)) > 0 ? (string) (int) $data['tesorecibocaja_id'] : null,
                         'ip' => $row->ip ?? null,
                         'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
                         'created_at' => LegacyTimestamps::event($row->created_at),
