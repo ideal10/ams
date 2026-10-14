@@ -7,8 +7,9 @@ export function formatRateType(type: string): string {
 }
 
 export function formatRecordEconomicDestination(record: PropertyRecord): string {
-    const dest = record.economic_destination_code as any;
-    return `${dest?.economic_destination?.name ?? 'Sin asignar'} (${dest?.code})`;
+    const name = record.economic_destination?.name ?? 'Sin asignar';
+    const code = record.economic_destination_code;
+    return code ? `${name} (${code})` : name;
 }
 
 export function formatRecordArea(record: PropertyRecord): string {

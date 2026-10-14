@@ -69,6 +69,7 @@ class AccountStatementController extends Controller
         // Property Information
 
         $records = $property->records()
+            ->with('economic_destination')
             ->latest()
             ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')
