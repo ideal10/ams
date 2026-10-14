@@ -613,6 +613,57 @@ Ambos endpoints comparten la lógica de resolución de referencia vía
 manual especifica que el mismo `ReferenceArray` identifica un documento
 tanto en la consulta como en la notificación de pago.
 
+#### Impuesto de Industria y Comercio (ICA) por los mismos endpoints
+
+Un documento cuyo `ServiceCode` es el `ica_service_code` del tenant (clave
+opcional en el `ElectronicPaymentSetting` de eCollect, configurable en el
+formulario de Admin) es una cuota de ICA y no una factura de impuesto
+predial. Sin `ica_service_code` configurado todo funciona como antes, solo
+predial.
+
+- Las liquidaciones de ICA siguen en Financiero (`tesoindustria*`). AMS lee
+  las pagables con `FinancieroIcaLiquidation::pending()`
+  (`GET /ica-pending-liquidations`) a través de
+  `EcollectAgentIcaLookupService`; cada coincidencia es un `IcaPayment` sin
+  guardar.
+- `ReferenceArray` = `[identificación del contribuyente, número de
+  liquidación en Financiero, cuota]`. El tercer elemento vuelve en
+  `NotifyPayments`, de modo que una liquidación en varias cuotas no es
+  ambigua.
+- Financiero no informa fecha límite: `MaxDateArray` es el fin del año en
+  curso y los intereses son los fijados al liquidar.
+- Con una notificación verificada, AMS guarda el `IcaPayment` (`ica_payments`,
+  único por liquidación y cuota) y un `ElectronicPayment`; al conciliarlo
+  se encola `PostElectronicPaymentVoucher`, que registra el recibo de caja
+  con `FinancieroIcaLiquidation::postVoucher()`
+  (`POST /ica-electronic-payment-voucher`). Financiero recalcula la cuota,
+  rechaza un valor distinto o una cuota que ya no sea la siguiente, y es
+  idempotente sobre pago + liquidación + cuota. Ver
+  [puente-financiero.md](puente-financiero.md).
+
+#### Confiar en una notificación de pago
+
+`payments` no tiene autenticación de solicitud, así que una notificación
+solo se procesa después de que eCollect la confirme. `NotifyPayments` no
+trae SessionToken (a diferencia del webhook del checkout, que verifica uno
+con `verifySessionToken`), por lo que
+`EcollectElectronicPaymentService::verifyAgentNotification()` le pide a
+eCollect su propio registro del `TicketId` (`getTransactionInformation`, con
+una sesión obtenida con el EntityCode y ApiKey del tenant) y exige que esté
+pagado (`TranState` `OK`) por el mismo `TransValue` (y el mismo
+`TrazabilityCode` cuando ambos lo envían). El `EntityCode` de la
+notificación debe ser el del tenant, un `TranState` distinto de `OK` se
+rechaza, y un SessionToken, si el llamador lo envía, se verifica igual que
+el del webhook. Todo lo que eCollect no pueda confirmar responde
+`FAIL_SYSTEM` (HTTP 422) y no crea nada; eCollect reintenta, por lo que
+fallar cerrado es seguro. La confirmación queda en los datos de servicio
+del pago como `ecollect_agent_verification`.
+
+Un `TicketId` repetido sigue respondiendo `SUCCESS` antes de llamar a
+eCollect. Una colisión de unicidad solo se confirma si ese ticket ya está
+registrado; cualquier otra (por ejemplo un segundo ticket para una cuota ya
+pagada) se rechaza.
+
 #### Sin autenticación de solicitud (confirmado con eCollect)
 
 **`invoices/query` y `payments` no tienen autenticación de solicitud.** El
@@ -624,7 +675,8 @@ integración de eCollect confirmó directamente que la autenticación en estos
 dos endpoints es opcional y típicamente no la implementan los
 integradores. AMS los publica sin autenticación en consecuencia — esto
 coincide con el patrón de integración esperado por eCollect, no es una
-decisión pendiente.
+decisión pendiente. En `payments`, la verificación del TicketId descrita
+arriba es lo que evita que una llamada falsificada marque algo como pagado.
 
 Las pruebas viven en `tests/Private/Feature/Api/Ecollect/`.
 

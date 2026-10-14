@@ -610,6 +610,54 @@ Both endpoints share reference-resolution logic via
 the manual specifies the same `ReferenceArray` identifies a document in
 both the query and the payment notification.
 
+#### Industry and Commerce Tax (ICA) over the same endpoints
+
+A document whose `ServiceCode` equals the tenant's `ica_service_code`
+(optional key in the eCollect `ElectronicPaymentSetting`, set in the Admin
+form) is an ICA installment instead of a property tax invoice. With no
+`ica_service_code` configured everything behaves as property tax only.
+
+- ICA liquidations stay in Financiero (`tesoindustria*`). AMS reads the
+  payable ones through `FinancieroIcaLiquidation::pending()`
+  (`GET /ica-pending-liquidations`) via
+  `EcollectAgentIcaLookupService`; each match is an unsaved `IcaPayment`.
+- `ReferenceArray` = `[taxpayer identification, Financiero liquidation
+  number, installment]`. The third element is echoed back by
+  `NotifyPayments`, so a multi-installment liquidation is unambiguous.
+- Financiero reports no due date: `MaxDateArray` is the end of the current
+  year, and the interest is the one fixed when the liquidation was made.
+- On a verified notification AMS saves the `IcaPayment` snapshot
+  (`ica_payments`, unique per liquidation and installment) and an
+  `ElectronicPayment`; settling it queues `PostElectronicPaymentVoucher`,
+  which posts the cash receipt through
+  `FinancieroIcaLiquidation::postVoucher()`
+  (`POST /ica-electronic-payment-voucher`). Financiero recomputes the
+  installment, refuses a different amount or an installment that is no
+  longer the next one, and is idempotent on payment + liquidation +
+  installment. See [financiero-bridge.md](financiero-bridge.md).
+
+#### Trusting a payment notification
+
+`payments` has no request authentication, so a notification is acted on
+only after eCollect itself confirms it. `NotifyPayments` carries no
+SessionToken (unlike the checkout webhook, which verifies one with
+`verifySessionToken`), so
+`EcollectElectronicPaymentService::verifyAgentNotification()` asks eCollect
+for its own record of the `TicketId` (`getTransactionInformation`, with a
+session obtained using the tenant's EntityCode and ApiKey) and requires it
+to be paid (`TranState` `OK`) for the same `TransValue` (and
+`TrazabilityCode` when both sides send one). The notification's `EntityCode`
+must be the tenant's, a non-`OK` `TranState` is refused, and a SessionToken,
+if the caller sends one, is verified exactly like the webhook's. Anything
+eCollect cannot confirm answers `FAIL_SYSTEM` (HTTP 422) and creates
+nothing; eCollect retries, so failing closed is safe. The confirmation is
+kept on the payment's service data as `ecollect_agent_verification`.
+
+A repeat `TicketId` still short-circuits to `SUCCESS` before any call to
+eCollect. A unique-constraint collision is acknowledged only if that ticket
+is already recorded; any other collision (for example a second ticket for an
+installment already paid) is rejected.
+
 #### No request authentication (confirmed with eCollect)
 
 **`invoices/query` and `payments` have no request authentication.**
@@ -620,7 +668,8 @@ request, with no accompanying username), and eCollect's integration team
 confirmed directly that auth on these two endpoints is optional and
 typically left unimplemented by integrators. AMS ships them unauthenticated
 accordingly — this matches eCollect's expected integration pattern, it is
-not a pending decision.
+not a pending decision. For `payments`, the TicketId check above is what
+keeps a forged call from marking anything paid.
 
 Tests live at `tests/Private/Feature/Api/Ecollect/`.
 

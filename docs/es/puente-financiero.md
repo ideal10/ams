@@ -106,6 +106,36 @@ durante la migración.
   (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
   usan).
 
+### Pagos de Industria y Comercio (ICA)
+
+ICA (`tesoindustria*`) no tiene dominio en AMS; Financiero lo liquida y
+registra sus recibos de caja. Dos endpoints acotados sirven al Agente ERP de
+eCollect (ver `tesoreria-impuesto-predial.md`, "Impuesto de Industria y
+Comercio (ICA) por los mismos endpoints"):
+
+- `GET api/ica-pending-liquidations.php?tercero=&id_industria=` — solo
+  lectura. Liquidaciones abiertas (`estado='S'`, `tipo_mov='201'`) como la
+  próxima cuota por pagar, con el valor de la cuota (`valortotal / ncuotas`).
+  Una liquidación cuyas cifras no se pueden conciliar para un pago en línea
+  se omite.
+- `POST api/ica-electronic-payment-voucher.php` — registra el recibo de caja
+  (`tesoreciboscaja` tipo 2, comprobante tipo 5, `pptorecibocajappto`,
+  `tesoreciboscaja_det`) y avanza `tesoindustria` (`pagos`, `estado` P en la
+  última cuota) en una transacción, con bloqueo de fila. Recalcula la cuota y
+  responde 422 si el valor es distinto, 409 si la liquidación no está abierta
+  o no está en esa cuota. Idempotente sobre
+  `(electronic_payment_id, id_industria, installment)` mediante
+  `ams_ica_payment_vouchers`.
+
+Las reglas contables viven en
+`financiero/Modelos/Tesoreria/Industria/ContabilidadIcaShared.php`, tomadas de
+la pantalla del cajero (`teso-recibocaja.php`, rama ICA) con estas
+diferencias deliberadas: las columnas se leen por nombre, toda sentencia es
+preparada, cada componente (intereses y anticipo incluidos) se divide por el
+número de cuotas, el id del recibo sale de `insert_id`, y las cifras que no
+concilian con el valor pagado se rechazan en vez de absorberse en el ajuste
+de redondeo. El recibo es por la cuota, no por toda la liquidación.
+
 ### Chequeos de salud y vista general en Admin
 
 Cada dirección tiene un endpoint `/health` autenticado y barato:

@@ -96,6 +96,35 @@ iframe so staff don't need two separate UIs during the migration.
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
 
+### Industry and Commerce Tax (ICA) payments
+
+ICA (`tesoindustria*`) has no AMS domain; Financiero liquidates it and books
+its cash receipts. Two narrow endpoints serve eCollect's ERP Agent
+(see `treasury-property-tax.md`, "Industry and Commerce Tax (ICA) over the
+same endpoints"):
+
+- `GET api/ica-pending-liquidations.php?tercero=&id_industria=` — read-only.
+  Open (`estado='S'`, `tipo_mov='201'`) liquidations as the next installment
+  due, with the installment value (`valortotal / ncuotas`). A liquidation whose
+  figures cannot be reconciled for an online payment is left out.
+- `POST api/ica-electronic-payment-voucher.php` — books the cash receipt
+  (`tesoreciboscaja` tipo 2, comprobante tipo 5, `pptorecibocajappto`,
+  `tesoreciboscaja_det`) and advances `tesoindustria` (`pagos`, `estado` P on
+  the last installment) in one transaction, under a row lock. It recomputes the
+  installment and answers 422 for a different amount, 409 when the
+  liquidation is not open or not at that installment. Idempotent on
+  `(electronic_payment_id, id_industria, installment)` through
+  `ams_ica_payment_vouchers`.
+
+The accounting rules live in
+`financiero/Modelos/Tesoreria/Industria/ContabilidadIcaShared.php`, taken from
+the clerk screen (`teso-recibocaja.php`, ICA branch) with these deliberate
+differences: columns are read by name, every statement is prepared, every
+component (interest and advance included) is divided by the number of
+installments, the receipt id comes from `insert_id`, and figures that do not
+reconcile with the amount paid are refused instead of absorbed by the rounding
+adjustment. The receipt is for the installment, not the whole liquidation.
+
 ### Health checks and admin overview
 
 Each direction has a cheap authenticated `/health` endpoint:

@@ -544,6 +544,20 @@ reemplazado por un webhook específico por pasarela, con la ULID del
 
 ---
 
+### PARCIAL — Agente ERP de eCollect para ICA (2026-10-14) y verificación de confianza de `NotifyPayments`
+
+**Hecho:** los endpoints del Agente ERP ahora también atienden cuotas del Impuesto de Industria y Comercio (ICA) (Financiero sigue siendo la fuente; ver `tesoreria-impuesto-predial.md` y `puente-financiero.md`), y `NotifyPayments` ya no se acepta a ciegas: eCollect debe confirmar el `TicketId` (`getTransactionInformation`) como pagado por el mismo valor, además de las verificaciones de `EntityCode` y `TranState`. Pruebas: `tests/Private/Feature/Api/Ecollect/`, `FinancieroElectronicPaymentVoucherTest`. El helper contable se ejercitó contra una base temporal con el esquema de producción (pago completo, dos cuotas, cifras sin conciliar rechazadas) — **los dos scripts nuevos `financiero/api/ica-*.php` no se han llamado por HTTP contra un tenant real**, y Financiero no tiene PHPUnit.
+
+**Abierto:**
+- `getTransactionInformation` está confirmado en `docs/ecollect API Gateway.html`: la respuesta trae `ReturnCode`, `TicketId`, `TrazabilityCode`, `TranState` (`OK` = aprobada por la entidad financiera) y `TransValue`, y un ticket inexistente responde `FAIL_INVALIDTICKETID`. Sigue sin confirmarse si `NotifyPayments` puede traer un `SessionToken`, y si `ReferenceArray`/`SrvCode` de la respuesta vienen poblados para tickets pagados por el canal del Agente ERP (por eso no se cruzan).
+- Financiero no guarda fecha límite del ICA: `MaxDateArray` es el fin del año en curso y los intereses son los fijados al liquidar (sin recalcular por mora). No se admiten pagos parciales (el valor debe ser la cuota).
+- Una liquidación con saldo negativo tras retenciones y anticipos, o cuyas cifras no concilian con `valortotal / ncuotas`, no se ofrece en línea; debe atenderla la caja.
+- `teso-anularecibocaja.php` no decrementa `tesoindustria.pagos` al anular un recibo de ICA, así que anular el recibo de una cuota de varias deja la liquidación en la cuota equivocada (ya existía; también afecta a los recibos de este flujo).
+- Un pago que sale de `SUCCEEDED` no revierte su voucher en Financiero (igual que en predial).
+- `tesoindustria_det` ahora se lee por nombre de columna; la pantalla del cajero sigue leyéndola por posición.
+
+---
+
 ### CERRADO — Nuvei (eliminación intencional)
 
 **v0.1:** `NuveiController` y `NuveiWebhookController` con integración
