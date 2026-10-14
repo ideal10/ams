@@ -167,7 +167,7 @@ Ejemplos actuales:
 - `ElectronicPaymentService` (con las implementaciones de proveedor
   `WompiElectronicPaymentService` y `EcollectElectronicPaymentService`);
 - `FinancieroPayrollSheetAudit` (entradas de auditoría de planillas, vía `FinancieroApiClient`);
-- `FinancieroPropertyTaxAssessmentStorage` (bridge legacy).
+- `FinancieroPropertyTaxLiquidation` (espejo transitorio de facturas hacia `tesoliquidapredial*` de Financiero, vía `FinancieroApiClient`; ver `puente-financiero.md`).
 
 Usar un servicio cuando:
 

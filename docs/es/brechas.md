@@ -835,11 +835,32 @@ lados). Contexto de diseño completo:
   bridge no está terminada): `PropertyTaxBarcodeService` (lee
   `codigosbarras`), `PazYSalvoController`, `PrescripcionController`,
   `PayrollSheetController`, `PredialTransactionContabilidad`,
-  `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage`. Estos
+  `ContabilidadPrescripcion`. (El stub muerto `FinancieroPropertyTaxAssessmentStorage`
+  se eliminó el 2026-10-13; su función la cumple ahora el espejo del bridge
+  descrito abajo.) Estos
   se solapan con las brechas de certificado de paz y salvo y condonación de
   deuda todavía abiertas arriba — migrarlos fuera del acceso a la BD legacy
   y construir su reemplazo nativo de v0.2 probablemente pueda hacerse como
   una sola pieza de trabajo por funcionalidad.
+
+- **Espejo `tesoliquidapredial*` (2026-10-13, transitorio).** `OldLiquidacion` de v0.1
+  no tenía equivalente en v0.2, así que las facturas creadas en AMS eran invisibles
+  para la caja de Financiero. `api/property-tax-liquidations.php` y
+  `api/property-tax-liquidation-state.php` ahora reflejan las filas de `Invoice`
+  (`idpredial = consecutive` explícito; abierta `S`, pagada `P`, anulada `N`), a cargo de
+  `FinancieroPropertyTaxLiquidation` y el job en cola `SyncPropertyTaxLiquidation`.
+  El cobro administrativo viaja en `_desc.cobro_papeleria` del último año. **Aún no se
+  ha probado contra una base de datos real de Financiero.**
+- **Retirar el espejo `tesoliquidapredial*` (abierto).** Objetivo: AMS es dueño de la
+  factura de punta a punta. Agregar `GET /property-tax/invoices/{consecutive}` con la
+  forma de `FinancieroElectronicPaymentVoucher::buildPayload`; hacer que
+  `teso-recibocaja.php` la lea mediante `financiero/ams/PropertyTax.php` y reutilice
+  `predial_resumen_por_vigencia()` / `ContabilidadPredialShared`; quitar sus escrituras
+  locales `estado='P'` / `pago='S'` (AMS ya registra el recibo); migrar los demás lectores
+  (`cont-/ccp-/presu-recibocaja-reflejar*`, `presu-reflejarrecibosmasivo.php`,
+  `ReconocimientoLiquidacionModel`, `AuxiliarIngresosModel`); auditar que las facturas
+  migradas por DFU tengan detalle por año antes de quitar el respaldo legacy. Luego
+  eliminar los dos endpoints, `FinancieroPropertyTaxLiquidation` y `SyncPropertyTaxLiquidation`.
 
 **Endurecimiento del cliente del lado de financiero (2026-07-27 al
 2026-07-30, en el repositorio `ams/financiero`):**
@@ -1431,8 +1452,8 @@ una.
   fuera del acceso a BD legacy cruda hacia el bridge HTTP de Financiero
   (`PropertyTaxBarcodeService`, `PazYSalvoController`,
   `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
-  `FinancieroPropertyTaxAssessmentStorage` — ver §6)
+  `PredialTransactionContabilidad`, `ContabilidadPrescripcion` — ver §6)
+- [ ] Retirar el espejo `tesoliquidapredial*` moviendo sus lectores de Financiero hacia AMS (ver §6)
 - [x] Conectar `EconomicDestinationController` a una ruta — hecho, más se
   corrigió la relación/validación obsoleta `codes`, se agregó el trait
   `TrashedAttribute` faltante, se construyeron las páginas Vue faltantes, y

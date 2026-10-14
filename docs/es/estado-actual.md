@@ -201,7 +201,9 @@ mutuas:
   `ApiException` ante cualquier fallo de transporte, respuesta no-2xx, o
   cuerpo no-JSON. financiero también expone una pequeña superficie entrante
   de vuelta hacia AMS (`api/forgiveness-vouchers.php`,
-  `api/payroll-sheet-audit.php`, `api/treasury-parameters.php`), protegida
+  `api/payroll-sheet-audit.php`, `api/treasury-parameters.php`, más el espejo
+  transitorio `api/property-tax-liquidations.php` /
+  `api/property-tax-liquidation-state.php` de facturas hacia `tesoliquidapredial*`), protegida
   por `ams_require_inbound_token()`, que verifica un token bearer compartido
   `AMS_INBOUND_TOKEN`. Ver `./brechas.md` §6 para el progreso actual de
   hardening y los puntos de código a los que todavía les falta manejo de
@@ -396,7 +398,7 @@ Estas inconsistencias son conocidas y no deben replicarse en trabajo nuevo:
   directamente en lugar del nuevo Financiero HTTP bridge
   (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`,
   `PayrollSheetController`, `PredialTransactionContabilidad`,
-  `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage` — ver
+  `ContabilidadPrescripcion` — ver
   `./brechas.md` §6);
 - los tests tienen cobertura parcial — ver la sección de testing de
   `./brechas.md` para más detalles.

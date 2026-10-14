@@ -525,8 +525,9 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
   not finished): `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
-  `FinancieroPropertyTaxAssessmentStorage`. These overlap with the still-open
+  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`. (The dead
+  `FinancieroPropertyTaxAssessmentStorage` stub was deleted 2026-10-13; its job is
+  now done by the bridge mirror below.) These overlap with the still-open
   clearance-certificate and debt-forgiveness gaps above — migrating them off
   legacy DB access and building their v0.2-native replacement can likely be
   done as one piece of work per feature.
@@ -1050,7 +1051,8 @@ password and **cannot log in** until one is set.
 - [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated.
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
+- [ ] Retire the `tesoliquidapredial*` mirror by moving its Financiero readers onto AMS (see §6).
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 
 ### PII / Public routes

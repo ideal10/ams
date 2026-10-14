@@ -99,7 +99,11 @@ durante la migración.
   `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) y
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) y
-  `FinancieroBarcodeConfiguration` (`/barcode-configuration`).
+  `FinancieroBarcodeConfiguration` (`/barcode-configuration`) y
+  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
+  `/property-tax-liquidation-state`; un **espejo transitorio**, ver abajo) y
+  `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
+  `/ica-electronic-payment-voucher`; ver abajo).
   Seguir el mismo patrón de client-wrapper usado allí para cualquier nueva
   llamada AMS → financiero — no agregar un nuevo sitio de llamada a
   `Tenant::legacyDatabase()`; ese mecanismo se está eliminando gradualmente
@@ -135,6 +139,28 @@ preparada, cada componente (intereses y anticipo incluidos) se divide por el
 número de cuotas, el id del recibo sale de `insert_id`, y las cifras que no
 concilian con el valor pagado se rechazan en vez de absorberse en el ajuste
 de redondeo. El recibo es por la cuota, no por toda la liquidación.
+
+### Espejo transitorio: `tesoliquidapredial*`
+
+Las facturas de AMS se reflejan en las tablas legacy `tesoliquidapredial` /
+`_det` / `_desc` de financiero, con el `consecutive` de la factura como clave
+(el `idpredial` de financiero está definido para coincidir con él). Esto
+reemplaza a `OldLiquidacion` de v0.1. El job en cola `SyncPropertyTaxLiquidation`
+llama a `FinancieroPropertyTaxLiquidation` (upsert y luego estado `S`/`P`/`N`)
+cuando una factura se crea, se paga o se revierte el pago
+(`PaymentReconciliationService`), se anula, se restaura o se elimina (UI de
+funcionarios, llamada de anulación de financiero,
+`treasury:annul-expired-invoices`). Solo se refleja `Invoice`; las facturas
+autorizadas y los acuerdos tienen series de consecutivos independientes que
+colisionarían en `idpredial`.
+
+Existe solo porque `teso-recibocaja.php`, las páginas `*-recibocaja-reflejar*` /
+`presu-reflejarrecibosmasivo.php` y `ReconocimientoLiquidacionModel` todavía
+leen esas tablas. **Intención: AMS es dueño de la factura de punta a punta.**
+El espejo se retira haciendo que esos lectores obtengan la factura desde AMS
+(ver `brechas.md` §6, "Retirar el espejo `tesoliquidapredial*`"), y luego se
+eliminan los dos endpoints `api/property-tax-liquidation*.php`, el servicio y
+el job.
 
 ### Chequeos de salud y vista general en Admin
 

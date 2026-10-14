@@ -91,7 +91,11 @@ iframe so staff don't need two separate UIs during the migration.
   (`/treasury-parameters`), `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) and
-  `FinancieroBarcodeConfiguration` (`/barcode-configuration`). Follow the same client-wrapper pattern used
+  `FinancieroBarcodeConfiguration` (`/barcode-configuration`) and
+  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
+  `/property-tax-liquidation-state`; a **transitional mirror**, see below) and
+  `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
+  `/ica-electronic-payment-voucher`; see below). Follow the same client-wrapper pattern used
   there for any new AMS → financiero call — do not add a new
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
@@ -124,6 +128,26 @@ component (interest and advance included) is divided by the number of
 installments, the receipt id comes from `insert_id`, and figures that do not
 reconcile with the amount paid are refused instead of absorbed by the rounding
 adjustment. The receipt is for the installment, not the whole liquidation.
+
+### Transitional mirror: `tesoliquidapredial*`
+
+AMS invoices are mirrored into financiero's legacy `tesoliquidapredial` /
+`_det` / `_desc` tables, keyed by the invoice `consecutive` (financiero's
+`idpredial` is defined to match it). This replaces v0.1's `OldLiquidacion`.
+The queued `SyncPropertyTaxLiquidation` job calls
+`FinancieroPropertyTaxLiquidation` (upsert, then state `S`/`P`/`N`) when an
+invoice is created, paid or unpaid (`PaymentReconciliationService`), annulled,
+restored or deleted (staff UI, financiero's annulment call,
+`treasury:annul-expired-invoices`). Only `Invoice` is mirrored; authorized
+invoices and agreements have independent consecutive series that would collide
+on `idpredial`.
+
+It exists only because `teso-recibocaja.php`, the `*-recibocaja-reflejar*` /
+`presu-reflejarrecibosmasivo.php` pages and `ReconocimientoLiquidacionModel`
+still read those tables. **Intent: AMS owns the invoice end to end.** Retire the
+mirror by having those readers fetch the invoice from AMS (see `gaps.md` §6,
+"Retire the `tesoliquidapredial*` mirror"), then delete the two
+`api/property-tax-liquidation*.php` endpoints, the service and the job.
 
 ### Health checks and admin overview
 
