@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Tests\TenantTestCase;
 
@@ -243,5 +244,30 @@ class InvoiceQueryTest extends TenantTestCase
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(500, $response->getStatusCode());
+    }
+
+    public function test_an_answered_query_is_logged_with_its_references(): void
+    {
+        $this->makeInvoice('900123456', 1020);
+
+        Log::shouldReceive('info')->once()->withArgs(fn (string $message, array $context) => str_contains($message, 'query answered')
+            && $context['references'] === [['Reference2' => '1020']]
+            && $context['return_code'] === 'SUCCESS'
+            && $context['records'] === 1);
+
+        app(InvoiceQueryController::class)->store(Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1020']]]));
+    }
+
+    public function test_a_failed_query_is_logged_as_an_error(): void
+    {
+        $this->configureEcollect();
+        Http::fake(['*/ica-pending-liquidations*' => Http::response([], 503)]);
+
+        Log::shouldReceive('error')->once()->withArgs(fn (string $message, array $context) => str_contains($message, 'query failed')
+            && $context['references'][0]['Reference1'] === '900555111');
+
+        app(InvoiceQueryController::class)->store(Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '2002']],
+        ]));
     }
 }

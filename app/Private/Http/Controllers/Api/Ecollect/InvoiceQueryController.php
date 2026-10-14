@@ -13,6 +13,7 @@ use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * "Consulta de Factura" — eCollect ERP Agent's GetRecordsForPayment.
@@ -46,11 +47,24 @@ class InvoiceQueryController extends Controller
                 ->flatMap(fn (array $reference) => $this->recordsFor($reference, $setting))
                 ->values();
 
+            $returnCode = $records->isEmpty() ? 'NO_RECORDS' : 'SUCCESS';
+
+            Log::info('eCollect ERP Agent query answered.', [
+                'references' => $validated['ReferenceArray'],
+                'return_code' => $returnCode,
+                'records' => $records->count(),
+            ]);
+
             return response()->json([
-                'ReturnCode' => $records->isEmpty() ? 'NO_RECORDS' : 'SUCCESS',
+                'ReturnCode' => $returnCode,
                 'RecordsArray' => $records,
             ]);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::error('eCollect ERP Agent query failed: '.$e->getMessage(), [
+                'references' => $validated['ReferenceArray'],
+                'exception' => $e,
+            ]);
+
             return response()->json(['ReturnCode' => 'FAIL_SYSTEM'], 500);
         }
     }
