@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
@@ -62,10 +63,14 @@ class ClearanceCertificateController extends Controller
             'purpose' => 'nullable|string|max:255',
         ]);
 
-        $certificate = $this->documentService->createClearanceCertificateForProperty(
-            $property,
-            $validated,
-        );
+        try {
+            $certificate = $this->documentService->createClearanceCertificateForProperty(
+                $property,
+                $validated,
+            );
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $certificate]);
     }

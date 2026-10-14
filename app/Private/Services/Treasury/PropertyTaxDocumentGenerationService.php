@@ -5,6 +5,7 @@ namespace App\Private\Services\Treasury;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
+use App\Private\Exceptions\Treasury\PropertyTaxOutstandingDebtException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
@@ -780,7 +781,24 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * The total the property currently owes, calculated without persisting.
+     *
+     * @throws PropertyTaxCalculationException
+     */
+    public function outstandingDebtForProperty(Property $property, ?CarbonInterface $now = null): Money
+    {
+        return array_reduce(
+            $this->calculation_service->calculate(property: $property, now: $now),
+            fn (Money $carry, Assessment $assessment) => $carry->add($assessment->total),
+            MoneyFactory::zero(),
+        );
+    }
+
+    /**
      * @param  array{purpose?: string|null}  $attrs
+     *
+     * @throws PropertyTaxCalculationException
+     * @throws PropertyTaxOutstandingDebtException
      */
     public function createClearanceCertificateForProperty(
         Property $property,
@@ -788,6 +806,15 @@ class PropertyTaxDocumentGenerationService
         ?CarbonInterface $now = null,
     ): ClearanceCertificate {
         $now ??= Carbon::now();
+
+        $debt = $this->outstandingDebtForProperty($property, $now);
+
+        if ($debt->isPositive()) {
+            throw new PropertyTaxOutstandingDebtException(
+                'exceptions.private.treasury.property_tax.clearance_with_outstanding_debt',
+                ['total' => MoneyFactory::toDecimalString($debt)],
+            );
+        }
 
         return DB::transaction(function () use ($property, $attrs, $now) {
             return ClearanceCertificate::create([

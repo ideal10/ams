@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
+import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
@@ -12,6 +13,8 @@ const { property } = defineProps<{
     property: Property;
 }>();
 
+const page = usePage<{ errors: Record<string, string> }>();
+
 const form = useForm({
     purpose: null as string | null,
 });
@@ -22,6 +25,8 @@ const form = useForm({
         <div class="alert alert-info">
             <strong>Generar paz y salvo para el predio {{ property.cadastral_code }}</strong>
         </div>
+
+        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
 
         <FormSection>
             <FormField id="purpose" label="Propósito (opcional)" :error="form.errors.purpose">

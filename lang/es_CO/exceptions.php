@@ -16,6 +16,7 @@ return [
                 'pending_invoice_overlap' => 'Ya existe una factura pendiente de pago (#:consecutive) que incluye una o más de las vigencias solicitadas.',
                 'cannot_annul_paid_invoice' => 'No se puede anular una factura que ya fue pagada.',
                 'cannot_annul_invoice_with_open_payment' => 'No se puede anular la factura porque tiene un pago electrónico en proceso.',
+                'clearance_with_outstanding_debt' => 'No se puede generar el paz y salvo: el predio tiene deuda pendiente (:total).',
                 'no_pending_debt' => 'El predio no tiene deuda pendiente.',
                 'no_fiscal_years_for_invoice' => 'El estado de cuenta no tiene vigencias seleccionadas para facturar.',
                 'no_fiscal_years_for_agreement' => 'El estado de cuenta no tiene vigencias seleccionadas para el acuerdo.',

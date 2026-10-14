@@ -5,15 +5,18 @@ namespace Tests\Private\Feature;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
 class ClearanceCertificateControllerTest extends TenantTestCase
 {
+    use MakesBillableProperty;
     use RefreshDatabase;
 
     private PrivateUser $user;
@@ -106,6 +109,31 @@ class ClearanceCertificateControllerTest extends TenantTestCase
             ->where('event', 'created')
             ->firstOrFail();
         $this->assertSame($this->user->id, $activity->causer_id);
+    }
+
+    public function test_store_is_rejected_when_the_property_has_outstanding_debt(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
+            ->assertSessionHasErrors('error');
+
+        $this->assertSame(0, ClearanceCertificate::count());
+    }
+
+    public function test_store_succeeds_once_the_debt_is_paid(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        $property = $this->makeBillableProperty2026();
+        $property->records()->update(['paid_at' => now()]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, ClearanceCertificate::count());
     }
 
     public function test_show_renders_with_clearance_certificate(): void
