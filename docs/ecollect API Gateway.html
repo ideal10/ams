@@ -1,0 +1,2334 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>ecollect API Gateway</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="msapplication-TileColor" content="#000000">
+    <link rel="stylesheet" type="text/css" href="../../css/docs.css" media="screen">
+	  <link rel="stylesheet" type="text/css" href="../../css/print.css" media="print">
+    <link rel="icon" type="image/png" href="../../images/ecollect_icon.png">
+  </head>
+  <body class="dx-docs dx-apis">
+    <header class="dx-head" id="header">
+      <div class="dx-core" style="width: 70%;max-width:306px;">
+        <a class="dx-brand dx-head-block" href="https://www.ecollect.co" style="position: absolute;"><span class="sr-only">ecollect Developer</span></a>
+		<nav id="navigation">
+			<div class="control-menu">
+				<a href="#navigation" class="open dx-trigger-nav-0 dx-head-block sr-only" data-trigger-nav="dx-nav-open-0" style="padding-left: 63px;padding-top: 0px;padding-bottom: 36px;bottom: 5px;left: 64px;"></a>
+				<a href="#" class="close dx-trigger-nav-0 dx-head-block sr-only" data-trigger-nav="dx-nav-open-0" style="left: 64px;"></a>
+			</div>
+		 <ul class="nav-items" style="padding-left: 0px;">
+		   	<iframe src="./MenueCollectGatewayRedirectAPI.html" scrolling="yes" style="margin-top: 0.05em;"></iframe>
+     </ul>
+		</nav>
+        <!-- <a class="dx-trigger-nav-0 dx-head-block sr-only" data-trigger-nav="dx-nav-open-0">Toggle top-level navigation</a> -->
+        <div class="dx-trigger-nav-2" data-trigger-nav="dx-nav-open-2"></div>
+        <div class="dx-head-nav dx-head-block dx-mobile-nav">
+          <ul class="dx-nav-0 dx-nav-0-docs">
+            <li class="dx-nav-0-item dx-nav-active">
+              <a class="dx-nav-0-link" href="#file-integration">Documentación</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+    <main class="dx-main">
+    <div class="dx-flex dx-core">
+    <div class="dx-main-nav-slug"></div>
+      <nav class="dx-main-nav dx-mobile-nav">
+		    <iframe class="iframe-menu" src="./MenueCollectGatewayRedirectAPI.html" scrolling="yes"></iframe>
+        <!-- <iframe src="Menu.html" id="iframemenu" scrolling="yes"></iframe> -->
+      </nav>
+      <article class="dx-content dx-flex-block ">
+<h1 class="dx-content-title" id="Introducción">API de Integración Gateway</h1>
+<p>Contiene la especificación para la integración entre la aplicación del Comercio y la plataforma ecollect para el procesamiento de pagos.</p>
+<p>Este servicio recibe peticiones tipo REST API en formato JSON y debe ser consumido mediante protocolo HTTPS</p>
+
+<h1 class="dx-content-title" id="getSessionToken">Obtener Token de Sesión</h1>
+    <p>Este servicio permite obtener la llave pública para realizar el consumo de todos los servicios que provee el API.</p>
+    <h2><em>Recurso: /api/getSessionToken<br/>Método: POST</em></h2>
+    <h3 id="getSessionTokenType">getSessionTokenType (Request)</h3>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>EntityCode</code> </p>
+          </td>
+          <td>
+            <p> <code>integer</code> </p>
+            <p> Código de Comercio asignado por ecollect.</p>
+          </td>
+        </tr>
+         <tr>
+          <td>
+            <p> <code>ApiKey</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p>Clave privada de acceso a ecollect, se suministra una llave para ambiente de pruebas y otra diferente para producción.</p>
+			  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Esta clave solo puede ser utilizada desde la parte Server de tu aplicación. Una vez obtengas las clave pública podrás consumir los servicios del API desde tu aplicación web o App sin exponer la llave privada, aunque siempre será recomendado consumir los servicios desde la parte server, es decir, que tu aplicación Web/App se conecta con el Server y éste con el API de ecollect.</blockquote>
+          </td>
+        </tr>
+      </tbody></table>
+    <h3 id="getSessionTokenResponseType">getSessionTokenResponseType (Response)</h3>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>ReturnCode</code> </p>
+          </td>
+          <td>
+            <p> <code>string</code> </p>
+            <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>SessionToken</code> </p>
+          </td>
+          <td>
+            <p>Clave pública generada por ecollect para consumir los servicios del API. </p>
+			  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Esta clave es requerida para consumir los recursos disponibles en el API, puede ser utilizada varias veces siempre y cuando no haya cumplido el tiempo de expiración, luego de lo cual deberás solicitar un nuevo token de sesión.</blockquote>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>LifetimeSecs</code> </p>
+          </td>
+          <td>
+            <p>Cantidad de segundos que restan para expirar la clave pública enviada en <em>SessionToken</em>.</p>
+          </td>
+        </tr>
+		</tbody></table>
+    <h3 id="ReturnCode-values-getSessionToken">ReturnCode Values</h3>
+      <table>
+        <tbody><tr>
+          <th> Code </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p>SUCCESS</p>
+          </td>
+          <td>
+            <p>Requerimiento exitoso.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>FAIL_INVALIDENTITYCODE</p>
+          </td>
+          <td><code>EntityCode</code> inválido o no existe.</td>
+          <td>
+            <p> </p>
+          </td>
+        </tr>
+		<tr>
+		<td>
+		  <p>FAIL_ACCESSDENIED</p>
+		</td>
+		<td><code>ApiKey</code> autenticación inválida o el Comercio se encuentra Inactivo o bloqueado.</td>
+		<td>
+		  <p> </p>
+		</td>
+		</tr>
+        <tr>
+          <td>
+            <p>FAIL_SYSTEM</p>
+          </td>
+          <td>
+            <p>Requerimiento fallido, se presentó excepción en ecollect al procesar la solicitud.</p>
+          </td>
+        </tr>
+       </tbody></table>
+
+<h1 class="dx-content-title" id="createTransactionPayment">Iniciar una transacción en ecollect</h1>
+    <p>Este servicio permite iniciar una transacción para ser procesada por la plataforma ecollect.</p>
+    <h2><em>Recurso: /api/createTransactionPayment<br/>Método: POST</em></h2>
+    <h3 id="createTransactionType">createTransactionType (Request)</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SessionToken</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SrvCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código asignado por el Comercio para identificar el concepto que está pagando.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransValue</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> Valor a pagar sin impuestos.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransVatValue</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> <em>(Opcional)</em> Valor de impuesto para este pago.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SrvCurrency</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código ISO 4217 de moneda en la cual están representados los campos <em>TransValue</em> y <em>TransVatValue</em>. <code>Ejemplos:</code>
+          <ul>
+            <li>
+              <p> <code>COP</code> — Peso Colombiano</p>
+            </li>
+            <li>
+              <p> <code>MXN</code> — Peso Mexicano</p>
+            </li>
+            <li>
+              <p> <code>DOP</code> — Peso Dominicano</p>
+            </li>
+            <li>
+              <p> <code>USD</code> — Dólar Americano</p>
+            </li>
+          </ul>
+        </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>URLRedirect</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> URL púbblica del Comercio donde debe ser enviado el usuario una vez finalice la transacción. Es requerida cuando los medios de pago se van a presentar en la plataforma ecollect o cuando el medio de pago requiere navegación al sitio web de la entidad financiera.</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Debe ser HTTPS. Se recomienda que la URL del Comercio envíe los parámetros tipo GET que requiera manejar internamente de manera cifrada y no en texto plano. <em>Ejemplo:</em>  https://MyPulbicSite/myWebApp/Confirmation.aspx?Transactionid=AS6DG89239GG</blockquote>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>URLResponse</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> URL púbblica del Endpoint del Comercio donde ecollect envía el resultado de la transacción mediante un requerimiento REST API. (Ver definición del Webhook en la especificación <em>getTransactionInformation</em>). Debe ser HTTPS.</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Se recomienda como principal mecanismo para resolver las transacciones utilizar el API <em>getTransactionInformation</em> en lugar de un webhook.</blockquote>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>LangCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> <em>(Opcional)</em> Código ISO 639-1 del idioma en el cual se presentará la interfase en ecollect. <code>Ejemplos:</code>
+          <ul>
+            <li>
+              <p> <code>ES</code> — Español <em>(Default)</em></p>
+            </li>
+            <li>
+              <p> <code>EN</code> — English</p>
+            </li>
+          </ul>
+        </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Invoice</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> Referencia de pago generada por el Comercio para pago en canales presenciales.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>InvoiceDueDate</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> Fecha de vencimiento de la referencia para pago en canales presenciales. </br><em>Formato:</em> yyyyMMddHHmmss</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>PolicyCode</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> La política es un conjunto de operaciones débito/crédito que afectan el valor a pagar. Es neceario que la política esté configurada en ecollect</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReferenceArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;string&gt;</code> </p>
+          <p> Arreglo de las referencias que permite identifcar la transacción. ecollect le permite al Comercio incluir la información que le ayude al usuario identificar su pago y que sea útil para el proceso. Se recomienda el siguiente orden de las referencias:
+          <ul>
+            <li>
+              <p> <code>[0]</code> — Tipo de documento de identificación cliente/usuario. <code>Ejemplos:</code>CC, NIT, RFC, IFE, RNC, etc.</p>
+            </li>
+            <li>
+              <p> <code>[1]</code> — Número de Identificación del cliente/usuario.</p>
+            </li>
+            <li>
+              <p> <code>[2]</code> — Id. de la transacción del Comercio. <code>Ejemplos:</code>#Orden, #Pedido, etc.</p>
+            </li>
+            <li>
+              <p> <code>[3]</code> — Nombre(s) y Apellido(s) del cliente/usuario</p>
+            </li>
+            <li>
+              <p> <code>[4]</code> — Correo electrónico del cliente/usuario.</p>
+            </li>
+            <li>
+              <p> <code>[5]</code> — Número de teléfono cliente/usuario.</p>
+            </li>
+            <li>
+              <p> <code>[6..n]</code> — <em>(Opcional)</em> Referencias adicionales requeridas por el Comercio.</p>
+            </li>
+          </ul>
+        </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>PaymentInfoArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;PaymentInfoType&gt;</code> </p>
+          <p> Contiene información adicional requerida para el procesamiento de la transacción. (Ver definición <em>PaymentInfoType</em>)</p>
+          <ul>
+			<li>
+				<p>MerchantTransactionId</p>
+			</li>
+			<li>
+				<p>Usermail</p>
+			</li>
+            <li>
+				<p>CardHolderIdType</p>
+            </li>
+			<li>
+				<p>CardHolderId</p>
+			</li>
+            <li>
+				<p>IPAddress</p>
+            </li>
+            <li>
+				<p>DeviceFingerPrint</p>
+            </li>
+            <li>
+				<p>OneTimePassword <em>(Opcional)</em> <em>según alcance del proyeto</em>.</p>
+            </li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ChannelInfoArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;ChannelInfoType&gt;</code> </p>
+          <p> <em>(Opcional)</em> Información adicional requerida para el canal. (Ver definición <em>ChannelInfoType</em>)</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Los códigos posibles que se manejan en este arreglo se suministran cuando el alcance del proyecto lo requiere.</blockquote>
+        </td>
+      </tr>
+	  
+    </tbody></table>
+    <h3 id="createTransactionResponseType">createTransactionResponseType (Response)</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReturnCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TicketId</code> </p>
+        </td>
+        <td>
+          <p> <code>Integer</code> </p>
+          <p> Número único de transacción generado por ecollect.</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Será utilizado para consultar en ecollect el estado final de la transacción.</blockquote>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>eCollectUrl</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> URL de ecollect donde la aplicación del Comercio debe redirigir al usuario para realizar el pago. Es requerida cuando el medio de pago requiere navegación al sitio web de la entidad financiera.</p>
+        </td>
+      </tr>
+		<tr>
+		  <td>
+			<p> <code>LifetimeSecs</code> </p>
+		  </td>
+		  <td>
+			<p>Cantidad de segundos que restan para expirar el link suministrado en <em>eCollectUrl</em>.</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Si el usuario es enviado a la url indicada en <em>eCollectUrl</em> luego de superar el tiempo de expiración, ecollect generará automáticamente un comprobante de transacción expirada, por lo que al consultar la transacción mediante el API <em>getTransactionInformation</em> se reponderá con <em>TranState</em> en <em>EXPIRED</em>.</blockquote>
+		  </td>
+		</tr>
+      <tr>
+        <td>
+          <p> <code>TransactionResponse</code> </p>
+        </td>
+        <td>
+          <p> <code>getTransactionInformationResponseType</code> </p>
+          <p> <em>(Opcional)</em> Se envia solo si <em>ReturnCode</em> es <em>SUCCESS</em> y si la respuesta no generó una URL de navegación en <em>eCollectUrl</em>. Contiene la misma estructura de respuesta del API <em>/api/getTransactionInformation</em>.</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Si la respuesta retorna un estado <em>BANK</em> o <em>PENDING</em> en el campo <em>TranState</em>, se debe consumir el API <em> /api/getTransactionInformation</em> con un intervalo de 7 minutos hasta resolver la transacción.</blockquote>
+        </td>
+      </tr>
+    </tbody></table>
+    <h3 id="ReturnCode-values-CreateTransaction">ReturnCode Values</h3>
+      <table>
+      <tbody><tr>
+        <th> Code </th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p>SUCCESS</p>
+        </td>
+        <td>
+          <p>Requerimiento fué recibido correctamente.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDENTITYCODE</p>
+        </td>
+        <td><code>EntityCode</code> inválido o no existe.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_ACCESSDENIED</p>
+        </td>
+        <td><code>SessionToken</code> autenticación inválida.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_APIEXPIREDSESSION</p>
+        </td>
+        <td><code>SessionToken</code> el token de sesión ha expirado.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDSERVICECODE</p>
+        </td>
+        <td>
+          <p><code>SrvCode</code> inválido o no existe.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDREFERENCE1</p>
+        </td>
+        <td><code>ReferenceArray </code> debe contener al menos una referencia que identifique la transacción.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDTRANSVALUE</p>
+        </td>
+        <td><code>TransValue</code> inválido.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDVATVALUE</p>
+        </td>
+        <td><code>TransVatValue</code> inválido.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDCURRENCY</p>
+        </td>
+        <td><code>SrvCurrency</code> inválido o no permitido.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDINVOICE</p>
+        </td>
+        <td><code>Invoice</code> inválido o ya existe en otra transacción.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDPOLICY</p>
+        </td>
+        <td><code>PolicyCode</code> inválido o no existe.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_MERCHANTRANSID</p>
+        </td>
+        <td><code>MerchantTransactionId</code> ya se encuentra asignado a una transacción, debe ser un identificador único por cada requerimiento</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_SYSTEM</p>
+        </td>
+        <td>
+          <p>Requerimiento fallido, se presentó excepción en ecollect al procesar la información.</p>
+        </td>
+      </tr>
+    </tbody></table>
+	
+
+<h1 class="dx-content-title" id="paymentLink">Link de Pagos, SMS y QR</h1>
+    <p>En primera instancia el API <em>createTransactionPayment</em> permite obtener una URL a la cual se debe enviar al usuario para que realice el pago inmediatamente, sin embargo, también es posible generar un link para que realice el pago posteriormente. Por defecto la funcionalidad de Link de Pagos envía el botón para pagar al correo electrónico indicado en <em>PaymentInfoArray</em>, también se puede utilizar este mismo link para enviarlo vía SMS o generar un código QR.</p>
+    <h2><em>Recurso: /api/createTransactionPayment<br/>Método: POST</em></h2>
+    <h3 id="createTransactionType-paymentLink">createTransactionType (Request)</h3>
+    <p>Adicional a los campos ya especificados en el API <em>createTransactionPayment</em>, se debe enviar la siguiente información:</p>
+
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+		  <tr>
+			<td>
+			  <p> <code>PaymentSystem</code> </p>
+			</td>
+			<td>
+			  <p> <code>string</code> </p>
+			  <p> Para la funcionalidad de Link de Pagos se debe enviar el valor <em>PaymentSystem=10</em>. <em>(ver PaymentSystem Values)</em></p>
+			  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> El Link de Pagos generado tiene una vigencia que es parametrizable (por defecto es de 1 hora) y se informa en el campo <em>LifetimeSecs</em> contenido en la respuesta de esta API <em>createTransactionResponseType</em>.</blockquote>
+			</td>
+		  </tr>
+		  <tr>
+			<td>
+			  <p> <code>PaymentInfoArray</code> </p>
+			</td>
+			<td>
+			  <p> <code>List&lt;PaymentInfoType&gt;</code> </p>
+			  <p> Agregar los siguientes atributos para envio del link de pagos vía Email & SMS. (Ver definición <em>PaymentInfoType</em>)</p>
+			  <ul>
+				  <li>
+					<p>Usermail</p>
+				  </li>
+				  <li>
+					<p>MobileCountryCode</p>
+				  </li>
+				  <li>
+					<p>MobileNumber</p>
+				  </li>
+			  </ul>
+			</td>
+		  </tr>
+	</tbody></table>
+		
+<h1 class="dx-content-title" id="paymentSplit">Dispersión (Split de Pagos)</h1>
+    <p>Este servicio permite que, una vez el pago sea aprobado, se realice automáticamente una distribución del valor pagado en varias cuentas bancarias ya sean propias del Comercio o de terceros de acuerdo con las instrucciones enviadas al API.</p>
+
+	<blockquote class="dx-blockquote-note"><strong>Nota:</strong> 
+	<p>Por favor consulte con nuestro equipo comercial las características de este servicio.</p>
+	
+	<p>Si la dispersión la realiza el sistema PSE (Colombia) se recomienda verificar las restricciones de este proveedor.</p>
+
+	</blockquote>
+	
+    <h3 id="createTransactionType-paymentSplit">createTransactionType (Request)</h3>
+    <p>Adicional a los campos ya especificados en el API <em>createTransactionPayment</em>, se debe enviar la siguiente información:</p>
+
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+		  <tr>
+			<td>
+			  <p> <code>SubservicesArray</code> </p>
+			</td>
+			<td>
+			  <p> <code>List&lt;subserviceType&gt;</code> </p>
+			  <p> Permite indicar cómo se debe dispersar el pago de esta transacción. (Ver definición <em>subserviceType</em>)</p>
+			  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Se debe asegurar que las dispersiones, ya sea en valores fijos o porcentajes, sumen el 100% del valor total de la transacción.</blockquote>
+			</td>
+		  </tr>
+	</tbody></table>
+	
+    <h3 id="subserviceType-CreateTransaction">subserviceType</h3>
+    <p> Contiene las instrucciones para dispersar el pago en varias cuentas bancarias</p>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código del Comercio asignado por ecollect de la cuenta bancaria receptora.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AccountId</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> <em>(Opcional)</em> Código asignado por ecollect cuando se realiza inscripción de cuentas bancarias receptoras mediante el API <em>getAccountId</em>
+		  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> No es requerido si la dispersión la realiza el proveedor PSE (Colombia).</blockquote>		  
+		  </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SrvCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código del concepto que se está dispersando</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ValueType</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Indica qué tipo de valor ha sido enviado en los campos <em>TransValue</em> y <em>TransVatValue</em>. Valores permitidos:</p>
+          <ul>
+            <li>
+              <p> <code>0</code> — Valor. <em>(valor fijo)</em></p>
+            </li>
+            <li>
+              <p> <code>1</code> — Porcentaje. <em>(1-100)</em></em></p>
+            </li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransValue</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> Valor fijo o porcentaje, respecto al valor total de la transacción, a dispersar en la cuenta receptora.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransVatValue</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> <em>(Opcional)</em> Valor fijo o porcentaje, respecto al valor total del impuesto de la transacción, a dispersar en la cuenta receptora. </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>StaCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> <code>(Response)</code> Este campo se envía en la respuesta del API <em>createTransactionPayment</em> y el API <em>getTransactionInformation</em>, indica el estado de inscripción de la cuenta bancaria destino. Los posibles estados son: </p>
+          <ul>
+            <li>
+              <p> <code>ACTIVE</code> — La inscripción de la cuenta fué exitosa y está disponible para esta transacción.</p>
+            </li>
+            <li>
+              <p> <code>ENROLLING</code> — Se ha iniciado el proceso de inscripción y está pendiente de aprobación.</p>
+            </li>
+            <li>
+              <p> <code>REJECTENROLL</code> — La inscripción de esta cuenta fué rechazada por la entidad financiera.</p>
+            </li>
+            <li>
+              <p> <code>FAIL_SPLITACCOUNTIDNOTFOUND</code> — El AccountId enviado no se encuentra registrado en ecollect.</p>
+            </li>
+          </ul>
+        </td>
+      </tr>
+    </tbody></table>	
+
+    <h3 id="ReturnCode-values-Split">ReturnCode Values</h3>
+    <p>Adicional a los códigos ya especificados en el API <em>createTransactionPayment</em>, se pueden presentar los siguientes códigos de respuesta:</p>
+      <table>
+      <tbody><tr>
+        <th> Code </th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_SPLITMATCHVALUE</p>
+        </td>
+        <td><code>TransValue</code> la suma de los valores a dispersar debe coincidir con el valor total de la transacción (<em>TransValue</em> y <em>TransVatValue</em>).</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDSPLIT</p>
+        </td>
+        <td><code>SubservicesArray</code> falló procesando las instrucciones de dispersión, ver detalle del estado de cada cuenta en <em>StaCode</em>.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_SYSTEM</p>
+        </td>
+        <td>
+          <p>Requerimiento fallido, se presentó excepción en ecollect al procesar la información.</p>
+        </td>
+      </tr>
+    </tbody></table>
+	
+    <h3 id="getTransactionInformationResponseType-paymentSplit">getTransactionInformationResponseType (Response)</h3>
+    <p>Adicional a los campos ya especificados en el API <em>getTransactionInformation</em>, ecollect envía la siguiente información:</p>
+
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+		  <tr>
+			<td>
+			  <p> <code>SubservicesArray</code> </p>
+			</td>
+			<td>
+			  <p> <code>List&lt;subserviceType&gt;</code> </p>
+			  <p> Retorna la misma información del Split enviada al consumir el API <em>createTransactionPayment</em> incluyendo el estado de inscripción de cada cuenta. (Ver definición <em>subserviceType</em>)</p>
+			</td>
+		  </tr>
+	</tbody></table>
+	
+	
+<h1 class="dx-content-title" id="getTransactionInformation">Obtener el estado de una transacción ecollect</h1>
+    <p>Este servicio permite conocer el estado actualizado de una transacción procesada en la plataforma ecollect.</p>
+    <h2><em>Recurso: /api/getTransactionInformation<br/>Método: POST</em></h2>
+    <h3 id="getTransactionInformationType">getTransactionInformationType (Request)</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SessionToken</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TicketId</code> </p>
+        </td>
+        <td>
+          <p> <code>Integer</code> </p>
+          <p> Número único de transacción generado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>PaymentInfoArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;PaymentInfoType&gt;</code> </p>
+          <p> <em>(Opcional)</em> Como contingencia se puede realizar la consulta de la transacción por el siguiente atributo. (Ver definición <em>PaymentInfoType</em>)</p>
+          <ul>
+			<li>
+				<p>MerchantTransactionId</p>
+			</li>
+          </ul>
+        </td>
+      </tr>
+	  </tbody></table>
+  <h3 id="getTransactionInformationResponseType">getTransactionInformationResponseType (Response)</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TicketId</code> </p>
+        </td>
+        <td>
+          <p> <code>Integer</code> </p>
+          <p> Número único de transacción generado por ecollect.</p>
+        </td>
+      <tr>
+        <td>
+          <p> <code>TrazabilityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Número único de transacción generado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TranState</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de estado de transacción, ver valores posibles en <code>TranState Values</code>.</p>
+        </td>
+      </tr>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReturnCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de resultado del requerimiento, ver valores posibles en <code>ReturnCode Values</code>.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransValue</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> Valor a total de la transacción incluyendo impuestos.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransVatValue</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> <em>(Opcional)</em> Valor de impuesto para este pago.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>PayCurrency</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> Código ISO 4217 de moneda en la cual fué procesada la transacción y en la que están representados los campos  <em>TransValue</em> y <em>TransVatValue</em>. <code>Ejemplos:</code>
+          <ul>
+            <li>
+              <p> <code>COP</code> — Peso Colombiano </p>
+            </li>
+            <li>
+              <p> <code>MXN</code> — Peso Mexicano</p>
+            </li>
+            <li>
+              <p> <code>DOP</code> — Peso Dominicano</p>
+            </li>
+            <li>
+              <p> <code>USD</code> — Dólar Americano</p>
+            </li>
+          </ul>
+        </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>CurrencyRate</code> </p>
+        </td>
+        <td>
+          <p> <code>decimal</code> </p>
+          <p> <em>(Opcional)</em> Tasa de cambio aplicada durante la transacción.</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Este campo es enviado solo cuando <code>SrvCurrency</code> <em>(Request)</em> es diferente a <code>PayCurrency</code> <em>(Response)</em> y efectivamente se encontró la tasa de cambio para la fecha de la transacción</blockquote>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>BankProcessDate</code> </p>
+        </td>
+        <td>
+          <p> <code>DateTime</code> </p>
+          <p> Fecha y hora en la que se recibió confirmación de la transacción del autorizador. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>FICode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código ecollect de la entidad financiera, canal o franquicia que procesó la transacción.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>FiName</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Nombre de la entidad financiera, canal o franquicia que procesó la transacción.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>PaymentSystem</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código ecollect que identifica el canal o medio de pago utilizado. <em>(ver PaymentSystem Values)</em></p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TransCycle</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código ciclo de compensación asignado por la entidad financiera, canal o franquicia que procesó la transacción.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Invoice</code> </p>
+        </td>
+        <td>
+          <p> <code>String</code> </p>
+          <p> <em>(Opcional)</em> Referencia de pago generada por ecollect o el Comercio para pago de esta transacción en canales presenciales.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReferenceArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;string&gt;</code> </p>
+          <p> Arreglo de las referencias que permite identifcar la transacción. ecollect retorna las mismas referencias recibidas en <em>createTransactionType (Request)</em> y las adicionales que eventualmente ecollect pudo haber capturado en el proceso. </p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SrvCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código asignado por el Comercio para identificar el concepto que está pagando.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>PaymentInfoArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;PaymentInfoType&gt;</code> </p>
+          <p> <em>(Opcional)</em> Contiene información adicional generada durante el procesamiento de la transacción que envía ecollect al Comercio.</p>
+          <p> (Ver definición <em>PaymentInfoType</em>) La siguiente información puede ser suministrada por algunos autorizadores de tarjeta de crédito:</p>
+          <ul>
+            <li>
+              <p>Installments</p>
+            </li>
+            <li>
+              <p>Last4</p>
+            </li>
+            <li>
+              <p>MaskedCard</p>
+            </li>
+            <li>
+              <p>MerchanId</p>
+            </li>
+            <li>
+              <p>TerminalNumber</p>
+            </li>
+            <li>
+              <p>AuthResponse</p>
+            </li>
+            <li>
+              <p>FailCode</p>
+            </li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ChannelInfoArray</code> </p>
+        </td>
+        <td>
+          <p> <code>List&lt;ChannelInfoType&gt;</code> </p>
+          <p> <em>(Opcional)</em> Información adicional requerida para el canal. (Ver definición <em>ChannelInfoType</em>)</p>
+          <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Los códigos posibles que se manejan en este arreglo se suministran cuando el alcance del proyecto lo requiere.</blockquote>
+        </td>
+      </tr>
+          <tr>
+            <td>
+              <p> <code>PaymentsArray</code> </p>
+            </td>
+            <td>
+              <p> <code>List&lt;PaymentsArrayType&gt;</code> </p>
+              <p> Contiene información detallada del medio de pago, por defecto este arreglo retorna un solo ítem y la información será igual a la entregada en el encabezado del response, sin embargo, para la funcionalidad <code>multi-payment</code> (Pago Mixto) retornará un registro por cada medio de pago utilizado en la transacción. (Ver definición <em>PaymentsArrayType</em>)</p>
+            </td>
+          </tr>
+		  <tr>
+			<td>
+			  <p> <code>Subscription</code> </p>
+			</td>
+			<td>
+			  <p> <code>SubscriptionType</code> </p>
+			  <p> <em>(Opcional)</em> Contiene los parámetros iniciales de programación de la suscripción a pagos recurrentes así como campos adicionales para conocer el estado de dicha programación. (Ver definición <em>SubscriptionType</em>)</p>
+			</td>
+		  </tr>
+		  
+    </tbody></table>
+	
+    <h3 id="ReturnCode-values-getTransaction">ReturnCode Values</h3>
+      <table>
+        <tbody><tr>
+          <th> Code </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p>SUCCESS</p>
+          </td>
+          <td>
+            <p>Requerimiento exitoso, se recibió correctamente la información.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>FAIL_INVALIDENTITYCODE</p>
+          </td>
+          <td><code>EntityCode</code> inválido o no existe.</td>
+        </tr>
+		<tr>
+			<td>
+			  <p>FAIL_ACCESSDENIED</p>
+			</td>
+			<td><code>SessionToken</code> autenticación inválida.</td>
+		</tr>
+		<tr>
+			<td>
+			  <p>FAIL_APIEXPIREDSESSION</p>
+			</td>
+			<td><code>SessionToken</code> el token de sesión ha expirado.</td>
+		</tr>
+        <tr>
+          <td>
+            <p>FAIL_INVALIDTICKETID</p>
+          </td>
+          <td><code>TicketId</code> inválido o no existe.</td>
+        </tr>
+        <tr>
+          <td>
+            <p>FAIL_MERCHANTRANSID</p>
+          </td>
+          <td><code>MerchantTransactionId</code> no existe transacción asociada a este Id.</td>
+        </tr>
+        <tr>
+          <td>
+            <p>FAIL_SYSTEM</p>
+          </td>
+          <td>
+            <p>Requerimiento fallido, se presentó excepción en ecollect al resolver la solicitud. Se debe reintentar la petición unos minutos más tarde hasta recibir una respuesta SUCCESS.</p>
+          </td>
+        </tr>
+      </tbody></table>
+	
+    <h3 id="TranState-values-getTransaction">TranState Values</h3>
+      <table>
+        <tbody><tr>
+          <th> Code </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p>OK</p>
+          </td>
+          <td>
+            <p>Trasnacción APROBADA por la entidad financiera.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>NOT_AUTHORIZED</p>
+          </td>
+          <td>Transacción RECHAZADA por la entidad financiera.</td>
+          <td>
+            <p> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>BANK</p>
+          </td>
+          <td><em>(Doble)</em> El usuario ha inicado el proceso de pago y la transacción está en la entidad financeira.</td> 
+          <td>
+            <p> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>PENDING</p>
+          </td>
+          <td><em>(Doble)</em> La transacción se encuentra PENDIENTE de confirmación por parte de la entidad financiera.</td>
+          <td>
+            <p> </p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>CAPTURED</p>
+          </td>
+          <td>
+            <p><em>(Doble)</em> Se ha generado la transacción para pago en canales presenciales.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>CREATED</p>
+          </td>
+          <td>
+            <p><em>(Doble)</em> Corresponde al estado inicial cuando se acaba de crear una transacción por el API de integración Gateway de ecollect.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>EXPIRED</p>
+          </td>
+          <td>
+            <p>Se puede presentar en los siguientes casos:</p>
+			  <ul>
+				<li>
+				  <p> <code>CAPTURED</code> — Cuando vence el plazo para realizar el pago en canales presenciales.</p>
+				</li>
+				<li>
+				  <p> <code>CREATED</code> — Cuando el usuario ha sido reedirigido a la plataforma ecollect y el usuario no realiza ninguna acción hasta expirar la sesión de la aplicación.</p>
+				</li>
+			  </ul>
+          </td>
+        </tr>		
+        <tr>
+          <td>
+            <p>FAILED</p>
+          </td>
+          <td>
+            <p>Se presentó falla técnica del lado de la entidad financiera procesando la transacción.</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>ENROLLED</p>
+          </td>
+          <td>
+            <p>La suscripción del pago recurrente ha sido exitosa</p>
+          </td>
+        </tr>
+        <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Los estados marcados con el comentario <em>(Doble)</em> requiere que el Comercio realicen control de pago doble, es decir, que no permita reintentar una transacción cuando se encuentre en alguno de estos estados, solo hasta que se presente un cambio de estado definitivo (OK, NOT_AUTHORIZED, EXPIRED, FAILED).</blockquote>
+		</tbody></table>
+
+    <h3 id="Sonda-values-getTransaction">Proceso Sonda</h3>
+    <p>Es requerido que el Comercio implemente este proceso con el fin de asegurar integridad transaccional y resolver el estado de todas las transacciones procesadas en la plataforma ecollect que se hayan interrumpido en la navegación por causas del usuario o la entidad financiera, en otras palabras, aquellas transacciones que no hayan regresado a la URL indicada en el campo <em>URLRedirect</em></p>
+    <h2><em>Recurso: /api/getTransactionInformation<br/>Método: POST</em></h2>
+    <h3 id="getTransactionInformationType">getTransactionInformationType (Request)</h3>
+      <table>
+        <tbody>
+        <blockquote class="dx-blockquote-note"><strong>Nota:</strong> Consiste en implementar un proceso en background que permita resolver las transacciones que aún no han recibido un estado final (OK, NOT_AUTHORIZED, EXPIRED, FAILED). Se recomienda ejecutar este proceso cada 10 minutos para que consuma el API <em>getTransactionInformation</em> para los <em>TicketId</em> sobre los cuales aún no se ha recibido respuesta.</blockquote>
+		</tbody></table>
+		
+<h3 id="Webhook">Webhook</h1>
+    <p>Con este servicio ecollect enviará notificación del estado final de la transacción vía REST API al Endpoint del Comercio.</p>
+    <p>El Endpoint del Webhook puede ser parametrizado en la plataforma ecollect (único para todas las transacciones) o puede ser indicado a nivel de cada transacción en el atributo <code>URLResponse</code> del requerimiento <code>createTransactionType</code>.</p>
+    <p><blockquote class="dx-blockquote-note"><strong>Nota:</strong> Se recomienda como principal mecanismo para resolver las transacciones utilizar el API <em>getTransactionInformation</em> en lugar de un webhook.</blockquote></p>
+    <h3 id="WebhookRequest">Webhook Request</h3>
+	<p>Se envía la misma estructura especificada en <em>getTransactionInformationResponseType</em> mencionada en el API <em>getTransactionInformation</em>.</p>
+	<p>Para que el Comercio pueda asegurar que la notificación está siendo enviada por la plataforma ecollect se agrega la siguiente información:</p>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p> <code>SessionToken</code> </p>
+          </td>
+          <td>
+            <p>Corresponde a la clave pública entregada en el API <em>getSessionToken</em> vigente al momento de crear la transacción mediante el API <em>createTransactionPayment</em>, para verificarlo el Comercio puede optar por una de las siguientes alternativas:</p>
+          <ul>
+            <li>
+              <p><code>Verificación local</code> - Si el Comercio ha guardado bitácora de las claves públicas y <em>TicketId</em> obtenidos, puede verificar que el <em>SessionToken</em> y <em>TicketId</em> enviados en esta notificación efectivamente se encuentran en su base de datos y hacen match.</p>
+            </li>
+            <li>
+              <p><code>Verificación por API</code> - Si el Comercio no guarda bitácora, puede consumir el API <em>verifySessionToken</em> para confirmar que el <em>SessionToken</em> enviado en esta notificación corresponde al <em>TicketId</em> contenido en esta notificación.</p>
+            </li>
+          </ul>
+          </td>
+        </tr>
+		</tbody></table>
+    <h3 id="WebhookResponseType">WebhookResponseType</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReturnCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de resultado del requerimiento. Valores esperados:</p>
+          <ul>
+            <li>
+              <p> <code>SUCCESS</code> - El webhook recibió la información</p>
+            </li>
+            <li>
+              <p> <code>FAIL_SYSTEM</code> - Se presentó falla técnica, ecollect reintentará la notificación.</p>
+			  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> ecollect reintentará la notificación <code>máximo 60 minutos</code> a partir de la hora indicada en <em>BankProcessDate</em>.</blockquote>
+            </li>
+          </ul>
+        </td>
+      </tr>
+    </tbody></table>
+
+<h1 class="dx-content-title" id="subscriptionLink">Suscripción de Pagos Recurrentes (Débito Automático)</h1>
+    <p>Esta funcionalidad permite programar de manera automática pagos que son recurrentes. Para activar este funcionalidad se invoca el mismo API <em>createTransactionPayment</em> agregando la información requerida para progarmar los cobros en <em>Subscription</em>.
+	<blockquote class="dx-blockquote-note"><strong>Nota:</strong> Cuando un cobro genera una transacción rechazada por la entidad financiera la plataforma ecollect podrá reintentar el cobro los días posteriores al día programado, si no se logra una transacción aprobada en estos reintentos ecollect hará un salto al siguiente ciclo de cobro, será responsabilidad del Comercio manejar operativamente con el usario el pago del ciclo que no haya sido posible procesar en la plataforma. </blockquote>
+	</p>
+	
+    <h2><em>Recurso: /api/createTransactionPayment<br/>Método: POST</em></h2>
+    <h3 id="createTransactionType-subscriptionLink">createTransactionType (Request)</h3>
+    <p>Adicional a los campos ya especificados se debe enviar la siguiente información:</p>
+
+    <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+		  <tr>
+			<td>
+			  <p> <code>Subscription</code> </p>
+			</td>
+			<td>
+			  <p> <code>SubscriptionType</code> </p>
+			  <p> Contiene los parámetros necesarios para programar la suscripción de un pago recurrente.  <em>En esta API se debe enviar Command=NEW</em> (Ver definición <em>SubscriptionType</em>)</p>
+			</td>
+		  </tr>
+	</tbody></table>
+	
+    <h2><em>Recurso: /api/getTransactionInformation<br/>Método: POST</em></h2>
+    <h3 id="getTransactionInformationType-subscriptionLink">getTransactionInformationType (Response)</h3>
+
+    <p>En el response de esta API ecollect envía tanto los parámetros iniciales de programación de la suscripción a pagos recurrentes como campos adicionales para conocer el estado de dicha programación:</p>
+    <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+		  <tr>
+			<td>
+			  <p> <code>Subscription</code> </p>
+			</td>
+			<td>
+			  <p> <code>subscriptionType</code> </p>
+			  <p> Contiene los parámetros de programación de la suscripción a pagos recurrentes así como campos adicionales para conocer el estado de dicha programación. (Ver definición <em>SubscriptionType</em>)</p>
+			</td>
+		  </tr>
+	</tbody></table>
+	
+
+<h1 class="dx-content-title" id="subscriptionQuery">subscriptionQuery</h1>
+    <p>Este servicio permite consultar el estado actual de una suscripción y el resumen histórico de transacciones de cobro que se han generado de manera recurrente.</p>
+	
+    <h2><em>Recurso: /api/subscriptionQuery<br/>Método: POST</em></h2>
+
+    <h3 id="subscriptionQueryType">subscriptionQueryType</h3>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SessionToken</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Enrrollid</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Llave única asignada por la plataforma ecollect para esta suscripción</p>
+        </td>
+      </tr>
+	</tbody></table>
+    <h3 id="subscriptionQueryResponseType">subscriptionQueryResponseType</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReturnCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de resultado del requerimiento. ver valores posibles en <code>ReturnCode Values</code></p>
+        </td>
+      </tr>
+	  <tr>
+		<td>
+		  <p> <code>Subscription</code> </p>
+		</td>
+		<td>
+		  <p> <code>subscriptionType</code> </p>
+		  <p> Contiene los parámetros de programación de la suscripción a pagos recurrentes así como campos adicionales para conocer el estado de dicha programación. (Ver definición <em>SubscriptionType</em>)</p>
+		</td>
+	  </tr>
+	  <tr>
+		<td>
+		  <p> <code>SummaryArray</code> </p>
+		</td>
+		<td>
+		  <p> <code>subscriptionSummaryType</code> </p>
+		  <p> Contiene el resumen de las transacciones de cobro que se han generado de manera recurrente para esta suscripción, se ordena de manera descendente por el campo <em>BankProcessDate</em>. (Ver definición <em>subscriptionSummaryType</em>)</p>
+		</td>
+	  </tr>
+	  
+	  </tbody></table>
+
+<h1 class="dx-content-title" id="subscriptionCommand">subscriptionCommand</h1>
+    <p>Este servicio permite realizar novedades a una suscripción de débito automático.</p>
+	
+    <h2><em>Recurso: /api/subscriptionCommand<br/>Método: POST</em></h2>
+
+    <h3 id="subscriptionQueryType">subscriptionCommandType</h3>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SessionToken</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Enrrollid</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Llave única asignada por la plataforma ecollect para esta suscripción</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Command</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Permite realizar novedades sobre las suscripciones de pagos recurrentes. (Ver definición <em>Subscription Command Values</em>)</p>
+        </td>
+      </tr>
+	</tbody></table>
+    <h3 id="subscriptionQueryResponseType">subscriptionCommandResponseType</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReturnCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de resultado del requerimiento. ver valores posibles en <code>ReturnCode Values</code></p>
+        </td>
+      </tr>
+	  </tbody></table>
+	  
+	<h3 id="subscriptionType">subscriptionType</h3>
+    <p>Los siguientes campos son obligatorios en el request del API <em>createTransactionPayment</em>:</p>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Periodicity</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Indica la frecuencia de cada cobro (n-meses) <code>Ejemplos:</code>1=mensual, 2=bimensual, 3=trimestral</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TotalCycles</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Indica la cantidad de cobros programados</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>FirstChargeDate</code> </p>
+        </td>
+        <td>
+          <p> <code>datetime</code> </p>
+          <p> Indica la fecha en la cual se debe realizar el primer cobro (la hora debe ser 00:00:00) </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss.</p>
+		  <blockquote class="dx-blockquote-note"><strong>Nota:</strong> La fecha más próxima que se permite es de 1 día posterior al envío de esta suscripción </blockquote>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Command</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Permite realizar novedades sobre las suscripciones de pagos recurrentes. Para el API <em>createTransactionPayment</em> debe enviarse con valor <em>NEW</em> (Ver definición <em>Subscription Command Values</em>)</p>
+        </td>
+      </tr>
+    </tbody></table>
+    <p>Los siguientes campos serán enviados por ecollect en el response del API <em>getTransactionInformation</em> los siguientes campos cuando la suscripción ha sido exitosa, <em>TranState</em> en estado <em>ENROLLED</em> :</p>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>CyclesLeft</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Indica la cantidad de cobros restantes por procesar</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>NextProcessDate</code> </p>
+        </td>
+        <td>
+          <p> <code>datetime</code> </p>
+          <p> Indica la fecha en la cual está programado realizar el próximo cobro </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>Enrrollid</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Llave única asignada por la plataforma ecollect para esta suscripción</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>EnrrollStatus</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Indica el estado actual de esta suscripción</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TicketId</code> </p>
+        </td>
+        <td>
+          <p> <code>Integer</code> </p>
+          <p> Número de transacción ecollect en la cual se creó la suscripción.</p>
+        </td>
+      </tr>
+    </tbody></table>
+
+	  <h3 id="subscriptionSummaryType">subscriptionSummaryType</h3>
+    <p>Los siguientes campos contiene el resumen de los cobros generados para esta suscripción:</p>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TicketId</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Número único de transacción generado por ecollect</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TranState</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de estado de transacción, ver valores posibles en <code>TranState Values</code>.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>BankProcessDate</code> </p>
+        </td>
+        <td>
+          <p> <code>DateTime</code> </p>
+          <p> Fecha y hora en la que se recibió confirmación de la transacción del autorizador. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+        </td>
+      </tr>
+    </tbody></table>
+
+    <h3 id="ReturnCode-values-Subscription">ReturnCode Values</h3>
+	<p>A continuación se indica las excepciones adicionales que pueden presentarse cuando se consumen las APIs de suscripción:</p>
+      <table>
+      <tbody><tr>
+        <th> Code </th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p>SUCCESS</p>
+        </td>
+        <td>
+          <p>Requerimiento fué recibido correctamente.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDPERIODICITY</p>
+        </td>
+        <td><code>Periodicity</code> debe ser mayor a 0.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDTOTALCYCLES</p>
+        </td>
+        <td><code>TotalCycles</code> debe ser mayor a 1.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDFIRSTCHARGEDATE</p>
+        </td>
+        <td><code>FirstChargeDate</code> debe cumplir el formato solicitado y debe ser una fecha futura, no se acepta como fecha el mismo día que se realiza esta suscripción.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_ENROLLID</p>
+        </td>
+        <td><code>Enrrollid</code> no se envió este campo o está en 0.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_ENRROLLIDNOTFOUND</p>
+        </td>
+        <td><code>Enrrollid</code> no se encontró este consecutivo de suscripción.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_INVALIDCOMMAND</p>
+        </td>
+        <td><code>Command</code> no reconocido.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_ENRROLLIDNOTACTIVE</p>
+        </td>
+        <td><code>Command</code> la suscripción debe estar en estado <em>ACTIVE</em> para realizar el comando <em>DELETE</em> o <em>PAUSE</em>.</td>
+      </tr>
+      <tr>
+        <td>
+          <p>FAIL_ENRROLLIDNOTPAUSED</p>
+        </td>
+        <td><code>Command</code> la suscripción debe estar en estado <em>PAUSED</em> para realizar el comando <em>RESUME</em>.</td>
+      </tr>
+
+    </tbody></table>
+
+    <h3 id="TranState-values-Subscription">TranState Values</h3>
+    <p>Cuando se consulta una transacción de suscripción de un pago recurrente se agrega se siguiente estado, el cual permite indicar que la suscripción ha sido procesada correctamente</p>
+      <table>
+        <tbody><tr>
+          <th> Code </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p>ENROLLED</p>
+          </td>
+          <td>
+            <p>La suscripción del pago recurrente ha sido exitosa</p>
+          </td>
+        </tr>
+		</tbody></table>
+		
+    <h3 id="Command-values-Subscription">Subscription Command Values</h3>
+    <p>La lista de comandos aceptados para administración de las suscripciones de pagos recurrentes</p>
+      <table>
+        <tbody><tr>
+          <th> Code </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p>NEW</p>
+          </td>
+          <td>
+            <p>Permite crear nueva suscripción</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>DELETE</p>
+          </td>
+          <td>
+            <p>Elimina definitivamente una suscripción</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>PAUSE</p>
+          </td>
+          <td>
+            <p>Suspende los cobros programados de una suscripción</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>RESUME</p>
+          </td>
+          <td>
+            <p>Reanuda los cobros programados de una suscripción</p>
+          </td>
+        </tr>
+		</tbody></table>		
+		
+    <h3 id="EnrrollStatus-values-Subscription">EnrrollStatus Values</h3>
+    <p>Cuando se consulta una transacción de suscripción de un pago recurrente se agrega se siguiente estado, el cual permite indicar que la suscripción ha sido procesada correctamente</p>
+      <table>
+        <tbody><tr>
+          <th> Code </th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>
+            <p>ACTIVE</p>
+          </td>
+          <td>
+            <p>La suscripción está activa, ecollect realizará los cobros según la parametrización indicada</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>PAUSED</p>
+          </td>
+          <td>
+            <p>La suscripción ha sido pausada, ecollect dejará de realizar los cobros programados</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>DELETED</p>
+          </td>
+          <td>
+            <p>La suscripción ha sido eliminada</p>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <p>FINISHED</p>
+          </td>
+          <td>
+            <p>Se han finalizado la cantidad de cobros programados según la parametrizción indicada</p>
+          </td>
+        </tr>
+		</tbody></table>		
+
+<h1 class="dx-content-title" id="verifySessionToken">verifySessionToken</h1>
+    <p>Este servicio permite verificar si una clave pública ha sido generada por la plataforma ecollect.</p>
+	
+	<h2><em>Recurso: /api/verifySessionToken<br/>Método: POST</em></h2>
+
+    <h3 id="verifySessionTokenType">verifySessionTokenType</h3>
+      <table>
+        <tbody><tr>
+          <th> Field</th>
+          <th>Description</th>
+        </tr>
+      <tr>
+        <td>
+          <p> <code>EntityCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de Comercio asignado por ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SessionToken</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Clave pública de acceso a ecollect obtenida en el API <em>/api/getSessionToken</em></p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>SessionTokenToVerify</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Clave pública que se desea verificar</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>TicketIdToVerify</code> </p>
+        </td>
+        <td>
+          <p> <code>Integer</code> </p>
+          <p> <em>(Opcional)</em> Número único de transacción generado por ecollect que se desea verificar.</p>
+        </td>
+      </tr>
+		</tbody></table>
+    <h3 id="verifySessionTokenResponseType">verifySessionTokenResponseType</h3>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>ReturnCode</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Código de resultado del requerimiento. ver valores posibles en <code>ReturnCode Values</code></p>
+        </td>
+      </tr>
+    </tbody></table>
+    <h3 id="ReturnCode-values-CreateTransaction">ReturnCode Values</h3>
+      <table>
+      <tbody><tr>
+        <th> Code </th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p>SUCCESS</p>
+        </td>
+        <td>
+          <p>La verificación de la información enviada es exitosa.</p>
+        </td>
+      </tr>
+        <tr>
+          <td>
+            <p>FAIL_INVALIDENTITYCODE</p>
+          </td>
+          <td><code>EntityCode</code> inválido o no existe.</td>
+        </tr>
+		<tr>
+			<td>
+			  <p>FAIL_ACCESSDENIED</p>
+			</td>
+			<td><code>SessionToken</code> autenticación inválida.</td>
+		  </tr>
+		  <tr>
+			<td>
+			  <p>FAIL_APIEXPIREDSESSION</p>
+			</td>
+			<td><code>SessionToken</code> el token de sesión ha expirado.</td>
+		</tr>
+        <tr>
+          <td>
+            <p>FAIL_SESSIONNOTFOUND</p>
+          </td>
+          <td><code>SessionTokenToVerify</code> el token de sesión a verificar no existe.</td>
+        </tr>
+        <tr>
+          <td>
+            <p>FAIL_TICKETIDNOTMATCH</p>
+          </td>
+          <td><code>TicketIdToVerify</code> no está asociado al <code>SessionTokenToVerify</code>.</td>
+        </tr>
+      <tr>
+        <td>
+          <p>FAIL_SYSTEM</p>
+        </td>
+        <td>
+          <p>Requerimiento fallido, se presentó excepción en ecollect al procesar la información.</p>
+        </td>
+      </tr>
+    </tbody></table>
+
+  <h3 id="PaymentInfoType">PaymentInfoType</h3>
+    <p>Estructura genérica de ecollect que permite intercambiar información variable con el Comercio en ambos sentidos según el servicio que se esté consumiento.</p>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AttributeCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de atributo ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AttributeDesc</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Descripción del atributo.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AttributeValue</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Valor del atributo.</p>
+        </td>
+      </tr>
+    </tbody></table>
+
+		<h3 id="PaymentSystem">PaymentSystem Values</h3>
+    <p>Tabla de los medios de pago definidos en la plataforma ecollect.</p>
+    <table>
+      <tbody><tr>
+        <th>FiCode</th>
+        <th>FiName</th>
+        <th>Country</th>
+      </tr>
+      <tr>
+        <td>
+          <p>0</p>
+        </td>
+        <td>
+          <p>PSE</p>
+        </td>
+        <td>
+          <p>Colombia</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>1</p>
+        </td>
+        <td>
+          <p>Tarjeta de Crédito</p>
+        </td>
+        <td>
+          <p>Colombia</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>3</p>
+        </td>
+        <td>
+          <p>Tarjeta de Crédito</p>
+        </td>
+        <td>
+          <p>VISANET Rep. Dominicana</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>6</p>
+        </td>
+        <td>
+          <p>Tarjeta de Crédito</p>
+        </td>
+        <td>
+          <p>CARDNET Rep. Dominicana</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>7</p>
+        </td>
+        <td>
+          <p>SPEI - Transferencia interbancaria</p>
+        </td>
+        <td>
+          <p>México</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>10</p>
+        </td>
+        <td>
+          <p>Link de pagos (email, SMS o QR)</p>
+        </td>
+        <td>
+          <p>Todos</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>21</p>
+        </td>
+        <td>
+          <p>Banco BHD León</p>
+        </td>
+        <td>
+          <p>Rep. Dominicana</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>22</p>
+        </td>
+        <td>
+          <p>Botón Bancolombia</p>
+        </td>
+        <td>
+          <p>Colombia</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>100</p>
+        </td>
+        <td>
+          <p>Transacciones con pago en caja</p>
+        </td>
+        <td>
+          <p>Todos</p>
+        </td>
+      </tr>
+	  </tbody></table>	
+
+  <h3 id="PaymentInfo-values">PaymentInfoType values</h3>
+    <p>Tabla de los atributos contemplados en esta API de integración a ecollect. En cada servicio de esta API se indican los atributos que son recibidos o enviados por ecollect.</p>
+	  <table>
+      <tbody><tr>
+        <th>AttributeCode</th>
+        <th>AttributeDesc</th>
+        <th>AttributeValue</th>
+      </tr>
+      <tr>
+        <td>
+          <p>6</p>
+        </td>
+        <td>
+          <p>Usermail</p>
+        </td>
+        <td>
+          <p>Correo electrónico del usuario que realiza la transacción - Pagador.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>7</p>
+        </td>
+        <td>
+          <p>MobileCountryCode</p>
+        </td>
+        <td>
+          <p>Código de país del teléfono móvil. Ejemplo:</p>
+          <ul>
+            <li>
+              <p> <code>57</code> — Colombiano</p>
+            </li>
+            <li>
+              <p> <code>52</code> — México</p>
+            </li>
+            <li>
+              <p> <code>1</code> — Rep. Dominicana</p>
+            </li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>8</p>
+        </td>
+        <td>
+          <p>MobileNumber</p>
+        </td>
+        <td>
+          <p>Número de teléfono móbile del usuario que realiza el pago - Pagador</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>18</p>
+        </td>
+        <td>
+          <p>CardHolderIdType</p>
+        </td>
+        <td>
+          <p>Tipo de Identificación del usuario que realiza la transacción - Pagador.</p>
+          <p>Colombia:</p>
+          <ul>
+            <li>
+              <p> <code>CC</code> — Cédula de Ciudadanía</p>
+            </li>
+            <li>
+              <p> <code>NIT</code> — Número de Identificaión Tributario</p>
+            </li>
+            <li>
+              <p> <code>PP</code> — Pasaporte</p>
+            </li>
+            <li>
+              <p> <code>CE</code> — Cédula de Extrangería</p>
+            </li>
+            <li>
+              <p> <code>DE</code> — Documento de Identificación Extranjero</p>
+            </li>
+          </ul>
+          <p>Rep. Dominicana:</p>
+          <ul>
+            <li>
+              <p> <code>CI</code> — Cédula de Identidad</p>
+            </li>
+            <li>
+              <p> <code>RNC</code> — Registro Nacional de Contribuyente</p>
+            </li>
+            <li>
+              <p> <code>PP</code> — Pasaporte</p>
+            </li>
+          </ul>
+          <p>México:</p>
+          <ul>
+            <li>
+              <p> <code>CURP</code> — CURP</p>
+            </li>
+            <li>
+              <p> <code>IFE</code> — IFE</p>
+            </li>
+            <li>
+              <p> <code>RFC</code> — RFC</p>
+            </li>
+            <li>
+              <p> <code>PP</code> — Pasaporte</p>
+            </li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>19</p>
+        </td>
+        <td>
+          <p>CardHolderId</p>
+        </td>
+        <td>
+          <p>Número de Identificación del usuario que realiza la transacción - Pagador.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>23</p>
+        </td>
+        <td>
+          <p>IPAddress</p>
+        </td>
+        <td>
+          <p>Dirección IP pública de navegación desde donde se realiza la transacción.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>24</p>
+        </td>
+        <td>
+          <p>DeviceFingerPrint</p>
+        </td>
+        <td>
+          <p>Identificación única del dispositivo desde donde se origina la transacción.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>25</p>
+        </td>
+        <td>
+          <p>OneTimePassword</p>
+        </td>
+        <td>
+          <p>Clave dinámica enviada al correo electrónico o al número Móvil del usuario para verificación de la transacción.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p>26</p>
+        </td>
+        <td>
+          <p>MerchantTransactionId</p>
+        </td>
+        <td>
+          <p>Identifica de manera única e irrepetible la transacción del Comercio</em></p>
+        </td>
+      </tr>
+    </tbody></table>
+	
+  <h3 id="ChannelInfoType">ChannelInfoType</h3>
+    <p>Estructura genérica de ecollect que permite intercambiar información variable de los canales de pago.</p>
+    <table>
+      <tbody><tr>
+        <th> Field</th>
+        <th>Description</th>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AttributeCode</code> </p>
+        </td>
+        <td>
+          <p> <code>integer</code> </p>
+          <p> Código de atributo ecollect.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AttributeDesc</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Descripción del atributo.</p>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <p> <code>AttributeValue</code> </p>
+        </td>
+        <td>
+          <p> <code>string</code> </p>
+          <p> Valor del atributo.</p>
+        </td>
+      </tr>
+    </tbody></table>
+	
+    <h3 id="PaymentsArrayType">PaymentsArrayType</h3>
+        <table>
+          <tbody><tr>
+            <th> Field</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>EntityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> Código de Comercio asignado por ecollect.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TrazabilityCode</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> Número de confirmación o autorización generado por el canal de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TicketId</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> Número de transacción generado por ecollect.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> Valor pagado con este medio de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransVatValue</code> </p>
+            </td>
+            <td>
+              <p> <code>decimal</code> </p>
+              <p> <em>(Opcional)</em> Valor de impuesto pagado con este medio de pago, solo si se envíó en el servcio <code>GetRecordsForPayment</code></p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TranState</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <code>OK</code> — <em>(Default)</em> Estado de esta transacción.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>FiCode</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Código de la entidad autorizadora.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>FiName</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> Nombre de la entidad autorizadora.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>BankProcessDate</code> </p>
+            </td>
+            <td>
+              <p> <code>datetime</code> </p>
+              <p> Fecha y hora cuando fué confirmado el pago por la entidad autorizadora. </br><em>Formato:</em> YYYY-MM-DDTHH24:mm:ss</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PaymentSystem</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> Código del canal de pago</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>MaskedCard</code> </p>
+            </td>
+            <td>
+              <p> <code>string</code> </p>
+              <p> <em>(Opcional)</em> Tarjeta de crédito enmascarada <em>Ejemplo:</em> VISA 5404****1234</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>TransCycle</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> <em>(Opcional)</em> Número de ciclo en el cual esta transacción fue abonada en la cuenta recaudadora. Los ciclos dependen de cada medio de pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>PayCurrency</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> <em>(Opcional)</em> Código ISO 4217  de la moneda en la cual se realizó el pago.</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p> <code>CurrencyRate</code> </p>
+            </td>
+            <td>
+              <p> <code>integer</code> </p>
+              <p> <em>(Opcional)</em> La tasa con la cual se liquidó el pago. Solo cuando el documento original está en una moneda diferente a la moneda de pago.</p>
+            </td>
+          </tr>
+        </tbody></table>
+	
+<br><br>
+      <!-- <a href=javascript:window.print();>Imprimir esta página</a> -->
+	  <!-- <p><a class="imprimir1" href="Manual Producto.pdf" download="Manual Producto.pdf">Descargue aquí el manual.</a></p> -->
+	  <br><br>
+    </main>
+  </body>
+</html>
