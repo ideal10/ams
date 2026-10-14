@@ -2,10 +2,13 @@
 
 namespace Tests\Private\Feature\Api\Ecollect;
 
+use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TenantTestCase;
 
 class InvoiceQueryTest extends TenantTestCase
@@ -88,10 +91,157 @@ class InvoiceQueryTest extends TenantTestCase
 
     public function test_query_requires_reference_array(): void
     {
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
 
         $request = Request::create('/', 'POST', []);
 
         app(InvoiceQueryController::class)->store($request);
+    }
+
+    private function configureEcollect(?string $icaServiceCode = '2002'): void
+    {
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'settings' => array_filter([
+                'test_mode' => true,
+                'entity_code' => 'TEST_ENTITY',
+                'api_key' => 'TEST_KEY',
+                'service_code' => '1001',
+                'ica_service_code' => $icaServiceCode,
+            ]),
+        ]));
+    }
+
+    private function fakeIcaLiquidations(array $liquidations): void
+    {
+        Http::fake(['*/ica-pending-liquidations*' => Http::response(['liquidations' => $liquidations])]);
+    }
+
+    private function icaLiquidation(array $overrides = []): array
+    {
+        return [
+            'id_industria' => 700001,
+            'tercero' => '900555111',
+            'fiscal_year' => '2025',
+            'issued_at' => '2026-03-01',
+            'installment' => 1,
+            'installments' => 2,
+            'amount' => 600000,
+            'total' => 1200000,
+            ...$overrides,
+        ];
+    }
+
+    public function test_ica_service_code_returns_the_taxpayers_open_installments_from_financiero(): void
+    {
+        $this->configureEcollect();
+        $this->fakeIcaLiquidations([$this->icaLiquidation()]);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['EntityCode' => 'TEST_ENTITY', 'Reference1' => '900555111', 'ServiceCode' => '2002']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('SUCCESS', $data['ReturnCode']);
+        $this->assertCount(1, $data['RecordsArray']);
+
+        $record = $data['RecordsArray'][0];
+        $this->assertSame(['900555111', '700001', '1'], $record['ReferenceArray']);
+        $this->assertSame('2002', $record['ServiceCode']);
+        $this->assertSame('TEST_ENTITY', $record['EntityCode']);
+        $this->assertSame('00', $record['ItemArray'][0]['ItemCode']);
+        $this->assertSame('600000', $record['ItemArray'][0]['ItemValue']);
+        $this->assertSame(['600000'], $record['ValueDateArray']);
+        $this->assertCount(1, $record['MaxDateArray']);
+        Http::assertSent(fn ($request) => $request['tercero'] === '900555111');
+    }
+
+    public function test_ica_query_by_liquidation_number_passes_it_to_financiero(): void
+    {
+        $this->configureEcollect();
+        $this->fakeIcaLiquidations([$this->icaLiquidation()]);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference2' => '700001', 'ServiceCode' => '2002']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('SUCCESS', $data['ReturnCode']);
+        Http::assertSent(fn ($request) => (string) $request['id_industria'] === '700001');
+    }
+
+    public function test_ica_query_with_a_non_numeric_liquidation_number_finds_nothing_without_calling_financiero(): void
+    {
+        $this->configureEcollect();
+        Http::fake();
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference2' => 'abc', 'ServiceCode' => '2002']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('NO_RECORDS', $data['ReturnCode']);
+        Http::assertNothingSent();
+    }
+
+    public function test_ica_query_narrows_to_the_requested_installment(): void
+    {
+        $this->configureEcollect();
+        $this->fakeIcaLiquidations([$this->icaLiquidation(['installment' => 2])]);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900555111', 'Reference3' => '1', 'ServiceCode' => '2002']],
+        ]);
+
+        $this->assertSame('NO_RECORDS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
+    }
+
+    public function test_the_ica_service_code_does_nothing_when_the_tenant_has_no_ica_service_configured(): void
+    {
+        $this->configureEcollect(icaServiceCode: null);
+        $this->makeInvoice('900555111', 1010);
+        Http::fake();
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '2002']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame(['900555111', '1010'], $data['RecordsArray'][0]['ReferenceArray']);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_reference_for_another_entity_gets_no_records(): void
+    {
+        $this->configureEcollect();
+        $this->makeInvoice('900123456', 1011);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['EntityCode' => 'SOMEONE_ELSE', 'Reference2' => '1011']],
+        ]);
+
+        $this->assertSame('NO_RECORDS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
+    }
+
+    public function test_an_unreachable_financiero_answers_fail_system_for_ica(): void
+    {
+        $this->configureEcollect();
+        Http::fake(['*/ica-pending-liquidations*' => Http::response([], 503)]);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '2002']],
+        ]);
+
+        $response = app(InvoiceQueryController::class)->store($request);
+
+        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
+        $this->assertSame(500, $response->getStatusCode());
     }
 }

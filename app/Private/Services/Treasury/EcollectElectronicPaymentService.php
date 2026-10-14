@@ -86,15 +86,63 @@ class EcollectElectronicPaymentService implements ElectronicPaymentGateway
             'SessionToken' => $sessionToken,
         ])->throw();
 
-        $validated_response = Validator::make($response->json(), [
-            'ReturnCode' => 'required',
-        ])->validate();
+        $transaction = $response->json();
 
-        if ($validated_response['ReturnCode'] !== 'SUCCESS') {
-            throw new \RuntimeException('eCollect getTransactionInformation error: '.$validated_response['ReturnCode']);
+        // `validate()` would return only the checked keys, dropping the transaction's own fields.
+        Validator::make($transaction, ['ReturnCode' => 'required'])->validate();
+
+        if ($transaction['ReturnCode'] !== 'SUCCESS') {
+            throw new \RuntimeException('eCollect getTransactionInformation error: '.$transaction['ReturnCode']);
         }
 
-        return $validated_response;
+        return $transaction;
+    }
+
+    /**
+     * Confirms with eCollect that an ERP Agent `NotifyPayments` call is real.
+     *
+     * Unlike the checkout webhook (`updateTransaction`), the agent call carries
+     * no SessionToken to verify, and its endpoint is unauthenticated, so the
+     * `TicketId` is checked directly with eCollect: its own record of the
+     * ticket must be paid (`OK`), for the reported value and trazability
+     * code. If the caller does send a SessionToken, it gets the same
+     * `verifySessionToken` check the webhook applies. Anything eCollect cannot
+     * confirm throws, so the caller fails closed and eCollect retries.
+     *
+     * @param  array<string, mixed>  $notification
+     * @return array<string, mixed> eCollect's own record of the ticket
+     *
+     * @throws \RuntimeException
+     */
+    public function verifyAgentNotification(array $notification): array
+    {
+        $ticketId = (string) $notification['TicketId'];
+
+        if (($notification['EntityCode'] ?? null) !== $this->settings->entity_code) {
+            throw new \RuntimeException('eCollect notification is for another EntityCode.');
+        }
+
+        if (filled($notification['SessionToken'] ?? null) && ! $this->verifySessionToken((string) $notification['SessionToken'], $ticketId)) {
+            throw new \RuntimeException('eCollect notification SessionToken verification failed.');
+        }
+
+        $transaction = $this->getTransactionInformation($ticketId);
+
+        if (($transaction['TranState'] ?? null) !== 'OK') {
+            throw new \RuntimeException('eCollect reports ticket '.$ticketId.' as '.($transaction['TranState'] ?? 'unknown').', not paid.');
+        }
+
+        if (! isset($transaction['TransValue']) || ! MoneyFactory::fromDecimalString((string) $transaction['TransValue'])->equals(MoneyFactory::fromDecimalString((string) $notification['TransValue']))) {
+            throw new \RuntimeException('eCollect reports a different value for ticket '.$ticketId.'.');
+        }
+
+        $reportedTrazability = $transaction['TrazabilityCode'] ?? null;
+
+        if (filled($reportedTrazability) && filled($notification['TrazabilityCode'] ?? null) && $reportedTrazability !== $notification['TrazabilityCode']) {
+            throw new \RuntimeException('eCollect reports a different TrazabilityCode for ticket '.$ticketId.'.');
+        }
+
+        return $transaction;
     }
 
     /**
