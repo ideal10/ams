@@ -274,7 +274,7 @@ class PaymentNotificationTest extends TenantTestCase
         $invoice = $this->makeInvoice('900123456', 2018);
 
         $property = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-018', '900123456', '010000'.'2018'.'111005001'));
+            ->store($this->notifyRequest('TICKET-AGENT-018', '900123456', '010002018111005001'));
 
         $this->assertSame('SUCCESS', $property->getData(true)['ReturnCode']);
         $this->assertNotNull($invoice->fresh()->paid_at);
