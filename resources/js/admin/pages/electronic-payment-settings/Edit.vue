@@ -19,6 +19,7 @@ const form = useForm<ElectronicPaymentSetting>({
     entity_code: setting.entity_code,
     api_key: setting.api_key,
     service_code: setting.service_code,
+    ica_service_code: setting.ica_service_code ?? '',
     public_key: setting.public_key,
     private_key: setting.private_key,
     integrity_secret: setting.integrity_secret,

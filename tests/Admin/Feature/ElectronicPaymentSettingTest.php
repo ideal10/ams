@@ -3,6 +3,8 @@
 namespace Tests\Admin\Feature;
 
 use App\Admin\Http\Controllers\ElectronicPaymentSettingController;
+use App\Admin\Http\Requests\StoreElectronicPaymentSettingRequest;
+use App\Admin\Http\Requests\UpdateElectronicPaymentSettingRequest;
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,5 +119,27 @@ class ElectronicPaymentSettingTest extends TestCase
 
         $this->assertArrayHasKey('entity_code', $flattened);
         $this->assertSame('FLAT', $flattened['entity_code']);
+    }
+
+    public function test_ica_service_code_is_optional_and_persists_in_the_settings_bag(): void
+    {
+        $setting = $this->makeSetting();
+
+        $this->assertNull($setting->fresh()->ica_service_code);
+
+        $setting->ica_service_code = '2002';
+        $setting->save();
+
+        $this->assertSame('2002', ElectronicPaymentSetting::first()->ica_service_code);
+    }
+
+    public function test_requests_accept_a_blank_ica_service_code(): void
+    {
+        foreach ([new StoreElectronicPaymentSettingRequest, new UpdateElectronicPaymentSettingRequest] as $request) {
+            $rules = ['ica_service_code' => $request->rules()['ica_service_code']];
+
+            $this->assertTrue(validator(['ica_service_code' => null], $rules)->passes());
+            $this->assertTrue(validator(['ica_service_code' => '2002'], $rules)->passes());
+        }
     }
 }
