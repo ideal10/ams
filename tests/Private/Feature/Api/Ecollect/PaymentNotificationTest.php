@@ -21,8 +21,6 @@ use Tests\TenantTestCase;
 
 class PaymentNotificationTest extends TenantTestCase
 {
-    private const ENTITY_CODE = 'TEST_ENTITY';
-
     private const ICA_SERVICE_CODE = '02';
 
     protected function setUp(): void
@@ -38,7 +36,6 @@ class PaymentNotificationTest extends TenantTestCase
             'is_active' => true,
             'settings' => [
                 'test_mode' => true,
-                'entity_code' => self::ENTITY_CODE,
                 'api_key' => 'TEST_KEY',
                 'service_code' => '1001',
             ],
@@ -81,16 +78,17 @@ class PaymentNotificationTest extends TenantTestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
-    private function notifyRequest(string $ticketId, string $reference1, string $reference2, int|string $transValue = 50000, array $overrides = []): Request
+    private function notifyRequest(string $ticketId, string $reference1, string $reference2, int|string $transValue = 50000, array $overrides = [], ?string $serviceCode = null): Request
     {
         return Request::create('/', 'POST', [
-            'EntityCode' => self::ENTITY_CODE,
             'TicketId' => $ticketId,
             'TrazabilityCode' => 'TRZ-001',
             'TransValue' => $transValue,
             'BankProcessDate' => now()->toDateString(),
             'DocumentsArray' => [
-                ['ReferenceArray' => [$reference1, $reference2]],
+                $serviceCode === null
+                    ? ['ReferenceArray' => [$reference1, $reference2]]
+                    : ['ServiceCode' => $serviceCode, 'ReferenceArray' => [$reference1, $reference2]],
             ],
             ...$overrides,
         ]);
@@ -129,7 +127,7 @@ class PaymentNotificationTest extends TenantTestCase
         $invoice = $this->makeInvoice('900123456', 2001);
 
         $response = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-001', '900123456', '2001'));
+            ->store($this->notifyRequest('TICKET-AGENT-001', '900123456', '2001', serviceCode: '01'));
 
         $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
         $this->assertNotNull($invoice->fresh()->paid_at);
@@ -144,13 +142,13 @@ class PaymentNotificationTest extends TenantTestCase
         $this->makeInvoice('900123456', 2002);
 
         $controller = app(PaymentNotificationController::class);
-        $controller->store($this->notifyRequest('TICKET-AGENT-002', '900123456', '2002'));
+        $controller->store($this->notifyRequest('TICKET-AGENT-002', '900123456', '2002', serviceCode: '01'));
 
         $this->assertSame(1, $this->succeededPayments());
 
         Http::fake(['*' => Http::response([], 500)]);
 
-        $response = $controller->store($this->notifyRequest('TICKET-AGENT-002', '900123456', '2002'));
+        $response = $controller->store($this->notifyRequest('TICKET-AGENT-002', '900123456', '2002', serviceCode: '01'));
 
         $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
         $this->assertSame(1, ElectronicPayment::count());
@@ -185,7 +183,7 @@ class PaymentNotificationTest extends TenantTestCase
         Log::shouldReceive('error')->once()->withArgs(fn (string $message) => str_contains($message, 'does not match'));
 
         $response = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-004', '900123456', '2004', transValue: 1000));
+            ->store($this->notifyRequest('TICKET-AGENT-004', '900123456', '2004', transValue: 1000, serviceCode: '01'));
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(422, $response->getStatusCode());
@@ -199,7 +197,7 @@ class PaymentNotificationTest extends TenantTestCase
         $invoice = $this->makeInvoice('900123456', 2005);
 
         $response = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-005', '900123456', '2005', transValue: '50000.00'));
+            ->store($this->notifyRequest('TICKET-AGENT-005', '900123456', '2005', transValue: '50000.00', serviceCode: '01'));
 
         $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
         $this->assertNotNull($invoice->fresh()->paid_at);
@@ -213,8 +211,8 @@ class PaymentNotificationTest extends TenantTestCase
 
         $request = $this->notifyRequest('TICKET-AGENT-006', '', '', 100000, [
             'DocumentsArray' => [
-                ['ReferenceArray' => ['900123456', '2006']],
-                ['ReferenceArray' => ['900123457', '2007']],
+                ['ServiceCode' => '01', 'ReferenceArray' => ['900123456', '2006']],
+                ['ServiceCode' => '01', 'ReferenceArray' => ['900123457', '2007']],
             ],
         ]);
 
@@ -253,18 +251,6 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertNull($invoice->fresh()->paid_at);
         Http::assertNothingSent();
-    }
-
-    public function test_a_notification_for_another_entity_is_rejected(): void
-    {
-        $this->fakeFinanciero();
-        $invoice = $this->makeInvoice('900123456', 2016);
-
-        $response = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-016', '900123456', '2016', overrides: ['EntityCode' => 'SOMEONE_ELSE']));
-
-        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
-        $this->assertNull($invoice->fresh()->paid_at);
     }
 
     public function test_a_tenant_without_an_ecollect_setting_still_pays_by_the_default_service_codes(): void
@@ -346,7 +332,7 @@ class PaymentNotificationTest extends TenantTestCase
     public function test_the_ica_service_code_can_be_overridden_in_the_setting(): void
     {
         tenancy()->central(fn () => ElectronicPaymentSetting::query()->update(['settings' => json_encode([
-            'test_mode' => true, 'entity_code' => self::ENTITY_CODE, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'ica_service_code' => '2002',
+            'test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'ica_service_code' => '2002',
         ])]));
         $this->fakeFinanciero([$this->icaLiquidation()]);
 
@@ -407,13 +393,13 @@ class PaymentNotificationTest extends TenantTestCase
         $invoice = $this->makeInvoice('900123456', 2032);
         $controller = app(PaymentNotificationController::class);
 
-        $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032', overrides: ['TranState' => 'PENDING']));
-        $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032', overrides: ['TranState' => 'PENDING']));
+        $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032', overrides: ['TranState' => 'PENDING'], serviceCode: '01'));
+        $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032', overrides: ['TranState' => 'PENDING'], serviceCode: '01'));
 
         $this->assertSame(1, ElectronicPayment::count());
         $this->assertCount(2, collect(ElectronicPayment::first()->service_data)->where('action', 'ecollect_agent_notification'));
 
-        $response = $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032'));
+        $response = $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032', serviceCode: '01'));
 
         $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
         $this->assertSame(1, ElectronicPayment::count());
@@ -433,8 +419,8 @@ class PaymentNotificationTest extends TenantTestCase
 
         app(PaymentNotificationController::class)->store($this->notifyRequest('TICKET-AGENT-033', '', '', 100000, [
             'DocumentsArray' => [
-                ['ReferenceArray' => ['900123456', '2033']],
-                ['ReferenceArray' => ['900123457', '2034']],
+                ['ServiceCode' => '01', 'ReferenceArray' => ['900123456', '2033']],
+                ['ServiceCode' => '01', 'ReferenceArray' => ['900123457', '2034']],
             ],
         ]));
 
@@ -446,22 +432,7 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame([50000, 50000], $payments->map(fn ($payment) => (int) MoneyFactory::toWholeUnitDecimalString($payment->amount))->all());
     }
 
-    public function test_the_entity_code_check_is_skipped_when_the_tenant_has_none(): void
-    {
-        tenancy()->central(fn () => ElectronicPaymentSetting::query()->update(['settings' => json_encode([
-            'test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001',
-        ])]));
-        $this->fakeFinanciero();
-        $invoice = $this->makeInvoice('900123456', 2040);
-
-        $response = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-040', '900123456', '2040', overrides: ['EntityCode' => 'ANY']));
-
-        $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
-        $this->assertNotNull($invoice->fresh()->paid_at);
-    }
-
-    public function test_entity_code_and_session_token_are_optional_and_the_document_defaults_to_property_tax(): void
+    public function test_session_token_is_optional_and_stripped_from_the_audit_trail(): void
     {
         $this->fakeFinanciero();
         $invoice = $this->makeInvoice('900123456', 2041);
@@ -469,7 +440,8 @@ class PaymentNotificationTest extends TenantTestCase
         $request = Request::create('/', 'POST', [
             'TicketId' => 'TICKET-AGENT-041',
             'TransValue' => 50000,
-            'DocumentsArray' => [['ReferenceArray' => ['900123456', '2041']]],
+            'SessionToken' => 'secret',
+            'DocumentsArray' => [['ServiceCode' => '01', 'ReferenceArray' => ['900123456', '2041']]],
         ]);
 
         $response = app(PaymentNotificationController::class)->store($request);
@@ -477,6 +449,22 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
         $this->assertNotNull($invoice->fresh()->paid_at);
         $this->assertSame(0, IcaPayment::count());
+
+        $notification = collect(ElectronicPayment::firstOrFail()->service_data)->firstWhere('action', 'ecollect_agent_notification')['data'];
+        $this->assertArrayNotHasKey('SessionToken', $notification);
+    }
+
+    public function test_a_manual_reference2_without_a_service_code_is_rejected(): void
+    {
+        $this->fakeFinanciero();
+        $invoice = $this->makeInvoice('900123456', 2042);
+
+        $response = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-042', '900123456', '2042'));
+
+        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertNull($invoice->fresh()->paid_at);
     }
 
     public function test_the_8020_barcode_field_in_reference2_pays_the_property_tax_invoice(): void

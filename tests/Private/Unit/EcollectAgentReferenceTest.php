@@ -35,10 +35,17 @@ class EcollectAgentReferenceTest extends TestCase
     {
         $reference = new EcollectAgentReference;
 
-        $this->assertSame(['kind' => 'property_tax', 'reference2' => '1001'], $reference->interpret(null, '1001', null));
         $this->assertSame(['kind' => 'ica', 'reference2' => '700001'], $reference->interpret('02', '700001', null));
         $this->assertSame(['kind' => 'property_tax', 'reference2' => 'abc'], $reference->interpret('01', 'abc', null));
-        $this->assertSame(['kind' => 'property_tax', 'reference2' => null], $reference->interpret(null, null, null));
+    }
+
+    public function test_a_blank_service_code_is_a_hard_error_without_a_barcode(): void
+    {
+        $reference = new EcollectAgentReference;
+
+        $this->assertSame(['kind' => 'missing_service_code', 'reference2' => '1001'], $reference->interpret(null, '1001', null));
+        $this->assertSame(['kind' => 'missing_service_code', 'reference2' => null], $reference->interpret(null, null, null));
+        $this->assertSame(['kind' => 'missing_service_code', 'reference2' => '1001'], $reference->interpret('', '1001', null));
     }
 
     public function test_the_settings_overrides_are_honoured(): void

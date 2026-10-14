@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * "Consulta de Factura" — eCollect ERP Agent's GetRecordsForPayment.
@@ -34,7 +35,6 @@ class InvoiceQueryController extends Controller
     {
         $validated = $request->validate([
             'ReferenceArray' => 'required|array|min:1',
-            'ReferenceArray.*.EntityCode' => 'nullable|string',
             'ReferenceArray.*.Reference1' => 'nullable|string',
             'ReferenceArray.*.Reference2' => 'nullable|string',
             'ReferenceArray.*.Reference3' => 'nullable|string',
@@ -45,7 +45,6 @@ class InvoiceQueryController extends Controller
             $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 
             $records = collect($validated['ReferenceArray'])
-                ->filter(fn (array $reference) => $this->isForThisEntity($reference, $setting))
                 ->flatMap(fn (array $reference) => $this->recordsFor($reference, $setting))
                 ->values();
 
@@ -72,24 +71,16 @@ class InvoiceQueryController extends Controller
     }
 
     /**
-     * A reference naming another entity is not ours to answer.
-     *
-     * @param  array<string, mixed>  $reference
-     */
-    private function isForThisEntity(array $reference, ?ElectronicPaymentSetting $setting): bool
-    {
-        return blank($reference['EntityCode'] ?? null)
-            || blank($setting?->entity_code)
-            || $reference['EntityCode'] === $setting->entity_code;
-    }
-
-    /**
      * @param  array<string, mixed>  $reference
      * @return Collection<int, array<string, mixed>>
      */
     private function recordsFor(array $reference, ?ElectronicPaymentSetting $setting)
     {
         ['kind' => $kind, 'reference2' => $reference2] = $this->references->interpret($reference['ServiceCode'] ?? null, $reference['Reference2'] ?? null, $setting);
+
+        if ($kind === 'missing_service_code') {
+            throw new RuntimeException('ServiceCode is required when Reference2 is not a barcode field.');
+        }
 
         if ($kind === 'unknown') {
             return collect();
@@ -112,7 +103,7 @@ class InvoiceQueryController extends Controller
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
-            ...$this->entityFields($setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE, $setting),
+            ...$this->recordFields($setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE),
             'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
@@ -136,7 +127,7 @@ class InvoiceQueryController extends Controller
         $value = MoneyFactory::toWholeUnitDecimalString($payment->amount);
 
         return [
-            ...$this->entityFields($setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE, $setting),
+            ...$this->recordFields($setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE),
             'ReferenceArray' => [
                 $payment->taxpayer_identification,
                 (string) $payment->financiero_liquidation_id,
@@ -157,10 +148,9 @@ class InvoiceQueryController extends Controller
     /**
      * @return array<string, string>
      */
-    private function entityFields(?string $serviceCode, ?ElectronicPaymentSetting $setting): array
+    private function recordFields(?string $serviceCode): array
     {
         return array_filter([
-            'EntityCode' => $setting?->entity_code,
             'ServiceCode' => $serviceCode,
             'FlagDbCr' => '0',
         ], fn ($value) => filled($value));

@@ -35,7 +35,7 @@ class InvoiceQueryTest extends TenantTestCase
         $this->makeInvoice('900123456', 1001);
 
         $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['Reference2' => '1001']],
+            'ReferenceArray' => [['Reference2' => '1001', 'ServiceCode' => '01']],
         ]);
 
         $response = app(InvoiceQueryController::class)->store($request);
@@ -52,7 +52,7 @@ class InvoiceQueryTest extends TenantTestCase
         $this->makeInvoice('900123456', 1002);
 
         $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['Reference1' => '900123456']],
+            'ReferenceArray' => [['Reference1' => '900123456', 'ServiceCode' => '01']],
         ]);
 
         $response = app(InvoiceQueryController::class)->store($request);
@@ -67,7 +67,7 @@ class InvoiceQueryTest extends TenantTestCase
         $this->makeInvoice('900123456', 1003, paid: true);
 
         $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['Reference2' => '1003']],
+            'ReferenceArray' => [['Reference2' => '1003', 'ServiceCode' => '01']],
         ]);
 
         $response = app(InvoiceQueryController::class)->store($request);
@@ -80,7 +80,7 @@ class InvoiceQueryTest extends TenantTestCase
     public function test_query_with_no_match_returns_no_records(): void
     {
         $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['Reference2' => 'does-not-exist']],
+            'ReferenceArray' => [['Reference2' => 'does-not-exist', 'ServiceCode' => '01']],
         ]);
 
         $response = app(InvoiceQueryController::class)->store($request);
@@ -88,6 +88,30 @@ class InvoiceQueryTest extends TenantTestCase
 
         $this->assertSame('NO_RECORDS', $data['ReturnCode']);
         $this->assertSame([], $data['RecordsArray']);
+    }
+
+    public function test_a_manual_reference2_without_a_service_code_is_a_hard_error(): void
+    {
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference2' => '1001']],
+        ]);
+
+        $response = app(InvoiceQueryController::class)->store($request);
+
+        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
+        $this->assertSame(500, $response->getStatusCode());
+    }
+
+    public function test_a_reference1_only_query_without_a_service_code_is_a_hard_error(): void
+    {
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900123456']],
+        ]);
+
+        $response = app(InvoiceQueryController::class)->store($request);
+
+        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
+        $this->assertSame(500, $response->getStatusCode());
     }
 
     public function test_query_requires_reference_array(): void
@@ -108,7 +132,6 @@ class InvoiceQueryTest extends TenantTestCase
             'is_active' => true,
             'settings' => array_filter([
                 'test_mode' => true,
-                'entity_code' => 'TEST_ENTITY',
                 'api_key' => 'TEST_KEY',
                 'service_code' => '1001',
                 'ica_service_code' => $icaServiceCode,
@@ -142,7 +165,7 @@ class InvoiceQueryTest extends TenantTestCase
         $this->fakeIcaLiquidations([$this->icaLiquidation()]);
 
         $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['EntityCode' => 'TEST_ENTITY', 'Reference1' => '900555111', 'ServiceCode' => '2002']],
+            'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '2002']],
         ]);
 
         $data = app(InvoiceQueryController::class)->store($request)->getData(true);
@@ -153,7 +176,6 @@ class InvoiceQueryTest extends TenantTestCase
         $record = $data['RecordsArray'][0];
         $this->assertSame(['900555111', '700001', '1'], $record['ReferenceArray']);
         $this->assertSame('2002', $record['ServiceCode']);
-        $this->assertSame('TEST_ENTITY', $record['EntityCode']);
         $this->assertSame('00', $record['ItemArray'][0]['ItemCode']);
         $this->assertSame('600000', $record['ItemArray'][0]['ItemValue']);
         $this->assertSame(['600000'], $record['ValueDateArray']);
@@ -239,25 +261,13 @@ class InvoiceQueryTest extends TenantTestCase
     {
         $this->configureEcollect();
         tenancy()->central(fn () => ElectronicPaymentSetting::query()->update(['settings' => json_encode([
-            'test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'property_tax_service_code' => '11',
+            'test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'property_tax_service_code' => '11',
         ])]));
         $this->makeInvoice('900555111', 1012);
 
-        $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1012']]]);
+        $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1012', 'ServiceCode' => '11']]]);
 
         $this->assertSame('11', app(InvoiceQueryController::class)->store($request)->getData(true)['RecordsArray'][0]['ServiceCode']);
-    }
-
-    public function test_a_reference_for_another_entity_gets_no_records(): void
-    {
-        $this->configureEcollect();
-        $this->makeInvoice('900123456', 1011);
-
-        $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['EntityCode' => 'SOMEONE_ELSE', 'Reference2' => '1011']],
-        ]);
-
-        $this->assertSame('NO_RECORDS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
     }
 
     public function test_an_unreachable_financiero_answers_fail_system_for_ica(): void
@@ -280,11 +290,11 @@ class InvoiceQueryTest extends TenantTestCase
         $this->makeInvoice('900123456', 1020);
 
         Log::shouldReceive('info')->once()->withArgs(fn (string $message, array $context) => str_contains($message, 'query answered')
-            && $context['references'] === [['Reference2' => '1020']]
+            && $context['references'] === [['Reference2' => '1020', 'ServiceCode' => '01']]
             && $context['return_code'] === 'SUCCESS'
             && $context['records'] === 1);
 
-        app(InvoiceQueryController::class)->store(Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1020']]]));
+        app(InvoiceQueryController::class)->store(Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1020', 'ServiceCode' => '01']]]));
     }
 
     public function test_a_failed_query_is_logged_as_an_error(): void
@@ -298,24 +308,6 @@ class InvoiceQueryTest extends TenantTestCase
         app(InvoiceQueryController::class)->store(Request::create('/', 'POST', [
             'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '2002']],
         ]));
-    }
-
-    public function test_the_entity_code_check_is_skipped_when_the_tenant_has_none(): void
-    {
-        $tenantId = tenant()->id;
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
-            'type' => 'ecollect',
-            'is_active' => true,
-            'settings' => ['test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
-        ]));
-        $this->makeInvoice('900123456', 1030);
-
-        $request = Request::create('/', 'POST', [
-            'ReferenceArray' => [['EntityCode' => 'ANY', 'Reference2' => '1030']],
-        ]);
-
-        $this->assertSame('SUCCESS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
     }
 
     public function test_reference2_as_the_8020_barcode_field_finds_the_property_tax_invoice(): void

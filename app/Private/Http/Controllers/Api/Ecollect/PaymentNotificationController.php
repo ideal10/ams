@@ -50,7 +50,6 @@ class PaymentNotificationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'EntityCode' => 'nullable|string',
             'TicketId' => 'required|string',
             'TrazabilityCode' => 'nullable|string',
             'TransValue' => 'required|numeric',
@@ -69,15 +68,11 @@ class PaymentNotificationController extends Controller
         $attempt = $this->recordAttempt($validated);
 
         try {
-            // Optional: without a setting the default service codes apply and there is no EntityCode to compare.
+            // Optional: without a setting the default service codes apply.
             $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 
             if (($validated['TranState'] ?? 'OK') !== 'OK') {
                 throw new \DomainException("Notification TranState is {$validated['TranState']}, not OK.");
-            }
-
-            if (filled($validated['EntityCode'] ?? null) && filled($setting?->entity_code) && $validated['EntityCode'] !== $setting->entity_code) {
-                throw new RuntimeException('Notification is for another EntityCode.');
             }
 
             $returnCode = DB::transaction(function () use ($validated, $setting, $attempt) {
@@ -177,6 +172,10 @@ class PaymentNotificationController extends Controller
         $reference3 = $document['ReferenceArray'][2] ?? null;
 
         ['kind' => $kind, 'reference2' => $reference2] = $this->references->interpret($document['ServiceCode'] ?? null, $rawReference2, $setting);
+
+        if ($kind === 'missing_service_code') {
+            throw new RuntimeException("ServiceCode is required when Reference2 [{$rawReference2}] is not a barcode field.");
+        }
 
         if ($kind === 'unknown') {
             throw new RuntimeException("Reference [{$rawReference2}] is for a service this entity does not collect.");
