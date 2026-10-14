@@ -3,10 +3,12 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -40,6 +42,14 @@ class Invoice extends Model
 
     protected $guarded = [];
 
+    /**
+     * The raw GS1-128 string holds FNC1 control bytes that are not valid UTF-8,
+     * so serializing it breaks JSON responses (Inertia props, API payloads).
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['barcode_bytes'];
+
     protected function casts(): array
     {
         return [
@@ -59,6 +69,36 @@ class Invoice extends Model
     public function electronicPayments(): MorphMany
     {
         return $this->morphMany(ElectronicPayment::class, 'payable');
+    }
+
+    /**
+     * Payment statuses that still allow the payer to complete the transaction.
+     *
+     * @return array<int, string>
+     */
+    private static function openPaymentStatuses(): array
+    {
+        return collect(TransactionStatus::cases())
+            ->filter(fn (TransactionStatus $status) => $status->isOpen())
+            ->map(fn (TransactionStatus $status) => $status->value)
+            ->all();
+    }
+
+    /**
+     * Invoices with an electronic payment that started recently and has not
+     * settled yet. Payments left open longer than the grace period are
+     * considered abandoned.
+     */
+    public function scopeWithOpenElectronicPayment(Builder $query, int $graceHours = 24): void
+    {
+        $query->whereHas('electronicPayments', fn (Builder $payments) => $payments
+            ->whereIn('status', self::openPaymentStatuses())
+            ->where('updated_at', '>=', now()->subHours($graceHours)));
+    }
+
+    public function hasOpenElectronicPayment(int $graceHours = 24): bool
+    {
+        return static::query()->whereKey($this->getKey())->withOpenElectronicPayment($graceHours)->exists();
     }
 
     public function assessments(): MorphToMany

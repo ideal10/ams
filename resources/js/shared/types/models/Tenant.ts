@@ -8,8 +8,8 @@ export type Tenant = {
     department: string;
     identification_number: string;
     slogan: string;
-    image_url?: string | null;
     image_file?: File | null
+    signature_file?: File | null;
     address: string;
     email: string;
     website: string;

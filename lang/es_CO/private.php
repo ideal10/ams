@@ -2,6 +2,10 @@
 
 return [
 
+    'embed_login' => [
+        'invalid_token' => 'El enlace de acceso a este módulo no es válido o ya venció. Vuelve a abrir el módulo desde Financiero; si tu sesión expiró, inicia sesión de nuevo.',
+    ],
+
     'treasury' => [
         'property_tax_rate_setting_type' => [
             'property' => 'Predial',

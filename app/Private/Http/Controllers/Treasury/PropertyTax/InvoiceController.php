@@ -126,8 +126,13 @@ class InvoiceController extends Controller
     {
         $invoice->load('assessments.details', 'assessments.record');
 
+        $latestOwnerYear = $property->owners()->max('fiscal_year');
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
+            'owners' => $latestOwnerYear === null
+                ? []
+                : $property->owners()->where('fiscal_year', $latestOwnerYear)->orderBy('order')->get(),
             'invoice' => $invoice,
             'lookups' => $this->propertyTaxLookups(),
         ]);
@@ -171,6 +176,10 @@ class InvoiceController extends Controller
         if ($invoice->trashed()) {
             $invoice->restore();
         } else {
+            if ($error = $this->annulmentBlockedReason($invoice)) {
+                return back()->withErrors(['error' => $error]);
+            }
+
             $invoice->delete();
         }
 
@@ -179,8 +188,29 @@ class InvoiceController extends Controller
 
     public function destroy(Property $property, Invoice $invoice): RedirectResponse
     {
+        if ($error = $this->annulmentBlockedReason($invoice)) {
+            return back()->withErrors(['error' => $error]);
+        }
+
         $invoice->forceDelete();
 
         return redirect()->route(static::ROUTE_PREFIX.'.index', $property);
+    }
+
+    /**
+     * Paid invoices and invoices with a payment in progress cannot be annulled
+     * or deleted.
+     */
+    private function annulmentBlockedReason(Invoice $invoice): ?string
+    {
+        if ($invoice->paid_at !== null) {
+            return __('exceptions.private.treasury.property_tax.cannot_annul_paid_invoice');
+        }
+
+        if ($invoice->hasOpenElectronicPayment()) {
+            return __('exceptions.private.treasury.property_tax.cannot_annul_invoice_with_open_payment');
+        }
+
+        return null;
     }
 }

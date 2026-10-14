@@ -5,6 +5,7 @@ namespace App\Private\Services\Treasury;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
+use App\Private\Exceptions\Treasury\PropertyTaxOutstandingDebtException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
@@ -155,8 +156,10 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * The most recent pending (unpaid, unexpired, not annulled) invoice whose
-     * fiscal years overlap the given ones.
+     * The most recent pending (unpaid, not annulled) invoice whose fiscal years
+     * overlap the given ones. An invoice stays pending through its whole due
+     * date, when it has no due date, or while a recent electronic payment on it
+     * is still open (same rule as treasury:annul-expired-invoices).
      *
      * @param  array<int>  $years
      */
@@ -166,7 +169,10 @@ class PropertyTaxDocumentGenerationService
 
         return $property->invoices()
             ->whereNull('paid_at')
-            ->where('due_date', '>', $now)
+            ->where(fn ($query) => $query
+                ->whereNull('due_date')
+                ->orWhere('due_date', '>=', $now->copy()->startOfDay())
+                ->orWhere(fn ($open) => $open->withOpenElectronicPayment()))
             ->latest()
             ->get()
             ->first(fn (Invoice $invoice) => array_intersect($years, $invoice->years ?? []) !== []);
@@ -255,11 +261,15 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
-        if (! $skip_pending_overlap_check) {
-            $this->assertNoPendingInvoiceOverlap($property, $years, $now);
-        }
+        $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate, $now, $skip_pending_overlap_check) {
+            if (! $skip_pending_overlap_check) {
+                // Serialize concurrent generations for the same property so the
+                // overlap check and the insert cannot interleave.
+                Property::query()->whereKey($property->id)->lockForUpdate()->first();
 
-        $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate) {
+                $this->assertNoPendingInvoiceOverlap($property, $years, $now);
+            }
+
             $consecutive = Invoice::nextConsecutive();
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);
@@ -771,7 +781,24 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * @param  array{purpose?: string|null}  $attrs
+     * The total the property currently owes, calculated without persisting.
+     *
+     * @throws PropertyTaxCalculationException
+     */
+    public function outstandingDebtForProperty(Property $property, ?CarbonInterface $now = null): Money
+    {
+        return array_reduce(
+            $this->calculation_service->calculate(property: $property, now: $now),
+            fn (Money $carry, Assessment $assessment) => $carry->add($assessment->total),
+            MoneyFactory::zero(),
+        );
+    }
+
+    /**
+     * @param  array{purpose?: string|null, cash_receipt_number?: string|null}  $attrs
+     *
+     * @throws PropertyTaxCalculationException
+     * @throws PropertyTaxOutstandingDebtException
      */
     public function createClearanceCertificateForProperty(
         Property $property,
@@ -780,12 +807,22 @@ class PropertyTaxDocumentGenerationService
     ): ClearanceCertificate {
         $now ??= Carbon::now();
 
+        $debt = $this->outstandingDebtForProperty($property, $now);
+
+        if ($debt->isPositive()) {
+            throw new PropertyTaxOutstandingDebtException(
+                'exceptions.private.treasury.property_tax.clearance_with_outstanding_debt',
+                ['total' => MoneyFactory::toDecimalString($debt)],
+            );
+        }
+
         return DB::transaction(function () use ($property, $attrs, $now) {
             return ClearanceCertificate::create([
                 'property_id' => $property->id,
                 'consecutive' => ClearanceCertificate::nextConsecutive(),
                 'valid_until' => $now->copy()->endOfYear(),
                 'purpose' => $attrs['purpose'] ?? null,
+                'cash_receipt_number' => $attrs['cash_receipt_number'] ?? null,
                 'ip' => request()?->ip(),
             ]);
         });

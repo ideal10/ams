@@ -4,6 +4,7 @@ namespace App\Private\Services\Financiero;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * HTTP client for financiero's own exposed API (the `api/*.php` endpoints),
@@ -20,9 +21,24 @@ class FinancieroApiClient
     protected function http(): PendingRequest
     {
         $config = config('services.financiero');
-        $baseUrl = "{$config['scheme']}://{$config['host']}:{$config['port']}/api";
+        $baseUrl = "{$config['scheme']}://{$this->tenantHost($config['host'])}:{$config['port']}/api";
 
         return Http::baseUrl($baseUrl)->timeout(self::TIMEOUT_SECONDS)->withToken(tenant()->financiero_api_token);
+    }
+
+    /**
+     * Financiero identifies the tenant by the first label of the Host header,
+     * so the configured Financiero host is prefixed with the tenant's subdomain.
+     */
+    protected function tenantHost(string $financieroHost): string
+    {
+        $domain = tenant()->domains()->value('domain');
+
+        if (blank($domain)) {
+            throw new RuntimeException('The tenant has no domain to identify it to Financiero.');
+        }
+
+        return explode('.', $domain)[0].'.'.$financieroHost;
     }
 
     public function post(string $path, array $data = []): array

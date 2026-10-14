@@ -68,6 +68,15 @@ const availableTypes = ['ecollect', 'wompi'];
 
             <div class="mb-3 row">
                 <div class="col-md-6">
+                    <label for="ica_service_code" class="form-label">ICA Service Code (optional)</label>
+                    <input type="text" id="ica_service_code" class="form-control" :class="{ 'is-invalid': form.errors.ica_service_code }" v-model="form.ica_service_code">
+                    <p class="invalid-feedback">{{ form.errors.ica_service_code }}</p>
+                    <div class="form-text">Service code eCollect uses for Industry and Commerce tax. Leave blank to serve property tax only.</div>
+                </div>
+            </div>
+
+            <div class="mb-3 row">
+                <div class="col-md-6">
                     <label for="api_key" class="form-label">API Key</label>
                     <input type="password" id="api_key" class="form-control" :class="{ 'is-invalid': form.errors.api_key }" v-model="form.api_key" required autocomplete="new-password">
                     <p class="invalid-feedback">{{ form.errors.api_key }}</p>

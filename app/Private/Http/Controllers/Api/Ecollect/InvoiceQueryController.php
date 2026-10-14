@@ -2,38 +2,48 @@
 
 namespace App\Private\Http\Controllers\Api\Ecollect;
 
+use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
+use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * "Consulta de Factura" — eCollect ERP Agent's GetRecordsForPayment.
+ *
+ * A reference whose `ServiceCode` is the tenant's ICA service code is looked
+ * up in Financiero's ICA liquidations; anything else is a property tax invoice.
  */
 class InvoiceQueryController extends Controller
 {
     public function __construct(
-        protected EcollectAgentInvoiceLookupService $invoices
+        protected EcollectAgentInvoiceLookupService $invoices,
+        protected EcollectAgentIcaLookupService $icaPayments,
     ) {}
 
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'ReferenceArray' => 'required|array|min:1',
+            'ReferenceArray.*.EntityCode' => 'nullable|string',
             'ReferenceArray.*.Reference1' => 'nullable|string',
             'ReferenceArray.*.Reference2' => 'nullable|string',
+            'ReferenceArray.*.Reference3' => 'nullable|string',
+            'ReferenceArray.*.ServiceCode' => 'nullable|string',
         ]);
 
         try {
+            $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
+
             $records = collect($validated['ReferenceArray'])
-                ->flatMap(fn (array $reference) => $this->invoices->resolve(
-                    $reference['Reference1'] ?? null,
-                    $reference['Reference2'] ?? null,
-                ))
-                ->unique('id')
-                ->map(fn (Invoice $invoice) => $this->toRecord($invoice))
+                ->filter(fn (array $reference) => $this->isForThisEntity($reference, $setting))
+                ->flatMap(fn (array $reference) => $this->recordsFor($reference, $setting))
                 ->values();
 
             return response()->json([
@@ -45,11 +55,44 @@ class InvoiceQueryController extends Controller
         }
     }
 
-    private function toRecord(Invoice $invoice): array
+    /**
+     * A reference naming another entity is not ours to answer.
+     *
+     * @param  array<string, mixed>  $reference
+     */
+    private function isForThisEntity(array $reference, ?ElectronicPaymentSetting $setting): bool
+    {
+        return blank($reference['EntityCode'] ?? null)
+            || $setting === null
+            || $reference['EntityCode'] === $setting->entity_code;
+    }
+
+    /**
+     * @param  array<string, mixed>  $reference
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function recordsFor(array $reference, ?ElectronicPaymentSetting $setting)
+    {
+        $isIca = filled($setting?->ica_service_code) && ($reference['ServiceCode'] ?? null) === $setting->ica_service_code;
+
+        if ($isIca) {
+            return $this->icaPayments
+                ->resolve($reference['Reference1'] ?? null, $reference['Reference2'] ?? null, $reference['Reference3'] ?? null)
+                ->map(fn (IcaPayment $payment) => $this->toIcaRecord($payment, $setting));
+        }
+
+        return $this->invoices
+            ->resolve($reference['Reference1'] ?? null, $reference['Reference2'] ?? null)
+            ->unique('id')
+            ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $setting));
+    }
+
+    private function toRecord(Invoice $invoice, ?ElectronicPaymentSetting $setting): array
     {
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
+            ...$this->entityFields($setting?->service_code, $setting),
             'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
@@ -61,5 +104,45 @@ class InvoiceQueryController extends Controller
             'ValueDateArray' => [MoneyFactory::toWholeUnitDecimalString($invoice->amount)],
             'SrvCurrency' => 'COP',
         ];
+    }
+
+    /**
+     * Financiero reports no due date for an ICA liquidation, and its interest
+     * is fixed when it is liquidated, so the installment can be paid for its
+     * stated value until the end of the current year.
+     */
+    private function toIcaRecord(IcaPayment $payment, ?ElectronicPaymentSetting $setting): array
+    {
+        $value = MoneyFactory::toWholeUnitDecimalString($payment->amount);
+
+        return [
+            ...$this->entityFields($setting->ica_service_code, $setting),
+            'ReferenceArray' => [
+                $payment->taxpayer_identification,
+                (string) $payment->financiero_liquidation_id,
+                (string) $payment->installment,
+            ],
+            'ItemArray' => [[
+                'ItemCode' => '00',
+                'ItemDesc' => "Industria y Comercio {$payment->fiscal_year} cuota {$payment->installment} de {$payment->installments}",
+                'FlagDbCr' => '0',
+                'ItemValue' => $value,
+            ]],
+            'MaxDateArray' => [now()->endOfYear()->format('Y-m-d\TH:i:s')],
+            'ValueDateArray' => [$value],
+            'SrvCurrency' => 'COP',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function entityFields(?string $serviceCode, ?ElectronicPaymentSetting $setting): array
+    {
+        return array_filter([
+            'EntityCode' => $setting?->entity_code,
+            'ServiceCode' => $serviceCode,
+            'FlagDbCr' => '0',
+        ], fn ($value) => filled($value));
     }
 }

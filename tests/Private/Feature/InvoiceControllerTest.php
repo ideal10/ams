@@ -2,8 +2,11 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\PrivateUser;
+use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\InterestRate;
+use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -13,6 +16,7 @@ use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
@@ -205,6 +209,121 @@ class InvoiceControllerTest extends TenantTestCase
             ->has('lookups.fiscalUnitRanges')
             ->where('invoice.assessments.0.details.0.type', 'property')
         );
+    }
+
+    public function test_show_includes_the_property_registration_data_and_current_owners(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025, 'name' => 'Dueño Antiguo'])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'name' => 'Dueño Vigente'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'address' => 'Calle 1 # 2-3'])
+            ->create(['registration_number' => '50C-123456']);
+
+        $invoice = Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => Invoice::nextConsecutive(),
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(10),
+            'ip' => '127.0.0.1',
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.invoices.show', ['property' => $property->id, 'invoice' => $invoice->id]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('treasury/properties/invoices/Show')
+                ->where('property.registration_number', '50C-123456')
+                ->where('property.cadastral_code', $property->cadastral_code)
+                ->where('property.latest_record.address', 'Calle 1 # 2-3')
+                ->has('owners', 1)
+                ->where('owners.0.name', 'Dueño Vigente')
+            );
+    }
+
+    private function makeBareInvoice(Property $property, array $attributes = []): Invoice
+    {
+        return Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => Invoice::nextConsecutive(),
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(10),
+            'ip' => '127.0.0.1',
+            ...$attributes,
+        ]);
+    }
+
+    public function test_an_unpaid_invoice_can_be_annulled_and_restored(): void
+    {
+        Queue::fake();
+        $property = PropertyFactory::new()->create();
+        $invoice = $this->makeBareInvoice($property);
+        $url = route('private.treasury.properties.invoices.trashed_toggle', [$property->id, $invoice->id]);
+
+        $this->actingAs($this->user, 'private')->patch($url)->assertSessionHasNoErrors();
+        $this->assertSoftDeleted($invoice);
+
+        $this->actingAs($this->user, 'private')->patch($url)->assertSessionHasNoErrors();
+        $this->assertNotSoftDeleted($invoice);
+    }
+
+    public function test_a_paid_invoice_cannot_be_annulled(): void
+    {
+        Queue::fake();
+        $property = PropertyFactory::new()->create();
+        $invoice = $this->makeBareInvoice($property, ['paid_at' => now()]);
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.invoices.trashed_toggle', [$property->id, $invoice->id]))
+            ->assertSessionHasErrors('error');
+
+        $this->assertNotSoftDeleted($invoice);
+    }
+
+    public function test_a_paid_invoice_cannot_be_deleted(): void
+    {
+        Queue::fake();
+        $property = PropertyFactory::new()->create();
+        $invoice = $this->makeBareInvoice($property, ['paid_at' => now()]);
+
+        $this->actingAs($this->user, 'private')
+            ->delete(route('private.treasury.properties.invoices.destroy', [$property->id, $invoice->id]))
+            ->assertSessionHasErrors('error');
+
+        $this->assertModelExists($invoice);
+    }
+
+    public function test_an_invoice_with_a_payment_in_progress_cannot_be_annulled_but_an_abandoned_one_can(): void
+    {
+        Queue::fake();
+        $property = PropertyFactory::new()->create();
+        $inProgress = $this->makeBareInvoice($property);
+        $abandoned = $this->makeBareInvoice($property);
+
+        foreach ([[$inProgress, now()], [$abandoned, now()->subDays(3)]] as [$invoice, $updatedAt]) {
+            $payment = ElectronicPayment::create([
+                'status' => TransactionStatus::PROCESSING,
+                'amount' => 1000,
+                'currency' => 'COP',
+                'payable_id' => $invoice->id,
+                'payable_type' => Invoice::class,
+            ]);
+            $payment->timestamps = false;
+            $payment->forceFill(['updated_at' => $updatedAt])->save();
+        }
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.invoices.trashed_toggle', [$property->id, $inProgress->id]))
+            ->assertSessionHasErrors('error');
+        $this->assertNotSoftDeleted($inProgress);
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.invoices.trashed_toggle', [$property->id, $abandoned->id]))
+            ->assertSessionHasNoErrors();
+        $this->assertSoftDeleted($abandoned);
     }
 
     /**

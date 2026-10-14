@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.24] - 2026-10-14
+
+feat(ecollect): add ICA payments and paz y salvo cash receipts
+
+- IcaPayment payable for electronic ICA payments, an optional ICA service code on eCollect settings and ICA payments posted as cash receipts in Financiero.
+- eCollect serves ICA installments and verifies NotifyPayments.
+- Paz y salvo form warns about debt and records and validates the cash receipt; admin saves tenant logo and signature uploads.
+
 ## [0.2.23] - 2026-10-12
 
 refactor(dfu): review fixes, legacy timestamps and rural law cap exclusion

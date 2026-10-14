@@ -4,10 +4,19 @@ import type { InertiaForm } from '@inertiajs/vue3';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
 
-const { form, databaseCredentials } = defineProps<{
+const { form, databaseCredentials, logo, signature } = defineProps<{
     form: InertiaForm<Tenant>,
-    databaseCredentials?: DatabaseCredentials
+    databaseCredentials?: DatabaseCredentials,
+    logo?: string | null,
+    signature?: string | null
 }>();
+
+// Inertia only submits fields present in the form's defaults, and neither
+// Create nor Edit seed the form with these (they aren't model attributes),
+// so without this the files are silently dropped from every request
+// regardless of whether one was picked.
+form.defaults('image_file', form.image_file ?? null);
+form.defaults('signature_file', form.signature_file ?? null);
 
 const imagePreview = computed(() => {
     return form.image_file ? URL.createObjectURL(form.image_file) : null
@@ -21,6 +30,25 @@ function setFormImageFile(event: Event) {
     } else {
         form.image_file = null;
     }
+}
+
+const signaturePreview = computed(() => {
+    return form.signature_file ? URL.createObjectURL(form.signature_file) : null
+});
+
+function setFormSignatureFile(event: Event) {
+    if (!event.target) return;
+    const target = event.target as HTMLInputElement;
+    if (target.files && target.files.length > 0) {
+        form.signature_file = target.files[0];
+    } else {
+        form.signature_file = null;
+    }
+}
+
+function removeSignature() {
+    form.signature_file = null;
+    (document.getElementById('signature') as HTMLInputElement).value = '';
 }
 
 function removeDomain(index: number) {
@@ -157,8 +185,8 @@ function removeImage() {
                 <label for="image" class="form-label mb-3">Image</label>
 
                 <div class="mb-4 d-flex justify-content-around">
-                    <div v-if="form.image_url">
-                        <img class="img-thumbnail d-block" :src="form.image_url" width="192" height="192">
+                    <div v-if="logo">
+                        <img class="img-thumbnail d-block" :src="logo" width="192" height="192">
                         <p class="px-1 form-text">Current Image</p>
                     </div>
 
@@ -168,8 +196,29 @@ function removeImage() {
                     </div>
                 </div>
 
-                <input class="form-control mb-3" id="image" @input="setFormImageFile" type="file" accept="image/png">
+                <input class="form-control mb-3" :class="{ 'is-invalid': form.errors.image_file }" id="image" @input="setFormImageFile" type="file" accept="image/png,image/jpeg">
+                <p class="invalid-feedback">{{ form.errors.image_file }}</p>
                 <button type="button" class="btn btn-danger mb-3" @click="removeImage()">Remove Image</button>
+            </div>
+
+            <div class="mb-3">
+                <label for="signature" class="form-label mb-3">Signature</label>
+
+                <div class="mb-4 d-flex justify-content-around">
+                    <div v-if="signature">
+                        <img class="img-thumbnail d-block" :src="signature" width="192" height="192">
+                        <p class="px-1 form-text">Current Signature</p>
+                    </div>
+
+                    <div v-if="signaturePreview">
+                        <img class="img-thumbnail d-block" :src="signaturePreview" width="192" height="192">
+                        <p class="px-1 form-text">New Signature</p>
+                    </div>
+                </div>
+
+                <input class="form-control mb-3" :class="{ 'is-invalid': form.errors.signature_file }" id="signature" @input="setFormSignatureFile" type="file" accept="image/png,image/jpeg">
+                <p class="invalid-feedback">{{ form.errors.signature_file }}</p>
+                <button type="button" class="btn btn-danger mb-3" @click="removeSignature()">Remove Signature</button>
             </div>
         </div>
     </form>

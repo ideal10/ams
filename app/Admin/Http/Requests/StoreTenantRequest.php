@@ -19,7 +19,8 @@ class StoreTenantRequest extends FormRequest
             'department' => 'required|string',
             'identification_number' => 'required|string', // regex:/^\d{9}(-\d)?$/
             'slogan' => 'required|string',
-            'image_file' => 'nullable|file|image',
+            'image_file' => 'nullable|file|mimes:png,jpg,jpeg',
+            'signature_file' => 'nullable|file|mimes:png,jpg,jpeg',
             'address' => 'required|string',
             'email' => 'required|email',
             'website' => 'required|url',

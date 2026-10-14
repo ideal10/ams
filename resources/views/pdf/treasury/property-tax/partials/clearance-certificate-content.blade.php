@@ -41,6 +41,10 @@
                     {{ $clearanceCertificate->valid_until?->locale('es')->isoFormat('D \d\e MMMM \d\e YYYY') }}.
                     No se genera cobro por valorización para la vigencia actual ni vigencias anteriores.
                 </p>
+                @if($clearanceCertificate->cash_receipt_number)
+                    <p class="fs-2">Recibo de Caja No. {{ $clearanceCertificate->cash_receipt_number }}</p>
+                @endif
+
                 @if($clearanceCertificate->purpose)
                     <p class="fs-2">Válido para: {{ $clearanceCertificate->purpose }}</p>
                 @endif

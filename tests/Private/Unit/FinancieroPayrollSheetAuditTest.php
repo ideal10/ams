@@ -23,7 +23,8 @@ class FinancieroPayrollSheetAuditTest extends TenantTestCase
 
         Http::assertSent(function ($request) {
             $config = config('services.financiero');
-            $expectedUrl = "{$config['scheme']}://{$config['host']}:{$config['port']}/api/payroll-sheet-audit";
+            $subdomain = explode('.', $this->tenant->domains()->value('domain'))[0];
+            $expectedUrl = "{$config['scheme']}://{$subdomain}.{$config['host']}:{$config['port']}/api/payroll-sheet-audit";
 
             return $request->url() === $expectedUrl
                 && $request['accion'] === 'Void'

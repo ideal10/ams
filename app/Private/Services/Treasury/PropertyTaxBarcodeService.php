@@ -26,7 +26,7 @@ class PropertyTaxBarcodeService
      */
     public function generate(int $consecutive, Money $amount, CarbonInterface $due_date): ?array
     {
-        $config = $this->barcode_configuration->get() ?? (tenant()->codigosbarras === null ? null : (object) tenant()->codigosbarras);
+        $config = $this->barcode_configuration->get();
 
         if ($config === null) {
             return null;

@@ -5,6 +5,7 @@ namespace Tests\Private\Unit;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
@@ -163,5 +164,48 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         PostElectronicPaymentVoucher::dispatchSync($payment);
 
         Http::assertNothingSent();
+    }
+
+    public function test_posts_an_ica_installment_and_keeps_the_receipt_id(): void
+    {
+        Http::fake(['*/ica-electronic-payment-voucher' => Http::response(['ok' => true, 'already_processed' => false, 'id_recibos' => 48136])]);
+
+        $ica = IcaPayment::factory()->create(['financiero_liquidation_id' => 700001, 'installment' => 2, 'installments' => 3, 'amount' => 400000]);
+        $payment = ElectronicPayment::create([
+            'status' => 'succeeded',
+            'provider' => 'ecollect',
+            'amount' => 400000,
+            'currency' => 'COP',
+            'payable_id' => $ica->id,
+            'payable_type' => IcaPayment::class,
+        ]);
+
+        $this->assertTrue(app(FinancieroElectronicPaymentVoucher::class)->post($payment));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'ica-electronic-payment-voucher')
+            && $request['electronic_payment_id'] === $payment->id
+            && $request['id_industria'] === 700001
+            && $request['installment'] === 2
+            && $request['amount'] === '400000.00'
+            && array_key_exists('debit_account', $request->data()));
+        $this->assertSame(48136, $ica->fresh()->financiero_receipt_id);
+    }
+
+    public function test_throws_when_financiero_rejects_an_ica_voucher(): void
+    {
+        Http::fake(['*/ica-electronic-payment-voucher' => Http::response(['error' => 'not open'], 409)]);
+
+        $ica = IcaPayment::factory()->create();
+        $payment = ElectronicPayment::create([
+            'status' => 'succeeded',
+            'amount' => 1000000,
+            'currency' => 'COP',
+            'payable_id' => $ica->id,
+            'payable_type' => IcaPayment::class,
+        ]);
+
+        $this->expectException(RequestException::class);
+
+        app(FinancieroElectronicPaymentVoucher::class)->post($payment);
     }
 }

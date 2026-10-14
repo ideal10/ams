@@ -21,6 +21,7 @@ class StoreElectronicPaymentSettingRequest extends FormRequest
             'entity_code' => ['required_if:type,ecollect', 'string'],
             'api_key' => ['required_if:type,ecollect', 'string'],
             'service_code' => ['required_if:type,ecollect', 'string'],
+            'ica_service_code' => ['nullable', 'string'],
             'public_key' => ['required_if:type,wompi', 'string'],
             'private_key' => ['required_if:type,wompi', 'string'],
             'integrity_secret' => ['required_if:type,wompi', 'string'],
