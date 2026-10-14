@@ -634,6 +634,20 @@ They are used in three places:
   `ServiceCode` is unrelated to the setting's `service_code`, the `SrvCode`
   of eCollect's checkout API, e.g. `1001`.)
 
+#### `Reference2` is the barcode's `8020` field
+
+`Reference2` arrives as the invoice barcode's `8020` field, e.g.
+`010000042111005001`: characters 1-2 are the service code (`01` property tax,
+`02` ICA, or the setting's overrides), characters 3-9 the 7-digit consecutive
+(`0000042` is invoice 42; for ICA, Financiero's liquidation number), and the
+rest is ignored for now. `EcollectAgentReference` does the reading for both
+endpoints; the service code in the field wins over the request's
+`ServiceCode`, and a code that is neither of the two means this entity does
+not collect it (`NO_RECORDS` on the query, a rejection on the notification).
+A `Reference2` that is not at least 9 digits (a plain consecutive) is used as
+is, with the request's `ServiceCode` choosing the kind and property tax as the
+default.
+
 #### Industry and Commerce Tax (ICA) over the same endpoints
 
 A document whose `ServiceCode` equals the ICA service code (`02` unless

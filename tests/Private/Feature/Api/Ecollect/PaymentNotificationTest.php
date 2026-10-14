@@ -472,4 +472,38 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertNotNull($invoice->fresh()->paid_at);
         $this->assertSame(0, IcaPayment::count());
     }
+
+    public function test_the_8020_barcode_field_in_reference2_pays_the_property_tax_invoice(): void
+    {
+        $this->fakeFinanciero();
+        $invoice = $this->makeInvoice('900123456', 42);
+
+        $response = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-050', '900123456', '010000042111005001'));
+
+        $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
+        $this->assertNotNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_the_8020_barcode_field_with_the_ica_code_pays_the_ica_installment(): void
+    {
+        $this->fakeFinanciero([$this->icaLiquidation()]);
+
+        $request = $this->notifyRequest('TICKET-ICA-050', '900555111', '020700001111005001', 1000000);
+
+        $this->assertSame('SUCCESS', app(PaymentNotificationController::class)->store($request)->getData(true)['ReturnCode']);
+        $this->assertSame(700001, IcaPayment::firstOrFail()->financiero_liquidation_id);
+    }
+
+    public function test_a_barcode_field_for_another_service_is_rejected(): void
+    {
+        $this->fakeFinanciero();
+        $invoice = $this->makeInvoice('900123456', 42);
+
+        $response = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-051', '900123456', '090000042111005001'));
+
+        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
+        $this->assertNull($invoice->fresh()->paid_at);
+    }
 }

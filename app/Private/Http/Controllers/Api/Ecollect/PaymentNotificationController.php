@@ -8,6 +8,7 @@ use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -43,6 +44,7 @@ class PaymentNotificationController extends Controller
     public function __construct(
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
+        protected EcollectAgentReference $references,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -171,10 +173,16 @@ class PaymentNotificationController extends Controller
      */
     private function resolveDocument(array $document, ElectronicPaymentSetting $setting): Model
     {
-        [$reference1, $reference2] = $document['ReferenceArray'];
+        [$reference1, $rawReference2] = $document['ReferenceArray'];
         $reference3 = $document['ReferenceArray'][2] ?? null;
 
-        if (($document['ServiceCode'] ?? null) === $setting->icaServiceCode()) {
+        ['kind' => $kind, 'reference2' => $reference2] = $this->references->interpret($document['ServiceCode'] ?? null, $rawReference2, $setting);
+
+        if ($kind === 'unknown') {
+            throw new RuntimeException("Reference [{$rawReference2}] is for a service this entity does not collect.");
+        }
+
+        if ($kind === 'ica') {
             return $this->icaPayments->resolve($reference1, $reference2, $reference3)->first()
                 ?? throw new RuntimeException("No matching ICA installment for reference [{$reference1}, {$reference2}, {$reference3}].");
         }

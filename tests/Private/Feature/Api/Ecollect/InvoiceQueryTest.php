@@ -317,4 +317,42 @@ class InvoiceQueryTest extends TenantTestCase
 
         $this->assertSame('SUCCESS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
     }
+
+    public function test_reference2_as_the_8020_barcode_field_finds_the_property_tax_invoice(): void
+    {
+        $this->makeInvoice('900123456', 42);
+
+        $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '010000042111005001']]]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('SUCCESS', $data['ReturnCode']);
+        $this->assertSame(['900123456', '42'], $data['RecordsArray'][0]['ReferenceArray']);
+    }
+
+    public function test_reference2_as_the_8020_barcode_field_with_the_ica_code_looks_up_the_liquidation(): void
+    {
+        $this->configureEcollect(icaServiceCode: null);
+        $this->fakeIcaLiquidations([$this->icaLiquidation()]);
+
+        $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '020700001111005001']]]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('SUCCESS', $data['ReturnCode']);
+        $this->assertSame('02', $data['RecordsArray'][0]['ServiceCode']);
+        Http::assertSent(fn ($request) => (string) $request['id_industria'] === '700001');
+    }
+
+    public function test_a_barcode_field_for_another_service_gets_no_records(): void
+    {
+        $this->configureEcollect(icaServiceCode: null);
+        $this->makeInvoice('900123456', 42);
+        Http::fake();
+
+        $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '090000042111005001']]]);
+
+        $this->assertSame('NO_RECORDS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
+        Http::assertNothingSent();
+    }
 }

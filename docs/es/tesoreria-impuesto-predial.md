@@ -638,6 +638,20 @@ Se usan en tres lugares:
   tiene relación con el `service_code` del setting, el `SrvCode` de la API de
   checkout de eCollect, p. ej. `1001`.)
 
+#### `Reference2` es el campo `8020` del código de barras
+
+`Reference2` llega como el campo `8020` del código de barras de la factura,
+p. ej. `010000042111005001`: los caracteres 1-2 son el código de servicio
+(`01` predial, `02` ICA, o las sobrescrituras del setting), los caracteres
+3-9 el consecutivo de 7 dígitos (`0000042` es la factura 42; en ICA, el
+número de liquidación de Financiero), y el resto se ignora por ahora.
+`EcollectAgentReference` lo lee para ambos endpoints; el código de servicio
+del campo prevalece sobre el `ServiceCode` de la solicitud, y un código que
+no sea ninguno de los dos significa que esta entidad no lo recauda
+(`NO_RECORDS` en la consulta, rechazo en la notificación). Un `Reference2` de
+menos de 9 dígitos (un consecutivo simple) se usa tal cual, con el
+`ServiceCode` de la solicitud eligiendo el tipo y predial por defecto.
+
 #### Impuesto de Industria y Comercio (ICA) por los mismos endpoints
 
 Un documento cuyo `ServiceCode` es el código de servicio de ICA (`02` salvo

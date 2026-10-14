@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,7 @@ class InvoiceQueryController extends Controller
     public function __construct(
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
+        protected EcollectAgentReference $references,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -87,16 +89,20 @@ class InvoiceQueryController extends Controller
      */
     private function recordsFor(array $reference, ?ElectronicPaymentSetting $setting)
     {
-        $isIca = $setting !== null && ($reference['ServiceCode'] ?? null) === $setting->icaServiceCode();
+        ['kind' => $kind, 'reference2' => $reference2] = $this->references->interpret($reference['ServiceCode'] ?? null, $reference['Reference2'] ?? null, $setting);
 
-        if ($isIca) {
+        if ($kind === 'unknown') {
+            return collect();
+        }
+
+        if ($kind === 'ica') {
             return $this->icaPayments
-                ->resolve($reference['Reference1'] ?? null, $reference['Reference2'] ?? null, $reference['Reference3'] ?? null)
+                ->resolve($reference['Reference1'] ?? null, $reference2, $reference['Reference3'] ?? null)
                 ->map(fn (IcaPayment $payment) => $this->toIcaRecord($payment, $setting));
         }
 
         return $this->invoices
-            ->resolve($reference['Reference1'] ?? null, $reference['Reference2'] ?? null)
+            ->resolve($reference['Reference1'] ?? null, $reference2)
             ->unique('id')
             ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $setting));
     }
