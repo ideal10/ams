@@ -10,6 +10,7 @@ export type ElectronicPaymentSetting = Timestamps & SoftDeletes & {
     entity_code?: string;
     api_key?: string;
     service_code?: string;
+    property_tax_service_code?: string | null;
     ica_service_code?: string | null;
     public_key?: string;
     private_key?: string;

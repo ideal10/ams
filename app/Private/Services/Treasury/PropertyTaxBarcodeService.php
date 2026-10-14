@@ -2,6 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Services\Financiero\Treasury\FinancieroBarcodeConfiguration;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
@@ -16,9 +17,16 @@ use Money\Money;
  * product AMS integrates with through the Financiero bridge
  * (FinancieroBarcodeConfiguration). chr(241) is the FNC1 separator required by the GS1-128
  * symbology.
+ *
+ * The `8020` segment is the 2-digit eCollect ERP Agent service code (`01` is
+ * property tax, `02` is ICA) followed by the 7-digit consecutive, so eCollect
+ * can tell which document a scanned barcode pays. The tenant's eCollect
+ * setting can override the property tax code.
  */
 class PropertyTaxBarcodeService
 {
+    private ?string $service_code = null;
+
     public function __construct(protected FinancieroBarcodeConfiguration $barcode_configuration) {}
 
     /**
@@ -32,7 +40,17 @@ class PropertyTaxBarcodeService
             return null;
         }
 
-        return $this->fromConfig($config, $consecutive, $amount, $due_date);
+        return $this->fromConfig($config, $consecutive, $amount, $due_date, $this->serviceCode());
+    }
+
+    /**
+     * The tenant's property tax service code, looked up once per service.
+     */
+    private function serviceCode(): string
+    {
+        return $this->service_code ??= app(ElectronicPaymentService::class)
+            ->latestSettingForType('ecollect')?->propertyTaxServiceCode()
+            ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE;
     }
 
     /**
@@ -41,7 +59,7 @@ class PropertyTaxBarcodeService
      * @param  object{codigo: string, codini: string, tipo_barras: int|string}  $config
      * @return array{raw: string, human: string}
      */
-    public function fromConfig(object $config, int $consecutive, Money $amount, CarbonInterface $due_date): array
+    public function fromConfig(object $config, int $consecutive, Money $amount, CarbonInterface $due_date, string $service_code = ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE): array
     {
         // Round up to whole currency units, matching v0.1's Round::pesos()
         // (ceil), which is applied to the liquidation total before it ever
@@ -49,12 +67,14 @@ class PropertyTaxBarcodeService
         // toWholeUnitDecimalString().
         $amount = (int) MoneyFactory::toWholeUnitDecimalString($amount);
 
-        $raw = \chr(241).$config->codini.$config->codigo.'802001'.
+        $service_code = \str_pad(\substr($service_code, 0, 2), 2, '0', STR_PAD_LEFT);
+
+        $raw = \chr(241).$config->codini.$config->codigo.'8020'.$service_code.
             \sprintf('%07d', $consecutive).'111005001'.
             \chr(241).'3900'.\sprintf('%010d', $amount).
             \chr(241).'96'.$due_date->format('Ymd');
 
-        $human = '('.$config->codini.')'.$config->codigo.'(8020)01'.
+        $human = '('.$config->codini.')'.$config->codigo.'(8020)'.$service_code.
             \sprintf('%07d', $consecutive).'111005001'.
             '(3900)'.\sprintf('%010d', $amount).
             '(96)'.$due_date->format('Ymd');

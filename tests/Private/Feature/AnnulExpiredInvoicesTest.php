@@ -4,11 +4,13 @@ namespace Tests\Private\Feature;
 
 use App\Models\Tenant;
 use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\TenantFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TenantTestCase;
 
@@ -49,6 +51,19 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
         $this->assertSoftDeleted('property_tax_invoices', ['id' => $dueYesterday->id]);
 
         Carbon::setTestNow();
+    }
+
+    public function test_annulled_invoices_are_queued_to_annul_their_financiero_liquidation(): void
+    {
+        Queue::fake();
+
+        $expired = $this->invoice(now()->subDays(3));
+        $this->invoice(now()->addDays(3));
+
+        $this->annul();
+
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 1);
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === $expired->consecutive);
     }
 
     public function test_invoice_with_a_recent_open_electronic_payment_is_kept(): void

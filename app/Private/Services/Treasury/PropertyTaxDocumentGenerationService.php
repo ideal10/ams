@@ -7,6 +7,7 @@ use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Private\Exceptions\Treasury\PropertyTaxOutstandingDebtException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
@@ -288,6 +289,8 @@ class PropertyTaxDocumentGenerationService
         });
 
         $invoice->assessments()->attach($assessments);
+
+        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
         return $invoice;
     }

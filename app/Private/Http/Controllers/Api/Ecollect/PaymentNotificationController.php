@@ -8,13 +8,14 @@ use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
-use App\Private\Services\Treasury\EcollectElectronicPaymentService;
+use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,11 +26,14 @@ use Throwable;
 /**
  * "Pago de Factura" — eCollect ERP Agent's NotifyPayments.
  *
- * The endpoint is unauthenticated (eCollect does not sign these calls), so a
- * notification is only acted on once eCollect itself confirms the TicketId
- * is a paid transaction for the reported value. eCollect retries this call
- * on any non-SUCCESS response, so a ticket already recorded short-circuits
- * rather than reprocessing the payment.
+ * The endpoint is unauthenticated (eCollect does not sign these calls).
+ * eCollect retries this call on any non-SUCCESS response, so a ticket
+ * already recorded short-circuits rather than reprocessing the payment.
+ *
+ * Every notification is kept as an `ElectronicPayment` for audit, rejected
+ * ones included (status `error`, or `declined` for a non-OK `TranState`, with
+ * the reason in its service data). A rejected one has no payable; when the
+ * notification is accepted, that row becomes the first document's payment.
  *
  * A document whose `ServiceCode` is the tenant's ICA service code settles
  * an installment of a Financiero ICA liquidation; anything else is a
@@ -40,12 +44,12 @@ class PaymentNotificationController extends Controller
     public function __construct(
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
+        protected EcollectAgentReference $references,
     ) {}
 
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'EntityCode' => 'required|string',
             'TicketId' => 'required|string',
             'TrazabilityCode' => 'nullable|string',
             'TransValue' => 'required|numeric',
@@ -57,22 +61,21 @@ class PaymentNotificationController extends Controller
             'DocumentsArray.*.ReferenceArray' => 'required|array|min:2',
         ]);
 
-        try {
-            if ($this->isRecorded($validated['TicketId'])) {
-                return $this->respond('SUCCESS');
-            }
+        if ($this->isRecorded($validated['TicketId'])) {
+            return $this->respond('SUCCESS');
+        }
 
-            $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect')
-                ?? throw new RuntimeException('The tenant has no active eCollect setting.');
+        $attempt = $this->recordAttempt($validated);
+
+        try {
+            // Optional: without a setting the default service codes apply.
+            $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 
             if (($validated['TranState'] ?? 'OK') !== 'OK') {
-                throw new RuntimeException("Notification TranState is {$validated['TranState']}, not OK.");
+                throw new \DomainException("Notification TranState is {$validated['TranState']}, not OK.");
             }
 
-            $verification = app(EcollectElectronicPaymentService::class, ['settings' => $setting])
-                ->verifyAgentNotification($validated);
-
-            $returnCode = DB::transaction(function () use ($validated, $setting, $verification) {
+            $returnCode = DB::transaction(function () use ($validated, $setting, $attempt) {
                 if ($this->isRecorded($validated['TicketId'])) {
                     return 'SUCCESS';
                 }
@@ -82,17 +85,25 @@ class PaymentNotificationController extends Controller
 
                 $this->assertPaidAmountMatches($payables, (string) $validated['TransValue']);
 
+                $payment = ElectronicPayment::findOrFail($attempt->id);
+
                 foreach ($payables as $payable) {
                     if (! $payable->exists) {
                         $payable->save();
                     }
 
-                    $payment = ElectronicPayment::fromPayable($payable, ['currency' => 'COP', 'provider' => 'ecollect']);
-                    $payment->save();
-                    $payment->setServiceTransactionId($validated['TicketId']);
-                    $payment->insertServiceData('ecollect_agent_notification', $validated);
-                    $payment->insertServiceData('ecollect_agent_verification', $verification);
+                    if ($payment === null) {
+                        $payment = ElectronicPayment::fromPayable($payable, ['currency' => 'COP', 'provider' => 'ecollect']);
+                        $payment->save();
+                        $payment->setServiceTransactionId($validated['TicketId']);
+                        $payment->insertServiceData('ecollect_agent_notification', Arr::except($validated, ['SessionToken']));
+                    } else {
+                        $payment->amount = $payable->amount;
+                        $payment->payable()->associate($payable);
+                    }
+
                     $payment->updateStatus(TransactionStatus::SUCCEEDED);
+                    $payment = null;
                 }
 
                 return 'SUCCESS';
@@ -105,26 +116,72 @@ class PaymentNotificationController extends Controller
                 return $this->respond('SUCCESS');
             }
 
-            return $this->reject($validated, $e);
+            return $this->reject($validated, $attempt, $e);
         } catch (Throwable $e) {
-            return $this->reject($validated, $e);
+            return $this->reject($validated, $attempt, $e);
         }
     }
 
+    /**
+     * Only an accepted ticket counts: a rejected attempt on file must not
+     * make eCollect's retry look like a payment already settled.
+     */
     private function isRecorded(string $ticketId): bool
     {
-        return ElectronicPayment::where('service_transaction_id', $ticketId)->exists();
+        return ElectronicPayment::where('service_transaction_id', $ticketId)
+            ->where('status', TransactionStatus::SUCCEEDED)
+            ->exists();
+    }
+
+    /**
+     * The audit row for this ticket, created when the call first arrives and
+     * reused by eCollect's retries so a flood of retries is one row.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function recordAttempt(array $validated): ElectronicPayment
+    {
+        $attempt = ElectronicPayment::where('service_transaction_id', $validated['TicketId'])
+            ->whereNull('payable_id')
+            ->first();
+
+        if ($attempt === null) {
+            $attempt = new ElectronicPayment([
+                'status' => TransactionStatus::PROCESSING,
+                'provider' => 'ecollect',
+                'amount' => $validated['TransValue'],
+                'currency' => 'COP',
+            ]);
+            $attempt->save();
+            $attempt->setServiceTransactionId($validated['TicketId']);
+        }
+
+        $attempt->status = TransactionStatus::PROCESSING;
+        $attempt->insertServiceData('ecollect_agent_notification', Arr::except($validated, ['SessionToken']));
+        $attempt->save();
+
+        return $attempt;
     }
 
     /**
      * @param  array<string, mixed>  $document
      */
-    private function resolveDocument(array $document, ElectronicPaymentSetting $setting): Model
+    private function resolveDocument(array $document, ?ElectronicPaymentSetting $setting): Model
     {
-        [$reference1, $reference2] = $document['ReferenceArray'];
+        [$reference1, $rawReference2] = $document['ReferenceArray'];
         $reference3 = $document['ReferenceArray'][2] ?? null;
 
-        if (filled($setting->ica_service_code) && ($document['ServiceCode'] ?? null) === $setting->ica_service_code) {
+        ['kind' => $kind, 'reference2' => $reference2] = $this->references->interpret($document['ServiceCode'] ?? null, $rawReference2, $setting);
+
+        if ($kind === 'missing_service_code') {
+            throw new RuntimeException("ServiceCode is required when Reference2 [{$rawReference2}] is not a barcode field.");
+        }
+
+        if ($kind === 'unknown') {
+            throw new RuntimeException("Reference [{$rawReference2}] is for a service this entity does not collect.");
+        }
+
+        if ($kind === 'ica') {
             return $this->icaPayments->resolve($reference1, $reference2, $reference3)->first()
                 ?? throw new RuntimeException("No matching ICA installment for reference [{$reference1}, {$reference2}, {$reference3}].");
         }
@@ -158,14 +215,26 @@ class PaymentNotificationController extends Controller
     }
 
     /**
-     * Fails closed: eCollect keeps retrying a non-SUCCESS answer.
+     * Fails closed: eCollect keeps retrying a non-SUCCESS answer. The reason
+     * is kept on the attempt's electronic payment, which is how a rejected
+     * notification stays auditable.
      *
      * @param  array<string, mixed>  $validated
      */
-    private function reject(array $validated, Throwable $e): JsonResponse
+    private function reject(array $validated, ElectronicPayment $attempt, Throwable $e): JsonResponse
     {
+        $rejected = ElectronicPayment::find($attempt->id);
+
+        if ($rejected !== null && $rejected->status !== TransactionStatus::SUCCEEDED) {
+            $rejected->status = $e instanceof \DomainException ? TransactionStatus::DECLINED : TransactionStatus::ERROR;
+            $rejected->processed_at = now();
+            $rejected->insertServiceData('ecollect_agent_rejection', ['reason' => $e->getMessage(), 'exception' => $e::class]);
+            $rejected->save();
+        }
+
         Log::error('eCollect payment notification rejected: '.$e->getMessage(), [
             'ticket_id' => $validated['TicketId'],
+            'electronic_payment_id' => $attempt->id,
             'exception' => $e,
         ]);
 

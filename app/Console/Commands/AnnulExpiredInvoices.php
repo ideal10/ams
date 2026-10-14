@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Tenant;
 use App\Private\Enums\Treasury\TransactionStatus;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -34,7 +35,11 @@ class AnnulExpiredInvoices extends Command
             try {
                 tenancy()->initialize($tenant);
 
-                $annulled = $this->expiredInvoices()->delete();
+                $expired = $this->expiredInvoices();
+                $consecutives = $expired->pluck('consecutive');
+                $annulled = $expired->delete();
+
+                $consecutives->each(fn (int $consecutive) => SyncPropertyTaxLiquidation::dispatch($consecutive));
 
                 $this->info("{$tenant->id}: {$annulled} expired invoice(s) annulled");
             } catch (Throwable $e) {

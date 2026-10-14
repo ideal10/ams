@@ -142,4 +142,30 @@ class ElectronicPaymentSettingTest extends TestCase
             $this->assertTrue(validator(['ica_service_code' => '2002'], $rules)->passes());
         }
     }
+
+    public function test_service_codes_default_to_ecollects_and_can_be_overridden(): void
+    {
+        $setting = $this->makeSetting();
+
+        $this->assertSame('01', $setting->propertyTaxServiceCode());
+        $this->assertSame('02', $setting->icaServiceCode());
+
+        $setting->property_tax_service_code = '11';
+        $setting->ica_service_code = '12';
+
+        $this->assertSame('11', $setting->propertyTaxServiceCode());
+        $this->assertSame('12', $setting->icaServiceCode());
+    }
+
+    public function test_the_property_tax_service_code_must_be_two_digits_because_it_goes_in_the_barcode(): void
+    {
+        foreach ([new StoreElectronicPaymentSettingRequest, new UpdateElectronicPaymentSettingRequest] as $request) {
+            $rules = ['property_tax_service_code' => $request->rules()['property_tax_service_code']];
+
+            $this->assertTrue(validator(['property_tax_service_code' => null], $rules)->passes());
+            $this->assertTrue(validator(['property_tax_service_code' => '01'], $rules)->passes());
+            $this->assertFalse(validator(['property_tax_service_code' => '1'], $rules)->passes());
+            $this->assertFalse(validator(['property_tax_service_code' => '123'], $rules)->passes());
+        }
+    }
 }

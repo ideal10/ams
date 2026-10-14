@@ -1,5 +1,11 @@
 # 2. Endpoints de pruebas
 
+> **Nota:** los ejemplos de este documento muestran una versión anterior y
+> simplificada del protocolo (sin `ServiceCode`, ICA, ni el código de barras
+> en `Reference2`). Ver [`01-proyecto-json.md`](./01-proyecto-json.md) y
+> [`ecollect-erp-agent.openapi.json`](./ecollect-erp-agent.openapi.json)
+> para el comportamiento actual.
+
 ## Rutas
 
 Base: `https://demo.stg.webams.co/private/api/v1/ecollect`

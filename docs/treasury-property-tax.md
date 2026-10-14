@@ -524,8 +524,9 @@ integration is unavailable).
   human-readable) at invoice creation, reading the bank configuration
   (`codigo`, `codini`) from the Financiero `codigosbarras` table. Null-safe
   when Financiero is not configured for the tenant. There is a single fixed
-  barcode format (AI 8020 consecutive segment `1` + 7-digit consecutive, AI
-  3900 8-digit amount, AI 96 due date); the legacy `tipo_barras`-based
+  barcode format (AI 8020 = the 2-digit eCollect service code, `01` for
+  property tax, + the 7-digit consecutive; AI 3900 10-digit amount, AI 96 due
+  date; see "eCollect ERP Agent service codes" below); the legacy `tipo_barras`-based
   format branching was removed since only one format is in use.
 - **Pending-invoice overlap**: a normal invoice cannot be generated when any
   of its fiscal years appears on a pending (unpaid, unexpired, not annulled)
@@ -610,6 +611,94 @@ Both endpoints share reference-resolution logic via
 the manual specifies the same `ReferenceArray` identifies a document in
 both the query and the payment notification.
 
+#### eCollect ERP Agent service codes
+
+eCollect assigns one service code per kind of document paid through the ERP
+Agent: **`01` is property tax and `02` is Industry and Commerce Tax (ICA)**.
+They are the defaults (`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`
+and `DEFAULT_ICA_SERVICE_CODE`), and the tenant's eCollect setting can
+override each one (Admin form: "Property Tax ERP Agent Service Code", exactly
+two digits, and "ICA ERP Agent Service Code"; stored as
+`property_tax_service_code` and `ica_service_code`). Read them through
+`propertyTaxServiceCode()` and `icaServiceCode()`.
+
+They are used in three places:
+
+- the `8020` segment of the invoice barcode: `(8020)` + service code + the
+  7-digit consecutive, so `(8020)010000042` is property tax invoice 42. The
+  property tax code goes there, which is why the override is limited to two
+  digits;
+- the `ServiceCode` of every record `GetRecordsForPayment` returns;
+- routing in both endpoints: a document whose `ServiceCode` is the ICA code
+  is an ICA installment, anything else is a property tax invoice. (This
+  `ServiceCode` is unrelated to the setting's `service_code`, the `SrvCode`
+  of eCollect's checkout API, e.g. `1001`.)
+
+#### `Reference2` is the barcode's `8020` field
+
+`Reference2` arrives as the invoice barcode's `8020` field, e.g.
+`010000042111005001`: characters 1-2 are the service code (`01` property tax,
+`02` ICA, or the setting's overrides), characters 3-9 the 7-digit consecutive
+(`0000042` is invoice 42; for ICA, Financiero's liquidation number), and the
+rest is ignored for now. `EcollectAgentReference` does the reading for both
+endpoints; the service code in the field wins over the request's
+`ServiceCode`, and a code that is neither of the two means this entity does
+not collect it (`NO_RECORDS` on the query, a rejection on the notification).
+
+Whenever `Reference2` is not shaped like that — a plain consecutive, or
+entirely absent (the `Reference1`-only "all of this owner's pending invoices"
+query mode) — there is no barcode to read a service code from, so the
+request's `ServiceCode` is required to pick the kind. A blank `ServiceCode`
+in that case is a hard error (`missing_service_code`, `FAIL_SYSTEM`: `500` on
+the query, `422` on the notification) rather than a silent default to
+property tax.
+
+#### Industry and Commerce Tax (ICA) over the same endpoints
+
+A document whose `ServiceCode` equals the ICA service code (`02` unless
+overridden) is an ICA installment instead of a property tax invoice.
+
+- ICA liquidations stay in Financiero (`tesoindustria*`). AMS reads the
+  payable ones through `FinancieroIcaLiquidation::pending()`
+  (`GET /ica-pending-liquidations`) via
+  `EcollectAgentIcaLookupService`; each match is an unsaved `IcaPayment`.
+- `ReferenceArray` = `[taxpayer identification, Financiero liquidation
+  number, installment]`. The third element is echoed back by
+  `NotifyPayments`, so a multi-installment liquidation is unambiguous.
+- Financiero reports no due date: `MaxDateArray` is the end of the current
+  year, and the interest is the one fixed when the liquidation was made.
+- On a verified notification AMS saves the `IcaPayment` snapshot
+  (`ica_payments`, unique per liquidation and installment) and an
+  `ElectronicPayment`; settling it queues `PostElectronicPaymentVoucher`,
+  which posts the cash receipt through
+  `FinancieroIcaLiquidation::postVoucher()`
+  (`POST /ica-electronic-payment-voucher`). Financiero recomputes the
+  installment, refuses a different amount or an installment that is no
+  longer the next one, and is idempotent on payment + liquidation +
+  installment. See [financiero-bridge.md](financiero-bridge.md).
+
+#### Audit trail
+
+Every `NotifyPayments` call is kept as an `ElectronicPayment`
+(`provider = ecollect`, `service_transaction_id = TicketId`), rejected ones
+included, so forged or failed notifications stay auditable in the same table
+the webhook uses. The row is created when the call arrives with the payload
+(never the `SessionToken`) under `ecollect_agent_notification`; a rejection
+sets its status to `error` (or `declined` for a non-`OK` `TranState`) and
+stores the reason under `ecollect_agent_rejection`. A rejected row has no
+payable (`payable_type`/`payable_id` are nullable since
+`2026_10_14_060000_make_electronic_payments_payable_nullable`). eCollect's
+retries reuse the same row, and the accepted retry turns it into the payment
+of the first document (further documents of the same ticket get their own
+rows). Only `succeeded` rows count as a ticket already recorded.
+`invoices/query` is logged (`Log::info` per answer, `Log::error` on failure)
+but not stored.
+
+A repeat `TicketId` still short-circuits to `SUCCESS` before any call to
+eCollect. A unique-constraint collision is acknowledged only if that ticket
+is already recorded; any other collision (for example a second ticket for an
+installment already paid) is rejected.
+
 #### No request authentication (confirmed with eCollect)
 
 **`invoices/query` and `payments` have no request authentication.**
@@ -620,7 +709,13 @@ request, with no accompanying username), and eCollect's integration team
 confirmed directly that auth on these two endpoints is optional and
 typically left unimplemented by integrators. AMS ships them unauthenticated
 accordingly — this matches eCollect's expected integration pattern, it is
-not a pending decision.
+not a pending decision. Note what that means for `payments`: the
+`TicketId` is not confirmed with eCollect (an earlier check against
+`getTransactionInformation` was removed on purpose), so a call is accepted
+when its references and amount match an open document. `SessionToken` is
+optional and ignored. (`EntityCode` is not part of this flow at all — it's
+exclusive to eCollect's Webhook mechanism, not the ERP Agent.) The audit
+trail below is what keeps forged calls visible.
 
 Tests live at `tests/Private/Feature/Api/Ecollect/`.
 

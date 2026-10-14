@@ -191,7 +191,9 @@ directly into each other's databases:
   on any transport failure, non-2xx response, or non-JSON body. financiero
   also exposes a small inbound surface back to AMS
   (`api/forgiveness-vouchers.php`, `api/payroll-sheet-audit.php`,
-  `api/treasury-parameters.php`), guarded by `ams_require_inbound_token()`
+  `api/treasury-parameters.php`, plus the transitional
+  `api/property-tax-liquidations.php` / `api/property-tax-liquidation-state.php`
+  mirror of invoices into `tesoliquidapredial*`), guarded by `ams_require_inbound_token()`
   checking a shared `AMS_INBOUND_TOKEN` bearer token. See `gaps.md` §6 for
   current hardening progress and the call sites still missing error handling.
 
@@ -374,8 +376,7 @@ These inconsistencies are known and should not be copied into new work:
 - several legacy call sites still use `tenant()->legacyDatabase()` directly
   instead of the new Financiero HTTP bridge (`PropertyTaxBarcodeService`,
   `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
-  `FinancieroPropertyTaxAssessmentStorage` — see `gaps.md` §6);
+  `PredialTransactionContabilidad`, `ContabilidadPrescripcion` — see `gaps.md` §6);
 - tests are partially covered — see `gaps.md` testing section for specifics.
 
 ## Current High-Risk Areas

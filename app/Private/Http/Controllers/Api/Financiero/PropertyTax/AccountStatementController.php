@@ -19,7 +19,14 @@ class AccountStatementController extends Controller
 
         $accountStatement = AccountStatement::where('consecutive', $consecutive)->firstOrFail();
 
-        return response()->json($accountStatement->load('assessments.details'));
+        // The property, its owners and each year's record let financiero's legacy
+        // "predial autorizado" screen build its per-year breakdown without a second call.
+        return response()->json($accountStatement->load([
+            'property.owners' => fn ($query) => $query->orderByDesc('fiscal_year')->orderByDesc('is_main'),
+            'assessments.details',
+            'assessments.record.property_type',
+            'assessments.record.economic_destination',
+        ]));
     }
 
     /**

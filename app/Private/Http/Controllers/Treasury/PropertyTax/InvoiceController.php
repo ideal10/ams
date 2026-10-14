@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\PropertyTaxBarcodeService;
@@ -71,6 +72,7 @@ class InvoiceController extends Controller
         // Property Information
 
         $records = $property->records()
+            ->with('economic_destination')
             ->latest()
             ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')
@@ -183,6 +185,8 @@ class InvoiceController extends Controller
             $invoice->delete();
         }
 
+        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
+
         return back();
     }
 
@@ -193,6 +197,8 @@ class InvoiceController extends Controller
         }
 
         $invoice->forceDelete();
+
+        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
         return redirect()->route(static::ROUTE_PREFIX.'.index', $property);
     }

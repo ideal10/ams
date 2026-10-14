@@ -91,10 +91,63 @@ iframe so staff don't need two separate UIs during the migration.
   (`/treasury-parameters`), `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) and
-  `FinancieroBarcodeConfiguration` (`/barcode-configuration`). Follow the same client-wrapper pattern used
+  `FinancieroBarcodeConfiguration` (`/barcode-configuration`) and
+  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
+  `/property-tax-liquidation-state`; a **transitional mirror**, see below) and
+  `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
+  `/ica-electronic-payment-voucher`; see below). Follow the same client-wrapper pattern used
   there for any new AMS → financiero call — do not add a new
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
+
+### Industry and Commerce Tax (ICA) payments
+
+ICA (`tesoindustria*`) has no AMS domain; Financiero liquidates it and books
+its cash receipts. Two narrow endpoints serve eCollect's ERP Agent
+(see `treasury-property-tax.md`, "Industry and Commerce Tax (ICA) over the
+same endpoints"):
+
+- `GET api/ica-pending-liquidations.php?tercero=&id_industria=` — read-only.
+  Open (`estado='S'`, `tipo_mov='201'`) liquidations as the next installment
+  due, with the installment value (`valortotal / ncuotas`). A liquidation whose
+  figures cannot be reconciled for an online payment is left out.
+- `POST api/ica-electronic-payment-voucher.php` — books the cash receipt
+  (`tesoreciboscaja` tipo 2, comprobante tipo 5, `pptorecibocajappto`,
+  `tesoreciboscaja_det`) and advances `tesoindustria` (`pagos`, `estado` P on
+  the last installment) in one transaction, under a row lock. It recomputes the
+  installment and answers 422 for a different amount, 409 when the
+  liquidation is not open or not at that installment. Idempotent on
+  `(electronic_payment_id, id_industria, installment)` through
+  `ams_ica_payment_vouchers`.
+
+The accounting rules live in
+`financiero/Modelos/Tesoreria/Industria/ContabilidadIcaShared.php`, taken from
+the clerk screen (`teso-recibocaja.php`, ICA branch) with these deliberate
+differences: columns are read by name, every statement is prepared, every
+component (interest and advance included) is divided by the number of
+installments, the receipt id comes from `insert_id`, and figures that do not
+reconcile with the amount paid are refused instead of absorbed by the rounding
+adjustment. The receipt is for the installment, not the whole liquidation.
+
+### Transitional mirror: `tesoliquidapredial*`
+
+AMS invoices are mirrored into financiero's legacy `tesoliquidapredial` /
+`_det` / `_desc` tables, keyed by the invoice `consecutive` (financiero's
+`idpredial` is defined to match it). This replaces v0.1's `OldLiquidacion`.
+The queued `SyncPropertyTaxLiquidation` job calls
+`FinancieroPropertyTaxLiquidation` (upsert, then state `S`/`P`/`N`) when an
+invoice is created, paid or unpaid (`PaymentReconciliationService`), annulled,
+restored or deleted (staff UI, financiero's annulment call,
+`treasury:annul-expired-invoices`). Only `Invoice` is mirrored; authorized
+invoices and agreements have independent consecutive series that would collide
+on `idpredial`.
+
+It exists only because `teso-recibocaja.php`, the `*-recibocaja-reflejar*` /
+`presu-reflejarrecibosmasivo.php` pages and `ReconocimientoLiquidacionModel`
+still read those tables. **Intent: AMS owns the invoice end to end.** Retire the
+mirror by having those readers fetch the invoice from AMS (see `gaps.md` §6,
+"Retire the `tesoliquidapredial*` mirror"), then delete the two
+`api/property-tax-liquidation*.php` endpoints, the service and the job.
 
 ### Health checks and admin overview
 

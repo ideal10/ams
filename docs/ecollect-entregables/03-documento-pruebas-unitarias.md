@@ -1,5 +1,13 @@
 # 3. Documento de Pruebas Unitarias
 
+> **Nota:** la lista de pruebas de este documento quedó desactualizada frente
+> al conjunto actual de `InvoiceQueryTest.php` y `PaymentNotificationTest.php`
+> (que ahora cubren `ServiceCode`, ICA, el código de barras en `Reference2`,
+> `TranState`, idempotencia, etc.). Ver
+> [`01-proyecto-json.md`](./01-proyecto-json.md) y
+> [`ecollect-erp-agent.openapi.json`](./ecollect-erp-agent.openapi.json)
+> para el comportamiento actual.
+
 Pruebas automatizadas (PHPUnit) que validan el funcionamiento de cada uno
 de los dos métodos expuestos. Ubicación:
 `tests/Private/Feature/Api/Ecollect/`.

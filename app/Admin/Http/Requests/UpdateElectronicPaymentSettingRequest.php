@@ -21,6 +21,7 @@ class UpdateElectronicPaymentSettingRequest extends FormRequest
             'entity_code' => ['required_if:type,ecollect', 'string'],
             'api_key' => ['required_if:type,ecollect', 'string'],
             'service_code' => ['required_if:type,ecollect', 'string'],
+            'property_tax_service_code' => ['nullable', 'string', 'digits:2'],
             'ica_service_code' => ['nullable', 'string'],
             'public_key' => ['required_if:type,wompi', 'string'],
             'private_key' => ['required_if:type,wompi', 'string'],

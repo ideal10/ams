@@ -8,11 +8,14 @@ use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * "Consulta de Factura" — eCollect ERP Agent's GetRecordsForPayment.
@@ -25,13 +28,13 @@ class InvoiceQueryController extends Controller
     public function __construct(
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
+        protected EcollectAgentReference $references,
     ) {}
 
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'ReferenceArray' => 'required|array|min:1',
-            'ReferenceArray.*.EntityCode' => 'nullable|string',
             'ReferenceArray.*.Reference1' => 'nullable|string',
             'ReferenceArray.*.Reference2' => 'nullable|string',
             'ReferenceArray.*.Reference3' => 'nullable|string',
@@ -42,29 +45,29 @@ class InvoiceQueryController extends Controller
             $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 
             $records = collect($validated['ReferenceArray'])
-                ->filter(fn (array $reference) => $this->isForThisEntity($reference, $setting))
                 ->flatMap(fn (array $reference) => $this->recordsFor($reference, $setting))
                 ->values();
 
+            $returnCode = $records->isEmpty() ? 'NO_RECORDS' : 'SUCCESS';
+
+            Log::info('eCollect ERP Agent query answered.', [
+                'references' => $validated['ReferenceArray'],
+                'return_code' => $returnCode,
+                'records' => $records->count(),
+            ]);
+
             return response()->json([
-                'ReturnCode' => $records->isEmpty() ? 'NO_RECORDS' : 'SUCCESS',
+                'ReturnCode' => $returnCode,
                 'RecordsArray' => $records,
             ]);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::error('eCollect ERP Agent query failed: '.$e->getMessage(), [
+                'references' => $validated['ReferenceArray'],
+                'exception' => $e,
+            ]);
+
             return response()->json(['ReturnCode' => 'FAIL_SYSTEM'], 500);
         }
-    }
-
-    /**
-     * A reference naming another entity is not ours to answer.
-     *
-     * @param  array<string, mixed>  $reference
-     */
-    private function isForThisEntity(array $reference, ?ElectronicPaymentSetting $setting): bool
-    {
-        return blank($reference['EntityCode'] ?? null)
-            || $setting === null
-            || $reference['EntityCode'] === $setting->entity_code;
     }
 
     /**
@@ -73,16 +76,24 @@ class InvoiceQueryController extends Controller
      */
     private function recordsFor(array $reference, ?ElectronicPaymentSetting $setting)
     {
-        $isIca = filled($setting?->ica_service_code) && ($reference['ServiceCode'] ?? null) === $setting->ica_service_code;
+        ['kind' => $kind, 'reference2' => $reference2] = $this->references->interpret($reference['ServiceCode'] ?? null, $reference['Reference2'] ?? null, $setting);
 
-        if ($isIca) {
+        if ($kind === 'missing_service_code') {
+            throw new RuntimeException('ServiceCode is required when Reference2 is not a barcode field.');
+        }
+
+        if ($kind === 'unknown') {
+            return collect();
+        }
+
+        if ($kind === 'ica') {
             return $this->icaPayments
-                ->resolve($reference['Reference1'] ?? null, $reference['Reference2'] ?? null, $reference['Reference3'] ?? null)
+                ->resolve($reference['Reference1'] ?? null, $reference2, $reference['Reference3'] ?? null)
                 ->map(fn (IcaPayment $payment) => $this->toIcaRecord($payment, $setting));
         }
 
         return $this->invoices
-            ->resolve($reference['Reference1'] ?? null, $reference['Reference2'] ?? null)
+            ->resolve($reference['Reference1'] ?? null, $reference2)
             ->unique('id')
             ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $setting));
     }
@@ -92,7 +103,7 @@ class InvoiceQueryController extends Controller
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
-            ...$this->entityFields($setting?->service_code, $setting),
+            ...$this->recordFields($setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE),
             'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
@@ -116,7 +127,7 @@ class InvoiceQueryController extends Controller
         $value = MoneyFactory::toWholeUnitDecimalString($payment->amount);
 
         return [
-            ...$this->entityFields($setting->ica_service_code, $setting),
+            ...$this->recordFields($setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE),
             'ReferenceArray' => [
                 $payment->taxpayer_identification,
                 (string) $payment->financiero_liquidation_id,
@@ -137,10 +148,9 @@ class InvoiceQueryController extends Controller
     /**
      * @return array<string, string>
      */
-    private function entityFields(?string $serviceCode, ?ElectronicPaymentSetting $setting): array
+    private function recordFields(?string $serviceCode): array
     {
         return array_filter([
-            'EntityCode' => $setting?->entity_code,
             'ServiceCode' => $serviceCode,
             'FlagDbCr' => '0',
         ], fn ($value) => filled($value));

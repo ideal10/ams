@@ -99,12 +99,68 @@ durante la migración.
   `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) y
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) y
-  `FinancieroBarcodeConfiguration` (`/barcode-configuration`).
+  `FinancieroBarcodeConfiguration` (`/barcode-configuration`) y
+  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
+  `/property-tax-liquidation-state`; un **espejo transitorio**, ver abajo) y
+  `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
+  `/ica-electronic-payment-voucher`; ver abajo).
   Seguir el mismo patrón de client-wrapper usado allí para cualquier nueva
   llamada AMS → financiero — no agregar un nuevo sitio de llamada a
   `Tenant::legacyDatabase()`; ese mecanismo se está eliminando gradualmente
   (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
   usan).
+
+### Pagos de Industria y Comercio (ICA)
+
+ICA (`tesoindustria*`) no tiene dominio en AMS; Financiero lo liquida y
+registra sus recibos de caja. Dos endpoints acotados sirven al Agente ERP de
+eCollect (ver `tesoreria-impuesto-predial.md`, "Impuesto de Industria y
+Comercio (ICA) por los mismos endpoints"):
+
+- `GET api/ica-pending-liquidations.php?tercero=&id_industria=` — solo
+  lectura. Liquidaciones abiertas (`estado='S'`, `tipo_mov='201'`) como la
+  próxima cuota por pagar, con el valor de la cuota (`valortotal / ncuotas`).
+  Una liquidación cuyas cifras no se pueden conciliar para un pago en línea
+  se omite.
+- `POST api/ica-electronic-payment-voucher.php` — registra el recibo de caja
+  (`tesoreciboscaja` tipo 2, comprobante tipo 5, `pptorecibocajappto`,
+  `tesoreciboscaja_det`) y avanza `tesoindustria` (`pagos`, `estado` P en la
+  última cuota) en una transacción, con bloqueo de fila. Recalcula la cuota y
+  responde 422 si el valor es distinto, 409 si la liquidación no está abierta
+  o no está en esa cuota. Idempotente sobre
+  `(electronic_payment_id, id_industria, installment)` mediante
+  `ams_ica_payment_vouchers`.
+
+Las reglas contables viven en
+`financiero/Modelos/Tesoreria/Industria/ContabilidadIcaShared.php`, tomadas de
+la pantalla del cajero (`teso-recibocaja.php`, rama ICA) con estas
+diferencias deliberadas: las columnas se leen por nombre, toda sentencia es
+preparada, cada componente (intereses y anticipo incluidos) se divide por el
+número de cuotas, el id del recibo sale de `insert_id`, y las cifras que no
+concilian con el valor pagado se rechazan en vez de absorberse en el ajuste
+de redondeo. El recibo es por la cuota, no por toda la liquidación.
+
+### Espejo transitorio: `tesoliquidapredial*`
+
+Las facturas de AMS se reflejan en las tablas legacy `tesoliquidapredial` /
+`_det` / `_desc` de financiero, con el `consecutive` de la factura como clave
+(el `idpredial` de financiero está definido para coincidir con él). Esto
+reemplaza a `OldLiquidacion` de v0.1. El job en cola `SyncPropertyTaxLiquidation`
+llama a `FinancieroPropertyTaxLiquidation` (upsert y luego estado `S`/`P`/`N`)
+cuando una factura se crea, se paga o se revierte el pago
+(`PaymentReconciliationService`), se anula, se restaura o se elimina (UI de
+funcionarios, llamada de anulación de financiero,
+`treasury:annul-expired-invoices`). Solo se refleja `Invoice`; las facturas
+autorizadas y los acuerdos tienen series de consecutivos independientes que
+colisionarían en `idpredial`.
+
+Existe solo porque `teso-recibocaja.php`, las páginas `*-recibocaja-reflejar*` /
+`presu-reflejarrecibosmasivo.php` y `ReconocimientoLiquidacionModel` todavía
+leen esas tablas. **Intención: AMS es dueño de la factura de punta a punta.**
+El espejo se retira haciendo que esos lectores obtengan la factura desde AMS
+(ver `brechas.md` §6, "Retirar el espejo `tesoliquidapredial*`"), y luego se
+eliminan los dos endpoints `api/property-tax-liquidation*.php`, el servicio y
+el job.
 
 ### Chequeos de salud y vista general en Admin
 

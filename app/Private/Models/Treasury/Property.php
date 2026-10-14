@@ -2,8 +2,6 @@
 
 namespace App\Private\Models\Treasury;
 
-use App\Helpers\Censor;
-use App\Private\Helpers\Treasury\Liquidacion;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -98,7 +96,7 @@ class Property extends Model
         return Attribute::make(
             get: fn () => $this->relationLoaded('records')
                 ? $this->records->sortByDesc('fiscal_year')->first()
-                : $this->records()->latest()->first(),
+                : $this->records()->with('economic_destination')->latest()->first(),
         );
     }
 
@@ -112,55 +110,5 @@ class Property extends Model
                 ])->first()
                 : $this->owners()->main()->latest()->first(),
         );
-    }
-
-    public static function show($id, $sensible = true, $now = null)
-    {
-        $predio = $id instanceof Predio ? $id : self::find($id);
-
-        if ($predio === null) {
-            return null;
-        }
-
-        $liquidacion = new Liquidacion;
-        $liquidacion->liquidar($predio, null, $now);
-
-        $main_propietario = $predio->main_propietario();
-        $latest_info = $predio->latest_informacion();
-
-        $codigo_destino_economico = $latest_info->codigo_destino_economico ?? '';
-        if ($codigo_destino_economico !== '') {
-            $destino_economico = $codigo_destino_economico->destino_economico?->nombre ??
-            'Destino '.$codigo_destino_economico->codigo ?? '';
-        } else {
-            $destino_economico = '';
-        }
-
-        $interes_vigente = Interes::getInteresVigente();
-
-        $documento = $sensible ? Censor::str($main_propietario->documento, -2) : $main_propietario->documento;
-        $nombre_propietario = $sensible ? Censor::str($main_propietario->nombre_propietario) : $main_propietario->nombre_propietario;
-
-        return [
-            'id' => $predio->id,
-            'codigo_catastro' => $predio->codigo_catastro,
-            'total' => sprintf('%03d', $predio->total),
-            'orden' => sprintf('%03d', $main_propietario->orden),
-            'valor_avaluo' => $predio->latest_avaluo()->valor_avaluo ?? 0,
-            'documento' => $documento,
-            'nombre_propietario' => $nombre_propietario,
-            'direccion' => $latest_info->direccion ?? '',
-            'hectareas' => $latest_info->hectareas ?? '',
-            'metros_cuadrados' => $latest_info->metros_cuadrados ?? '',
-            'area_construida' => $latest_info->area_construida ?? '',
-            'predio_tipo' => $latest_info->predio_tipo->nombre ?? '',
-            'predio_tipo_codigo' => $sensible ? null : substr($predio->codigo_catastro, 0, 2) /* $latest_info->predio_tipo->codigo */,
-            'destino_economico' => $destino_economico,
-            'codigo_destino_economico' => $sensible ? null : $codigo_destino_economico->codigo ?? '',
-            'interes_vigente' => $interes_vigente?->moratorio ?? 0,
-            'descuento_vigente' => $liquidacion->descuento_incentivo,
-            'liquidacion' => $liquidacion->toArray(),
-            'factura_predials' => $predio->factura_predials(),
-        ];
     }
 }

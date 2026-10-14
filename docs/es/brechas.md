@@ -544,6 +544,20 @@ reemplazado por un webhook específico por pasarela, con la ULID del
 
 ---
 
+### PARCIAL — Agente ERP de eCollect para ICA (2026-10-14)
+
+**Hecho:** los endpoints del Agente ERP ahora también atienden cuotas del Impuesto de Industria y Comercio (ICA) (Financiero sigue siendo la fuente; ver `tesoreria-impuesto-predial.md` y `puente-financiero.md`). Cada llamada a `NotifyPayments` se guarda como un `ElectronicPayment`, también las rechazadas, para auditoría. Pruebas: `tests/Private/Feature/Api/Ecollect/`, `FinancieroElectronicPaymentVoucherTest`. El helper contable se ejercitó contra una base temporal con el esquema de producción (pago completo, dos cuotas, cifras sin conciliar rechazadas) — **los dos scripts nuevos `financiero/api/ica-*.php` no se han llamado por HTTP contra un tenant real**, y Financiero no tiene PHPUnit.
+
+**Abierto:**
+- `NotifyPayments` **no está autenticado y el `TicketId` no se confirma con eCollect**: una llamada falsificada que coincida con las referencias y el valor exacto de un documento abierto (y con el `EntityCode` del tenant, si lo tiene) lo marca como pagado. Existió una verificación contra `getTransactionInformation` de eCollect (los campos de respuesta están confirmados en `docs/ecollect API Gateway.html`) y se retiró a propósito. Las filas de auditoría hacen rastreables esas llamadas, nada más.
+- Financiero no guarda fecha límite del ICA: `MaxDateArray` es el fin del año en curso y los intereses son los fijados al liquidar (sin recalcular por mora). No se admiten pagos parciales (el valor debe ser la cuota).
+- Una liquidación con saldo negativo tras retenciones y anticipos, o cuyas cifras no concilian con `valortotal / ncuotas`, no se ofrece en línea; debe atenderla la caja.
+- `teso-anularecibocaja.php` no decrementa `tesoindustria.pagos` al anular un recibo de ICA, así que anular el recibo de una cuota de varias deja la liquidación en la cuota equivocada (ya existía; también afecta a los recibos de este flujo).
+- Un pago que sale de `SUCCEEDED` no revierte su voucher en Financiero (igual que en predial).
+- `tesoindustria_det` ahora se lee por nombre de columna; la pantalla del cajero sigue leyéndola por posición.
+
+---
+
 ### CERRADO — Nuvei (eliminación intencional)
 
 **v0.1:** `NuveiController` y `NuveiWebhookController` con integración
@@ -821,11 +835,32 @@ lados). Contexto de diseño completo:
   bridge no está terminada): `PropertyTaxBarcodeService` (lee
   `codigosbarras`), `PazYSalvoController`, `PrescripcionController`,
   `PayrollSheetController`, `PredialTransactionContabilidad`,
-  `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage`. Estos
+  `ContabilidadPrescripcion`. (El stub muerto `FinancieroPropertyTaxAssessmentStorage`
+  se eliminó el 2026-10-13; su función la cumple ahora el espejo del bridge
+  descrito abajo.) Estos
   se solapan con las brechas de certificado de paz y salvo y condonación de
   deuda todavía abiertas arriba — migrarlos fuera del acceso a la BD legacy
   y construir su reemplazo nativo de v0.2 probablemente pueda hacerse como
   una sola pieza de trabajo por funcionalidad.
+
+- **Espejo `tesoliquidapredial*` (2026-10-13, transitorio).** `OldLiquidacion` de v0.1
+  no tenía equivalente en v0.2, así que las facturas creadas en AMS eran invisibles
+  para la caja de Financiero. `api/property-tax-liquidations.php` y
+  `api/property-tax-liquidation-state.php` ahora reflejan las filas de `Invoice`
+  (`idpredial = consecutive` explícito; abierta `S`, pagada `P`, anulada `N`), a cargo de
+  `FinancieroPropertyTaxLiquidation` y el job en cola `SyncPropertyTaxLiquidation`.
+  El cobro administrativo viaja en `_desc.cobro_papeleria` del último año. **Aún no se
+  ha probado contra una base de datos real de Financiero.**
+- **Retirar el espejo `tesoliquidapredial*` (abierto).** Objetivo: AMS es dueño de la
+  factura de punta a punta. Agregar `GET /property-tax/invoices/{consecutive}` con la
+  forma de `FinancieroElectronicPaymentVoucher::buildPayload`; hacer que
+  `teso-recibocaja.php` la lea mediante `financiero/ams/PropertyTax.php` y reutilice
+  `predial_resumen_por_vigencia()` / `ContabilidadPredialShared`; quitar sus escrituras
+  locales `estado='P'` / `pago='S'` (AMS ya registra el recibo); migrar los demás lectores
+  (`cont-/ccp-/presu-recibocaja-reflejar*`, `presu-reflejarrecibosmasivo.php`,
+  `ReconocimientoLiquidacionModel`, `AuxiliarIngresosModel`); auditar que las facturas
+  migradas por DFU tengan detalle por año antes de quitar el respaldo legacy. Luego
+  eliminar los dos endpoints, `FinancieroPropertyTaxLiquidation` y `SyncPropertyTaxLiquidation`.
 
 **Endurecimiento del cliente del lado de financiero (2026-07-27 al
 2026-07-30, en el repositorio `ams/financiero`):**
@@ -1417,8 +1452,8 @@ una.
   fuera del acceso a BD legacy cruda hacia el bridge HTTP de Financiero
   (`PropertyTaxBarcodeService`, `PazYSalvoController`,
   `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
-  `FinancieroPropertyTaxAssessmentStorage` — ver §6)
+  `PredialTransactionContabilidad`, `ContabilidadPrescripcion` — ver §6)
+- [ ] Retirar el espejo `tesoliquidapredial*` moviendo sus lectores de Financiero hacia AMS (ver §6)
 - [x] Conectar `EconomicDestinationController` a una ruta — hecho, más se
   corrigió la relación/validación obsoleta `codes`, se agregó el trait
   `TrashedAttribute` faltante, se construyeron las páginas Vue faltantes, y

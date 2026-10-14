@@ -520,9 +520,10 @@ adaptador de solo lectura sobre la base de datos del sistema Financiero
   `barcode_string` legible) al crear la factura, leyendo la configuración
   bancaria (`codigo`, `codini`) desde la tabla `codigosbarras` de Financiero.
   Null-safe cuando Financiero no está configurado para el tenant. Existe un
-  único formato de código de barras fijo (segmento consecutivo AI 8020 `1` +
-  consecutivo de 7 dígitos, monto AI 3900 de 8 dígitos, fecha de vencimiento
-  AI 96); la ramificación de formato basada en `tipo_barras` legacy fue
+  único formato de código de barras fijo (AI 8020 = el código de servicio de
+  eCollect de 2 dígitos, `01` para predial, + el consecutivo de 7 dígitos;
+  monto AI 3900 de 10 dígitos, fecha de vencimiento AI 96; ver "Códigos de
+  servicio del Agente ERP de eCollect" más abajo); la ramificación de formato basada en `tipo_barras` legacy fue
   eliminada ya que solo un formato está en uso.
 - **Traslape de facturas pendientes**: no se puede generar una factura normal
   cuando alguna de sus vigencias aparece en una factura pendiente (sin pagar,
@@ -613,6 +614,93 @@ Ambos endpoints comparten la lógica de resolución de referencia vía
 manual especifica que el mismo `ReferenceArray` identifica un documento
 tanto en la consulta como en la notificación de pago.
 
+#### Códigos de servicio del Agente ERP de eCollect
+
+eCollect asigna un código de servicio por tipo de documento pagado por el
+Agente ERP: **`01` es impuesto predial y `02` es Impuesto de Industria y
+Comercio (ICA)**. Son los valores por defecto
+(`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE` y
+`DEFAULT_ICA_SERVICE_CODE`) y el `ElectronicPaymentSetting` de eCollect del
+tenant puede sobrescribir cada uno (formulario de Admin: "Property Tax ERP
+Agent Service Code", exactamente dos dígitos, e "ICA ERP Agent Service
+Code"; guardados como `property_tax_service_code` e `ica_service_code`). Se
+leen con `propertyTaxServiceCode()` e `icaServiceCode()`.
+
+Se usan en tres lugares:
+
+- el segmento `8020` del código de barras de la factura: `(8020)` + código de
+  servicio + consecutivo de 7 dígitos, así `(8020)010000042` es la factura
+  predial 42. Ahí va el código de predial, por eso la sobrescritura se limita
+  a dos dígitos;
+- el `ServiceCode` de cada registro que devuelve `GetRecordsForPayment`;
+- el enrutamiento en ambos endpoints: un documento cuyo `ServiceCode` es el
+  de ICA es una cuota de ICA, cualquier otro es una factura de predial. (No
+  tiene relación con el `service_code` del setting, el `SrvCode` de la API de
+  checkout de eCollect, p. ej. `1001`.)
+
+#### `Reference2` es el campo `8020` del código de barras
+
+`Reference2` llega como el campo `8020` del código de barras de la factura,
+p. ej. `010000042111005001`: los caracteres 1-2 son el código de servicio
+(`01` predial, `02` ICA, o las sobrescrituras del setting), los caracteres
+3-9 el consecutivo de 7 dígitos (`0000042` es la factura 42; en ICA, el
+número de liquidación de Financiero), y el resto se ignora por ahora.
+`EcollectAgentReference` lo lee para ambos endpoints; el código de servicio
+del campo prevalece sobre el `ServiceCode` de la solicitud, y un código que
+no sea ninguno de los dos significa que esta entidad no lo recauda
+(`NO_RECORDS` en la consulta, rechazo en la notificación). Un `Reference2` de
+menos de 9 dígitos (un consecutivo simple) se usa tal cual, con el
+`ServiceCode` de la solicitud eligiendo el tipo y predial por defecto.
+
+#### Impuesto de Industria y Comercio (ICA) por los mismos endpoints
+
+Un documento cuyo `ServiceCode` es el código de servicio de ICA (`02` salvo
+que se sobrescriba) es una cuota de ICA y no una factura de impuesto
+predial.
+
+- Las liquidaciones de ICA siguen en Financiero (`tesoindustria*`). AMS lee
+  las pagables con `FinancieroIcaLiquidation::pending()`
+  (`GET /ica-pending-liquidations`) a través de
+  `EcollectAgentIcaLookupService`; cada coincidencia es un `IcaPayment` sin
+  guardar.
+- `ReferenceArray` = `[identificación del contribuyente, número de
+  liquidación en Financiero, cuota]`. El tercer elemento vuelve en
+  `NotifyPayments`, de modo que una liquidación en varias cuotas no es
+  ambigua.
+- Financiero no informa fecha límite: `MaxDateArray` es el fin del año en
+  curso y los intereses son los fijados al liquidar.
+- Con una notificación verificada, AMS guarda el `IcaPayment` (`ica_payments`,
+  único por liquidación y cuota) y un `ElectronicPayment`; al conciliarlo
+  se encola `PostElectronicPaymentVoucher`, que registra el recibo de caja
+  con `FinancieroIcaLiquidation::postVoucher()`
+  (`POST /ica-electronic-payment-voucher`). Financiero recalcula la cuota,
+  rechaza un valor distinto o una cuota que ya no sea la siguiente, y es
+  idempotente sobre pago + liquidación + cuota. Ver
+  [puente-financiero.md](puente-financiero.md).
+
+#### Rastro de auditoría
+
+Cada llamada a `NotifyPayments` se guarda como un `ElectronicPayment`
+(`provider = ecollect`, `service_transaction_id = TicketId`), también las
+rechazadas, de modo que las notificaciones falsificadas o fallidas quedan
+auditables en la misma tabla que usa el webhook. La fila se crea al llegar
+la llamada con el payload (nunca el `SessionToken`) en
+`ecollect_agent_notification`; un rechazo pone su estado en `error` (o
+`declined` si `TranState` no es `OK`) y guarda el motivo en
+`ecollect_agent_rejection`. Una fila rechazada no tiene payable
+(`payable_type`/`payable_id` admiten nulos desde
+`2026_10_14_060000_make_electronic_payments_payable_nullable`). Los
+reintentos de eCollect reutilizan la misma fila, y el reintento aceptado la
+convierte en el pago del primer documento (los demás documentos del mismo
+ticket tienen sus propias filas). Solo las filas `succeeded` cuentan como
+ticket ya registrado. `invoices/query` se registra en log (`Log::info` por
+respuesta, `Log::error` si falla) pero no se guarda en tabla.
+
+Un `TicketId` repetido sigue respondiendo `SUCCESS` antes de llamar a
+eCollect. Una colisión de unicidad solo se confirma si ese ticket ya está
+registrado; cualquier otra (por ejemplo un segundo ticket para una cuota ya
+pagada) se rechaza.
+
 #### Sin autenticación de solicitud (confirmado con eCollect)
 
 **`invoices/query` y `payments` no tienen autenticación de solicitud.** El
@@ -624,7 +712,14 @@ integración de eCollect confirmó directamente que la autenticación en estos
 dos endpoints es opcional y típicamente no la implementan los
 integradores. AMS los publica sin autenticación en consecuencia — esto
 coincide con el patrón de integración esperado por eCollect, no es una
-decisión pendiente.
+decisión pendiente. Qué implica esto en `payments`: el `TicketId` no se
+confirma con eCollect (una verificación anterior contra
+`getTransactionInformation` se retiró a propósito), así que una llamada se
+acepta cuando su `EntityCode` (opcional: se revisa solo si la llamada y el tenant
+lo tienen), las referencias y el valor coinciden con un documento abierto.
+`SessionToken` es opcional y se ignora, y un documento sin `ServiceCode` es
+una factura de predial. El rastro de auditoría de abajo es
+lo que mantiene visibles las llamadas falsificadas.
 
 Las pruebas viven en `tests/Private/Feature/Api/Ecollect/`.
 

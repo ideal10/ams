@@ -362,6 +362,20 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 ---
 
+### PARTIAL — eCollect ERP Agent for ICA (2026-10-14)
+
+**Done:** the ERP Agent endpoints now also serve Industry and Commerce Tax (ICA) installments (Financiero stays the source; see `treasury-property-tax.md` and `financiero-bridge.md`). Every `NotifyPayments` call is kept as an `ElectronicPayment`, rejected ones included, for audit. Tests: `tests/Private/Feature/Api/Ecollect/`, `FinancieroElectronicPaymentVoucherTest`. The accounting helper was exercised against a scratch database loaded with the production schema (full payment, two installments, unreconciled figures refused) — **the two new `financiero/api/ica-*.php` scripts have not been called over HTTP against a real tenant**, and Financiero has no PHPUnit.
+
+**Open:**
+- `NotifyPayments` is **not authenticated and the `TicketId` is not confirmed with eCollect**: a forged call that matches an open document's references and exact amount (and the tenant's `EntityCode`, when it has one) marks it paid. A check against eCollect's `getTransactionInformation` existed (the response fields are confirmed in `docs/ecollect API Gateway.html`) and was removed on purpose. The audit rows make such calls traceable, nothing more.
+- ICA has no due date in Financiero: `MaxDateArray` is the end of the current year, and interest is the one fixed when the liquidation was made (no late-interest recompute). Partial payments are not supported (the amount must equal the installment).
+- A liquidation with a negative remainder after retentions and advances, or whose figures do not reconcile with `valortotal / ncuotas`, is not offered online; the cash desk must handle it.
+- `teso-anularecibocaja.php` does not decrement `tesoindustria.pagos` when it annuls an ICA receipt, so annulling a receipt for one installment of several leaves the liquidation at the wrong installment (pre-existing, also affects receipts posted by this flow).
+- A payment that leaves `SUCCEEDED` does not reverse its Financiero voucher (same as predial).
+- `tesoindustria_det` is read by column name now; the clerk screen still reads it by position.
+
+---
+
 ### CLOSED — Nuvei (intentional removal)
 
 **v0.1:** `NuveiController` and `NuveiWebhookController` with working LinkToPay integration.
@@ -511,8 +525,9 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
   not finished): `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`,
-  `FinancieroPropertyTaxAssessmentStorage`. These overlap with the still-open
+  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`. (The dead
+  `FinancieroPropertyTaxAssessmentStorage` stub was deleted 2026-10-13; its job is
+  now done by the bridge mirror below.) These overlap with the still-open
   clearance-certificate and debt-forgiveness gaps above — migrating them off
   legacy DB access and building their v0.2-native replacement can likely be
   done as one piece of work per feature.
@@ -1036,7 +1051,8 @@ password and **cannot log in** until one is set.
 - [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion`, `FinancieroPropertyTaxAssessmentStorage` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated.
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
+- [ ] Retire the `tesoliquidapredial*` mirror by moving its Financiero readers onto AMS (see §6).
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 
 ### PII / Public routes

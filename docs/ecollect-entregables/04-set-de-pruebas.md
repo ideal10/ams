@@ -1,5 +1,11 @@
 # 4. Set de pruebas — documentos/referencias para consulta y notificación
 
+> **Nota:** este set de ejemplo solo cubre el flujo predial simplificado
+> (`Reference1`/`Reference2` sin `ServiceCode`). Ver
+> [`01-proyecto-json.md`](./01-proyecto-json.md) y
+> [`ecollect-erp-agent.openapi.json`](./ecollect-erp-agent.openapi.json)
+> para el comportamiento actual, incluyendo ICA y el código de barras.
+
 ## Formato
 
 - **Reference1**: identificación del propietario (NIT/Cédula).

@@ -68,10 +68,17 @@ const availableTypes = ['ecollect', 'wompi'];
 
             <div class="mb-3 row">
                 <div class="col-md-6">
-                    <label for="ica_service_code" class="form-label">ICA Service Code (optional)</label>
-                    <input type="text" id="ica_service_code" class="form-control" :class="{ 'is-invalid': form.errors.ica_service_code }" v-model="form.ica_service_code">
+                    <label for="property_tax_service_code" class="form-label">Property Tax ERP Agent Service Code (optional)</label>
+                    <input type="text" id="property_tax_service_code" class="form-control" :class="{ 'is-invalid': form.errors.property_tax_service_code }" v-model="form.property_tax_service_code" maxlength="2" placeholder="01">
+                    <p class="invalid-feedback">{{ form.errors.property_tax_service_code }}</p>
+                    <div class="form-text">Two digits. Blank uses eCollect's <code>01</code>. Also printed in the invoice barcode (<code>8020</code>).</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label for="ica_service_code" class="form-label">ICA ERP Agent Service Code (optional)</label>
+                    <input type="text" id="ica_service_code" class="form-control" :class="{ 'is-invalid': form.errors.ica_service_code }" v-model="form.ica_service_code" placeholder="02">
                     <p class="invalid-feedback">{{ form.errors.ica_service_code }}</p>
-                    <div class="form-text">Service code eCollect uses for Industry and Commerce tax. Leave blank to serve property tax only.</div>
+                    <div class="form-text">Blank uses eCollect's <code>02</code> for Industry and Commerce tax.</div>
                 </div>
             </div>
 

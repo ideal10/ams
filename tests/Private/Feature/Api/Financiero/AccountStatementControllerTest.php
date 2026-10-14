@@ -129,5 +129,8 @@ class AccountStatementControllerTest extends TenantTestCase
         $response->assertOk();
         $response->assertJsonPath('assessments.0.details.0.type', 'property');
         $response->assertJsonPath('assessments.0.details.0.net_value', '1000.00');
+        $response->assertJsonPath('property.cadastral_code', $property->cadastral_code);
+        $response->assertJsonPath('assessments.0.record.id', $record->id);
+        $response->assertJsonStructure(['property' => ['owners'], 'assessments' => [['record' => ['appraisal_value', 'rate_per_mille', 'hectares', 'address']]]]);
     }
 }

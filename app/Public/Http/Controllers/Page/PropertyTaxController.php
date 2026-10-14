@@ -65,6 +65,7 @@ class PropertyTaxController extends Controller
         $filter_record_year = $request->query('record_year');
 
         $records = $property->records()
+            ->with('economic_destination')
             ->orderByDesc('fiscal_year')
             ->when($filter_record_year, fn ($q) => $q->inYear($filter_record_year))
             ->paginate(5, pageName: 'records')

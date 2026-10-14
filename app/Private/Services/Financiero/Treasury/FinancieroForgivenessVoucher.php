@@ -22,7 +22,7 @@ class FinancieroForgivenessVoucher
                 'codigo_catastro' => $property->cadastral_code,
                 'resolution_number' => $forgiveness->resolution_number,
                 'years' => $forgiveness->years,
-                'amount' => MoneyFactory::toDecimalString($forgiveness->amount),
+                'amount' => MoneyFactory::toWholeUnitDecimalString($forgiveness->amount),
             ]);
         } catch (Throwable $e) {
             Log::error('FinancieroForgivenessVoucher post exception: '.$e->getMessage());

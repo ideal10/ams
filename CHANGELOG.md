@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.25] - 2026-10-14
+
+feat(ecollect): log ERP Agent queries and mirror invoices
+
+- Answered and failed ERP Agent queries are logged and every NotifyPayments call is kept as an electronic payment.
+- Property tax invoices mirrored into Financiero's tesoliquidapredial; account statement API serves property, owners and year records.
+- Per-setting ERP Agent service codes and service code and consecutive read from the Reference2 barcode field.
+
 ## [0.2.24] - 2026-10-14
 
 feat(ecollect): add ICA payments and paz y salvo cash receipts

@@ -71,7 +71,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
                 && $request['electronic_payment_id'] === $payment->id
                 && $request['payable_consecutive'] === 1
                 && $request['cadastral_code'] === '01-02-03'
-                && $request['amount'] === '1000.00'
+                && $request['amount'] === '1000'
                 && $request['payment_provider'] === 'wompi'
                 && (int) $request['assessments'][0]['fiscal_year'] === 2024
                 && $request['assessments'][0]['details'][0]['type'] === 'property';
@@ -127,9 +127,9 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
 
         Http::assertSent(fn ($request) => $request['debit_account'] === '111005'
-            && $request['administrative_charge'] === '0.00'
-            && $request['assessments'][0]['details'][0]['gross_value'] === '1100.00'
-            && $request['assessments'][0]['details'][0]['incentive_discount'] === '100.00');
+            && $request['administrative_charge'] === '0'
+            && $request['assessments'][0]['details'][0]['gross_value'] === '1100'
+            && $request['assessments'][0]['details'][0]['incentive_discount'] === '100');
     }
 
     public function test_job_records_a_successful_post(): void
@@ -186,7 +186,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             && $request['electronic_payment_id'] === $payment->id
             && $request['id_industria'] === 700001
             && $request['installment'] === 2
-            && $request['amount'] === '400000.00'
+            && $request['amount'] === '400000'
             && array_key_exists('debit_account', $request->data()));
         $this->assertSame(48136, $ica->fresh()->financiero_receipt_id);
     }
