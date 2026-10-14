@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
+import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
@@ -16,6 +17,8 @@ const { property, owners, invoice, lookups } = defineProps<{
     invoice: PropertyTaxInvoice;
     lookups: PropertyTaxModifierLookups;
 }>();
+
+const page = usePage<{ errors: Record<string, string> }>();
 </script>
 
 <template>
@@ -25,12 +28,14 @@ const { property, owners, invoice, lookups } = defineProps<{
                 <a :href="download({ property, invoice }).url" class="btn btn-outline-primary btn-sm">
                     Descargar PDF
                 </a>
-                <button class="btn btn-outline-warning btn-sm ms-2"
+                <button v-if="!invoice.paid_at" class="btn btn-outline-warning btn-sm ms-2"
                     @click="router.patch(trashedToggle({ property, invoice }).url)">
                     {{ invoice.deleted_at ? 'Restaurar' : 'Anular' }}
                 </button>
             </ActionButtons>
         </template>
+
+        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
 
         <div class="row g-3 mb-4">
             <div class="col-md-6">

@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Private\Casts\Treasury\MoneyCast;
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
@@ -67,6 +68,23 @@ class Invoice extends Model
     public function electronicPayments(): MorphMany
     {
         return $this->morphMany(ElectronicPayment::class, 'payable');
+    }
+
+    /**
+     * Whether an electronic payment started recently and has not settled yet.
+     * Payments left open longer than the grace period are considered abandoned.
+     */
+    public function hasOpenElectronicPayment(int $graceHours = 24): bool
+    {
+        $openStatuses = collect(TransactionStatus::cases())
+            ->filter(fn (TransactionStatus $status) => $status->isOpen())
+            ->map(fn (TransactionStatus $status) => $status->value)
+            ->all();
+
+        return $this->electronicPayments()
+            ->whereIn('status', $openStatuses)
+            ->where('updated_at', '>=', now()->subHours($graceHours))
+            ->exists();
     }
 
     public function assessments(): MorphToMany

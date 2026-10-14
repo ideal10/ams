@@ -14,6 +14,8 @@ return [
                 'debt_below_minimum' => 'Deuda total (:total) inferior al mínimo requerido (:minimum).',
                 'debt_above_maximum' => 'Deuda total (:total) superior al máximo permitido (:maximum).',
                 'pending_invoice_overlap' => 'Ya existe una factura pendiente de pago (#:consecutive) que incluye una o más de las vigencias solicitadas.',
+                'cannot_annul_paid_invoice' => 'No se puede anular una factura que ya fue pagada.',
+                'cannot_annul_invoice_with_open_payment' => 'No se puede anular la factura porque tiene un pago electrónico en proceso.',
                 'no_pending_debt' => 'El predio no tiene deuda pendiente.',
                 'no_fiscal_years_for_invoice' => 'El estado de cuenta no tiene vigencias seleccionadas para facturar.',
                 'no_fiscal_years_for_agreement' => 'El estado de cuenta no tiene vigencias seleccionadas para el acuerdo.',
