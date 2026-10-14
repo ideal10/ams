@@ -87,7 +87,7 @@ class InvoiceQueryController extends Controller
      */
     private function recordsFor(array $reference, ?ElectronicPaymentSetting $setting)
     {
-        $isIca = filled($setting?->ica_service_code) && ($reference['ServiceCode'] ?? null) === $setting->ica_service_code;
+        $isIca = $setting !== null && ($reference['ServiceCode'] ?? null) === $setting->icaServiceCode();
 
         if ($isIca) {
             return $this->icaPayments
@@ -106,7 +106,7 @@ class InvoiceQueryController extends Controller
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
-            ...$this->entityFields($setting?->service_code, $setting),
+            ...$this->entityFields($setting?->propertyTaxServiceCode(), $setting),
             'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
@@ -130,7 +130,7 @@ class InvoiceQueryController extends Controller
         $value = MoneyFactory::toWholeUnitDecimalString($payment->amount);
 
         return [
-            ...$this->entityFields($setting->ica_service_code, $setting),
+            ...$this->entityFields($setting->icaServiceCode(), $setting),
             'ReferenceArray' => [
                 $payment->taxpayer_identification,
                 (string) $payment->financiero_liquidation_id,

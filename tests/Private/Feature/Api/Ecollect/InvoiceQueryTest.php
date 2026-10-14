@@ -203,7 +203,22 @@ class InvoiceQueryTest extends TenantTestCase
         $this->assertSame('NO_RECORDS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
     }
 
-    public function test_the_ica_service_code_does_nothing_when_the_tenant_has_no_ica_service_configured(): void
+    public function test_ica_uses_ecollects_default_service_code_when_there_is_no_override(): void
+    {
+        $this->configureEcollect(icaServiceCode: null);
+        $this->fakeIcaLiquidations([$this->icaLiquidation()]);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '02']],
+        ]);
+
+        $record = app(InvoiceQueryController::class)->store($request)->getData(true)['RecordsArray'][0];
+
+        $this->assertSame('02', $record['ServiceCode']);
+        $this->assertSame(['900555111', '700001', '1'], $record['ReferenceArray']);
+    }
+
+    public function test_a_service_code_that_is_not_the_ica_one_looks_up_property_tax(): void
     {
         $this->configureEcollect(icaServiceCode: null);
         $this->makeInvoice('900555111', 1010);
@@ -216,7 +231,21 @@ class InvoiceQueryTest extends TenantTestCase
         $data = app(InvoiceQueryController::class)->store($request)->getData(true);
 
         $this->assertSame(['900555111', '1010'], $data['RecordsArray'][0]['ReferenceArray']);
+        $this->assertSame('01', $data['RecordsArray'][0]['ServiceCode']);
         Http::assertNothingSent();
+    }
+
+    public function test_property_tax_records_carry_the_overridden_service_code(): void
+    {
+        $this->configureEcollect();
+        tenancy()->central(fn () => ElectronicPaymentSetting::query()->update(['settings' => json_encode([
+            'test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'property_tax_service_code' => '11',
+        ])]));
+        $this->makeInvoice('900555111', 1012);
+
+        $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1012']]]);
+
+        $this->assertSame('11', app(InvoiceQueryController::class)->store($request)->getData(true)['RecordsArray'][0]['ServiceCode']);
     }
 
     public function test_a_reference_for_another_entity_gets_no_records(): void

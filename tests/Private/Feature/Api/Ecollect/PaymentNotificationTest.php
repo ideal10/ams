@@ -24,7 +24,7 @@ class PaymentNotificationTest extends TenantTestCase
 {
     private const ENTITY_CODE = 'TEST_ENTITY';
 
-    private const ICA_SERVICE_CODE = '2002';
+    private const ICA_SERVICE_CODE = '02';
 
     protected function setUp(): void
     {
@@ -42,7 +42,6 @@ class PaymentNotificationTest extends TenantTestCase
                 'entity_code' => self::ENTITY_CODE,
                 'api_key' => 'TEST_KEY',
                 'service_code' => '1001',
-                'ica_service_code' => self::ICA_SERVICE_CODE,
             ],
         ]));
     }
@@ -442,16 +441,30 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame(TransactionStatus::ERROR, ElectronicPayment::where('service_transaction_id', 'TICKET-ICA-005')->firstOrFail()->status);
     }
 
-    public function test_the_ica_service_code_is_ignored_when_the_tenant_has_none_configured(): void
+    public function test_the_ica_service_code_can_be_overridden_in_the_setting(): void
     {
         tenancy()->central(fn () => ElectronicPaymentSetting::query()->update(['settings' => json_encode([
-            'test_mode' => true, 'entity_code' => self::ENTITY_CODE, 'api_key' => 'TEST_KEY', 'service_code' => '1001',
+            'test_mode' => true, 'entity_code' => self::ENTITY_CODE, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'ica_service_code' => '2002',
         ])]));
         $this->fakeEcollect(value: 1000000, icaLiquidations: [$this->icaLiquidation()]);
 
-        $response = app(PaymentNotificationController::class)->store($this->notifyIca('TICKET-ICA-006'));
+        $request = $this->notifyRequest('TICKET-ICA-006', '900555111', '700001', 1000000, [
+            'DocumentsArray' => [['ServiceCode' => '2002', 'ReferenceArray' => ['900555111', '700001', '1']]],
+        ]);
 
-        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
+        $this->assertSame('SUCCESS', app(PaymentNotificationController::class)->store($request)->getData(true)['ReturnCode']);
+        $this->assertSame(1, IcaPayment::count());
+    }
+
+    public function test_a_service_code_that_is_not_the_ica_one_is_resolved_as_a_property_tax_invoice(): void
+    {
+        $this->fakeEcollect(value: 1000000, icaLiquidations: [$this->icaLiquidation()]);
+
+        $request = $this->notifyRequest('TICKET-ICA-007', '900555111', '700001', 1000000, [
+            'DocumentsArray' => [['ServiceCode' => '01', 'ReferenceArray' => ['900555111', '700001', '1']]],
+        ]);
+
+        $this->assertSame('FAIL_SYSTEM', app(PaymentNotificationController::class)->store($request)->getData(true)['ReturnCode']);
         $this->assertSame(0, IcaPayment::count());
     }
 

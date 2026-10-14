@@ -524,8 +524,9 @@ integration is unavailable).
   human-readable) at invoice creation, reading the bank configuration
   (`codigo`, `codini`) from the Financiero `codigosbarras` table. Null-safe
   when Financiero is not configured for the tenant. There is a single fixed
-  barcode format (AI 8020 consecutive segment `1` + 7-digit consecutive, AI
-  3900 8-digit amount, AI 96 due date); the legacy `tipo_barras`-based
+  barcode format (AI 8020 = the 2-digit eCollect service code, `01` for
+  property tax, + the 7-digit consecutive; AI 3900 10-digit amount, AI 96 due
+  date; see "eCollect ERP Agent service codes" below); the legacy `tipo_barras`-based
   format branching was removed since only one format is in use.
 - **Pending-invoice overlap**: a normal invoice cannot be generated when any
   of its fiscal years appears on a pending (unpaid, unexpired, not annulled)
@@ -610,12 +611,33 @@ Both endpoints share reference-resolution logic via
 the manual specifies the same `ReferenceArray` identifies a document in
 both the query and the payment notification.
 
+#### eCollect ERP Agent service codes
+
+eCollect assigns one service code per kind of document paid through the ERP
+Agent: **`01` is property tax and `02` is Industry and Commerce Tax (ICA)**.
+They are the defaults (`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`
+and `DEFAULT_ICA_SERVICE_CODE`), and the tenant's eCollect setting can
+override each one (Admin form: "Property Tax ERP Agent Service Code", exactly
+two digits, and "ICA ERP Agent Service Code"; stored as
+`property_tax_service_code` and `ica_service_code`). Read them through
+`propertyTaxServiceCode()` and `icaServiceCode()`.
+
+They are used in three places:
+
+- the `8020` segment of the invoice barcode: `(8020)` + service code + the
+  7-digit consecutive, so `(8020)010000042` is property tax invoice 42. The
+  property tax code goes there, which is why the override is limited to two
+  digits;
+- the `ServiceCode` of every record `GetRecordsForPayment` returns;
+- routing in both endpoints: a document whose `ServiceCode` is the ICA code
+  is an ICA installment, anything else is a property tax invoice. (This
+  `ServiceCode` is unrelated to the setting's `service_code`, the `SrvCode`
+  of eCollect's checkout API, e.g. `1001`.)
+
 #### Industry and Commerce Tax (ICA) over the same endpoints
 
-A document whose `ServiceCode` equals the tenant's `ica_service_code`
-(optional key in the eCollect `ElectronicPaymentSetting`, set in the Admin
-form) is an ICA installment instead of a property tax invoice. With no
-`ica_service_code` configured everything behaves as property tax only.
+A document whose `ServiceCode` equals the ICA service code (`02` unless
+overridden) is an ICA installment instead of a property tax invoice.
 
 - ICA liquidations stay in Financiero (`tesoindustria*`). AMS reads the
   payable ones through `FinancieroIcaLiquidation::pending()`

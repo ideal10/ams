@@ -180,7 +180,7 @@ class PaymentNotificationController extends Controller
         [$reference1, $reference2] = $document['ReferenceArray'];
         $reference3 = $document['ReferenceArray'][2] ?? null;
 
-        if (filled($setting->ica_service_code) && ($document['ServiceCode'] ?? null) === $setting->ica_service_code) {
+        if (($document['ServiceCode'] ?? null) === $setting->icaServiceCode()) {
             return $this->icaPayments->resolve($reference1, $reference2, $reference3)->first()
                 ?? throw new RuntimeException("No matching ICA installment for reference [{$reference1}, {$reference2}, {$reference3}].");
         }

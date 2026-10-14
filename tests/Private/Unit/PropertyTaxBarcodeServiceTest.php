@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Unit;
 
+use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Services\Treasury\PropertyTaxBarcodeService;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
@@ -73,5 +74,36 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
         Http::fake(['*/api/barcode-configuration' => Http::response(['error' => 'down'], 500)]);
 
         $this->assertNull(app(PropertyTaxBarcodeService::class)->generate(1, MoneyFactory::fromDecimalString('1000'), Carbon::parse('2026-08-15')));
+    }
+
+    public function test_the_8020_segment_carries_the_given_service_code(): void
+    {
+        $barcode = app(PropertyTaxBarcodeService::class)->fromConfig(
+            (object) ['codigo' => '1234567', 'codini' => '415'],
+            consecutive: 42,
+            amount: MoneyFactory::fromDecimalString('1000'),
+            due_date: Carbon::parse('2026-08-15'),
+            service_code: '02',
+        );
+
+        $this->assertStringContainsString('8020'.'02'.'0000042', $barcode['raw']);
+        $this->assertStringContainsString('(8020)02'.'0000042', $barcode['human']);
+    }
+
+    public function test_generate_uses_the_tenants_property_tax_service_code_override(): void
+    {
+        Http::fake(['*/api/barcode-configuration' => Http::response(['codigo' => '1234567', 'codini' => '415'])]);
+
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'settings' => ['entity_code' => 'E', 'api_key' => 'K', 'service_code' => '1001', 'property_tax_service_code' => '07'],
+        ]));
+
+        $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), Carbon::parse('2026-08-15'));
+
+        $this->assertSame('(415)1234567(8020)070000042111005001(3900)0001531900(96)20260815', $barcode['human']);
     }
 }

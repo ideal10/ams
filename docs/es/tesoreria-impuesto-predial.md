@@ -520,9 +520,10 @@ adaptador de solo lectura sobre la base de datos del sistema Financiero
   `barcode_string` legible) al crear la factura, leyendo la configuración
   bancaria (`codigo`, `codini`) desde la tabla `codigosbarras` de Financiero.
   Null-safe cuando Financiero no está configurado para el tenant. Existe un
-  único formato de código de barras fijo (segmento consecutivo AI 8020 `1` +
-  consecutivo de 7 dígitos, monto AI 3900 de 8 dígitos, fecha de vencimiento
-  AI 96); la ramificación de formato basada en `tipo_barras` legacy fue
+  único formato de código de barras fijo (AI 8020 = el código de servicio de
+  eCollect de 2 dígitos, `01` para predial, + el consecutivo de 7 dígitos;
+  monto AI 3900 de 10 dígitos, fecha de vencimiento AI 96; ver "Códigos de
+  servicio del Agente ERP de eCollect" más abajo); la ramificación de formato basada en `tipo_barras` legacy fue
   eliminada ya que solo un formato está en uso.
 - **Traslape de facturas pendientes**: no se puede generar una factura normal
   cuando alguna de sus vigencias aparece en una factura pendiente (sin pagar,
@@ -613,12 +614,34 @@ Ambos endpoints comparten la lógica de resolución de referencia vía
 manual especifica que el mismo `ReferenceArray` identifica un documento
 tanto en la consulta como en la notificación de pago.
 
+#### Códigos de servicio del Agente ERP de eCollect
+
+eCollect asigna un código de servicio por tipo de documento pagado por el
+Agente ERP: **`01` es impuesto predial y `02` es Impuesto de Industria y
+Comercio (ICA)**. Son los valores por defecto
+(`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE` y
+`DEFAULT_ICA_SERVICE_CODE`) y el `ElectronicPaymentSetting` de eCollect del
+tenant puede sobrescribir cada uno (formulario de Admin: "Property Tax ERP
+Agent Service Code", exactamente dos dígitos, e "ICA ERP Agent Service
+Code"; guardados como `property_tax_service_code` e `ica_service_code`). Se
+leen con `propertyTaxServiceCode()` e `icaServiceCode()`.
+
+Se usan en tres lugares:
+
+- el segmento `8020` del código de barras de la factura: `(8020)` + código de
+  servicio + consecutivo de 7 dígitos, así `(8020)010000042` es la factura
+  predial 42. Ahí va el código de predial, por eso la sobrescritura se limita
+  a dos dígitos;
+- el `ServiceCode` de cada registro que devuelve `GetRecordsForPayment`;
+- el enrutamiento en ambos endpoints: un documento cuyo `ServiceCode` es el
+  de ICA es una cuota de ICA, cualquier otro es una factura de predial. (No
+  tiene relación con el `service_code` del setting, el `SrvCode` de la API de
+  checkout de eCollect, p. ej. `1001`.)
+
 #### Impuesto de Industria y Comercio (ICA) por los mismos endpoints
 
-Un documento cuyo `ServiceCode` es el `ica_service_code` del tenant (clave
-opcional en el `ElectronicPaymentSetting` de eCollect, configurable en el
-formulario de Admin) es una cuota de ICA y no una factura de impuesto
-predial. Sin `ica_service_code` configurado todo funciona como antes, solo
+Un documento cuyo `ServiceCode` es el código de servicio de ICA (`02` salvo
+que se sobrescriba) es una cuota de ICA y no una factura de impuesto
 predial.
 
 - Las liquidaciones de ICA siguen en Financiero (`tesoindustria*`). AMS lee
