@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -71,20 +72,33 @@ class Invoice extends Model
     }
 
     /**
-     * Whether an electronic payment started recently and has not settled yet.
-     * Payments left open longer than the grace period are considered abandoned.
+     * Payment statuses that still allow the payer to complete the transaction.
+     *
+     * @return array<int, string>
      */
-    public function hasOpenElectronicPayment(int $graceHours = 24): bool
+    private static function openPaymentStatuses(): array
     {
-        $openStatuses = collect(TransactionStatus::cases())
+        return collect(TransactionStatus::cases())
             ->filter(fn (TransactionStatus $status) => $status->isOpen())
             ->map(fn (TransactionStatus $status) => $status->value)
             ->all();
+    }
 
-        return $this->electronicPayments()
-            ->whereIn('status', $openStatuses)
-            ->where('updated_at', '>=', now()->subHours($graceHours))
-            ->exists();
+    /**
+     * Invoices with an electronic payment that started recently and has not
+     * settled yet. Payments left open longer than the grace period are
+     * considered abandoned.
+     */
+    public function scopeWithOpenElectronicPayment(Builder $query, int $graceHours = 24): void
+    {
+        $query->whereHas('electronicPayments', fn (Builder $payments) => $payments
+            ->whereIn('status', self::openPaymentStatuses())
+            ->where('updated_at', '>=', now()->subHours($graceHours)));
+    }
+
+    public function hasOpenElectronicPayment(int $graceHours = 24): bool
+    {
+        return static::query()->whereKey($this->getKey())->withOpenElectronicPayment($graceHours)->exists();
     }
 
     public function assessments(): MorphToMany

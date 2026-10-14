@@ -155,8 +155,10 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * The most recent pending (unpaid, unexpired, not annulled) invoice whose
-     * fiscal years overlap the given ones.
+     * The most recent pending (unpaid, not annulled) invoice whose fiscal years
+     * overlap the given ones. An invoice stays pending through its whole due
+     * date, when it has no due date, or while a recent electronic payment on it
+     * is still open (same rule as treasury:annul-expired-invoices).
      *
      * @param  array<int>  $years
      */
@@ -166,7 +168,10 @@ class PropertyTaxDocumentGenerationService
 
         return $property->invoices()
             ->whereNull('paid_at')
-            ->where('due_date', '>', $now)
+            ->where(fn ($query) => $query
+                ->whereNull('due_date')
+                ->orWhere('due_date', '>=', $now->copy()->startOfDay())
+                ->orWhere(fn ($open) => $open->withOpenElectronicPayment()))
             ->latest()
             ->get()
             ->first(fn (Invoice $invoice) => array_intersect($years, $invoice->years ?? []) !== []);
@@ -255,11 +260,15 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
-        if (! $skip_pending_overlap_check) {
-            $this->assertNoPendingInvoiceOverlap($property, $years, $now);
-        }
+        $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate, $now, $skip_pending_overlap_check) {
+            if (! $skip_pending_overlap_check) {
+                // Serialize concurrent generations for the same property so the
+                // overlap check and the insert cannot interleave.
+                Property::query()->whereKey($property->id)->lockForUpdate()->first();
 
-        $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate) {
+                $this->assertNoPendingInvoiceOverlap($property, $years, $now);
+            }
+
             $consecutive = Invoice::nextConsecutive();
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);

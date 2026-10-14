@@ -2,7 +2,9 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
@@ -96,6 +98,46 @@ class InvoicePendingOverlapTest extends TenantTestCase
         $second = $this->generateInvoice($property);
 
         $this->assertNotEquals($first->id, $second->id);
+    }
+
+    public function test_rejects_invoice_when_previous_invoice_has_no_due_date(): void
+    {
+        $property = $this->makeBillableProperty();
+        $first = $this->generateInvoice($property);
+        $first->update(['due_date' => null]);
+
+        $this->expectException(PropertyTaxPendingInvoiceOverlapException::class);
+
+        $this->generateInvoice($property);
+    }
+
+    public function test_rejects_invoice_when_previous_invoice_is_due_today(): void
+    {
+        $property = $this->makeBillableProperty();
+        $first = $this->generateInvoice($property);
+        $first->update(['due_date' => today()]);
+
+        $this->expectException(PropertyTaxPendingInvoiceOverlapException::class);
+
+        $this->generateInvoice($property);
+    }
+
+    public function test_rejects_invoice_when_expired_previous_invoice_has_a_payment_in_progress(): void
+    {
+        $property = $this->makeBillableProperty();
+        $first = $this->generateInvoice($property);
+        $first->update(['due_date' => now()->subDay()]);
+        ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'amount' => 100,
+            'currency' => 'COP',
+            'payable_id' => $first->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $this->expectException(PropertyTaxPendingInvoiceOverlapException::class);
+
+        $this->generateInvoice($property);
     }
 
     public function test_mass_generation_path_bypasses_the_overlap_check(): void
