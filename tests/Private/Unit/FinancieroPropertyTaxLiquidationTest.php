@@ -31,23 +31,23 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         $this->assertSame(7, $payload['consecutive']);
         $this->assertSame('01-02-03', $payload['cadastral_code']);
         $this->assertSame('Años Liquidados: 2023 2024', $payload['concept']);
-        $this->assertSame('1810.00', $payload['total']);
+        $this->assertSame('1810', $payload['total']);
         $this->assertCount(2, $payload['years']);
 
         [$older, $latest] = $payload['years'];
 
         $this->assertSame(2023, $older['fiscal_year']);
-        $this->assertSame('800.00', $older['predial']);
-        $this->assertSame('200.00', $older['incentive_discount']);
-        $this->assertSame('0.00', $older['administrative_charge']);
-        $this->assertSame('800.00', $older['total']);
+        $this->assertSame('800', $older['predial']);
+        $this->assertSame('200', $older['incentive_discount']);
+        $this->assertSame('0', $older['administrative_charge']);
+        $this->assertSame('800', $older['total']);
 
         // Interest is sent gross, with its discount beside it: the cash desk subtracts it itself.
         $this->assertSame(2024, $latest['fiscal_year']);
-        $this->assertSame('300.00', $latest['bomberil']);
-        $this->assertSame('100.00', $latest['bomberil_interest']);
-        $this->assertSame('40.00', $latest['bomberil_interest_discount']);
-        $this->assertSame('150.00', $latest['street_lighting']);
+        $this->assertSame('300', $latest['bomberil']);
+        $this->assertSame('100', $latest['bomberil_interest']);
+        $this->assertSame('40', $latest['bomberil_interest_discount']);
+        $this->assertSame('150', $latest['street_lighting']);
     }
 
     public function test_the_administrative_charge_rides_on_the_latest_year_and_the_years_add_up_to_the_invoice_total(): void
@@ -56,8 +56,8 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
 
         $years = app(FinancieroPropertyTaxLiquidation::class)->buildPayload($invoice)['years'];
 
-        $this->assertSame('500.00', $years[1]['administrative_charge']);
-        $this->assertSame('1810.00', number_format(array_sum(array_column($years, 'total')), 2, '.', ''));
+        $this->assertSame('500', $years[1]['administrative_charge']);
+        $this->assertSame('1810', number_format(array_sum(array_column($years, 'total')), 0, '.', ''));
     }
 
     public function test_upsert_posts_to_the_liquidation_endpoint(): void
@@ -166,6 +166,19 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         app(PaymentReconciliationService::class)->markPaid($authorized);
 
         Queue::assertNothingPushed();
+    }
+
+    public function test_amounts_are_rounded_up_to_whole_pesos_and_the_latest_year_absorbs_the_drift(): void
+    {
+        $invoice = $this->invoiceWithTwoYears();
+        $invoice->forceFill(['amount' => '1310.60'])->save();
+
+        $payload = app(FinancieroPropertyTaxLiquidation::class)->buildPayload($invoice->refresh());
+
+        $this->assertSame('1311', $payload['total']);
+        $this->assertSame('1311', number_format(array_sum(array_column($payload['years'], 'total')), 0, '.', ''));
+        $this->assertSame('800', $payload['years'][0]['total']);
+        $this->assertSame('511', $payload['years'][1]['total']);
     }
 
     private function invoiceWithTwoYears(int $administrativeCharge = 0): Invoice

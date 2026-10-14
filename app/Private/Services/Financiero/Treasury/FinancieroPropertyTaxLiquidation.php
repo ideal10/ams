@@ -101,6 +101,19 @@ class FinancieroPropertyTaxLiquidation
             $years[$lastIndex]['total'] = $years[$lastIndex]['total']->add($invoice->administrative_charge);
         }
 
+        // Amounts go out rounded up to whole pesos, like eCollect's TransValue. Rounding each year's
+        // total on its own can drift a peso from the rounded invoice total, which Financiero rejects,
+        // so the latest year absorbs the difference.
+        if ($lastIndex !== null) {
+            $invoiceTotal = MoneyFactory::ceilToMajorUnit($invoice->amount);
+            $roundedYears = array_map(fn (array $year) => MoneyFactory::ceilToMajorUnit($year['total']), $years);
+            $drift = $invoiceTotal->subtract(array_reduce($roundedYears, fn (Money $sum, Money $total) => $sum->add($total), MoneyFactory::zero()));
+            $years[$lastIndex]['total'] = $roundedYears[$lastIndex]->add($drift);
+            foreach (array_keys($years) as $index) {
+                $years[$index]['total'] = $index === $lastIndex ? $years[$index]['total'] : $roundedYears[$index];
+            }
+        }
+
         return [
             'consecutive' => $invoice->consecutive,
             'cadastral_code' => $property->cadastral_code,
@@ -112,10 +125,10 @@ class FinancieroPropertyTaxLiquidation
             'issued_at' => ($invoice->created_at ?? now())->toDateString(),
             'concept' => 'Años Liquidados: '.implode(' ', $assessments->pluck('fiscal_year')->all()),
             'property_tax_rate' => (float) ($assessments->last()?->record->rate_per_mille ?? 0),
-            'total' => MoneyFactory::toDecimalString($invoice->amount),
+            'total' => MoneyFactory::toWholeUnitDecimalString($invoice->amount),
             'user' => 'AMS',
             'years' => array_map(fn (array $year) => array_map(
-                fn (mixed $value) => $value instanceof Money ? MoneyFactory::toDecimalString($value) : $value,
+                fn (mixed $value) => $value instanceof Money ? MoneyFactory::toWholeUnitDecimalString($value) : $value,
                 $year,
             ), $years),
         ];

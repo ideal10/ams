@@ -54,7 +54,7 @@ class FinancieroIcaLiquidation
             'payment_provider' => $payment->provider,
             'id_industria' => $icaPayment->financiero_liquidation_id,
             'installment' => $icaPayment->installment,
-            'amount' => MoneyFactory::toDecimalString($payment->amount),
+            'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'debit_account' => tenant()->bank_account,
         ]);
     }
