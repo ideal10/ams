@@ -2,7 +2,9 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,8 @@ class PaymentReconciliationService
             $payable->forceFill(['paid_at' => $paidAt])->save();
 
             $this->propertyRecordsFor($payable)->whereNull('paid_at')->update(['paid_at' => $paidAt]);
+
+            $this->syncFinancieroLiquidation($payable);
         });
     }
 
@@ -40,7 +44,20 @@ class PaymentReconciliationService
             $payable->forceFill(['paid_at' => null])->save();
 
             $this->propertyRecordsFor($payable)->update(['paid_at' => null]);
+
+            $this->syncFinancieroLiquidation($payable);
         });
+    }
+
+    /**
+     * Financiero still reads an invoice's paid state from its mirrored
+     * liquidation (transitional, see `FinancieroPropertyTaxLiquidation`).
+     */
+    private function syncFinancieroLiquidation(Model $payable): void
+    {
+        if ($payable instanceof Invoice) {
+            SyncPropertyTaxLiquidation::dispatch($payable->consecutive)->afterCommit();
+        }
     }
 
     private function propertyRecordsFor(Model $payable): Builder

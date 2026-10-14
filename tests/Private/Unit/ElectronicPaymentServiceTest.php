@@ -159,8 +159,9 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             $query['signature:integrity']
         );
 
-        // Unlike eCollect, initiating a Wompi payment never calls out to Wompi.
-        Http::assertNothingSent();
+        // Unlike eCollect, initiating a Wompi payment never calls out to Wompi
+        // (the invoice it creates is mirrored to Financiero, which is a different call).
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'wompi'));
     }
 
     public function test_wompi_webhook_marks_payment_as_paid_with_valid_checksum(): void
@@ -375,12 +376,13 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
 
-        Http::assertSentCount(1);
+        $this->assertVoucherPosted(1);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'property-tax-liquidation-state') && $request['state'] === 'P');
 
         // Repeating the same terminal status should not re-fire the voucher.
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
 
-        Http::assertSentCount(1);
+        $this->assertVoucherPosted(1);
     }
 
     public function test_update_status_does_not_post_a_voucher_for_a_non_terminal_transition(): void
@@ -488,11 +490,19 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $staleCopy = ElectronicPayment::find($payment->id);
 
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
-        Http::assertSentCount(1);
+        $this->assertVoucherPosted(1);
 
         // The second notification loaded its copy before the first one committed.
         $staleCopy->updateStatus(TransactionStatus::SUCCEEDED);
 
-        Http::assertSentCount(1);
+        $this->assertVoucherPosted(1);
+    }
+
+    /**
+     * A succeeded payment also syncs the invoice's Financiero liquidation mirror, so the voucher is counted on its own.
+     */
+    private function assertVoucherPosted(int $times): void
+    {
+        $this->assertCount($times, Http::recorded(fn ($request) => str_contains($request->url(), 'electronic-payment-voucher')));
     }
 }

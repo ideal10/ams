@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ class InvoiceController extends Controller
         if (! $invoice->trashed()) {
             $invoice->delete();
         }
+
+        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
         return response()->json(['deleted_at' => $invoice->deleted_at]);
     }
