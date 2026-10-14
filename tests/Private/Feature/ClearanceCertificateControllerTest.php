@@ -89,6 +89,28 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         );
     }
 
+    public function test_create_flags_outstanding_debt_on_entry(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        $property = $this->makeBillableProperty2026();
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.clearance_certificates.create', $property))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('treasury/properties/clearance-certificates/Create')
+                ->where('has_debt', true)
+                ->where('debt_total', fn ($total) => (float) $total > 0)
+            );
+    }
+
+    public function test_create_reports_no_debt_for_a_property_without_outstanding_assessments(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.clearance_certificates.create', $this->property))
+            ->assertInertia(fn ($page) => $page->where('has_debt', false));
+    }
+
     public function test_store_creates_clearance_certificate(): void
     {
         $response = $this->actingAs($this->user, 'private')

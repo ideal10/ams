@@ -8,10 +8,12 @@ withDefaults(defineProps<{
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     form?: InertiaForm<any>;
     disableGoBack?: boolean;
+    submitDisabled?: boolean;
     layout?: Component;
 }>(), {
     form: undefined,
     disableGoBack: false,
+    submitDisabled: false,
     layout: () => Layout,
 });
 
@@ -25,7 +27,7 @@ defineEmits<{ submit: [] }>();
                 <button
                     class="btn btn-action"
                     type="button"
-                    :disabled="form?.processing"
+                    :disabled="form?.processing || submitDisabled"
                     @click="$emit('submit')"
                 >
                     <span v-if="form?.processing" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>

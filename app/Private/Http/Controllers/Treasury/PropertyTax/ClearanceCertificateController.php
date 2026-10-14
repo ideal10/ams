@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -52,9 +53,19 @@ class ClearanceCertificateController extends Controller
         ]);
     }
 
-    public function create(Property $property): Response
+    public function create(Property $property): Response|RedirectResponse
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create', ['property' => $property]);
+        try {
+            $debt = $this->documentService->outstandingDebtForProperty($property);
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'property' => $property,
+            'has_debt' => $debt->isPositive(),
+            'debt_total' => MoneyFactory::toDecimalString($debt),
+        ]);
     }
 
     public function store(Request $request, Property $property): RedirectResponse
