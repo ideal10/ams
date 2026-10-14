@@ -126,8 +126,13 @@ class InvoiceController extends Controller
     {
         $invoice->load('assessments.details', 'assessments.record');
 
+        $latestOwnerYear = $property->owners()->max('fiscal_year');
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
+            'owners' => $latestOwnerYear === null
+                ? []
+                : $property->owners()->where('fiscal_year', $latestOwnerYear)->orderBy('order')->get(),
             'invoice' => $invoice,
             'lookups' => $this->propertyTaxLookups(),
         ]);

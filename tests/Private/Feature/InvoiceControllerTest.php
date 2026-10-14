@@ -207,6 +207,38 @@ class InvoiceControllerTest extends TenantTestCase
         );
     }
 
+    public function test_show_includes_the_property_registration_data_and_current_owners(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025, 'name' => 'Dueño Antiguo'])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'name' => 'Dueño Vigente'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'address' => 'Calle 1 # 2-3'])
+            ->create(['registration_number' => '50C-123456']);
+
+        $invoice = Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => Invoice::nextConsecutive(),
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(10),
+            'ip' => '127.0.0.1',
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.invoices.show', ['property' => $property->id, 'invoice' => $invoice->id]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('treasury/properties/invoices/Show')
+                ->where('property.registration_number', '50C-123456')
+                ->where('property.cadastral_code', $property->cadastral_code)
+                ->where('property.latest_record.address', 'Calle 1 # 2-3')
+                ->has('owners', 1)
+                ->where('owners.0.name', 'Dueño Vigente')
+            );
+    }
+
     /**
      * The Neto tooltip on the Show page lists the caps that fired, so the
      * bulk insert of the details must store them (it used to drop the column).
