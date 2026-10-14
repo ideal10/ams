@@ -9,8 +9,10 @@ use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +45,11 @@ class PaymentNotificationTest extends TenantTestCase
                 'ica_service_code' => self::ICA_SERVICE_CODE,
             ],
         ]));
+    }
+
+    private function succeededPayments(): int
+    {
+        return ElectronicPayment::where('status', TransactionStatus::SUCCEEDED)->count();
     }
 
     private function makeInvoice(string $identificationNumber, int $consecutive): Invoice
@@ -163,7 +170,7 @@ class PaymentNotificationTest extends TenantTestCase
         $controller = app(PaymentNotificationController::class);
         $controller->store($this->notifyRequest('TICKET-AGENT-002', '900123456', '2002'));
 
-        $this->assertSame(1, ElectronicPayment::count());
+        $this->assertSame(1, $this->succeededPayments());
 
         Http::fake(['*' => Http::response([], 500)]);
 
@@ -182,7 +189,7 @@ class PaymentNotificationTest extends TenantTestCase
             ->store($this->notifyRequest('TICKET-AGENT-003', '900000000', 'does-not-exist'));
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
-        $this->assertSame(0, ElectronicPayment::count());
+        $this->assertSame(0, $this->succeededPayments());
     }
 
     public function test_missing_ticket_id_is_validation_error(): void
@@ -207,7 +214,7 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(422, $response->getStatusCode());
         $this->assertNull($invoice->fresh()->paid_at);
-        $this->assertSame(0, ElectronicPayment::count());
+        $this->assertSame(0, $this->succeededPayments());
     }
 
     public function test_amount_with_trailing_zero_decimals_matches(): void
@@ -273,7 +280,7 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(422, $response->getStatusCode());
         $this->assertNull($invoice->fresh()->paid_at);
-        $this->assertSame(0, ElectronicPayment::count());
+        $this->assertSame(0, $this->succeededPayments());
     }
 
     public function test_a_ticket_ecollect_reports_as_not_paid_is_rejected(): void
@@ -407,7 +414,7 @@ class PaymentNotificationTest extends TenantTestCase
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(0, IcaPayment::count());
-        $this->assertSame(0, ElectronicPayment::count());
+        $this->assertSame(0, $this->succeededPayments());
     }
 
     public function test_ica_installment_that_financiero_no_longer_offers_is_rejected(): void
@@ -431,7 +438,8 @@ class PaymentNotificationTest extends TenantTestCase
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(1, IcaPayment::count());
-        $this->assertSame(1, ElectronicPayment::count());
+        $this->assertSame(1, $this->succeededPayments());
+        $this->assertSame(TransactionStatus::ERROR, ElectronicPayment::where('service_transaction_id', 'TICKET-ICA-005')->firstOrFail()->status);
     }
 
     public function test_the_ica_service_code_is_ignored_when_the_tenant_has_none_configured(): void
@@ -445,5 +453,86 @@ class PaymentNotificationTest extends TenantTestCase
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertSame(0, IcaPayment::count());
+    }
+
+    public function test_a_rejected_notification_is_kept_as_an_electronic_payment_for_audit(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $this->makeInvoice('900123456', 2030);
+
+        app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-030', '900123456', '2030', overrides: ['SessionToken' => 'secret']));
+
+        $payment = ElectronicPayment::firstOrFail();
+
+        $this->assertSame(TransactionStatus::ERROR, $payment->status);
+        $this->assertSame('ecollect', $payment->provider);
+        $this->assertSame('TICKET-AGENT-030', $payment->service_transaction_id);
+        $this->assertNull($payment->payable_id);
+        $this->assertNotNull($payment->processed_at);
+
+        $notification = collect($payment->service_data)->firstWhere('action', 'ecollect_agent_notification')['data'];
+        $this->assertSame(['900123456', '2030'], $notification['DocumentsArray'][0]['ReferenceArray']);
+        $this->assertArrayNotHasKey('SessionToken', $notification);
+        $this->assertNotEmpty(collect($payment->service_data)->firstWhere('action', 'ecollect_agent_rejection')['data']['reason']);
+    }
+
+    public function test_a_declined_tran_state_is_kept_as_declined(): void
+    {
+        $this->fakeEcollect();
+
+        app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-031', '900123456', '2031', overrides: ['TranState' => 'NOT_AUTHORIZED']));
+
+        $this->assertSame(TransactionStatus::DECLINED, ElectronicPayment::firstOrFail()->status);
+    }
+
+    public function test_retries_of_a_rejected_ticket_reuse_one_row_and_the_accepted_retry_becomes_the_payment(): void
+    {
+        $invoice = $this->makeInvoice('900123456', 2032);
+        $controller = app(PaymentNotificationController::class);
+
+        Http::fake(['*' => Http::response([], 503)]);
+        $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032'));
+        $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032'));
+
+        $this->assertSame(1, ElectronicPayment::count());
+        $this->assertCount(2, collect(ElectronicPayment::first()->service_data)->where('action', 'ecollect_agent_notification'));
+
+        // Earlier stubs win over later ones, so eCollect "comes back" with a fresh client.
+        app()->forgetInstance(HttpFactory::class);
+        Http::clearResolvedInstance(HttpFactory::class);
+        $this->fakeEcollect();
+        $response = $controller->store($this->notifyRequest('TICKET-AGENT-032', '900123456', '2032'));
+
+        $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
+        $this->assertSame(1, ElectronicPayment::count());
+
+        $payment = ElectronicPayment::firstOrFail();
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->status);
+        $this->assertSame($invoice->id, $payment->payable_id);
+        $this->assertNotNull($invoice->fresh()->paid_at);
+        $this->assertNotEmpty(collect($payment->service_data)->where('action', 'ecollect_agent_rejection'));
+    }
+
+    public function test_a_multi_document_ticket_reuses_the_attempt_for_the_first_document_only(): void
+    {
+        $this->fakeEcollect(value: 100000);
+        $this->makeInvoice('900123456', 2033);
+        $this->makeInvoice('900123457', 2034);
+
+        app(PaymentNotificationController::class)->store($this->notifyRequest('TICKET-AGENT-033', '', '', 100000, [
+            'DocumentsArray' => [
+                ['ReferenceArray' => ['900123456', '2033']],
+                ['ReferenceArray' => ['900123457', '2034']],
+            ],
+        ]));
+
+        $payments = ElectronicPayment::where('service_transaction_id', 'TICKET-AGENT-033')->get();
+
+        $this->assertCount(2, $payments);
+        $this->assertSame(2, $payments->where('status', TransactionStatus::SUCCEEDED)->count());
+        $this->assertSame(2, $payments->whereNotNull('payable_id')->count());
+        $this->assertSame([50000, 50000], $payments->map(fn ($payment) => (int) MoneyFactory::toWholeUnitDecimalString($payment->amount))->all());
     }
 }

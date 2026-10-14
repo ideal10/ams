@@ -659,6 +659,24 @@ el del webhook. Todo lo que eCollect no pueda confirmar responde
 fallar cerrado es seguro. La confirmación queda en los datos de servicio
 del pago como `ecollect_agent_verification`.
 
+#### Rastro de auditoría
+
+Cada llamada a `NotifyPayments` se guarda como un `ElectronicPayment`
+(`provider = ecollect`, `service_transaction_id = TicketId`), también las
+rechazadas, de modo que las notificaciones falsificadas o fallidas quedan
+auditables en la misma tabla que usa el webhook. La fila se crea al llegar
+la llamada con el payload (nunca el `SessionToken`) en
+`ecollect_agent_notification`; un rechazo pone su estado en `error` (o
+`declined` si `TranState` no es `OK`) y guarda el motivo en
+`ecollect_agent_rejection`. Una fila rechazada no tiene payable
+(`payable_type`/`payable_id` admiten nulos desde
+`2026_10_14_060000_make_electronic_payments_payable_nullable`). Los
+reintentos de eCollect reutilizan la misma fila, y el reintento aceptado la
+convierte en el pago del primer documento (los demás documentos del mismo
+ticket tienen sus propias filas). Solo las filas `succeeded` cuentan como
+ticket ya registrado. `invoices/query` se registra en log (`Log::info` por
+respuesta, `Log::error` si falla) pero no se guarda en tabla.
+
 Un `TicketId` repetido sigue respondiendo `SUCCESS` antes de llamar a
 eCollect. Una colisión de unicidad solo se confirma si ese ticket ya está
 registrado; cualquier otra (por ejemplo un segundo ticket para una cuota ya

@@ -653,6 +653,23 @@ eCollect cannot confirm answers `FAIL_SYSTEM` (HTTP 422) and creates
 nothing; eCollect retries, so failing closed is safe. The confirmation is
 kept on the payment's service data as `ecollect_agent_verification`.
 
+#### Audit trail
+
+Every `NotifyPayments` call is kept as an `ElectronicPayment`
+(`provider = ecollect`, `service_transaction_id = TicketId`), rejected ones
+included, so forged or failed notifications stay auditable in the same table
+the webhook uses. The row is created when the call arrives with the payload
+(never the `SessionToken`) under `ecollect_agent_notification`; a rejection
+sets its status to `error` (or `declined` for a non-`OK` `TranState`) and
+stores the reason under `ecollect_agent_rejection`. A rejected row has no
+payable (`payable_type`/`payable_id` are nullable since
+`2026_10_14_060000_make_electronic_payments_payable_nullable`). eCollect's
+retries reuse the same row, and the accepted retry turns it into the payment
+of the first document (further documents of the same ticket get their own
+rows). Only `succeeded` rows count as a ticket already recorded.
+`invoices/query` is logged (`Log::info` per answer, `Log::error` on failure)
+but not stored.
+
 A repeat `TicketId` still short-circuits to `SUCCESS` before any call to
 eCollect. A unique-constraint collision is acknowledged only if that ticket
 is already recorded; any other collision (for example a second ticket for an
