@@ -8,7 +8,6 @@ use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
-use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,11 +25,9 @@ use Throwable;
 /**
  * "Pago de Factura" — eCollect ERP Agent's NotifyPayments.
  *
- * The endpoint is unauthenticated (eCollect does not sign these calls), so a
- * notification is only acted on once eCollect itself confirms the TicketId
- * is a paid transaction for the reported value. eCollect retries this call
- * on any non-SUCCESS response, so a ticket already recorded short-circuits
- * rather than reprocessing the payment.
+ * The endpoint is unauthenticated (eCollect does not sign these calls).
+ * eCollect retries this call on any non-SUCCESS response, so a ticket
+ * already recorded short-circuits rather than reprocessing the payment.
  *
  * Every notification is kept as an `ElectronicPayment` for audit, rejected
  * ones included (status `error`, or `declined` for a non-OK `TranState`, with
@@ -51,7 +48,7 @@ class PaymentNotificationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'EntityCode' => 'required|string',
+            'EntityCode' => 'nullable|string',
             'TicketId' => 'required|string',
             'TrazabilityCode' => 'nullable|string',
             'TransValue' => 'required|numeric',
@@ -77,13 +74,11 @@ class PaymentNotificationController extends Controller
                 throw new \DomainException("Notification TranState is {$validated['TranState']}, not OK.");
             }
 
-            $verification = app(EcollectElectronicPaymentService::class, ['settings' => $setting])
-                ->verifyAgentNotification($validated);
+            if (filled($validated['EntityCode'] ?? null) && filled($setting->entity_code) && $validated['EntityCode'] !== $setting->entity_code) {
+                throw new RuntimeException('Notification is for another EntityCode.');
+            }
 
-            $attempt->insertServiceData('ecollect_agent_verification', $verification);
-            $attempt->save();
-
-            $returnCode = DB::transaction(function () use ($validated, $setting, $verification, $attempt) {
+            $returnCode = DB::transaction(function () use ($validated, $setting, $attempt) {
                 if ($this->isRecorded($validated['TicketId'])) {
                     return 'SUCCESS';
                 }
@@ -105,7 +100,6 @@ class PaymentNotificationController extends Controller
                         $payment->save();
                         $payment->setServiceTransactionId($validated['TicketId']);
                         $payment->insertServiceData('ecollect_agent_notification', Arr::except($validated, ['SessionToken']));
-                        $payment->insertServiceData('ecollect_agent_verification', $verification);
                     } else {
                         $payment->amount = $payable->amount;
                         $payment->payable()->associate($payable);

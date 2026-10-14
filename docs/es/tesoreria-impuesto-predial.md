@@ -664,24 +664,6 @@ predial.
   idempotente sobre pago + liquidación + cuota. Ver
   [puente-financiero.md](puente-financiero.md).
 
-#### Confiar en una notificación de pago
-
-`payments` no tiene autenticación de solicitud, así que una notificación
-solo se procesa después de que eCollect la confirme. `NotifyPayments` no
-trae SessionToken (a diferencia del webhook del checkout, que verifica uno
-con `verifySessionToken`), por lo que
-`EcollectElectronicPaymentService::verifyAgentNotification()` le pide a
-eCollect su propio registro del `TicketId` (`getTransactionInformation`, con
-una sesión obtenida con el EntityCode y ApiKey del tenant) y exige que esté
-pagado (`TranState` `OK`) por el mismo `TransValue` (y el mismo
-`TrazabilityCode` cuando ambos lo envían). El `EntityCode` de la
-notificación debe ser el del tenant, un `TranState` distinto de `OK` se
-rechaza, y un SessionToken, si el llamador lo envía, se verifica igual que
-el del webhook. Todo lo que eCollect no pueda confirmar responde
-`FAIL_SYSTEM` (HTTP 422) y no crea nada; eCollect reintenta, por lo que
-fallar cerrado es seguro. La confirmación queda en los datos de servicio
-del pago como `ecollect_agent_verification`.
-
 #### Rastro de auditoría
 
 Cada llamada a `NotifyPayments` se guarda como un `ElectronicPayment`
@@ -716,8 +698,14 @@ integración de eCollect confirmó directamente que la autenticación en estos
 dos endpoints es opcional y típicamente no la implementan los
 integradores. AMS los publica sin autenticación en consecuencia — esto
 coincide con el patrón de integración esperado por eCollect, no es una
-decisión pendiente. En `payments`, la verificación del TicketId descrita
-arriba es lo que evita que una llamada falsificada marque algo como pagado.
+decisión pendiente. Qué implica esto en `payments`: el `TicketId` no se
+confirma con eCollect (una verificación anterior contra
+`getTransactionInformation` se retiró a propósito), así que una llamada se
+acepta cuando su `EntityCode` (opcional: se revisa solo si la llamada y el tenant
+lo tienen), las referencias y el valor coinciden con un documento abierto.
+`SessionToken` es opcional y se ignora, y un documento sin `ServiceCode` es
+una factura de predial. El rastro de auditoría de abajo es
+lo que mantiene visibles las llamadas falsificadas.
 
 Las pruebas viven en `tests/Private/Feature/Api/Ecollect/`.
 

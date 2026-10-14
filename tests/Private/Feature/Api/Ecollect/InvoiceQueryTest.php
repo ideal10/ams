@@ -299,4 +299,22 @@ class InvoiceQueryTest extends TenantTestCase
             'ReferenceArray' => [['Reference1' => '900555111', 'ServiceCode' => '2002']],
         ]));
     }
+
+    public function test_the_entity_code_check_is_skipped_when_the_tenant_has_none(): void
+    {
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'settings' => ['test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
+        ]));
+        $this->makeInvoice('900123456', 1030);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['EntityCode' => 'ANY', 'Reference2' => '1030']],
+        ]);
+
+        $this->assertSame('SUCCESS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
+    }
 }

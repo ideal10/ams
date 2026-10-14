@@ -658,23 +658,6 @@ overridden) is an ICA installment instead of a property tax invoice.
   longer the next one, and is idempotent on payment + liquidation +
   installment. See [financiero-bridge.md](financiero-bridge.md).
 
-#### Trusting a payment notification
-
-`payments` has no request authentication, so a notification is acted on
-only after eCollect itself confirms it. `NotifyPayments` carries no
-SessionToken (unlike the checkout webhook, which verifies one with
-`verifySessionToken`), so
-`EcollectElectronicPaymentService::verifyAgentNotification()` asks eCollect
-for its own record of the `TicketId` (`getTransactionInformation`, with a
-session obtained using the tenant's EntityCode and ApiKey) and requires it
-to be paid (`TranState` `OK`) for the same `TransValue` (and
-`TrazabilityCode` when both sides send one). The notification's `EntityCode`
-must be the tenant's, a non-`OK` `TranState` is refused, and a SessionToken,
-if the caller sends one, is verified exactly like the webhook's. Anything
-eCollect cannot confirm answers `FAIL_SYSTEM` (HTTP 422) and creates
-nothing; eCollect retries, so failing closed is safe. The confirmation is
-kept on the payment's service data as `ecollect_agent_verification`.
-
 #### Audit trail
 
 Every `NotifyPayments` call is kept as an `ElectronicPayment`
@@ -707,8 +690,13 @@ request, with no accompanying username), and eCollect's integration team
 confirmed directly that auth on these two endpoints is optional and
 typically left unimplemented by integrators. AMS ships them unauthenticated
 accordingly — this matches eCollect's expected integration pattern, it is
-not a pending decision. For `payments`, the TicketId check above is what
-keeps a forged call from marking anything paid.
+not a pending decision. Note what that means for `payments`: the
+`TicketId` is not confirmed with eCollect (an earlier check against
+`getTransactionInformation` was removed on purpose), so a call is accepted
+when its `EntityCode` (optional: checked only if both the call and the tenant
+have one), references and amount match an open document. `SessionToken` is
+optional and ignored, and a document without a `ServiceCode` is a property tax
+invoice. The audit trail below is what keeps forged calls visible.
 
 Tests live at `tests/Private/Feature/Api/Ecollect/`.
 

@@ -77,7 +77,7 @@ class InvoiceQueryController extends Controller
     private function isForThisEntity(array $reference, ?ElectronicPaymentSetting $setting): bool
     {
         return blank($reference['EntityCode'] ?? null)
-            || $setting === null
+            || blank($setting?->entity_code)
             || $reference['EntityCode'] === $setting->entity_code;
     }
 
