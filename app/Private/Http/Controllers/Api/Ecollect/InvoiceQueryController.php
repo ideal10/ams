@@ -112,7 +112,7 @@ class InvoiceQueryController extends Controller
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
-            ...$this->entityFields($setting?->propertyTaxServiceCode(), $setting),
+            ...$this->entityFields($setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE, $setting),
             'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
@@ -136,7 +136,7 @@ class InvoiceQueryController extends Controller
         $value = MoneyFactory::toWholeUnitDecimalString($payment->amount);
 
         return [
-            ...$this->entityFields($setting->icaServiceCode(), $setting),
+            ...$this->entityFields($setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE, $setting),
             'ReferenceArray' => [
                 $payment->taxpayer_identification,
                 (string) $payment->financiero_liquidation_id,

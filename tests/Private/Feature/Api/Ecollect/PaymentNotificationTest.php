@@ -267,17 +267,23 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertNull($invoice->fresh()->paid_at);
     }
 
-    public function test_notification_without_an_active_ecollect_setting_fails(): void
+    public function test_a_tenant_without_an_ecollect_setting_still_pays_by_the_default_service_codes(): void
     {
-        $this->fakeFinanciero();
         tenancy()->central(fn () => ElectronicPaymentSetting::query()->delete());
+        $this->fakeFinanciero([$this->icaLiquidation()]);
         $invoice = $this->makeInvoice('900123456', 2018);
 
-        $response = app(PaymentNotificationController::class)
-            ->store($this->notifyRequest('TICKET-AGENT-018', '900123456', '2018'));
+        $property = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-018', '900123456', '010000'.'2018'.'111005001'));
 
-        $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
-        $this->assertNull($invoice->fresh()->paid_at);
+        $this->assertSame('SUCCESS', $property->getData(true)['ReturnCode']);
+        $this->assertNotNull($invoice->fresh()->paid_at);
+
+        $ica = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-ICA-018', '900555111', '020700001111005001', 1000000));
+
+        $this->assertSame('SUCCESS', $ica->getData(true)['ReturnCode']);
+        $this->assertSame(1, IcaPayment::count());
     }
 
     public function test_notification_pays_an_ica_installment_and_queues_the_financiero_voucher(): void

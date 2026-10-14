@@ -355,4 +355,22 @@ class InvoiceQueryTest extends TenantTestCase
         $this->assertSame('NO_RECORDS', app(InvoiceQueryController::class)->store($request)->getData(true)['ReturnCode']);
         Http::assertNothingSent();
     }
+
+    public function test_a_tenant_without_an_ecollect_setting_answers_with_the_default_service_codes(): void
+    {
+        $this->makeInvoice('900123456', 1067);
+        $this->fakeIcaLiquidations([$this->icaLiquidation()]);
+
+        $property = app(InvoiceQueryController::class)->store(Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference2' => '010001067111005001']],
+        ]))->getData(true);
+        $ica = app(InvoiceQueryController::class)->store(Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference2' => '020700001111005001']],
+        ]))->getData(true);
+
+        $this->assertSame('01', $property['RecordsArray'][0]['ServiceCode']);
+        $this->assertSame(['900123456', '1067'], $property['RecordsArray'][0]['ReferenceArray']);
+        $this->assertSame('SUCCESS', $ica['ReturnCode']);
+        $this->assertSame('02', $ica['RecordsArray'][0]['ServiceCode']);
+    }
 }

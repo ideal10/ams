@@ -69,14 +69,14 @@ class PaymentNotificationController extends Controller
         $attempt = $this->recordAttempt($validated);
 
         try {
-            $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect')
-                ?? throw new RuntimeException('The tenant has no active eCollect setting.');
+            // Optional: without a setting the default service codes apply and there is no EntityCode to compare.
+            $setting = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 
             if (($validated['TranState'] ?? 'OK') !== 'OK') {
                 throw new \DomainException("Notification TranState is {$validated['TranState']}, not OK.");
             }
 
-            if (filled($validated['EntityCode'] ?? null) && filled($setting->entity_code) && $validated['EntityCode'] !== $setting->entity_code) {
+            if (filled($validated['EntityCode'] ?? null) && filled($setting?->entity_code) && $validated['EntityCode'] !== $setting->entity_code) {
                 throw new RuntimeException('Notification is for another EntityCode.');
             }
 
@@ -171,7 +171,7 @@ class PaymentNotificationController extends Controller
     /**
      * @param  array<string, mixed>  $document
      */
-    private function resolveDocument(array $document, ElectronicPaymentSetting $setting): Model
+    private function resolveDocument(array $document, ?ElectronicPaymentSetting $setting): Model
     {
         [$reference1, $rawReference2] = $document['ReferenceArray'];
         $reference3 = $document['ReferenceArray'][2] ?? null;
