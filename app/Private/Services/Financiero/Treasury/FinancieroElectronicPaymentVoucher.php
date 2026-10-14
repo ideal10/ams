@@ -3,6 +3,7 @@
 namespace App\Private\Services\Financiero\Treasury;
 
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -26,7 +27,10 @@ class FinancieroElectronicPaymentVoucher
 {
     public static function supports(mixed $payable): bool
     {
-        return $payable instanceof Invoice || $payable instanceof AuthorizedInvoice || $payable instanceof Agreement;
+        return $payable instanceof Invoice
+            || $payable instanceof AuthorizedInvoice
+            || $payable instanceof Agreement
+            || $payable instanceof IcaPayment;
     }
 
     /**
@@ -40,6 +44,14 @@ class FinancieroElectronicPaymentVoucher
 
         if (! self::supports($payable)) {
             return false;
+        }
+
+        if ($payable instanceof IcaPayment) {
+            $response = app(FinancieroIcaLiquidation::class)->postVoucher($payment, $payable);
+
+            $payable->forceFill(['financiero_receipt_id' => $response['id_recibos'] ?? null])->save();
+
+            return true;
         }
 
         app(FinancieroApiClient::class)->post('/electronic-payment-voucher', $this->buildPayload($payment, $payable));
