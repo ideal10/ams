@@ -5,6 +5,7 @@ namespace App\Private\Models\Treasury\PropertyTax;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -48,7 +49,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 class AuthorizedInvoice extends Model
 {
-    use HasConsecutive, HasFactory, HasUlids, LogsActivity, SoftDeletes;
+    use HasConsecutive, HasFactory, HasUlids, LogsActivity, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_authorized_invoices';
 

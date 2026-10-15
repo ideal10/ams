@@ -23,14 +23,7 @@ class PropertySearchController extends Controller
         $fiscalYear = $request->query('fiscal_year');
 
         $properties = Property::query()
-            ->when($search, fn ($q) => $q->where('id', $search)
-                ->orWhere('registration_number', 'like', "%{$search}%")
-                ->orWhere('cadastral_code', 'like', "%{$search}%")
-                ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$search}%"))
-                ->orWhereHas('owners', fn ($q) => $q->where('identification_number', 'like', "%{$search}%")
-                    ->orWhere('name', 'like', "%{$search}%")
-                )
-            )
+            ->search($search)
             ->with([
                 'assessments' => function ($q) use ($fiscalYear) {
                     $fiscalYear ? $q->inYear($fiscalYear) : $q->orderByDesc('fiscal_year');

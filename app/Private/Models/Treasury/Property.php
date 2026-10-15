@@ -10,6 +10,7 @@ use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -35,7 +36,7 @@ use Illuminate\Support\Collection;
  */
 class Property extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $fillable = [];
 

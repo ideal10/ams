@@ -28,14 +28,7 @@ class PropertyController extends Controller
         $filter_search = $request->input('search');
 
         $properties = Property::withTrashed()
-            ->when($filter_search, fn ($q) => $q->where('id', $filter_search)
-                ->orWhere('registration_number', 'like', "%{$filter_search}%")
-                ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
-                ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
-                ->orWhereHas('owners', fn ($q) => $q->where('identification_number', 'like', "%{$filter_search}%")
-                    ->orWhere('name', 'like', "%{$filter_search}%")
-                )
-            )
+            ->search($filter_search)
             ->paginate(15)->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['properties' => $properties, 'to_route' => $to_route]);
