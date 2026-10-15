@@ -12,6 +12,18 @@ use Illuminate\Database\Eloquent\Builder;
  */
 trait HasActiveState
 {
+    /**
+     * The flag is toggled through mass assignment (activate()/deactivate()), so every model
+     * using this trait must accept it. Models that use $guarded instead of $fillable already do,
+     * and adding a $fillable list to them would make every other attribute guarded.
+     */
+    public function initializeHasActiveState(): void
+    {
+        if ($this->getFillable() !== []) {
+            $this->mergeFillable(['is_active']);
+        }
+    }
+
     public function activate(): bool
     {
         return $this->update(['is_active' => true]);
