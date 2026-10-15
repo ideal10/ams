@@ -1,5 +1,13 @@
 type DateValue = undefined | null | string | number | Date;
 
+/** Timestamps are stored in UTC and always shown in the user timezone. */
+const USER_TIMEZONE = 'America/Bogota';
+
+/** A date-only string is a calendar day, not an instant, so it must not be shifted between timezones. */
+function timeZoneFor(value: DateValue): string {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? 'UTC' : USER_TIMEZONE;
+}
+
 function locale(): string {
     return document.documentElement.lang || 'es-CO';
 }
@@ -7,6 +15,7 @@ function locale(): string {
 export function formatTimestamp(value: DateValue, locales?: Intl.LocalesArgument): string {
     if (value === undefined || value === null) return 'N/A';
     return new Intl.DateTimeFormat(locales ?? locale(), {
+        timeZone: timeZoneFor(value),
         day: '2-digit', month: '2-digit', year: 'numeric',
         hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
     }).format(new Date(value));
@@ -14,12 +23,16 @@ export function formatTimestamp(value: DateValue, locales?: Intl.LocalesArgument
 
 export function formatDay(value: DateValue, locales?: Intl.LocalesArgument): string {
     if (value === undefined || value === null) return 'N/A';
-    return new Intl.DateTimeFormat(locales ?? locale(), { day: '2-digit', month: 'long' }).format(new Date(value));
+    return new Intl.DateTimeFormat(locales ?? locale(), {
+        timeZone: timeZoneFor(value),
+        day: '2-digit', month: 'long',
+    }).format(new Date(value));
 }
 
 export function formatDate(value: DateValue, locales?: Intl.LocalesArgument): string {
     if (value === undefined || value === null) return 'N/A';
     return new Intl.DateTimeFormat(locales ?? locale(), {
+        timeZone: timeZoneFor(value),
         day: '2-digit', month: 'long', year: 'numeric',
     }).format(new Date(value));
 }
@@ -27,6 +40,7 @@ export function formatDate(value: DateValue, locales?: Intl.LocalesArgument): st
 export function formatTime(value: DateValue, locales?: Intl.LocalesArgument): string {
     if (value === undefined || value === null) return 'N/A';
     return new Intl.DateTimeFormat(locales ?? locale(), {
+        timeZone: timeZoneFor(value),
         hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: false,
     }).format(new Date(value));
 }
@@ -34,6 +48,7 @@ export function formatTime(value: DateValue, locales?: Intl.LocalesArgument): st
 export function formatDatetime(value: DateValue, locales?: Intl.LocalesArgument): string {
     if (value === undefined || value === null) return 'N/A';
     return new Intl.DateTimeFormat(locales ?? locale(), {
+        timeZone: timeZoneFor(value),
         day: '2-digit', month: 'long', year: 'numeric',
         hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
     }).format(new Date(value));
