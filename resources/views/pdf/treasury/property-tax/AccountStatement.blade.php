@@ -8,7 +8,8 @@
     $assessments = $account_statement->assessments->sortByDesc('fiscal_year')->values();
     $flags = AssessmentLiquidationTable::flags($assessments);
     $totals = AssessmentLiquidationTable::totals($assessments);
-    $chunks = $assessments->chunk($rowsPerPage);
+    // v0.1 always printed at least one page, even without debt.
+    $chunks = $assessments->isEmpty() ? collect([$assessments]) : $assessments->chunk($rowsPerPage);
 
     $latestRecord = $property->latest_record;
     $latestOwnerYear = $property->owners()->max('fiscal_year');
@@ -150,6 +151,10 @@
                         'flags' => $flags,
                         'totals' => null,
                     ])
+
+                    @if($assessments->isEmpty())
+                        <p class="text-center fw-bold fs-3">Sin deuda pendiente</p>
+                    @endif
 
                     @unless($loop->last)
                         <div style="page-break-after: always;"></div>

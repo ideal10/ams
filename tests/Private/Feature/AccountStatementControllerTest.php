@@ -72,6 +72,41 @@ class AccountStatementControllerTest extends TenantTestCase
         $response->assertHeader('Content-Type', 'application/pdf');
     }
 
+    public function test_download_renders_a_page_for_a_property_without_debt(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'paid_at' => Carbon::parse('2026-01-15')])
+            ->create();
+
+        /** @var AccountStatement $accountStatement */
+        $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $this->assertSame([], $accountStatement->years);
+
+        $html = view('pdf.treasury.property-tax.AccountStatement', [
+            'property' => $property,
+            'account_statement' => $accountStatement->load('assessments'),
+            'latest_record' => $property->latest_record,
+            'main_owner' => $property->owners()->main()->latest()->first(),
+        ])->render();
+
+        $this->assertStringContainsString('Estado de cuenta predial unificado', $html);
+        $this->assertStringContainsString($property->cadastral_code, $html);
+        $this->assertStringContainsString('Sin deuda pendiente', $html);
+
+        $this->actingAs($this->user, 'private')->get(route(
+            'private.treasury.properties.account_statements.download',
+            ['property' => $property->id, 'account_statement' => $accountStatement->id],
+            false,
+        ))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
     public function test_index_renders_with_account_statements(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
