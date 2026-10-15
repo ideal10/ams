@@ -49,7 +49,7 @@
         @foreach($agreement->installments->sortBy('number') as $installment)
             <tr>
                 <td class="text-center">{{ $installment->number }}</td>
-                <td class="text-center">{{ $installment->due_date?->format('d/m/Y') }}</td>
+                <td class="text-center">{{ $installment->due_date?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</td>
                 <td class="text-center">${{ number_format(MoneyFactory::toWholeUnitDecimalString($installment->amount), 0, ',', '.') }}</td>
                 <td class="text-center">{{ $installment->paid_at ? 'Pagada' : 'Pendiente' }}</td>
             </tr>

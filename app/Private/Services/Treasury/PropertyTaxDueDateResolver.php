@@ -20,17 +20,20 @@ class PropertyTaxDueDateResolver
      *  3. Otherwise, interest begins at interest_start_month on the statute: base = last day
      *     of the month before interest_start_month in the fiscal year of the latest assessment.
      *
-     * The result is always the end of that day: an invoice stays payable through its due date.
+     * The result is always the end of that day in the user timezone (an invoice stays payable through
+     * its due date), returned in UTC. A date already in the past becomes the end of today.
      *
      * @param  array<Assessment>  $assessments  All unpaid assessments for this document batch.
      */
     public function resolve(array $assessments, Statute $statute, CarbonInterface $now): CarbonInterface
     {
+        $timezone = config('app.user_timezone');
+        $today = $now->copy()->setTimezone($timezone);
         $fiscalYears = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         // Prior debt: any assessment is older than the current year
-        if (min($fiscalYears) < $now->year) {
-            return $now->copy()->endOfDay();
+        if (min($fiscalYears) < $today->year) {
+            return $today->endOfDay()->utc();
         }
 
         // Incentive discount active: use the end of the discount application month
@@ -40,17 +43,26 @@ class PropertyTaxDueDateResolver
             ->first();
 
         if ($incentiveDiscount && $incentiveDiscount->applies_to_month) {
-            $discountYear = $incentiveDiscount->applies_to_year ?? $now->year;
-            $base = Carbon::create($discountYear, $incentiveDiscount->applies_to_month)->endOfMonth();
+            $discountYear = $incentiveDiscount->applies_to_year ?? $today->year;
+            $base = Carbon::create($discountYear, $incentiveDiscount->applies_to_month, 1, 0, 0, 0, $timezone)->endOfMonth();
 
-            return $base->endOfDay();
+            return $this->notBeforeToday($base->endOfDay(), $today);
         }
 
         // No discount: last day before interest_start_month kicks in
         $latestFiscalYear = max($fiscalYears);
         $interestMonth = (int) ($statute->interest_start_month ?? 1);
-        $base = Carbon::create($latestFiscalYear, $interestMonth)->startOfMonth()->subDay();
+        $base = Carbon::create($latestFiscalYear, $interestMonth, 1, 0, 0, 0, $timezone)->subDay();
 
-        return $base->endOfDay();
+        return $this->notBeforeToday($base->endOfDay(), $today);
+    }
+
+    /**
+     * A due date that has already passed means interest is accruing daily, so the document is payable
+     * through today, exactly like prior-year debt. Always returned in UTC for storage.
+     */
+    private function notBeforeToday(CarbonInterface $dueDate, CarbonInterface $today): CarbonInterface
+    {
+        return ($dueDate->lt($today) ? $today->copy()->endOfDay() : $dueDate)->utc();
     }
 }

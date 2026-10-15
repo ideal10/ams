@@ -290,7 +290,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $this->assertDatabaseHas('property_tax_invoices', [
             'id' => $invoice->id,
-            'due_date' => '2026-04-30 23:59:59',
+            'due_date' => '2026-05-01 04:59:59', // end of 30 April in Bogota, stored as UTC
         ]);
     }
 
@@ -325,7 +325,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         $dueDate = $resolver->resolve([$assessment], $statute, $now);
 
         // End of March 2026
-        $this->assertSame('2026-03-31', $dueDate->toDateString());
+        $this->assertSame('2026-03-31', $dueDate->copy()->setTimezone('America/Bogota')->toDateString());
     }
 
     public function test_invoice_generation_throws_when_debt_below_minimum(): void
