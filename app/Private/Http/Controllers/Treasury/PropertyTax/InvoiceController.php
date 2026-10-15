@@ -159,7 +159,7 @@ class InvoiceController extends Controller
             }
         }
 
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.Invoice', [

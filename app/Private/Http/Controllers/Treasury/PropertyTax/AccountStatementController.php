@@ -125,7 +125,7 @@ class AccountStatementController extends Controller
     public function download(Property $property, AccountStatement $account_statement, Request $request): HttpResponse
     {
         $account_statement->load('assessments.details.conceptRate.concept', 'assessments.record');
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.AccountStatement', [

@@ -74,7 +74,7 @@ class LegalNotificationController extends Controller
         return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
             'property' => $invoice->property,
-            'latest_record' => $invoice->property?->records()->latest()->first(),
+            'latest_record' => $invoice->property?->latest_record,
             'main_owner' => $invoice->property?->owners()->main()->latest()->first(),
             'owners' => $invoice->property?->owners()->latest()->get(),
             'financiero' => $this->financieroParameters->get(),

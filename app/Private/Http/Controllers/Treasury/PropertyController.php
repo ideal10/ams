@@ -104,7 +104,7 @@ class PropertyController extends Controller
     public function download(Property $property, Request $request): HttpResponse
     {
         $invoices = $property->invoices()->withTrashed()->orderByDesc('created_at')->get();
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.PropertyHistory', [

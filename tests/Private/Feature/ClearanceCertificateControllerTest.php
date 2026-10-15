@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Spatie\Activitylog\Models\Activity;
@@ -245,6 +246,19 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->assertStringContainsString('Recibo de Caja No. 4521', $render($with));
         $this->assertStringNotContainsString('Recibo de Caja No.', $render($without));
+    }
+
+    public function test_the_latest_record_is_the_newest_fiscal_year_not_the_newest_created_row(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 2600])
+            ->create();
+        PropertyRecordFactory::new()
+            ->for($property)
+            ->create(['fiscal_year' => 2025, 'appraisal_value' => 2500]);
+
+        $this->assertSame(2026, $property->fresh()->latest_record->fiscal_year);
+        $this->assertSame(2026, $property->fresh()->load('records')->latest_record->fiscal_year);
     }
 
     public function test_show_renders_with_clearance_certificate(): void

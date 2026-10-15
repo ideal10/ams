@@ -115,7 +115,7 @@ class AgreementController extends Controller
     public function download(Property $property, Agreement $agreement, Request $request): HttpResponse
     {
         $agreement->load('installments');
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.Agreement', [

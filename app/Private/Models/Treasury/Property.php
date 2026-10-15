@@ -96,7 +96,7 @@ class Property extends Model
         return Attribute::make(
             get: fn () => $this->relationLoaded('records')
                 ? $this->records->sortByDesc('fiscal_year')->first()
-                : $this->records()->with('economic_destination')->latest()->first(),
+                : $this->records()->with('economic_destination')->orderByDesc('fiscal_year')->first(),
         );
     }
 

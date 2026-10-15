@@ -116,7 +116,7 @@ class AuthorizedInvoiceController extends Controller
     public function download(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse
     {
         $authorizedInvoice->load('assessments.details.conceptRate.concept');
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.AuthorizedInvoice', [
