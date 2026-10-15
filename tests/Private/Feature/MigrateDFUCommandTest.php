@@ -2488,7 +2488,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->src()->table('descuentos')->insert(['id' => 1, 'porcentaje' => 10, 'hasta' => 3, 'es_nacional' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->src()->table('users')->insert(['id' => 1, 'username' => 'admin', 'name' => 'Administrador', 'password' => 'hashed', 'created_at' => now(), 'updated_at' => now()]);
 
-        // Statute for 2022 with interest_start_month = 4 (April), due_date_offset = 0
+        // Statute for 2022 with interest_start_month = 4 (April)
         $this->src()->table('estatutos')->insert([
             'id' => 1, 'nombre' => 'Estatuto 2022',
             'vigencia_desde' => 2022, 'vigencia_hasta' => 2022,

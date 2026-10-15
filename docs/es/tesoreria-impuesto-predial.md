@@ -473,14 +473,10 @@ payload.
 `PropertyTaxDueDateResolver::resolve()` calcula la fecha de vencimiento con
 esta prioridad:
 
-1. **Deuda de vigencias anteriores:** vence inmediatamente (`now` + offset).
+1. **Deuda de vigencias anteriores:** vence inmediatamente (`now`).
 2. **Descuento de incentivo activo:** vence al final del mes de aplicación
-   del descuento (+ offset).
-3. **Sin descuento:** último día antes de que empiece `interest_start_month`
-   (+ offset).
-
-El campo `due_date_offset` en el estatuto agrega días de gracia al
-resultado.
+   del descuento.
+3. **Sin descuento:** último día antes de que empiece `interest_start_month`.
 
 ### Plantillas PDF (Apariencia v0.1)
 

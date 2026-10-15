@@ -294,44 +294,6 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         ]);
     }
 
-    public function test_due_date_adds_leniency_offset(): void
-    {
-        $now = Carbon::parse('2026-02-01');
-        $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => $now->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => $now->year, 'appraisal_value' => 10000])
-            ->create();
-
-        // interest_start_month = 5, due_date_offset = 15 → April 30 + 15 days = May 15
-        $statute = Statute::create([
-            'name' => 'Test statute',
-            'applies_from_year' => 2026,
-            'interest_start_month' => 5,
-            'due_date_offset' => 15,
-        ]);
-
-        $concept = Concept::create([
-            'type' => 'property',
-            'has_incentive_discount' => false,
-            'has_interest' => false,
-            'has_interest_discount' => false,
-            'statute_id' => $statute->id,
-        ]);
-        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
-
-        $service = app(PropertyTaxDocumentGenerationService::class);
-        $invoice = $service->generateAndPersistInvoiceForProperty(
-            property: $property,
-            interest_enabled: false,
-            now: $now,
-        );
-
-        $this->assertDatabaseHas('property_tax_invoices', [
-            'id' => $invoice->id,
-            'due_date' => '2026-05-15 23:59:59',
-        ]);
-    }
-
     public function test_due_date_resolver_uses_incentive_discount_period_when_active(): void
     {
         $now = Carbon::parse('2026-02-15');

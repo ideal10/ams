@@ -224,7 +224,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** Due date computed from fiscal year and payment schedule rules.
 
-**v0.2:** `PropertyTaxDueDateResolver::resolve()` is injected into `PropertyTaxDocumentGenerationService` and computes the due date using the following priority: prior-year debt → due immediately (+ offset); active incentive discount → end of discount month (+ offset); otherwise → last day before `interest_start_month` (+ offset). The `due_date_offset` field on the statute adds extra leniency days. Falls back to `now()->addDays(30)` only when no assessments are present.
+**v0.2:** `PropertyTaxDueDateResolver::resolve()` is injected into `PropertyTaxDocumentGenerationService` and computes the due date using the following priority: prior-year debt → due immediately; active incentive discount → end of discount month; otherwise → last day before `interest_start_month`. Falls back to `now()->addDays(30)` only when no assessments are present.
 
 ---
 

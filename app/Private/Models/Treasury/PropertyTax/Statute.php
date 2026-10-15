@@ -27,7 +27,6 @@ use Money\Money;
  * @property bool $has_incentive_discount_on_debt
  * @property int|null $interest_start_year
  * @property int|null $interest_start_month
- * @property int|null $due_date_offset
  * @property bool $round_to_thousands
  * @property Collection<Concept> $concepts
  * @property CarbonInterface|null $created_at
@@ -47,7 +46,6 @@ class Statute extends Model
             'administrative_charge' => MoneyCast::class,
             'has_incentive_discount_on_debt' => 'boolean',
             'round_to_thousands' => 'boolean',
-            'due_date_offset' => 'integer',
         ];
     }
 
