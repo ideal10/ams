@@ -26,7 +26,7 @@ class AuthorizedInvoiceController extends Controller
         protected PropertyTaxDocumentGenerationService $documentService
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $authorizedInvoices = $property->authorizedInvoices()
@@ -42,6 +42,7 @@ class AuthorizedInvoiceController extends Controller
         }
 
         $authorizedInvoices = AuthorizedInvoice::query()
+            ->search($request->string('search')->toString())
             ->with('property')
             ->withTrashed()
             ->orderByDesc('created_at')
@@ -50,6 +51,7 @@ class AuthorizedInvoiceController extends Controller
 
         return Inertia::render('treasury/authorized-invoices/Index', [
             'authorizedInvoices' => $authorizedInvoices,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 

@@ -29,7 +29,7 @@ class AccountStatementController extends Controller
         protected PropertyTaxDocumentGenerationService $documentService,
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $account_statements = $property->accountStatements()
@@ -46,6 +46,7 @@ class AccountStatementController extends Controller
         }
 
         $account_statements = AccountStatement::query()
+            ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records', 'assessments'])
             ->withTrashed()
             ->orderByDesc('created_at')
@@ -54,6 +55,7 @@ class AccountStatementController extends Controller
 
         return Inertia::render('treasury/account-statements/Index', [
             'account_statements' => $account_statements,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 
