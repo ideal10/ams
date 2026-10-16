@@ -95,16 +95,21 @@ class InvoiceQueryController extends Controller
         return $this->invoices
             ->resolve($reference['Reference1'] ?? null, $reference2)
             ->unique('id')
-            ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $setting));
+            ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $reference['Reference2'] ?? null, $setting));
     }
 
-    private function toRecord(Invoice $invoice, ?ElectronicPaymentSetting $setting): array
+    /**
+     * eCollect echoes `GetRecordsForPayment`'s `ReferenceArray` back verbatim
+     * in `NotifyPayments`, so when a barcode field was received, that same
+     * barcode format must go back, not the consecutive it decodes to.
+     */
+    private function toRecord(Invoice $invoice, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
     {
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
             ...$this->recordFields($setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE),
-            'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
+            'ReferenceArray' => [$identificationNumber, $rawReference2 ?? (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
                 'ItemDesc' => "Factura Nro. {$invoice->consecutive}",

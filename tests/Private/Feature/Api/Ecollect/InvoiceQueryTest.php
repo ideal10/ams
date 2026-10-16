@@ -319,7 +319,7 @@ class InvoiceQueryTest extends TenantTestCase
         $data = app(InvoiceQueryController::class)->store($request)->getData(true);
 
         $this->assertSame('SUCCESS', $data['ReturnCode']);
-        $this->assertSame(['900123456', '42'], $data['RecordsArray'][0]['ReferenceArray']);
+        $this->assertSame(['900123456', '010000042111005001'], $data['RecordsArray'][0]['ReferenceArray']);
     }
 
     public function test_reference2_as_the_8020_barcode_field_with_the_ica_code_looks_up_the_liquidation(): void
@@ -361,7 +361,7 @@ class InvoiceQueryTest extends TenantTestCase
         ]))->getData(true);
 
         $this->assertSame('01', $property['RecordsArray'][0]['ServiceCode']);
-        $this->assertSame(['900123456', '1067'], $property['RecordsArray'][0]['ReferenceArray']);
+        $this->assertSame(['900123456', '010001067111005001'], $property['RecordsArray'][0]['ReferenceArray']);
         $this->assertSame('SUCCESS', $ica['ReturnCode']);
         $this->assertSame('02', $ica['RecordsArray'][0]['ServiceCode']);
     }
