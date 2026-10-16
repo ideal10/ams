@@ -333,6 +333,7 @@ class InvoiceQueryTest extends TenantTestCase
 
         $this->assertSame('SUCCESS', $data['ReturnCode']);
         $this->assertSame('02', $data['RecordsArray'][0]['ServiceCode']);
+        $this->assertSame(['900555111', '020700001111005001', '1'], $data['RecordsArray'][0]['ReferenceArray']);
         Http::assertSent(fn ($request) => (string) $request['id_industria'] === '700001');
     }
 
