@@ -8,7 +8,6 @@ use App\Private\Models\Authorization\Role;
 use App\Private\Models\PrivateUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class EmbedTokenController extends Controller
 {
@@ -17,9 +16,14 @@ class EmbedTokenController extends Controller
      * embed-login-bridge route) to establish an embedded `private` guard
      * session for the given legacy username.
      *
+     * financiero tells AMS who is logging in; AMS finds that user (creating
+     * it without a password the first time, since financiero owns the
+     * credentials) and answers with the roles and permissions AMS holds for
+     * them. Those permissions are what AMS enforces inside the session.
+     *
      * financiero's `usuarios` table is authoritative for this identity and
      * for authentication itself; `private_users` is only a mirror kept for
-     * AMS's own logs and a future permissions scheme. financiero is already
+     * AMS's own logs and its roles and permissions. financiero is already
      * an authenticated server-to-server caller here (the `financiero_service`
      * guard), so its assertion of who just logged in is trusted directly —
      * no credential challenge back to financiero is needed.
@@ -44,7 +48,6 @@ class EmbedTokenController extends Controller
                 'identification_type' => IdType::BLANK,
                 'identification_number' => $validated['identification_number'] ?? null,
                 'email' => $validated['email'] ?? null,
-                'password' => Str::random(40),
             ]);
 
             $this->assignDefaultRole($user);
@@ -52,7 +55,12 @@ class EmbedTokenController extends Controller
 
         $token = $user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));
 
-        return response()->json(['token' => $token->plainTextToken]);
+        return response()->json([
+            'token' => $token->plainTextToken,
+            'user' => ['id' => $user->id, 'username' => $user->username, 'name' => $user->name],
+            'roles' => $user->getRoleNames()->values(),
+            'permissions' => $user->catalogPermissions(),
+        ]);
     }
 
     /**

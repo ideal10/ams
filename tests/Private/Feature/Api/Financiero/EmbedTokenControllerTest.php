@@ -4,6 +4,7 @@ namespace Tests\Private\Feature\Api\Financiero;
 
 use App\Enums\IdType;
 use App\Models\FinancieroServicePrincipal;
+use App\Private\Enums\Authorization\Permission;
 use App\Private\Enums\Authorization\RoleName;
 use App\Private\Models\PrivateUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
@@ -165,5 +166,44 @@ class EmbedTokenControllerTest extends TenantTestCase
         ])->assertOk();
 
         $this->assertSame([RoleName::HumanResources->value], $user->fresh()->getRoleNames()->all());
+    }
+
+    public function test_new_embed_users_are_created_without_a_password(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'no-password',
+            'name' => 'No Password',
+        ])->assertOk();
+
+        $this->assertNull(PrivateUser::where('username', 'no-password')->firstOrFail()->password);
+    }
+
+    public function test_response_tells_financiero_the_roles_and_permissions_of_the_user(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        $user = PrivateUser::factory()->withRole(RoleName::BillingClerk)->create(['username' => 'clerk']);
+
+        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'clerk', 'name' => $user->name])
+            ->assertOk()
+            ->assertJsonPath('user.username', 'clerk')
+            ->assertJsonPath('roles', [RoleName::BillingClerk->value])
+            ->assertJsonFragment(['permissions' => $user->catalogPermissions()])
+            ->assertJsonMissing([Permission::RolesManage->value]);
+    }
+
+    public function test_a_user_without_roles_gets_a_token_and_no_permissions(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        config(['private.embed_default_role' => null]);
+
+        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'bare', 'name' => 'Bare'])
+            ->assertOk()
+            ->assertJsonStructure(['token'])
+            ->assertJsonPath('roles', [])
+            ->assertJsonPath('permissions', []);
     }
 }

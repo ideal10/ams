@@ -4,6 +4,7 @@ namespace App\Private\Models;
 
 use App\Enums\IdType;
 use App\Models\Concerns\AuditsChanges;
+use App\Private\Enums\Authorization\Permission;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -58,5 +59,16 @@ class PrivateUser extends Authenticatable
     protected function auditExcludedAttributes(): array
     {
         return ['last_login_at', 'email_verified_at'];
+    }
+
+    /**
+     * Every catalog permission the user holds, through roles, direct grants
+     * or `Gate::before` (super admins hold them all).
+     *
+     * @return list<string>
+     */
+    public function catalogPermissions(): array
+    {
+        return array_values(array_filter(Permission::values(), fn (string $permission): bool => $this->can($permission)));
     }
 }
