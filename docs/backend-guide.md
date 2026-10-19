@@ -239,7 +239,9 @@ guard (`PrivateUser` has `HasRoles` and `$guard_name = 'private'`).
   (`PayrollSheetPolicy` shows the permission-based pattern).
 - Existing and `migrate:dfu`-imported staff become `super_admin`, because v0.1
   had no roles and everyone could do everything. Users created on the fly by an
-  embed login get `config('private.embed_default_role')`.
+  embed login (Financiero tells AMS who is logging in) are created without a
+  password and get `config('private.embed_default_role')`; the `embed-tokens`
+  response also returns that user's `roles` and `permissions`.
 - Test users: `PrivateUser::factory()` is a super admin by default; use
   `withoutRoles()`, `withRole(RoleName::X)` or `withPermissions(...)` to test
   restricted access.
