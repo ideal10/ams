@@ -93,4 +93,29 @@ class StaffUserRoleTest extends TenantTestCase
 
         $this->assertFalse($second->fresh()->hasRole(RoleName::SuperAdmin->value));
     }
+
+    public function test_only_the_roles_that_changed_reach_the_audit_trail(): void
+    {
+        $admin = PrivateUser::factory()->create();
+        $staff = PrivateUser::factory()->withRole(RoleName::Auditor)->create();
+        $this->actingAs($admin, 'private');
+
+        $this->put(route('private.authorization.users.update', $staff), [
+            'roles' => [RoleName::Auditor->value, RoleName::BillingClerk->value],
+        ])->assertRedirect();
+
+        $attached = Activity::where('subject_id', $staff->id)->where('event', 'roles_attached')->get();
+
+        $this->assertCount(1, $attached);
+        $this->assertSame([RoleName::BillingClerk->value], $attached->first()->properties['added_roles']);
+        $this->assertFalse(Activity::where('subject_id', $staff->id)->where('event', 'roles_detached')->exists());
+
+        $this->put(route('private.authorization.users.update', $staff), ['roles' => [RoleName::BillingClerk->value]])->assertRedirect();
+
+        $this->assertSame(
+            [RoleName::Auditor->value],
+            Activity::where('subject_id', $staff->id)->where('event', 'roles_detached')->firstOrFail()->properties['removed_roles'],
+        );
+        $this->assertSame([RoleName::BillingClerk->value], $staff->fresh()->getRoleNames()->all());
+    }
 }

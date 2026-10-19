@@ -56,7 +56,17 @@ class StaffUserController extends Controller
             $this->ensureSuperAdminCanBeRemoved($request, $privateUser);
         }
 
-        $privateUser->syncRoles($roles);
+        // Add and remove only what changed: `syncRoles` detaches everything and
+        // re-attaches, which would put roles that did not change into the audit trail.
+        $current = $privateUser->getRoleNames()->all();
+
+        foreach (array_diff($current, $roles) as $removed) {
+            $privateUser->removeRole($removed);
+        }
+
+        foreach (array_diff($roles, $current) as $added) {
+            $privateUser->assignRole($added);
+        }
 
         return back()->with('private.success', 'Roles actualizados correctamente.');
     }
