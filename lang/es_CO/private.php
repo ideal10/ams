@@ -36,6 +36,7 @@ return [
             'property_record' => 'Registro de predio',
             'property_data_import_result' => 'Importación de predios',
             'electronic_payment' => 'Pago electrónico',
+            'ica_payment' => 'Pago de ICA',
             'persuasive_invoice_generation' => 'Generación de facturas persuasivas',
             'mass_account_statement_generation' => 'Generación masiva de estados de cuenta',
             'private_user' => 'Usuario',
