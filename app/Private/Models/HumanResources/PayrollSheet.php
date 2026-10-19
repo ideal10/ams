@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\HumanResources;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Enums\HumanResources\PayrollSheetFormat;
 use App\Private\Models\PrivateUser;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PayrollSheet extends Model
 {
-    use HasTimestamps, SoftDeletes;
+    use AuditsChanges, HasTimestamps, SoftDeletes;
 
     protected $fillable = [
         'filename',
@@ -53,5 +54,10 @@ class PayrollSheet extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(PrivateUser::class, 'private_user_id');
+    }
+
+    protected function auditExcludedAttributes(): array
+    {
+        return ['path'];
     }
 }

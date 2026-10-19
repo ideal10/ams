@@ -26,7 +26,7 @@ class AgreementController extends Controller
         protected PropertyTaxDocumentGenerationService $documentService
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $agreements = $property->agreements()
@@ -42,6 +42,7 @@ class AgreementController extends Controller
         }
 
         $agreements = Agreement::query()
+            ->search($request->string('search')->toString())
             ->with(['property', 'installments'])
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -49,6 +50,7 @@ class AgreementController extends Controller
 
         return Inertia::render('treasury/agreements/Index', [
             'agreements' => $agreements,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 
@@ -115,7 +117,7 @@ class AgreementController extends Controller
     public function download(Property $property, Agreement $agreement, Request $request): HttpResponse
     {
         $agreement->load('installments');
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.Agreement', [

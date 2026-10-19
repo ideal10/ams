@@ -49,6 +49,7 @@ const { state } = useTableState();
                     <td>{{ fiscalUnit.name }}</td>
                     <td class="text-end">{{ formatCurrency(fiscalUnit.latest_value?.value) }}</td>
                     <ActiveToggle
+                        permission="treasury.fiscal_units.manage"
                         v-model="fiscalUnit.is_active"
                         @update:model-value="router.patch(activeToggle(fiscalUnit))"
                     ></ActiveToggle>

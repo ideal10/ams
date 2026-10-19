@@ -3,6 +3,7 @@
 namespace App\Private\Http\Middleware;
 
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
+use App\Private\Navigation\NavigationBuilder;
 use Illuminate\Http\Request;
 
 class HandleInertiaRequests extends Middleware
@@ -16,7 +17,11 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             // Add any additional shared data specific to the private subapp here.
             'isEmbedded' => $request->has('embedded'),
-            'auth' => ['user' => $request->user('private')],
+            'auth' => [
+                'user' => $request->user('private'),
+                'permissions' => fn (): array => $request->user('private')?->catalogPermissions() ?? [],
+            ],
+            'navigation' => fn (): array => app(NavigationBuilder::class)->build($request->user('private')),
         ]);
     }
 }

@@ -2,10 +2,12 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use App\Private\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,7 +35,7 @@ use Money\Money;
  */
 class AccountStatement extends Model
 {
-    use HasConsecutive, HasFactory, HasUlids, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_account_statements';
 

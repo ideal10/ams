@@ -48,6 +48,7 @@ const { state } = useTableState({ value_year: undefined });
                     <td class="text-center">{{ value.applies_in_year }}</td>
                     <td class="text-end">{{ formatCurrency(value.value) }}</td>
                     <ActiveToggle
+                        permission="treasury.fiscal_units.manage"
                         v-model="value.is_active"
                         @update:model-value="router.patch(activeToggle(value))"
                     ></ActiveToggle>

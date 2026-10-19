@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -15,6 +16,8 @@ const { property, agreement } = defineProps<{
     property: Property;
     agreement: PropertyTaxAgreement;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
@@ -25,13 +28,14 @@ const { property, agreement } = defineProps<{
                     Descargar PDF
                 </a>
                 <Link
-                    v-if="!agreement.annulled_at && !agreement.paid_at"
+                    v-if="!agreement.annulled_at && !agreement.paid_at && can('treasury.agreements.register_payment')"
                     :href="createPayment({ property, agreement }).url"
                     class="btn btn-outline-primary btn-sm"
                 >
                     Registrar Abono
                 </Link>
                 <ConfirmAction
+                    permission="treasury.agreements.annul"
                     v-if="!agreement.annulled_at"
                     label="Anular"
                     variant="danger"
@@ -125,6 +129,7 @@ const { property, agreement } = defineProps<{
                             </td>
                             <td class="text-end">
                                 <ConfirmAction
+                                    permission="treasury.agreements.reverse_payment"
                                     v-if="!payment.reversed_at"
                                     label="Reversar"
                                     variant="danger"

@@ -195,6 +195,7 @@ function reloadOwners() {
                     <td>{{ owner.identification_type }} {{ owner.identification_number }}</td>
                     <td>{{ owner.name }}</td>
                     <InlineToggle
+                        permission="treasury.properties.update"
                         v-model="owner.is_main"
                         @update:model-value="router.patch(mainOwnerToggle(owner))"
                     ></InlineToggle>

@@ -24,6 +24,7 @@ const { property, authorizedInvoice } = defineProps<{
                     Descargar PDF
                 </a>
                 <ConfirmAction
+                    permission="treasury.authorized_invoices.delete"
                     :label="authorizedInvoice.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="authorizedInvoice.deleted_at ? 'primary' : 'danger'"
                     message="¿Confirmar?"

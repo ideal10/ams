@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -25,12 +26,14 @@ function valuesSummary(filter: PropertyTaxConceptRateFilter): string {
     }
     return filter.values.map(String).join(', ');
 }
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Filtros de Tarifa">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.concept_rate_filters.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -55,10 +58,11 @@ function valuesSummary(filter: PropertyTaxConceptRateFilter): string {
                     </td>
                     <td>
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(edit(filter))">
+                            <button v-if="can('treasury.concept_rate_filters.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(edit(filter))">
                                 Editar
                             </button>
                             <ConfirmAction
+                                permission="treasury.concept_rate_filters.manage"
                                 label="Eliminar"
                                 message="¿Eliminar este filtro?"
                                 @confirm="router.delete(destroy(filter))"

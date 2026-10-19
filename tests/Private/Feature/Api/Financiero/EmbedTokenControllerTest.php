@@ -4,6 +4,8 @@ namespace Tests\Private\Feature\Api\Financiero;
 
 use App\Enums\IdType;
 use App\Models\FinancieroServicePrincipal;
+use App\Private\Enums\Authorization\Permission;
+use App\Private\Enums\Authorization\RoleName;
 use App\Private\Models\PrivateUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,5 +134,76 @@ class EmbedTokenControllerTest extends TenantTestCase
             'identification_number' => null,
             'email' => null,
         ]);
+    }
+
+    public function test_new_embed_users_get_the_configured_default_role(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        config(['private.embed_default_role' => RoleName::Auditor->value]);
+
+        $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'brand-new',
+            'name' => 'Brand New',
+        ])->assertOk();
+
+        $user = PrivateUser::where('username', 'brand-new')->firstOrFail();
+
+        $this->assertSame([RoleName::Auditor->value], $user->getRoleNames()->all());
+    }
+
+    public function test_existing_embed_users_keep_their_roles(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        config(['private.embed_default_role' => RoleName::SuperAdmin->value]);
+
+        $user = PrivateUser::factory()->withRole(RoleName::HumanResources)->create(['username' => 'veteran']);
+
+        $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'veteran',
+            'name' => $user->name,
+        ])->assertOk();
+
+        $this->assertSame([RoleName::HumanResources->value], $user->fresh()->getRoleNames()->all());
+    }
+
+    public function test_new_embed_users_are_created_without_a_password(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        $this->postJson('/private/api/financiero/embed-tokens', [
+            'username' => 'no-password',
+            'name' => 'No Password',
+        ])->assertOk();
+
+        $this->assertNull(PrivateUser::where('username', 'no-password')->firstOrFail()->password);
+    }
+
+    public function test_response_tells_financiero_the_roles_and_permissions_of_the_user(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        $user = PrivateUser::factory()->withRole(RoleName::BillingClerk)->create(['username' => 'clerk']);
+
+        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'clerk', 'name' => $user->name])
+            ->assertOk()
+            ->assertJsonPath('user.username', 'clerk')
+            ->assertJsonPath('roles', [RoleName::BillingClerk->value])
+            ->assertJsonFragment(['permissions' => $user->catalogPermissions()])
+            ->assertJsonMissing([Permission::RolesManage->value]);
+    }
+
+    public function test_a_user_without_roles_gets_a_token_and_no_permissions(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+
+        config(['private.embed_default_role' => null]);
+
+        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'bare', 'name' => 'Bare'])
+            ->assertOk()
+            ->assertJsonStructure(['token'])
+            ->assertJsonPath('roles', [])
+            ->assertJsonPath('permissions', []);
     }
 }

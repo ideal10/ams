@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\PrivateUser;
 use App\Private\Services\Treasury\PaymentReconciliationService;
@@ -37,7 +38,7 @@ use Money\Money;
  */
 class AgreementPayment extends Model
 {
-    use HasConsecutive, HasFactory, HasUlids;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids;
 
     protected $table = 'property_tax_agreement_payments';
 

@@ -30,7 +30,7 @@ class PersuasiveInvoiceController extends Controller
         protected FinancieroTreasuryParameters $financieroParameters,
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $persuasiveInvoices = $property->persuasiveInvoices()
@@ -47,6 +47,7 @@ class PersuasiveInvoiceController extends Controller
         }
 
         $persuasiveInvoices = PersuasiveInvoice::query()
+            ->search($request->string('search')->toString())
             ->whereNull('persuasive_invoice_generation_id')
             ->with('property')
             ->withTrashed()
@@ -56,6 +57,7 @@ class PersuasiveInvoiceController extends Controller
 
         return Inertia::render('treasury/persuasive-invoices/Index', [
             'persuasiveInvoices' => $persuasiveInvoices,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 
@@ -138,7 +140,7 @@ class PersuasiveInvoiceController extends Controller
         return [
             'invoice' => $persuasiveInvoice,
             'property' => $property,
-            'latest_record' => $property->records()->latest()->first(),
+            'latest_record' => $property->latest_record,
             'main_owner' => $property->owners()->main()->latest()->first(),
             'owners' => $property->owners()->latest()->get(),
             'financiero' => $this->financieroParameters->get(),

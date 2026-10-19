@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -14,12 +15,14 @@ defineProps<{
     conceptCaps: ConceptCapWithCount[];
     typeLabels: Record<string, string>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Topes de Tarifa">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.concept_caps.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -46,10 +49,11 @@ defineProps<{
                     </td>
                     <td>
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(edit(cap))">
+                            <button v-if="can('treasury.concept_caps.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(edit(cap))">
                                 Editar
                             </button>
                             <ConfirmAction
+                                permission="treasury.concept_caps.manage"
                                 label="Eliminar"
                                 message="¿Eliminar este tope?"
                                 @confirm="router.delete(destroy(cap))"

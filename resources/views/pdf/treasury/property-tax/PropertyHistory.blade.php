@@ -49,7 +49,7 @@
                         <td class="text-center">{{ $invoice->consecutive }}</td>
                         <td class="text-center">{{ implode(', ', $invoice->years ?? []) }}</td>
                         <td class="text-center">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0, ',', '.') }}</td>
-                        <td class="text-center">{{ $invoice->due_date?->format('d/m/Y') }}</td>
+                        <td class="text-center">{{ $invoice->due_date?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</td>
                         <td class="text-center">
                             @if($invoice->deleted_at)
                                 Anulada

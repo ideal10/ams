@@ -33,7 +33,7 @@ class InvoiceController extends Controller
         protected PropertyTaxBarcodeService $barcodeService,
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $invoices = $property->invoices()
@@ -49,6 +49,7 @@ class InvoiceController extends Controller
         }
 
         $invoices = Invoice::query()
+            ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records'])
             ->withTrashed()
             ->orderByDesc('created_at')
@@ -57,6 +58,7 @@ class InvoiceController extends Controller
 
         return Inertia::render('treasury/invoices/Index', [
             'invoices' => $invoices,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 
@@ -159,7 +161,7 @@ class InvoiceController extends Controller
             }
         }
 
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.Invoice', [

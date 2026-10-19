@@ -23,6 +23,7 @@ const { property, clearanceCertificate } = defineProps<{
                     Descargar PDF
                 </a>
                 <ConfirmAction
+                    permission="treasury.clearance_certificates.delete"
                     :label="clearanceCertificate.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="clearanceCertificate.deleted_at ? 'primary' : 'danger'"
                     message="¿Confirmar?"

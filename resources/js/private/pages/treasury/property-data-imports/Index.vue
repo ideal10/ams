@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -35,12 +36,14 @@ const statusLabel: Record<string, string> = {
     completed: 'Completado',
     failed: 'Error',
 };
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Importaciones de Datos Prediales (IGAC)">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.property_data_imports.create')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable

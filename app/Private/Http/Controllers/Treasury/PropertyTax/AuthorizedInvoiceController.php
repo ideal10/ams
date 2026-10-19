@@ -26,7 +26,7 @@ class AuthorizedInvoiceController extends Controller
         protected PropertyTaxDocumentGenerationService $documentService
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $authorizedInvoices = $property->authorizedInvoices()
@@ -42,6 +42,7 @@ class AuthorizedInvoiceController extends Controller
         }
 
         $authorizedInvoices = AuthorizedInvoice::query()
+            ->search($request->string('search')->toString())
             ->with('property')
             ->withTrashed()
             ->orderByDesc('created_at')
@@ -50,6 +51,7 @@ class AuthorizedInvoiceController extends Controller
 
         return Inertia::render('treasury/authorized-invoices/Index', [
             'authorizedInvoices' => $authorizedInvoices,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 
@@ -116,7 +118,7 @@ class AuthorizedInvoiceController extends Controller
     public function download(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse
     {
         $authorizedInvoice->load('assessments.details.conceptRate.concept');
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
 
         return Pdf::view('pdf.treasury.property-tax.AuthorizedInvoice', [

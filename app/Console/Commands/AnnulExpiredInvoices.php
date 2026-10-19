@@ -35,9 +35,14 @@ class AnnulExpiredInvoices extends Command
             try {
                 tenancy()->initialize($tenant);
 
-                $expired = $this->expiredInvoices();
-                $consecutives = $expired->pluck('consecutive');
-                $annulled = $expired->delete();
+                // Per model (not a bulk delete) so each annulment reaches the audit trail.
+                $annulled = 0;
+                $consecutives = collect();
+                $this->expiredInvoices()->lazyById()->each(function (Invoice $invoice) use (&$annulled, $consecutives): void {
+                    $invoice->delete();
+                    $consecutives->push($invoice->consecutive);
+                    $annulled++;
+                });
 
                 $consecutives->each(fn (int $consecutive) => SyncPropertyTaxLiquidation::dispatch($consecutive));
 

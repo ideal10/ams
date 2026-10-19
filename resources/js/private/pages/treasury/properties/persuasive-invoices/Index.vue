@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -15,12 +16,14 @@ const { property, persuasiveInvoices } = defineProps<{
     property: Property;
     persuasiveInvoices: LengthAwarePaginator<PersuasiveInvoice>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Facturas Persuasivas">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -53,6 +56,7 @@ const { property, persuasiveInvoices } = defineProps<{
                             Ver
                         </Link>
                         <ConfirmAction
+                            permission="treasury.persuasive_invoices.delete"
                             :label="invoice.deleted_at ? 'Restaurar' : 'Anular'"
                             :variant="invoice.deleted_at ? 'primary' : 'danger'"
                             message="¿Confirmar?"

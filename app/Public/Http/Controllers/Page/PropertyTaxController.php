@@ -35,10 +35,7 @@ class PropertyTaxController extends Controller
 
         if (! (empty($filter_search) || $filter_search === '')) {
             $properties = Property::withTrashed()
-                ->where('id', $filter_search)
-                ->orWhere('registration_number', 'like', "%{$filter_search}%")
-                ->orWhere('cadastral_code', 'like', "%{$filter_search}%")
-                ->orWhereHas('records', fn ($q) => $q->where('address', 'like', "%{$filter_search}%"))
+                ->search($filter_search, includeOwners: false)
                 ->paginate(10)->withQueryString();
 
             $this->redactor->startRedacting();

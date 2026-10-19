@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Private\Navigation;
+
+/**
+ * The full staff navigation, before it is filtered by what the current user
+ * may reach. Labels live in `lang/es_CO/private.php` under `navigation.{key}`.
+ */
+class PrivateNavigation
+{
+    /**
+     * @return list<NavigationItem>
+     */
+    public static function definition(): array
+    {
+        $treasury = 'private.treasury.';
+        $settings = $treasury.'property_tax_settings.';
+
+        return [
+            NavigationItem::link('home', $treasury.'index', action: 'goToModuleIndex'),
+            NavigationItem::link('invoices', $treasury.'invoices.index'),
+            NavigationItem::link('account_statements', $treasury.'account_statements.index'),
+            NavigationItem::link('clearance_certificates', $treasury.'clearance_certificates.index'),
+            NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
+            NavigationItem::link('agreements', $treasury.'agreements.index'),
+            NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
+
+            NavigationItem::group('processes', [
+                NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),
+                NavigationItem::link('mass_account_statement_generations', $treasury.'mass_account_statement_generations.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
+                NavigationItem::link('notifications', $treasury.'notifications.index'),
+            ]),
+
+            NavigationItem::group('settings', [
+                NavigationItem::link('statutes', $settings.'statutes.index'),
+                NavigationItem::link('concepts', $settings.'concepts.index'),
+                NavigationItem::link('concept_rate_filters', $settings.'concept_rate_filters.index'),
+                NavigationItem::link('concept_caps', $settings.'concept_caps.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('economic_destinations', $settings.'economic_destinations.index'),
+                NavigationItem::link('property_types', $settings.'property_types.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('incentive_discounts', $settings.'incentive_discounts.index'),
+                NavigationItem::link('interest_discounts', $settings.'interest_discounts.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('interest_rates', $treasury.'interest_rates.index'),
+                NavigationItem::link('fiscal_units', $treasury.'fiscal_units.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('persuasive_invoice_template', $settings.'persuasive_invoice_template.edit'),
+            ]),
+
+            NavigationItem::link('properties', $treasury.'properties.index'),
+
+            // Developer tools: the routes themselves answer 404 unless `app.debug` is on.
+            ...(config('app.debug') ? [
+                NavigationItem::group('debugging', [
+                    NavigationItem::link(
+                        'calculation_debug',
+                        $treasury.'properties.index',
+                        query: ['to_route' => $treasury.'properties.calculation_debug'],
+                        alsoRequires: $treasury.'properties.calculation_debug',
+                        activeRoutes: [$treasury.'properties.calculation_debug'],
+                    ),
+                ]),
+            ] : []),
+
+            NavigationItem::group('administration', [
+                NavigationItem::link('roles', 'private.authorization.roles.index'),
+                NavigationItem::link('users', 'private.authorization.users.index'),
+                NavigationItem::link('activity_log', 'private.audit.activity_log.index'),
+            ]),
+        ];
+    }
+}

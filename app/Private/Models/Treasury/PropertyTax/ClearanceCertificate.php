@@ -2,16 +2,16 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Spatie\Activitylog\Models\Concerns\LogsActivity;
-use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Property Tax Clearance Certificate
@@ -32,7 +32,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 class ClearanceCertificate extends Model
 {
-    use HasConsecutive, HasFactory, HasUlids, LogsActivity, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_clearance_certificates';
 
@@ -50,11 +50,8 @@ class ClearanceCertificate extends Model
         return $this->belongsTo(Property::class);
     }
 
-    public function getActivitylogOptions(): LogOptions
+    public function auditedAttributes(): array
     {
-        return LogOptions::defaults()
-            ->logOnly(['purpose', 'valid_until', 'cash_receipt_number'])
-            ->logOnlyDirty()
-            ->dontLogEmptyChanges();
+        return ['purpose', 'valid_until', 'cash_receipt_number'];
     }
 }

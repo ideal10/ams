@@ -26,6 +26,7 @@ const { property, persuasiveInvoice } = defineProps<{
                     Descargar Word
                 </a>
                 <ConfirmAction
+                    permission="treasury.persuasive_invoices.delete"
                     :label="persuasiveInvoice.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="persuasiveInvoice.deleted_at ? 'primary' : 'danger'"
                     message="¿Confirmar?"

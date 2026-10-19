@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.26] - 2026-10-19
+
+feat(authorization): add private permissions, roles, audit trail and server navbar
+
+- Private permission catalog, roles and tenant tables, with route permission enforcement on staff routes and a roles and staff assignment UI.
+- Audit of sensitive models, role changes, mass runs and system writes.
+- Private navbar built on the server from the user's permissions.
+- Search on document list pages, SearchesByProperty trait and recomputed missing previous years as law-cap baselines.
+
 ## [0.2.25] - 2026-10-14
 
 feat(ecollect): log ERP Agent queries and mirror invoices

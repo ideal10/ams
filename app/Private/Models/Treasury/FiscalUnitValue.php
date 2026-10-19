@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Traits\HasActiveState;
 use App\Traits\InYearScope;
 use Carbon\CarbonInterface;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class FiscalUnitValue extends Model
 {
-    use HasActiveState, HasFactory, InYearScope;
+    use AuditsChanges, HasActiveState, HasFactory, InYearScope;
 
     protected $table = 'fiscal_unit_values';
 

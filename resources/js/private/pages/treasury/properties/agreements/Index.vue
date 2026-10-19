@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -15,12 +16,14 @@ const { property, agreements } = defineProps<{
     property: Property;
     agreements: LengthAwarePaginator<PropertyTaxAgreement>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Acuerdos de Pago">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.agreements.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

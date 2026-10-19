@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -16,12 +17,14 @@ import type { PropertyTaxIncentiveDiscount } from '@/private/types/treasury/sett
 defineProps<{ incentiveDiscounts: LengthAwarePaginator<PropertyTaxIncentiveDiscount> }>();
 
 const { state } = useTableState({ applies_from_year: undefined });
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Descuentos Incentivo">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.incentive_discounts.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -51,8 +54,9 @@ const { state } = useTableState({ applies_from_year: undefined });
                     <td class="text-center">{{ discount.applies_to_year ?? '—' }}</td>
                     <td class="text-center">{{ formatMonth(discount.applies_from_month) }}</td>
                     <td class="text-center">{{ formatMonth(discount.applies_to_month) }}</td>
-                    <RowActions @edit="router.get(edit(discount))"></RowActions>
+                    <RowActions permission="treasury.incentive_discounts.manage" @edit="router.get(edit(discount))"></RowActions>
                     <ActiveToggle
+                        permission="treasury.incentive_discounts.manage"
                         v-model="discount.is_active"
                         @update:model-value="router.patch(activeToggle(discount))"
                     ></ActiveToggle>

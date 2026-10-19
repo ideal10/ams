@@ -111,6 +111,22 @@ Private layout has embedded-mode support through `useIsEmbedded()`. Preserve
 this when building screens that may be loaded inside another frame or host
 system.
 
+The Private navbar is built on the server. `Default.vue` renders
+`PrivateNavigation.vue` from the shared `navigation` prop, which only contains
+what the user may reach (see `App\Private\Navigation\PrivateNavigation` and
+`NavigationBuilder`). To add a menu entry, add it to the definition, a label
+under `navigation.*` in `lang/es_CO/private.php`, and make sure its route is in
+`RoutePermissionMap`; never hard-code menu items in Vue. Navigation hrefs are
+server-generated strings, an intentional exception to the Wayfinder rule below.
+Use `usePermissions().can('treasury.invoices.delete')` to hide buttons the
+server would refuse; it is not a substitute for server-side authorization.
+`PropertyTax.vue` is now a thin wrapper over `Default.vue`.
+Controls that write (create buttons, edit/delete rows, toggles, confirm actions) take
+a `permission` prop (`ConfirmAction`, `RowActions`, `ActiveToggle`, `InlineToggle`)
+or are wrapped with `can('...')`, so users without the permission do not see
+them. `FrontendPermissionNamesTest` checks every name used in the Vue sources
+exists in the permission catalog.
+
 ## Shared Components
 
 Shared components should have neutral contracts.

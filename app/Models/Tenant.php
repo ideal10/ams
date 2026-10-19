@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\Concerns\AuditsChanges;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,7 +35,7 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  */
 class Tenant extends BaseTenant implements TenantWithDatabase
 {
-    use HasDatabase, HasDomains, HasFactory;
+    use AuditsChanges, HasDatabase, HasDomains, HasFactory;
 
     public static function getCustomColumns(): array
     {
@@ -89,5 +90,10 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function legacyDatabaseClose(): void
     {
         DB::disconnect('tenant'.$this->id.'legacy');
+    }
+
+    protected function auditExcludedAttributes(): array
+    {
+        return ['data'];
     }
 }

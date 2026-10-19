@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -27,12 +28,14 @@ const stateLabel: Record<string, string> = {
     completed: 'Completado',
     failed: 'Error',
 };
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Generación Masiva de Facturas">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.persuasive_invoice_generations.create')" @create="router.get(create().url)"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -60,6 +63,7 @@ const stateLabel: Record<string, string> = {
                             Ver
                         </Link>
                         <ConfirmAction
+                            permission="treasury.persuasive_invoice_generations.delete"
                             v-if="g.state !== 'processing'"
                             label="Eliminar"
                             message="¿Confirmar eliminación?"

@@ -205,8 +205,7 @@ collect($assessments)->map(fn ($a) => $a->statute)->filter()->unique('id')
 Si un documento (p. ej. un account statement) abarca años fiscales regidos
 por dos estatutos distintos, esto cobra la tarifa **una vez por cada
 estatuto distinto**, no una vez por documento. Un método hermano,
-`resolveLatestStatute()` (usado para resolver fecha de vencimiento/offset de
-mora), ya establece el patrón de elegir un único estatuto — el más reciente
+`resolveLatestStatute()` (usado para resolver fecha de vencimiento/mora), ya establece el patrón de elegir un único estatuto — el más reciente
 — en lugar de agregarlos todos. No está claro si sumar aquí es intencional
 (cada período de estatuto genuinamente vuelve a cobrar la tarifa) o un bug
 con forma de copy-paste que debería en cambio leer `administrative_charge`
@@ -290,11 +289,9 @@ reglas del calendario de pagos.
 
 **v0.2:** `PropertyTaxDueDateResolver::resolve()` se inyecta en
 `PropertyTaxDocumentGenerationService` y calcula la fecha de vencimiento
-usando la siguiente prioridad: deuda de año anterior → vence de inmediato (+
-offset); descuento por incentivo activo → fin del mes de descuento (+
-offset); en caso contrario → último día antes de `interest_start_month` (+
-offset). El campo `due_date_offset` del estatuto suma días de tolerancia
-adicionales. Cae por defecto a `now()->addDays(30)` solo cuando no hay
+usando la siguiente prioridad: deuda de año anterior → vence de inmediato;
+descuento por incentivo activo → fin del mes de descuento; en caso contrario
+→ último día antes de `interest_start_month`. Cae por defecto a `now()->addDays(30)` solo cuando no hay
 assessments presentes.
 
 ---

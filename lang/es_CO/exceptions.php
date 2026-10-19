@@ -9,6 +9,9 @@ return [
             'multiple_applicable_concepts' => "Se encontraron múltiples tarifas aplicables de tipo ':type' para la vigencia fiscal :fiscal_year.",
             'zero_concept_divisor' => "La tarifa de tipo ':type' tiene un divisor igual a cero.",
             'missing_property_concept' => 'La vigencia fiscal :fiscal_year no tiene una tarifa de tipo predial aplicable ni un valor de respaldo (rate_per_mille).',
+            'calculation_years_not_ascending' => 'Las vigencias fiscales a calcular deben estar en orden ascendente y sin repetir (:fiscal_year después de :previous_year).',
+            'calculation_mixed_properties' => 'Los registros a calcular (vigencia :fiscal_year) pertenecen a predios distintos.',
+            'calculation_previous_year_mismatch' => 'La liquidación previa de la vigencia :fiscal_year corresponde a la vigencia :previous_year, no a la inmediatamente anterior.',
 
             'property_tax' => [
                 'debt_below_minimum' => 'Deuda total (:total) inferior al mínimo requerido (:minimum).',

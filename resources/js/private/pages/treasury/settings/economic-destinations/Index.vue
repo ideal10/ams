@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -10,12 +11,14 @@ import type { EconomicDestination } from '@/private/types/treasury/settings/Econ
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 defineProps<{ economicDestinations: LengthAwarePaginator<EconomicDestination> }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Destinos Económicos">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.economic_destinations.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -33,8 +36,9 @@ defineProps<{ economicDestinations: LengthAwarePaginator<EconomicDestination> }>
                 <tr v-for="economicDestination in items" :key="economicDestination.id">
                     <td class="text-center">{{ economicDestination.id }}</td>
                     <td>{{ economicDestination.name }}</td>
-                    <RowActions @edit="router.get(edit(economicDestination))"></RowActions>
+                    <RowActions permission="treasury.economic_destinations.manage" @edit="router.get(edit(economicDestination))"></RowActions>
                     <InlineToggle
+                        permission="treasury.economic_destinations.manage"
                         invert
                         readonly
                         v-model="economicDestination.is_trashed"

@@ -33,16 +33,7 @@ class LegalNotificationController extends Controller
         $filter_search = $request->input('search');
 
         $notifications = $this->notificationQuery()
-            ->when($filter_search, function (Builder $query) use ($filter_search) {
-                $query->where(function (Builder $query) use ($filter_search) {
-                    $query->where('consecutive', $filter_search)
-                        ->orWhereHas('property', fn (Builder $q) => $q->where('cadastral_code', 'like', "%{$filter_search}%"))
-                        ->orWhereHas('property.owners', function (Builder $q) use ($filter_search) {
-                            $q->where('name', 'like', "%{$filter_search}%")
-                                ->orWhere('identification_number', 'like', "%{$filter_search}%");
-                        });
-                });
-            })
+            ->search($filter_search)
             ->orderByDesc('consecutive')
             ->paginate(9)
             ->withQueryString();
@@ -74,7 +65,7 @@ class LegalNotificationController extends Controller
         return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
             'property' => $invoice->property,
-            'latest_record' => $invoice->property?->records()->latest()->first(),
+            'latest_record' => $invoice->property?->latest_record,
             'main_owner' => $invoice->property?->owners()->main()->latest()->first(),
             'owners' => $invoice->property?->owners()->latest()->get(),
             'financiero' => $this->financieroParameters->get(),

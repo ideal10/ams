@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -16,12 +17,14 @@ import type { PropertyTaxStatute } from '@/private/types/treasury/settings/Prope
 defineProps<{ statutes: LengthAwarePaginator<PropertyTaxStatute & { rates_count: number }> }>();
 
 const { state } = useTableState({ year: undefined });
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Estatutos Prediales">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.statutes.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -67,12 +70,14 @@ const { state } = useTableState({ year: undefined });
                         </span>
                     </td>
                     <RowActions
+                        permission="treasury.statutes.manage"
                         @edit="router.get(edit(statute))"
                         show-delete
                         delete-label="Eliminar"
                         @delete="router.delete(destroy(statute))"
                     ></RowActions>
                     <ActiveToggle
+                        permission="treasury.statutes.manage"
                         v-model="statute.is_active"
                         @update:model-value="router.patch(activeToggle(statute))"
                     ></ActiveToggle>

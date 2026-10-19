@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -13,12 +14,14 @@ const { property, invoices } = defineProps<{
     property: Property;
     invoices: LengthAwarePaginator<PropertyTaxInvoice>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Facturas Prediales">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <div class="table-responsive">
@@ -52,7 +55,7 @@ const { property, invoices } = defineProps<{
                             <Link :href="show({ property, invoice }).url" class="btn btn-sm btn-outline-secondary me-1">
                                 Ver
                             </Link>
-                            <button class="btn btn-sm btn-outline-warning"
+                            <button v-if="can('treasury.invoices.delete')" class="btn btn-sm btn-outline-warning"
                                 @click="router.patch(trashedToggle({ property, invoice }).url)">
                                 {{ invoice.deleted_at ? 'Restaurar' : 'Anular' }}
                             </button>

@@ -89,22 +89,27 @@ class InvoiceQueryController extends Controller
         if ($kind === 'ica') {
             return $this->icaPayments
                 ->resolve($reference['Reference1'] ?? null, $reference2, $reference['Reference3'] ?? null)
-                ->map(fn (IcaPayment $payment) => $this->toIcaRecord($payment, $setting));
+                ->map(fn (IcaPayment $payment) => $this->toIcaRecord($payment, $reference['Reference2'] ?? null, $setting));
         }
 
         return $this->invoices
             ->resolve($reference['Reference1'] ?? null, $reference2)
             ->unique('id')
-            ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $setting));
+            ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $reference['Reference2'] ?? null, $setting));
     }
 
-    private function toRecord(Invoice $invoice, ?ElectronicPaymentSetting $setting): array
+    /**
+     * eCollect echoes `GetRecordsForPayment`'s `ReferenceArray` back verbatim
+     * in `NotifyPayments`, so when a barcode field was received, that same
+     * barcode format must go back, not the consecutive it decodes to.
+     */
+    private function toRecord(Invoice $invoice, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
     {
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 
         return [
             ...$this->recordFields($setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE),
-            'ReferenceArray' => [$identificationNumber, (string) $invoice->consecutive],
+            'ReferenceArray' => [$identificationNumber, $rawReference2 ?? (string) $invoice->consecutive],
             'ItemArray' => [[
                 'ItemCode' => '00',
                 'ItemDesc' => "Factura Nro. {$invoice->consecutive}",
@@ -121,8 +126,12 @@ class InvoiceQueryController extends Controller
      * Financiero reports no due date for an ICA liquidation, and its interest
      * is fixed when it is liquidated, so the installment can be paid for its
      * stated value until the end of the current year.
+     *
+     * `Reference2` is echoed back the same way as in `toRecord()`: verbatim
+     * when a barcode field was received, falling back to the liquidation id
+     * only when there was no raw reference to echo.
      */
-    private function toIcaRecord(IcaPayment $payment, ?ElectronicPaymentSetting $setting): array
+    private function toIcaRecord(IcaPayment $payment, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
     {
         $value = MoneyFactory::toWholeUnitDecimalString($payment->amount);
 
@@ -130,7 +139,7 @@ class InvoiceQueryController extends Controller
             ...$this->recordFields($setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE),
             'ReferenceArray' => [
                 $payment->taxpayer_identification,
-                (string) $payment->financiero_liquidation_id,
+                $rawReference2 ?? (string) $payment->financiero_liquidation_id,
                 (string) $payment->installment,
             ],
             'ItemArray' => [[

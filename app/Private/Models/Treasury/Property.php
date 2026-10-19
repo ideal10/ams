@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -10,6 +11,7 @@ use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -35,7 +37,7 @@ use Illuminate\Support\Collection;
  */
 class Property extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $fillable = [];
 
@@ -96,7 +98,7 @@ class Property extends Model
         return Attribute::make(
             get: fn () => $this->relationLoaded('records')
                 ? $this->records->sortByDesc('fiscal_year')->first()
-                : $this->records()->with('economic_destination')->latest()->first(),
+                : $this->records()->with('economic_destination')->orderByDesc('fiscal_year')->first(),
         );
     }
 

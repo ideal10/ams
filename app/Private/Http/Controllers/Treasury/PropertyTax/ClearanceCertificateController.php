@@ -30,7 +30,7 @@ class ClearanceCertificateController extends Controller
         protected FinancieroCashReceipt $cashReceipts,
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $certificates = $property->clearanceCertificates()
@@ -46,6 +46,7 @@ class ClearanceCertificateController extends Controller
         }
 
         $certificates = ClearanceCertificate::query()
+            ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records'])
             ->withTrashed()
             ->orderByDesc('created_at')
@@ -54,6 +55,7 @@ class ClearanceCertificateController extends Controller
 
         return Inertia::render('treasury/clearance-certificates/Index', [
             'clearanceCertificates' => $certificates,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 
@@ -121,7 +123,7 @@ class ClearanceCertificateController extends Controller
 
     public function download(Property $property, ClearanceCertificate $clearanceCertificate, Request $request, FinancieroTreasuryParameters $treasuryParameters): HttpResponse
     {
-        $latestRecord = $property->records()->latest()->first();
+        $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
         $signer = $treasuryParameters->get();
 

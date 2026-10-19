@@ -216,6 +216,65 @@ control is reintroduced.
 Do not rely only on frontend visibility for permissions. Staff routes should
 authorize write actions server-side.
 
+### Private roles and permissions
+
+Private staff authorization uses spatie/laravel-permission on the `private`
+guard (`PrivateUser` has `HasRoles` and `$guard_name = 'private'`).
+
+- The permission catalog is code: `App\Private\Enums\Authorization\Permission`
+  (`{module}.{resource}.{action}`, labels in `lang/es_CO/private.php` under
+  `authorization.*`). `RoleName` holds the built-in roles and their default
+  permissions. `super_admin` passes every check through `Gate::before`, holds
+  no explicit permissions and cannot be edited or deleted.
+- `PermissionCatalogSynchronizer` mirrors the catalog into the tenant database.
+  It is idempotent, never deletes and never overwrites permissions a tenant
+  already edited on an existing role. The tenant migration runs it for new
+  tenants; run `php artisan private:sync-permissions` (or
+  `tenants:run private:sync-permissions`) after adding a permission or role.
+- Routes are protected by `AuthorizeRoutePermission` (on the `auth:private`
+  group), which looks the route name up in `RoutePermissionMap` and denies any
+  named route that is not mapped. **A new Private staff route must be added to
+  `RoutePermissionMap`**; `RoutePermissionCoverageTest` fails otherwise. Use
+  policies in addition when a rule depends on the record
+  (`PayrollSheetPolicy` shows the permission-based pattern).
+- Existing and `migrate:dfu`-imported staff become `super_admin`, because v0.1
+  had no roles and everyone could do everything. Users created on the fly by an
+  embed login (Financiero tells AMS who is logging in) are created without a
+  password and get `config('private.embed_default_role')`; the `embed-tokens`
+  response also returns that user's `roles` and `permissions`.
+- Test users: `PrivateUser::factory()` is a super admin by default; use
+  `withoutRoles()`, `withRole(RoleName::X)` or `withPermissions(...)` to test
+  restricted access.
+- The permission cache key follows the active tenant
+  (`ScopePermissionCacheToTenant`), so tenants never share cached roles.
+
+### Audit trail
+
+Sensitive writable models use `App\Models\Concerns\AuditsChanges` (a wrapper
+over spatie/laravel-activitylog). By default it logs old/new values of every
+table column except the ones in `AuditsChanges::NEVER_LOGGED` (passwords,
+tokens, `barcode_bytes`, files, gateway payloads, progress noise), only when
+something changed. Override `auditedAttributes()` to whitelist columns,
+`auditExcludedAttributes()` to drop some, or `auditIgnoredOnlyChanges()` to
+ignore progress-only updates.
+
+- Every Eloquent model must either use the trait or be listed with a reason in
+  `AuditCoverageTest::EXCLUDED`; adding a model forces that decision.
+- Causer: the `private` guard user inside a tenant, the `admin` guard user on
+  the central side, and none for webhooks, jobs and commands, which are marked
+  `properties.source = system`.
+- Central models (`Tenant`, `AdminUser`, `ElectronicPaymentSetting`) log to the
+  central `activity_log` table. `ElectronicPaymentSetting` credentials are never
+  logged: only the names of the changed keys.
+- Writes that bypass model events are not audited. Prefer model operations when
+  the change matters (`AnnulExpiredInvoices` and `PaymentReconciliationService`
+  were converted). `migrate:dfu`, bulk inserts and `saveQuietly` stay silent on
+  purpose; mass generation jobs log one summary activity on the batch instead of
+  one per document.
+- Role and permission assignments are logged by `AuthorizationChangeLogger`
+  (`roles_attached`, `permissions_detached`, ...). The audit page is
+  `private.audit.activity_log.index`.
+
 ## Exceptions and Flash Messages
 
 - use redirects with explicit flash payloads when the failure is expected and

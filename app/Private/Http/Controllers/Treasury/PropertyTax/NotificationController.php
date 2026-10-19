@@ -20,13 +20,7 @@ class NotificationController extends Controller
 
         $invoices = PersuasiveInvoice::query()
             ->with(['property.owners', 'generation'])
-            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
-                ->where('consecutive', 'like', "%{$search}%")
-                ->orWhereHas('property', fn ($p) => $p
-                    ->where('cadastral_code', 'like', "%{$search}%")
-                    ->orWhereHas('owners', fn ($o) => $o
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('identification_number', 'like', "%{$search}%")))))
+            ->search($search)
             ->orderByDesc('consecutive')
             ->paginate(25)
             ->withQueryString();

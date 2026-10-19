@@ -2,9 +2,11 @@
 
 namespace App\Private\Models\Treasury\PropertyTax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -48,7 +50,7 @@ use Money\Money;
  */
 class PersuasiveInvoice extends Model
 {
-    use HasConsecutive, HasFactory, HasUlids, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_persuasive_invoices';
 

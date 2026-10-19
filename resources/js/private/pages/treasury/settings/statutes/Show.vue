@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { ref, reactive, computed } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
@@ -107,6 +108,8 @@ async function runDebug() {
         debugLoading.value = false;
     }
 }
+
+const { can } = usePermissions();
 </script>
 
 <style scoped>
@@ -124,7 +127,7 @@ async function runDebug() {
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <h6 class="card-title mb-0 fw-semibold">Detalles del Estatuto</h6>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editStatute(statute))">
+                    <button v-if="can('treasury.statutes.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editStatute(statute))">
                         Editar
                     </button>
                 </div>
@@ -165,6 +168,7 @@ async function runDebug() {
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h6 class="mb-0 fw-semibold">Conceptos ({{ statute.concepts.length }})</h6>
             <button
+                v-if="can('treasury.concepts.manage')"
                 type="button"
                 class="btn btn-sm btn-primary"
                 @click="router.get(createConcept({ statute_id: statute.id }))"
@@ -216,14 +220,16 @@ async function runDebug() {
                             <span v-if="concept.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc. incentivo</span>
                         </td>
                         <ActiveToggle
+                            permission="treasury.concepts.manage"
                             v-model="concept.is_active"
                             @update:model-value="router.patch(conceptActiveToggle(concept))"
                         ></ActiveToggle>
                         <td class="text-nowrap">
-                            <button type="button" class="btn btn-sm btn-outline-secondary me-1" @click="router.get(editConcept(concept))">
+                            <button v-if="can('treasury.concepts.manage')" type="button" class="btn btn-sm btn-outline-secondary me-1" @click="router.get(editConcept(concept))">
                                 Editar
                             </button>
                             <ConfirmAction
+                                permission="treasury.concepts.manage"
                                 label="Eliminar"
                                 message="¿Eliminar este concepto?"
                                 @confirm="router.delete(destroyConcept(concept))"
