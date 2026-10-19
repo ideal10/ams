@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -21,12 +22,14 @@ defineProps<{
 }>();
 
 const { state } = useTableState({ year: undefined, statute_id: undefined });
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Tarifas Prediales">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.concepts.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -68,12 +71,14 @@ const { state } = useTableState({ year: undefined, statute_id: undefined });
                     </td>
                     <td>{{ concept.statute?.name ?? '—' }}</td>
                     <RowActions
+                        permission="treasury.concepts.manage"
                         @edit="router.get(edit(concept))"
                         show-delete
                         delete-label="Eliminar"
                         @delete="router.delete(destroy(concept))"
                     ></RowActions>
                     <ActiveToggle
+                        permission="treasury.concepts.manage"
                         v-model="concept.is_active"
                         @update:model-value="router.patch(activeToggle(concept))"
                     ></ActiveToggle>

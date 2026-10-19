@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -10,12 +11,14 @@ import type { PropertyType } from '@/private/types/treasury/settings/PropertyTyp
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Tipos de Predios">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.property_types.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -35,8 +38,9 @@ defineProps<{ propertyTypes: LengthAwarePaginator<PropertyType> }>();
                     <td class="text-center">{{ propertyType.id }}</td>
                     <td>{{ propertyType.name }}</td>
                     <td class="text-center">{{ propertyType.code }}</td>
-                    <RowActions @edit="router.get(edit(propertyType))"></RowActions>
+                    <RowActions permission="treasury.property_types.manage" @edit="router.get(edit(propertyType))"></RowActions>
                     <ActiveToggle
+                        permission="treasury.property_types.manage"
                         v-model="propertyType.is_active"
                         @update:model-value="router.patch(activeToggle(propertyType))"
                     ></ActiveToggle>

@@ -1,11 +1,16 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+import { computed } from 'vue';
+import { usePermissions } from '@/private/composables/usePermissions';
+
+const props = withDefaults(defineProps<{
     editLabel?: string;
     showEdit?: boolean;
     showDelete?: boolean;
     deleteLabel?: string;
     confirmDelete?: boolean;
     processing?: boolean;
+    /** Permission needed to see these actions; the cell stays empty without it. */
+    permission?: string;
 }>(), {
     editLabel: 'Editar',
     showEdit: true,
@@ -17,11 +22,15 @@ withDefaults(defineProps<{
 
 defineEmits<{ edit: []; delete: [] }>();
 
+const { can } = usePermissions();
+const allowed = computed(() => !props.permission || can(props.permission));
+
 const confirming = defineModel<boolean>('confirming', { default: false });
 </script>
 
 <template>
     <td class="text-center text-nowrap">
+        <template v-if="allowed">
         <button
             v-if="showEdit"
             class="btn btn-sm btn-outline-secondary me-1"
@@ -44,5 +53,6 @@ const confirming = defineModel<boolean>('confirming', { default: false });
         </template>
 
         <slot></slot>
+        </template>
     </td>
 </template>

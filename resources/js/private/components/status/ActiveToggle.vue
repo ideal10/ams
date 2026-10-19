@@ -1,7 +1,15 @@
 <script setup lang="ts">
-const { readonly } = defineProps({
+import { computed } from 'vue';
+import { usePermissions } from '@/private/composables/usePermissions';
+
+const props = defineProps({
     readonly: { type: Boolean, default: false },
+    /** Permission needed to flip the toggle; it is read-only without it. */
+    permission: { type: String, default: undefined },
 });
+
+const { can } = usePermissions();
+const isReadonly = computed(() => props.readonly || (!!props.permission && !can(props.permission)));
 
 const model = defineModel<boolean>();
 </script>
@@ -17,8 +25,8 @@ const model = defineModel<boolean>();
                 class="form-check-input"
                 type="checkbox"
                 role="switch"
-                :readonly
-                :disabled="readonly"
+                :readonly="isReadonly"
+                :disabled="isReadonly"
                 v-model="model"
             >
         </div>

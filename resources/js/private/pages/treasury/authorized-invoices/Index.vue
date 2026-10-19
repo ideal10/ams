@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -21,13 +22,15 @@ defineProps<{
 const { state } = useTableState();
 
 const subRoutePrefix = 'private.treasury.properties.authorized_invoices';
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Facturas Autorizadas">
         <template #actions>
             <ActionButtons
-                enable-create
+                :enable-create="can('treasury.authorized_invoices.create')"
                 disable-go-back
                 @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
             ></ActionButtons>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -11,12 +12,14 @@ import type { PayrollSheet } from '@/private/types/human-resources/PayrollSheet'
 const { payrollSheets } = defineProps<{
     payrollSheets: Array<PayrollSheet>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Planillas de Nómina">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons :enable-create="can('human_resources.payroll_sheets.create')" @create="router.get(create().url)"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -55,6 +58,7 @@ const { payrollSheets } = defineProps<{
                             Ver
                         </Link>
                         <ConfirmAction
+                            permission="human_resources.payroll_sheets.delete"
                             v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"
                             label="Anular"
                             message="¿Confirmar anulación?"

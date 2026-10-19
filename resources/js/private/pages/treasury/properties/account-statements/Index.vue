@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -14,12 +15,14 @@ const { property, account_statements } = defineProps<{
     property: Property;
     account_statements: LengthAwarePaginator<PropertyTaxAccountStatement>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Estados de Cuenta Predial">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.account_statements.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

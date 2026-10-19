@@ -26,6 +26,7 @@ const { property, forgiveness } = defineProps<{
                     Descargar Soporte
                 </a>
                 <ConfirmAction
+                    permission="treasury.forgiveness.delete"
                     :label="forgiveness.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="forgiveness.deleted_at ? 'primary' : 'danger'"
                     message="¿Confirmar?"

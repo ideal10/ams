@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { ref, computed } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
@@ -78,6 +79,8 @@ function filterDetail(f: PropertyTaxConceptRateFilter): string {
         fiscalUnitRanges: props.fiscalUnitRanges,
     });
 }
+
+const { can } = usePermissions();
 </script>
 
 <template>
@@ -148,6 +151,7 @@ function filterDetail(f: PropertyTaxConceptRateFilter): string {
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <h6 class="mb-0 fw-semibold">Tarifas ({{ concept.rates?.length ?? 0 }})</h6>
                 <button
+                    v-if="can('treasury.concepts.manage')"
                     type="button"
                     class="btn btn-sm btn-primary"
                     @click="router.get(createRate(concept))"
@@ -196,10 +200,11 @@ function filterDetail(f: PropertyTaxConceptRateFilter): string {
                         <td class="small text-muted">{{ buildRatePeriodDetail(rate) }}</td>
                         <td>
                             <div class="d-flex align-items-center gap-1">
-                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(rate))">
+                                <button v-if="can('treasury.concepts.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(rate))">
                                     Editar
                                 </button>
                                 <ConfirmAction
+                                    permission="treasury.concepts.manage"
                                     label="Eliminar"
                                     message="¿Eliminar esta tarifa?"
                                     @confirm="router.delete(destroyRate(rate))"

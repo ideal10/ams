@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -23,13 +24,15 @@ defineProps<{
 const { state } = useTableState();
 
 const subRoutePrefix = 'private.treasury.properties.clearance_certificates';
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Paz y Salvos">
         <template #actions>
             <ActionButtons
-                enable-create
+                :enable-create="can('treasury.clearance_certificates.create')"
                 disable-go-back
                 @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
             ></ActionButtons>

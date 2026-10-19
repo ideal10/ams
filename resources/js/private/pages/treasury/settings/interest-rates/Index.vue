@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { ref, computed } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
@@ -81,6 +82,8 @@ function toggleCellActive(cell: InterestRate) {
 function deleteCell(cell: InterestRate) {
     router.delete(destroy(cell), { preserveScroll: true });
 }
+
+const { can } = usePermissions();
 </script>
 
 <style scoped>
@@ -97,7 +100,7 @@ function deleteCell(cell: InterestRate) {
             Haz clic en cualquier celda para editar las tasas. Mor. = Moratorio, Cor. = Corriente.
         </p>
 
-        <div class="d-flex align-items-center gap-2">
+        <div v-if="can('treasury.interest_rates.manage')" class="d-flex align-items-center gap-2">
             <span class="text-muted small">Agregar año:</span>
             <input
                 v-model.number="newYearInput"
@@ -169,6 +172,7 @@ function deleteCell(cell: InterestRate) {
                             <template v-else-if="!getCell(year, month)">
                                 <div class="text-center">
                                     <button
+                                        v-if="can('treasury.interest_rates.manage')"
                                         type="button"
                                         class="btn btn-sm btn-outline-secondary badge-xs"
                                         @click="startEdit(year, month)"
@@ -178,7 +182,7 @@ function deleteCell(cell: InterestRate) {
 
                             <!-- Filled cell -->
                             <template v-else>
-                                <div class="position-relative rate-cell-clickable" @click="startEdit(year, month)">
+                                <div class="position-relative rate-cell-clickable" @click="can('treasury.interest_rates.manage') && startEdit(year, month)">
                                     <div class="d-flex align-items-center gap-1 mb-1">
                                         <span
                                             :class="['status-dot--xs', getCell(year, month)!.is_active ? 'bg-success' : 'bg-secondary']"
@@ -191,7 +195,7 @@ function deleteCell(cell: InterestRate) {
                                         {{ formatFloat(getCell(year, month)!.current_rate) }}% cor.
                                     </div>
                                 </div>
-                                <div class="d-flex gap-1 mt-1" @click.stop>
+                                <div v-if="can('treasury.interest_rates.manage')" class="d-flex gap-1 mt-1" @click.stop>
                                     <button
                                         type="button"
                                         class="btn btn-outline-secondary rate-action-btn"

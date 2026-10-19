@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -14,12 +15,14 @@ import type { PropertyTaxInterestDiscount } from '@/private/types/treasury/setti
 defineProps<{ interestDiscounts: LengthAwarePaginator<PropertyTaxInterestDiscount> }>();
 
 const { state } = useTableState({ applies_from_year: undefined, applies_to_year: undefined });
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Descuentos de Intereses">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.interest_discounts.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -46,6 +49,7 @@ const { state } = useTableState({ applies_from_year: undefined, applies_to_year:
                     <td class="text-center">{{ interestDiscount.applies_to_year ?? '—' }}</td>
                     <td class="text-end">{{ interestDiscount.value }}%</td>
                     <ActiveToggle
+                        permission="treasury.interest_discounts.manage"
                         v-model="interestDiscount.is_active"
                         @update:model-value="router.patch(activeToggle(interestDiscount))"
                     ></ActiveToggle>

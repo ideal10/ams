@@ -18,6 +18,7 @@ const { payrollSheet } = defineProps<{
         <template #actions>
             <ActionButtons>
                 <ConfirmAction
+                    permission="human_resources.payroll_sheets.delete"
                     v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"
                     label="Anular"
                     message="¿Confirmar anulación?"

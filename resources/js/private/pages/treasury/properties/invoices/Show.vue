@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { router, usePage } from '@inertiajs/vue3';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import Layout from '@/private/layouts/PropertyTax.vue';
@@ -19,6 +20,8 @@ const { property, owners, invoice, lookups } = defineProps<{
 }>();
 
 const page = usePage<{ errors: Record<string, string> }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
@@ -28,7 +31,7 @@ const page = usePage<{ errors: Record<string, string> }>();
                 <a :href="download({ property, invoice }).url" class="btn btn-outline-primary btn-sm">
                     Descargar PDF
                 </a>
-                <button v-if="!invoice.paid_at" class="btn btn-outline-warning btn-sm ms-2"
+                <button v-if="!invoice.paid_at && can('treasury.invoices.delete')" class="btn btn-outline-warning btn-sm ms-2"
                     @click="router.patch(trashedToggle({ property, invoice }).url)">
                     {{ invoice.deleted_at ? 'Restaurar' : 'Anular' }}
                 </button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -26,12 +27,14 @@ const stateLabel: Record<string, string> = {
     completed: 'Completado',
     failed: 'Error',
 };
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Generación Masiva de Estados de Cuenta">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.mass_account_statement_generations.create')" @create="router.get(create().url)"></ActionButtons>
         </template>
 
         <ResourceTable

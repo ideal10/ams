@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePermissions } from '@/private/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -15,12 +16,14 @@ const { property, clearanceCertificates } = defineProps<{
     property: Property;
     clearanceCertificates: LengthAwarePaginator<PropertyTaxClearanceCertificate>;
 }>();
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Paz y Salvos">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.clearance_certificates.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable
@@ -54,6 +57,7 @@ const { property, clearanceCertificates } = defineProps<{
                             Ver
                         </Link>
                         <ConfirmAction
+                            permission="treasury.clearance_certificates.delete"
                             :label="certificate.deleted_at ? 'Restaurar' : 'Anular'"
                             :variant="certificate.deleted_at ? 'primary' : 'danger'"
                             message="¿Confirmar?"
