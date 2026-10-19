@@ -121,6 +121,11 @@ server-generated strings, an intentional exception to the Wayfinder rule below.
 Use `usePermissions().can('treasury.invoices.delete')` to hide buttons the
 server would refuse; it is not a substitute for server-side authorization.
 `PropertyTax.vue` is now a thin wrapper over `Default.vue`.
+Controls that write (create buttons, edit/delete rows, toggles, confirm actions) take
+a `permission` prop (`ConfirmAction`, `RowActions`, `ActiveToggle`, `InlineToggle`)
+or are wrapped with `can('...')`, so users without the permission do not see
+them. `FrontendPermissionNamesTest` checks every name used in the Vue sources
+exists in the permission catalog.
 
 ## Shared Components
 
