@@ -41,7 +41,7 @@ class NavigationBuilderTest extends TenantTestCase
     {
         $keys = $this->keys($this->navigationFor(PrivateUser::factory()->create()));
 
-        foreach (['home', 'invoices', 'processes', 'settings', 'statutes', 'properties', 'payroll_sheets'] as $key) {
+        foreach (['home', 'invoices', 'processes', 'settings', 'statutes', 'properties'] as $key) {
             $this->assertContains($key, $keys);
         }
 
@@ -63,15 +63,13 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertContains('invoices', $keys);
         $this->assertNotContains('settings', $keys);
         $this->assertNotContains('statutes', $keys);
-        $this->assertNotContains('payroll_sheets', $keys);
         $this->assertNotContains('administration', $keys);
     }
 
-    public function test_human_resources_role_only_sees_payroll_sheets(): void
+    public function test_payroll_sheets_are_not_in_the_navbar(): void
     {
-        $keys = $this->keys($this->navigationFor(PrivateUser::factory()->withRole(RoleName::HumanResources)->create()));
-
-        $this->assertSame(['payroll_sheets'], $keys);
+        $this->assertNotContains('payroll_sheets', $this->keys($this->navigationFor(PrivateUser::factory()->create())));
+        $this->assertSame([], $this->navigationFor(PrivateUser::factory()->withRole(RoleName::HumanResources)->create()));
     }
 
     public function test_group_is_pruned_when_no_child_is_reachable_and_dividers_are_trimmed(): void

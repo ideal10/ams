@@ -53,8 +53,6 @@ class PrivateNavigation
 
             NavigationItem::link('properties', $treasury.'properties.index'),
 
-            NavigationItem::link('payroll_sheets', 'private.payroll_sheets.index'),
-
             // Developer tools: the routes themselves answer 404 unless `app.debug` is on.
             ...(config('app.debug') ? [
                 NavigationItem::group('debugging', [

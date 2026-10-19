@@ -70,7 +70,6 @@ return [
         'fiscal_units' => 'Unidades Fiscales',
         'persuasive_invoice_template' => 'Plantilla Factura Persuasiva',
         'properties' => 'Predios',
-        'payroll_sheets' => 'Planillas de Nómina',
         'administration' => 'Administración',
         'debugging' => 'Debugging',
         'calculation_debug' => 'Cálculo del impuesto predial',
