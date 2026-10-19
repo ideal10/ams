@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -34,7 +35,7 @@ use Money\Money;
  */
 class IcaPayment extends Model
 {
-    use HasFactory, HasUlids;
+    use AuditsChanges, HasFactory, HasUlids;
 
     protected $table = 'ica_payments';
 
@@ -52,5 +53,16 @@ class IcaPayment extends Model
     public function electronicPayments(): MorphMany
     {
         return $this->morphMany(ElectronicPayment::class, 'payable');
+    }
+
+    /**
+     * The snapshot is a copy of Financiero's liquidation, not something AMS
+     * staff change, and it is large.
+     *
+     * @return list<string>
+     */
+    protected function auditExcludedAttributes(): array
+    {
+        return ['snapshot'];
     }
 }
