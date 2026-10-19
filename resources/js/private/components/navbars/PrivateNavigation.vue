@@ -16,17 +16,41 @@ function leaves(list: NavigationNode[]): NavigationNode[] {
     return list.flatMap(node => (node.children.length ? leaves(node.children) : node.href ? [node] : []));
 }
 
+function matchesPattern(path: string, pattern: string): boolean {
+    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+');
+
+    return new RegExp(`^${escaped}$`).test(path);
+}
+
 /**
  * The most specific link wins, so "Inicio" (/private/treasury) is not
- * highlighted on every page below it.
+ * highlighted on every page below it. A link with a query string (the
+ * property picker used by the debugging menu) only beats a plain link to the
+ * same path when the page carries the same query.
  */
 const activeKey = computed(() => {
-    const path = page.url.split('?')[0];
-    const matches = leaves(nodes.value)
-        .filter(node => path === node.href || path.startsWith(`${node.href}/`))
-        .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0));
+    const [path, queryString = ''] = page.url.split('?');
+    const pageQuery = new URLSearchParams(queryString);
 
-    return matches[0]?.key ?? null;
+    // Pages a link explicitly claims (e.g. a per-record page it leads to) win outright.
+    const claimed = leaves(nodes.value).find(node => (node.active_paths ?? []).some(pattern => matchesPattern(path, pattern)));
+
+    if (claimed) {
+        return claimed.key;
+    }
+
+    const scored = leaves(nodes.value)
+        .map(node => {
+            const [href, nodeQueryString = ''] = (node.href ?? '').split('?');
+            const nodeQuery = new URLSearchParams(nodeQueryString);
+            const queryMatches = [...nodeQuery].every(([key, value]) => pageQuery.get(key) === value);
+
+            return { node, href, queryMatches, specificity: [...nodeQuery].length };
+        })
+        .filter(({ href, queryMatches }) => queryMatches && (path === href || path.startsWith(`${href}/`)))
+        .sort((a, b) => b.href.length - a.href.length || b.specificity - a.specificity);
+
+    return scored[0]?.node.key ?? null;
 });
 
 function isGroupActive(node: NavigationNode): boolean {

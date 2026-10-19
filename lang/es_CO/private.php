@@ -72,6 +72,8 @@ return [
         'properties' => 'Predios',
         'payroll_sheets' => 'Planillas de Nómina',
         'administration' => 'Administración',
+        'debugging' => 'Debugging',
+        'calculation_debug' => 'Cálculo del impuesto predial',
         'roles' => 'Roles',
         'users' => 'Usuarios',
         'activity_log' => 'Auditoría',

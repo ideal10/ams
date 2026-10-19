@@ -55,6 +55,19 @@ class PrivateNavigation
 
             NavigationItem::link('payroll_sheets', 'private.payroll_sheets.index'),
 
+            // Developer tools: the routes themselves answer 404 unless `app.debug` is on.
+            ...(config('app.debug') ? [
+                NavigationItem::group('debugging', [
+                    NavigationItem::link(
+                        'calculation_debug',
+                        $treasury.'properties.index',
+                        query: ['to_route' => $treasury.'properties.calculation_debug'],
+                        alsoRequires: $treasury.'properties.calculation_debug',
+                        activeRoutes: [$treasury.'properties.calculation_debug'],
+                    ),
+                ]),
+            ] : []),
+
             NavigationItem::group('administration', [
                 NavigationItem::link('roles', 'private.authorization.roles.index'),
                 NavigationItem::link('users', 'private.authorization.users.index'),

@@ -119,4 +119,41 @@ class NavigationBuilderTest extends TenantTestCase
                 ->where('auth.permissions', [Permission::TreasuryAccess->value, Permission::InvoicesView->value])
             );
     }
+
+    public function test_debugging_menu_links_to_the_property_picker_when_debug_is_on(): void
+    {
+        config(['app.debug' => true]);
+
+        $nodes = $this->navigationFor(PrivateUser::factory()->create());
+        $debugging = collect($nodes)->firstWhere('key', 'debugging');
+
+        $this->assertNotNull($debugging);
+        $this->assertSame('Debugging', $debugging['label']);
+        $this->assertSame('calculation_debug', $debugging['children'][0]['key']);
+        $this->assertSame(
+            '/private/treasury/properties?to_route=private.treasury.properties.calculation_debug',
+            $debugging['children'][0]['href'],
+        );
+        $this->assertSame(['/private/treasury/properties/*/calculation_debug'], $debugging['children'][0]['active_paths']);
+    }
+
+    public function test_debugging_menu_is_absent_when_debug_is_off(): void
+    {
+        config(['app.debug' => false]);
+
+        $this->assertNotContains('debugging', $this->keys($this->navigationFor(PrivateUser::factory()->create())));
+    }
+
+    public function test_debugging_link_needs_both_the_property_list_and_the_calculation_permission(): void
+    {
+        config(['app.debug' => true]);
+
+        $onlyList = PrivateUser::factory()->withPermissions(Permission::PropertiesView)->create();
+        $onlyCalculation = PrivateUser::factory()->withPermissions(Permission::AssessmentsCreate)->create();
+        $both = PrivateUser::factory()->withPermissions(Permission::PropertiesView, Permission::AssessmentsCreate)->create();
+
+        $this->assertNotContains('debugging', $this->keys($this->navigationFor($onlyList)));
+        $this->assertNotContains('debugging', $this->keys($this->navigationFor($onlyCalculation)));
+        $this->assertContains('debugging', $this->keys($this->navigationFor($both)));
+    }
 }

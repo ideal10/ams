@@ -19,15 +19,26 @@ final readonly class NavigationItem
         public ?string $action = null,
         public array $children = [],
         public bool $divider = false,
+        public array $query = [],
+        public ?string $alsoRequires = null,
+        public array $activeRoutes = [],
     ) {}
 
     /**
      * @param  string|null  $action  Client-side action to run instead of
      *                               navigating when the page is embedded.
+     * @param  array<string, string>  $query  Query string added to the link.
+     * @param  string|null  $alsoRequires  A second route the user must be able to
+     *                                     reach, for links that only lead on to it
+     *                                     (a property picker that continues to a
+     *                                     per-property page).
+     * @param  list<string>  $activeRoutes  Other routes (typically per-record pages
+     *                                      the link leads to) on which the link is
+     *                                      highlighted as the current one.
      */
-    public static function link(string $key, string $routeName, ?string $action = null): self
+    public static function link(string $key, string $routeName, ?string $action = null, array $query = [], ?string $alsoRequires = null, array $activeRoutes = []): self
     {
-        return new self($key, routeName: $routeName, action: $action);
+        return new self($key, routeName: $routeName, action: $action, query: $query, alsoRequires: $alsoRequires, activeRoutes: $activeRoutes);
     }
 
     /**

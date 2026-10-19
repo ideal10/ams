@@ -10,5 +10,7 @@ export interface NavigationNode {
     /** Client action to run instead of navigating when embedded (e.g. `goToModuleIndex`). */
     action: string | null,
     divider: boolean,
+    /** Path patterns (`*` for a route parameter) of other pages on which this link is the current one. */
+    active_paths?: string[],
     children: NavigationNode[],
 }

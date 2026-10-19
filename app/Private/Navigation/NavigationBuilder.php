@@ -54,19 +54,37 @@ class NavigationBuilder
                 continue;
             }
 
-            if ($item->routeName !== null && $this->canReach($user, $item->routeName)) {
+            if ($item->routeName !== null && $this->canReach($user, $item->routeName)
+                && ($item->alsoRequires === null || $this->canReach($user, $item->alsoRequires))) {
                 $nodes[] = [
                     'key' => $item->key,
                     'label' => $this->label($item),
-                    'href' => route($item->routeName, [], false),
+                    'href' => route($item->routeName, $item->query, false),
                     'action' => $item->action,
                     'divider' => false,
                     'children' => [],
+                    'active_paths' => $this->activePaths($item),
                 ];
             }
         }
 
         return $this->withoutStrayDividers($nodes);
+    }
+
+    /**
+     * Path patterns (`*` for route parameters) of the routes on which the
+     * link counts as the current one.
+     *
+     * @return list<string>
+     */
+    private function activePaths(NavigationItem $item): array
+    {
+        return collect($item->activeRoutes)
+            ->map(fn (string $name): ?string => Route::getRoutes()->getByName($name)?->uri())
+            ->filter()
+            ->map(fn (string $uri): string => '/'.preg_replace('/\{[^}]+\}/', '*', $uri))
+            ->values()
+            ->all();
     }
 
     private function canReach(Authorizable $user, string $routeName): bool
