@@ -90,6 +90,7 @@ class RoutePermissionMap
             [
                 $t.'properties.assessments.index' => Permission::AssessmentsView,
                 $t.'properties.assessments.create' => Permission::AssessmentsCreate,
+                $t.'properties.calculation_debug' => Permission::AssessmentsCreate,
                 $t.'assessments.show' => Permission::AssessmentsView,
             ],
 

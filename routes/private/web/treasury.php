@@ -181,6 +181,8 @@ Route::name('treasury.')->prefix('treasury')
             ->name('properties.assessments.create');
         Route::get('assessments/{assessment}', [PropertyTax\AssessmentController::class, 'show'])
             ->name('assessments.show');
+        Route::get('properties/{property}/calculation_debug', [PropertyTax\CalculationDebugController::class, 'show'])
+            ->name('properties.calculation_debug');
 
         /* - Property Tax - */
 
