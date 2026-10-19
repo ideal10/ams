@@ -308,197 +308,299 @@ class TreasuryCalculationTest extends TenantTestCase
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // MULTI-YEAR DEBT — DB PREVIOUS ASSESSMENT RETRIEVAL
+    // CAP BASELINES — PREVIOUS YEARS ARE RECOMPUTED FROM THEIR RECORDS
     // ═══════════════════════════════════════════════════════════════════════
 
     /**
-     * When the previous fiscal year's record is paid, only the current year's
-     * context is passed to the calculator. The calculator must still look up the
-     * paid year's persisted assessment from the DB and thread it as previousAssessment
-     * — this ensures rate-cap callables can reference the prior year even when it is
-     * no longer part of the active debt.
+     * A calculator chain only threads a result into the immediately following fiscal year;
+     * across a gap the next year gets no previous assessment (and so no cap).
      */
-    public function test_paid_prior_year_persisted_assessment_is_loaded_from_db_and_threaded(): void
+    public function test_calculator_threads_results_only_across_consecutive_years(): void
     {
-        $statute = StatuteFactory::new()->create(['applies_from_year' => 2023, 'applies_to_year' => 2026]);
         $property = PropertyFactory::new()->create();
+        $contexts = array_map(function (int $year) use ($property): CalculationContext {
+            $record = new PropertyRecord(['fiscal_year' => $year, 'appraisal_value' => 100_000]);
+            $record->property_id = $property->id;
+            $record->setRelation('property', $property);
 
-        $record_2024 = $property->records()->create([
-            'fiscal_year' => 2024,
-            'paid_at' => now(), // paid — excluded from new calculation contexts
-            'address' => 'Calle 1', 'appraisal_value' => 100_000,
-            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
-        ]);
-        $persisted_2024 = $this->persistAssessment($record_2024, $statute, total: 1_000.0);
-
-        // Only 2025 context flows in (2024 is paid, service wouldn't include it)
-        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
-        $record_2025->setRelation('property', $property);
-        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
-
-        /** @var CalculationContext|null $received */
-        $received = null;
-        $this->mock(FiscalYearAssessmentCalculator::class)
-            ->shouldReceive('calculate')->once()
-            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2025) {
-                $received = $ctx;
-
-                return $result_2025;
-            });
-
-        app(PropertyTaxCalculator::class)->calculate([$context_2025]);
-
-        $this->assertNotNull($received);
-        $this->assertInstanceOf(Assessment::class, $received->previousAssessment);
-        $this->assertSame($persisted_2024->id, $received->previousAssessment->id);
-    }
-
-    /**
-     * When a prior fiscal year has an unpaid debt with a persisted assessment
-     * (e.g., from a draft invoice run), and only the next year is being recalculated,
-     * that prior assessment must still be fetched and threaded — the query is purely
-     * fiscal-year based, not payment-status based.
-     */
-    public function test_unpaid_prior_year_persisted_assessment_is_loaded_from_db_and_threaded(): void
-    {
-        $statute = StatuteFactory::new()->create(['applies_from_year' => 2023, 'applies_to_year' => 2026]);
-        $property = PropertyFactory::new()->create();
-
-        $record_2024 = $property->records()->create([
-            'fiscal_year' => 2024,
-            'paid_at' => null, // still unpaid — but we are selectively recalculating 2025 only
-            'address' => 'Calle 1', 'appraisal_value' => 100_000,
-            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
-        ]);
-        $persisted_2024 = $this->persistAssessment($record_2024, $statute, total: 1_000.0);
-
-        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
-        $record_2025->setRelation('property', $property);
-        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
-
-        /** @var CalculationContext|null $received */
-        $received = null;
-        $this->mock(FiscalYearAssessmentCalculator::class)
-            ->shouldReceive('calculate')->once()
-            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2025) {
-                $received = $ctx;
-
-                return $result_2025;
-            });
-
-        app(PropertyTaxCalculator::class)->calculate([$context_2025]);
-
-        $this->assertNotNull($received);
-        $this->assertInstanceOf(Assessment::class, $received->previousAssessment);
-        $this->assertSame($persisted_2024->id, $received->previousAssessment->id);
-    }
-
-    /**
-     * Regression: when multiple properties exist in the tenant DB, the previous-assessment
-     * lookup must be scoped to the property being calculated, not return the latest
-     * assessment of any property for that fiscal year.
-     */
-    public function test_previous_assessment_lookup_is_scoped_to_the_correct_property(): void
-    {
-        $statute = StatuteFactory::new()->create(['applies_from_year' => 2023, 'applies_to_year' => 2026]);
-
-        $target_property = PropertyFactory::new()->create();
-        $other_property = PropertyFactory::new()->create();
-
-        // Give each property a paid 2024 record with a persisted assessment.
-        $target_record_2024 = $target_property->records()->create([
-            'fiscal_year' => 2024, 'paid_at' => now(),
-            'address' => 'Target Street', 'appraisal_value' => 100_000,
-            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
-        ]);
-        $target_assessment_2024 = $this->persistAssessment($target_record_2024, $statute, total: 1_000.0);
-
-        $other_record_2024 = $other_property->records()->create([
-            'fiscal_year' => 2024, 'paid_at' => now(),
-            'address' => 'Other Street', 'appraisal_value' => 999_999,
-            'hectares' => 0.5, 'square_meters' => 500, 'built_area' => 300,
-        ]);
-        // Insert the other property's assessment after the target's so it would be
-        // returned first by ->latest() if the query were not scoped by property.
-        $this->persistAssessment($other_record_2024, $statute, total: 9_999.0);
-
-        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
-        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
-
-        // Attach context to the target property's record (simulates what resolveContexts does).
-        $record_2025->property_id = $target_property->id;
-        $record_2025->setRelation('property', $target_property);
-
-        /** @var CalculationContext|null $received */
-        $received = null;
-        $this->mock(FiscalYearAssessmentCalculator::class)
-            ->shouldReceive('calculate')->once()
-            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2025) {
-                $received = $ctx;
-
-                return $result_2025;
-            });
-
-        app(PropertyTaxCalculator::class)->calculate([$context_2025]);
-
-        $this->assertNotNull($received);
-        $this->assertInstanceOf(Assessment::class, $received->previousAssessment);
-        $this->assertSame($target_assessment_2024->id, $received->previousAssessment->id,
-            'Expected the target property\'s 2024 assessment, not another property\'s.');
-    }
-
-    /**
-     * Mixed scenario: the year before the unpaid debt period is paid (assessment
-     * in DB); the current run covers two consecutive unpaid years. The DB assessment
-     * threads into the first context; the in-memory result of the first year threads
-     * into the second — exactly what rate-cap callables (e.g., norma predial) rely on.
-     */
-    public function test_mixed_paid_and_unpaid_years_threads_db_then_in_memory(): void
-    {
-        $statute = StatuteFactory::new()->create(['applies_from_year' => 2022, 'applies_to_year' => 2026]);
-        $property = PropertyFactory::new()->create();
-
-        $record_2023 = $property->records()->create([
-            'fiscal_year' => 2023,
-            'paid_at' => now(), // paid — has a persisted assessment, but excluded from contexts
-            'address' => 'Calle 1', 'appraisal_value' => 80_000,
-            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
-        ]);
-        $persisted_2023 = $this->persistAssessment($record_2023, $statute, total: 800.0);
-
-        // Two unpaid years come in as contexts
-        $record_2024 = new PropertyRecord(['fiscal_year' => 2024, 'appraisal_value' => 100_000]);
-        $record_2024->setRelation('property', $property);
-        $record_2025 = new PropertyRecord(['fiscal_year' => 2025, 'appraisal_value' => 200_000]);
-        $record_2025->setRelation('property', $property);
-        $context_2024 = $this->context(record: $record_2024, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-        $context_2025 = $this->context(record: $record_2025, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
-
-        $result_2024 = new AssessmentCalculationResult($context_2024, [], $this->money(1_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1_000.0));
-        $result_2025 = new AssessmentCalculationResult($context_2025, [], $this->money(2_000.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(2_000.0));
+            return $this->context(record: $record, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+        }, [2022, 2023, 2025]);
 
         $received = [];
         $this->mock(FiscalYearAssessmentCalculator::class)
-            ->shouldReceive('calculate')->twice()
-            ->andReturnUsing(function (CalculationContext $ctx) use (&$received, $result_2024, $result_2025) {
-                $received[] = $ctx;
+            ->shouldReceive('calculate')->times(3)
+            ->andReturnUsing(function (CalculationContext $ctx) use (&$received): AssessmentCalculationResult {
+                $received[(int) $ctx->record->fiscal_year] = $ctx;
 
-                return (int) $ctx->record->fiscal_year === 2024 ? $result_2024 : $result_2025;
+                return new AssessmentCalculationResult($ctx, [], $this->money(1.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1.0));
             });
 
-        $results = app(PropertyTaxCalculator::class)->calculate([$context_2024, $context_2025]);
+        app(PropertyTaxCalculator::class)->calculate($contexts);
 
-        $this->assertCount(2, $results);
+        $this->assertNull($received[2022]->previousAssessment);
+        $this->assertSame(2022, (int) $received[2023]->previousAssessment->context->record->fiscal_year);
+        $this->assertNull($received[2025]->previousAssessment, '2024 is not in the chain, so 2023 must not be used as the baseline of 2025.');
+    }
 
-        // 2024 context receives the paid-year DB assessment as its previousAssessment
-        $this->assertInstanceOf(Assessment::class, $received[0]->previousAssessment);
-        $this->assertSame($persisted_2023->id, $received[0]->previousAssessment->id);
+    public function test_calculator_rejects_contexts_out_of_order(): void
+    {
+        $contexts = [2024, 2023];
 
-        // 2025 context receives the in-memory 2024 result — NOT the DB assessment
-        $this->assertSame($result_2024, $received[1]->previousAssessment);
+        $this->expectException(PropertyTaxCalculationException::class);
+        $this->expectExceptionMessage('orden ascendente');
+
+        app(PropertyTaxCalculator::class)->calculate($this->contextsForYears($contexts));
+    }
+
+    public function test_calculator_rejects_repeated_years(): void
+    {
+        $this->expectException(PropertyTaxCalculationException::class);
+        $this->expectExceptionMessage('orden ascendente');
+
+        app(PropertyTaxCalculator::class)->calculate($this->contextsForYears([2023, 2023]));
+    }
+
+    public function test_calculator_rejects_records_of_different_properties(): void
+    {
+        $contexts = [
+            ...$this->contextsForYears([2023], propertyId: 'property-a'),
+            ...$this->contextsForYears([2024], propertyId: 'property-b'),
+        ];
+
+        $this->expectException(PropertyTaxCalculationException::class);
+        $this->expectExceptionMessage('predios distintos');
+
+        app(PropertyTaxCalculator::class)->calculate($contexts);
+    }
+
+    public function test_context_rejects_a_previous_assessment_that_is_not_the_preceding_year(): void
+    {
+        $previous = new AssessmentCalculationResult(
+            $this->contextsForYears([2023])[0], [],
+            $this->money(1.0), $this->money(0.0), $this->money(0.0), $this->money(0.0), $this->money(1.0),
+        );
+
+        $this->expectException(PropertyTaxCalculationException::class);
+        $this->expectExceptionMessage('inmediatamente anterior');
+
+        new CalculationContext(
+            record: new PropertyRecord(['fiscal_year' => 2025]),
+            statute: new Statute(['name' => 'Test']), concepts: [],
+            interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
+            incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
+            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $previous,
+        );
+    }
+
+    /**
+     * The year before the unpaid debt is paid and has no persisted assessment: its amount is rebuilt
+     * from its record and the Law 44 cap (80%) is measured against it.
+     */
+    public function test_cap_uses_a_recomputed_paid_year_as_baseline(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $this->addRecord($property, 2020, 100_000, paid: true);
+        $this->addRecord($property, 2021, 300_000);
+
+        $totals = $this->totalsByYear($property);
+
+        $this->assertSame([2021 => '1800.00'], $totals, '1000 * 1.8 = 1800, not the uncapped 3000.');
+    }
+
+    public function test_cap_ignores_persisted_assessments_and_recomputes_the_previous_year(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $paid_record = $this->addRecord($property, 2020, 100_000, paid: true);
+        $this->addRecord($property, 2021, 300_000);
+        $this->persistAssessment($paid_record, Statute::query()->firstOrFail(), total: 99_999.0);
+
+        $this->assertSame([2021 => '1800.00'], $this->totalsByYear($property));
+    }
+
+    public function test_cap_chains_through_a_paid_year_between_two_unpaid_years(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $this->addRecord($property, 2020, 100_000);
+        $this->addRecord($property, 2021, 300_000, paid: true);
+        $this->addRecord($property, 2022, 600_000);
+
+        $this->assertSame(
+            [2020 => '1000.00', 2022 => '3240.00'],
+            $this->totalsByYear($property),
+            '2021 is capped to 1800 off 2020 and 2022 to 1800 * 1.8; 2021 itself is not returned.',
+        );
+    }
+
+    public function test_cap_feeds_capped_values_forward_through_a_deep_paid_chain(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+
+        foreach ([2017 => 100_000, 2018 => 300_000, 2019 => 900_000, 2020 => 2_700_000] as $year => $appraisal) {
+            $this->addRecord($property, $year, $appraisal, paid: true);
+        }
+
+        $this->addRecord($property, 2021, 10_000_000);
+
+        $this->assertSame([2021 => '10497.60'], $this->totalsByYear($property), '1000 -> 1800 -> 3240 -> 5832 -> 10497.60');
+    }
+
+    public function test_cap_is_not_applied_across_a_year_without_a_record(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $this->addRecord($property, 2020, 100_000);
+        $this->addRecord($property, 2022, 600_000);
+
+        $this->assertSame(
+            [2020 => '1000.00', 2022 => '6000.00'],
+            $this->totalsByYear($property),
+            '2022 must not be capped against 2020 when 2021 has no record.',
+        );
+    }
+
+    public function test_the_newest_version_of_a_baseline_year_is_used(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $this->addRecord($property, 2020, 100_000, paid: true, createdAt: '2025-01-01');
+        $this->addRecord($property, 2020, 50_000, paid: true, createdAt: '2026-01-01');
+        $this->addRecord($property, 2021, 300_000);
+
+        $this->assertSame([2021 => '900.00'], $this->totalsByYear($property), '500 * 1.8 from the newest 2020 version.');
+    }
+
+    public function test_a_baseline_year_without_an_applicable_statute_cuts_the_chain(): void
+    {
+        $property = $this->propertyWithLawCapStatute(statuteFromYear: 2021);
+        $this->addRecord($property, 2020, 100_000, paid: true);
+        $this->addRecord($property, 2021, 300_000);
+
+        $this->assertSame([2021 => '3000.00'], $this->totalsByYear($property), 'No 2020 baseline could be built, so 2021 is uncapped instead of failing.');
+    }
+
+    public function test_a_target_year_without_an_applicable_statute_still_fails(): void
+    {
+        $property = $this->propertyWithLawCapStatute(statuteFromYear: 2022);
+        $this->addRecord($property, 2021, 300_000);
+
+        $this->expectException(PropertyTaxCalculationException::class);
+
+        $this->totalsByYear($property);
+    }
+
+    public function test_every_year_of_the_chain_is_resolved_exactly_once(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $this->addRecord($property, 2019, 100_000, paid: true);
+        $this->addRecord($property, 2020, 100_000);
+        $this->addRecord($property, 2021, 300_000, paid: true);
+        $this->addRecord($property, 2022, 600_000);
+        $this->addRecord($property, 2023, 600_000);
+
+        $this->partialMock(PropertyTaxCalculationContextResolver::class, function ($mock): void {
+            $mock->shouldReceive('resolve')->times(5)->passthru();
+        });
+
+        $this->assertSame([2020, 2022, 2023], array_keys($this->totalsByYear($property)));
+    }
+
+    public function test_baseline_walk_stops_at_the_maximum_depth(): void
+    {
+        $property = $this->propertyWithLawCapStatute(statuteFromYear: 1980);
+
+        foreach (range(1990, 2025) as $year) {
+            $this->addRecord($property, $year, 100_000, paid: true);
+        }
+
+        $this->addRecord($property, 2026, 100_000);
+
+        $this->partialMock(PropertyTaxCalculationContextResolver::class, function ($mock): void {
+            $mock->shouldReceive('resolve')->times(1 + PropertyTaxCalculationService::MAX_BASELINE_YEARS)->passthru();
+        });
+
+        $this->assertSame([2026 => '1000.00'], $this->totalsByYear($property));
+    }
+
+    public function test_calculate_and_persist_only_saves_the_unpaid_years(): void
+    {
+        $property = $this->propertyWithLawCapStatute();
+        $this->addRecord($property, 2020, 100_000, paid: true);
+        $this->addRecord($property, 2021, 300_000);
+
+        $persisted = app(PropertyTaxCalculationService::class)->calculateAndPersist(
+            $property, false, false, false, now: Carbon::parse('2026-06-01'),
+        );
+
+        $this->assertCount(1, $persisted);
+        $this->assertSame(1, Assessment::query()->count());
+        $this->assertSame(2021, (int) Assessment::query()->firstOrFail()->fiscal_year);
+    }
+
+    /**
+     * A property with a Law 44 cap (80%) on a 1% property tax over the statute's years.
+     */
+    private function propertyWithLawCapStatute(int $statuteFromYear = 1980): Property
+    {
+        $statute = StatuteFactory::new()->create([
+            'applies_from_year' => $statuteFromYear, 'applies_to_year' => null,
+            'applies_from_month' => 1, 'applies_to_month' => null,
+            'interest_start_year' => null, 'interest_start_month' => null,
+        ]);
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false, 'has_interest' => false, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+        $concept->caps()->create(['type' => ConceptCapType::LAW44_OF_1990, 'values' => [80], 'priority' => 1]);
+
+        return PropertyFactory::new()->create();
+    }
+
+    private function addRecord(Property $property, int $year, int $appraisal, bool $paid = false, ?string $createdAt = null): PropertyRecord
+    {
+        $record = $property->records()->create([
+            'fiscal_year' => $year,
+            'paid_at' => $paid ? now() : null,
+            'address' => 'Calle 1', 'appraisal_value' => $appraisal,
+            'hectares' => 0.1, 'square_meters' => 100, 'built_area' => 80,
+        ]);
+
+        if ($createdAt !== null) {
+            $record->forceFill(['created_at' => Carbon::parse($createdAt)])->saveQuietly();
+        }
+
+        return $record;
+    }
+
+    /**
+     * @return array<int, string> Total of each returned assessment, keyed by fiscal year.
+     */
+    private function totalsByYear(Property $property): array
+    {
+        $assessments = app(PropertyTaxCalculationService::class)->calculate(
+            $property, false, false, false, now: Carbon::parse('2026-06-01'),
+        );
+
+        $totals = [];
+
+        foreach ($assessments as $assessment) {
+            $totals[(int) $assessment->fiscal_year] = MoneyFactory::toDecimalString($assessment->total);
+        }
+
+        return $totals;
+    }
+
+    /**
+     * @param  array<int, int>  $years
+     * @return array<int, CalculationContext>
+     */
+    private function contextsForYears(array $years, string $propertyId = 'property-a'): array
+    {
+        return array_map(function (int $year) use ($propertyId): CalculationContext {
+            $record = new PropertyRecord(['fiscal_year' => $year, 'appraisal_value' => 100_000]);
+            $record->property_id = $propertyId;
+
+            return $this->context(record: $record, interest_enabled: false, incentive_discount_enabled: false, interest_discount_enabled: false);
+        }, $years);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1343,6 +1445,7 @@ class TreasuryCalculationTest extends TenantTestCase
             $detail = new AssessmentDetail(['type' => 'property', 'value' => $this->money(1000.0), 'net_value' => $this->money(1000.0), 'applied_caps' => $appliedCaps]);
             $previous = new Assessment;
             $previous->setRelation('details', collect([$detail]));
+            $previous->fiscal_year = 2025;
             $previous->setRelation('record', new PropertyRecord(['fiscal_year' => 2025, 'built_area' => 50.0]));
 
             return new CalculationContext(

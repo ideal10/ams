@@ -404,8 +404,19 @@ Caps:
     after Law 44 actually bound (recorded in the previous detail's
     `applied_caps`), so the first year a cap binds only Law 44 applies, the next
     consecutive year both do, and a year in which Law 44 did not bind starts the
-    sequence over. Imported v0.1 history carries no applied caps, so its first
-    v0.2 year starts the sequence.
+    sequence over.
+  - The previous year is never read from a persisted assessment. As in v0.1's
+    `Liquidacion::liquidacion_anterior()`, `PropertyTaxCalculationService`
+    rebuilds the chain from the property's records: from each unpaid year it
+    walks back through consecutive years that have a record (newest version of
+    each, paid or not, at most `MAX_BASELINE_YEARS` = 30) and calculates them
+    oldest first, so every capped year feeds the next. Each year is calculated
+    once, baseline years skip interest, and only the unpaid years are returned
+    or persisted. A year without a record (or without an applicable statute)
+    cuts the chain: the year after it is not capped. `PropertyTaxCalculator`
+    rejects out-of-order or repeated years and records of different properties,
+    and `CalculationContext` rejects a previous assessment that is not
+    `fiscal_year - 1`.
   - Neither applies without a positive previous amount, to new construction,
     to the economic destinations listed in the cap's `values[1]` (default
     `['R', 'S']`, what v0.1 exempted; the law text names the lot types Q and R,

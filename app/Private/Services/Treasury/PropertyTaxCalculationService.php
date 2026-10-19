@@ -5,18 +5,25 @@ namespace App\Private\Services\Treasury;
 use App\Private\Calculators\Treasury\PropertyTax\AssessmentCalculationResult;
 use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
 use App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Money\Money;
 
 class PropertyTaxCalculationService
 {
+    /**
+     * How many years back a rate cap's baseline is rebuilt from a year's records (v0.1's recursion limit).
+     */
+    public const MAX_BASELINE_YEARS = 30;
+
     public function __construct(
         protected PropertyTaxCalculator $calculator,
         protected PropertyTaxCalculationContextResolver $context_resolver,
@@ -35,14 +42,14 @@ class PropertyTaxCalculationService
     ): array {
         return array_map(
             fn (AssessmentCalculationResult $result): Assessment => $result->toModel(),
-            $this->calculator->calculate($this->resolveContexts(
+            $this->calculateResults(
                 property: $property,
                 interest_enabled: $interest_enabled,
                 incentive_discount_enabled: $incentive_discount_enabled,
                 interest_discount_enabled: $interest_discount_enabled,
                 to: $to,
                 now: $now,
-            )),
+            ),
         );
     }
 
@@ -67,22 +74,25 @@ class PropertyTaxCalculationService
         ): array {
             return array_map(
                 fn (AssessmentCalculationResult $result): Assessment => $this->persistAssessment($result),
-                $this->calculator->calculate($this->resolveContexts(
+                $this->calculateResults(
                     property: $property,
                     interest_enabled: $interest_enabled,
                     incentive_discount_enabled: $incentive_discount_enabled,
                     interest_discount_enabled: $interest_discount_enabled,
                     to: $to,
                     now: $now,
-                )),
+                ),
             );
         });
     }
 
     /**
-     * @return array<int, CalculationContext>
+     * Calculate the property's unpaid years together with the earlier years their rate caps are
+     * measured against, and return only the unpaid ones.
+     *
+     * @return array<int, AssessmentCalculationResult>
      */
-    protected function resolveContexts(
+    protected function calculateResults(
         Property $property,
         bool $interest_enabled,
         bool $incentive_discount_enabled,
@@ -90,12 +100,10 @@ class PropertyTaxCalculationService
         ?CarbonInterface $to,
         ?CarbonInterface $now,
     ): array {
-        return $property->records()
-            ->whereNull('paid_at')
-            ->newestVersionFirst()
-            ->get()
-            ->unique('fiscal_year')
-            ->values()
+        $records = $property->records()->newestVersionFirst()->get();
+        $unpaid_records = $records->whereNull('paid_at')->unique('fiscal_year')->keyBy('fiscal_year');
+
+        $contexts = $unpaid_records
             ->map(fn (PropertyRecord $record) => $this->context_resolver->resolve(
                 record: $record,
                 interest_enabled: $interest_enabled,
@@ -105,6 +113,69 @@ class PropertyTaxCalculationService
                 now: $now,
             ))
             ->all();
+
+        $contexts += $this->resolveBaselineContexts(
+            history: $records->unique('fiscal_year')->keyBy('fiscal_year'),
+            target_years: $unpaid_records->keys()->all(),
+            to: $to,
+            now: $now,
+        );
+
+        ksort($contexts);
+
+        return array_values(array_filter(
+            $this->calculator->calculate(array_values($contexts)),
+            fn (AssessmentCalculationResult $result): bool => $unpaid_records->has((int) $result->context->record->fiscal_year),
+        ));
+    }
+
+    /**
+     * Contexts of the years preceding each unpaid year, so a rate cap always has the previous year's
+     * assessment to compare against even when that year is paid or was never billed (v0.1's
+     * `Liquidacion::liquidacion_anterior()`).
+     *
+     * From each unpaid year the chain walks back through consecutive years that have a record, newest
+     * version of each, until a year has no record, the walk meets a year already in the chain, or
+     * MAX_BASELINE_YEARS is reached. A year with no applicable statute or rate cuts the chain there.
+     * Interest never enters a cap baseline, so these years are resolved without it.
+     *
+     * @param  Collection<int, PropertyRecord>  $history  Newest version of every record of the property, keyed by fiscal year.
+     * @param  array<int, int>  $target_years  Fiscal years that are calculated for their own sake.
+     * @return array<int, CalculationContext> Keyed by fiscal year.
+     */
+    protected function resolveBaselineContexts(
+        Collection $history,
+        array $target_years,
+        ?CarbonInterface $to,
+        ?CarbonInterface $now,
+    ): array {
+        $chain = array_fill_keys($target_years, true);
+        $contexts = [];
+
+        foreach ($target_years as $target_year) {
+            for ($depth = 1, $year = $target_year - 1; $depth <= self::MAX_BASELINE_YEARS; $depth++, $year--) {
+                if (isset($chain[$year]) || ! $history->has($year)) {
+                    break;
+                }
+
+                try {
+                    $contexts[$year] = $this->context_resolver->resolve(
+                        record: $history->get($year),
+                        interest_enabled: false,
+                        incentive_discount_enabled: false,
+                        interest_discount_enabled: false,
+                        to: $to,
+                        now: $now,
+                    );
+                } catch (PropertyTaxCalculationException) {
+                    break;
+                }
+
+                $chain[$year] = true;
+            }
+        }
+
+        return $contexts;
     }
 
     protected function persistAssessment(AssessmentCalculationResult $result): Assessment
