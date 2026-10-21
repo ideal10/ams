@@ -8,6 +8,7 @@ use App\Private\Exports\Treasury\AgreementReportExport;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -161,6 +162,24 @@ class AgreementController extends Controller
         ])
             ->driver('dompdf')
             ->name("acuerdo-pago-{$agreement->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    public function downloadInstallment(Property $property, Agreement $agreement, AgreementInstallment $installment, Request $request): HttpResponse
+    {
+        abort_unless($installment->agreement_id === $agreement->id, 404);
+
+        $agreement->load('installments');
+
+        return Pdf::view('pdf.treasury.property-tax.AgreementInstallment', [
+            'property' => $property,
+            'agreement' => $agreement,
+            'installment' => $installment,
+            'latest_record' => $property->latest_record,
+            'main_owner' => $property->owners()->main()->latest()->first(),
+        ])
+            ->driver('dompdf')
+            ->name("cuota-{$installment->number}-acuerdo-pago-{$agreement->consecutive}.pdf")
             ->toResponse($request);
     }
 }

@@ -112,6 +112,8 @@ Route::name('treasury.')->prefix('treasury')
             ->name('properties.agreements.annul');
         Route::get('properties/{property}/agreements/{agreement}/download', [PropertyTax\AgreementController::class, 'download'])
             ->name('properties.agreements.download');
+        Route::get('properties/{property}/agreements/{agreement}/installments/{installment}/download', [PropertyTax\AgreementController::class, 'downloadInstallment'])
+            ->name('properties.agreements.installments.download');
 
         Route::get('properties/{property}/agreements/{agreement}/payments/create', [PropertyTax\AgreementPaymentController::class, 'create'])
             ->name('properties.agreements.payments.create');

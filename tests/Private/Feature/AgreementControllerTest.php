@@ -344,4 +344,36 @@ class AgreementControllerTest extends TenantTestCase
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
     }
+
+    public function test_download_installment_streams_pdf_and_rejects_foreign_installments(): void
+    {
+        $agreement = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+        $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
+
+        $other = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 2,
+            'total_amount' => 500,
+            'years' => [2023],
+            'agreed_at' => now(),
+        ]);
+        $foreign = $other->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 500]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.agreements.installments.download', [$this->property, $agreement, $installment]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.agreements.installments.download', [$this->property, $agreement, $foreign]))
+            ->assertNotFound();
+    }
 }
