@@ -24,6 +24,7 @@ class ConceptCapCallables
 
     /**
      * Ley 1995 de 2019, art. 2 par. 7: the limit only applies to rural properties of less than 100 hectares.
+     * Only law1995of2019 honors it; law44of1990 caps large rural properties too.
      * Rural is the property type coded '00' (the first two digits of the cadastral code).
      */
     protected static function isLargeRuralProperty(CalculationContext $context): bool
@@ -186,7 +187,8 @@ class ConceptCapCallables
      * Caps the assessed value to the previous year's total plus a percentage increase.
      * Skipped when: no prior assessment exists, the property's economic destination is listed in
      * `$values[1]` (none by default), or the property is newly constructed (built_area changed from
-     * zero to positive between years).
+     * zero to positive between years). Unlike law1995of2019, it also caps rural properties of 100
+     * hectares or more.
      *
      * @param  array<int, float|array<int, string>>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%); optional $values[1] lists exempt economic destination codes.
      */
@@ -200,7 +202,7 @@ class ConceptCapCallables
             return false;
         }
 
-        if (static::isNewConstruction($context) || static::isLargeRuralProperty($context)) {
+        if (static::isNewConstruction($context)) {
             return false;
         }
 
@@ -222,7 +224,8 @@ class ConceptCapCallables
     /**
      * Law 1995 of 2019 rate cap.
      *
-     * Extension of law44of1990. Same cap arithmetic and guards (the exempt destinations default to
+     * Extension of law44of1990. Same cap arithmetic and guards, plus it skips rural properties of 100
+     * hectares or more (Ley 1995 art. 2 par. 7) (the exempt destinations default to
      * 'R' and 'S', as v0.1 had them, unless `$values[1]` lists others), but it only applies in the year
      * after Law 44 actually bound: the first year a cap binds only Law 44 applies, the next consecutive
      * year both do, and a year in which Law 44 did not bind starts the sequence over.

@@ -418,10 +418,11 @@ Caps:
     and `CalculationContext` rejects a previous assessment that is not
     `fiscal_year - 1`.
   - Neither applies without a positive previous amount, to new construction,
-    to the economic destinations listed in the cap's `values[1]` (default
+    or to the economic destinations listed in the cap's `values[1]` (default
     `['R', 'S']`, what v0.1 exempted; the law text names the lot types Q and R,
-    so this is meant to be edited as data), or to rural properties (type code
-    `'00'`) of 100 hectares or more (Ley 1995 art. 2 par. 7).
+    so this is meant to be edited as data).
+  - Law 1995 also skips rural properties (type code `'00'`) of 100 hectares or
+    more (Ley 1995 art. 2 par. 7); Law 44 still caps them.
   - Caps run in ascending `priority` (Law 44 before Law 1995). See `gaps.md` §1
     for the v0.1 parity notes and `tests/Private/Unit` for the coverage.
 

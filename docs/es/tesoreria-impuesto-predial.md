@@ -373,11 +373,12 @@ Topes:
     consecutivo aplican ambas, y un año en que la Ley 44 no limitó reinicia la
     secuencia. El historial importado de v0.1 no trae topes aplicados, así que su
     primer año en v0.2 inicia la secuencia.
-  - ninguna aplica sin un monto previo positivo, a construcciones nuevas, a los
-    destinos económicos listados en `values[1]` del tope (por defecto
+  - ninguna aplica sin un monto previo positivo, a construcciones nuevas, ni a
+    los destinos económicos listados en `values[1]` del tope (por defecto
     `['R', 'S']`, lo que exentaba v0.1; el texto de la ley nombra los lotes Q y
-    R, así que se espera editarlo como dato), ni a predios rurales (tipo `'00'`)
-    de 100 hectáreas o más (Ley 1995 art. 2 par. 7).
+    R, así que se espera editarlo como dato).
+  - la Ley 1995 además se omite en predios rurales (tipo `'00'`) de 100
+    hectáreas o más (Ley 1995 art. 2 par. 7); la Ley 44 sí los limita.
   - los topes corren en orden ascendente de `priority` (Ley 44 antes que Ley 1995).
   - ver `gaps.md` §1 para el detalle de paridad v0.1 y `tests/Private/Unit`
     para la cobertura de

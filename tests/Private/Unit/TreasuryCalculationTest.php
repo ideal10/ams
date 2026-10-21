@@ -1248,22 +1248,29 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
-    public function test_law_caps_do_not_apply_to_rural_properties_of_100_hectares_or_more(): void
+    public function test_law1995_does_not_apply_to_rural_properties_of_100_hectares_or_more(): void
     {
-        foreach (['law44of1990', 'law1995of2019'] as $callable) {
-            [$rate, $context] = $this->capContextForDestination('U', hectares: 100.0, typeCode: '00');
-            $value = $this->money(2000.0);
-            $this->assertFalse(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: 100 ha rural");
-            $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 100.0, typeCode: '00');
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80], $rate, $context), '100 ha rural');
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
 
-            [$rate, $context] = $this->capContextForDestination('U', hectares: 99.99, typeCode: '00');
-            $value = $this->money(2000.0);
-            $this->assertTrue(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: under 100 ha rural");
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 99.99, typeCode: '00');
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $context), 'under 100 ha rural');
 
-            [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '01');
-            $value = $this->money(2000.0);
-            $this->assertTrue(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: a large urban property is still capped");
-        }
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '01');
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $context), 'a large urban property is still capped');
+    }
+
+    public function test_law44_still_caps_rural_properties_of_100_hectares_or_more(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '00');
+        $value = $this->money(2000.0);
+
+        $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law_caps_do_not_apply_against_a_zero_previous_amount(): void
