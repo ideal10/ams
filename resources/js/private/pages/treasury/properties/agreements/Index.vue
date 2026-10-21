@@ -35,7 +35,9 @@ const { can } = usePermissions();
                 <th>#</th>
                 <th>Vigencias</th>
                 <th>Valor total</th>
-                <th>Cuotas</th>
+                <th>Cuotas pagadas</th>
+                <th>Abonado</th>
+                <th>Saldo</th>
                 <th>Fecha</th>
                 <th>Estado</th>
                 <th></th>
@@ -46,7 +48,9 @@ const { can } = usePermissions();
                     <td>{{ agreement.consecutive }}</td>
                     <td>{{ agreement.years?.join(', ') }}</td>
                     <td>{{ formatCurrency(agreement.total_amount) }}</td>
-                    <td>{{ agreement.installments?.length ?? 0 }}</td>
+                    <td>{{ agreement.paid_installments_count ?? 0 }} / {{ agreement.installments_count ?? 0 }}</td>
+                    <td>{{ formatCurrency(Number(agreement.paid_amount ?? 0)) }}</td>
+                    <td>{{ formatCurrency(Number(agreement.total_amount) - Number(agreement.paid_amount ?? 0)) }}</td>
                     <td>{{ formatDate(agreement.agreed_at) }}</td>
                     <td>
                         <StatusBadge

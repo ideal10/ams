@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -38,6 +39,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $ip
  * @property Collection $assessments
  * @property Collection<AgreementInstallment> $installments
+ * @property int|null $installments_count
+ * @property int|null $paid_installments_count
+ * @property string|null $paid_amount
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -93,6 +97,22 @@ class Agreement extends Model
             'document',
             'property_tax_assessments_documents',
         );
+    }
+
+    /**
+     * Adds `installments_count`, `paid_installments_count` and `paid_amount`
+     * (sum of the non-reversed abonos) for listings.
+     *
+     * @param  Builder<Agreement>  $query
+     */
+    public function scopeWithPaymentProgress(Builder $query): void
+    {
+        $query
+            ->withCount([
+                'installments',
+                'installments as paid_installments_count' => fn (Builder $installments) => $installments->whereNotNull('paid_at'),
+            ])
+            ->withSum(['payments as paid_amount' => fn (Builder $payments) => $payments->whereNull('reversed_at')], 'amount');
     }
 
     public function annul(): void

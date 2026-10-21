@@ -30,6 +30,7 @@ class AgreementController extends Controller
     {
         if ($property) {
             $agreements = $property->agreements()
+                ->withPaymentProgress()
                 ->with('installments')
                 ->orderByDesc('created_at')
                 ->paginate(15)
@@ -43,6 +44,7 @@ class AgreementController extends Controller
 
         $agreements = Agreement::query()
             ->search($request->string('search')->toString())
+            ->withPaymentProgress()
             ->with(['property', 'installments'])
             ->orderByDesc('created_at')
             ->paginate(15)

@@ -16,6 +16,9 @@ export type PropertyTaxAgreement = {
     annulled_at?: string | null;
     paid_at?: string | null;
     ip?: string | null;
+    installments_count?: number;
+    paid_installments_count?: number;
+    paid_amount?: string | number | null;
     installments?: Array<PropertyTaxAgreementInstallment>;
     assessments?: Array<PropertyTaxAssessment>;
     payments?: Array<PropertyTaxAgreementPayment>;
