@@ -5,6 +5,9 @@ import FormPage from '@/private/components/forms/FormPage.vue';
 import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import MoneyInput from '@/private/components/forms/inputs/MoneyInput.vue';
+import DateInput from '@/private/components/forms/inputs/DateInput.vue';
+import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
+import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
 import { formatDate } from '@/private/formatting';
@@ -13,11 +16,29 @@ import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxAgreement } from '@/private/types/treasury/PropertyTaxAgreement';
 import type { PropertyTaxAgreementInstallment } from '@/private/types/treasury/PropertyTaxAgreementInstallment';
 
-const { property, agreement, installments } = defineProps<{
+type BankAccount = { account: string; number: string | null; bank_name: string | null; type: string | null };
+
+const { property, agreement, installments, bankAccounts, defaultBankAccount } = defineProps<{
     property: Property;
     agreement: PropertyTaxAgreement;
     installments: Array<PropertyTaxAgreementInstallment>;
+    bankAccounts: Array<BankAccount>;
+    defaultBankAccount: string | null;
 }>();
+
+const bankAccountOptions = computed(() => {
+    const options = bankAccounts.map((a) => ({
+        value: a.account,
+        label: [a.bank_name, a.number].filter(Boolean).join(' — ') || a.account,
+    }));
+
+    // Financiero's list may be unavailable; the tenant's default account still lets the payment through.
+    if (defaultBankAccount && !options.some((o) => o.value === defaultBankAccount)) {
+        options.unshift({ value: defaultBankAccount, label: defaultBankAccount });
+    }
+
+    return options;
+});
 
 const page = usePage<{ errors: Record<string, string> }>();
 
@@ -27,6 +48,10 @@ const selected = reactive<Record<string, { checked: boolean; amount: number | nu
 
 const form = useForm({
     installments: [] as Array<{ id: string; amount: number | null }>,
+    payment_method: 'bank' as 'bank' | 'cash',
+    bank_account: defaultBankAccount as string | null,
+    paid_on: new Date().toLocaleDateString('en-CA') as string | null,
+    concept: null as string | null,
 });
 
 const total = computed(() => {
@@ -79,6 +104,40 @@ function submit() {
                 <div class="alert alert-info">
                     Total a abonar: {{ formatCurrency(total) }}
                 </div>
+            </div>
+        </FormSection>
+
+        <FormSection title="Recaudo">
+            <div class="col-md-4">
+                <label class="field-label" for="payment_method">Medio de pago</label>
+                <SelectInput
+                    id="payment_method"
+                    v-model="form.payment_method"
+                    :options="[{ value: 'bank', label: 'Banco' }, { value: 'cash', label: 'Efectivo (caja)' }]"
+                    :error="form.errors.payment_method"
+                ></SelectInput>
+            </div>
+            <div v-if="form.payment_method === 'bank'" class="col-md-4">
+                <label class="field-label" for="bank_account">Cuenta bancaria</label>
+                <SelectInput
+                    id="bank_account"
+                    v-model="form.bank_account"
+                    :options="bankAccountOptions"
+                    :error="form.errors.bank_account"
+                ></SelectInput>
+            </div>
+            <div class="col-md-4">
+                <label class="field-label" for="paid_on">Fecha del pago</label>
+                <DateInput id="paid_on" v-model="form.paid_on" :error="form.errors.paid_on"></DateInput>
+            </div>
+            <div class="col-12">
+                <label class="field-label" for="concept">Concepto (opcional)</label>
+                <TextInput
+                    id="concept"
+                    v-model="form.concept"
+                    placeholder="Por defecto: Abono Nro. N del acuerdo de pago predial Nro. X"
+                    :error="form.errors.concept"
+                ></TextInput>
             </div>
         </FormSection>
     </FormPage>
