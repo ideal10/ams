@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Jobs\Treasury\PostAgreementPaymentVoucher;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
@@ -16,6 +17,8 @@ use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
 class AgreementPaymentControllerTest extends TenantTestCase
@@ -35,6 +38,8 @@ class AgreementPaymentControllerTest extends TenantTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::fake();
 
         $this->user = PrivateUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
@@ -89,6 +94,14 @@ class AgreementPaymentControllerTest extends TenantTestCase
         $this->installmentTwo = $this->agreement->installments()->create(['number' => 2, 'due_date' => now()->addMonths(2), 'amount' => 500]);
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private function collection(): array
+    {
+        return ['payment_method' => 'cash', 'paid_on' => '2026-10-21'];
+    }
+
     public function test_create_renders_with_unpaid_installments(): void
     {
         $response = $this->actingAs($this->user, 'private')
@@ -107,6 +120,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
                 'installments' => [
                     ['id' => $this->installmentOne->id, 'amount' => 500],
                 ],
+                ...$this->collection(),
             ]);
 
         $payment = AgreementPayment::firstOrFail();
@@ -127,6 +141,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
                     ['id' => $this->installmentOne->id, 'amount' => 500],
                     ['id' => $this->installmentTwo->id, 'amount' => 500],
                 ],
+                ...$this->collection(),
             ]);
 
         $this->assertNotNull($this->agreement->fresh()->paid_at);
@@ -139,6 +154,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
                 'installments' => [
                     ['id' => $this->installmentOne->id, 'amount' => 500],
                 ],
+                ...$this->collection(),
             ]);
 
         $payment = AgreementPayment::firstOrFail();
@@ -149,5 +165,104 @@ class AgreementPaymentControllerTest extends TenantTestCase
         $response->assertRedirect();
         $this->assertNull($this->installmentOne->fresh()->paid_at);
         $this->assertNotNull($payment->fresh()->reversed_at);
+    }
+
+    public function test_store_keeps_the_collection_details_and_queues_the_financiero_voucher(): void
+    {
+        Queue::fake();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
+                'installments' => [['id' => $this->installmentOne->id, 'amount' => 500]],
+                'payment_method' => 'bank',
+                'bank_account' => '1110050001',
+                'paid_on' => '2026-10-21',
+                'concept' => 'Abono de prueba',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $payment = AgreementPayment::firstOrFail();
+
+        $this->assertSame('bank', $payment->payment_method);
+        $this->assertSame('1110050001', $payment->bank_account);
+        $this->assertSame('2026-10-21', $payment->paid_on->toDateString());
+        $this->assertSame('Abono de prueba', $payment->concept);
+        $this->assertSame([], $payment->settled_years);
+        Queue::assertPushed(PostAgreementPaymentVoucher::class, fn (PostAgreementPaymentVoucher $job) => ! $job->reversal && $job->payment->is($payment));
+    }
+
+    public function test_store_requires_a_bank_account_when_paying_by_bank(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
+                'installments' => [['id' => $this->installmentOne->id, 'amount' => 500]],
+                'payment_method' => 'bank',
+                'paid_on' => '2026-10-21',
+            ])
+            ->assertSessionHasErrors('bank_account');
+
+        $this->assertSame(0, AgreementPayment::count());
+    }
+
+    public function test_a_payment_that_covers_the_fiscal_year_marks_it_settled(): void
+    {
+        Queue::fake();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
+                'installments' => [['id' => $this->installmentOne->id, 'amount' => 500]],
+                ...$this->collection(),
+            ]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
+                'installments' => [['id' => $this->installmentTwo->id, 'amount' => 500]],
+                ...$this->collection(),
+            ]);
+
+        $this->assertSame([], AgreementPayment::orderBy('consecutive')->first()->settled_years);
+        $this->assertSame([2024], AgreementPayment::orderByDesc('consecutive')->first()->settled_years);
+    }
+
+    public function test_only_the_latest_active_payment_can_be_reversed(): void
+    {
+        Queue::fake();
+
+        $first = AgreementPayment::record($this->agreement, [$this->installmentOne->id => 500]);
+        $second = AgreementPayment::record($this->agreement, [$this->installmentTwo->id => 500]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $first]))
+            ->assertSessionHasErrors('error');
+        $this->assertNull($first->fresh()->reversed_at);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $second]));
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $first]));
+
+        $this->assertNotNull($first->fresh()->reversed_at);
+    }
+
+    public function test_reversing_a_synced_payment_queues_the_financiero_reversal(): void
+    {
+        Queue::fake();
+
+        $payment = AgreementPayment::record($this->agreement, [$this->installmentOne->id => 500]);
+        $payment->forceFill(['financiero_synced_at' => now()])->save();
+
+        $payment->reverse();
+
+        Queue::assertPushed(PostAgreementPaymentVoucher::class, fn (PostAgreementPaymentVoucher $job) => $job->reversal);
+    }
+
+    public function test_reversing_a_payment_that_never_reached_financiero_queues_nothing_extra(): void
+    {
+        Queue::fake();
+
+        $payment = AgreementPayment::record($this->agreement, [$this->installmentOne->id => 500], syncToFinanciero: false);
+        $payment->reverse();
+
+        Queue::assertNothingPushed();
     }
 }

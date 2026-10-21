@@ -5,6 +5,7 @@ namespace App\Private\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
+use App\Private\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Money\Money;
 
 /**
  * Property Tax Agreement ("acuerdo de pago")
@@ -129,21 +131,48 @@ class Agreement extends Model
         };
     }
 
+    /**
+     * Sum of the agreement's payments that have not been reversed.
+     */
+    public function activePaidAmount(): Money
+    {
+        return MoneyFactory::fromDecimalString((string) ($this->payments()->whereNull('reversed_at')->sum('amount') ?: '0'));
+    }
+
+    /**
+     * Fiscal years fully covered by `$paid`, paying the oldest year first,
+     * which is the order the legacy abono flow settled them in.
+     *
+     * @return array<int, int>
+     */
+    public function coveredYears(Money $paid): array
+    {
+        $years = [];
+
+        foreach ($this->assessments()->orderBy('fiscal_year')->get() as $assessment) {
+            if ($paid->lessThan($assessment->total)) {
+                break;
+            }
+
+            $paid = $paid->subtract($assessment->total);
+            $years[] = (int) $assessment->fiscal_year;
+        }
+
+        return $years;
+    }
+
     public function annul(): void
     {
         if ($this->annulled_at !== null) {
             return;
         }
 
-        foreach ($this->installments as $installment) {
-            $payments = $installment->payments()
-                ->whereNull('property_tax_agreement_payments.reversed_at')
-                ->get();
-
-            foreach ($payments as $payment) {
-                $payment->reverse();
-            }
-        }
+        // Newest first: a payment's settled years assume every earlier payment still stands.
+        $this->payments()
+            ->whereNull('reversed_at')
+            ->orderByDesc('consecutive')
+            ->get()
+            ->each(fn (AgreementPayment $payment) => $payment->reverse());
 
         $this->annulled_at = now();
         $this->save();
