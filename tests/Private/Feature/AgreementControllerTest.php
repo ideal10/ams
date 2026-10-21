@@ -6,6 +6,7 @@ use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\Concept;
@@ -89,6 +90,32 @@ class AgreementControllerTest extends TenantTestCase
             ->component('treasury/properties/agreements/Index')
             ->has('agreements.data', 1)
             ->where('agreements.data.0.id', $agreement->id));
+    }
+
+    public function test_index_reports_payment_progress(): void
+    {
+        $agreement = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+        $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 400]);
+        $agreement->installments()->create(['number' => 2, 'due_date' => now()->addMonths(2), 'amount' => 600]);
+        $first = $agreement->installments()->where('number', 1)->first();
+
+        $payment = AgreementPayment::record($agreement, [$first->id => 400]);
+        AgreementPayment::record($agreement, [$agreement->installments()->where('number', 2)->first()->id => 100]);
+        $payment->reverse();
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('agreements.data.0.installments_count', 2)
+                ->where('agreements.data.0.paid_installments_count', 0)
+                ->where('agreements.data.0.paid_amount', fn ($amount) => (float) $amount === 100.0));
     }
 
     public function test_top_level_index_renders_across_properties(): void
