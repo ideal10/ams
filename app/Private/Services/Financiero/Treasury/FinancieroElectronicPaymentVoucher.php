@@ -5,6 +5,7 @@ namespace App\Private\Services\Financiero\Treasury;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
@@ -81,18 +82,29 @@ class FinancieroElectronicPaymentVoucher
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'debit_account' => tenant()->bank_account,
             'administrative_charge' => MoneyFactory::toWholeUnitDecimalString($payable->administrative_charge ?? MoneyFactory::zero()),
-            'assessments' => $payable->assessments->map(fn ($assessment) => [
-                'fiscal_year' => $assessment->fiscal_year,
-                'details' => $assessment->details->map(fn (AssessmentDetail $detail) => [
-                    'type' => $detail->type,
-                    'gross_value' => MoneyFactory::toWholeUnitDecimalString($detail->gross_value ?? $detail->net_value ?? MoneyFactory::zero()),
-                    'net_value' => MoneyFactory::toWholeUnitDecimalString($detail->net_value ?? MoneyFactory::zero()),
-                    'incentive_discount' => MoneyFactory::toWholeUnitDecimalString($detail->incentive_discount ?? MoneyFactory::zero()),
-                    'interest' => MoneyFactory::toWholeUnitDecimalString($detail->interest ?? MoneyFactory::zero()),
-                    'interest_discount' => MoneyFactory::toWholeUnitDecimalString($detail->interest_discount ?? MoneyFactory::zero()),
-                    'total' => MoneyFactory::toWholeUnitDecimalString($detail->total),
-                ])->all(),
-            ])->all(),
+            'assessments' => self::assessmentsPayload($payable->assessments),
         ];
+    }
+
+    /**
+     * The per-fiscal-year amounts Financiero's predial accounting works from.
+     *
+     * @param  iterable<Assessment>  $assessments  with `details` loaded
+     * @return list<array<string, mixed>>
+     */
+    public static function assessmentsPayload(iterable $assessments): array
+    {
+        return collect($assessments)->map(fn (Assessment $assessment) => [
+            'fiscal_year' => $assessment->fiscal_year,
+            'details' => $assessment->details->map(fn (AssessmentDetail $detail) => [
+                'type' => $detail->type,
+                'gross_value' => MoneyFactory::toWholeUnitDecimalString($detail->gross_value ?? $detail->net_value ?? MoneyFactory::zero()),
+                'net_value' => MoneyFactory::toWholeUnitDecimalString($detail->net_value ?? MoneyFactory::zero()),
+                'incentive_discount' => MoneyFactory::toWholeUnitDecimalString($detail->incentive_discount ?? MoneyFactory::zero()),
+                'interest' => MoneyFactory::toWholeUnitDecimalString($detail->interest ?? MoneyFactory::zero()),
+                'interest_discount' => MoneyFactory::toWholeUnitDecimalString($detail->interest_discount ?? MoneyFactory::zero()),
+                'total' => MoneyFactory::toWholeUnitDecimalString($detail->total),
+            ])->all(),
+        ])->all();
     }
 }

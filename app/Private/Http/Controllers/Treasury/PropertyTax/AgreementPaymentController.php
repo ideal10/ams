@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Private\Services\Financiero\Treasury\FinancieroBankAccounts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,7 @@ class AgreementPaymentController extends Controller
 {
     protected const ROUTE_PREFIX = 'private.treasury.properties.agreements';
 
-    public function create(Property $property, Agreement $agreement): Response
+    public function create(Property $property, Agreement $agreement, FinancieroBankAccounts $bankAccounts): Response
     {
         $installments = $agreement->installments()
             ->whereNull('paid_at')
@@ -27,6 +28,8 @@ class AgreementPaymentController extends Controller
             'property' => $property,
             'agreement' => $agreement,
             'installments' => $installments,
+            'bankAccounts' => $bankAccounts->all(),
+            'defaultBankAccount' => tenant()->bank_account,
         ]);
     }
 
@@ -41,6 +44,10 @@ class AgreementPaymentController extends Controller
                     ->whereNull('paid_at'),
             ],
             'installments.*.amount' => 'required|numeric|min:0.01',
+            'payment_method' => 'required|in:bank,cash',
+            'bank_account' => ['nullable', 'required_if:payment_method,bank', 'string', 'max:50'],
+            'paid_on' => 'required|date',
+            'concept' => 'nullable|string|max:255',
         ]);
 
         $installmentAmounts = collect($validated['installments'])
@@ -52,6 +59,12 @@ class AgreementPaymentController extends Controller
             $installmentAmounts,
             $request->ip(),
             $request->user()->id,
+            [
+                'payment_method' => $validated['payment_method'],
+                'bank_account' => $validated['payment_method'] === 'bank' ? $validated['bank_account'] : null,
+                'paid_on' => $validated['paid_on'],
+                'concept' => $validated['concept'] ?? null,
+            ],
         );
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $agreement]);
@@ -59,6 +72,10 @@ class AgreementPaymentController extends Controller
 
     public function reverse(Property $property, Agreement $agreement, AgreementPayment $payment): RedirectResponse
     {
+        if ($payment->hasLaterActivePayment()) {
+            return back()->withErrors(['error' => __('exceptions.private.treasury.property_tax.reverse_latest_agreement_payment_first')]);
+        }
+
         $payment->reverse();
 
         return back();

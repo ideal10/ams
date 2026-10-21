@@ -106,8 +106,8 @@ class AgreementControllerTest extends TenantTestCase
         $agreement->installments()->create(['number' => 2, 'due_date' => now()->addMonths(2), 'amount' => 600]);
         $first = $agreement->installments()->where('number', 1)->first();
 
-        $payment = AgreementPayment::record($agreement, [$first->id => 400]);
-        AgreementPayment::record($agreement, [$agreement->installments()->where('number', 2)->first()->id => 100]);
+        $payment = AgreementPayment::record($agreement, [$first->id => 400], syncToFinanciero: false);
+        AgreementPayment::record($agreement, [$agreement->installments()->where('number', 2)->first()->id => 100], syncToFinanciero: false);
         $payment->reverse();
 
         $this->actingAs($this->user, 'private')
