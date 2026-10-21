@@ -14,7 +14,7 @@ import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/private/types/treasury/PropertyTaxAgreement';
 import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { export as exportAgreements, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import { exportMethod as exportAgreements, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
 
 defineProps<{
     agreements: LengthAwarePaginator<PropertyTaxAgreement>;
