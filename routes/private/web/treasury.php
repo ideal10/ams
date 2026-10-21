@@ -70,6 +70,8 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->only(['index']);
 
+        Route::get('agreements/export', [PropertyTax\AgreementController::class, 'export'])
+            ->name('agreements.export');
         Route::resource('agreements', PropertyTax\AgreementController::class)
             ->only(['index']);
 

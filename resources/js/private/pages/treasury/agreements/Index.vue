@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePermissions } from '@/private/composables/usePermissions';
+import { computed } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -13,13 +14,17 @@ import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/private/types/treasury/PropertyTaxAgreement';
 import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import { export as exportAgreements, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
 
 defineProps<{
     agreements: LengthAwarePaginator<PropertyTaxAgreement>;
 }>();
 
-const { state } = useTableState();
+const { state } = useTableState({ status: undefined, from: undefined, to: undefined });
+
+const exportUrl = computed(() => exportAgreements({
+    query: { search: state.value.search, status: state.value.status, from: state.value.from, to: state.value.to },
+}).url);
 
 const subRoutePrefix = 'private.treasury.properties.agreements';
 
@@ -44,6 +49,20 @@ const { can } = usePermissions();
                 type="search"
                 placeholder="Consecutivo, código catastral, contribuyente, documento o dirección"
             ></FilterField>
+            <div class="col-12 col-sm-auto">
+                <label class="field-label" for="filter-status">Estado</label>
+                <select id="filter-status" v-model="state.status" class="form-select form-select-sm">
+                    <option :value="undefined">Todos</option>
+                    <option value="active">Vigente</option>
+                    <option value="paid">Pagado</option>
+                    <option value="annulled">Anulado</option>
+                </select>
+            </div>
+            <FilterField id="filter-from" v-model="state.from" label="Desde" type="date"></FilterField>
+            <FilterField id="filter-to" v-model="state.to" label="Hasta" type="date"></FilterField>
+            <div v-if="can('treasury.agreements.download')" class="col-12 col-sm-auto align-self-end">
+                <a :href="exportUrl" class="btn btn-sm btn-outline-primary">Exportar Excel</a>
+            </div>
         </ResourceFilters>
 
         <ResourceTable

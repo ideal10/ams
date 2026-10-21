@@ -118,6 +118,58 @@ class AgreementControllerTest extends TenantTestCase
                 ->where('agreements.data.0.paid_amount', fn ($amount) => (float) $amount === 100.0));
     }
 
+    public function test_index_filters_by_status_and_date(): void
+    {
+        $active = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => '2026-01-10 10:00:00',
+        ]);
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 2,
+            'total_amount' => 1000,
+            'years' => [2023],
+            'agreed_at' => '2026-03-10 10:00:00',
+            'annulled_at' => now(),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.index', ['status' => 'active']))
+            ->assertInertia(fn ($page) => $page
+                ->has('agreements.data', 1)
+                ->where('agreements.data.0.id', $active->id));
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.index', ['from' => '2026-02-01', 'to' => '2026-04-01']))
+            ->assertInertia(fn ($page) => $page
+                ->has('agreements.data', 1)
+                ->where('agreements.data.0.consecutive', 2));
+    }
+
+    public function test_export_streams_a_spreadsheet_of_the_filtered_agreements(): void
+    {
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.export', ['status' => 'active']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('spreadsheetml.sheet', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('acuerdos-de-pago-', $response->headers->get('Content-Disposition'));
+    }
+
     public function test_top_level_index_renders_across_properties(): void
     {
         $agreement = Agreement::create([
