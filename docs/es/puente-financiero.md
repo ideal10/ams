@@ -110,6 +110,32 @@ durante la migración.
   (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
   usan).
 
+### Abonos de acuerdos de pago
+
+AMS es dueño de los acuerdos de pago (`Agreement`, `AgreementInstallment`,
+`AgreementPayment`); Financiero conserva la contabilidad. Al registrar un abono
+en AMS se encola `PostAgreementPaymentVoucher`, que llama a
+`FinancieroAgreementPaymentVoucher` (dos endpoints estrechos, idempotentes por
+el `consecutive` del pago en AMS):
+
+- `POST api/agreement-payment-voucher.php` — etapa 1: comprobante tipo 34,
+  débito al banco (o a `tesoparametros.cuentacaja` si es efectivo) y crédito a
+  `tesoparametros.cuentapuente`. Etapa 2: por cada vigencia que el pago deja
+  totalmente cubierta (`AgreementPayment::settled_years`, la más antigua
+  primero, calculada por `Agreement::coveredYears()`), un recibo de caja
+  predial construido con `ContabilidadPredialShared.php` cuyos asientos se
+  saldan contra la cuenta puente.
+- `POST api/agreement-payment-voucher-reversal.php` — anula el comprobante tipo
+  34 y los recibos que creó. Solo se puede reversar el último abono vigente de
+  un acuerdo.
+- `GET api/treasury-bank-accounts.php` — cuentas bancarias del formulario de
+  abono; si la lista llega vacía se usa la `bank_account` del tenant.
+
+Los pagos que llegan por el puente `agreement-payments` (páginas de abono
+retiradas de Financiero) y por el backfill DFU se crean con
+`syncToFinanciero: false`: su contabilidad ya existe en Financiero. Orden de
+despliegue: primero Financiero, luego AMS.
+
 ### Pagos de Industria y Comercio (ICA)
 
 ICA (`tesoindustria*`) no tiene dominio en AMS; Financiero lo liquida y
