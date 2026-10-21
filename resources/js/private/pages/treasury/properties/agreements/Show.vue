@@ -120,6 +120,7 @@ const { can } = usePermissions();
                             <th>#</th>
                             <th>Valor</th>
                             <th>Cuotas cubiertas</th>
+                            <th>Contabilidad</th>
                             <th>Fecha</th>
                             <th>Estado</th>
                             <th></th>
@@ -130,6 +131,13 @@ const { can } = usePermissions();
                             <td>{{ payment.consecutive }}</td>
                             <td>{{ formatCurrency(payment.amount) }}</td>
                             <td>{{ payment.installments?.map((i) => i.number).join(', ') }}</td>
+                            <td>
+                                <StatusBadge
+                                    v-if="!payment.reversed_at"
+                                    :label="payment.financiero_synced_at ? 'Contabilizado' : (payment.financiero_sync_error ? 'Error' : 'Pendiente')"
+                                    :variant="payment.financiero_synced_at ? 'success' : (payment.financiero_sync_error ? 'danger' : 'secondary')"
+                                ></StatusBadge>
+                            </td>
                             <td>{{ formatDate(payment.created_at) }}</td>
                             <td>
                                 <StatusBadge
