@@ -159,6 +159,53 @@ class AgreementControllerTest extends TenantTestCase
         $this->assertSame(0, Agreement::count());
     }
 
+    public function test_store_is_blocked_when_a_live_agreement_covers_the_same_year(): void
+    {
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+                'installments' => [
+                    ['due_date' => now()->addMonth()->toDateString(), 'amount' => 1000],
+                ],
+            ]);
+
+        $response->assertSessionHasErrors('error');
+        $this->assertSame(1, Agreement::count());
+    }
+
+    public function test_store_is_allowed_again_once_the_previous_agreement_is_annulled(): void
+    {
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+            'annulled_at' => now(),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+                'installments' => [
+                    ['due_date' => now()->addMonth()->toDateString(), 'amount' => 1000],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Agreement::count());
+    }
+
     public function test_show_renders_with_agreement(): void
     {
         $agreement = Agreement::create([

@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -504,5 +505,59 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             ->firstOrFail();
         $this->assertSame($user->id, $annulledActivity->causer_id);
         $this->assertArrayHasKey('annulled_at', $annulledActivity->attribute_changes['attributes'] ?? []);
+    }
+
+    public function test_agreement_creation_rejects_mismatched_installments_and_overlapping_live_agreements(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->create();
+
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
+
+        $concept = Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ]);
+        $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        $service = app(PropertyTaxDocumentGenerationService::class);
+
+        $statement = $service->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            interest_enabled: false,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $total = $statement->assessments()->get()->reduce(
+            fn ($carry, Assessment $a) => $carry->add($a->total),
+            MoneyFactory::zero(),
+        );
+        $totalDecimal = MoneyFactory::toDecimalString($total);
+
+        try {
+            $service->createAgreementFromAccountStatement($statement, [['due_date' => '2026-03-01', 'amount' => '1.00']]);
+            $this->fail('Installments that do not add up to the total must be rejected.');
+        } catch (PropertyTaxCalculationException) {
+            $this->assertSame(0, Agreement::count());
+        }
+
+        $first = $service->createAgreementFromAccountStatement($statement, [['due_date' => '2026-03-01', 'amount' => $totalDecimal]]);
+
+        try {
+            $service->createAgreementFromAccountStatement($statement, [['due_date' => '2026-03-01', 'amount' => $totalDecimal]]);
+            $this->fail('A second live agreement for the same years must be rejected.');
+        } catch (PropertyTaxCalculationException) {
+            $this->assertSame(1, Agreement::count());
+        }
+
+        $first->annul();
+
+        $second = $service->createAgreementFromAccountStatement($statement, [['due_date' => '2026-03-01', 'amount' => $totalDecimal]]);
+        $this->assertNotSame($first->id, $second->id);
     }
 }
