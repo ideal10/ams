@@ -100,6 +100,39 @@ iframe so staff don't need two separate UIs during the migration.
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
 
+### Agreement payments (abonos)
+
+AMS owns payment agreements (`Agreement`, `AgreementInstallment`,
+`AgreementPayment`); Financiero keeps the accounting. Recording an abono in
+the AMS screen queues `PostAgreementPaymentVoucher`, which calls
+`FinancieroAgreementPaymentVoucher` (two narrow endpoints, both idempotent on
+the AMS payment `consecutive`):
+
+- `POST api/agreement-payment-voucher.php` — stage 1: comprobante type 34,
+  debit the bank (or `tesoparametros.cuentacaja` for cash) and credit
+  `tesoparametros.cuentapuente`. Stage 2: for every fiscal year the payment
+  brought to fully covered (`AgreementPayment::settled_years`, oldest year
+  first, computed by `Agreement::coveredYears()`), one predial cash receipt
+  built with `ContabilidadPredialShared.php` whose entries settle against the
+  bridge account. Replays answer `already_processed` through
+  `ams_agreement_payment_vouchers`.
+- `POST api/agreement-payment-voucher-reversal.php` — voids the type 34
+  comprobante and every receipt it created (`estado` 0 / `N`, budget lines
+  removed). Only the latest active payment of an agreement can be reversed,
+  because settled years assume the earlier payments stand.
+- `GET api/treasury-bank-accounts.php` — the bank accounts the payment form
+  offers (`FinancieroBankAccounts`); an empty list falls back to the tenant's
+  default `bank_account`.
+
+Payments that reach AMS through `api/…/agreement-payments` (the bridge used by
+Financiero's retired abono pages) and the DFU backfill are created with
+`syncToFinanciero: false`: their books already exist in Financiero. The outcome
+of each post is stored on the payment (`financiero_synced_at`,
+`financiero_receipt_ids`, `financiero_sync_error`) and shown as the
+"Contabilidad" badge on the agreement screen.
+
+Deploy order: Financiero first (the endpoints), then AMS.
+
 ### Industry and Commerce Tax (ICA) payments
 
 ICA (`tesoindustria*`) has no AMS domain; Financiero liquidates it and books
