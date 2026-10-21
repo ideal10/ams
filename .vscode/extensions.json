@@ -1,0 +1,21 @@
+{
+    "recommendations": [
+        "vivaxy.vscode-conventional-commits",
+        "devsense.phptools-vscode",
+        "laravel.vscode-laravel",
+        "recca0120.vscode-phpunit",
+        "vue.volar",
+        "nhedger.inertia",
+        "hossaini.bootstrap-intellisense",
+        "esbenp.prettier-vscode",
+        "editorconfig.editorconfig",
+        "mikestead.dotenv",
+        "ms-azuretools.vscode-docker",
+        "redhat.vscode-yaml",
+        "github.vscode-github-actions",
+        "eamodio.gitlens"
+    ],
+    "unwantedRecommendations": [
+        "bmewburn.vscode-intelephense-client"
+    ]
+}
