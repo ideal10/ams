@@ -115,6 +115,20 @@ class Agreement extends Model
             ->withSum(['payments as paid_amount' => fn (Builder $payments) => $payments->whereNull('reversed_at')], 'amount');
     }
 
+    /**
+     * @param  Builder<Agreement>  $query
+     * @param  string|null  $status  One of `active`, `paid` or `annulled`; anything else applies no filter.
+     */
+    public function scopeWithStatus(Builder $query, ?string $status): void
+    {
+        match ($status) {
+            'annulled' => $query->whereNotNull('annulled_at'),
+            'paid' => $query->whereNull('annulled_at')->whereNotNull('paid_at'),
+            'active' => $query->whereNull('annulled_at')->whereNull('paid_at'),
+            default => null,
+        };
+    }
+
     public function annul(): void
     {
         if ($this->annulled_at !== null) {
