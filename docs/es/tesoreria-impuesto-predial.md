@@ -645,9 +645,22 @@ número de liquidación de Financiero), y el resto se ignora por ahora.
 `EcollectAgentReference` lo lee para ambos endpoints; el código de servicio
 del campo prevalece sobre el `ServiceCode` de la solicitud, y un código que
 no sea ninguno de los dos significa que esta entidad no lo recauda
-(`NO_RECORDS` en la consulta, rechazo en la notificación). Un `Reference2` de
-menos de 9 dígitos (un consecutivo simple) se usa tal cual, con el
-`ServiceCode` de la solicitud eligiendo el tipo y predial por defecto.
+(`NO_RECORDS` en la consulta, rechazo en la notificación).
+
+Algunos agentes envían el código de servicio y el consecutivo separados por
+un carácter no numérico, p. ej. `01-0000042` o `02 700001`. Esa forma se lee
+igual y con las mismas reglas: el código prevalece sobre `ServiceCode` y un
+código desconocido no se recauda. Solo califican exactamente dos dígitos
+iniciales, una secuencia de no dígitos y dígitos hasta el final; cualquier
+otra cosa no es código de barras.
+
+Cuando `Reference2` no tiene ninguna de esas formas — un consecutivo simple,
+o ausente del todo (el modo de consulta solo por `Reference1`, "todas las
+facturas pendientes de este propietario") — no hay código de barras del cual
+leer el código de servicio, así que el `ServiceCode` de la solicitud es
+obligatorio para elegir el tipo. Un `ServiceCode` vacío en ese caso es un
+error duro (`missing_service_code`, `FAIL_SYSTEM`: `500` en la consulta,
+`422` en la notificación) y no un valor por defecto silencioso a predial.
 
 #### Impuesto de Industria y Comercio (ICA) por los mismos endpoints
 

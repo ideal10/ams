@@ -31,6 +31,50 @@ class EcollectAgentReferenceTest extends TestCase
         ];
     }
 
+    #[DataProvider('separatedFields')]
+    public function test_it_reads_the_service_code_and_consecutive_split_by_a_separator(string $field, string $kind, string $consecutive): void
+    {
+        $result = (new EcollectAgentReference)->interpret('01', $field, null);
+
+        $this->assertSame($kind, $result['kind']);
+        $this->assertSame($consecutive, $result['reference2']);
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function separatedFields(): array
+    {
+        return [
+            'dash' => ['01-0000042', 'property_tax', '42'],
+            'the code wins over the service code' => ['02-700001', 'ica', '700001'],
+            'space' => ['02 700001', 'ica', '700001'],
+            'several separators' => ['01 - 42', 'property_tax', '42'],
+            'another service' => ['09-0000042', 'unknown', '42'],
+        ];
+    }
+
+    #[DataProvider('notSeparatedFields')]
+    public function test_values_not_in_the_separated_form_are_used_as_is(string $field): void
+    {
+        $this->assertNull((new EcollectAgentReference)->parseSeparatedField($field));
+        $this->assertSame(['kind' => 'ica', 'reference2' => $field], (new EcollectAgentReference)->interpret('02', $field, null));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function notSeparatedFields(): array
+    {
+        return [
+            'letters only' => ['abc'],
+            'one leading digit' => ['1-0000042'],
+            'three leading digits' => ['001-42'],
+            'no consecutive' => ['01-'],
+            'trailing letters' => ['01-42A'],
+        ];
+    }
+
     public function test_a_plain_consecutive_is_used_as_is_and_the_service_code_picks_the_kind(): void
     {
         $reference = new EcollectAgentReference;

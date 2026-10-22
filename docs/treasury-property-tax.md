@@ -657,7 +657,13 @@ endpoints; the service code in the field wins over the request's
 `ServiceCode`, and a code that is neither of the two means this entity does
 not collect it (`NO_RECORDS` on the query, a rejection on the notification).
 
-Whenever `Reference2` is not shaped like that — a plain consecutive, or
+Some agents send the service code and the consecutive split by a non-digit
+separator instead, e.g. `01-0000042` or `02 700001`. That form is read the
+same way, with the same rules: the code wins over `ServiceCode` and an
+unknown code is not collected. Only exactly two leading digits, a run of
+non-digits and digits to the end qualify; anything else is not a barcode.
+
+Whenever `Reference2` is not shaped like either form — a plain consecutive, or
 entirely absent (the `Reference1`-only "all of this owner's pending invoices"
 query mode) — there is no barcode to read a service code from, so the
 request's `ServiceCode` is required to pick the kind. A blank `ServiceCode`
