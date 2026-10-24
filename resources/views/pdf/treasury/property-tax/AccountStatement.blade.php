@@ -12,8 +12,6 @@
     $chunks = $assessments->isEmpty() ? collect([$assessments]) : $assessments->chunk($rowsPerPage);
 
     $latestRecord = $property->latest_record;
-    $latestOwnerYear = $property->owners()->max('fiscal_year');
-    $owners = $property->owners()->where('fiscal_year', $latestOwnerYear)->orderBy('order')->get();
 @endphp
 
 <!DOCTYPE html>
@@ -35,8 +33,12 @@
             .fs-3 {
                 font-size: 14pt;
             }
+            @page {
+                margin-bottom: 160px;
+            }
             footer {
                 height: 160px;
+                bottom: -160px;
             }
         </style>
     </head>
@@ -98,21 +100,20 @@
                             <td colspan="7" class="fw-bold">B. IDENTIFICACIÓN DEL SUJETO PASIVO DEL IMPUESTO PREDIAL UNIFICADO</td>
                         </tr>
                         <tr>
-                            <td colspan="4">
-                                <p class="fs-1 vertical-top fw-bold">Nombres y apellidos</p>
-                                @forelse($owners as $owner)
-                                    <p>{{ $owner->name }}</p>
-                                @empty
-                                    <p></p>
-                                @endforelse
-                            </td>
-                            <td colspan="3">
-                                <p class="fs-1 vertical-top fw-bold">Identificación</p>
-                                @foreach($owners as $owner)
-                                    <p>{{ $owner->identification_number }}</p>
-                                @endforeach
-                            </td>
+                            <td colspan="4" class="fs-1 vertical-top fw-bold">Nombres y apellidos</td>
+                            <td colspan="3" class="fs-1 vertical-top fw-bold">Identificación</td>
                         </tr>
+                        @forelse($owners as $owner)
+                            <tr>
+                                <td colspan="4">{{ $owner->name }}</td>
+                                <td colspan="3">{{ $owner->identification_number }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4"></td>
+                                <td colspan="3"></td>
+                            </tr>
+                        @endforelse
                         <tr class="bg-primary">
                             <td colspan="4" class="fw-bold">C. INFORMACIÓN SOBRE ÁREA DEL PREDIO</td>
                             <td colspan="3" class="fw-bold">D. CLASIFICACIÓN DEL PREDIO</td>

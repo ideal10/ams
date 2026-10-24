@@ -146,9 +146,13 @@
     .page-num::before {
         content: 'Página ' counter(page);
     }
+    @page {
+        margin-top: 120px;
+        margin-bottom: 30px;
+    }
     footer {
         position: fixed;
-        bottom: 0;
+        bottom: -30px;
         left: 0px;
         right: 0px;
         height: 30px;
@@ -156,7 +160,7 @@
     }
     header {
         position: fixed;
-        top: 0;
+        top: -120px;
         left: 0px;
         right: 0px;
         height: 120px;

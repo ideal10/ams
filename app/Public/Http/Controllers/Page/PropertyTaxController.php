@@ -12,6 +12,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Services\PiiRedactor;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -27,6 +28,7 @@ class PropertyTaxController extends Controller
         protected PropertyTaxCalculationService $taxService,
         protected PiiRedactor $redactor,
         protected ElectronicPaymentService $paymentService,
+        protected PropertyTaxDocumentGenerationService $documentService,
     ) {}
 
     public function index(Request $request): Response
@@ -135,6 +137,7 @@ class PropertyTaxController extends Controller
         return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
             'property' => $property,
             'account_statement' => $account_statement,
+            'owners' => $this->documentService->activeOwnersForProperty($property),
         ])
             ->driver('dompdf')
             ->name("estado-cuenta-{$account_statement->consecutive}.pdf")

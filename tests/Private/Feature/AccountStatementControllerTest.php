@@ -93,7 +93,7 @@ class AccountStatementControllerTest extends TenantTestCase
             'property' => $property,
             'account_statement' => $accountStatement->load('assessments'),
             'latest_record' => $property->latest_record,
-            'main_owner' => $property->owners()->main()->latest()->first(),
+            'owners' => app(PropertyTaxDocumentGenerationService::class)->activeOwnersForProperty($property),
         ])->render();
 
         $this->assertStringContainsString('Estado de cuenta predial unificado', $html);
@@ -105,6 +105,42 @@ class AccountStatementControllerTest extends TenantTestCase
             ['property' => $property->id, 'account_statement' => $accountStatement->id],
             false,
         ))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_download_renders_one_table_row_per_owner_paired_with_their_own_id(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '111'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000, 'paid_at' => Carbon::parse('2026-01-15')])
+            ->create();
+        $property->owners()->create([
+            'fiscal_year' => 2026, 'is_main' => false, 'order' => 2,
+            'name' => 'Ana Gómez', 'identification_type' => 'cc', 'identification_number' => '222',
+        ]);
+
+        /** @var AccountStatement $accountStatement */
+        $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
+            property: $property,
+            now: Carbon::parse('2026-02-01'),
+        );
+
+        $html = view('pdf.treasury.property-tax.AccountStatement', [
+            'property' => $property,
+            'account_statement' => $accountStatement->load('assessments'),
+            'latest_record' => $property->latest_record,
+            'owners' => app(PropertyTaxDocumentGenerationService::class)->activeOwnersForProperty($property),
+        ])->render();
+
+        $this->assertMatchesRegularExpression(
+            '/<tr>\s*<td colspan="4">Juan Pérez<\/td>\s*<td colspan="3">111<\/td>\s*<\/tr>/',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '/<tr>\s*<td colspan="4">Ana Gómez<\/td>\s*<td colspan="3">222<\/td>\s*<\/tr>/',
+            $html,
+        );
     }
 
     public function test_index_renders_with_account_statements(): void
