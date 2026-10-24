@@ -10,6 +10,8 @@
             'property' => $property,
             'latest_record' => $latest_record,
             'main_owner' => $main_owner,
+            'owners' => $owners,
+            'processed_by_name' => $processed_by_name,
             'signer_name' => $signer_name,
             'signer_title' => $signer_title,
         ])

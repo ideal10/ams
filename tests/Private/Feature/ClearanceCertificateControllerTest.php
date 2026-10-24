@@ -5,6 +5,7 @@ namespace Tests\Private\Feature;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -126,6 +127,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $this->assertSame(1, $certificate->consecutive);
         $this->assertSame('Venta del predio', $certificate->purpose);
         $this->assertNotNull($certificate->valid_until);
+        $this->assertSame($this->user->id, $certificate->created_by);
 
         $activity = Activity::where('subject_type', ClearanceCertificate::class)
             ->where('subject_id', $certificate->id)
@@ -237,6 +239,8 @@ class ClearanceCertificateControllerTest extends TenantTestCase
             'clearanceCertificate' => $certificate,
             'latest_record' => null,
             'main_owner' => null,
+            'owners' => collect(),
+            'processed_by_name' => null,
             'signer_name' => null,
             'signer_title' => null,
         ])->render();
@@ -246,6 +250,112 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->assertStringContainsString('Recibo de Caja No. 4521', $render($with));
         $this->assertStringNotContainsString('Recibo de Caja No.', $render($without));
+    }
+
+    public function test_the_certificate_pdf_prints_who_processed_it_title_cased(): void
+    {
+        $certificate = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
+
+        $html = view('pdf.treasury.property-tax.ClearanceCertificate', [
+            'property' => $this->property,
+            'clearanceCertificate' => $certificate,
+            'latest_record' => null,
+            'main_owner' => null,
+            'owners' => collect(),
+            'processed_by_name' => 'maría josé pérez',
+            'signer_name' => null,
+            'signer_title' => null,
+        ])->render();
+
+        $this->assertStringContainsString('Procesado por: María José Pérez', $html);
+    }
+
+    public function test_the_certificate_pdf_omits_the_processed_by_line_when_absent(): void
+    {
+        $certificate = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
+
+        $html = view('pdf.treasury.property-tax.ClearanceCertificate', [
+            'property' => $this->property,
+            'clearanceCertificate' => $certificate,
+            'latest_record' => null,
+            'main_owner' => null,
+            'owners' => collect(),
+            'processed_by_name' => null,
+            'signer_name' => null,
+            'signer_title' => null,
+        ])->render();
+
+        $this->assertStringNotContainsString('Procesado por:', $html);
+    }
+
+    public function test_the_certificate_pdf_lists_additional_owners_when_there_is_more_than_one(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '111'])
+            ->create();
+        $property->owners()->create([
+            'fiscal_year' => 2026, 'is_main' => false, 'order' => 2,
+            'name' => 'Ana Gómez', 'identification_type' => 'cc', 'identification_number' => '222',
+        ]);
+        $certificate = ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
+        $mainOwner = $property->owners()->main()->latest()->first();
+        $owners = app(PropertyTaxDocumentGenerationService::class)->activeOwnersForProperty($property);
+
+        $html = view('pdf.treasury.property-tax.ClearanceCertificate', [
+            'property' => $property,
+            'clearanceCertificate' => $certificate,
+            'latest_record' => null,
+            'main_owner' => $mainOwner,
+            'owners' => $owners,
+            'processed_by_name' => null,
+            'signer_name' => null,
+            'signer_title' => null,
+        ])->render();
+
+        $this->assertStringContainsString('NOTA: El predio No. '.$property->cadastral_code.' tiene 2 propietarios', $html);
+        $this->assertStringContainsString('222 - Ana Gómez', $html);
+    }
+
+    public function test_the_certificate_pdf_omits_the_owners_note_for_a_single_owner(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
+            ->create();
+        $certificate = ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
+        $owners = app(PropertyTaxDocumentGenerationService::class)->activeOwnersForProperty($property);
+
+        $html = view('pdf.treasury.property-tax.ClearanceCertificate', [
+            'property' => $property,
+            'clearanceCertificate' => $certificate,
+            'latest_record' => null,
+            'main_owner' => $owners->first(),
+            'owners' => $owners,
+            'processed_by_name' => null,
+            'signer_name' => null,
+            'signer_title' => null,
+        ])->render();
+
+        $this->assertStringNotContainsString('NOTA: El predio', $html);
+    }
+
+    public function test_active_owners_for_property_dedup_by_identification_number_across_fiscal_years(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2025, 'is_main' => true, 'name' => 'Old Name', 'identification_number' => '999'])
+            ->create();
+        $property->owners()->create([
+            'fiscal_year' => 2026, 'is_main' => true, 'order' => 1,
+            'name' => 'Juan Pérez', 'identification_type' => 'cc', 'identification_number' => '999',
+        ]);
+        $property->owners()->create([
+            'fiscal_year' => 2026, 'is_main' => false, 'order' => 2,
+            'name' => 'Juan Pérez Duplicate', 'identification_type' => 'cc', 'identification_number' => '999',
+        ]);
+
+        $owners = app(PropertyTaxDocumentGenerationService::class)->activeOwnersForProperty($property);
+
+        $this->assertCount(1, $owners);
+        $this->assertSame('999', $owners->first()->identification_number);
     }
 
     public function test_the_latest_record_is_the_newest_fiscal_year_not_the_newest_created_row(): void
