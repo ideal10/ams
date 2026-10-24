@@ -330,7 +330,12 @@ Rules:
 - prepare data in controllers/services;
 - avoid database queries inside PDF views;
 - use explicit domain names in new templates;
-- preserve Spanish legal labels where required.
+- preserve Spanish legal labels where required;
+- use multibyte-safe string functions (`mb_convert_case`, `mb_strtoupper`,
+  `mb_strtolower`, etc.) on user-entered text such as names — never `ucwords`,
+  `strtoupper`, or `strtolower`, since names routinely contain accented Spanish
+  characters. This applies to all PHP string manipulation in this codebase, not
+  just PDF templates.
 
 ## Commands
 

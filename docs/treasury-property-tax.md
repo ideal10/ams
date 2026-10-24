@@ -175,6 +175,17 @@ prefix in the class name itself):
 These represent distinct business outcomes. Do not collapse them into a generic
 document model unless the product explicitly chooses that abstraction.
 
+**Tracking who created a document.** `ClearanceCertificate` has a nullable
+`created_by` ULID column (FK to `private_users`), exposed via a `creator()`
+relation. `created_by` is the standard column name going forward for "which
+Private user created this record" on new tax-document models — prefer it over
+introducing another ad-hoc `<domain>_user_id` column (the older
+`AgreementPayment`/`PaymentReceipt`/`PayrollSheet` columns use `private_user_id`
+for historical reasons and are not being renamed). Don't rely on the Spatie
+Activitylog `causer_id` for this: it's an audit trail subject to
+`activitylog:clean` retention, not a durable business fact a document needs to
+keep rendering correctly (e.g. a PDF's "Procesado por" line).
+
 Assessments can appear in more than one tax document over time (a partial
 invoice, a later full invoice, an account statement, an agreement). This is
 already implemented as a shared polymorphic many-to-many pivot,
