@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
+use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $valid_until The date through which the property is certified paid
  * @property string|null $purpose Free-text statement of what the certificate is valid for
  * @property string|null $cash_receipt_number Financiero cash receipt (recibo de caja) with which the municipality charged the certificate
+ * @property string|null $created_by ID of the Private user who created this certificate
  * @property string|null $ip
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
@@ -48,6 +50,11 @@ class ClearanceCertificate extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(PrivateUser::class, 'created_by');
     }
 
     public function auditedAttributes(): array
