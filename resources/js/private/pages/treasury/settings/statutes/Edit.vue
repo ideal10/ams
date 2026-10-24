@@ -20,6 +20,7 @@ const form = useForm({
     applies_to_month: props.statute.applies_to_month,
     administrative_charge: props.statute.administrative_charge,
     has_incentive_discount_on_debt: props.statute.has_incentive_discount_on_debt,
+    applies_backlog: props.statute.applies_backlog,
     interest_start_year: props.statute.interest_start_year,
     interest_start_month: props.statute.interest_start_month,
 });
@@ -33,6 +34,9 @@ const form = useForm({
             </FormField>
             <FormField id="administrative-charge" label="Cargo Administrativo" :error="form.errors.administrative_charge">
                 <NumberInput id="administrative-charge" v-model="form.administrative_charge" :min="0" :step="0.01"></NumberInput>
+            </FormField>
+            <FormField id="applies-backlog" label="">
+                <BooleanInput id="applies-backlog" label="Aplica Rezago" v-model="form.applies_backlog"></BooleanInput>
             </FormField>
         </FormSection>
 

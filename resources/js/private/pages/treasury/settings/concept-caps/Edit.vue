@@ -25,7 +25,8 @@ const form = useForm({
 });
 
 // Debug panel
-type DebugResult = { applied: boolean; original: number; capped: number; reduction: number; skipped_reason: string | null };
+type DebugCondition = { key: string; label: string; passed: boolean };
+type DebugResult = { applied: boolean; original: number; capped: number; reduction: number; conditions: DebugCondition[] };
 
 const debugVisible = ref(false);
 const debugLoading = ref(false);
@@ -35,6 +36,9 @@ const debugInput = reactive({
     previous_amount: null as number | null,
     economic_destination_code: '' as string,
     is_new_construction: false,
+    is_large_rural_property: false,
+    previous_year_bound_law44: false,
+    applies_backlog: false,
 });
 
 async function runDebug() {
@@ -113,6 +117,26 @@ async function runDebug() {
                         </div>
                     </div>
                 </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            <input id="is-large-rural-property" v-model="debugInput.is_large_rural_property" class="form-check-input" type="checkbox">
+                            <label for="is-large-rural-property" class="form-check-label small">Predio rural ≥100 ha (Ley 1995)</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            <input id="previous-year-bound-law44" v-model="debugInput.previous_year_bound_law44" class="form-check-input" type="checkbox">
+                            <label for="previous-year-bound-law44" class="form-check-label small">Ley 44 aplicó el año anterior</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            <input id="applies-backlog" v-model="debugInput.applies_backlog" class="form-check-input" type="checkbox">
+                            <label for="applies-backlog" class="form-check-label small">Simular "Aplica Rezago" del estatuto</label>
+                        </div>
+                    </div>
+                </div>
 
                 <button
                     type="button"
@@ -124,20 +148,22 @@ async function runDebug() {
                 </button>
 
                 <div v-if="debugResult !== null" class="mt-3">
-                    <div v-if="debugResult.skipped_reason" class="alert alert-secondary py-2 small mb-0">
-                        <strong>Tope omitido:</strong> {{ debugResult.skipped_reason }}
+                    <p class="small fw-semibold mb-1">Condiciones evaluadas</p>
+                    <ul class="list-unstyled small mb-3">
+                        <li v-for="condition in debugResult.conditions" :key="condition.key" :class="condition.passed ? 'text-success' : 'text-danger'">
+                            {{ condition.passed ? '✓' : '✗' }} {{ condition.label }}
+                        </li>
+                    </ul>
+
+                    <div v-if="debugResult.applied" class="alert alert-success py-2 small mb-0">
+                        <strong>Tope aplicado.</strong> El valor fue reducido de
+                        <strong>{{ formatFloat(debugResult.original) }}</strong> a
+                        <strong>{{ formatFloat(debugResult.capped) }}</strong>
+                        (reducción: {{ formatFloat(debugResult.reduction) }}).
                     </div>
-                    <template v-else>
-                        <div v-if="debugResult.applied" class="alert alert-success py-2 small mb-2">
-                            <strong>Tope aplicado.</strong> El valor fue reducido de
-                            <strong>{{ formatFloat(debugResult.original) }}</strong> a
-                            <strong>{{ formatFloat(debugResult.capped) }}</strong>
-                            (reducción: {{ formatFloat(debugResult.reduction) }}).
-                        </div>
-                        <div v-else class="alert alert-info py-2 small mb-0">
-                            <strong>Tope no necesario.</strong> El monto base (<strong>{{ formatFloat(debugResult.original) }}</strong>) no supera el límite. Sin cambios.
-                        </div>
-                    </template>
+                    <div v-else class="alert alert-info py-2 small mb-0">
+                        <strong>Tope no aplicado.</strong> El monto base (<strong>{{ formatFloat(debugResult.original) }}</strong>) no fue limitado — revisa las condiciones anteriores. Sin cambios.
+                    </div>
                 </div>
             </div>
         </div>

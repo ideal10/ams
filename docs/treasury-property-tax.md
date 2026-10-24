@@ -423,6 +423,10 @@ Caps:
     so this is meant to be edited as data).
   - Law 1995 also skips rural properties (type code `'00'`) of 100 hectares or
     more (Ley 1995 art. 2 par. 7); Law 44 still caps them.
+  - A statute with `applies_backlog` ("Aplica Rezago" in the UI) skips Law
+    1995's "Law 44 bound the previous year" requirement entirely, applying its
+    cap unconditionally (subject to the other guards) so arrears years that
+    were never capped can be caught up.
   - Caps run in ascending `priority` (Law 44 before Law 1995). See `gaps.md` §1
     for the v0.1 parity notes and `tests/Private/Unit` for the coverage.
 

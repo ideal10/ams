@@ -379,6 +379,10 @@ Topes:
     R, así que se espera editarlo como dato).
   - la Ley 1995 además se omite en predios rurales (tipo `'00'`) de 100
     hectáreas o más (Ley 1995 art. 2 par. 7); la Ley 44 sí los limita.
+  - un estatuto con `applies_backlog` ("Aplica Rezago" en la interfaz) omite por
+    completo el requisito de que la Ley 44 haya limitado el año anterior,
+    aplicando su tope incondicionalmente (sujeto a las demás protecciones) para
+    poder ponerse al día en años de rezago que nunca fueron limitados.
   - los topes corren en orden ascendente de `priority` (Ley 44 antes que Ley 1995).
   - ver `gaps.md` §1 para el detalle de paridad v0.1 y `tests/Private/Unit`
     para la cobertura de

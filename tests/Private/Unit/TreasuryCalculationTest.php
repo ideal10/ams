@@ -1208,7 +1208,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
-    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true, float $hectares = 1.0, ?string $typeCode = null): array
+    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true, float $hectares = 1.0, ?string $typeCode = null, bool $appliesBacklog = false): array
     {
         $rate = (new Concept([
             'type' => 'property',
@@ -1230,7 +1230,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $context = new CalculationContext(
             record: $record,
-            statute: new Statute(['name' => 'Test']), concepts: [],
+            statute: new Statute(['name' => 'Test', 'applies_backlog' => $appliesBacklog]), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
@@ -1441,6 +1441,17 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // Law 44 still binds that same year; the next year both will.
         $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+    }
+
+    public function test_law1995_applies_backlog_bypasses_the_previous_year_law44_requirement(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U', previousYearBoundLaw44: false, appliesBacklog: true);
+
+        // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800
+        // even though Law 44 did not bind the previous year, because the statute applies backlog.
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $context));
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law1995_reads_law44_from_a_persisted_previous_detail(): void

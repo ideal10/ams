@@ -10,6 +10,7 @@ export type PropertyTaxStatute = {
     applies_to_month: number | null;
     administrative_charge: number | null;
     has_incentive_discount_on_debt: boolean;
+    applies_backlog: boolean;
     interest_start_year: number | null;
     interest_start_month: number | null;
 } & Timestamps & ActiveState;

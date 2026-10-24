@@ -17,6 +17,7 @@ const form = useForm({
     applies_to_month: null as number | null,
     administrative_charge: null as number | null,
     has_incentive_discount_on_debt: true,
+    applies_backlog: false,
     interest_start_year: null as number | null,
     interest_start_month: null as number | null,
 });
@@ -30,6 +31,9 @@ const form = useForm({
             </FormField>
             <FormField id="administrative-charge" label="Cargo Administrativo" :error="form.errors.administrative_charge">
                 <NumberInput id="administrative-charge" v-model="form.administrative_charge" :min="0" :step="0.01"></NumberInput>
+            </FormField>
+            <FormField id="applies-backlog" label="">
+                <BooleanInput id="applies-backlog" label="Aplica Rezago" v-model="form.applies_backlog"></BooleanInput>
             </FormField>
         </FormSection>
 

@@ -228,7 +228,9 @@ class ConceptCapCallables
      * hectares or more (Ley 1995 art. 2 par. 7) (the exempt destinations default to
      * 'R' and 'S', as v0.1 had them, unless `$values[1]` lists others), but it only applies in the year
      * after Law 44 actually bound: the first year a cap binds only Law 44 applies, the next consecutive
-     * year both do, and a year in which Law 44 did not bind starts the sequence over.
+     * year both do, and a year in which Law 44 did not bind starts the sequence over. A statute with
+     * `applies_backlog` skips this "year after Law 44 bound" requirement entirely, applying the cap
+     * unconditionally (subject to the other guards) to catch up years that were never capped.
      * law44of1990 has priority and must be applied first via a lower priority value on the ConceptCap.
      *
      * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
@@ -243,7 +245,7 @@ class ConceptCapCallables
             return false;
         }
 
-        if (! static::previousYearBoundLaw44($concept, $context)) {
+        if (! $context->statute->applies_backlog && ! static::previousYearBoundLaw44($concept, $context)) {
             return false;
         }
 
@@ -264,5 +266,71 @@ class ConceptCapCallables
         $value = $value->greaterThan($capAmount) ? $capAmount : $value;
 
         return $value->equals($capAmount);
+    }
+
+    /**
+     * Every named guard condition a cap type's callable checks, each evaluated through this
+     * class's own guard helpers so it cannot drift from the real callables. Conditions are
+     * reported independently (not short-circuited), so a caller — e.g. the settings debug tool —
+     * can show the full pass/fail breakdown instead of only the first one that failed.
+     *
+     * @param  array<int, mixed>  $values  The cap's own values, as passed to its callable.
+     * @return array<int, array{key: string, label: string, passed: bool}>
+     */
+    public static function conditions(ConceptCapType $type, array $values, Concept $concept, CalculationContext $context): array
+    {
+        $isLawCap = in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019], true);
+        $isLaw1995 = $type === ConceptCapType::LAW1995_OF_2019;
+
+        $conditions = [
+            ['key' => 'has_previous_assessment', 'label' => 'Existe liquidación del año anterior', 'passed' => $context->previousAssessment !== null],
+        ];
+
+        if ($isLawCap) {
+            $default = $isLaw1995 ? self::DEFAULT_EXEMPT_DESTINATIONS : [];
+            $conditions[] = [
+                'key' => 'not_exempt_destination',
+                'label' => 'El destino económico no está exento',
+                'passed' => ! in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, $default), true),
+            ];
+        }
+
+        if ($isLaw1995) {
+            $conditions[] = [
+                'key' => 'previous_year_bound_law44',
+                'label' => 'La Ley 44 limitó el año anterior (o el estatuto aplica rezago)',
+                'passed' => $context->statute->applies_backlog || static::previousYearBoundLaw44($concept, $context),
+            ];
+        }
+
+        if ($isLawCap) {
+            $conditions[] = [
+                'key' => 'not_new_construction',
+                'label' => 'El predio no es de nueva construcción',
+                'passed' => ! static::isNewConstruction($context),
+            ];
+        }
+
+        if ($isLaw1995) {
+            $conditions[] = [
+                'key' => 'not_large_rural_property',
+                'label' => 'No es un predio rural de 100 hectáreas o más',
+                'passed' => ! static::isLargeRuralProperty($context),
+            ];
+        }
+
+        $conditions[] = [
+            'key' => 'has_valid_percentage',
+            'label' => 'El tope tiene un porcentaje configurado',
+            'passed' => ! empty($values) && is_numeric($values[0] ?? null),
+        ];
+
+        $conditions[] = [
+            'key' => 'has_usable_baseline',
+            'label' => 'El monto del año anterior es mayor que cero',
+            'passed' => static::isUsableBaseline(static::getPrevDetailNetValue($concept, $context)),
+        ];
+
+        return $conditions;
     }
 }
