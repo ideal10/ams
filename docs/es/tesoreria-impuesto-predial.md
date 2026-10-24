@@ -373,11 +373,16 @@ Topes:
     consecutivo aplican ambas, y un año en que la Ley 44 no limitó reinicia la
     secuencia. El historial importado de v0.1 no trae topes aplicados, así que su
     primer año en v0.2 inicia la secuencia.
-  - ninguna aplica sin un monto previo positivo, a construcciones nuevas, a los
-    destinos económicos listados en `values[1]` del tope (por defecto
+  - ninguna aplica sin un monto previo positivo, a construcciones nuevas, ni a
+    los destinos económicos listados en `values[1]` del tope (por defecto
     `['R', 'S']`, lo que exentaba v0.1; el texto de la ley nombra los lotes Q y
-    R, así que se espera editarlo como dato), ni a predios rurales (tipo `'00'`)
-    de 100 hectáreas o más (Ley 1995 art. 2 par. 7).
+    R, así que se espera editarlo como dato).
+  - la Ley 1995 además se omite en predios rurales (tipo `'00'`) de 100
+    hectáreas o más (Ley 1995 art. 2 par. 7); la Ley 44 sí los limita.
+  - un estatuto con `applies_backlog` ("Aplica Rezago" en la interfaz) omite por
+    completo el requisito de que la Ley 44 haya limitado el año anterior,
+    aplicando su tope incondicionalmente (sujeto a las demás protecciones) para
+    poder ponerse al día en años de rezago que nunca fueron limitados.
   - los topes corren en orden ascendente de `priority` (Ley 44 antes que Ley 1995).
   - ver `gaps.md` §1 para el detalle de paridad v0.1 y `tests/Private/Unit`
     para la cobertura de
@@ -644,9 +649,22 @@ número de liquidación de Financiero), y el resto se ignora por ahora.
 `EcollectAgentReference` lo lee para ambos endpoints; el código de servicio
 del campo prevalece sobre el `ServiceCode` de la solicitud, y un código que
 no sea ninguno de los dos significa que esta entidad no lo recauda
-(`NO_RECORDS` en la consulta, rechazo en la notificación). Un `Reference2` de
-menos de 9 dígitos (un consecutivo simple) se usa tal cual, con el
-`ServiceCode` de la solicitud eligiendo el tipo y predial por defecto.
+(`NO_RECORDS` en la consulta, rechazo en la notificación).
+
+Algunos agentes envían el código de servicio y el consecutivo separados por
+un carácter no numérico, p. ej. `01-0000042` o `02 700001`. Esa forma se lee
+igual y con las mismas reglas: el código prevalece sobre `ServiceCode` y un
+código desconocido no se recauda. Solo califican exactamente dos dígitos
+iniciales, una secuencia de no dígitos y dígitos hasta el final; cualquier
+otra cosa no es código de barras.
+
+Cuando `Reference2` no tiene ninguna de esas formas — un consecutivo simple,
+o ausente del todo (el modo de consulta solo por `Reference1`, "todas las
+facturas pendientes de este propietario") — no hay código de barras del cual
+leer el código de servicio, así que el `ServiceCode` de la solicitud es
+obligatorio para elegir el tipo. Un `ServiceCode` vacío en ese caso es un
+error duro (`missing_service_code`, `FAIL_SYSTEM`: `500` en la consulta,
+`422` en la notificación) y no un valor por defecto silencioso a predial.
 
 #### Impuesto de Industria y Comercio (ICA) por los mismos endpoints
 

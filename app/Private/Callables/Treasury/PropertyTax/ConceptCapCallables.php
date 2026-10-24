@@ -24,6 +24,7 @@ class ConceptCapCallables
 
     /**
      * Ley 1995 de 2019, art. 2 par. 7: the limit only applies to rural properties of less than 100 hectares.
+     * Only law1995of2019 honors it; law44of1990 caps large rural properties too.
      * Rural is the property type coded '00' (the first two digits of the cadastral code).
      */
     protected static function isLargeRuralProperty(CalculationContext $context): bool
@@ -186,7 +187,8 @@ class ConceptCapCallables
      * Caps the assessed value to the previous year's total plus a percentage increase.
      * Skipped when: no prior assessment exists, the property's economic destination is listed in
      * `$values[1]` (none by default), or the property is newly constructed (built_area changed from
-     * zero to positive between years).
+     * zero to positive between years). Unlike law1995of2019, it also caps rural properties of 100
+     * hectares or more.
      *
      * @param  array<int, float|array<int, string>>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%); optional $values[1] lists exempt economic destination codes.
      */
@@ -197,6 +199,53 @@ class ConceptCapCallables
         }
 
         if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values), true)) {
+            return false;
+        }
+
+        if (static::isNewConstruction($context)) {
+            return false;
+        }
+
+        $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
+
+        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
+            return false;
+        }
+
+        $capAmount = $prevDetailNetValue->add(
+            $prevDetailNetValue->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
+        );
+
+        $value = $value->greaterThan($capAmount) ? $capAmount : $value;
+
+        return $value->equals($capAmount);
+    }
+
+    /**
+     * Law 1995 of 2019 rate cap.
+     *
+     * Extension of law44of1990. Same cap arithmetic and guards, plus it skips rural properties of 100
+     * hectares or more (Ley 1995 art. 2 par. 7) (the exempt destinations default to
+     * 'R' and 'S', as v0.1 had them, unless `$values[1]` lists others), but it only applies in the year
+     * after Law 44 actually bound: the first year a cap binds only Law 44 applies, the next consecutive
+     * year both do, and a year in which Law 44 did not bind starts the sequence over. A statute with
+     * `applies_backlog` skips this "year after Law 44 bound" requirement entirely, applying the cap
+     * unconditionally (subject to the other guards) to catch up years that were never capped.
+     * law44of1990 has priority and must be applied first via a lower priority value on the ConceptCap.
+     *
+     * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
+     */
+    public static function law1995of2019(Money &$value, array $values, Concept $concept, CalculationContext $context): bool
+    {
+        if ($context->previousAssessment === null) {
+            return false;
+        }
+
+        if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, self::DEFAULT_EXEMPT_DESTINATIONS), true)) {
+            return false;
+        }
+
+        if (! $context->statute->applies_backlog && ! static::previousYearBoundLaw44($concept, $context)) {
             return false;
         }
 
@@ -220,46 +269,68 @@ class ConceptCapCallables
     }
 
     /**
-     * Law 1995 of 2019 rate cap.
+     * Every named guard condition a cap type's callable checks, each evaluated through this
+     * class's own guard helpers so it cannot drift from the real callables. Conditions are
+     * reported independently (not short-circuited), so a caller — e.g. the settings debug tool —
+     * can show the full pass/fail breakdown instead of only the first one that failed.
      *
-     * Extension of law44of1990. Same cap arithmetic and guards (the exempt destinations default to
-     * 'R' and 'S', as v0.1 had them, unless `$values[1]` lists others), but it only applies in the year
-     * after Law 44 actually bound: the first year a cap binds only Law 44 applies, the next consecutive
-     * year both do, and a year in which Law 44 did not bind starts the sequence over.
-     * law44of1990 has priority and must be applied first via a lower priority value on the ConceptCap.
-     *
-     * @param  array<float>  $values  $values[0] is the allowed percentage increase (e.g. 80 for 80%).
+     * @param  array<int, mixed>  $values  The cap's own values, as passed to its callable.
+     * @return array<int, array{key: string, label: string, passed: bool}>
      */
-    public static function law1995of2019(Money &$value, array $values, Concept $concept, CalculationContext $context): bool
+    public static function conditions(ConceptCapType $type, array $values, Concept $concept, CalculationContext $context): array
     {
-        if ($context->previousAssessment === null) {
-            return false;
+        $isLawCap = in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019], true);
+        $isLaw1995 = $type === ConceptCapType::LAW1995_OF_2019;
+
+        $conditions = [
+            ['key' => 'has_previous_assessment', 'label' => 'Existe liquidación del año anterior', 'passed' => $context->previousAssessment !== null],
+        ];
+
+        if ($isLawCap) {
+            $default = $isLaw1995 ? self::DEFAULT_EXEMPT_DESTINATIONS : [];
+            $conditions[] = [
+                'key' => 'not_exempt_destination',
+                'label' => 'El destino económico no está exento',
+                'passed' => ! in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, $default), true),
+            ];
         }
 
-        if (in_array($context->record->economic_destination_code, static::exemptDestinationCodes($values, self::DEFAULT_EXEMPT_DESTINATIONS), true)) {
-            return false;
+        if ($isLaw1995) {
+            $conditions[] = [
+                'key' => 'previous_year_bound_law44',
+                'label' => 'La Ley 44 limitó el año anterior (o el estatuto aplica rezago)',
+                'passed' => $context->statute->applies_backlog || static::previousYearBoundLaw44($concept, $context),
+            ];
         }
 
-        if (! static::previousYearBoundLaw44($concept, $context)) {
-            return false;
+        if ($isLawCap) {
+            $conditions[] = [
+                'key' => 'not_new_construction',
+                'label' => 'El predio no es de nueva construcción',
+                'passed' => ! static::isNewConstruction($context),
+            ];
         }
 
-        if (static::isNewConstruction($context) || static::isLargeRuralProperty($context)) {
-            return false;
+        if ($isLaw1995) {
+            $conditions[] = [
+                'key' => 'not_large_rural_property',
+                'label' => 'No es un predio rural de 100 hectáreas o más',
+                'passed' => ! static::isLargeRuralProperty($context),
+            ];
         }
 
-        $prevDetailNetValue = static::getPrevDetailNetValue($concept, $context);
+        $conditions[] = [
+            'key' => 'has_valid_percentage',
+            'label' => 'El tope tiene un porcentaje configurado',
+            'passed' => ! empty($values) && is_numeric($values[0] ?? null),
+        ];
 
-        if (empty($values) || ! is_numeric($values[0]) || ! static::isUsableBaseline($prevDetailNetValue)) {
-            return false;
-        }
+        $conditions[] = [
+            'key' => 'has_usable_baseline',
+            'label' => 'El monto del año anterior es mayor que cero',
+            'passed' => static::isUsableBaseline(static::getPrevDetailNetValue($concept, $context)),
+        ];
 
-        $capAmount = $prevDetailNetValue->add(
-            $prevDetailNetValue->multiply((string) $values[0], Money::ROUND_HALF_UP)->divide(100, Money::ROUND_HALF_UP)
-        );
-
-        $value = $value->greaterThan($capAmount) ? $capAmount : $value;
-
-        return $value->equals($capAmount);
+        return $conditions;
     }
 }

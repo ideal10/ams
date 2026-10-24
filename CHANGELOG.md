@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.27] - 2026-10-24
+
+feat(treasury): payment agreements lifecycle and conventional commit lint
+
+- One live payment agreement per property and fiscal year, installment generation and progress, filters, Excel export and installment payment slips.
+- Agreement payments booked in Financiero accounting, with payment method, bank account and date captured.
+- Aplica Rezago statute option and a rebuilt cap debug tool; clearance certificates track their creator.
+- Conventional commit lint on communal branches and a shared VS Code folder.
+
 ## [0.2.26] - 2026-10-19
 
 feat(authorization): add private permissions, roles, audit trail and server navbar

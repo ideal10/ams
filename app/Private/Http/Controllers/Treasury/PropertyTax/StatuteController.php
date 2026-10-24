@@ -60,6 +60,7 @@ class StatuteController extends Controller
             'applies_to_month' => 'nullable|integer|min:1|max:12',
             'administrative_charge' => 'nullable|numeric|min:0',
             'has_incentive_discount_on_debt' => 'boolean',
+            'applies_backlog' => 'boolean',
             'interest_start_year' => 'nullable|integer|min:2000|max:2100',
             'interest_start_month' => 'nullable|integer|min:1|max:12',
         ]);
@@ -84,6 +85,7 @@ class StatuteController extends Controller
             'applies_to_month' => 'nullable|integer|min:1|max:12',
             'administrative_charge' => 'nullable|numeric|min:0',
             'has_incentive_discount_on_debt' => 'boolean',
+            'applies_backlog' => 'boolean',
             'interest_start_year' => 'nullable|integer|min:2000|max:2100',
             'interest_start_month' => 'nullable|integer|min:1|max:12',
         ]);

@@ -4,6 +4,7 @@ namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
+use App\Private\Jobs\Treasury\PostAgreementPaymentVoucher;
 use App\Private\Models\PrivateUser;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use App\Private\Support\Money\MoneyFactory;
@@ -30,6 +31,14 @@ use Money\Money;
  * @property string $agreement_id
  * @property int $consecutive
  * @property Money $amount
+ * @property string|null $payment_method
+ * @property string|null $bank_account
+ * @property CarbonInterface|null $paid_on
+ * @property string|null $concept
+ * @property array<int>|null $settled_years
+ * @property array<int>|null $financiero_receipt_ids
+ * @property CarbonInterface|null $financiero_synced_at
+ * @property string|null $financiero_sync_error
  * @property string|null $ip
  * @property string|null $private_user_id
  * @property CarbonInterface|null $reversed_at
@@ -48,6 +57,10 @@ class AgreementPayment extends Model
     {
         return [
             'amount' => MoneyCast::class,
+            'paid_on' => 'date',
+            'settled_years' => 'array',
+            'financiero_receipt_ids' => 'array',
+            'financiero_synced_at' => 'datetime',
             'reversed_at' => 'datetime',
         ];
     }
@@ -74,15 +87,22 @@ class AgreementPayment extends Model
 
     /**
      * @param  array<string, float>  $installmentAmounts  installment id => amount covered by this payment
+     * @param  array{payment_method?: string|null, bank_account?: string|null, paid_on?: string|null, concept?: string|null}  $details  how and when the money was collected
+     * @param  bool  $syncToFinanciero  false for historical payments whose books already exist in Financiero
      */
     public static function record(
         Agreement $agreement,
         array $installmentAmounts,
         ?string $ip = null,
         ?string $privateUserId = null,
+        array $details = [],
+        bool $syncToFinanciero = true,
     ): self {
-        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $privateUserId) {
+        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $privateUserId, $details, $syncToFinanciero) {
             $amount = array_sum($installmentAmounts);
+
+            $paidBefore = $agreement->activePaidAmount();
+            $paidAfter = $paidBefore->add(MoneyFactory::fromDecimalString((string) $amount));
 
             $payment = new self([
                 'agreement_id' => $agreement->id,
@@ -90,6 +110,11 @@ class AgreementPayment extends Model
                 'amount' => $amount,
                 'ip' => $ip,
                 'private_user_id' => $privateUserId,
+                'payment_method' => $details['payment_method'] ?? null,
+                'bank_account' => $details['bank_account'] ?? null,
+                'paid_on' => $details['paid_on'] ?? null,
+                'concept' => $details['concept'] ?? null,
+                'settled_years' => array_values(array_diff($agreement->coveredYears($paidAfter), $agreement->coveredYears($paidBefore))),
             ]);
             $payment->save();
 
@@ -113,8 +138,26 @@ class AgreementPayment extends Model
                 app(PaymentReconciliationService::class)->markPaid($agreement);
             }
 
+            if ($syncToFinanciero) {
+                PostAgreementPaymentVoucher::dispatch($payment)->afterCommit();
+            }
+
             return $payment;
         });
+    }
+
+    /**
+     * Whether a later payment on the same agreement is still standing. Settled
+     * years assume every earlier payment stands, so payments are reversed
+     * newest first.
+     */
+    public function hasLaterActivePayment(): bool
+    {
+        return static::query()
+            ->where('agreement_id', $this->agreement_id)
+            ->whereNull('reversed_at')
+            ->where('consecutive', '>', $this->consecutive)
+            ->exists();
     }
 
     public function reverse(): void
@@ -135,5 +178,21 @@ class AgreementPayment extends Model
         if ($agreement->paid_at !== null) {
             app(PaymentReconciliationService::class)->markUnpaid($agreement);
         }
+
+        // Payments never sent to Financiero (historical backfill, or reversed before the post ran) have nothing to undo there.
+        if ($this->financiero_synced_at !== null || $this->financiero_sync_error !== null) {
+            PostAgreementPaymentVoucher::dispatch($this, reversal: true)->afterCommit();
+        }
+    }
+
+    /**
+     * The financiero accounting of a payment is bookkeeping, not business data:
+     * its sync outcome must not flood the audit trail.
+     *
+     * @return list<string>
+     */
+    protected function auditExcludedAttributes(): array
+    {
+        return ['financiero_receipt_ids', 'financiero_synced_at', 'financiero_sync_error'];
     }
 }

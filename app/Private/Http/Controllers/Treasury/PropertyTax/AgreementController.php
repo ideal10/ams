@@ -4,10 +4,13 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Exports\Treasury\AgreementReportExport;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -15,6 +18,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgreementController extends Controller
 {
@@ -30,6 +34,7 @@ class AgreementController extends Controller
     {
         if ($property) {
             $agreements = $property->agreements()
+                ->withPaymentProgress()
                 ->with('installments')
                 ->orderByDesc('created_at')
                 ->paginate(15)
@@ -41,8 +46,7 @@ class AgreementController extends Controller
             ]);
         }
 
-        $agreements = Agreement::query()
-            ->search($request->string('search')->toString())
+        $agreements = $this->filteredAgreements($request)
             ->with(['property', 'installments'])
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -52,6 +56,36 @@ class AgreementController extends Controller
             'agreements' => $agreements,
             'search' => $request->string('search')->toString(),
         ]);
+    }
+
+    /**
+     * Streams the agreements matching the list's filters as a spreadsheet.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $agreements = $this->filteredAgreements($request)
+            ->with('property')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->streamDownload(
+            fn () => (new AgreementReportExport)->write($agreements, 'php://output'),
+            'acuerdos-de-pago-'.now()->format('Ymd').'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
+    /**
+     * @return Builder<Agreement>
+     */
+    private function filteredAgreements(Request $request): Builder
+    {
+        return Agreement::query()
+            ->search($request->string('search')->toString())
+            ->withStatus($request->query('status'))
+            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('agreed_at', '>=', $from->startOfDay()))
+            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('agreed_at', '<=', $to->endOfDay()))
+            ->withPaymentProgress();
     }
 
     public function create(Property $property): Response
@@ -128,6 +162,24 @@ class AgreementController extends Controller
         ])
             ->driver('dompdf')
             ->name("acuerdo-pago-{$agreement->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    public function downloadInstallment(Property $property, Agreement $agreement, AgreementInstallment $installment, Request $request): HttpResponse
+    {
+        abort_unless($installment->agreement_id === $agreement->id, 404);
+
+        $agreement->load('installments');
+
+        return Pdf::view('pdf.treasury.property-tax.AgreementInstallment', [
+            'property' => $property,
+            'agreement' => $agreement,
+            'installment' => $installment,
+            'latest_record' => $property->latest_record,
+            'main_owner' => $property->owners()->main()->latest()->first(),
+        ])
+            ->driver('dompdf')
+            ->name("cuota-{$installment->number}-acuerdo-pago-{$agreement->consecutive}.pdf")
             ->toResponse($request);
     }
 }

@@ -93,6 +93,28 @@ class AgreementControllerTest extends TenantTestCase
         $response->assertUnprocessable();
     }
 
+    public function test_store_rejects_a_second_live_agreement_for_the_same_year(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:write'], 'financiero_service');
+
+        $accountStatement = $this->makeAccountStatementWithAssessments(1000);
+        $payload = [
+            'account_statement_consecutive' => $accountStatement->consecutive,
+            'installments' => [
+                ['due_date' => now()->addMonth()->toDateString(), 'amount' => 1000],
+            ],
+        ];
+
+        $this->postJson(route('private.api.financiero.property-tax.agreements.store'), $payload)->assertCreated();
+        $this->postJson(route('private.api.financiero.property-tax.agreements.store'), $payload)->assertUnprocessable();
+
+        $this->assertSame(1, Agreement::count());
+
+        Agreement::first()->annul();
+
+        $this->postJson(route('private.api.financiero.property-tax.agreements.store'), $payload)->assertCreated();
+    }
+
     public function test_recording_payments_for_all_installments_marks_the_agreement_paid(): void
     {
         Sanctum::actingAs($this->principal, ['property-tax:write'], 'financiero_service');

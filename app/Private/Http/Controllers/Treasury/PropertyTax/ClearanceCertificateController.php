@@ -125,6 +125,7 @@ class ClearanceCertificateController extends Controller
     {
         $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->main()->latest()->first();
+        $owners = $this->documentService->activeOwnersForProperty($property);
         $signer = $treasuryParameters->get();
 
         return Pdf::view('pdf.treasury.property-tax.ClearanceCertificate', [
@@ -132,6 +133,8 @@ class ClearanceCertificateController extends Controller
             'clearanceCertificate' => $clearanceCertificate,
             'latest_record' => $latestRecord,
             'main_owner' => $mainOwner,
+            'owners' => $owners,
+            'processed_by_name' => $clearanceCertificate->creator?->name,
             'signer_name' => $signer['clearance_certificate_signer_name'] ?? null,
             'signer_title' => $signer['clearance_certificate_signer_title'] ?? null,
         ])

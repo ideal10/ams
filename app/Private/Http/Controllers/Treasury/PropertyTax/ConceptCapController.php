@@ -3,9 +3,17 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Calculators\Treasury\PropertyTax\CalculationContext;
 use App\Private\Callables\Treasury\PropertyTax\ConceptCapCallables;
 use App\Private\Enums\Treasury\PropertyTax\ConceptCapType;
+use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\ConceptCap;
+use App\Private\Models\Treasury\PropertyTax\Statute;
+use App\Private\Models\Treasury\PropertyType;
+use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -111,49 +119,94 @@ class ConceptCapController extends Controller
         return to_route(static::ROUTE_PREFIX.'.index')->with('private.success', 'Tope de tarifa actualizado correctamente.');
     }
 
+    /**
+     * Simulate this cap against synthetic, in-memory scalars from the debug form — never persisted,
+     * never hitting the database — by calling the real `ConceptCapCallables` callable and its
+     * `conditions()` diagnostics, so the simulation can never drift from production behavior.
+     */
     public function debug(ConceptCap $concept_cap, Request $request): JsonResponse
     {
-        $baseAmount = (float) $request->input('base_amount', 0);
-        $previousAmount = (float) $request->input('previous_amount', 0);
-        $isNewConstruction = (bool) $request->input('is_new_construction', false);
-        $economicDestinationCode = $request->input('economic_destination_code', '');
-        $previousYearBoundLaw44 = $request->boolean('previous_year_bound_law44', true);
+        $validated = $request->validate([
+            'base_amount' => 'nullable|numeric|min:0',
+            'previous_amount' => 'nullable|numeric|min:0',
+            'is_new_construction' => 'boolean',
+            'economic_destination_code' => 'nullable|string|max:20',
+            'is_large_rural_property' => 'boolean',
+            'previous_year_bound_law44' => 'boolean',
+            'applies_backlog' => 'boolean',
+        ]);
 
-        $type = ConceptCapType::from($concept_cap->type);
-        $percentage = (float) ($concept_cap->values[0] ?? 0);
-        $original = $baseAmount;
-        $applied = false;
-        $skippedReason = null;
+        $baseAmount = (float) ($validated['base_amount'] ?? 0);
+        $previousAmount = (float) ($validated['previous_amount'] ?? 0);
+        $isNewConstruction = (bool) ($validated['is_new_construction'] ?? false);
+        $economicDestinationCode = $validated['economic_destination_code'] ?? '';
+        $isLargeRuralProperty = (bool) ($validated['is_large_rural_property'] ?? false);
+        $previousYearBoundLaw44 = (bool) ($validated['previous_year_bound_law44'] ?? false);
+        $appliesBacklog = (bool) ($validated['applies_backlog'] ?? false);
 
-        if ($previousAmount <= 0 && in_array($type, [ConceptCapType::PREV_AMOUNT_PERCENTAGE, ConceptCapType::PREV_AMOUNT_PERCENTAGE_INCREASE, ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019])) {
-            $skippedReason = 'Sin monto del año anterior.';
-        } elseif ($isNewConstruction && in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019])) {
-            $skippedReason = 'Predio de nueva construcción — tope no aplica.';
-        } elseif ($type === ConceptCapType::LAW1995_OF_2019 && ! $previousYearBoundLaw44) {
-            $skippedReason = 'La Ley 44 de 1990 no aplicó el año anterior — la Ley 1995 aún no aplica.';
-        } elseif (in_array($type, [ConceptCapType::LAW44_OF_1990, ConceptCapType::LAW1995_OF_2019], true)
-            && in_array($economicDestinationCode, ConceptCapCallables::exemptDestinationCodes($concept_cap->values, $type === ConceptCapType::LAW1995_OF_2019 ? ConceptCapCallables::DEFAULT_EXEMPT_DESTINATIONS : []), true)) {
-            $skippedReason = 'Destino económico exento — el tope no aplica.';
-        } else {
-            $capAmount = match ($type) {
-                ConceptCapType::PREV_AMOUNT_PERCENTAGE => $previousAmount * ($percentage / 100),
-                ConceptCapType::PREV_AMOUNT_PERCENTAGE_INCREASE,
-                ConceptCapType::LAW44_OF_1990,
-                ConceptCapType::LAW1995_OF_2019 => $previousAmount + ($previousAmount * ($percentage / 100)),
-            };
+        $type = $concept_cap->type;
+        $currentYear = (int) now()->year;
 
-            if ($baseAmount > $capAmount) {
-                $baseAmount = $capAmount;
-                $applied = true;
-            }
+        $concept = new Concept([
+            'type' => 'debug',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+        ]);
+
+        $record = new PropertyRecord([
+            'fiscal_year' => $currentYear,
+            'built_area' => 50.0,
+            'hectares' => $isLargeRuralProperty ? 100.0 : 0.0,
+            'economic_destination_code' => $economicDestinationCode,
+        ]);
+        $record->setRelation('property_type', $isLargeRuralProperty ? new PropertyType(['code' => '00']) : null);
+
+        $previousAssessment = null;
+
+        if ($previousAmount > 0) {
+            $previousDetail = new AssessmentDetail([
+                'type' => 'debug',
+                'net_value' => MoneyFactory::fromDecimalString((string) $previousAmount),
+                'applied_caps' => $previousYearBoundLaw44 ? [['type' => ConceptCapType::LAW44_OF_1990->value]] : [],
+            ]);
+
+            $previousRecord = new PropertyRecord(['built_area' => $isNewConstruction ? 0.0 : 50.0]);
+
+            $previousAssessment = new Assessment;
+            $previousAssessment->fiscal_year = $currentYear - 1;
+            $previousAssessment->setRelation('record', $previousRecord);
+            $previousAssessment->setRelation('details', collect([$previousDetail]));
         }
+
+        $context = new CalculationContext(
+            record: $record,
+            statute: new Statute(['name' => 'Debug', 'applies_backlog' => $appliesBacklog]),
+            concepts: [],
+            interestEnabled: false,
+            incentiveDiscountEnabled: false,
+            interestDiscountEnabled: false,
+            incentiveDiscount: null,
+            interestDiscount: null,
+            interestCalculator: null,
+            now: now(),
+            to: null,
+            previousAssessment: $previousAssessment,
+        );
+
+        $conditions = ConceptCapCallables::conditions($type, $concept_cap->values, $concept, $context);
+
+        $value = MoneyFactory::fromDecimalString((string) $baseAmount);
+        $callable = $type->callable();
+        $applied = (bool) $callable($value, $concept_cap->values, $concept, $context);
+        $capped = (float) MoneyFactory::toDecimalString($value);
 
         return response()->json([
             'applied' => $applied,
-            'original' => round($original, 2),
-            'capped' => round($baseAmount, 2),
-            'reduction' => round($original - $baseAmount, 2),
-            'skipped_reason' => $skippedReason,
+            'original' => round($baseAmount, 2),
+            'capped' => round($capped, 2),
+            'reduction' => round($baseAmount - $capped, 2),
+            'conditions' => $conditions,
         ]);
     }
 

@@ -1,0 +1,11 @@
+{
+    "php.files.exclude": {
+        "**/financiero": true,
+    },
+    "inertia.pages": "resources/js/**/pages/**/*.vue",
+    "bootstrapIntelliSense": {
+        "enable": true,
+        "showSuggestions": true,
+        "autoComplete": true,
+    },
+}

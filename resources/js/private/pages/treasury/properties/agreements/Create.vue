@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import PropertyTax from '@/private/layouts/PropertyTax.vue';
@@ -10,6 +10,7 @@ import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
 import { formatDate } from '@/private/formatting';
+import { installmentsMatchTotal, splitInstallments } from '@/private/formatting/agreementInstallments';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
@@ -24,19 +25,31 @@ const page = usePage<{ errors: Record<string, string> }>();
 
 const selectedStatement = ref<PropertyTaxAccountStatement | null>(null);
 
-const requiredTotal = computed(() => {
-    return selectedStatement.value?.assessments?.reduce((sum, a) => sum + a.total, 0) ?? 0;
-});
-
 const form = useForm({
     account_statement_id: null as string | null,
+    assessment_ids: [] as Array<string>,
     installments: [] as Array<{ due_date: string | null; amount: number | null }>,
 });
+
+const installmentCount = ref(1);
+
+const requiredTotal = computed(() => {
+    return selectedStatement.value?.assessments
+        ?.filter((a) => form.assessment_ids.includes(String(a.id)))
+        .reduce((sum, a) => sum + Number(a.total), 0) ?? 0;
+});
+
+function generateInstallments() {
+    form.installments = splitInstallments(requiredTotal.value, installmentCount.value);
+}
 
 function selectStatement(statement: PropertyTaxAccountStatement) {
     selectedStatement.value = statement;
     form.account_statement_id = statement.id ?? null;
+    form.assessment_ids = (statement.assessments ?? []).map((a) => String(a.id));
+    installmentCount.value = 1;
     form.installments = [{ due_date: null, amount: null }];
+    generateInstallments();
 }
 
 function addInstallment() {
@@ -47,11 +60,18 @@ function removeInstallment(index: number) {
     form.installments.splice(index, 1);
 }
 
+// Years ticked or unticked change the debt the schedule must cover, so rebuild it.
+watch(() => form.assessment_ids.length, () => {
+    if (selectedStatement.value) {
+        generateInstallments();
+    }
+});
+
 const installmentsTotal = computed(() => {
     return form.installments.reduce((sum, i) => sum + (i.amount ?? 0), 0);
 });
 
-const totalsMatch = computed(() => installmentsTotal.value === requiredTotal.value);
+const totalsMatch = computed(() => installmentsMatchTotal(form.installments, requiredTotal.value));
 </script>
 
 <template>
@@ -97,7 +117,50 @@ const totalsMatch = computed(() => installmentsTotal.value === requiredTotal.val
                 </button>
             </div>
 
+            <FormSection title="Vigencias incluidas">
+                <div v-for="assessment in selectedStatement.assessments" :key="assessment.id" class="col-12">
+                    <div class="form-check">
+                        <input
+                            :id="`assessment_${assessment.id}`"
+                            v-model="form.assessment_ids"
+                            class="form-check-input"
+                            type="checkbox"
+                            :value="String(assessment.id)"
+                        >
+                        <label class="form-check-label" :for="`assessment_${assessment.id}`">
+                            {{ assessment.fiscal_year }} — {{ formatCurrency(assessment.total) }}
+                        </label>
+                    </div>
+                </div>
+            </FormSection>
+
             <FormSection title="Cuotas del acuerdo">
+                <div class="col-12">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="field-label" for="installment_count">Número de cuotas</label>
+                            <input
+                                id="installment_count"
+                                v-model.number="installmentCount"
+                                type="number"
+                                min="1"
+                                step="1"
+                                class="form-control form-control-sm"
+                            >
+                        </div>
+                        <div class="col-md-4">
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                :disabled="requiredTotal <= 0 || installmentCount < 1"
+                                @click="generateInstallments"
+                            >
+                                Generar cuotas
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <div v-for="(installment, index) in form.installments" :key="index" class="col-12">
                     <div class="row g-2 align-items-end">
                         <div class="col-md-5">

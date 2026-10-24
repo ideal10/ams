@@ -128,13 +128,13 @@ class AccountStatementController extends Controller
     {
         $account_statement->load('assessments.details.conceptRate.concept', 'assessments.record');
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $owners = $this->documentService->activeOwnersForProperty($property);
 
         return Pdf::view('pdf.treasury.property-tax.AccountStatement', [
             'property' => $property,
             'account_statement' => $account_statement,
             'latest_record' => $latestRecord,
-            'main_owner' => $mainOwner,
+            'owners' => $owners,
         ])
             ->driver('dompdf')
             ->name("estado-cuenta-{$account_statement->consecutive}.pdf")

@@ -26,6 +26,8 @@ return [
                 'no_pending_debt' => 'El predio no tiene deuda pendiente.',
                 'no_fiscal_years_for_invoice' => 'El estado de cuenta no tiene vigencias seleccionadas para facturar.',
                 'no_fiscal_years_for_agreement' => 'El estado de cuenta no tiene vigencias seleccionadas para el acuerdo.',
+                'agreement_already_active' => 'El predio ya tiene un acuerdo de pago vigente para las vigencias :years. Anule el anterior si debe generar uno nuevo.',
+                'reverse_latest_agreement_payment_first' => 'Solo se puede reversar el último abono vigente del acuerdo; reverse primero los abonos posteriores.',
                 'installments_total_mismatch' => 'La suma de las cuotas (:installments_total) no coincide con el total del acuerdo (:agreement_total).',
                 'notice_years_empty' => 'No se seleccionó ninguna vigencia fiscal para la factura persuasiva.',
                 'notice_years_not_consecutive' => 'Las vigencias fiscales seleccionadas deben ser consecutivas.',

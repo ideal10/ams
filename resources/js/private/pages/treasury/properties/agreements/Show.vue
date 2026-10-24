@@ -5,7 +5,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { annul, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import { annul, download, downloadInstallment } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
 import { create as createPayment, reverse } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
 import { formatDate } from '@/private/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
@@ -82,6 +82,7 @@ const { can } = usePermissions();
                             <th>Fecha de vencimiento</th>
                             <th>Valor</th>
                             <th>Estado</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -94,6 +95,15 @@ const { can } = usePermissions();
                                     :label="installment.paid_at ? 'Pagada' : 'Pendiente'"
                                     :variant="installment.paid_at ? 'success' : 'secondary'"
                                 ></StatusBadge>
+                            </td>
+                            <td class="text-end">
+                                <a
+                                    v-if="!installment.paid_at && !agreement.annulled_at && can('treasury.agreements.download')"
+                                    :href="downloadInstallment({ property, agreement, installment }).url"
+                                    class="btn btn-outline-primary btn-sm"
+                                >
+                                    Descargar cuota
+                                </a>
                             </td>
                         </tr>
                     </tbody>
@@ -110,6 +120,7 @@ const { can } = usePermissions();
                             <th>#</th>
                             <th>Valor</th>
                             <th>Cuotas cubiertas</th>
+                            <th>Contabilidad</th>
                             <th>Fecha</th>
                             <th>Estado</th>
                             <th></th>
@@ -120,6 +131,13 @@ const { can } = usePermissions();
                             <td>{{ payment.consecutive }}</td>
                             <td>{{ formatCurrency(payment.amount) }}</td>
                             <td>{{ payment.installments?.map((i) => i.number).join(', ') }}</td>
+                            <td>
+                                <StatusBadge
+                                    v-if="!payment.reversed_at"
+                                    :label="payment.financiero_synced_at ? 'Contabilizado' : (payment.financiero_sync_error ? 'Error' : 'Pendiente')"
+                                    :variant="payment.financiero_synced_at ? 'success' : (payment.financiero_sync_error ? 'danger' : 'secondary')"
+                                ></StatusBadge>
+                            </td>
                             <td>{{ formatDate(payment.created_at) }}</td>
                             <td>
                                 <StatusBadge

@@ -6,6 +6,7 @@ use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\Concept;
@@ -91,6 +92,84 @@ class AgreementControllerTest extends TenantTestCase
             ->where('agreements.data.0.id', $agreement->id));
     }
 
+    public function test_index_reports_payment_progress(): void
+    {
+        $agreement = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+        $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 400]);
+        $agreement->installments()->create(['number' => 2, 'due_date' => now()->addMonths(2), 'amount' => 600]);
+        $first = $agreement->installments()->where('number', 1)->first();
+
+        $payment = AgreementPayment::record($agreement, [$first->id => 400], syncToFinanciero: false);
+        AgreementPayment::record($agreement, [$agreement->installments()->where('number', 2)->first()->id => 100], syncToFinanciero: false);
+        $payment->reverse();
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('agreements.data.0.installments_count', 2)
+                ->where('agreements.data.0.paid_installments_count', 0)
+                ->where('agreements.data.0.paid_amount', fn ($amount) => (float) $amount === 100.0));
+    }
+
+    public function test_index_filters_by_status_and_date(): void
+    {
+        $active = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => '2026-01-10 10:00:00',
+        ]);
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 2,
+            'total_amount' => 1000,
+            'years' => [2023],
+            'agreed_at' => '2026-03-10 10:00:00',
+            'annulled_at' => now(),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.index', ['status' => 'active']))
+            ->assertInertia(fn ($page) => $page
+                ->has('agreements.data', 1)
+                ->where('agreements.data.0.id', $active->id));
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.index', ['from' => '2026-02-01', 'to' => '2026-04-01']))
+            ->assertInertia(fn ($page) => $page
+                ->has('agreements.data', 1)
+                ->where('agreements.data.0.consecutive', 2));
+    }
+
+    public function test_export_streams_a_spreadsheet_of_the_filtered_agreements(): void
+    {
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.agreements.export', ['status' => 'active']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('spreadsheetml.sheet', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('acuerdos-de-pago-', $response->headers->get('Content-Disposition'));
+    }
+
     public function test_top_level_index_renders_across_properties(): void
     {
         $agreement = Agreement::create([
@@ -159,6 +238,53 @@ class AgreementControllerTest extends TenantTestCase
         $this->assertSame(0, Agreement::count());
     }
 
+    public function test_store_is_blocked_when_a_live_agreement_covers_the_same_year(): void
+    {
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+                'installments' => [
+                    ['due_date' => now()->addMonth()->toDateString(), 'amount' => 1000],
+                ],
+            ]);
+
+        $response->assertSessionHasErrors('error');
+        $this->assertSame(1, Agreement::count());
+    }
+
+    public function test_store_is_allowed_again_once_the_previous_agreement_is_annulled(): void
+    {
+        Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+            'annulled_at' => now(),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.agreements.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+                'installments' => [
+                    ['due_date' => now()->addMonth()->toDateString(), 'amount' => 1000],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Agreement::count());
+    }
+
     public function test_show_renders_with_agreement(): void
     {
         $agreement = Agreement::create([
@@ -217,5 +343,37 @@ class AgreementControllerTest extends TenantTestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_download_installment_streams_pdf_and_rejects_foreign_installments(): void
+    {
+        $agreement = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+        $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
+
+        $other = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 2,
+            'total_amount' => 500,
+            'years' => [2023],
+            'agreed_at' => now(),
+        ]);
+        $foreign = $other->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 500]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.agreements.installments.download', [$this->property, $agreement, $installment]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.agreements.installments.download', [$this->property, $agreement, $foreign]))
+            ->assertNotFound();
     }
 }

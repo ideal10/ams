@@ -1208,7 +1208,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
-    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true, float $hectares = 1.0, ?string $typeCode = null): array
+    private function capContextForDestination(?string $code, bool $previousYearBoundLaw44 = true, float $hectares = 1.0, ?string $typeCode = null, bool $appliesBacklog = false): array
     {
         $rate = (new Concept([
             'type' => 'property',
@@ -1230,7 +1230,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $context = new CalculationContext(
             record: $record,
-            statute: new Statute(['name' => 'Test']), concepts: [],
+            statute: new Statute(['name' => 'Test', 'applies_backlog' => $appliesBacklog]), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
             now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
@@ -1248,22 +1248,29 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
     }
 
-    public function test_law_caps_do_not_apply_to_rural_properties_of_100_hectares_or_more(): void
+    public function test_law1995_does_not_apply_to_rural_properties_of_100_hectares_or_more(): void
     {
-        foreach (['law44of1990', 'law1995of2019'] as $callable) {
-            [$rate, $context] = $this->capContextForDestination('U', hectares: 100.0, typeCode: '00');
-            $value = $this->money(2000.0);
-            $this->assertFalse(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: 100 ha rural");
-            $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 100.0, typeCode: '00');
+        $value = $this->money(2000.0);
+        $this->assertFalse(ConceptCapCallables::law1995of2019($value, [80], $rate, $context), '100 ha rural');
+        $this->assertSame('2000.00', MoneyFactory::toDecimalString($value));
 
-            [$rate, $context] = $this->capContextForDestination('U', hectares: 99.99, typeCode: '00');
-            $value = $this->money(2000.0);
-            $this->assertTrue(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: under 100 ha rural");
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 99.99, typeCode: '00');
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $context), 'under 100 ha rural');
 
-            [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '01');
-            $value = $this->money(2000.0);
-            $this->assertTrue(ConceptCapCallables::$callable($value, [80], $rate, $context), "{$callable}: a large urban property is still capped");
-        }
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '01');
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $context), 'a large urban property is still capped');
+    }
+
+    public function test_law44_still_caps_rural_properties_of_100_hectares_or_more(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U', hectares: 250.0, typeCode: '00');
+        $value = $this->money(2000.0);
+
+        $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law_caps_do_not_apply_against_a_zero_previous_amount(): void
@@ -1434,6 +1441,17 @@ class TreasuryCalculationTest extends TenantTestCase
 
         // Law 44 still binds that same year; the next year both will.
         $this->assertTrue(ConceptCapCallables::law44of1990($value, [80], $rate, $context));
+    }
+
+    public function test_law1995_applies_backlog_bypasses_the_previous_year_law44_requirement(): void
+    {
+        [$rate, $context] = $this->capContextForDestination('U', previousYearBoundLaw44: false, appliesBacklog: true);
+
+        // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800
+        // even though Law 44 did not bind the previous year, because the statute applies backlog.
+        $value = $this->money(2000.0);
+        $this->assertTrue(ConceptCapCallables::law1995of2019($value, [80], $rate, $context));
+        $this->assertSame('1800.00', MoneyFactory::toDecimalString($value));
     }
 
     public function test_law1995_reads_law44_from_a_persisted_previous_detail(): void

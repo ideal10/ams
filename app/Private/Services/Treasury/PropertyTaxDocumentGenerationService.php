@@ -9,6 +9,7 @@ use App\Private\Exceptions\Treasury\PropertyTaxOutstandingDebtException;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyOwner;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
@@ -24,6 +25,7 @@ use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Money\Money;
 
@@ -617,6 +619,8 @@ class PropertyTaxDocumentGenerationService
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         $agreement = DB::transaction(function () use ($accountStatement, $amount, $years, $installments, $assessments, $now) {
+            $this->guardAgainstActiveAgreementOverlap($accountStatement->property_id, $years);
+
             $consecutive = Agreement::nextConsecutive();
 
             $agreement = Agreement::create([
@@ -643,6 +647,38 @@ class PropertyTaxDocumentGenerationService
         });
 
         return $agreement;
+    }
+
+    /**
+     * A property may have only one live (neither annulled nor paid) agreement
+     * per fiscal year; the legacy create page enforced the same rule on
+     * property + vigencia. Locks the property's live agreements so two
+     * concurrent requests cannot both pass the check.
+     *
+     * @param  array<int>  $years
+     *
+     * @throws PropertyTaxCalculationException
+     */
+    private function guardAgainstActiveAgreementOverlap(?string $propertyId, array $years): void
+    {
+        $overlappingYears = Agreement::query()
+            ->where('property_id', $propertyId)
+            ->whereNull('annulled_at')
+            ->whereNull('paid_at')
+            ->lockForUpdate()
+            ->pluck('years')
+            ->flatten()
+            ->intersect($years)
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($overlappingYears->isNotEmpty()) {
+            throw new PropertyTaxCalculationException(
+                'exceptions.private.treasury.property_tax.agreement_already_active',
+                ['years' => $overlappingYears->implode(', ')]
+            );
+        }
     }
 
     public function generateAccountStatementForProperty(
@@ -826,9 +862,32 @@ class PropertyTaxDocumentGenerationService
                 'valid_until' => $now->copy()->endOfYear(),
                 'purpose' => $attrs['purpose'] ?? null,
                 'cash_receipt_number' => $attrs['cash_receipt_number'] ?? null,
+                'created_by' => request()?->user()?->id,
                 'ip' => request()?->ip(),
             ]);
         });
+    }
+
+    /**
+     * The property's current (latest fiscal year), active owners, deduplicated by identification number.
+     *
+     * @return Collection<int, PropertyOwner>
+     */
+    public function activeOwnersForProperty(Property $property): Collection
+    {
+        $latestYear = $property->owners()->max('fiscal_year');
+
+        if ($latestYear === null) {
+            return collect();
+        }
+
+        return $property->owners()
+            ->inYear($latestYear)
+            ->main()
+            ->orderBy('order')
+            ->get()
+            ->unique('identification_number')
+            ->values();
     }
 
     /**

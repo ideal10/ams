@@ -25,10 +25,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Private\Models\Treasury\Property;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -414,7 +414,7 @@ class MigrateDfuPropertyTaxAgreements extends Command
             return false;
         }
 
-        $payment = AgreementPayment::record($agreement, $installmentAmounts);
+        $payment = AgreementPayment::record($agreement, $installmentAmounts, syncToFinanciero: false);
         $payment->forceFill(['consecutive' => (int) $row->id_abono])->save();
 
         if (($row->estado ?? null) !== 'S') {

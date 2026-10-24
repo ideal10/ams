@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 class AgreementPaymentController extends Controller
 {
     /**
+     * Payments arriving through the bridge were already booked by financiero's
+     * own abono flow, so they are not posted back to it.
+     *
      * financiero identifies agreements/installments by `consecutive`/`number`
      * (its own legacy int ids), not the AMS ULID.
      */
@@ -42,6 +45,7 @@ class AgreementPaymentController extends Controller
             $agreement,
             $installmentAmounts,
             $validated['ip'] ?? $request->ip(),
+            syncToFinanciero: false,
         );
 
         return response()->json($payment->load('installments'), 201);

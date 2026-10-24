@@ -181,4 +181,101 @@ class ConceptCapControllerTest extends TenantTestCase
         $response->assertRedirect(route('private.treasury.property_tax_settings.concept_caps.index'));
         $this->assertSoftDeleted('property_tax_concept_caps', ['id' => $cap->id]);
     }
+
+    /**
+     * @param  array<int, array{key: string, label: string, passed: bool}>  $conditions
+     */
+    private function conditionPassed(array $conditions, string $key): ?bool
+    {
+        foreach ($conditions as $condition) {
+            if ($condition['key'] === $key) {
+                return $condition['passed'];
+            }
+        }
+
+        return null;
+    }
+
+    public function test_debug_applies_law44_cap_when_guards_pass(): void
+    {
+        $cap = ConceptCapFactory::new()->law44()->create();
+
+        $response = $this->actingAs($this->user, 'private')
+            ->postJson(route('private.treasury.property_tax_settings.concept_caps.debug', $cap), [
+                'base_amount' => 2000,
+                'previous_amount' => 1000,
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['applied' => true, 'original' => 2000, 'capped' => 1800, 'reduction' => 200]);
+        $this->assertTrue($this->conditionPassed($response->json('conditions'), 'has_previous_assessment'));
+        $this->assertTrue($this->conditionPassed($response->json('conditions'), 'has_usable_baseline'));
+    }
+
+    public function test_debug_skips_law1995_when_law44_did_not_bind_the_previous_year(): void
+    {
+        $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->postJson(route('private.treasury.property_tax_settings.concept_caps.debug', $cap), [
+                'base_amount' => 2000,
+                'previous_amount' => 1000,
+                'previous_year_bound_law44' => false,
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['applied' => false]);
+        $this->assertFalse($this->conditionPassed($response->json('conditions'), 'previous_year_bound_law44'));
+    }
+
+    public function test_debug_applies_backlog_bypasses_the_previous_year_law44_requirement(): void
+    {
+        $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->postJson(route('private.treasury.property_tax_settings.concept_caps.debug', $cap), [
+                'base_amount' => 2000,
+                'previous_amount' => 1000,
+                'previous_year_bound_law44' => false,
+                'applies_backlog' => true,
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['applied' => true, 'capped' => 1800]);
+        $this->assertTrue($this->conditionPassed($response->json('conditions'), 'previous_year_bound_law44'));
+    }
+
+    public function test_debug_skips_law1995_for_a_large_rural_property(): void
+    {
+        $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->postJson(route('private.treasury.property_tax_settings.concept_caps.debug', $cap), [
+                'base_amount' => 2000,
+                'previous_amount' => 1000,
+                'previous_year_bound_law44' => true,
+                'is_large_rural_property' => true,
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['applied' => false]);
+        $this->assertFalse($this->conditionPassed($response->json('conditions'), 'not_large_rural_property'));
+    }
+
+    public function test_debug_skips_law1995_for_an_exempt_destination(): void
+    {
+        $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->postJson(route('private.treasury.property_tax_settings.concept_caps.debug', $cap), [
+                'base_amount' => 2000,
+                'previous_amount' => 1000,
+                'previous_year_bound_law44' => true,
+                'economic_destination_code' => 'R',
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['applied' => false]);
+        $this->assertFalse($this->conditionPassed($response->json('conditions'), 'not_exempt_destination'));
+    }
 }

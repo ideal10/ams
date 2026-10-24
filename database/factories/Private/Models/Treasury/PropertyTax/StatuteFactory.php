@@ -30,6 +30,7 @@ class StatuteFactory extends Factory
             'interest_start_year' => now()->year,
             'interest_start_month' => 1,
             'round_to_thousands' => false,
+            'applies_backlog' => false,
         ];
     }
 }

@@ -175,6 +175,17 @@ prefix in the class name itself):
 These represent distinct business outcomes. Do not collapse them into a generic
 document model unless the product explicitly chooses that abstraction.
 
+**Tracking who created a document.** `ClearanceCertificate` has a nullable
+`created_by` ULID column (FK to `private_users`), exposed via a `creator()`
+relation. `created_by` is the standard column name going forward for "which
+Private user created this record" on new tax-document models — prefer it over
+introducing another ad-hoc `<domain>_user_id` column (the older
+`AgreementPayment`/`PaymentReceipt`/`PayrollSheet` columns use `private_user_id`
+for historical reasons and are not being renamed). Don't rely on the Spatie
+Activitylog `causer_id` for this: it's an audit trail subject to
+`activitylog:clean` retention, not a durable business fact a document needs to
+keep rendering correctly (e.g. a PDF's "Procesado por" line).
+
 Assessments can appear in more than one tax document over time (a partial
 invoice, a later full invoice, an account statement, an agreement). This is
 already implemented as a shared polymorphic many-to-many pivot,
@@ -418,10 +429,15 @@ Caps:
     and `CalculationContext` rejects a previous assessment that is not
     `fiscal_year - 1`.
   - Neither applies without a positive previous amount, to new construction,
-    to the economic destinations listed in the cap's `values[1]` (default
+    or to the economic destinations listed in the cap's `values[1]` (default
     `['R', 'S']`, what v0.1 exempted; the law text names the lot types Q and R,
-    so this is meant to be edited as data), or to rural properties (type code
-    `'00'`) of 100 hectares or more (Ley 1995 art. 2 par. 7).
+    so this is meant to be edited as data).
+  - Law 1995 also skips rural properties (type code `'00'`) of 100 hectares or
+    more (Ley 1995 art. 2 par. 7); Law 44 still caps them.
+  - A statute with `applies_backlog` ("Aplica Rezago" in the UI) skips Law
+    1995's "Law 44 bound the previous year" requirement entirely, applying its
+    cap unconditionally (subject to the other guards) so arrears years that
+    were never capped can be caught up.
   - Caps run in ascending `priority` (Law 44 before Law 1995). See `gaps.md` §1
     for the v0.1 parity notes and `tests/Private/Unit` for the coverage.
 
@@ -656,7 +672,13 @@ endpoints; the service code in the field wins over the request's
 `ServiceCode`, and a code that is neither of the two means this entity does
 not collect it (`NO_RECORDS` on the query, a rejection on the notification).
 
-Whenever `Reference2` is not shaped like that — a plain consecutive, or
+Some agents send the service code and the consecutive split by a non-digit
+separator instead, e.g. `01-0000042` or `02 700001`. That form is read the
+same way, with the same rules: the code wins over `ServiceCode` and an
+unknown code is not collected. Only exactly two leading digits, a run of
+non-digits and digits to the end qualify; anything else is not a barcode.
+
+Whenever `Reference2` is not shaped like either form — a plain consecutive, or
 entirely absent (the `Reference1`-only "all of this owner's pending invoices"
 query mode) — there is no barcode to read a service code from, so the
 request's `ServiceCode` is required to pick the kind. A blank `ServiceCode`
