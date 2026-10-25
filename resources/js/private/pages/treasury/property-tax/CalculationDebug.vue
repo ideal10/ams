@@ -12,6 +12,7 @@ type YearReport = {
     error: string | null;
     record: Json;
     is_paid: boolean;
+    is_settled: boolean;
     versions: Array<{ id: string; created_at: string | null; paid_at: string | null; is_used: boolean }>;
     context: Json | null;
     totals: Record<string, string> | null;
@@ -118,6 +119,7 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2);
                 <span>
                     Vigencia {{ year.fiscal_year }}
                     <span v-if="year.is_paid" class="badge text-bg-success ms-2">Pagada</span>
+                    <span v-if="year.is_settled" class="badge text-bg-info ms-2">Saldada</span>
                     <span v-else class="badge text-bg-secondary ms-2">Pendiente</span>
                     <span v-if="year.status === 'error'" class="badge text-bg-danger ms-2">Error</span>
                     <span v-if="year.versions.length > 1" class="badge text-bg-info ms-2">

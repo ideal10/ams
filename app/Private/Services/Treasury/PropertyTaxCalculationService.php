@@ -101,7 +101,7 @@ class PropertyTaxCalculationService
         ?CarbonInterface $now,
     ): array {
         $records = $property->records()->newestVersionFirst()->get();
-        $unpaid_records = $records->whereNull('paid_at')->unique('fiscal_year')->keyBy('fiscal_year');
+        $unpaid_records = $records->filter->isOutstanding()->unique('fiscal_year')->keyBy('fiscal_year');
 
         $contexts = $unpaid_records
             ->map(fn (PropertyRecord $record) => $this->context_resolver->resolve(

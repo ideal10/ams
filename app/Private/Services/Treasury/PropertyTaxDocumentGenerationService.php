@@ -659,7 +659,7 @@ class PropertyTaxDocumentGenerationService
      *
      * @throws PropertyTaxCalculationException
      */
-    private function guardAgainstActiveAgreementOverlap(?string $propertyId, array $years): void
+    public function guardAgainstActiveAgreementOverlap(?string $propertyId, array $years): void
     {
         $overlappingYears = Agreement::query()
             ->where('property_id', $propertyId)

@@ -96,10 +96,12 @@ class PropertyTaxCalculationInspector
                 'error' => $errors[$year] ?? null,
                 'record' => $record->attributesToArray(),
                 'is_paid' => $record->paid_at !== null,
+                'is_settled' => $record->settled_at !== null,
                 'versions' => $versions[$year]->map(fn (PropertyRecord $version): array => [
                     'id' => $version->id,
                     'created_at' => $version->created_at?->toIso8601String(),
                     'paid_at' => $version->paid_at?->toIso8601String(),
+                    'settled_at' => $version->settled_at?->toIso8601String(),
                     'is_used' => $version->is($record),
                 ])->values()->all(),
                 'context' => $result !== null ? $this->contextToArray($result->context, $results[$year - 1] ?? null) : null,
