@@ -31,6 +31,7 @@ return [
                 'installments_total_mismatch' => 'La suma de las cuotas (:installments_total) no coincide con el total del acuerdo (:agreement_total).',
                 'notice_years_empty' => 'No se seleccionó ninguna vigencia fiscal para la factura persuasiva.',
                 'notice_years_not_consecutive' => 'Las vigencias fiscales seleccionadas deben ser consecutivas.',
+                'years_not_outstanding' => 'Las vigencias :years no tienen deuda pendiente (ya fueron pagadas, prescritas, exoneradas o declaradas exentas).',
                 'notice_years_not_latest' => 'Las vigencias fiscales seleccionadas deben iniciar en la vigencia más reciente con deuda pendiente.',
             ],
         ],

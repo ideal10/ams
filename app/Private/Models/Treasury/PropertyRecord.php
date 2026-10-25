@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
 
@@ -38,6 +39,10 @@ use Money\Money;
  * @property EconomicDestination|null $economic_destination The currently assigned economic destination.
  * @property int|null $economic_destination_id
  * @property CarbonInterface|null $paid_at
+ * @property CarbonInterface|null $settled_at When the debt ended without a payment (forgiveness, exoneration, exemption).
+ * @property string|null $settled_by_type
+ * @property string|null $settled_by_id
+ * @property Model|null $settled_by The document that settled this record, see PropertyRecordSettlementService.
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -59,6 +64,7 @@ class PropertyRecord extends Model
         'economic_destination_id',
         'rate_per_mille',
         'paid_at',
+        'settled_at',
     ];
 
     protected function casts(): array
@@ -67,6 +73,7 @@ class PropertyRecord extends Model
             'fiscal_year' => 'integer',
             'appraisal_value' => MoneyCast::class,
             'paid_at' => 'datetime',
+            'settled_at' => 'datetime',
         ];
     }
 
@@ -99,6 +106,15 @@ class PropertyRecord extends Model
         $query->whereIn('fiscal_year', $years);
     }
 
+    /**
+     * Records whose debt is still owed: neither paid nor settled.
+     */
+    #[Scope]
+    protected function outstanding(Builder $query): void
+    {
+        $query->whereNull('paid_at')->whereNull('settled_at');
+    }
+
     #[Scope]
     protected function latest(Builder $query): void
     {
@@ -118,6 +134,16 @@ class PropertyRecord extends Model
     public function economic_destination(): BelongsTo
     {
         return $this->belongsTo(EconomicDestination::class, 'economic_destination_id');
+    }
+
+    public function isOutstanding(): bool
+    {
+        return $this->paid_at === null && $this->settled_at === null;
+    }
+
+    public function settled_by(): MorphTo
+    {
+        return $this->morphTo('settled_by');
     }
 
     public function assessments(): HasMany

@@ -20,5 +20,8 @@ export type PropertyRecord = {
     property_type_id?: number;
     economic_destination_id?: number | null;
     paid_at?: string | null;
+    settled_at?: string | null;
+    settled_by_type?: string | null;
+    settled_by_id?: string | null;
 } & Timestamps &
     SoftDeletes;
