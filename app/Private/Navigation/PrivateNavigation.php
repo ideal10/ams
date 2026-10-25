@@ -24,6 +24,7 @@ class PrivateNavigation
             NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
             NavigationItem::link('agreements', $treasury.'agreements.index'),
             NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
+            NavigationItem::link('forgiveness', $treasury.'forgiveness.index'),
 
             NavigationItem::group('processes', [
                 NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),

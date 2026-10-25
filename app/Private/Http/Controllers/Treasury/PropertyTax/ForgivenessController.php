@@ -3,9 +3,10 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Services\Treasury\PropertyTaxSettlementDocumentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -22,13 +23,14 @@ class ForgivenessController extends Controller
     protected const ROUTE_PREFIX = 'private.treasury.properties.forgiveness';
 
     public function __construct(
-        protected PropertyTaxDocumentGenerationService $documentService
+        protected PropertyTaxSettlementDocumentService $settlementService
     ) {}
 
     public function index(?Property $property = null): Response
     {
         if ($property) {
             $forgiveness = $property->forgiveness()
+                ->with('creator:id,name')
                 ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
@@ -41,7 +43,7 @@ class ForgivenessController extends Controller
         }
 
         $forgiveness = Forgiveness::query()
-            ->with('property')
+            ->with(['property', 'creator:id,name'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -54,7 +56,10 @@ class ForgivenessController extends Controller
 
     public function create(Property $property): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create', ['property' => $property]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'property' => $property,
+            ...$this->outstandingYears($property),
+        ]);
     }
 
     public function store(Request $request, Property $property): RedirectResponse
@@ -62,20 +67,18 @@ class ForgivenessController extends Controller
         $validated = $request->validate([
             'years' => 'required|array|min:1',
             'years.*' => 'integer',
-            'reason' => 'required|string|max:255',
-            'resolution_number' => 'required|string|max:255',
-            'amount' => 'required|numeric|min:0.01',
             'document' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
         ]);
 
-        $forgiveness = $this->documentService->createForgivenessForProperty(
-            $property,
-            $validated['years'],
-            $validated['reason'],
-            $validated['resolution_number'],
-            $validated['amount'],
-            $request->file('document'),
-        );
+        try {
+            $forgiveness = $this->settlementService->createForgiveness(
+                $property,
+                $validated['years'],
+                $request->file('document'),
+            );
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $forgiveness]);
     }
@@ -84,7 +87,7 @@ class ForgivenessController extends Controller
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
-            'forgiveness' => $forgiveness,
+            'forgiveness' => $forgiveness->load(['creator:id,name', 'assessments' => fn ($query) => $query->orderBy('fiscal_year')]),
         ]);
     }
 
@@ -95,28 +98,44 @@ class ForgivenessController extends Controller
 
         return Pdf::view('pdf.treasury.property-tax.Forgiveness', [
             'property' => $property,
-            'forgiveness' => $forgiveness,
+            'forgiveness' => $forgiveness->load(['creator', 'assessments' => fn ($query) => $query->orderBy('fiscal_year')]),
             'latest_record' => $latestRecord,
             'main_owner' => $mainOwner,
         ])
             ->driver('dompdf')
-            ->name("condonacion-{$forgiveness->consecutive}.pdf")
+            ->name("prescripcion-{$forgiveness->consecutive}.pdf")
             ->toResponse($request);
     }
 
     public function downloadDocument(Property $property, Forgiveness $forgiveness): StreamedResponse
     {
+        abort_if($forgiveness->document_path === null, 404);
+
         return Storage::download($forgiveness->document_path, $forgiveness->document_filename);
     }
 
     public function trashedToggle(Property $property, Forgiveness $forgiveness): RedirectResponse
     {
-        if ($forgiveness->trashed()) {
-            $forgiveness->restore();
-        } else {
-            $forgiveness->delete();
+        try {
+            $forgiveness->trashed()
+                ? $this->settlementService->restore($forgiveness)
+                : $this->settlementService->annul($forgiveness);
+        } catch (PropertyTaxCalculationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
         return back();
+    }
+
+    /**
+     * @return array{outstandingYears: list<array<string, mixed>>, calculationError: string|null}
+     */
+    private function outstandingYears(Property $property): array
+    {
+        try {
+            return ['outstandingYears' => $this->settlementService->outstandingYears($property), 'calculationError' => null];
+        } catch (PropertyTaxCalculationException $e) {
+            return ['outstandingYears' => [], 'calculationError' => $e->getMessage()];
+        }
     }
 }

@@ -79,6 +79,10 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->only(['index']);
 
+        Route::resource('forgiveness', PropertyTax\ForgivenessController::class)
+            ->withTrashed()
+            ->only(['index']);
+
         Route::resource('properties.account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
