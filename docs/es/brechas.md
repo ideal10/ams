@@ -452,28 +452,64 @@ agregación.
 
 ### CERRADO — Condonación de deuda (Prescripción)
 
-**v0.1:** CRUD completo + importación + asientos contables vía
-`ContabilidadPrescripcion`.
+**v0.1:** CRUD sobre una instantánea JSON del estado de cuenta del predio; las
+vigencias seleccionadas se marcaban `pagado` (indistinguibles de las pagadas) y
+un comprobante tipo 18 se escribía directamente en Financiero. Sin regla de
+elegibilidad ni anulación.
 
-**v0.2 (cerrado 2026-07-20):** Implementación completa nativa de v0.2
-construida: modelo `Forgiveness` (`property_id` — no `invoice_id`; el propio
-v0.1 eliminó esa FK en una migración posterior a favor de una forma
-desacoplada — `years` json, `amount`, `resolution_number`, `consecutive`,
-`document_path`/`document_filename`), `ForgivenessController` (anidado bajo
-`properties.forgiveness`: index/create/store/show/download/downloadDocument/trashedToggle),
-páginas Vue, vista PDF. **Nuevo requisito más allá del comportamiento
-original de v0.1**: cada condonación ahora requiere un documento probatorio
-de auditoría cargado (PDF/imagen) al momento de la creación — las columnas
-son nulas a nivel de BD solo para que las filas migradas históricamente por
-DFU (que nunca tuvieron una) no violen una restricción. El comprobante
-contable (antes escrito directamente en `comprobante_cab`/`comprobante_det`
-de Financiero desde el controlador) ahora se envía mediante un endpoint del
-bridge dedicado (`api/forgiveness-vouchers.php` + servicio
-`FinancieroForgivenessVoucher`), no bloqueante.
-`PrescripcionController`/`ContabilidadPrescripcion` (el antiguo controlador
-legacy que referencia clases de modelo inexistentes,
-`routes/public/web.php:31-96`) permanecen como código muerto/comentado, sin
-tocar. Pruebas: `tests/Private/Feature/ForgivenessControllerTest.php`.
+**v0.2 (cerrado 2026-07-20, completado 2026-10-25):** `Forgiveness`
+(`property_tax_forgiveness`) creado mediante
+`PropertyTaxSettlementDocumentService::createForgiveness()`:
+
+- El personal selecciona vigencias pendientes de la liquidación del predio; el
+  monto es el total de las liquidaciones vinculadas
+  (`property_tax_assessments_documents`), nunca digitado.
+- La autoriza el documento soporte cargado (obligatorio); no hay motivo
+  digitado, y `resolution_number` solo se llena en filas importadas por
+  `migrate:dfu`. `created_by` registra al usuario responsable, y el registro de
+  auditoría cubre el documento y cada registro saldado.
+- Salda sus vigencias mediante `property_records.settled_by` (ver "Vigencias
+  saldadas" abajo), así que salen de toda pantalla de deuda. Anularla reabre
+  exactamente esas vigencias y reversa el comprobante; restaurarla las
+  verifica primero.
+- Se aplica el artículo 817 del Estatuto Tributario
+  (`PropertyTaxStatuteOfLimitations`): una vigencia prescribe cinco años
+  después del `interest_start_month` de su estatuto, y solo las vigencias que
+  cumplen ese plazo pueden incluirse en una prescripción.
+- Comprobante: tipo 18, una línea por vigencia y concepto, enviado por el job
+  en cola `PostSettlementVoucher` mediante `api/forgiveness-vouchers.php`
+  (reversa: `api/forgiveness-voucher-reversal.php`).
+
+El código muerto heredado `PrescripcionController`/`ContabilidadPrescripcion`/
+`pages_/Prescripcions` se eliminó. Pruebas: `ForgivenessControllerTest`,
+`PropertyRecordSettlementTest`.
+
+### CERRADO — Exoneraciones y exentos
+
+**v0.1:** no existían. Solo la pantalla legacy de Financiero
+`teso-exoneracionpredios.php` los tenía (tablas `tesoexoneracion[_det]`,
+`tesoexentos[_det]`; comprobantes 32 y 33), marcando `pago='S'` por vigencia;
+v0.1 importó esas vigencias como simple `pagado`.
+
+**v0.2 (2026-10-25):** un modelo `Exemption` (`property_tax_exemptions`) con un
+`ExemptionKind` (`exoneration` → comprobante 32, `exemption` → comprobante 33),
+mismo flujo que la prescripción sin la verificación del artículo 817: documento
+soporte, `created_by`, liquidaciones vinculadas, vigencias saldadas,
+comprobante reversible (`api/exemption-vouchers.php`), consecutivo por tipo.
+Solo vigencias completas, como la pantalla legacy (sin porcentaje ni rango).
+`migrate:dfu` importa las filas legacy activas mediante las credenciales legacy
+de Financiero del tenant y salda sus vigencias. Pruebas:
+`ExemptionControllerTest`.
+
+### Vigencias saldadas
+
+`property_records` tiene `settled_by` (morph) y `settled_at`. Una vigencia está
+pendiente solo si no está pagada (`paid_at`) ni saldada;
+`PropertyTaxCalculationService` y la verificación de deuda previa del descuento
+por incentivo usan esa regla. `PropertyRecordSettlementService` salda todas las
+versiones de una vigencia y solo reabre las que saldó un documento dado.
+`migrate:dfu` convierte las vigencias prescritas que v0.1 marcó `pagado` en
+vigencias saldadas.
 
 ---
 
@@ -577,8 +613,8 @@ casilla/campos de Nuvei en
 una referencia a `showNuvei()` en la página en cuarentena
 `resources/js/public/pages_/ImpuestoPredialUnificado.vue`, y una cadena
 hardcodeada `'Pago Nuvei'` en
-`app/Private/Helpers/Treasury/ContabilidadPrescripcion.php` (ligada al
-código legacy de condonación de deuda aún no migrado, §2). Limpiar esto
+`app/Private/Helpers/Treasury/ContabilidadPrescripcion.php` (eliminada con
+el resto del código muerto de prescripción, 2026-10-25). Limpiar esto
 cuando se trabaje en esas áreas, no como tareas independientes.
 
 ---
@@ -830,9 +866,10 @@ lados). Contexto de diseño completo:
   AMS (reservados para el trabajo de ICA).
 - **Aún sobre `Tenant::legacyDatabase()` crudo** (la Fase 3 del plan del
   bridge no está terminada): `PropertyTaxBarcodeService` (lee
-  `codigosbarras`), `PazYSalvoController`, `PrescripcionController`,
-  `PayrollSheetController`, `PredialTransactionContabilidad`,
-  `ContabilidadPrescripcion`. (El stub muerto `FinancieroPropertyTaxAssessmentStorage`
+  `codigosbarras`), `PazYSalvoController`, `PayrollSheetController`,
+  `PredialTransactionContabilidad`. (`PrescripcionController` y
+  `ContabilidadPrescripcion` eran código muerto y se eliminaron el
+  2026-10-25.) (El stub muerto `FinancieroPropertyTaxAssessmentStorage`
   se eliminó el 2026-10-13; su función la cumple ahora el espejo del bridge
   descrito abajo.) Estos
   se solapan con las brechas de certificado de paz y salvo y condonación de
@@ -1385,6 +1422,37 @@ una.
 
 ---
 
+## 12. Libro de Deuda — No Hay un Registro Central de Cómo Termina la Deuda (ABIERTO, 2026-10-25)
+
+**Brecha:** la deuda de una vigencia termina en varios lugares que nada une:
+`property_records.paid_at` (recibos de caja, pagos eCollect/Wompi, un acuerdo
+pagado por completo) y `property_records.settled_by` (prescripción,
+exoneración, exento). Cada causa es una marca en el registro más su propia
+tabla de documentos, así que no hay una única respuesta a "¿cómo, cuándo y por
+qué terminó la deuda de esta vigencia?" ni lugar para causas futuras
+(compensación, dación en pago, remisión, órdenes judiciales).
+
+Las marcas tampoco pueden representar:
+
+- **Pagos parciales** de una vigencia: está pagada por completo o no. Las
+  cuotas y abonos de un acuerdo solo llegan al registro cuando se paga todo el
+  acuerdo.
+- **Saldos tras un ajuste** de una deuda ya calculada: una corrección de avalúo
+  o de tarifa después de un pago deja un saldo a favor (pagado de más, saldo
+  negativo) o un cobro adicional (pagado de menos, saldo positivo) que hoy se
+  pierde o se recalcula a mano.
+
+**Dirección (aún sin diseñar):** un libro de movimientos de solo inserción por
+registro de predio (p. ej. `property_record_movements`: monto con signo,
+concepto, causa como vínculo polimórfico al recibo, pago, abono de acuerdo,
+prescripción, exención o ajuste, fecha, usuario), del que se derivan
+`paid_at`/`settled_at` y el saldo pendiente, y con el cálculo de deuda leyendo
+el saldo en lugar de las marcas. Fuera del alcance del trabajo de vigencias
+saldadas del 2026-10-25, que mantuvo deliberadamente `settled_by` como la única
+marca adicional para que el libro pueda reemplazar ambas más adelante.
+
+---
+
 ## Lista de Verificación de Prioridades
 
 ### Crítico para la corrección del cálculo
@@ -1440,7 +1508,11 @@ una.
 - [x] Implementar la condonación de deuda (Prescripción) — modelo →
   servicio → controlador → ruta — cerrado 2026-07-20, ver §2 (ahora requiere
   la carga de un documento probatorio de auditoría, más allá del
-  comportamiento original de v0.1)
+  comportamiento original de v0.1); salda sus vigencias, calcula su monto y
+  verifica el artículo 817 desde el 2026-10-25
+- [x] Implementar exoneraciones y exentos (solo existían en Financiero legacy)
+  — 2026-10-25, ver §2
+- [ ] Construir el libro centralizado de deuda (ver §12)
 - [x] Implementar la generación de invoice masivo / cuenta masiva —
   completamente implementado
 - [ ] Construir la UI Inertia de cara al personal para el dominio
@@ -1448,8 +1520,9 @@ una.
 - [ ] Migrar los sitios de llamada restantes de `Tenant::legacyDatabase()`
   fuera del acceso a BD legacy cruda hacia el bridge HTTP de Financiero
   (`PropertyTaxBarcodeService`, `PazYSalvoController`,
-  `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion` — ver §6)
+  `PayrollSheetController`, `PredialTransactionContabilidad` — ver §6;
+  `PrescripcionController` y `ContabilidadPrescripcion` eran código muerto y
+  se eliminaron el 2026-10-25)
 - [ ] Retirar el espejo `tesoliquidapredial*` moviendo sus lectores de Financiero hacia AMS (ver §6)
 - [x] Conectar `EconomicDestinationController` a una ruta — hecho, más se
   corrigió la relación/validación obsoleta `codes`, se agregó el trait

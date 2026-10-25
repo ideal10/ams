@@ -75,7 +75,8 @@ ambiguos:
 - `Invoice`;
 - `AccountStatement`;
 - `ClearanceCertificate`;
-- `Forgiveness`;
+- `Forgiveness` (prescripción);
+- `Exemption` (exoneración y exento, diferenciados por `ExemptionKind`);
 - `Agreement`, `AgreementInstallment`, `AgreementPayment`;
 - `AuthorizedInvoice`;
 - `PaymentReceipt`;
@@ -227,13 +228,13 @@ Al tocar código viejo, no renombrarlo todo solo porque el archivo está abierto
 Renombrar como parte de un límite de migración intencional.
 
 **Aceptable:**
-- mantener `PrescripcionController` temporalmente si la ruta/página aún es legacy;
-- construir el modelo `Forgiveness` (hoy un stub, ver `gaps.md` §2) al migrar
-  el comportamiento, en lugar de seguir extendiendo `PrescripcionController`
-  tal cual.
+- mantener un controlador legacy temporalmente mientras su ruta/página siga
+  siendo legacy, y eliminarlo cuando exista el reemplazo 0.2 (como se hizo con
+  `PrescripcionController` una vez `Forgiveness` saldó sus vigencias).
 
 **No aceptable:**
-- crear una feature 0.2 nueva bajo `Prescripcions` porque esa carpeta ya existe;
+- crear una feature 0.2 nueva bajo una carpeta legacy en español porque esa
+  carpeta ya existe;
 - agregar un servicio nuevo en inglés que retorne arrays con la forma de
   `Liquidacion::toArray()` salvo que la compatibilidad lo requiera.
 
