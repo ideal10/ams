@@ -84,7 +84,8 @@ explicit prefix where needed to stay unambiguous:
 - `Invoice`;
 - `AccountStatement`;
 - `ClearanceCertificate`;
-- `Forgiveness`;
+- `Forgiveness` (prescripción);
+- `Exemption` (exoneración and exento, told apart by `ExemptionKind`);
 - `Agreement`, `AgreementInstallment`, `AgreementPayment`;
 - `AuthorizedInvoice`;
 - `PaymentReceipt`;
@@ -266,15 +267,14 @@ Rename as part of an intentional migration boundary.
 
 Acceptable:
 
-- keep `PrescripcionController` temporarily if the route/page is still legacy;
-- build out the `Forgiveness` model (currently a stub, see `gaps.md` §2) when
-  migrating the behavior, rather than extending `PrescripcionController` in
-  place.
+- keep a legacy controller temporarily while its route/page is still legacy,
+  then delete it once the 0.2 replacement exists (as `PrescripcionController`
+  was once `Forgiveness` settled its years).
 
 Not acceptable:
 
-- create a new 0.2 feature under `Prescripcions` because that folder already
-  exists;
+- create a new 0.2 feature under a legacy Spanish folder because that folder
+  already exists;
 - add a new English service that returns arrays shaped like old
   `Liquidacion::toArray()` unless compatibility requires it.
 

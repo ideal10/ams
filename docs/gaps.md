@@ -318,22 +318,51 @@ already owns that data — same pattern as the existing `treasurer_name` lookup.
 
 ### CLOSED — Debt forgiveness (Prescripción)
 
-**v0.1:** Full CRUD + import + accounting entries via `ContabilidadPrescripcion`.
+**v0.1:** CRUD over a JSON snapshot of the property's statement; the selected vigencias were
+marked `pagado` (indistinguishable from paid years) and a type-18 voucher was written straight
+into Financiero. No eligibility rule, no annulment.
 
-**v0.2 (closed 2026-07-20):** Full v0.2-native implementation built: `Forgiveness` model
-(`property_id` — not `invoice_id`; v0.1 itself dropped that FK in a later migration in
-favor of a decoupled shape — `years` json, `amount`, `resolution_number`, `consecutive`,
-`document_path`/`document_filename`), `ForgivenessController` (nested under
-`properties.forgiveness`: index/create/store/show/download/downloadDocument/trashedToggle),
-Vue pages, PDF view. **New requirement beyond the original v0.1 behavior**: every forgiveness
-now requires an uploaded audit-proof document (PDF/image) at creation time — the columns are
-nullable at the DB level only so DFU-migrated historical rows (which never had one) don't
-violate a constraint. The accounting voucher (previously written directly into Financiero's
-`comprobante_cab`/`comprobante_det` from the controller) now pushes through a dedicated
-bridge endpoint (`api/forgiveness-vouchers.php` + `FinancieroForgivenessVoucher` service),
-non-blocking. `PrescripcionController`/`ContabilidadPrescripcion` (the old legacy controller
-referencing non-existent model classes, `routes/public/web.php:31-96`) remain dead/commented-out
-code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
+**v0.2 (closed 2026-07-20, completed 2026-10-25):** `Forgiveness` (`property_tax_forgiveness`)
+created through `PropertyTaxSettlementDocumentService::createForgiveness()`:
+
+- Staff select outstanding years from the property's liquidation; the amount is the total of
+  the linked assessments (`property_tax_assessments_documents`), never typed.
+- Authorized by the uploaded proof document (required); there is no typed reason, and
+  `resolution_number` is only filled for rows imported by `migrate:dfu`. `created_by` records
+  the responsible user, and the activity log audits the document and every settled record.
+- Settles its years through `property_records.settled_by` (see "Settled years" below), so they
+  leave every debt screen. Annulling reopens exactly those years and reverses the voucher;
+  restoring re-checks them first.
+- Estatuto Tributario art. 817 is enforced (`PropertyTaxStatuteOfLimitations`): a year
+  prescribes five years after its statute's `interest_start_month`, and only prescribed years
+  can be forgiven.
+- Voucher: type 18, one line per year and concept, posted by the queued `PostSettlementVoucher`
+  job through `api/forgiveness-vouchers.php` (reversal: `api/forgiveness-voucher-reversal.php`).
+
+The dead `PrescripcionController`/`ContabilidadPrescripcion`/`pages_/Prescripcions` carry-over
+was deleted. Tests: `ForgivenessControllerTest`, `PropertyRecordSettlementTest`.
+
+### CLOSED — Exoneraciones and exentos
+
+**v0.1:** none. Only the legacy Financiero screen `teso-exoneracionpredios.php` had them
+(tables `tesoexoneracion[_det]`, `tesoexentos[_det]`; vouchers 32 and 33), setting
+`pago='S'` per vigencia; v0.1 imported those years as plain `pagado`.
+
+**v0.2 (2026-10-25):** one `Exemption` model (`property_tax_exemptions`) with an
+`ExemptionKind` (`exoneration` → voucher 32, `exemption` → voucher 33), same flow as
+forgiveness without the art. 817 check: proof document, `created_by`, linked assessments,
+settled years, reversible voucher (`api/exemption-vouchers.php`), consecutive per kind.
+Whole years only, as the legacy screen did (no percentage or range). `migrate:dfu` imports
+the active legacy rows through the tenant's legacy Financiero credentials and settles their
+years. Tests: `ExemptionControllerTest`.
+
+### Settled years
+
+`property_records` has `settled_by` (morph) and `settled_at`. A year is outstanding only when
+it is neither paid (`paid_at`) nor settled; `PropertyTaxCalculationService` and the
+incentive-discount prior-debt check use that rule. `PropertyRecordSettlementService` settles
+every version of a year and only reopens the years a given document settled. `migrate:dfu`
+turns v0.1's `pagado` prescribed years into settled ones.
 
 ---
 
@@ -382,7 +411,7 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 **v0.2 (verified/finished 2026-07-20):** Nuvei is intentionally dropped. `NuveiController`/`NuveiWebhookController` no longer exist in the codebase (already gone, this report's earlier "should be removed" phrasing was stale). Found and removed the remaining live dead code that presented Nuvei as a selectable option despite no backend implementation: `NuveiPaymentProcessor` type + `nuvei` field/defaults in `resources/js/shared/types/PaymentProcessors.ts`, the Nuvei checkbox/fields block in `resources/js/admin/pages/tenants/TenantForm.vue`, the `nuvei: null` initializers in `Create.vue`, and the unused `nuvei` block in `config/services.php`.
 
-**Remaining minor traces (not touched — out of scope of this cleanup):** a `showNuvei()` reference in the quarantined `resources/js/public/pages_/ImpuestoPredialUnificado.vue`, and a hardcoded `'Pago Nuvei'` string in `app/Private/Helpers/Treasury/ContabilidadPrescripcion.php` (tied to the still-unmigrated debt-forgiveness legacy code, §2). Clean these up when those areas are worked on, not as standalone tasks.
+**Remaining minor traces (not touched — out of scope of this cleanup):** a `showNuvei()` reference in the quarantined `resources/js/public/pages_/ImpuestoPredialUnificado.vue`, and a hardcoded `'Pago Nuvei'` string in `app/Private/Helpers/Treasury/ContabilidadPrescripcion.php` (deleted with the rest of the dead prescripción code, 2026-10-25). Clean these up when those areas are worked on, not as standalone tasks.
 
 ---
 
@@ -524,8 +553,9 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   posts it from the queued `PostElectronicPaymentVoucher` job;
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
-  not finished): `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`. (The dead
+  not finished): `PazYSalvoController`, `PayrollSheetController`,
+  `PredialTransactionContabilidad`. (`PrescripcionController` and
+  `ContabilidadPrescripcion` were dead and deleted 2026-10-25.) (The dead
   `FinancieroPropertyTaxAssessmentStorage` stub was deleted 2026-10-13; its job is
   now done by the bridge mirror below.) These overlap with the still-open
   clearance-certificate and debt-forgiveness gaps above — migrating them off
@@ -1024,6 +1054,32 @@ password and **cannot log in** until one is set.
 
 ---
 
+## 12. Debt Ledger — No Central Record of How Debt Ends (OPEN, 2026-10-25)
+
+**Gap:** a fiscal year's debt ends in several places that nothing ties together:
+`property_records.paid_at` (cash-desk receipts, eCollect/Wompi payments, a fully paid
+agreement) and `property_records.settled_by` (forgiveness, exoneración, exento). Each cause is
+a flag on the record plus its own document table, so there is no single answer to "how, when
+and by what did this year's debt end?" and no place for future causes (compensación, dación en
+pago, remisión, court orders).
+
+The flags also cannot represent:
+
+- **Partial payments** on a year: a year is either fully paid or not. Agreement installments
+  and abonos only reach the record when the whole agreement is paid.
+- **Balances after an adjustment** of a previously calculated debt: an appraisal or rate
+  correction after a payment leaves a credit (overpaid, negative balance) or an extra charge
+  (underpaid, positive balance) that today is lost or recomputed by hand.
+
+**Direction (not designed yet):** an append-only ledger of movements per property record
+(e.g. `property_record_movements`: signed amount, concept, cause as a polymorphic link to the
+receipt, payment, agreement payment, forgiveness, exemption or adjustment, date, user), with
+`paid_at`/`settled_at` and the outstanding balance derived from it, and the debt calculation
+reading the balance instead of the flags. Out of scope of the 2026-10-25 settlement work, which
+deliberately kept `settled_by` as the single extra flag so the ledger can replace both later.
+
+---
+
 ## Priority Checklist
 
 ### Critical for calculation correctness
@@ -1048,10 +1104,12 @@ password and **cannot log in** until one is set.
 - [x] Remove legacy `FacturaMasivaController` and `CarteraPredialController` — already gone from this codebase
 - [x] Confirm whether v0.1's plain mass-invoice-generation behavior was intentionally folded into `PersuasiveInvoiceGenerationController` — confirmed intentional, not a gap
 - [x] Rebuild persuasion invoice (cobro persuasivo) per v0.2 patterns — `PersuasiveInvoice` + `PersuasiveInvoiceGenerationController` + `LegalNotificationController`
-- [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior)
+- [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior); settles its years, computes its amount and checks art. 817 since 2026-10-25
+- [x] Implement exoneraciones and exentos (legacy Financiero only) — 2026-10-25, see §2
+- [ ] Build the centralized debt ledger (see §12)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PayrollSheetController` — see §6; `PrescripcionController` and `ContabilidadPrescripcion` were dead and deleted 2026-10-25). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
 - [ ] Retire the `tesoliquidapredial*` mirror by moving its Financiero readers onto AMS (see §6).
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 

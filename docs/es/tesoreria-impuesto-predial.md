@@ -48,8 +48,13 @@ Campos importantes:
 ```
 fiscal_year, address, appraisal_value, stratum,
 hectares, square_meters, built_area,
-property_id, property_type_id, economic_destination_code_id
+property_id, property_type_id, economic_destination_code_id,
+paid_at, settled_at, settled_by_type, settled_by_id
 ```
+
+`paid_at` se llena cuando un pago cubre la vigencia; `settled_at`/`settled_by`
+cuando su deuda terminó sin pago (ver "Vigencias Saldadas"). El scope
+`outstanding` devuelve las vigencias ni pagadas ni saldadas.
 
 Usar `PropertyRecord` como fuente para el cálculo anual del impuesto predial.
 No reconstruir la separación vieja entre `PredioInformacion`, `Avaluo` y
@@ -109,7 +114,8 @@ prefijo `PropertyTax` en el nombre de clase mismo):
 - `AccountStatement`;
 - `Invoice`;
 - `ClearanceCertificate` (stub — ver `gaps.md` §2);
-- `Forgiveness` (stub — ver `gaps.md` §2);
+- `Forgiveness` (prescripción) y `Exemption` (exoneración / exento), ver
+  "Vigencias Saldadas" abajo;
 - `MassAccountStatementGeneration`;
 - `PersuasiveInvoice`/`PersuasiveInvoiceGeneration`;
 - `AuthorizedInvoice` (factura excepcional que reutiliza los avalúos de un
@@ -439,7 +445,8 @@ todos menos uno están cerrados — ver `gaps.md` §1 para el detalle a nivel de
 archivo de cada uno:
 
 - las vigencias fiscales pagadas se omiten en v0.1 vía `pagado` —
-  **cerrado** (`resolveContexts()` filtra con `whereNull('paid_at')`);
+  **cerrado** (`calculateResults()` conserva solo las vigencias
+  `PropertyRecord::isOutstanding()`, es decir ni pagadas ni saldadas);
 - v0.1 detecta deuda del año anterior para decidir si se permiten los
   descuentos de incentivo del año actual — **cerrado**
   (`hasPriorDebtBlockingIncentiveDiscount()`);
@@ -535,6 +542,35 @@ adaptador de solo lectura sobre la base de datos del sistema Financiero
   diariamente en `routes/console.php`) hace soft-delete de facturas sin
   pagar pasada su fecha de vencimiento — ya no pueden pagarse y dejan de
   bloquear la regeneración.
+
+### Vigencias Saldadas (Prescripción, Exoneración, Exento)
+
+La deuda de una vigencia puede terminar sin pago.
+`PropertyTaxSettlementDocumentService` crea los dos documentos que lo hacen:
+`Forgiveness` (prescripción, comprobante 18 en Financiero) y `Exemption`
+(`ExemptionKind::EXONERATION`, comprobante 32, o `EXEMPTION`, comprobante 33):
+
+- el personal selecciona vigencias pendientes; el documento vincula sus
+  liquidaciones persistidas y su `amount` es el total de ellas;
+- lo autoriza un documento soporte cargado (sin resolución ni motivo
+  digitados; `resolution_number` solo existe en filas importadas por
+  `migrate:dfu`), y `created_by` registra quién lo hizo;
+- `PropertyRecordSettlementService` apunta todas las versiones de los
+  registros de esas vigencias al documento (`settled_by`, `settled_at`); la
+  vigencia debe estar pendiente y no estar en una factura pendiente ni en un
+  acuerdo vigente;
+- anular (trashed toggle) reabre solo las vigencias que saldó ese documento y
+  encola la reversa del comprobante; restaurar vuelve a verificarlas;
+- el comprobante se envía por vigencia y concepto mediante el job en cola
+  `PostSettlementVoucher`.
+
+El artículo 817 del Estatuto Tributario aplica solo a la prescripción y es
+obligatorio: `PropertyTaxStatuteOfLimitations` considera prescrita una vigencia
+cinco años después del `interest_start_month` de su estatuto (1 de enero si no
+está definido), y una prescripción solo puede incluir vigencias prescritas.
+
+Pagos y saldos siguen siendo marcas separadas; `gaps.md` §12 registra el libro
+centralizado de deuda que debe reemplazarlas.
 
 ### Reglas de la Factura de Cobro Persuasivo
 
