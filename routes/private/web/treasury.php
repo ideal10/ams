@@ -83,6 +83,10 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->only(['index']);
 
+        Route::resource('exemptions', PropertyTax\ExemptionController::class)
+            ->withTrashed()
+            ->only(['index']);
+
         Route::resource('properties.account_statements', PropertyTax\AccountStatementController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
@@ -148,6 +152,19 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('properties/{property}/forgiveness/{forgiveness}/document/download', [PropertyTax\ForgivenessController::class, 'downloadDocument'])
             ->withTrashed()
             ->name('properties.forgiveness.document.download');
+
+        Route::resource('properties.exemptions', PropertyTax\ExemptionController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show']);
+        Route::patch('properties/{property}/exemptions/{exemption}/trashed_toggle', [PropertyTax\ExemptionController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.exemptions.trashed_toggle');
+        Route::get('properties/{property}/exemptions/{exemption}/download', [PropertyTax\ExemptionController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.exemptions.download');
+        Route::get('properties/{property}/exemptions/{exemption}/document/download', [PropertyTax\ExemptionController::class, 'downloadDocument'])
+            ->withTrashed()
+            ->name('properties.exemptions.document.download');
 
         Route::get('persuasive_invoices', [PropertyTax\PersuasiveInvoiceController::class, 'index'])
             ->name('persuasive_invoices.index');
