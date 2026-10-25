@@ -33,8 +33,7 @@
                 <p class="fs-2" style="text-align: justify; text-align-last: justify;">
                     Que, el predio identificado con número de cédula catastral
                     {{ $property->cadastral_code }}, a nombre de {{ $main_owner?->name }} con número
-                    de documento {{ $main_owner?->identification_number }}
-                    @if($owners->count() > 1) y OTROS @endif,
+                    de documento {{ $main_owner?->identification_number }}{{ $owners->count() > 1 ? ' y OTROS' : '' }},
                     denominado
                     {{ $latest_record?->address }}, con una extensión de {{ $latest_record?->hectares }}
                     hectáreas, {{ $latest_record?->square_meters }} metros y {{ $latest_record?->built_area }}

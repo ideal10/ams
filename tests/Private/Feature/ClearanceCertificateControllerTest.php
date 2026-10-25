@@ -314,6 +314,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->assertStringContainsString('NOTA: El predio No. '.$property->cadastral_code.' tiene 2 propietarios', $html);
         $this->assertStringContainsString('222 - Ana Gómez', $html);
+        $this->assertStringContainsString('111 y OTROS,', $html);
     }
 
     public function test_the_certificate_pdf_omits_the_owners_note_for_a_single_owner(): void
