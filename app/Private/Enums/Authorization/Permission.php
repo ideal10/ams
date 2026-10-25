@@ -57,6 +57,11 @@ enum Permission: string
     case ForgivenessDelete = 'treasury.forgiveness.delete';
     case ForgivenessDownload = 'treasury.forgiveness.download';
 
+    case ExemptionsView = 'treasury.exemptions.view';
+    case ExemptionsCreate = 'treasury.exemptions.create';
+    case ExemptionsDelete = 'treasury.exemptions.delete';
+    case ExemptionsDownload = 'treasury.exemptions.download';
+
     case PersuasiveInvoicesView = 'treasury.persuasive_invoices.view';
     case PersuasiveInvoicesCreate = 'treasury.persuasive_invoices.create';
     case PersuasiveInvoicesDelete = 'treasury.persuasive_invoices.delete';

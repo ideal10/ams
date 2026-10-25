@@ -72,6 +72,7 @@ class RoutePermissionMap
             self::documents($t.'clearance_certificates', Permission::ClearanceCertificatesView, Permission::ClearanceCertificatesCreate, Permission::ClearanceCertificatesDelete, [], Permission::ClearanceCertificatesDownload, nested: true),
             self::documents($t.'authorized_invoices', Permission::AuthorizedInvoicesView, Permission::AuthorizedInvoicesCreate, Permission::AuthorizedInvoicesDelete, [], Permission::AuthorizedInvoicesDownload, nested: true),
             self::documents($t.'forgiveness', Permission::ForgivenessView, Permission::ForgivenessCreate, Permission::ForgivenessDelete, [], Permission::ForgivenessDownload, nested: true, extraDownloads: ['document.download']),
+            self::documents($t.'exemptions', Permission::ExemptionsView, Permission::ExemptionsCreate, Permission::ExemptionsDelete, [], Permission::ExemptionsDownload, nested: true, extraDownloads: ['document.download']),
             self::documents($t.'persuasive_invoices', Permission::PersuasiveInvoicesView, Permission::PersuasiveInvoicesCreate, Permission::PersuasiveInvoicesDelete, [], Permission::PersuasiveInvoicesDownload, nested: true, extraDownloads: ['word']),
             self::documents($t.'agreements', Permission::AgreementsView, Permission::AgreementsCreate, null, [], Permission::AgreementsDownload, nested: true, extraDownloads: ['export']),
             [
