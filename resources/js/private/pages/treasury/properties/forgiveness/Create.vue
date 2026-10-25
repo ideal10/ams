@@ -1,71 +1,72 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
-import TextInput from '@/private/components/forms/inputs/TextInput.vue';
+import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
+import OutstandingYearsSelector from '@/private/components/property/OutstandingYearsSelector.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import type { Property } from '@/private/types/treasury/Property';
+import type { OutstandingYear } from '@/private/types/treasury/OutstandingYear';
 
-const { property } = defineProps<{
+const { property, outstandingYears } = defineProps<{
     property: Property;
+    outstandingYears: OutstandingYear[];
+    calculationError: string | null;
 }>();
 
+const page = usePage<{ errors: Record<string, string> }>();
+
 const form = useForm({
-    years: '' as string,
-    reason: '',
-    resolution_number: '',
-    amount: null as number | null,
+    years: outstandingYears.filter((year) => year.prescribed).map((year) => year.fiscal_year),
     document: null as File | null,
 });
 
-function submit() {
-    form.transform((data) => ({
-        ...data,
-        years: data.years
-            .split(',')
-            .map((year: string) => year.trim())
-            .filter((year: string) => year !== '')
-            .map(Number),
-    })).post(store(property).url);
-}
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Registrar Condonación" :form="form" @submit="submit">
+    <FormPage
+        :layout="PropertyTax"
+        title="Registrar Prescripción"
+        :form="form"
+        :submit-disabled="form.years.length === 0"
+        @submit="form.post(store(property).url)"
+    >
         <div class="alert alert-info">
-            <strong>Registrar condonación de deuda predial para el predio {{ property.cadastral_code }}</strong>
+            <strong>Prescripción de deuda predial para el predio {{ property.cadastral_code }}</strong>
+            <p class="mb-0 small">
+                Solo se pueden prescribir las vigencias que cumplen los cinco años del artículo 817 del Estatuto
+                Tributario. El monto se calcula con la liquidación vigente de cada año.
+            </p>
         </div>
 
+        <ErrorAlert v-if="calculationError" :message="calculationError" :dismissible="false"></ErrorAlert>
+        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
+        <ErrorAlert v-if="form.errors.years" :key="form.errors.years" :message="form.errors.years"></ErrorAlert>
+
+        <div v-if="outstandingYears.length === 0 && !calculationError" class="alert alert-secondary">
+            El predio no tiene vigencias con deuda pendiente.
+        </div>
+
+        <OutstandingYearsSelector v-else v-model="form.years" :years="outstandingYears" require-prescription class="mb-3"></OutstandingYearsSelector>
+
         <FormSection>
-            <FormField id="years" label="Vigencias (separadas por coma)" :error="form.errors.years">
-                <TextInput id="years" v-model="form.years" placeholder="2023, 2024"></TextInput>
-            </FormField>
-
-            <FormField id="amount" label="Monto condonado" :error="form.errors.amount">
-                <input id="amount" type="number" step="0.01" class="form-control form-control-sm"
-                    :class="{ 'is-invalid': form.errors.amount }" v-model.number="form.amount">
-            </FormField>
-
-            <FormField id="resolution_number" label="Número de resolución" :error="form.errors.resolution_number">
-                <TextInput id="resolution_number" v-model="form.resolution_number"></TextInput>
-            </FormField>
-
-            <FormField id="reason" label="Motivo" :error="form.errors.reason" :span="3">
-                <textarea id="reason" class="form-control" :class="{ 'is-invalid': form.errors.reason }"
-                    v-model="form.reason"></textarea>
-            </FormField>
-
             <FormField
                 id="document"
-                label="Documento soporte (obligatorio)"
+                label="Documento soporte"
                 :error="form.errors.document"
-                hint="Resolución u otro documento que soporte la condonación (PDF o imagen, máx. 10 MB)."
+                hint="Resolución o acto administrativo que autoriza la prescripción (PDF o imagen, máx. 10 MB)."
+                required
             >
-                <input id="document" type="file" class="form-control form-control-sm"
+                <input
+                    id="document"
+                    type="file"
+                    class="form-control form-control-sm"
                     :class="{ 'is-invalid': form.errors.document }"
-                    @input="form.document = ($event.target as HTMLInputElement).files?.[0] ?? null">
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    @input="form.document = ($event.target as HTMLInputElement).files?.[0] ?? null"
+                >
             </FormField>
         </FormSection>
     </FormPage>

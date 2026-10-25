@@ -3059,7 +3059,6 @@ class MigrateDFU extends Command
             $inserts[] = [
                 'id' => $this->stableId('property_tax_forgiveness', ['consecutive' => $row->id]),
                 'property_id' => $predioId !== null ? ($this->predioIdMap[(string) $predioId] ?? null) : null,
-                'reason' => $row->resolucion,
                 'years' => $years !== [] ? json_encode($years) : null,
                 'amount' => $data['totales']['liquidacion'] ?? null,
                 'resolution_number' => $row->resolucion,

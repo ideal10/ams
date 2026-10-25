@@ -15,15 +15,12 @@ use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
-use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -888,37 +885,5 @@ class PropertyTaxDocumentGenerationService
             ->get()
             ->unique('identification_number')
             ->values();
-    }
-
-    /**
-     * @param  array<int>  $years
-     */
-    public function createForgivenessForProperty(
-        Property $property,
-        array $years,
-        string $reason,
-        string $resolutionNumber,
-        float $amount,
-        UploadedFile $document,
-    ): Forgiveness {
-        $documentPath = $document->store('forgiveness-proofs');
-
-        $forgiveness = DB::transaction(function () use ($property, $years, $reason, $resolutionNumber, $amount, $document, $documentPath) {
-            return Forgiveness::create([
-                'property_id' => $property->id,
-                'years' => $years,
-                'reason' => $reason,
-                'resolution_number' => $resolutionNumber,
-                'amount' => $amount,
-                'consecutive' => Forgiveness::nextConsecutive(),
-                'document_path' => $documentPath,
-                'document_filename' => $document->getClientOriginalName(),
-                'ip' => request()?->ip(),
-            ]);
-        });
-
-        app(FinancieroForgivenessVoucher::class)->post($forgiveness, $property);
-
-        return $forgiveness;
     }
 }

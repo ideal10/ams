@@ -1,14 +1,22 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { Property } from '@/private/types/treasury/Property';
+import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxForgiveness = {
     id?: string;
     property_id?: string | null;
-    reason?: string;
+    property?: Property | null;
     years?: Array<number>;
     amount?: number;
     resolution_number?: string | null;
     consecutive?: number;
     document_path?: string | null;
     document_filename?: string | null;
+    created_by?: string | null;
+    creator?: { id: string; name: string } | null;
+    assessments?: Array<PropertyTaxAssessment>;
+    financiero_voucher_number?: number | null;
+    financiero_synced_at?: string | null;
+    financiero_sync_error?: string | null;
 } & Timestamps & SoftDeletes;

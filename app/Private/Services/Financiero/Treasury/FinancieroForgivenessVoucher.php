@@ -2,30 +2,50 @@
 
 namespace App\Private\Services\Financiero\Treasury;
 
-use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Services\Financiero\FinancieroApiClient;
 use App\Private\Support\Money\MoneyFactory;
-use Illuminate\Support\Facades\Log;
-use Throwable;
+use Illuminate\Http\Client\RequestException;
 
 /**
- * Non-blocking push of a forgiveness's accounting voucher into Financiero,
- * which remains the system of record for treasury accounting entries.
+ * Books a forgiveness (prescripción, legacy voucher type 18) in Financiero, which
+ * remains the system of record for treasury accounting: one line per forgiven
+ * fiscal year and concept, from the assessments the forgiveness is linked to.
+ *
+ * Both calls are idempotent on the forgiveness consecutive, so queue retries are safe.
  */
 class FinancieroForgivenessVoucher
 {
-    public function post(Forgiveness $forgiveness, Property $property): void
+    /**
+     * @return array{numerotipo?: int, already_processed?: bool}
+     *
+     * @throws RequestException
+     */
+    public function post(Forgiveness $forgiveness): array
     {
-        try {
-            app(FinancieroApiClient::class)->post('/forgiveness-vouchers', [
-                'codigo_catastro' => $property->cadastral_code,
-                'resolution_number' => $forgiveness->resolution_number,
-                'years' => $forgiveness->years,
-                'amount' => MoneyFactory::toWholeUnitDecimalString($forgiveness->amount),
-            ]);
-        } catch (Throwable $e) {
-            Log::error('FinancieroForgivenessVoucher post exception: '.$e->getMessage());
-        }
+        $property = $forgiveness->property;
+
+        return app(FinancieroApiClient::class)->post('/forgiveness-vouchers', [
+            'forgiveness_consecutive' => $forgiveness->consecutive,
+            'codigo_catastro' => $property?->cadastral_code,
+            'owner_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
+            'date' => $forgiveness->created_at->format('Y-m-d'),
+            'amount' => MoneyFactory::toWholeUnitDecimalString($forgiveness->amount ?? MoneyFactory::zero()),
+            'assessments' => FinancieroElectronicPaymentVoucher::assessmentsPayload(
+                $forgiveness->assessments()->with('details')->orderBy('fiscal_year')->get(),
+            ),
+        ]);
+    }
+
+    /**
+     * @return array{ok?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
+     *
+     * @throws RequestException
+     */
+    public function reverse(Forgiveness $forgiveness): array
+    {
+        return app(FinancieroApiClient::class)->post('/forgiveness-voucher-reversal', [
+            'forgiveness_consecutive' => $forgiveness->consecutive,
+        ]);
     }
 }

@@ -29,8 +29,6 @@ class PropertyRecordSettlementTest extends TenantTestCase
         return Forgiveness::create([
             'property_id' => $property->id,
             'years' => [2018],
-            'reason' => 'Prescripción',
-            'resolution_number' => 'RES-1',
             'amount' => 100,
             'consecutive' => Forgiveness::nextConsecutive(),
         ]);
