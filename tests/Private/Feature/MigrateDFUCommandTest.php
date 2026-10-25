@@ -5,6 +5,8 @@ namespace Tests\Private\Feature;
 use App\Console\Commands\MigrateDFU;
 use App\Models\Tenant;
 use App\Private\Models\PrivateUser;
+use App\Private\Models\Treasury\PropertyTax\Exemption;
+use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
@@ -2030,6 +2032,134 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->assertSame([5217], DB::table('property_tax_clearance_certificates')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
         $this->assertSame([605], DB::table('property_tax_forgiveness')->pluck('consecutive')->map(fn ($n) => (int) $n)->all());
+    }
+
+    public function test_forgiven_years_are_settled_by_the_forgiveness_instead_of_paid(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('predio_avaluos')->where('id', 1)->update(['pagado' => 1]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $forgiveness = DB::table('property_tax_forgiveness')->first();
+        $record = DB::table('property_records')->where('fiscal_year', 2026)->first();
+        $this->assertNull($record->paid_at, 'v0.1 recorded the prescribed year as paid; it was settled, not paid');
+        $this->assertSame(Forgiveness::class, $record->settled_by_type);
+        $this->assertSame($forgiveness->id, $record->settled_by_id);
+        $this->assertNotNull($record->settled_at);
+    }
+
+    public function test_an_annulled_forgiveness_settles_nothing(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('prescripcions')->where('id', 1)->update(['deleted_at' => now()]);
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(0, DB::table('property_records')->whereNotNull('settled_by_id')->count());
+    }
+
+    public function test_legacy_exemptions_are_imported_from_financiero_and_settle_their_years(): void
+    {
+        $this->seedFullSourceData();
+        $this->src()->table('predio_avaluos')->where('id', 1)->update(['pagado' => 1]);
+        $this->src()->table('prescripcions')->delete();
+        $this->useLegacyFinancieroDatabase(function (Connection $legacy): void {
+            $legacy->table('tesoexoneracion')->insert([
+                ['id' => 7, 'fecha' => '2025-03-10', 'resolucion' => 'Acuerdo 12 de 2025', 'cedulacatastral' => '01-02-0001-0000-000', 'estado' => 'S'],
+                ['id' => 8, 'fecha' => '2025-04-01', 'resolucion' => 'Anulada', 'cedulacatastral' => '01-02-0001-0000-000', 'estado' => 'N'],
+            ]);
+            $legacy->table('tesoexoneracion_det')->insert([
+                ['fecha' => '2025-03-10', 'cedulacatastral' => '01-02-0001-0000-000', 'estado' => 'S', 'vigencia' => 2026, 'detalle' => 'EXONERACION PREDIAL', 'valor' => 100],
+                ['fecha' => '2025-04-01', 'cedulacatastral' => '01-02-0001-0000-000', 'estado' => 'N', 'vigencia' => 2025, 'detalle' => 'EXONERACION PREDIAL', 'valor' => 100],
+            ]);
+            $legacy->table('tesoexentos')->insert([
+                ['id' => 3, 'fecha' => '2024-01-20', 'resolucion' => '', 'cedulacatastral' => '99-99-9999-0000-000', 'estado' => 'S'],
+            ]);
+            $legacy->table('tesoexentos_det')->insert([
+                ['id_cab' => 3, 'fecha' => '2024-01-20', 'cedulacatastral' => '99-99-9999-0000-000', 'estado' => 'S', 'vigencia' => 2024, 'detalle' => 'EXENTO PREDIAL', 'avaluo' => 100],
+            ]);
+        });
+
+        // The exento without a matching property is a warning, so the run ends WARN.
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(2);
+
+        $exemption = DB::table('property_tax_exemptions')->sole();
+        $this->assertSame('exoneration', $exemption->kind);
+        $this->assertSame(7, (int) $exemption->consecutive);
+        $this->assertSame('Acuerdo 12 de 2025', $exemption->resolution_number);
+        $this->assertNull($exemption->document_path);
+
+        $record = DB::table('property_records')->where('fiscal_year', 2026)->first();
+        $this->assertNull($record->paid_at, 'legacy recorded the exonerated year as paid; it was settled, not paid');
+        $this->assertSame(Exemption::class, $record->settled_by_type);
+        $this->assertSame($exemption->id, $record->settled_by_id);
+        $this->assertSame([2026], Exemption::findOrFail($exemption->id)->years, 'imported rows have no assessments, so years come from the settled records');
+        $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'tesoexentos')->count(), 'the exento without a matching property is reported');
+    }
+
+    public function test_legacy_exemptions_are_skipped_without_financiero_credentials(): void
+    {
+        $this->seedFullSourceData();
+
+        $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
+
+        $this->assertSame(0, DB::table('property_tax_exemptions')->count());
+        $this->assertSame(0, DB::table('dfu_migration_log')->where('entity', 'property_tax_exemptions')->count(), 'a tenant without legacy credentials is the default, not a warning');
+    }
+
+    /**
+     * Points the tenant's legacy Financiero credentials at a SQLite file
+     * holding the legacy exemption tables.
+     *
+     * @param  callable(Connection): void  $seed
+     */
+    private function useLegacyFinancieroDatabase(callable $seed): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'financiero');
+        $this->beforeApplicationDestroyed(fn () => @unlink($path));
+
+        $this->tenant->update(['legacy_database_credentials' => [
+            'driver' => 'sqlite',
+            'database' => $path,
+            'prefix' => '',
+            'foreign_key_constraints' => false,
+        ]]);
+
+        $legacy = $this->tenant->legacyDatabase();
+        $schema = $legacy->getSchemaBuilder();
+
+        foreach (['tesoexoneracion', 'tesoexentos'] as $header) {
+            $schema->create($header, function (Blueprint $table) {
+                $table->integer('id');
+                $table->date('fecha');
+                $table->string('resolucion')->nullable();
+                $table->string('cedulacatastral');
+                $table->string('estado', 1);
+            });
+        }
+
+        $schema->create('tesoexoneracion_det', function (Blueprint $table) {
+            $table->date('fecha');
+            $table->string('cedulacatastral');
+            $table->string('estado', 1);
+            $table->integer('vigencia');
+            $table->string('detalle');
+            $table->decimal('valor', 20, 2);
+        });
+
+        $schema->create('tesoexentos_det', function (Blueprint $table) {
+            $table->integer('id_cab');
+            $table->date('fecha');
+            $table->string('cedulacatastral');
+            $table->string('estado', 1);
+            $table->integer('vigencia');
+            $table->string('detalle');
+            $table->decimal('avaluo', 20, 2);
+        });
+
+        $seed($legacy);
+        $this->tenant->legacyDatabaseClose();
     }
 
     public function test_import_result_details_carry_the_columns_v01_actually_has(): void
