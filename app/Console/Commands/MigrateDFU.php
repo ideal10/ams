@@ -34,8 +34,11 @@ namespace App\Console\Commands;
 use App\Models\Tenant;
 use App\Private\Callables\Treasury\PropertyTax\ConceptCapCallables;
 use App\Private\Enums\Authorization\RoleName;
+use App\Private\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\Exemption;
+use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
 use App\Private\Support\Treasury\LegacyTimestamps;
@@ -879,6 +882,7 @@ class MigrateDFU extends Command
                 $this->migrateClearanceCertificates();
                 $this->migrateForgiveness();
             },
+            'Legacy Exemptions (Financiero)' => fn () => $this->migrateLegacyExemptions(),
             'Import Results' => fn () => $this->migrateImportResults(),
             'Payroll' => fn () => $this->migratePayrollSheets(),
         ];
@@ -3064,6 +3068,7 @@ class MigrateDFU extends Command
                 'resolution_number' => $row->resolucion,
                 'consecutive' => $row->id,
                 'ip' => $row->ip ?? null,
+                'created_by' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
                 'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
                 'created_at' => LegacyTimestamps::event($row->created_at),
                 'updated_at' => LegacyTimestamps::event($row->updated_at),
@@ -3072,13 +3077,142 @@ class MigrateDFU extends Command
             $this->logInfo('Migrated forgiveness has no proof document (v0.1 never captured one)', ['v0_1_id' => $row->id]);
         }
 
+        $settledRecords = 0;
+
         if (! $this->dryRun && $inserts) {
             DB::table('property_tax_forgiveness')->upsert($inserts, ['id'], array_keys(Arr::except($inserts[0], 'id')));
+
+            // v0.1 marked a prescribed year as paid (pagado); v0.2 links it to the forgiveness that settled it.
+            foreach ($inserts as $forgiveness) {
+                if ($forgiveness['deleted_at'] === null && $forgiveness['property_id'] !== null && $forgiveness['years'] !== null) {
+                    $settledRecords += $this->settleMigratedRecords(
+                        Forgiveness::class,
+                        $forgiveness['id'],
+                        $forgiveness['property_id'],
+                        json_decode($forgiveness['years'], true),
+                        $forgiveness['created_at'],
+                    );
+                }
+            }
         }
 
         $this->recordStat('property_tax_forgiveness', $count);
+        $this->recordStat('property_tax_forgiveness_settled_records', $settledRecords);
         $this->recordStat('property_tax_forgiveness_missing_document', $count);
         $this->info("    ✓ {$count} forgiveness records ({$count} missing a proof document — migrated from v0.1)");
+    }
+
+    /**
+     * Exoneraciones and exentos only ever lived in the legacy Financiero
+     * database (v0.1 never imported them; it collapsed their years into
+     * `pagado`), so they are read through the tenant's legacy credentials.
+     * Only active (estado 'S') headers and details are taken. No voucher is
+     * posted: the legacy screens already booked types 32 and 33.
+     */
+    private function migrateLegacyExemptions(): void
+    {
+        $this->info('  → Migrating Financiero tesoexoneracion / tesoexentos → property_tax_exemptions...');
+
+        if (blank(tenant()?->legacy_database_credentials)) {
+            // Copying them is opt-in (--copy-legacy-credentials), so their absence is the normal case, not a warning.
+            $this->info('    - Skipped: the tenant has no legacy Financiero credentials (run with --copy-legacy-credentials).');
+            $this->recordStat('property_tax_exemptions', 0);
+
+            return;
+        }
+
+        $legacy = tenant()->legacyDatabase();
+        $count = 0;
+        $settledRecords = 0;
+        $unmatched = 0;
+
+        $sources = [
+            [ExemptionKind::EXONERATION, 'tesoexoneracion', 'tesoexoneracion_det'],
+            [ExemptionKind::EXEMPTION, 'tesoexentos', 'tesoexentos_det'],
+        ];
+
+        try {
+            foreach ($sources as [$kind, $headerTable, $detailTable]) {
+                if (! $legacy->getSchemaBuilder()->hasTable($headerTable)) {
+                    continue;
+                }
+
+                foreach ($legacy->table($headerTable)->where('estado', 'S')->orderBy('id')->get() as $row) {
+                    // v0.1 keyed properties on the first 30 characters of Financiero's cédula catastral.
+                    $propertyId = DB::table('properties')
+                        ->where('cadastral_code', substr(trim((string) $row->cedulacatastral), 0, 30))
+                        ->value('id');
+
+                    if ($propertyId === null) {
+                        $unmatched++;
+                        $this->addWarning($headerTable, $row->id, "No property matches cédula catastral {$row->cedulacatastral}");
+
+                        continue;
+                    }
+
+                    // tesoexentos_det points to its header; tesoexoneracion_det only shares the cédula and date.
+                    $years = $legacy->table($detailTable)
+                        ->where('estado', 'S')
+                        ->when(
+                            $kind === ExemptionKind::EXEMPTION,
+                            fn ($query) => $query->where('id_cab', $row->id),
+                            fn ($query) => $query->where('cedulacatastral', $row->cedulacatastral)->where('fecha', $row->fecha),
+                        )
+                        ->pluck('vigencia')
+                        ->map(fn ($year): int => (int) $year)
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    $count++;
+                    $createdAt = LegacyTimestamps::event($row->fecha);
+                    $exemption = [
+                        'id' => $this->stableId('property_tax_exemptions', ['kind' => $kind->value, 'consecutive' => $row->id]),
+                        'kind' => $kind->value,
+                        'property_id' => $propertyId,
+                        'consecutive' => $row->id,
+                        'amount' => null,
+                        'resolution_number' => filled($row->resolucion) ? $row->resolucion : null,
+                        'created_at' => $createdAt,
+                        'updated_at' => $createdAt,
+                    ];
+
+                    if ($this->dryRun) {
+                        continue;
+                    }
+
+                    DB::table('property_tax_exemptions')->upsert([$exemption], ['id'], array_keys(Arr::except($exemption, 'id')));
+                    $settledRecords += $this->settleMigratedRecords(Exemption::class, $exemption['id'], $propertyId, $years, $createdAt);
+                }
+            }
+        } finally {
+            tenant()->legacyDatabaseClose();
+        }
+
+        $this->recordStat('property_tax_exemptions', $count);
+        $this->recordStat('property_tax_exemptions_settled_records', $settledRecords);
+        $this->recordStat('property_tax_exemptions_unmatched_property', $unmatched);
+        $this->info("    ✓ {$count} exemptions ({$settledRecords} records settled, {$unmatched} without a matching property)");
+    }
+
+    /**
+     * Points the records of the given years at the document that settled
+     * them. v0.1 and the legacy screens recorded those years as paid, so the
+     * imported paid_at is cleared: the years were settled, not paid.
+     *
+     * @param  array<int>  $years
+     */
+    private function settleMigratedRecords(string $settlerClass, string $settlerId, string $propertyId, array $years, mixed $settledAt): int
+    {
+        return DB::table('property_records')
+            ->where('property_id', $propertyId)
+            ->whereIn('fiscal_year', $years)
+            ->update([
+                'paid_at' => null,
+                'settled_by_type' => (new $settlerClass)->getMorphClass(),
+                'settled_by_id' => $settlerId,
+                'settled_at' => $settledAt,
+            ]);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
