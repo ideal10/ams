@@ -61,15 +61,13 @@ RUN install-php-extensions \
     pcntl \
     redis \
     opcache
-COPY .env.build .env
 COPY . .
+RUN rm -f .env.build
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=vendor /app/public/build ./public/build
 RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
 COPY docker/deploy/Caddyfile /etc/frankenphp/Caddyfile
-RUN php artisan optimize:clear && \
-    php artisan view:cache
 COPY docker/deploy/entrypoints/ /entrypoints/
 RUN chmod +x /entrypoints/*.sh
 
