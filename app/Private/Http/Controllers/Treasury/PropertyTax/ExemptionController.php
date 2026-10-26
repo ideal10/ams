@@ -111,7 +111,7 @@ class ExemptionController extends Controller
     public function download(Property $property, Exemption $exemption, Request $request): HttpResponse
     {
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : now()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.Exemption', [
             'property' => $property,

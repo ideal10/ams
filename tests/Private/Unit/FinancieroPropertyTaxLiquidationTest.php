@@ -15,6 +15,7 @@ use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
@@ -115,6 +116,20 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidations'));
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'P');
+    }
+
+    public function test_the_job_logs_and_does_not_retry_a_permanent_financiero_rejection(): void
+    {
+        Http::fake(['*/property-tax-liquidations' => Http::response(['error' => 'Missing field: payer_identification'], 422)]);
+        Log::spy();
+
+        $invoice = $this->invoiceWithTwoYears();
+
+        SyncPropertyTaxLiquidation::dispatchSync($invoice->consecutive);
+
+        Http::assertSentCount(1);
+        Log::shouldHaveReceived('warning')->once();
+        Log::shouldNotHaveReceived('error');
     }
 
     public function test_the_job_annuls_a_soft_deleted_invoice(): void

@@ -98,7 +98,7 @@ class PropertyController extends Controller
     {
         $invoices = $property->invoices()->withTrashed()->orderByDesc('created_at')->get();
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(now()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.PropertyHistory', [
             'property' => $property,

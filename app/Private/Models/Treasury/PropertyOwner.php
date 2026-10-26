@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Property Owner
@@ -79,6 +80,45 @@ class PropertyOwner extends Model implements HasPiiFields
     protected function main(Builder $query): void
     {
         $query->orderByDesc('is_main');
+    }
+
+    /**
+     * Resolves to the single owner that should be treated as "the" payer for
+     * a given fiscal year: the exact `is_main` owner for that year when one
+     * exists, otherwise the lowest-`order` owner of the closest earlier
+     * fiscal year with any owner at all (never a later year than
+     * `$fiscalYear`). Logs a warning whenever the fallback fires, since it
+     * means the exact year has no designated main owner.
+     */
+    #[Scope]
+    protected function mainAsOf(Builder $query, int $fiscalYear): void
+    {
+        $hasExactMain = (clone $query)
+            ->where('fiscal_year', $fiscalYear)
+            ->where('is_main', true)
+            ->exists();
+
+        if ($hasExactMain) {
+            $query->where('fiscal_year', $fiscalYear)->where('is_main', true)->orderBy('order');
+
+            return;
+        }
+
+        $fallbackYear = (clone $query)->where('fiscal_year', '<=', $fiscalYear)->max('fiscal_year');
+
+        if ($fallbackYear === null) {
+            $query->whereRaw('0 = 1');
+
+            return;
+        }
+
+        Log::warning('No main property owner for the requested fiscal year; falling back to the closest earlier year.', [
+            'property_id' => (clone $query)->where('fiscal_year', $fallbackYear)->value('property_id'),
+            'requested_fiscal_year' => $fiscalYear,
+            'fallback_fiscal_year' => $fallbackYear,
+        ]);
+
+        $query->where('fiscal_year', $fallbackYear)->orderBy('order');
     }
 
     public function property(): BelongsTo

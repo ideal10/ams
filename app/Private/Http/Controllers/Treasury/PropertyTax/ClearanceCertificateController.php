@@ -124,7 +124,7 @@ class ClearanceCertificateController extends Controller
     public function download(Property $property, ClearanceCertificate $clearanceCertificate, Request $request, FinancieroTreasuryParameters $treasuryParameters): HttpResponse
     {
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(($clearanceCertificate->created_at ?? now())->year)->first();
         $owners = $this->documentService->activeOwnersForProperty($property);
         $signer = $treasuryParameters->get();
 

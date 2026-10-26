@@ -58,7 +58,7 @@ class FinancieroAgreementPaymentVoucher
             'payment_consecutive' => $payment->consecutive,
             'agreement_consecutive' => $agreement->consecutive,
             'cadastral_code' => $property?->cadastral_code,
-            'payer_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
+            'payer_identification' => $property?->owners()->mainAsOf(! empty($settledYears) ? max($settledYears) : now()->year)->first()?->identification_number,
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'paid_on' => ($payment->paid_on ?? $payment->created_at)->format('Y-m-d'),
             'concept' => $payment->concept ?? "Abono Nro. {$payment->consecutive} del acuerdo de pago predial Nro. {$agreement->consecutive}",

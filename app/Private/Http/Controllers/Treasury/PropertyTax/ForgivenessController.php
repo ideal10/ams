@@ -94,7 +94,7 @@ class ForgivenessController extends Controller
     public function download(Property $property, Forgiveness $forgiveness, Request $request): HttpResponse
     {
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.Forgiveness', [
             'property' => $property,

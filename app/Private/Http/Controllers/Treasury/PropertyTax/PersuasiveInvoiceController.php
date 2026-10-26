@@ -141,7 +141,7 @@ class PersuasiveInvoiceController extends Controller
             'invoice' => $persuasiveInvoice,
             'property' => $property,
             'latest_record' => $property->latest_record,
-            'main_owner' => $property->owners()->main()->latest()->first(),
+            'main_owner' => $property->owners()->mainAsOf(max($persuasiveInvoice->years))->first(),
             'owners' => $property->owners()->latest()->get(),
             'financiero' => $this->financieroParameters->get(),
         ];

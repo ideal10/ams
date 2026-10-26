@@ -79,7 +79,7 @@ class FinancieroElectronicPaymentVoucher
             },
             'payable_consecutive' => $payable->consecutive,
             'cadastral_code' => $property?->cadastral_code,
-            'payer_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
+            'payer_identification' => $property?->owners()->mainAsOf(max($payable->years))->first()?->identification_number,
             'payment_provider' => $payment->provider,
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'debit_account' => tenant()->bank_account,
