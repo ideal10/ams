@@ -132,6 +132,56 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             && $request['assessments'][0]['details'][0]['incentive_discount'] === '100');
     }
 
+    public function test_detail_totals_are_reconciled_to_sum_to_the_paid_amount(): void
+    {
+        // Each detail total (524.50, 524.49) ceils to 525 on its own, summing
+        // to 1050 — but the invoice total 1048.99 ceils to 1049. Financiero
+        // rejects the voucher unless the breakdown's whole-peso totals are
+        // reconciled (last detail absorbs the drift) to sum exactly to the
+        // once-ceiled paid amount, the same technique
+        // FinancieroPropertyTaxLiquidation uses for its per-year totals.
+        Http::fake();
+
+        $property = PropertyFactory::new()->create();
+        $invoice = Invoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 1,
+            'amount' => '1048.99',
+            'years' => [2024, 2025],
+            'due_date' => now()->addMonth(),
+        ]);
+        $payment = ElectronicPayment::create([
+            'status' => 'succeeded',
+            'amount' => '1048.99',
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => Invoice::class,
+        ]);
+
+        $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2024]);
+
+        foreach (['524.50', '524.49'] as $index => $total) {
+            $assessment = Assessment::forceCreate([
+                'fiscal_year' => 2024 + $index, 'total_value' => $total, 'total' => $total, 'record_id' => $record->id, 'statute_id' => $statute->id,
+            ]);
+            AssessmentDetail::forceCreate([
+                'type' => 'property', 'value' => $total, 'net_value' => $total, 'total' => $total, 'assessment_id' => $assessment->id,
+            ]);
+            $invoice->assessments()->attach($assessment);
+        }
+
+        app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
+
+        Http::assertSent(function ($request) {
+            $detailTotals = collect($request['assessments'])->flatMap(fn (array $a) => $a['details'])->pluck('total');
+
+            return $request['amount'] === '1049'
+                && $detailTotals->sum() === 1049
+                && $detailTotals->all() === ['525', '524'];
+        });
+    }
+
     public function test_job_records_a_successful_post(): void
     {
         Http::fake(['*' => Http::response(['ok' => true])]);

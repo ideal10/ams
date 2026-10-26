@@ -25,6 +25,7 @@ class FinancieroExemptionVoucher
     public function post(Exemption $exemption): array
     {
         $property = $exemption->property;
+        $amount = $exemption->amount ?? MoneyFactory::zero();
 
         return app(FinancieroApiClient::class)->post('/exemption-vouchers', [
             'kind' => $exemption->kind->value,
@@ -33,9 +34,12 @@ class FinancieroExemptionVoucher
             'codigo_catastro' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
             'date' => $exemption->created_at->format('Y-m-d'),
-            'amount' => MoneyFactory::toWholeUnitDecimalString($exemption->amount ?? MoneyFactory::zero()),
-            'assessments' => FinancieroElectronicPaymentVoucher::assessmentsPayload(
-                $exemption->assessments()->with('details')->orderBy('fiscal_year')->get(),
+            'amount' => MoneyFactory::toWholeUnitDecimalString($amount),
+            'assessments' => FinancieroElectronicPaymentVoucher::reconcileDetailTotals(
+                FinancieroElectronicPaymentVoucher::assessmentsPayload(
+                    $exemption->assessments()->with('details')->orderBy('fiscal_year')->get(),
+                ),
+                MoneyFactory::ceilToMajorUnit($amount),
             ),
         ]);
     }

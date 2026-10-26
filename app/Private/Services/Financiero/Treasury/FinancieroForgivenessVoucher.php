@@ -24,15 +24,19 @@ class FinancieroForgivenessVoucher
     public function post(Forgiveness $forgiveness): array
     {
         $property = $forgiveness->property;
+        $amount = $forgiveness->amount ?? MoneyFactory::zero();
 
         return app(FinancieroApiClient::class)->post('/forgiveness-vouchers', [
             'forgiveness_consecutive' => $forgiveness->consecutive,
             'codigo_catastro' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
             'date' => $forgiveness->created_at->format('Y-m-d'),
-            'amount' => MoneyFactory::toWholeUnitDecimalString($forgiveness->amount ?? MoneyFactory::zero()),
-            'assessments' => FinancieroElectronicPaymentVoucher::assessmentsPayload(
-                $forgiveness->assessments()->with('details')->orderBy('fiscal_year')->get(),
+            'amount' => MoneyFactory::toWholeUnitDecimalString($amount),
+            'assessments' => FinancieroElectronicPaymentVoucher::reconcileDetailTotals(
+                FinancieroElectronicPaymentVoucher::assessmentsPayload(
+                    $forgiveness->assessments()->with('details')->orderBy('fiscal_year')->get(),
+                ),
+                MoneyFactory::ceilToMajorUnit($amount),
             ),
         ]);
     }
