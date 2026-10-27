@@ -647,6 +647,29 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * The given fiscal years that are already in one of the property's live
+     * (neither annulled nor paid) agreements.
+     *
+     * @param  array<int>  $years
+     * @return Collection<int, int>
+     */
+    public function activeAgreementYearsOverlapping(?string $propertyId, array $years, bool $lock = false): Collection
+    {
+        return Agreement::query()
+            ->where('property_id', $propertyId)
+            ->whereNull('annulled_at')
+            ->whereNull('paid_at')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->pluck('years')
+            ->flatten()
+            ->intersect($years)
+            ->map(fn ($year): int => (int) $year)
+            ->unique()
+            ->sort()
+            ->values();
+    }
+
+    /**
      * A property may have only one live (neither annulled nor paid) agreement
      * per fiscal year; the legacy create page enforced the same rule on
      * property + vigencia. Locks the property's live agreements so two
@@ -658,17 +681,7 @@ class PropertyTaxDocumentGenerationService
      */
     public function guardAgainstActiveAgreementOverlap(?string $propertyId, array $years): void
     {
-        $overlappingYears = Agreement::query()
-            ->where('property_id', $propertyId)
-            ->whereNull('annulled_at')
-            ->whereNull('paid_at')
-            ->lockForUpdate()
-            ->pluck('years')
-            ->flatten()
-            ->intersect($years)
-            ->unique()
-            ->sort()
-            ->values();
+        $overlappingYears = $this->activeAgreementYearsOverlapping($propertyId, $years, lock: true);
 
         if ($overlappingYears->isNotEmpty()) {
             throw new PropertyTaxCalculationException(
