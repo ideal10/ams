@@ -93,7 +93,7 @@ class ConceptController extends Controller
             'cap_ids.*' => 'exists:property_tax_concept_caps,id',
         ]);
 
-        $concept = Concept::create(Arr::except($validated, static::RATE_FIELDS));
+        $concept = Concept::create(Arr::except($validated, [...static::RATE_FIELDS, 'filter_ids', 'cap_ids']));
         $rate = $concept->rates()->create(Arr::only($validated, static::RATE_FIELDS));
         $rate->filters()->sync($validated['filter_ids'] ?? []);
         $concept->caps()->sync($validated['cap_ids'] ?? []);
