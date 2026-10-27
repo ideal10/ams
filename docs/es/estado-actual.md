@@ -161,8 +161,10 @@ Rutas Private de Treasury activas (bajo el prefijo `private.treasury.`):
   exponen además un endpoint `.debug` para previsualizar la evaluación contra
   datos de muestra.
 
+`update_igac.index` ahora redirige al editor de mutaciones prediales v0.2
+(`treasury.property_mutations.*`, ver `tesoreria-impuesto-predial.md`).
 Rutas solo-stub que renderizan `treasury/ComingSoon` (sin controlador real
-detrás todavía): `predial_igac_updates`, `update_igac`, `cartera_predials`
+detrás todavía): `predial_igac_updates`, `cartera_predials`
 (condonación de deuda), `paz_y_salvos` (certificado de paz y salvo).
 `EconomicDestinationController` existe pero no está conectado a ninguna ruta.
 
@@ -380,7 +382,7 @@ Estas inconsistencias son conocidas y no deben replicarse en trabajo nuevo:
 - los controladores legacy (`FacturaMasivaController`,
   `CarteraPredialController`, `PrescripcionController`, `PazYSalvoController`,
   `UpdateIgacController`, `PredialIgacUpdateController`) todavía existen en el
-  codebase; sus rutas v0.2 (`cartera_predials`, `paz_y_salvos`, `update_igac`,
+  codebase; sus rutas v0.2 (`cartera_predials`, `paz_y_salvos`,
   `predial_igac_updates`) renderizan un placeholder `treasury/ComingSoon` en
   lugar de invocarlos — no conectar una ruta directamente a uno de estos
   controladores como atajo, construir en su lugar el reemplazo nativo de v0.2

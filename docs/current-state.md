@@ -153,8 +153,10 @@ Active private Treasury routes (under prefix `private.treasury.`):
   show + activeToggle; Statute/RateFilter/RateCap/RateSetting additionally
   expose a `.debug` endpoint for previewing evaluation against sample input.
 
+`update_igac.index` now redirects to the v0.2 property mutations editor
+(`treasury.property_mutations.*`, see `treasury-property-tax.md`).
 Stub-only routes rendering `treasury/ComingSoon` (no real controller behind
-them yet): `predial_igac_updates`, `update_igac`, `cartera_predials` (debt
+them yet): `predial_igac_updates`, `cartera_predials` (debt
 forgiveness), `paz_y_salvos` (clearance certificate). `EconomicDestinationController`
 exists but is wired to no route at all.
 
@@ -361,8 +363,7 @@ These inconsistencies are known and should not be copied into new work:
 - legacy controllers (`FacturaMasivaController`, `CarteraPredialController`,
   `PrescripcionController`, `PazYSalvoController`, `UpdateIgacController`,
   `PredialIgacUpdateController`) still exist in the codebase; their v0.2
-  routes (`cartera_predials`, `paz_y_salvos`, `update_igac`,
-  `predial_igac_updates`) render a `treasury/ComingSoon` placeholder instead
+  routes (`cartera_predials`, `paz_y_salvos`, `predial_igac_updates`) render a `treasury/ComingSoon` placeholder instead
   of calling them — do not wire a route directly to one of these controllers
   as a shortcut, build the v0.2-native replacement instead (`NotificacionesController`
   has already been fully replaced this way — see `gaps.md` §2 — treat it as
