@@ -26,6 +26,12 @@ enum Permission: string
     case PropertyDataImportsCreate = 'treasury.property_data_imports.create';
     case PropertyDataImportsDownload = 'treasury.property_data_imports.download';
 
+    case PropertyMutationsView = 'treasury.property_mutations.view';
+    case PropertyMutationsCreate = 'treasury.property_mutations.create';
+    case PropertyMutationsApply = 'treasury.property_mutations.apply';
+    case PropertyMutationsAnnul = 'treasury.property_mutations.annul';
+    case PropertyMutationsDownload = 'treasury.property_mutations.download';
+
     case InvoicesView = 'treasury.invoices.view';
     case InvoicesCreate = 'treasury.invoices.create';
     case InvoicesDelete = 'treasury.invoices.delete';

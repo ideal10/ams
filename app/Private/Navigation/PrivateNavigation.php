@@ -32,6 +32,7 @@ class PrivateNavigation
                 NavigationItem::link('mass_account_statement_generations', $treasury.'mass_account_statement_generations.index'),
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
+                NavigationItem::link('property_mutations', $treasury.'property_mutations.index'),
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
             ]),
 

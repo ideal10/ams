@@ -55,7 +55,7 @@ class RoutePermissionMap
             self::group($t.'index', [Permission::TreasuryAccess], ['']),
             self::group($t.'property_tax.index', [Permission::TreasuryAccess], ['']),
             self::group($t.'predial_igac_updates', [Permission::TreasuryAccess], ['.index']),
-            self::group($t.'update_igac', [Permission::TreasuryAccess], ['.index']),
+            self::group($t.'update_igac', [Permission::PropertyMutationsView], ['.index']),
             self::group($t.'cartera_predials', [Permission::TreasuryAccess], ['.index']),
 
             self::resource($t.'fiscal_units', Permission::FiscalUnitsView, Permission::FiscalUnitsManage, ['index', 'show'], ['store', 'update', 'destroy', 'active_toggle']),
@@ -64,6 +64,13 @@ class RoutePermissionMap
 
             self::resource($t.'properties', Permission::PropertiesView, Permission::PropertiesUpdate, ['index', 'show'], ['trashed_toggle', 'owners.main_toggle']),
             [$t.'properties.download' => Permission::PropertiesDownload],
+
+            self::resource($t.'property_mutations', Permission::PropertyMutationsView, Permission::PropertyMutationsCreate, ['index', 'show'], ['create', 'store', 'edit', 'update', 'destroy', 'validate', 'lookup']),
+            [
+                $t.'property_mutations.apply' => Permission::PropertyMutationsApply,
+                $t.'property_mutations.annul' => Permission::PropertyMutationsAnnul,
+                $t.'property_mutations.document.download' => Permission::PropertyMutationsDownload,
+            ],
 
             self::documents($t.'property_data_imports', Permission::PropertyDataImportsView, Permission::PropertyDataImportsCreate, null, ['file'], Permission::PropertyDataImportsDownload),
 

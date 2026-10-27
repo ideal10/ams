@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { useForm, usePage } from '@inertiajs/vue3';
+import FormPage from '@/private/components/forms/FormPage.vue';
+import PropertyTax from '@/private/layouts/PropertyTax.vue';
+import FormSection from '@/private/components/forms/FormSection.vue';
+import FormField from '@/private/components/forms/FormField.vue';
+import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
+import PropertyMutationLineEditor from '@/private/components/property/PropertyMutationLineEditor.vue';
+import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyMutationController';
+import { emptyPropertyMutationLine, type PropertyMutationFormOptions } from '@/private/types/treasury/PropertyMutation';
+
+const options = defineProps<PropertyMutationFormOptions>();
+
+const page = usePage<{ errors: Record<string, string> }>();
+
+const form = useForm({
+    document: null as File | null,
+    lines: [emptyPropertyMutationLine()],
+});
+</script>
+
+<template>
+    <FormPage
+        :layout="PropertyTax"
+        title="Nueva Mutación Predial (Cancela / Inscribe)"
+        :form="form"
+        @submit="form.post(store().url)"
+    >
+        <div class="alert alert-info small">
+            Cada línea cancela el registro y los propietarios vigentes de un predio en una vigencia e inscribe los nuevos.
+            Al guardar se crea un <strong>borrador</strong>: nada cambia hasta validarlo y aplicarlo.
+        </div>
+
+        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
+        <ErrorAlert v-if="form.errors.lines" :key="form.errors.lines" :message="form.errors.lines"></ErrorAlert>
+
+        <FormSection>
+            <FormField
+                id="document"
+                label="Documento soporte"
+                :error="form.errors.document"
+                hint="Resolución IGAC o acto administrativo que autoriza la mutación (PDF o imagen, máx. 10 MB)."
+                required
+            >
+                <input
+                    id="document"
+                    type="file"
+                    class="form-control form-control-sm"
+                    :class="{ 'is-invalid': form.errors.document }"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    @input="form.document = ($event.target as HTMLInputElement).files?.[0] ?? null"
+                >
+            </FormField>
+        </FormSection>
+
+        <PropertyMutationLineEditor v-model="form.lines" :options="options" :errors="form.errors" class="mb-3"></PropertyMutationLineEditor>
+    </FormPage>
+</template>
