@@ -25,6 +25,7 @@ export interface ActivityLogFilters {
     causer_id?: string | null,
     from?: string | null,
     to?: string | null,
+    property_mutation_id?: string | null,
 }
 
 export interface ActivityLogOptions {

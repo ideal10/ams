@@ -21,6 +21,7 @@ class ActivityLogController extends Controller
             'causer_id' => ['nullable', 'string', 'max:26'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
+            'property_mutation_id' => ['nullable', 'string', 'max:26'],
         ]);
 
         $activities = Activity::query()
@@ -31,6 +32,7 @@ class ActivityLogController extends Controller
             ->when($filters['causer_id'] ?? null, fn ($query, $causerId) => $query->where('causer_id', $causerId))
             ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
             ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($filters['property_mutation_id'] ?? null, fn ($query, $id) => $query->where('properties->property_mutation_id', $id))
             ->latest('id')
             ->paginate(25)
             ->withQueryString()
