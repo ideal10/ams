@@ -22,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Model::preventSilentlyDiscardingAttributes(app()->isLocal());
+        Model::preventSilentlyDiscardingAttributes(app()->isLocal() || app()->runningUnitTests());
 
         InitializeTenancyByDomain::$onFail = function (\Exception $e) {
             return to_route('admin.welcome')->with('error', 'No tenant identified for the current domain, '.$e->getMessage());
