@@ -699,7 +699,7 @@ separado; eso era incorrecto.
   páginas de primera clase para el personal (ver `current-state.md`).
 
 **Rutas solo-stub** (placeholder `treasury/ComingSoon`, sin controlador real
-conectado): `predial_igac_updates`, `update_igac`, `cartera_predials`
+conectado): `predial_igac_updates`, `cartera_predials`
 (condonación — ver más abajo), `paz_y_salvos` (certificado de paz y salvo —
 ver más abajo).
 

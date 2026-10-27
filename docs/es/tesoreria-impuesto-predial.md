@@ -572,6 +572,49 @@ está definido), y una prescripción solo puede incluir vigencias prescritas.
 Pagos y saldos siguen siendo marcas separadas; `gaps.md` §12 registra el libro
 centralizado de deuda que debe reemplazarlas.
 
+
+### Mutaciones Prediales (Cancela / Inscribe)
+
+El personal corrige datos de predios a mano como lo hace una resolución IGAC:
+cada línea indica un código catastral y una vigencia, **cancela** el o los
+registros y propietarios vigentes de ese año (soft delete) e **inscribe** los
+nuevos (`cancel_inscribe`, o solo `cancel` / `inscribe`). Ruta
+`treasury.property_mutations.*`; el embed "Actualización IGAC" de Financiero
+(`update_igac.index`) redirige allí.
+
+- **Borrador → validar → aplicar.** `PropertyMutationDraftService` guarda
+  borradores (las líneas pueden estar incompletas; toda edición descarta la
+  validación anterior). `PropertyMutationValidator` reporta errores (bloquean la
+  aplicación) y advertencias (deben aceptarse) como claves de traducción bajo
+  `exceptions.private.treasury.property_mutation.issues`, guardadas en
+  `property_mutation_issues`, más una huella por línea del registro que
+  cancelaría. `PropertyMutationApplier` revalida con bloqueo de filas, se niega
+  si algo difiere de lo que el usuario revisó y aplica todas las líneas en una
+  sola transacción.
+- **Autorización:** documento soporte cargado (sin resolución digitada), con
+  `created_by` / `applied_by` / `annulled_by`; permisos
+  `treasury.property_mutations.{view,create,apply,annul,download}`.
+- **Traslado de estado:** el registro inscrito conserva `paid_at`,
+  `settled_by` / `settled_at` del cancelado, y `rate_per_mille` si la
+  clasificación (destino, tipo, estrato) no cambia. Sus liquidaciones pasan al
+  registro nuevo, porque los pagos marcan registros pagados a través de
+  `assessment.record_id` y omiten los registros eliminados.
+- **Propietarios:** se cancelan solo los de la vigencia de la línea (a
+  diferencia de `IgacMutationApplier`, que cancela por documento en todos los
+  años).
+- **Libro de efectos:** `property_mutation_effects` lista cada fila que una
+  línea canceló, inscribió, creó, restauró o trasladó. `PropertyMutationAnnuller`
+  lo recorre en reversa; se niega si los datos inscritos se pagaron, saldaron,
+  documentaron o reemplazaron después de aplicar.
+- **Depuración:** toda actividad registrada al aplicar/anular lleva
+  `properties.property_mutation_id` (`AuditContext::scope()`), filtrable en el
+  visor de auditoría; `treasury:inspect-property-mutation {consecutivo}
+  --tenant=` imprime líneas, issues guardados, el libro de efectos, una
+  revalidación y los bloqueos de anulación sin escribir nada.
+
+La importación de archivos RES del IGAC sigue usando `IgacMutationApplier`
+directamente; falta llevarla a borradores de este flujo.
+
 ### Reglas de la Factura de Cobro Persuasivo
 
 - Las vigencias fiscales deben ser **consecutivas e incluir la última

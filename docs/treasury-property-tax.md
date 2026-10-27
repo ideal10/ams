@@ -598,6 +598,46 @@ can only include prescribed years.
 Payments and settlements are still separate flags; `gaps.md` §12 tracks the
 centralized debt ledger meant to replace them.
 
+### Property Mutations (Cancela / Inscribe)
+
+Staff correct property data by hand the way an IGAC resolution does: each line
+names a cadastral code and fiscal year, **cancels** that year's live record(s)
+and owners (soft delete) and **inscribes** new ones (`cancel_inscribe`, or only
+`cancel` / `inscribe`). Route `treasury.property_mutations.*`; Financiero's
+"Actualización IGAC" embed (`update_igac.index`) redirects there.
+
+- **Draft → validate → apply.** `PropertyMutationDraftService` saves drafts
+  (lines may be incomplete; any edit discards the last validation).
+  `PropertyMutationValidator` reports errors (block apply) and warnings (must be
+  acknowledged) as translation keys under
+  `exceptions.private.treasury.property_mutation.issues`, stored in
+  `property_mutation_issues`, plus a per-line fingerprint of the record it would
+  cancel. `PropertyMutationApplier` re-validates under row locks and refuses if
+  anything differs from what the user reviewed, then applies every line in one
+  transaction.
+- **Authorization:** an uploaded proof document (no typed resolution), with
+  `created_by` / `applied_by` / `annulled_by`; permissions
+  `treasury.property_mutations.{view,create,apply,annul,download}`.
+- **Carry-over:** the inscribed record keeps the cancelled one's `paid_at`,
+  `settled_by` / `settled_at`, and `rate_per_mille` when the classification
+  (destination, type, stratum) is unchanged. Its assessments are re-pointed to
+  the new record, because payments mark records paid through
+  `assessment.record_id` and skip soft-deleted rows.
+- **Owners** are cancelled for the line's fiscal year only (unlike
+  `IgacMutationApplier`, which cancels by document across all years).
+- **Effects ledger:** `property_mutation_effects` lists every row a line
+  cancelled, inscribed, created, restored or re-pointed. `PropertyMutationAnnuller`
+  replays it backwards; it refuses when the inscribed data was paid, settled,
+  documented or superseded after the apply.
+- **Debugging:** every activity logged during apply/annul carries
+  `properties.property_mutation_id` (`AuditContext::scope()`), filterable in the
+  activity log viewer; `treasury:inspect-property-mutation {consecutive}
+  --tenant=` prints lines, stored issues, the ledger, a fresh re-validation and
+  annul blockers without writing anything.
+
+The IGAC RES file import still uses `IgacMutationApplier` directly; moving it
+onto drafts of this flow is pending.
+
 ### Persuasive Invoice Rules
 
 - Fiscal years must be **consecutive and include the latest year with
