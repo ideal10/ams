@@ -130,6 +130,7 @@ class ForgivenessControllerTest extends TenantTestCase
         $this->assertTrue($forgiveness->amount->isPositive());
         $this->assertTrue($forgiveness->amount->equals($assessmentsTotal));
         $this->assertSame($this->user->id, $forgiveness->created_by);
+        $this->assertSame('127.0.0.1', $forgiveness->ip);
         $this->assertSame('resolucion.pdf', $forgiveness->document_filename);
         Storage::disk('local')->assertExists($forgiveness->document_path);
 

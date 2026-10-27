@@ -39,7 +39,7 @@ class AccountStatement extends Model
 
     protected $table = 'property_tax_account_statements';
 
-    protected $guarded = ['ip'];
+    protected $guarded = ['id'];
 
     protected $appends = ['total'];
 

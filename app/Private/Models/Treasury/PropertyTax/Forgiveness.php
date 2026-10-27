@@ -47,7 +47,7 @@ class Forgiveness extends Model
 
     protected $table = 'property_tax_forgiveness';
 
-    protected $guarded = ['ip'];
+    protected $guarded = ['id'];
 
     protected function casts(): array
     {
