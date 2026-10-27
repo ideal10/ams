@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Private\Models\Treasury\PropertyTax\Exemption;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
@@ -71,6 +72,11 @@ class Property extends Model
     public function forgiveness(): HasMany
     {
         return $this->hasMany(Forgiveness::class);
+    }
+
+    public function exemptions(): HasMany
+    {
+        return $this->hasMany(Exemption::class);
     }
 
     public function agreements(): HasMany

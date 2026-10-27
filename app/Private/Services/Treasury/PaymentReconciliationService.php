@@ -33,7 +33,8 @@ class PaymentReconciliationService
             $payable->forceFill(['paid_at' => $paidAt])->save();
 
             // Per model (not a bulk query) so each record's paid_at change reaches the audit trail.
-            $this->propertyRecordsFor($payable)->whereNull('paid_at')->get()
+            // A settled record already ended its debt, so a payment never overwrites that cause.
+            $this->propertyRecordsFor($payable)->outstanding()->get()
                 ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => $paidAt]));
 
             $this->syncFinancieroLiquidation($payable);
@@ -45,7 +46,7 @@ class PaymentReconciliationService
         DB::transaction(function () use ($payable): void {
             $payable->forceFill(['paid_at' => null])->save();
 
-            $this->propertyRecordsFor($payable)->get()
+            $this->propertyRecordsFor($payable)->whereNotNull('paid_at')->get()
                 ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => null]));
 
             $this->syncFinancieroLiquidation($payable);

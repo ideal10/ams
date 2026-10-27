@@ -54,16 +54,34 @@ class SyncPropertyTaxLiquidation implements ShouldQueue
 
             $liquidation->upsert($invoice);
             $liquidation->setState($invoice, $liquidation->stateFor($invoice));
-        } catch (Throwable $e) {
-            // A synchronous queue has no retry; surfacing the error there would only fail the caller.
-            if ($this->job instanceof SyncJob) {
-                Log::error('Financiero liquidation sync failed: '.$e->getMessage(), ['invoice_consecutive' => $this->invoiceConsecutive]);
+        } catch (RequestException $e) {
+            // A 4xx means Financiero rejected the payload as invalid (e.g. a property with no
+            // resolvable payer identification): retrying the same data will fail identically every
+            // time, so don't burn the retry budget on it — log it as a data problem and move on.
+            if ($e->response->clientError()) {
+                Log::warning('Financiero liquidation sync rejected as invalid; not retrying: '.$e->getMessage(), [
+                    'invoice_consecutive' => $this->invoiceConsecutive,
+                ]);
 
                 return;
             }
 
-            throw $e;
+            $this->handleTransientFailure($e);
+        } catch (Throwable $e) {
+            $this->handleTransientFailure($e);
         }
+    }
+
+    private function handleTransientFailure(Throwable $e): void
+    {
+        // A synchronous queue has no retry; surfacing the error there would only fail the caller.
+        if ($this->job instanceof SyncJob) {
+            Log::error('Financiero liquidation sync failed: '.$e->getMessage(), ['invoice_consecutive' => $this->invoiceConsecutive]);
+
+            return;
+        }
+
+        throw $e;
     }
 
     public function failed(Throwable $e): void

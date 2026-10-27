@@ -2,6 +2,14 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.28] - 2026-10-27
+
+feat(treasury): settled years, exonerations, exemptions and property mutations
+
+- Settled fiscal years are excluded from property tax debt; forgiven years settled and prescriptions authorised by proof document; exonerations and exemptions, with migrate:dfu importing legacy ones.
+- Manual property mutation (Cancela and Inscribe) schema, models, validation, apply and annul, editor and inspect command.
+- Activities tagged inside an audit context scope.
+
 ## [0.2.27] - 2026-10-24
 
 feat(treasury): payment agreements lifecycle and conventional commit lint

@@ -216,6 +216,15 @@ This phase ships the classes and swaps in the small, low-risk call sites first (
 - Rewire the ~35 call sites (`ccp-ejecucionpresupuestal2022.php`, `ccp-reportescuipo2022.php`, `ccp-ejecucionpresupuestalcuipo.php`, and the `cont-*.php`/`teso-*.php`/`contabilidad_vue/**`/`presupuesto_ccpet/**` variants) plus the two helper wrappers (`Librerias/core/Helpers.php:683` `getBases()`, `:2169` `getBasesActiva()`) onto the new method, in Phase 3 alongside the other connection-layer rewiring (same risk class: mechanical call-site swap, not business-logic change, since these queries are all read-only).
 - No writes exist against `redglobal` today, so there's no write-path migration to worry about — this is purely "move the read source."
 
+#### Implementation progress — landed on `feature/multi-tenancy` 2026-10-27
+
+- Inspection showed one tenant lists several partners, each of which is itself a tenant (usually including itself). So the shape is a companion table, `tenant_network_members` (`tenant_id` → `member_tenant_id`, `code`, `name`, `type` internal/external, `in_consolidated_report`/`in_cuipo_report`/`in_accounting_consolidation` for `unirreporte`/`cuipo`/`contabilidad`, and `position`, which keeps the legacy id order). No credentials are stored per row: a partner's are its own `tenants` row's. `tenants` uses Laravel naming (`is_active`, not `active`; `domain` is nullable for DBs with no web host of their own).
+- Central schema: `Database/Central/*.php`, run with `php central-migrate [--rollback]` (`App\CentralMigrator`, kept separate from the per-tenant `Migrator`). Seeding: `php import-redglobal --tenant=<domain> [--dry-run]` matches each legacy `base` to a tenant's `db_database` and lists unmatched rows (exit code 2).
+- `App\TenantNetwork::members($filters)` is the read API. It returns the legacy `redglobal` row shape (a compatibility adapter) from the central table when the request's config came from the registry, else from the local `redglobal`, so single-tenant and CLI behaviour is unchanged.
+- `Database::configFor()` now backs `conectar_Multi()`, `connectBase()` and `Conexion`. With the registry, another DB opens with that member's own credentials, and a DB outside the tenant's network is refused. That fixes the legacy assumption that every partner shares the current host and password.
+- All raw `FROM redglobal` call sites (45 files) and `getBases()`/`getBasesActiva()` now go through `TenantNetwork`. Known behaviour deltas: queries that had no `ORDER BY` are now ordered by `id`, and a leftover debug `echo $sqlr . "bassss"` was removed from `ccp-ejecucionpresupuestal2022.php`.
+- Verified with unit tests plus a throwaway MariaDB (two tenants with different passwords; central and legacy modes). The report pages themselves have not been smoke-tested in a browser yet.
+
 ## Phase 3 — Rewire the 3 connection call-sites onto the new resolver
 
 - `comun.inc`: replace the `zxy.inc.php` require / `obtenerCodigoDominio()` + `inizxy.txt` lookup with a call into `App\Tenancy::current()`; keep `datosiniciales()`'s return shape unchanged so `conectar_v7()`, `db_v8()`, `conectar_Multi()` need no further changes.

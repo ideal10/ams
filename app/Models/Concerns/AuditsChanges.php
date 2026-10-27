@@ -110,10 +110,17 @@ trait AuditsChanges
 
     /**
      * Writes without an authenticated user (webhooks, jobs, scheduled
-     * commands) are marked as system activity.
+     * commands) are marked as system activity. Properties set with
+     * `AuditContext::scope()` are added to every activity.
      */
     public function beforeActivityLogged(Activity $activity, string $eventName): void
     {
+        $contextProperties = AuditContext::properties();
+
+        if ($contextProperties !== []) {
+            $activity->properties = $activity->properties->merge($contextProperties);
+        }
+
         if ($activity->causer_id === null) {
             $activity->properties = $activity->properties->put('source', 'system');
         }

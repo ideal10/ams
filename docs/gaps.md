@@ -22,7 +22,13 @@ were product-confirmed as intentional (public-domain legal-notice data), not
 gaps, and §5 was corrected accordingly. Session 2026-08-12: a user-reported
 liquidation-total mismatch on a real `dorado`-tenant property was traced back
 to three `MigrateDFU.php` migration bugs affecting the "property" (predial)
-rate type specifically — all three fixed same-day (see §10).
+rate type specifically — all three fixed same-day (see §10). Re-audited
+2026-10-24 against `develop/v0.2` at `ebb213cb`: every claim was re-checked
+against code. Corrections applied in place — notably the
+`RateSetting`/`RateCap`/`RateFilter` → `Concept`/`ConceptCap`/`ConceptRateFilter`
+rename (commit `df0b2249`), the 30-year law-cap baseline, the
+`HasConsecutive` trait, the barcode service moving onto the bridge, and five
+checklist items that were already done.
 
 ## Migration-Blocking Gaps — closed 2026-07-20
 
@@ -113,11 +119,11 @@ existing tenant-logo/signature migration's documented limitation). Tests:
 `tests/Private/Feature/PayrollSheetControllerTest.php`,
 `tests/Private/Feature/Api/Financiero/RawPayrollSheetControllerTest.php`.
 
-Lower-confidence candidate, still not confirmed: migrating
-`PropertyTaxBarcodeService`'s bank/barcode config off `codigosbarras`
-(now read via the bridge, `/barcode-configuration`) *might* need a new AMS-side settings table if the fix direction
-is "v0.2-native setting" rather than "read via the bridge" — check which
-direction is chosen before assuming a migration is needed here too (see §2).
+Resolved (2026-10-24): `PropertyTaxBarcodeService`'s barcode config went the
+"read via the bridge" direction (`FinancieroBarcodeConfiguration` →
+`/barcode-configuration`), and the bank-account segment comes from the
+tenant's `bank_account` (commit `ebb213cb`). No AMS-side settings table was
+needed (see §2).
 
 ---
 
@@ -163,22 +169,13 @@ three real domains plus platform/tenant scaffolding:
 
 ## 1. Calculation Engine
 
-### PARTIAL — `administrative_charge` (administrative receipt charge) — possible multi-statute double-charge
+### CLOSED — `administrative_charge` (administrative receipt charge) — multi-statute double-charge
 
 **v0.1:** `liquidar_avaluo()` reads `$estatuto->recibo_caja` and adds it to `total_liquidacion`.
 
 **v0.2 (corrected 2026-07-20):** This was previously logged as entirely missing under the name `recibo_caja` — that was wrong. It exists as `administrative_charge` (nullable decimal) on `Statute`, and is correctly applied only in the document-generation layer, never in `FiscalYearAssessmentCalculator`: `PropertyTaxDocumentGenerationService::resolveAdministrativeCharge()` is called once per document (invoice, account statement, authorized invoice, persuasive invoice — confirmed one call per `generate*()` method, not per-assessment) and the result is added once to that document's `amount`.
 
-**Open question — possible bug:** `resolveAdministrativeCharge()` (`PropertyTaxDocumentGenerationService.php:111`) sums `administrative_charge` across **all unique statutes** covering the assessments in the document:
-
-```php
-collect($assessments)->map(fn ($a) => $a->statute)->filter()->unique('id')
-    ->sum(fn ($s) => (float) ($s->administrative_charge ?? 0));
-```
-
-If a document (e.g. an account statement) spans fiscal years governed by two different statutes, this charges the fee **once per distinct statute**, not once per document. A sibling method, `resolveLatestStatute()` (used for due-date/leniency-offset resolution), already establishes the pattern of picking a single statute — the latest one — rather than aggregating across all of them. It's unclear whether summing here is intentional (each statute period genuinely re-charges the fee) or a copy-paste-shaped bug that should instead read `administrative_charge` off `resolveLatestStatute()`.
-
-**Fix:** Before changing anything, write a test that exercises a multi-statute-year document and pins down the expected total, cross-checked against v0.1's `Liquidacion` behavior (or product/business confirmation) — don't assume either interpretation. Then either leave the sum as-is (documenting why) or change it to read from `resolveLatestStatute()` alone.
+**Resolved (2026-07-27, confirmed 2026-10-24):** `resolveAdministrativeCharge()` previously summed `administrative_charge` across every distinct statute in the document. It now charges once per document, from the latest statute: `return $this->resolveLatestStatute($assessments)?->administrative_charge ?? MoneyFactory::zero();` (`PropertyTaxDocumentGenerationService.php:125-128`). Pinned by `PropertyTaxDocumentGenerationTest::test_administrative_charge_is_charged_once_from_latest_statute_when_spanning_multiple_statutes`.
 
 ---
 
@@ -186,7 +183,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** `do_norma_predial()` skips the cap when `area_construida` changed from zero to positive, or when the property information record year does not match the fiscal year being assessed.
 
-**v0.2:** `RateCapCallables::law44of1990()` delegates to `isNewConstruction()` which detects the new-construction condition and returns `false` to skip the cap.
+**v0.2:** `ConceptCapCallables::law44of1990()` delegates to `isNewConstruction()` which detects the new-construction condition and returns `false` to skip the cap.
 
 ---
 
@@ -194,7 +191,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** `do_norma_predial()` skips the cap when `predio_destino_economico` is `'R'` or `'S'`.
 
-**v0.2:** `RateCapCallables::law1995of2019()` checks `$context->record->economic_destination_code` against `['R', 'S']` and returns `false` to skip the cap. `law44of1990` is applied first via a lower priority value on the `RateCap` record.
+**v0.2:** `ConceptCapCallables::law1995of2019()` checks `$context->record->economic_destination_code` against the cap's exempt destinations and returns `false` to skip the cap. The exempt list defaults to `DEFAULT_EXEMPT_DESTINATIONS = ['R', 'S']` and can be overridden per cap through `values[1]`. `law44of1990` supports the same override but exempts nothing by default; `MigrateDFU` writes `[percentage, ['R','S']]` for both caps. `law44of1990` is applied first via a lower priority value on the `ConceptCap` record. `law1995of2019` also skips rural properties of 100 ha or more (`isLargeRuralProperty()`). Unless the statute has `applies_backlog` ("Aplica Rezago"), it applies only when Law 44 bound the previous year.
 
 ---
 
@@ -202,9 +199,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** `liquidacion_anterior()` recursed up to 30 years to find a valid prior assessment.
 
-**v0.2:** Looks back exactly one year. If year N−1 has no assessment, the cap is skipped.
-
-**Intentional change:** The recursive lookback was a workaround for a v0.1 data persistence flaw — paid assessments were not reliably persisted. Since v0.2 persists paid assessments correctly, only the immediately prior persisted assessment is needed to bootstrap the cap. If none exists, there is no debt history and the cap is a legitimate no-op.
+**v0.2 (updated 2026-10-24):** `PropertyTaxCalculationService::resolveBaselineContexts()` rebuilds the preceding years from property records, paid or never billed, without interest (`MAX_BASELINE_YEARS = 30`, matching v0.1). The walk stops when a year has no record, is already in the chain, or the 30-year limit is reached; a statute/rate exception also ends it. The cap itself still compares only against year N−1 (`PropertyTaxCalculator`). Because N−1 is now computed from its record, the cap is skipped only when N−1 has no record or no positive baseline (`ConceptCapCallables::isUsableBaseline()`). The baseline is the previous year's net value after its own cap, discount and minimum-value floor, excluding interest (`getPrevDetailNetValue()`).
 
 ---
 
@@ -224,7 +219,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 **v0.1:** Due date computed from fiscal year and payment schedule rules.
 
-**v0.2:** `PropertyTaxDueDateResolver::resolve()` is injected into `PropertyTaxDocumentGenerationService` and computes the due date using the following priority: prior-year debt → due immediately; active incentive discount → end of discount month; otherwise → last day before `interest_start_month`. Falls back to `now()->addDays(30)` only when no assessments are present.
+**v0.2:** `PropertyTaxDueDateResolver::resolve()` is injected into `PropertyTaxDocumentGenerationService` and computes the due date using the following priority: prior-year debt → end of today; active incentive discount → end of discount month; otherwise → last day before `interest_start_month`. The result is never earlier than today. The service falls back to `now()->addDays(30)` only when `resolveLatestStatute()` returns null (no assessments, or none with a statute).
 
 ---
 
@@ -236,13 +231,13 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 ### CLOSED — Generic `\RuntimeException` in `resolveRateSettings()`
 
-**v0.2:** Now throws `PropertyTaxCalculationException` on duplicate rate type, consistent with the rest of the engine.
+**v0.2:** `resolveRateSettings()` is now `resolveConcepts()` (plus `resolveApplicablePropertyRate()`). Both throw `PropertyTaxCalculationException` (`multiple_applicable_concepts`) when more than one concept applies, consistent with the rest of the engine.
 
 ---
 
 ### CLOSED — Rural/urban street-lighting gate
 
-`RateFilterType::PROPERTY_TYPE_MATCHES` and `RateFilterCallables::propertyTypeMatches` are the v0.2 equivalent. Data-driven via rate filter configuration rather than hardcoded flags.
+The property-type-match filter in `ConceptRateFilterCallables` (formerly `RateFilterCallables::propertyTypeMatches`) is the v0.2 equivalent. Data-driven via rate filter configuration rather than hardcoded flags.
 
 ### CLOSED — Force-disable override flags
 
@@ -250,7 +245,7 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 ### CLOSED — Paid fiscal year skipping
 
-`resolveContexts()` queries `->whereNull('paid_at')`.
+`PropertyTaxCalculationService::calculateResults()` filters the records with `->whereNull('paid_at')`. `resolveContexts()` no longer exists.
 
 ### CLOSED — Prior-year debt blocking incentive discount
 
@@ -260,13 +255,13 @@ If a document (e.g. an account statement) spans fiscal years governed by two dif
 
 ## 2. Document Generation
 
-### PARTIAL — Invoice PDF + GS1-128 barcode
+### CLOSED — Invoice PDF + GS1-128 barcode
 
 **v0.1:** `FacturaPredialController::store()` generated a GS1-128 barcode and persisted it in the `data` JSON column. `show()` streamed a DomPDF view.
 
 **v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), reading bank configuration from the Financiero `codigosbarras` table (via the Financiero bridge `/barcode-configuration` through `FinancieroBarcodeConfiguration`, null-safe when unavailable). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
 
-**Kept PARTIAL (not CLOSED) per 2026-07-20 review:** the barcode itself works, but bank/barcode configuration reads raw `tenant()->legacyDatabase()` instead of going through the Financiero HTTP bridge (§6). This should be migrated to a bridge endpoint (or a v0.2-native setting) rather than left as a permanent legacy-DB adapter — track alongside the other `legacyDatabase()` call sites in §6.
+**Closed (confirmed 2026-10-24):** this was kept PARTIAL on 2026-07-20 because the config was read through raw `tenant()->legacyDatabase()`. That no longer holds: `PropertyTaxBarcodeService` makes no legacy-DB call (commit `53a0b4c6` moved it to `FinancieroBarcodeConfiguration`). The bank-account segment comes from `tenant()->bank_account` (falling back to `DEFAULT_BANK_ACCOUNT`; commit `ebb213cb`), and the service code comes from the tenant's eCollect `ElectronicPaymentSetting`.
 
 ---
 
@@ -295,8 +290,10 @@ index/create/store/show/download/trashedToggle), Vue pages under
 name/title shown on the PDF are fetched live from Financiero (`FinancieroTreasuryParameters`
 → `firmaspdf_det WHERE idfirmas = 8`) rather than stored as a new AMS field, since Financiero
 already owns that data — same pattern as the existing `treasurer_name` lookup.
-`PazYSalvoController` (the old legacy controller referencing non-existent model classes,
-`routes/public/web.php:31-96`) remains dead/commented-out code, untouched. Tests:
+Since 2026-10-24 the certificate also records its creator (`created_by`, `creator()` relation)
+and the PDF lists all active owners.
+`PazYSalvoController` (the old legacy controller referencing non-existent model classes; its
+route sits inside the commented-out block at `routes/public/web.php:31-96`) is still on disk as dead code. Tests:
 `tests/Private/Feature/ClearanceCertificateControllerTest.php`.
 
 ---
@@ -308,7 +305,7 @@ already owns that data — same pattern as the existing `treasurer_name` lookup.
 **v0.2:** Rebuilt from scratch per v0.2 patterns rather than uncommented from the legacy controller (commit `e3b7f21e`, 2026-07-09, and `6fee31ab`, 2026-07-15):
 
 - `PersuasiveInvoice`/`PersuasiveInvoiceGeneration` models (`app/Private/Models/Treasury/PropertyTax/`) replace the earlier `PersuasiveNotice` model, which was deleted outright — the public "Notificaciones Jurídicas" page reads `PersuasiveInvoice` directly instead of a separate notice model.
-- `PersuasiveInvoiceGenerationController` (staff-facing, `private.treasury.persuasive_invoice_generations.*`: index/create/store/show/downloadXlsx/downloadBundle) plus `GenerateMassPersuasiveInvoices` job and inline `MassPersuasiveInvoiceExport` (XLSX always produced alongside the PDF bundle, no separate export step).
+- `PersuasiveInvoiceGenerationController` (staff-facing, `private.treasury.persuasive_invoice_generations.*`: index/create/store/show/regenerate/destroy/downloadXlsx/downloadBundle) plus `GenerateMassPersuasiveInvoices` job and inline `MassPersuasiveInvoiceExport` (XLSX always produced alongside the PDF bundle, no separate export step).
 - `App\Public\Http\Controllers\Page\LegalNotificationController` publishes mass-generated invoices as official liquidation acts under `/notificaciones` (search + single/batch PDF download) — the public-facing replacement for the old `NotificacionesController`.
 - All generated files live under `private/persuasive-invoices/{id}/` via `Storage::disk('local')`.
 
@@ -318,22 +315,51 @@ already owns that data — same pattern as the existing `treasurer_name` lookup.
 
 ### CLOSED — Debt forgiveness (Prescripción)
 
-**v0.1:** Full CRUD + import + accounting entries via `ContabilidadPrescripcion`.
+**v0.1:** CRUD over a JSON snapshot of the property's statement; the selected vigencias were
+marked `pagado` (indistinguishable from paid years) and a type-18 voucher was written straight
+into Financiero. No eligibility rule, no annulment.
 
-**v0.2 (closed 2026-07-20):** Full v0.2-native implementation built: `Forgiveness` model
-(`property_id` — not `invoice_id`; v0.1 itself dropped that FK in a later migration in
-favor of a decoupled shape — `years` json, `amount`, `resolution_number`, `consecutive`,
-`document_path`/`document_filename`), `ForgivenessController` (nested under
-`properties.forgiveness`: index/create/store/show/download/downloadDocument/trashedToggle),
-Vue pages, PDF view. **New requirement beyond the original v0.1 behavior**: every forgiveness
-now requires an uploaded audit-proof document (PDF/image) at creation time — the columns are
-nullable at the DB level only so DFU-migrated historical rows (which never had one) don't
-violate a constraint. The accounting voucher (previously written directly into Financiero's
-`comprobante_cab`/`comprobante_det` from the controller) now pushes through a dedicated
-bridge endpoint (`api/forgiveness-vouchers.php` + `FinancieroForgivenessVoucher` service),
-non-blocking. `PrescripcionController`/`ContabilidadPrescripcion` (the old legacy controller
-referencing non-existent model classes, `routes/public/web.php:31-96`) remain dead/commented-out
-code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
+**v0.2 (closed 2026-07-20, completed 2026-10-25):** `Forgiveness` (`property_tax_forgiveness`)
+created through `PropertyTaxSettlementDocumentService::createForgiveness()`:
+
+- Staff select outstanding years from the property's liquidation; the amount is the total of
+  the linked assessments (`property_tax_assessments_documents`), never typed.
+- Authorized by the uploaded proof document (required); there is no typed reason, and
+  `resolution_number` is only filled for rows imported by `migrate:dfu`. `created_by` records
+  the responsible user, and the activity log audits the document and every settled record.
+- Settles its years through `property_records.settled_by` (see "Settled years" below), so they
+  leave every debt screen. Annulling reopens exactly those years and reverses the voucher;
+  restoring re-checks them first.
+- Estatuto Tributario art. 817 is enforced (`PropertyTaxStatuteOfLimitations`): a year
+  prescribes five years after its statute's `interest_start_month`, and only prescribed years
+  can be forgiven.
+- Voucher: type 18, one line per year and concept, posted by the queued `PostSettlementVoucher`
+  job through `api/forgiveness-vouchers.php` (reversal: `api/forgiveness-voucher-reversal.php`).
+
+The dead `PrescripcionController`/`ContabilidadPrescripcion`/`pages_/Prescripcions` carry-over
+was deleted. Tests: `ForgivenessControllerTest`, `PropertyRecordSettlementTest`.
+
+### CLOSED — Exoneraciones and exentos
+
+**v0.1:** none. Only the legacy Financiero screen `teso-exoneracionpredios.php` had them
+(tables `tesoexoneracion[_det]`, `tesoexentos[_det]`; vouchers 32 and 33), setting
+`pago='S'` per vigencia; v0.1 imported those years as plain `pagado`.
+
+**v0.2 (2026-10-25):** one `Exemption` model (`property_tax_exemptions`) with an
+`ExemptionKind` (`exoneration` → voucher 32, `exemption` → voucher 33), same flow as
+forgiveness without the art. 817 check: proof document, `created_by`, linked assessments,
+settled years, reversible voucher (`api/exemption-vouchers.php`), consecutive per kind.
+Whole years only, as the legacy screen did (no percentage or range). `migrate:dfu` imports
+the active legacy rows through the tenant's legacy Financiero credentials and settles their
+years. Tests: `ExemptionControllerTest`.
+
+### Settled years
+
+`property_records` has `settled_by` (morph) and `settled_at`. A year is outstanding only when
+it is neither paid (`paid_at`) nor settled; `PropertyTaxCalculationService` and the
+incentive-discount prior-debt check use that rule. `PropertyRecordSettlementService` settles
+every version of a year and only reopens the years a given document settled. `migrate:dfu`
+turns v0.1's `pagado` prescribed years into settled ones.
 
 ---
 
@@ -355,16 +381,16 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 **v0.1:** Webhook controllers handled transaction state machines and triggered accounting entries. Routes were live.
 
-**v0.2 (updated 2026-07-20):** Consolidated into a single `App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController` (correct namespace, resolved the earlier wrong-namespace issue) superseded by one provider-specific webhook per gateway, keyed by the `ElectronicPayment` ULID: `POST /private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`.
+**v0.2 (updated 2026-10-24):** Each gateway has its own invokable controller, `EcollectWebhookController` and `WompiWebhookController`, keyed by the `ElectronicPayment` ULID: `POST /private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook` (`private.api.v1.electronic-payments.*`, `throttle:payment-gateways`). The single `ElectronicPaymentWebhookController` described earlier no longer exists.
 
-- **Ecollect: CLOSED.** `EcollectElectronicPaymentService::createTransaction()` now actively sets `redirect_url`/`webhook_url` (previously commented out). `updateTransaction()` is fully implemented, including `SessionToken` verification on every incoming webhook call (commit `b23a9c32`, 2026-07-15) — service_data is now persisted in the same write that transitions status, and in the error catch path too. Test: `tests/Public/Feature/ElectronicPaymentTest.php`.
+- **Ecollect: CLOSED.** `EcollectElectronicPaymentService::createTransaction()` now sends `URLRedirect` (the payment's `redirect_url`) and `URLResponse` (the `private.api.v1.electronic-payments.ecollect.webhook` route); this was previously commented out. `updateTransaction()` is fully implemented, including `SessionToken` verification on every incoming webhook call (commit `b23a9c32`, 2026-07-15) — service_data is now persisted in the same write that transitions status, and in the error catch path too. Test: `tests/Public/Feature/ElectronicPaymentTest.php`.
 - **Wompi: CLOSED.** `WompiElectronicPaymentService::updateTransaction()` verifies the event checksum locally, matches the reference to the payment and maps the status. Both gateways now also compare the reported amount with the payment before marking it paid (2026-10-08), and `ElectronicPayment::updateStatus()` re-reads the stored status under a row lock so duplicate notifications settle once. Tests: `tests/Private/Unit/ElectronicPaymentServiceTest.php`.
 
 ---
 
 ### PARTIAL — eCollect ERP Agent for ICA (2026-10-14)
 
-**Done:** the ERP Agent endpoints now also serve Industry and Commerce Tax (ICA) installments (Financiero stays the source; see `treasury-property-tax.md` and `financiero-bridge.md`). Every `NotifyPayments` call is kept as an `ElectronicPayment`, rejected ones included, for audit. Tests: `tests/Private/Feature/Api/Ecollect/`, `FinancieroElectronicPaymentVoucherTest`. The accounting helper was exercised against a scratch database loaded with the production schema (full payment, two installments, unreconciled figures refused) — **the two new `financiero/api/ica-*.php` scripts have not been called over HTTP against a real tenant**, and Financiero has no PHPUnit.
+**Done:** the ERP Agent endpoints now also serve Industry and Commerce Tax (ICA) installments (Financiero stays the source; see `treasury-property-tax.md` and `financiero-bridge.md`). Every `NotifyPayments` call is kept as an `ElectronicPayment`, rejected ones included, for audit. Tests: `tests/Private/Feature/Api/Ecollect/`, `tests/Private/Unit/FinancieroElectronicPaymentVoucherTest.php`. The accounting helper was exercised against a scratch database loaded with the production schema (full payment, two installments, unreconciled figures refused) — **the two new `financiero/api/ica-*.php` scripts have not been called over HTTP against a real tenant**, and Financiero has no PHPUnit.
 
 **Open:**
 - `NotifyPayments` is **not authenticated and the `TicketId` is not confirmed with eCollect**: a forged call that matches an open document's references and exact amount (and the tenant's `EntityCode`, when it has one) marks it paid. A check against eCollect's `getTransactionInformation` existed (the response fields are confirmed in `docs/ecollect API Gateway.html`) and was removed on purpose. The audit rows make such calls traceable, nothing more.
@@ -382,7 +408,7 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 
 **v0.2 (verified/finished 2026-07-20):** Nuvei is intentionally dropped. `NuveiController`/`NuveiWebhookController` no longer exist in the codebase (already gone, this report's earlier "should be removed" phrasing was stale). Found and removed the remaining live dead code that presented Nuvei as a selectable option despite no backend implementation: `NuveiPaymentProcessor` type + `nuvei` field/defaults in `resources/js/shared/types/PaymentProcessors.ts`, the Nuvei checkbox/fields block in `resources/js/admin/pages/tenants/TenantForm.vue`, the `nuvei: null` initializers in `Create.vue`, and the unused `nuvei` block in `config/services.php`.
 
-**Remaining minor traces (not touched — out of scope of this cleanup):** a `showNuvei()` reference in the quarantined `resources/js/public/pages_/ImpuestoPredialUnificado.vue`, and a hardcoded `'Pago Nuvei'` string in `app/Private/Helpers/Treasury/ContabilidadPrescripcion.php` (tied to the still-unmigrated debt-forgiveness legacy code, §2). Clean these up when those areas are worked on, not as standalone tasks.
+**Remaining minor traces (not touched — out of scope of this cleanup):** a `showNuvei()` reference and a `route('public.nuvei.transaction')` call (that route no longer exists) in the quarantined `resources/js/public/pages_/ImpuestoPredialUnificado.vue`, and a hardcoded `'Pago Nuvei'` string in `app/Private/Helpers/Treasury/ContabilidadPrescripcion.php` (deleted with the rest of the dead prescripción code, 2026-10-25). Clean these up when those areas are worked on, not as standalone tasks.
 
 ---
 
@@ -403,7 +429,7 @@ code, untouched. Tests: `tests/Private/Feature/ForgivenessControllerTest.php`.
 All treasury settings management routes are now active. Wired controllers:
 
 - `StatuteController` — `property_tax_settings.statutes.*`
-- `RateSettingController` — `property_tax_settings.rate_settings.*`
+- `ConceptController` / `ConceptRateController` (formerly `RateSettingController`) — `property_tax_settings.concepts.*` and shallow `concepts.rates.*`
 - `IncentiveDiscountController` — `property_tax_settings.incentive_discounts.*`
 - `InterestDiscountController` — `property_tax_settings.interest_discounts.*`
 - `PropertyTypeController` — `property_tax_settings.property_types.*`
@@ -425,10 +451,10 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 - `PersuasiveInvoiceGenerationController` — `treasury.persuasive_invoice_generations.*` (index, create, store, show, downloadXlsx, downloadBundle) — see the persuasion-invoice entry above.
 - `PropertyDataImportResultController` — `treasury.property_data_imports.*` (resource + `.file`) — staff-facing view of DFU/IGAC-style import results.
 - `NotificationController` — `treasury.notifications.index` — staff-side counterpart to the public `LegalNotificationController`.
-- `RateFilterController` and `RateCapController` — `property_tax_settings.rate_filters.*` / `.rate_caps.*`, each with a `.debug` POST endpoint (`RateSettingController`/`StatuteController` also have `.debug`) for previewing filter/cap evaluation against sample input.
+- Concept rate-filter and concept-cap controllers (formerly `RateFilterController`/`RateCapController`) — `property_tax_settings.concept_rate_filters.*` / `.concept_caps.*`, each with a `.debug` POST endpoint for previewing filter/cap evaluation against sample input. `statutes.debug` is a GET; concepts have no debug route. There is also `treasury.properties.calculation_debug`.
 - `AssessmentController` (`app/Private/Http/Controllers/Treasury/PropertyTax/AssessmentController.php`) — `treasury.properties.assessments.index`, `.create` (calculation preview), and `treasury.assessments.show`, rendering real Inertia pages at `resources/js/private/pages/treasury/assessments/{Index,Show}.vue`. This directly updates `current-state.md`'s claim that assessment pages were removed — they were reintroduced as first-class staff pages (see `current-state.md`).
 
-**Stub-only routes** (`treasury/ComingSoon` placeholder, no real controller wired): `predial_igac_updates`, `update_igac`, `cartera_predials` (forgiveness — see below), `paz_y_salvos` (clearance certificate — see below).
+**Stub-only routes** (`treasury/ComingSoon` placeholder, no real controller wired): `predial_igac_updates`, `cartera_predials`. `update_igac` now redirects to the v0.2 manual Cancela/Inscribe editor (`PropertyMutationController`, `treasury.property_mutations.*`). The `paz_y_salvos` stub is gone; clearance certificates and forgiveness have real routes (§2).
 
 **Resolved 2026-07-20:** `EconomicDestinationController` is now wired (`property_tax_settings.economic_destinations.*` — index/create/store/edit/update + `.trashed_toggle`). It also had stale code referencing a removed `codes` relationship and a `property_tax_economic_destination_codes` table that no longer exist (`EconomicDestination` is now just `{id, name, soft-deletes}` — economic destination codes were folded into a plain `economic_destination_code` string column directly on `PropertyRecord`, per `naming-and-language.md`). Fixed alongside the wiring: removed the stale `codes` validation/relation calls, added the `TrashedAttribute` trait (was missing — `is_trashed` wouldn't have worked), fixed the route-name prefix (was the legacy `org.*`), and built the previously-nonexistent Vue pages (`resources/js/private/pages/treasury/settings/economic-destinations/{Index,Create,Edit}.vue`) plus a feature test (`tests/Private/Feature/EconomicDestinationControllerTest.php`).
 
@@ -438,7 +464,7 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 
 ### CLOSED — Property search by owner document number (intentional removal)
 
-`PropertyTaxController::index()` had a `document_number` / owner name filter that is now commented out (lines 30–33).
+`PropertyTaxController::index()` had a `document_number` / owner name filter. The commented-out code was deleted (commit `ab8821bf`); the controller now calls `->search($filter_search, includeOwners: false)`.
 
 **Intentional change:** Searching by owner document number on a public route is a PII concern. The filter was deliberately removed. Any future re-introduction must go through the PII-redaction layer described below.
 
@@ -460,6 +486,8 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 
 **Remaining residual risk (why this is CLOSED, not "no gap at all"):** the mechanism is **not fully automatic** — it requires each controller to explicitly call `$this->redactor->redact(...)` on whatever it returns; there is no global serialization hook (e.g. a cast, a `toArray()` override, or a required API Resource) that would catch a *future* public controller that passes a raw `Property`/`PropertyOwner` model to Inertia without the redact dance. `Property::$appends` includes `latest_main_owner` unconditionally, so any new public code path serializing a `Property` model must remember to `makeHidden(['latest_main_owner'])` + redact manually, same as `PropertyTaxController` already does — there's no enforcement if a future PR forgets.
 
+Targeted tests do exist (`tests/Public/Feature/PropertyTaxControllerTest.php::test_index_redacts_main_owner_name`, `tests/Public/Unit/PiiRedactorTest.php`), but nothing checks redaction across all public routes.
+
 **Suggested follow-up (not urgent):** consider a lint/test convention (e.g. `tests/Public/Feature/*` asserting a redacted response shape) or a base Public controller/response helper that makes the redact step harder to skip, rather than leaving it to controller discipline.
 
 ---
@@ -479,8 +507,11 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
 - **Auth**: new guard `financiero_service` (`config/auth.php`), backed by
   `App\Models\FinancieroServicePrincipal` (central schema, one row per tenant,
   Sanctum `HasApiTokens`) with token abilities (`property-tax:read`,
-  `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`), and
-  every route rejects a principal minted for a different tenant.
+  `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`,
+  minted by `App\Private\Services\Financiero\MintFinancieroServiceToken`), and
+  every route rejects a principal minted for a different tenant. Tokens resolve
+  through `FinancieroServiceToken`/`FinancieroServiceGuard` (driver
+  `financiero_sanctum`, see §9).
 - **AMS-side API surface**: `routes/private/api.php`, prefix
   `/private/api/financiero`, guarded by `auth:financiero_service`. Controllers
   live under `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`:
@@ -489,7 +520,8 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `PaymentReceiptController`, `AuthorizedInvoiceController`,
   `AgreementController`, `AgreementPaymentController`,
   `ExogenaReportController`, `ConceptController` (environmental rate),
-  `PayrollOperatorSettingController`, `RawPayrollSheetController`.
+  `PayrollOperatorSettingController`, `RawPayrollSheetController`. Plus
+  `EmbedTokenController` and `HealthController` directly under `Api/Financiero/`.
 - **Embed login**: financiero embeds AMS pages in iframes. `EmbedTokenController::store()`
   (`POST /private/api/financiero/embed-tokens`) mints a short-TTL (2-minute)
   Sanctum personal-access token scoped to `embed-login`; `GET /private/embed/login`
@@ -504,11 +536,18 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   earlier `/verify-credentials` round trip was dropped, commit `7500b28d`).
 - **AMS → financiero direction**: `FinancieroApiClient` (HTTP, not raw DB)
   backs `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`,
-  `FinancieroForgivenessVoucher` and `FinancieroElectronicPaymentVoucher`, all
-  off `Tenant::legacyDatabase()` already. financiero's `api/` has
-  `treasury-parameters`, `payroll-sheet-audit`, `forgiveness-vouchers`,
-  `terceros` and `terceros-search`; the last two have no AMS caller yet
-  (reserved for the ICA work).
+  `FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`,
+  `FinancieroAgreementPaymentVoucher`, `FinancieroBankAccounts`,
+  `FinancieroBarcodeConfiguration`, `FinancieroCashReceipt`,
+  `FinancieroIcaLiquidation`, `FinancieroPropertyTaxLiquidation` and the Admin
+  bridge `/health` check — none of them use `Tenant::legacyDatabase()`.
+  financiero's `api/` has `treasury-parameters`, `payroll-sheet-audit`,
+  `forgiveness-vouchers`, `electronic-payment-voucher`,
+  `agreement-payment-voucher`(`-reversal`), `barcode-configuration`,
+  `cash-receipt`, `ica-electronic-payment-voucher`, `ica-pending-liquidations`,
+  `property-tax-liquidations`, `property-tax-liquidation-state`,
+  `treasury-bank-accounts`, `health`, `terceros` and `terceros-search`.
+  `terceros`/`terceros-search` still have no AMS caller.
 - **Electronic-payment voucher (`/electronic-payment-voucher`)**: built on the
   `feat/electronic-payment-voucher` branch of `ams/financiero`
   (`api/electronic-payment-voucher.php` + `Modelos/Tesoreria/Predial/ContabilidadPredialShared.php`,
@@ -516,21 +555,25 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   payment as a predial cash receipt (comprobante type 5) debiting the tenant's
   `bank_account`, is idempotent on `electronic_payment_id`
   (`ams_electronic_payment_vouchers` table, created on first use), checks that the
-  entries balance and that every non-zero amount produced entries, and refuses a
-  payment that carries an `administrative_charge` because the receipt fee has no
-  accounting concept yet. **It has only been exercised against a scratch schema
+  entries balance and that every non-zero amount produced entries. AMS now sends
+  the payment's `administrative_charge`, and financiero books it into the receipt
+  total (it only rejects a negative charge or amounts that don't reconcile); the
+  earlier "refuses an `administrative_charge`" behavior is gone. **It has only been exercised against a scratch schema
   built from the old code's column usage, not a real Financiero database**: run it
   against a staging Financiero and compare the entries before relying on it. AMS
   posts it from the queued `PostElectronicPaymentVoucher` job;
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
-  not finished): `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`, `ContabilidadPrescripcion`. (The dead
-  `FinancieroPropertyTaxAssessmentStorage` stub was deleted 2026-10-13; its job is
-  now done by the bridge mirror below.) These overlap with the still-open
-  clearance-certificate and debt-forgiveness gaps above — migrating them off
-  legacy DB access and building their v0.2-native replacement can likely be
-  done as one piece of work per feature.
+  not finished): `PazYSalvoController`, `PayrollSheetController`
+  (confirmed 2026-10-24 as the only call sites; `PrescripcionController` and
+  `ContabilidadPrescripcion` were deleted 2026-10-25).
+  `PredialTransactionContabilidad` was deleted 2026-08-17 and the dead
+  `FinancieroPropertyTaxAssessmentStorage` stub 2026-10-13; the stub's job is
+  now done by the `tesoliquidapredial*` mirror (`SyncPropertyTaxLiquidation` →
+  `FinancieroPropertyTaxLiquidation` → financiero `api/property-tax-liquidations.php`).
+  `PazYSalvoController` is dead legacy code, since clearance certificates now have
+  a v0.2-native replacement (§2), so deleting it is likely simpler than migrating it.
+  `PayrollSheetController` is the only live one.
 
 **financiero-side client hardening (2026-07-27 to 2026-07-30, in the
 `ams/financiero` repo):**
@@ -563,19 +606,20 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   (falls back to an empty format array on `ApiException` in `validData()`).
   `teso-buscapredial.php`'s invoice soft-delete was also reordered to call
   AMS before mutating local state, closing a split-brain risk on failure.
-- **Still unguarded (confirmed 2026-08-03, no try/catch around an `\AMS\...`
-  call — any AMS outage/500 surfaces as an uncaught fatal on these pages)**:
-  `hum-ams-raw_planillas.php`, `teso-amd-updateigac.php`,
+- **Previously listed as unguarded (2026-08-03), now guarded (confirmed
+  2026-10-24)**: `hum-ams-raw_planillas.php`, `teso-amd-updateigac.php`,
   `teso-ams-cartera_predials.php`, `teso-ams-estadocuentas.php`,
   `teso-ams-estatutos.php`, `teso-ams-facturapredials.php`,
   `teso-ams-facturasmasivas.php`, `teso-ams-facturaspersuasivas.php`,
-  `teso-ams-prescripcion.php`, `teso-ams-updateigac.php`,
-  `teso-ams-uploadigac.php`, `tesoreria/predial_abonos/crear/LiquidacionTrait.php`.
-  `teso-anularecibocaja.php`, `teso-recibocaja.php`,
-  `tesoreria/predial_acuerdos/crear/teso-acuerdosPredialCrear.php`,
-  `tesoreria/predial_otros/models/PredialAutorizadoModel.php`, and
-  `vue/herramientas_mipg/entidad/mipg-infoEntidad.php` already catch
-  `ApiException` and were not part of this pass.
+  `teso-ams-prescripcion.php`, `teso-ams-updateigac.php` and
+  `teso-ams-uploadigac.php` are now thin `Embed::create(...)` wrappers.
+  `ams/Embed.php` catches `RuntimeException` and `ApiException` itself and
+  renders a 502/503 page. The `tesoreria/predial_abonos/`, `predial_acuerdos/`
+  and `predial_otros/` folders (including `LiquidacionTrait.php`,
+  `teso-acuerdosPredialCrear.php` and `PredialAutorizadoModel.php`) were
+  deleted; their pages now embed AMS (§7). `teso-anularecibocaja.php`,
+  `teso-recibocaja.php` and `vue/herramientas_mipg/entidad/mipg-infoEntidad.php`
+  already caught `ApiException`.
 - No automated tests exist yet on the financiero side for the `\AMS`
   namespace itself (no PHPUnit setup in that repo as of this writing) — the
   hardening above is unverified by anything beyond manual review/use.
@@ -592,11 +636,11 @@ removed from `StoreTenantRequest`/`UpdateTenantRequest` and the admin
 Create/Edit tenant form (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) — staff can
 no longer view or edit raw Financiero DB host/username/password through the
 tenant admin UI. `Tenant::legacyDatabase()`/`legacyDatabaseClose()` and the
-seven call sites listed above are unchanged for now (`MigrateDFU` still writes
+four remaining call sites listed above (seven at the time) are unchanged for now (`MigrateDFU` still writes
 `legacy_database_credentials` into the tenant `data` JSON during v0.1→v0.2
 migration, since that's a separate write path from the admin form). This is an
 intentional step toward the end state: **no AMS code should connect directly
-to Financiero's database** — all seven remaining call sites should migrate to
+to Financiero's database** — all remaining call sites should migrate to
 `FinancieroApiClient` (HTTP) the same way `FinancieroTreasuryParameters`/
 `FinancieroPayrollSheetAudit` already did, and once that's done
 `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, and
@@ -632,7 +676,13 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
   `Treasury\PropertyTax\AgreementPaymentController`
   (`properties.agreements.payments`: create/store/reverse, nested under the
   agreement — the abono list itself is folded into `agreements/Show.vue`
-  rather than a separate index page). `AuthorizedInvoice` got the same
+  rather than a separate index page). Later additions: top-level
+  `agreements.index`/`agreements.export` (Excel), `authorized_invoices.index`,
+  `properties.agreements.installments.download` (installment PDF), and
+  client-side installment generation (`splitInstallments()` in
+  `resources/js/private/formatting/agreementInstallments.ts`, used by
+  `agreements/Create.vue`; the server still takes caller-supplied installments
+  and checks that they sum to the total). `AuthorizedInvoice` got the same
   treatment (`properties.authorized_invoices`, `Treasury\PropertyTax\AuthorizedInvoiceController`,
   mirroring `ClearanceCertificateController`). `AuthorizedInvoice.account_statement_id`
   was made nullable (previously `NOT NULL`) to match `Agreement`'s own
@@ -641,9 +691,11 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
   which backfills pre-bridge Gen-1 `tesoacuerdopredial`/`tesoautorizapredial`/`tesoabono`
   rows idempotently (keyed by consecutive, not date — the bridge has never
   been deployed to production, so there is no cutover point to migrate
-  from). financiero's own create/search/edit pages for these three flows
-  still redirect nowhere new — that redirect is separate `financiero`
-  submodule work, not done as part of this.
+  from). financiero's own create/search/edit pages for these three flows now
+  embed the AMS pages: `teso-acuerdosPredial*`/`teso-abonosPredial*` →
+  `Embed::create('private/treasury/agreements', …)` and
+  `teso-predial-autorizado.php` → `private/treasury/authorized_invoices`
+  (financiero commit `5f086259b`); the old module folders were deleted.
 - **`private_user_id` removed, replaced with `spatie/laravel-activitylog`
   groundwork** (also 2026-08-17): `Agreement`/`ClearanceCertificate`/`AuthorizedInvoice`/`Forgiveness`
   now use `LogsActivity` (a causer-resolver closure in `AuthServiceProvider`
@@ -651,7 +703,12 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
   guards and a global `default_auth_driver` would be wrong for at least
   some of them) instead of a single creator-attribution column — this also
   captures lifecycle events (e.g. `Agreement::annul()`), which the old
-  column never could.
+  column never could. **Superseded in part (2026-10-24):** the models use
+  `AuditsChanges` (wrapping `LogsActivity`), but `created_by` is now the
+  convention for creator attribution (commit `85515bdc`). `ClearanceCertificate`
+  has a `created_by` column and `creator()` relation (tenant migration
+  `2026_10_24_174649`). `AgreementPayment`, `PaymentReceipt` and
+  `PayrollSheet` still use `private_user_id`.
 
 ---
 
@@ -664,8 +721,8 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 | `PropertyTaxCalculator` (multi-year, paid/unpaid prior year threading) | Covered |
 | `PropertyTaxDocumentGenerationService` — invoice generation | Covered |
 | `FiscalYearAssessmentCalculator` (aggregation, empty rate settings) | Covered |
-| `RateFilterCallables` (stratum, property type, destination, destination code) | Covered |
-| `RateCapCallables` (prevAmountPercentage, prevAmountPercentageIncrease, no-prev-assessment) | Covered |
+| `ConceptRateFilterCallables` (stratum, property type, destination, destination code) | Covered |
+| `ConceptCapCallables` (prevAmountPercentage, prevAmountPercentageIncrease, no-prev-assessment) | Covered |
 | `PropertyTaxCalculationService` (calculate unsaved, calculateAndPersist) | Covered |
 | `generateAccountStatementForProperty()` | Covered |
 | `WompiElectronicPaymentService` constructor type validation | Covered |
@@ -676,9 +733,9 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 | Multi-statute year range spanning | Covered (2026-07-27) — `PropertyTaxDocumentGenerationTest::test_administrative_charge_is_charged_once_from_latest_statute_when_spanning_multiple_statutes`, see §9 |
 | `appraisalInFiscalUnitRange` filter callable | Covered (2026-07-27) — `TreasuryCalculationTest`, also fixed a real bug in the callable itself, see §9 |
 | Ecollect HTTP interaction (mocked) | Covered — `ElectronicPaymentServiceTest`/`ElectronicPaymentTest` now use `Http::fake()`, confirmed 2026-07-27 (this row previously, incorrectly, said "no test — flaky live call" for both processors) |
-| Wompi HTTP interaction (mocked) | **No test** — only constructor-validation is covered; still a real gap, confirmed still open 2026-07-27 |
+| Wompi transaction creation | Covered — `ElectronicPaymentServiceTest::test_wompi_can_create_electronic_payment` (Wompi only builds a checkout URL, so the test uses `Http::fake()` and asserts no request was sent; corrected 2026-10-24) |
 | Wompi webhook `updateTransaction()` | Covered — valid/invalid checksum, reference mismatch, amount mismatch (`ElectronicPaymentServiceTest`) |
-| `Agreement`/`AgreementInstallment`/`AgreementPayment` calculation and annulment behavior | **Only covered via the Financiero API feature test** — no dedicated unit test for the installment-splitting logic in `createAgreementFromAccountStatement()`. Note (2026-07-27): "installment-splitting" is a misnomer — installments are caller-supplied by financiero, not computed by AMS; see §9. |
+| `Agreement`/`AgreementInstallment`/`AgreementPayment` calculation and annulment behavior | Covered — `PropertyTaxDocumentGenerationTest` (mismatched installments, overlapping agreements), `tests/Private/Feature/AgreementControllerTest.php`, `tests/Private/Feature/Api/Financiero/AgreementControllerTest.php`. Installments are caller-supplied, not split by AMS. The client-side `splitInstallments()` has **no test** (no JS test runner is set up). |
 | `financiero_service` guard real bearer-token auth (not `Sanctum::actingAs()`) | Covered (2026-07-27) — `tests/Private/Feature/PropertySearchControllerTest.php`, see §9 for the real bug this caught |
 | `EmbedTokenController` ability check | Covered (2026-07-27) — `EmbedTokenControllerTest::test_forbids_token_without_embed_login_ability` |
 | Financiero-api rate limiting | Covered (2026-07-27) — `EmbedTokenControllerTest::test_financiero_api_routes_are_rate_limited` |
@@ -686,7 +743,7 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
 | `PropertyTaxCalculationContextResolver` caches Statute/RateSettings across a batch | Covered (2026-07-27) — `TreasuryCalculationTest::test_context_resolver_caches_statute_and_rate_settings_across_a_batch` |
 | `persistAssessment()` bulk-inserts assessment details | Covered (2026-07-27) — `TreasuryCalculationTest::test_calculation_service_bulk_inserts_assessment_details_in_a_single_query` |
 | `LateInterestCalculator` zero-delay when `to < from` | Covered (2026-07-27) — `TreasuryCalculationTest::test_late_interest_calculator_returns_zero_days_when_to_is_before_from` |
-| `AssessmentDetailCalculator` zero-divisor guard | Covered (2026-07-27) — `TreasuryCalculationTest::test_assessment_detail_calculator_throws_on_zero_divisor`, `RateSettingControllerTest` |
+| `AssessmentDetailCalculator` zero-divisor guard | Covered (2026-07-27) — `TreasuryCalculationTest::test_assessment_detail_calculator_throws_on_zero_divisor`, `ConceptControllerTest::test_store_rejects_zero_divisor` (formerly `RateSettingControllerTest`) |
 
 ---
 
@@ -747,7 +804,10 @@ see the corrected §5 entry above; no code change was made for those two.
   `ClearanceCertificate`, and `Forgiveness` all computed their next
   `consecutive` via `Model::max('consecutive') + 1` inside a `DB::transaction()`
   without a row lock. **Fix:** all 6 sites now use
-  `Model::lockForUpdate()->max('consecutive') + 1`. Test:
+  `Model::lockForUpdate()->max('consecutive') + 1`. (2026-10-24: since
+  consolidated into the `App\Traits\HasConsecutive` trait's `nextConsecutive()`,
+  which also counts soft-deleted rows. Nine models use it: the six above plus
+  `PersuasiveInvoice`, `AgreementPayment` and `PaymentReceipt`.) Test:
   `PropertyTaxDocumentGenerationTest::test_consecutive_assignment_locks_the_row_scan_to_prevent_a_race`
   (asserts the query SQL contains `for update`).
 
@@ -826,9 +886,11 @@ see the corrected §5 entry above; no code change was made for those two.
   `PropertyTaxCalculationException` on an explicit `0.0` divisor (a bare
   `?? 1.0` only caught `null`); `RateSettingController`'s validation for
   `divisor` tightened from `min:0` to `min:0.01` so one can't be saved in the
-  first place. Tests: `test_assessment_detail_calculator_throws_on_zero_divisor`,
-  `RateSettingControllerTest` (new file).
-- **`PropertyTaxCalculationContextResolver`'s N+1 pattern.** **Fix:** added
+  first place (now in `ConceptController`/`ConceptRateController`). Tests:
+  `test_assessment_detail_calculator_throws_on_zero_divisor`,
+  `ConceptControllerTest::test_store_rejects_zero_divisor`.
+- **`PropertyTaxCalculationContextResolver`'s N+1 pattern** (`resolveRateSettings()`
+  below is now `resolveConcepts()`). **Fix:** added
   per-instance memoization of `resolveStatute()` (keyed by fiscal year + month
   for current-year lookups) and the candidate query underlying
   `resolveRateSettings()` (keyed by fiscal year only — the per-record
@@ -848,17 +910,21 @@ see the corrected §5 entry above; no code change was made for those two.
   `test_calculation_service_bulk_inserts_assessment_details_in_a_single_query`
   (3 rate settings → 3 details → asserts exactly 1 INSERT).
 - **Inconsistent money rounding** (`currency_round()` applied only to
-  interest, not `value`/`net_value`/`total` elsewhere) — **not changed**.
-  Changing rounding behavior alters real historical/future tax totals and
-  needs explicit business sign-off first, unlike the other items above; left
-  as a known, documented inconsistency rather than fixed speculatively.
+  interest, not `value`/`net_value`/`total` elsewhere) — **not changed** at
+  the time, pending business sign-off. (2026-10-24: amounts are now `Money`
+  values; `currency_round()` has no callers in `app/`, and interest rounds
+  with `MoneyFactory::ceilToMajorUnit`, which `FinancieroPropertyTaxLiquidation`
+  also uses. Whether every amount follows one rounding rule has not been re-audited.)
 
 ### Test suite
 
 Full suite after all fixes: **273 passed, 1 failed** (up from 251/2 at the
 start of this session) — the one remaining failure
 (`Tests\Private\Unit\PrivateUserModelTest`) is the same pre-existing,
-genuinely unrelated stale fillable-array assertion identified earlier.
+genuinely unrelated stale fillable-array assertion identified earlier
+(still stale as of 2026-10-24: the test expects `name, username, password`,
+while `PrivateUser::$fillable` also has `identification_type`,
+`identification_number` and `email`).
 `tests/Private/Feature/PropertySearchControllerTest.php` is now green (see
 the auth-guard finding above) — it was **not** deleted; the original "stale
 duplicate" read on it was itself wrong; it and its sibling under
@@ -919,7 +985,16 @@ disappeared). The real divergence was in the base predial amount for nearly
 every year, then traced back against the live v0.1 source DB
 (`tenant5109a3e1-0c23-4591-b41d-2af4a4bbc39a`, same MariaDB service) to three
 bugs in `MigrateDFU.php`, all specific to how the "property" rate type is
-migrated differently from `fire_department`/`environmental`:
+migrated differently from `fire_department`/`environmental`.
+
+> **Naming note (2026-10-24):** this section predates the
+> `RateSetting`/`RateCap` → `Concept`/`ConceptCap` rename (commit `df0b2249`).
+> `min_value` from `min_predial` is now set in `findOrCreatePropertyConcept()`,
+> and `RateCapCallables` is now `ConceptCapCallables`. Its empty-`values` no-op
+> checks are in `law44of1990()`/`law1995of2019()`, no longer at the line
+> numbers quoted below. `attachLawCaps()` now writes `[percentage, ['R','S']]`.
+> The cap behavior described here was later extended; see §1 "Rate cap:
+> multi-year lookback" and "economic destination exemption".
 
 ### Bug A — CLOSED — `estatutos.min_predial` never migrated to `RateSetting.min_value`
 
@@ -1024,34 +1099,133 @@ password and **cannot log in** until one is set.
 
 ---
 
+## 12. Debt Ledger — No Central Record of How Debt Ends (OPEN, 2026-10-25)
+
+**Gap:** a fiscal year's debt ends in several places that nothing ties together:
+`property_records.paid_at` (cash-desk receipts, eCollect/Wompi payments, a fully paid
+agreement) and `property_records.settled_by` (forgiveness, exoneración, exento). Each cause is
+a flag on the record plus its own document table, so there is no single answer to "how, when
+and by what did this year's debt end?" and no place for future causes (compensación, dación en
+pago, remisión, court orders).
+
+The flags also cannot represent:
+
+- **Partial payments** on a year: a year is either fully paid or not. Agreement installments
+  and abonos only reach the record when the whole agreement is paid.
+- **Balances after an adjustment** of a previously calculated debt: an appraisal or rate
+  correction after a payment leaves a credit (overpaid, negative balance) or an extra charge
+  (underpaid, positive balance) that today is lost or recomputed by hand.
+
+**Direction (not designed yet):** an append-only ledger of movements per property record
+(e.g. `property_record_movements`: signed amount, concept, cause as a polymorphic link to the
+receipt, payment, agreement payment, forgiveness, exemption or adjustment, date, user), with
+`paid_at`/`settled_at` and the outstanding balance derived from it, and the debt calculation
+reading the balance instead of the flags. Out of scope of the 2026-10-25 settlement work, which
+deliberately kept `settled_by` as the single extra flag so the ledger can replace both later.
+
+---
+
+## 13. 2026-10-15 Open GitHub Issues Audit — Remaining Gaps
+
+Audit of the long-lived open issues against the current code. #10 and #11 were
+closed as completed; #6, #7 and #9 stay open for the gaps below.
+
+### #6 — Refactor property search — PARTIAL
+
+Done: the grouped `SearchesByProperty` scope (`app/Traits/SearchesByProperty.php`)
+is the single Eloquent-native search over id, registration number, cadastral
+code, record address and (optionally) owner name/document. `Property` and the
+six document models use it, `PropertyController::index` calls `->search()`,
+citizen pages pass `includeOwners = false`, and `DocumentListSearchTest` covers
+the document lists, the owner opt-out and the grouping.
+
+- [ ] **OPEN — no test for the staff property index search.**
+  `PrivateRoutingTest` only checks that `private.treasury.properties.index`
+  renders; `PropertyControllerTest` and `PropertySearchControllerTest` (which
+  covers the Financiero bridge search, not the staff page) never exercise
+  `?search=` on `PropertyController::index`.
+- [ ] **OPEN — single free-text box only.** The criterion "user can filter
+  properties based on their info" is met by free text; there are no per-field
+  filters (owner, address, economic destination, property type). Decide whether
+  they are wanted before closing.
+
+### #7 — Fix timezone inconsistencies — PARTIAL
+
+Done: app timezone is UTC and `app.user_timezone` is `America/Bogota`; the
+private frontend `formatting/dates.ts` renders every timestamp in Bogota and
+treats date-only strings as calendar days; `PropertyTaxDueDateResolver` resolves
+due dates in Bogota (tested); `migrate:dfu` stores legacy deadlines and
+clearance validity as Bogota end-of-day (`LegacyTimestamps`).
+
+- [ ] **OPEN — PDF Blade views still format some raw UTC values** (re-checked
+  2026-10-24). An evening record in Bogota (after 19:00) prints the next
+  calendar day wherever a raw UTC Carbon value is formatted:
+  - `paz_y_salvo.blade.php` — mostly converted, but one `created_at->format()`
+    (around line 256) is raw.
+  - `persuasive-invoice-content` — the header date (`created_at->day` /
+    `translatedFormat('F')`, around line 33) is raw.
+  - `clearance-certificate-content` — converted, except `valid_until`.
+
+  Every existing conversion hardcodes `'America/Bogota'` rather than reading
+  `config('app.user_timezone')`. Centralize it (a Blade helper or a single
+  Carbon macro) and add a test with a 23:30 Bogota timestamp.
+- [ ] **OPEN — public frontend does not pin the timezone.**
+  `resources/js/public/formatting/dates.ts` and `shared/format_plugin.ts` use no
+  `timeZone`, so citizen pages show the visitor's browser timezone. Mirror the
+  private `dates.ts` rules.
+- [ ] **OPEN — audit remaining `now()`/`Carbon::parse` call sites** in Private
+  services for "today" decisions that should use the Bogota calendar day.
+
+### #9 — Site Admin Auth Environment — PARTIAL
+
+Done: `admin` guard and `admin_users` provider, login/logout under `auth:admin`,
+dashboard, tenant CRUD with domains and logo/signature uploads, per-tenant
+eCollect settings (with service-code overrides), Financiero bridge token and
+connectivity pages, `app:create-admin-user`. Covered by `tests/Admin/Feature`.
+
+- [ ] **OPEN — no admin-user management screen.** `docs/architecture.md` lists
+  "central admin users" as an Admin responsibility, but accounts can only be
+  created from the console (`app:create-admin-user`); there is no UI to list,
+  create, deactivate or rotate credentials.
+- [ ] **OPEN — no password reset for admin users** (`routes/admin/auth.php` has
+  only login/logout).
+- [ ] **OPEN — "global server settings" undefined.** The second acceptance
+  criterion mentions server configuration values from the central domain; only
+  tenant-scoped settings exist. Define which values (mail, queue, feature flags
+  via Pennant, retention) belong here, or narrow the issue.
+
+---
+
 ## Priority Checklist
 
 ### Critical for calculation correctness
-- [ ] Verify (with a test) whether `resolveAdministrativeCharge()` summing across multiple statutes is correct, or should use `resolveLatestStatute()`'s single-statute charge instead — `administrative_charge` itself already exists and is applied document-layer-only, this is a possible double-charge bug, not a missing feature (see §1)
+- [x] Verify (with a test) whether `resolveAdministrativeCharge()` summing across multiple statutes is correct — resolved: it now charges once from `resolveLatestStatute()`, pinned by `test_administrative_charge_is_charged_once_from_latest_statute_when_spanning_multiple_statutes` (see §1)
 - [x] Implement property-change detection guard in `law44of1990` — `isNewConstruction()` guard implemented
 - [x] Implement economic destination 'R'/'S' exemption in `law1995of2019` (with `law44` priority guard) — implemented
 - [x] Fix `getDueDate()` to be statute/payment-schedule-driven — `PropertyTaxDueDateResolver` implemented and wired
 - [x] Fix silent exception swallow in `resolveInterestCalculator()` — bare catch removed
-- [x] Replace `\RuntimeException` in `resolveRateSettings()` with `PropertyTaxCalculationException` — replaced
+- [x] Replace `\RuntimeException` in `resolveRateSettings()` (now `resolveConcepts()`) with `PropertyTaxCalculationException` — replaced
 
 ### High value for staff workflows
 - [x] Wire all private treasury settings routes to their controllers — all wired
 - [x] Implement invoice PDF generation (`InvoiceController::download()`) — DOMPDF streaming implemented
-- [x] Implement GS1-128 barcode on invoice PDF — `PropertyTaxBarcodeService` implemented, wired, rendered (commit `abdc029a`, 2026-07-07); still PARTIAL overall — see the legacy-DB migration item below
+- [x] Implement GS1-128 barcode on invoice PDF — `PropertyTaxBarcodeService` implemented, wired, rendered (commit `abdc029a`, 2026-07-07); config now read via the bridge and the bank account from the tenant (`53a0b4c6`, `ebb213cb`) — CLOSED
 - [x] Fix `AccountStatementController::store()` to use `PropertyTaxDocumentGenerationService` — fixed
 - [x] Implement account statement PDF download — DOMPDF streaming implemented
 - [ ] Add XLSX export to `AccountStatementController` (not CSV — follow `MassPersuasiveInvoiceExport`'s pattern)
 - [x] Implement clearance certificate generation (model → service → controller → route → PDF) — closed 2026-07-20, see §2
 - [x] Wire Ecollect webhook controller (namespace fixed, route wired, token verification + service_data persistence added 2026-07-15)
 - [x] Implement the Wompi webhook handler (`WompiElectronicPaymentService::updateTransaction()`, with checksum and amount verification)
-- [ ] Remove Nuvei controllers and `Review.vue` (intentionally dropped)
+- [x] Remove Nuvei controllers (intentionally dropped) — already gone. The remaining `Review.vue` files (`pages_/Ecollect`, `pages_/Wompi`) are not Nuvei-related; the leftover traces are listed in §3.
 - [x] Remove legacy `FacturaMasivaController` and `CarteraPredialController` — already gone from this codebase
 - [x] Confirm whether v0.1's plain mass-invoice-generation behavior was intentionally folded into `PersuasiveInvoiceGenerationController` — confirmed intentional, not a gap
 - [x] Rebuild persuasion invoice (cobro persuasivo) per v0.2 patterns — `PersuasiveInvoice` + `PersuasiveInvoiceGenerationController` + `LegalNotificationController`
-- [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior)
+- [x] Implement debt forgiveness (Prescripción) — model → service → controller → route — closed 2026-07-20, see §2 (now requires an audit-proof document upload, beyond the original v0.1 behavior); settles its years, computes its amount and checks art. 817 since 2026-10-25
+- [x] Implement exoneraciones and exentos (legacy Financiero only) — 2026-10-25, see §2
+- [ ] Build the centralized debt ledger (see §12)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PropertyTaxBarcodeService`, `PazYSalvoController`, `PrescripcionController`, `PayrollSheetController`, `ContabilidadPrescripcion` — see §6). `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PayrollSheetController` is live; `PazYSalvoController` is dead legacy code and is likely better deleted — see §6; `PrescripcionController` and `ContabilidadPrescripcion` were deleted 2026-10-25). `PropertyTaxBarcodeService` came off this list in commit `53a0b4c6`. `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
 - [ ] Retire the `tesoliquidapredial*` mirror by moving its Financiero readers onto AMS (see §6).
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 
@@ -1061,9 +1235,10 @@ password and **cannot log in** until one is set.
 - [ ] Add `interest_start_month` divergence validation/warning against last active incentive-discount period
 
 ### Financiero bridge / Agreement domain
-- [ ] Add a dedicated unit test for `PropertyTaxDocumentGenerationService::createAgreementFromAccountStatement()`'s installment-splitting logic
-- [x] Decide whether `Agreement`/`AgreementPayment` need a staff-facing Inertia UI, or whether Financiero-mediated management is the permanent product direction — decided 2026-08-17: yes, native UI; built (see above). financiero's own create/search/edit pages for these flows still need to be redirected to the new AMS pages — separate `financiero` submodule work, not done this session.
-- [x] `Statute` ambiental fields — no migration was ever needed; `teso-reconocimientoPredial.php` already bridges via `RateSettingController::environmental()` (confirmed 2026-07-20, see the "Migration-Blocking Gaps" section at the top of this file)
+- [x] Add a dedicated test for `PropertyTaxDocumentGenerationService::createAgreementFromAccountStatement()` — covered in `PropertyTaxDocumentGenerationTest` (installments are caller-supplied; AMS validates their sum)
+- [ ] Test the client-side `splitInstallments()` (`resources/js/private/formatting/agreementInstallments.ts`) — no JS test runner is set up yet
+- [x] Decide whether `Agreement`/`AgreementPayment` need a staff-facing Inertia UI, or whether Financiero-mediated management is the permanent product direction — decided 2026-08-17: yes, native UI; built (see above). financiero's create/search/edit pages for these flows now embed the AMS pages (financiero `5f086259b`).
+- [x] `Statute` ambiental fields — no migration was ever needed; `teso-reconocimientoPredial.php` already bridges via the Financiero `ConceptController::environmental()` (confirmed 2026-07-20, see the "Migration-Blocking Gaps" section at the top of this file)
 - [x] `PayrollOperatorSetting` tenant-scoped migration — dropped by explicit decision 2026-07-20; keeping it on the central `tenants.data` JSON blob (see the "Migration-Blocking Gaps" section at the top of this file)
 
 ### Security (2026-07-27 audit — see §9, all fixed same-day)
@@ -1071,28 +1246,28 @@ password and **cannot log in** until one is set.
 - [x] ~~Fix `LegalNotificationController::downloadBatch()`~~ — re-classified as intentional (public-domain legal notices), not a gap; see corrected §5 entry
 - [x] ~~Reconcile public `LegalNotificationController::index()` identification-number/name search~~ — same as above, intentional
 - [x] Enable named rate limiting on the Financiero bridge — root cause was actually that `RouteServiceProvider` was never registered in `bootstrap/providers.php` at all; fixed, plus a dedicated `financiero-api` limiter attached to the webhook + `financiero.*` routes
-- [x] Add `lockForUpdate()` to the `consecutive` assignment in `Invoice`/`AuthorizedInvoice`/`Agreement`/`AccountStatement`/`ClearanceCertificate`/`Forgiveness` generation (6 sites, one more than originally counted) — fixed
+- [x] Add `lockForUpdate()` to the `consecutive` assignment in `Invoice`/`AuthorizedInvoice`/`Agreement`/`AccountStatement`/`ClearanceCertificate`/`Forgiveness` generation (6 sites, one more than originally counted) — fixed; now centralized in the `HasConsecutive` trait (9 models)
 - [x] **(found during the fix, not originally listed)** `financiero_service` bearer-token auth was completely broken for real HTTP requests — fixed via a dedicated `FinancieroServiceToken`/`FinancieroServiceGuard`, see §9
 
 ### Correctness (2026-07-27 audit — see §9, all fixed same-day)
-- [x] Fix `RateFilterCallables::appraisalInFiscalUnitRange()` — fixed, now checks all configured range IDs
+- [x] Fix `RateFilterCallables::appraisalInFiscalUnitRange()` (now in `ConceptRateFilterCallables`) — fixed, now checks all configured range IDs
 - [x] Address mass-export OOM risk in `MassPersuasiveInvoiceExport`/`MassAccountStatementExport` — fixed via `PhpSpreadsheet::setCache()` + a dedicated disk-backed PSR-16 adapter; the `memory_limit=1G` queue config change is kept as a complementary safety net
 - [x] Guard `LateInterestCalculator::calculateDaysOfDelay()` against `to < from` — fixed
 - [x] ~~Delete the stale duplicate `tests/Private/Feature/PropertySearchControllerTest.php`~~ — correction: it is not a duplicate, don't delete it; it's the only real-bearer-token regression test and caught the auth-guard bug above
 
 ### Testing
 - [x] Direct unit test for `FiscalYearAssessmentCalculator`
-- [x] Tests for `RateFilterCallables` (stratum, property type, destination, destination code)
-- [x] Tests for `RateCapCallables` (prevAmountPercentage cap/pass-through, prevAmountPercentageIncrease, no-prev-assessment)
+- [x] Tests for `ConceptRateFilterCallables` (stratum, property type, destination, destination code)
+- [x] Tests for `ConceptCapCallables` (prevAmountPercentage cap/pass-through, prevAmountPercentageIncrease, no-prev-assessment)
 - [x] Tests for `PropertyTaxCalculationService` (calculate returns unsaved, calculateAndPersist saves to DB)
 - [x] Test for `generateAccountStatementForProperty()`
 - [x] Constructor type-validation tests for `WompiElectronicPaymentService` and `EcollectElectronicPaymentService`
-- [x] Tests for `RateCapCallables` property-change detection and 'R'/'S' destination exemption — `tests/Private/Unit/TreasuryCalculationTest.php` (`test_law44_returns_false_when_new_construction`, `test_law1995_returns_false_for_residential_destination_code`, `test_law1995_returns_false_when_new_construction`), confirmed 2026-07-27
-- [ ] Test for `appraisalInFiscalUnitRange` filter callable — now also blocked on a real bug in the callable itself, see §9
-- [x] Replace live-call `test_ecollect_can_create_electronic_payment` with `Http::fake()` mock — done, confirmed 2026-07-27 (`ElectronicPaymentServiceTest`/`ElectronicPaymentTest` both use `Http::fake()`). Wompi still has no mocked HTTP test — only constructor validation, see §9.
+- [x] Tests for `ConceptCapCallables` property-change detection and 'R'/'S' destination exemption — `tests/Private/Unit/TreasuryCalculationTest.php` (`test_law44_returns_false_when_new_construction`, `test_law1995_returns_false_for_residential_destination_code`, `test_law1995_returns_false_when_new_construction`), confirmed 2026-07-27
+- [x] Test for `appraisalInFiscalUnitRange` filter callable — four `test_appraisal_in_fiscal_unit_range_*` tests in `TreasuryCalculationTest`; the bug was fixed (§9)
+- [x] Replace live-call `test_ecollect_can_create_electronic_payment` with `Http::fake()` mock — done, confirmed 2026-07-27 (`ElectronicPaymentServiceTest`/`ElectronicPaymentTest` both use `Http::fake()`). Wompi is covered by `test_wompi_can_create_electronic_payment`, which asserts no HTTP call is made, plus webhook and amount-mismatch tests.
 
 ### MigrateDFU predial rate/cap migration (2026-08-12 audit — see §10)
-- [x] Migrate `estatutos.min_predial` into the property `RateSetting.min_value` — fixed in `migrateStratificacionRates()`
+- [x] Migrate `estatutos.min_predial` into the property `RateSetting.min_value` (now the property `Concept`, set in `findOrCreatePropertyConcept()`) — fixed
 - [x] Migrate `estatutos.norma_predial_tasa` into the `law44_of_1990`/`law1995_of_2019` `RateCap.values` (previously always `[]`, a permanent no-op) — fixed in `attachLawCaps()`/`attachAllStatuteLawCaps()`, gated on `norma_predial`
 - [x] Remove `findOrCreateImpliedRateSetting()` — it fabricated unfiltered catch-all `RateSetting` rows that leaked into live calculation for any property sharing that fiscal year; removed entirely, historical details now migrate with `rate_id = null` when nothing matches
 - [ ] Backfill/re-migrate the 9 already-migrated tenants (from the 2026-07-20 run) — the above are migration-script fixes only and do not retroactively correct data already sitting in live tenant DBs

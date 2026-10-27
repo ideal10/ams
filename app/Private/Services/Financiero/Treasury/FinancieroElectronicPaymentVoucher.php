@@ -12,6 +12,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Financiero\FinancieroApiClient;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\Client\RequestException;
+use Money\Money;
 
 /**
  * Pushes an electronic payment's accounting breakdown into Financiero, which
@@ -67,6 +68,7 @@ class FinancieroElectronicPaymentVoucher
     private function buildPayload(ElectronicPayment $payment, mixed $payable): array
     {
         $property = $payable->property;
+        $administrativeCharge = $payable->administrative_charge ?? MoneyFactory::zero();
 
         return [
             'electronic_payment_id' => $payment->id,
@@ -77,12 +79,15 @@ class FinancieroElectronicPaymentVoucher
             },
             'payable_consecutive' => $payable->consecutive,
             'cadastral_code' => $property?->cadastral_code,
-            'payer_identification' => $property?->owners()->main()->latest()->first()?->identification_number,
+            'payer_identification' => $property?->owners()->mainAsOf(max($payable->years))->first()?->identification_number,
             'payment_provider' => $payment->provider,
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'debit_account' => tenant()->bank_account,
-            'administrative_charge' => MoneyFactory::toWholeUnitDecimalString($payable->administrative_charge ?? MoneyFactory::zero()),
-            'assessments' => self::assessmentsPayload($payable->assessments),
+            'administrative_charge' => MoneyFactory::toWholeUnitDecimalString($administrativeCharge),
+            'assessments' => self::reconcileDetailTotals(
+                self::assessmentsPayload($payable->assessments),
+                MoneyFactory::ceilToMajorUnit($payment->amount)->subtract(MoneyFactory::ceilToMajorUnit($administrativeCharge)),
+            ),
         ];
     }
 
@@ -106,5 +111,45 @@ class FinancieroElectronicPaymentVoucher
                 'total' => MoneyFactory::toWholeUnitDecimalString($detail->total),
             ])->all(),
         ])->all();
+    }
+
+    /**
+     * Makes the flattened `details[].total` values sum exactly to `$target`
+     * (a whole-unit Money), same as `FinancieroPropertyTaxLiquidation`'s
+     * per-year drift correction: ceiling each detail total independently can
+     * drift a peso or two from the once-ceiled payment/administrative-charge
+     * split, which Financiero rejects as "doesn't add up". The last detail
+     * absorbs the difference.
+     *
+     * @param  list<array<string, mixed>>  $assessments  as returned by `assessmentsPayload()`
+     * @return list<array<string, mixed>>
+     */
+    public static function reconcileDetailTotals(array $assessments, Money $target): array
+    {
+        $paths = [];
+
+        foreach ($assessments as $assessmentIndex => $assessment) {
+            foreach (array_keys($assessment['details']) as $detailIndex) {
+                $paths[] = [$assessmentIndex, $detailIndex];
+            }
+        }
+
+        if ($paths === []) {
+            return $assessments;
+        }
+
+        $sum = array_sum(array_map(
+            fn (array $path) => (int) $assessments[$path[0]]['details'][$path[1]]['total'],
+            $paths,
+        ));
+
+        $drift = ((int) MoneyFactory::toWholeUnitDecimalString($target)) - $sum;
+
+        [$lastAssessmentIndex, $lastDetailIndex] = $paths[array_key_last($paths)];
+        $assessments[$lastAssessmentIndex]['details'][$lastDetailIndex]['total'] = (string) (
+            (int) $assessments[$lastAssessmentIndex]['details'][$lastDetailIndex]['total'] + $drift
+        );
+
+        return $assessments;
     }
 }

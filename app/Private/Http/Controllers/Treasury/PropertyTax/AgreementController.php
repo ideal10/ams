@@ -152,7 +152,7 @@ class AgreementController extends Controller
     {
         $agreement->load('installments');
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(! empty($agreement->years) ? max($agreement->years) : now()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.Agreement', [
             'property' => $property,
@@ -176,7 +176,7 @@ class AgreementController extends Controller
             'agreement' => $agreement,
             'installment' => $installment,
             'latest_record' => $property->latest_record,
-            'main_owner' => $property->owners()->main()->latest()->first(),
+            'main_owner' => $property->owners()->mainAsOf(! empty($agreement->years) ? max($agreement->years) : now()->year)->first(),
         ])
             ->driver('dompdf')
             ->name("cuota-{$installment->number}-acuerdo-pago-{$agreement->consecutive}.pdf")

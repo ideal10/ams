@@ -357,7 +357,7 @@ class PropertyTaxCalculationContextResolver
         return $record->property()
             ->whereHas('records', fn ($query) => $query
                 ->where('fiscal_year', '<', $record->fiscal_year)
-                ->whereNull('paid_at')
+                ->outstanding()
             )
             ->exists();
     }

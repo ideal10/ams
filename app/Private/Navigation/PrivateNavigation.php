@@ -24,12 +24,15 @@ class PrivateNavigation
             NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
             NavigationItem::link('agreements', $treasury.'agreements.index'),
             NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
+            NavigationItem::link('forgiveness', $treasury.'forgiveness.index'),
+            NavigationItem::link('exemptions', $treasury.'exemptions.index'),
 
             NavigationItem::group('processes', [
                 NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),
                 NavigationItem::link('mass_account_statement_generations', $treasury.'mass_account_statement_generations.index'),
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
+                NavigationItem::link('property_mutations', $treasury.'property_mutations.index'),
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
             ]),
 

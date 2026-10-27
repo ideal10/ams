@@ -20,7 +20,13 @@ const form = reactive<ActivityLogFilters>({
     causer_id: props.filters.causer_id ?? '',
     from: props.filters.from ?? '',
     to: props.filters.to ?? '',
+    property_mutation_id: props.filters.property_mutation_id ?? '',
 });
+
+function clearPropertyMutation() {
+    form.property_mutation_id = '';
+    search();
+}
 
 function search() {
     const query = Object.fromEntries(Object.entries(form).filter(([, value]) => value));
@@ -75,6 +81,12 @@ function formatDate(value: string | null): string {
             </div>
             <div class="col-auto">
                 <button type="submit" class="btn btn-sm btn-action">Filtrar</button>
+            </div>
+            <div v-if="form.property_mutation_id" class="col-12">
+                <span class="badge text-bg-info">
+                    Mutación predial {{ form.property_mutation_id }}
+                    <button type="button" class="btn-close btn-close-white ms-1" aria-label="Quitar filtro" @click="clearPropertyMutation"></button>
+                </span>
             </div>
         </form>
 

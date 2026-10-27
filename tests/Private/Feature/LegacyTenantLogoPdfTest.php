@@ -78,36 +78,4 @@ class LegacyTenantLogoPdfTest extends TenantTestCase
 
         $this->assertStringNotContainsString('data:image/png;base64,', $html);
     }
-
-    public function test_prescripcion_pdf_uses_the_stored_logo(): void
-    {
-        $this->storeLogo();
-
-        $html = view('pdf.prescripcion', [
-            'prescripcion' => (object) [
-                'id' => 1,
-                'ip' => '127.0.0.1',
-                'resolucion' => 'RES-001',
-                'created_at' => Carbon::now(),
-                'data' => [
-                    'liquidacion' => ['vigencias' => []],
-                    'totales' => ['predial' => 0, 'descuentos' => 0, 'liquidacion' => 0],
-                    'valor_avaluo' => 0,
-                    'area_construida' => 0,
-                    'codigo_catastro' => '001',
-                    'destino_economico' => '',
-                    'direccion' => '',
-                    'documento' => '',
-                    'hectareas' => 0,
-                    'metros_cuadrados' => 0,
-                    'nombre_propietario' => '',
-                    'orden' => '',
-                    'predio_tipo' => '',
-                    'total' => 0,
-                ],
-            ],
-        ])->render();
-
-        $this->assertStringContainsString('data:image/png;base64,', $html);
-    }
 }

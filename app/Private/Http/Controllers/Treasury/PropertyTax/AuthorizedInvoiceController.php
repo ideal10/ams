@@ -119,7 +119,7 @@ class AuthorizedInvoiceController extends Controller
     {
         $authorizedInvoice->load('assessments.details.conceptRate.concept');
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(max($authorizedInvoice->years))->first();
 
         return Pdf::view('pdf.treasury.property-tax.AuthorizedInvoice', [
             'property' => $property,

@@ -15,15 +15,12 @@ use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
-use App\Private\Models\Treasury\PropertyTax\Forgiveness;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -650,6 +647,29 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * The given fiscal years that are already in one of the property's live
+     * (neither annulled nor paid) agreements.
+     *
+     * @param  array<int>  $years
+     * @return Collection<int, int>
+     */
+    public function activeAgreementYearsOverlapping(?string $propertyId, array $years, bool $lock = false): Collection
+    {
+        return Agreement::query()
+            ->where('property_id', $propertyId)
+            ->whereNull('annulled_at')
+            ->whereNull('paid_at')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->pluck('years')
+            ->flatten()
+            ->intersect($years)
+            ->map(fn ($year): int => (int) $year)
+            ->unique()
+            ->sort()
+            ->values();
+    }
+
+    /**
      * A property may have only one live (neither annulled nor paid) agreement
      * per fiscal year; the legacy create page enforced the same rule on
      * property + vigencia. Locks the property's live agreements so two
@@ -659,19 +679,9 @@ class PropertyTaxDocumentGenerationService
      *
      * @throws PropertyTaxCalculationException
      */
-    private function guardAgainstActiveAgreementOverlap(?string $propertyId, array $years): void
+    public function guardAgainstActiveAgreementOverlap(?string $propertyId, array $years): void
     {
-        $overlappingYears = Agreement::query()
-            ->where('property_id', $propertyId)
-            ->whereNull('annulled_at')
-            ->whereNull('paid_at')
-            ->lockForUpdate()
-            ->pluck('years')
-            ->flatten()
-            ->intersect($years)
-            ->unique()
-            ->sort()
-            ->values();
+        $overlappingYears = $this->activeAgreementYearsOverlapping($propertyId, $years, lock: true);
 
         if ($overlappingYears->isNotEmpty()) {
             throw new PropertyTaxCalculationException(
@@ -888,37 +898,5 @@ class PropertyTaxDocumentGenerationService
             ->get()
             ->unique('identification_number')
             ->values();
-    }
-
-    /**
-     * @param  array<int>  $years
-     */
-    public function createForgivenessForProperty(
-        Property $property,
-        array $years,
-        string $reason,
-        string $resolutionNumber,
-        float $amount,
-        UploadedFile $document,
-    ): Forgiveness {
-        $documentPath = $document->store('forgiveness-proofs');
-
-        $forgiveness = DB::transaction(function () use ($property, $years, $reason, $resolutionNumber, $amount, $document, $documentPath) {
-            return Forgiveness::create([
-                'property_id' => $property->id,
-                'years' => $years,
-                'reason' => $reason,
-                'resolution_number' => $resolutionNumber,
-                'amount' => $amount,
-                'consecutive' => Forgiveness::nextConsecutive(),
-                'document_path' => $documentPath,
-                'document_filename' => $document->getClientOriginalName(),
-                'ip' => request()?->ip(),
-            ]);
-        });
-
-        app(FinancieroForgivenessVoucher::class)->post($forgiveness, $property);
-
-        return $forgiveness;
     }
 }

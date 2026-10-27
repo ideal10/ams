@@ -87,7 +87,7 @@ class FinancieroPropertyTaxLiquidation
     {
         $property = $invoice->property;
         $assessments = $invoice->assessments->sortBy('fiscal_year')->values();
-        $mainOwner = $property->owners()->main()->latest()->first();
+        $mainOwner = $property->owners()->mainAsOf(max($invoice->years))->first();
 
         $years = $assessments->map(fn (Assessment $assessment) => $this->yearAmounts($assessment))->all();
 

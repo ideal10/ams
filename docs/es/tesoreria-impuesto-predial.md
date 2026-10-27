@@ -48,8 +48,13 @@ Campos importantes:
 ```
 fiscal_year, address, appraisal_value, stratum,
 hectares, square_meters, built_area,
-property_id, property_type_id, economic_destination_code_id
+property_id, property_type_id, economic_destination_code_id,
+paid_at, settled_at, settled_by_type, settled_by_id
 ```
+
+`paid_at` se llena cuando un pago cubre la vigencia; `settled_at`/`settled_by`
+cuando su deuda terminó sin pago (ver "Vigencias Saldadas"). El scope
+`outstanding` devuelve las vigencias ni pagadas ni saldadas.
 
 Usar `PropertyRecord` como fuente para el cálculo anual del impuesto predial.
 No reconstruir la separación vieja entre `PredioInformacion`, `Avaluo` y
@@ -109,7 +114,8 @@ prefijo `PropertyTax` en el nombre de clase mismo):
 - `AccountStatement`;
 - `Invoice`;
 - `ClearanceCertificate` (stub — ver `gaps.md` §2);
-- `Forgiveness` (stub — ver `gaps.md` §2);
+- `Forgiveness` (prescripción) y `Exemption` (exoneración / exento), ver
+  "Vigencias Saldadas" abajo;
 - `MassAccountStatementGeneration`;
 - `PersuasiveInvoice`/`PersuasiveInvoiceGeneration`;
 - `AuthorizedInvoice` (factura excepcional que reutiliza los avalúos de un
@@ -439,7 +445,8 @@ todos menos uno están cerrados — ver `gaps.md` §1 para el detalle a nivel de
 archivo de cada uno:
 
 - las vigencias fiscales pagadas se omiten en v0.1 vía `pagado` —
-  **cerrado** (`resolveContexts()` filtra con `whereNull('paid_at')`);
+  **cerrado** (`calculateResults()` conserva solo las vigencias
+  `PropertyRecord::isOutstanding()`, es decir ni pagadas ni saldadas);
 - v0.1 detecta deuda del año anterior para decidir si se permiten los
   descuentos de incentivo del año actual — **cerrado**
   (`hasPriorDebtBlockingIncentiveDiscount()`);
@@ -535,6 +542,78 @@ adaptador de solo lectura sobre la base de datos del sistema Financiero
   diariamente en `routes/console.php`) hace soft-delete de facturas sin
   pagar pasada su fecha de vencimiento — ya no pueden pagarse y dejan de
   bloquear la regeneración.
+
+### Vigencias Saldadas (Prescripción, Exoneración, Exento)
+
+La deuda de una vigencia puede terminar sin pago.
+`PropertyTaxSettlementDocumentService` crea los dos documentos que lo hacen:
+`Forgiveness` (prescripción, comprobante 18 en Financiero) y `Exemption`
+(`ExemptionKind::EXONERATION`, comprobante 32, o `EXEMPTION`, comprobante 33):
+
+- el personal selecciona vigencias pendientes; el documento vincula sus
+  liquidaciones persistidas y su `amount` es el total de ellas;
+- lo autoriza un documento soporte cargado (sin resolución ni motivo
+  digitados; `resolution_number` solo existe en filas importadas por
+  `migrate:dfu`), y `created_by` registra quién lo hizo;
+- `PropertyRecordSettlementService` apunta todas las versiones de los
+  registros de esas vigencias al documento (`settled_by`, `settled_at`); la
+  vigencia debe estar pendiente y no estar en una factura pendiente ni en un
+  acuerdo vigente;
+- anular (trashed toggle) reabre solo las vigencias que saldó ese documento y
+  encola la reversa del comprobante; restaurar vuelve a verificarlas;
+- el comprobante se envía por vigencia y concepto mediante el job en cola
+  `PostSettlementVoucher`.
+
+El artículo 817 del Estatuto Tributario aplica solo a la prescripción y es
+obligatorio: `PropertyTaxStatuteOfLimitations` considera prescrita una vigencia
+cinco años después del `interest_start_month` de su estatuto (1 de enero si no
+está definido), y una prescripción solo puede incluir vigencias prescritas.
+
+Pagos y saldos siguen siendo marcas separadas; `gaps.md` §12 registra el libro
+centralizado de deuda que debe reemplazarlas.
+
+
+### Mutaciones Prediales (Cancela / Inscribe)
+
+El personal corrige datos de predios a mano como lo hace una resolución IGAC:
+cada línea indica un código catastral y una vigencia, **cancela** el o los
+registros y propietarios vigentes de ese año (soft delete) e **inscribe** los
+nuevos (`cancel_inscribe`, o solo `cancel` / `inscribe`). Ruta
+`treasury.property_mutations.*`; el embed "Actualización IGAC" de Financiero
+(`update_igac.index`) redirige allí.
+
+- **Borrador → validar → aplicar.** `PropertyMutationDraftService` guarda
+  borradores (las líneas pueden estar incompletas; toda edición descarta la
+  validación anterior). `PropertyMutationValidator` reporta errores (bloquean la
+  aplicación) y advertencias (deben aceptarse) como claves de traducción bajo
+  `exceptions.private.treasury.property_mutation.issues`, guardadas en
+  `property_mutation_issues`, más una huella por línea del registro que
+  cancelaría. `PropertyMutationApplier` revalida con bloqueo de filas, se niega
+  si algo difiere de lo que el usuario revisó y aplica todas las líneas en una
+  sola transacción.
+- **Autorización:** documento soporte cargado (sin resolución digitada), con
+  `created_by` / `applied_by` / `annulled_by`; permisos
+  `treasury.property_mutations.{view,create,apply,annul,download}`.
+- **Traslado de estado:** el registro inscrito conserva `paid_at`,
+  `settled_by` / `settled_at` del cancelado, y `rate_per_mille` si la
+  clasificación (destino, tipo, estrato) no cambia. Sus liquidaciones pasan al
+  registro nuevo, porque los pagos marcan registros pagados a través de
+  `assessment.record_id` y omiten los registros eliminados.
+- **Propietarios:** se cancelan solo los de la vigencia de la línea (a
+  diferencia de `IgacMutationApplier`, que cancela por documento en todos los
+  años).
+- **Libro de efectos:** `property_mutation_effects` lista cada fila que una
+  línea canceló, inscribió, creó, restauró o trasladó. `PropertyMutationAnnuller`
+  lo recorre en reversa; se niega si los datos inscritos se pagaron, saldaron,
+  documentaron o reemplazaron después de aplicar.
+- **Depuración:** toda actividad registrada al aplicar/anular lleva
+  `properties.property_mutation_id` (`AuditContext::scope()`), filtrable en el
+  visor de auditoría; `treasury:inspect-property-mutation {consecutivo}
+  --tenant=` imprime líneas, issues guardados, el libro de efectos, una
+  revalidación y los bloqueos de anulación sin escribir nada.
+
+La importación de archivos RES del IGAC sigue usando `IgacMutationApplier`
+directamente; falta llevarla a borradores de este flujo.
 
 ### Reglas de la Factura de Cobro Persuasivo
 

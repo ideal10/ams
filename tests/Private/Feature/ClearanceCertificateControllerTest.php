@@ -314,6 +314,27 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->assertStringContainsString('NOTA: El predio No. '.$property->cadastral_code.' tiene 2 propietarios', $html);
         $this->assertStringContainsString('222 - Ana Gómez', $html);
+        $this->assertStringContainsString('111 y OTROS,', $html);
+    }
+
+    public function test_the_certificate_pdf_keeps_the_default_page_margins_for_its_inline_header_and_fixed_footer(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $certificate = ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
+
+        $html = view('pdf.treasury.property-tax.ClearanceCertificate', [
+            'property' => $property,
+            'clearanceCertificate' => $certificate,
+            'latest_record' => null,
+            'main_owner' => null,
+            'owners' => collect(),
+            'processed_by_name' => null,
+            'signer_name' => null,
+            'signer_title' => null,
+        ])->render();
+
+        $this->assertStringNotContainsString('@page', $html);
+        $this->assertDoesNotMatchRegularExpression('/footer\s*\{[^}]*bottom:\s*-/', $html);
     }
 
     public function test_the_certificate_pdf_omits_the_owners_note_for_a_single_owner(): void

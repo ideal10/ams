@@ -16,8 +16,6 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::get('predial_igac_updates', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC (predial)']))
             ->name('predial_igac_updates.index');
-        Route::get('update_igac', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC']))
-            ->name('update_igac.index');
         Route::get('cartera_predials', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Cartera predial']))
             ->name('cartera_predials.index');
 
@@ -54,6 +52,22 @@ Route::name('treasury.')->prefix('treasury')
         Route::patch('properties/owners/{property_owner}/main_toggle', [Treasury\PropertyController::class, 'mainOwnerToggle'])
             ->name('properties.owners.main_toggle');
 
+        // Financiero's "Actualización IGAC" menu embeds this URL.
+        Route::get('update_igac', fn () => to_route('private.treasury.property_mutations.index'))
+            ->name('update_igac.index');
+        Route::get('property_mutations/lookup', [Treasury\PropertyMutationController::class, 'lookup'])
+            ->name('property_mutations.lookup');
+        Route::resource('property_mutations', Treasury\PropertyMutationController::class)
+            ->parameters(['property_mutations' => 'mutation']);
+        Route::post('property_mutations/{mutation}/validate', [Treasury\PropertyMutationController::class, 'validateDraft'])
+            ->name('property_mutations.validate');
+        Route::post('property_mutations/{mutation}/apply', [Treasury\PropertyMutationController::class, 'apply'])
+            ->name('property_mutations.apply');
+        Route::patch('property_mutations/{mutation}/annul', [Treasury\PropertyMutationController::class, 'annul'])
+            ->name('property_mutations.annul');
+        Route::get('property_mutations/{mutation}/document', [Treasury\PropertyMutationController::class, 'downloadDocument'])
+            ->name('property_mutations.document.download');
+
         Route::resource('property_data_imports', Treasury\PropertyDataImportResultController::class)
             ->only(['index', 'create', 'store', 'show'])
             ->parameters(['property_data_imports' => 'importResult']);
@@ -76,6 +90,14 @@ Route::name('treasury.')->prefix('treasury')
             ->only(['index']);
 
         Route::resource('authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
+            ->withTrashed()
+            ->only(['index']);
+
+        Route::resource('forgiveness', PropertyTax\ForgivenessController::class)
+            ->withTrashed()
+            ->only(['index']);
+
+        Route::resource('exemptions', PropertyTax\ExemptionController::class)
             ->withTrashed()
             ->only(['index']);
 
@@ -144,6 +166,19 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('properties/{property}/forgiveness/{forgiveness}/document/download', [PropertyTax\ForgivenessController::class, 'downloadDocument'])
             ->withTrashed()
             ->name('properties.forgiveness.document.download');
+
+        Route::resource('properties.exemptions', PropertyTax\ExemptionController::class)
+            ->withTrashed()
+            ->only(['index', 'create', 'store', 'show']);
+        Route::patch('properties/{property}/exemptions/{exemption}/trashed_toggle', [PropertyTax\ExemptionController::class, 'trashedToggle'])
+            ->withTrashed()
+            ->name('properties.exemptions.trashed_toggle');
+        Route::get('properties/{property}/exemptions/{exemption}/download', [PropertyTax\ExemptionController::class, 'download'])
+            ->withTrashed()
+            ->name('properties.exemptions.download');
+        Route::get('properties/{property}/exemptions/{exemption}/document/download', [PropertyTax\ExemptionController::class, 'downloadDocument'])
+            ->withTrashed()
+            ->name('properties.exemptions.document.download');
 
         Route::get('persuasive_invoices', [PropertyTax\PersuasiveInvoiceController::class, 'index'])
             ->name('persuasive_invoices.index');

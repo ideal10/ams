@@ -70,7 +70,10 @@ Important fields:
 - `built_area`;
 - `property_id`;
 - `property_type_id`;
-- `economic_destination_code_id`.
+- `economic_destination_code_id`;
+- `paid_at`, set when a payment covers the year;
+- `settled_at` and `settled_by` (morph), set when the year's debt ended
+  without a payment (see "Settled Years" below).
 
 Important relationships:
 
@@ -83,6 +86,7 @@ Scopes:
 
 - `inYear`;
 - `years`;
+- `outstanding` (neither paid nor settled);
 - `latest`.
 
 Use `PropertyRecord` as the source for yearly property tax calculation. Do not
@@ -160,7 +164,8 @@ prefix in the class name itself):
 - `AccountStatement`;
 - `Invoice`;
 - `ClearanceCertificate` (stub — see `gaps.md` §2);
-- `Forgiveness` (stub — see `gaps.md` §2);
+- `Forgiveness` (prescripción) and `Exemption` (exoneración / exento), see
+  "Settled Years" below;
 - `MassAccountStatementGeneration`;
 - `PersuasiveInvoice`/`PersuasiveInvoiceGeneration`;
 - `AuthorizedInvoice` (exceptional invoice reusing an account statement's
@@ -488,7 +493,8 @@ fully represented in the 0.2 calculator/schema. As of 2026-07-20, all but one
 are closed — see `gaps.md` §1 for file-level detail on each:
 
 - paid fiscal years are skipped in v0.1 via `pagado` — **closed**
-  (`resolveContexts()` queries `whereNull('paid_at')`);
+  (`calculateResults()` keeps only `PropertyRecord::isOutstanding()` years,
+  i.e. neither paid nor settled);
 - v0.1 detects previous-year debt to decide whether current-year incentive
   discounts are allowed — **closed**
   (`hasPriorDebtBlockingIncentiveDiscount()`);
@@ -563,6 +569,74 @@ integration is unavailable).
 - **Auto-annulment**: `treasury:annul-expired-invoices` (scheduled daily in
   `routes/console.php`) soft-deletes unpaid invoices past their due date —
   they can no longer be paid and stop blocking regeneration.
+
+### Settled Years (Prescripción, Exoneración, Exento)
+
+A year's debt can end without a payment. `PropertyTaxSettlementDocumentService`
+creates the two documents that do it, `Forgiveness` (prescripción, Financiero
+voucher 18) and `Exemption` (`ExemptionKind::EXONERATION`, voucher 32, or
+`EXEMPTION`, voucher 33):
+
+- staff select outstanding years; the document links their persisted
+  assessments and its `amount` is their total;
+- an uploaded proof document authorizes it (no typed resolution or reason;
+  `resolution_number` only exists on rows imported by `migrate:dfu`), and
+  `created_by` records who did it;
+- `PropertyRecordSettlementService` points every version of those years'
+  records at the document (`settled_by`, `settled_at`); a year must be
+  outstanding and not on a pending invoice or live agreement;
+- annulling (trashed toggle) reopens only the years that document settled and
+  queues the voucher reversal; restoring re-checks the years;
+- the voucher is posted per year and concept by the queued
+  `PostSettlementVoucher` job.
+
+Estatuto Tributario art. 817 applies to forgiveness only and is mandatory:
+`PropertyTaxStatuteOfLimitations` considers a year prescribed five years after
+its statute's `interest_start_month` (January 1 when unset), and a forgiveness
+can only include prescribed years.
+
+Payments and settlements are still separate flags; `gaps.md` §12 tracks the
+centralized debt ledger meant to replace them.
+
+### Property Mutations (Cancela / Inscribe)
+
+Staff correct property data by hand the way an IGAC resolution does: each line
+names a cadastral code and fiscal year, **cancels** that year's live record(s)
+and owners (soft delete) and **inscribes** new ones (`cancel_inscribe`, or only
+`cancel` / `inscribe`). Route `treasury.property_mutations.*`; Financiero's
+"Actualización IGAC" embed (`update_igac.index`) redirects there.
+
+- **Draft → validate → apply.** `PropertyMutationDraftService` saves drafts
+  (lines may be incomplete; any edit discards the last validation).
+  `PropertyMutationValidator` reports errors (block apply) and warnings (must be
+  acknowledged) as translation keys under
+  `exceptions.private.treasury.property_mutation.issues`, stored in
+  `property_mutation_issues`, plus a per-line fingerprint of the record it would
+  cancel. `PropertyMutationApplier` re-validates under row locks and refuses if
+  anything differs from what the user reviewed, then applies every line in one
+  transaction.
+- **Authorization:** an uploaded proof document (no typed resolution), with
+  `created_by` / `applied_by` / `annulled_by`; permissions
+  `treasury.property_mutations.{view,create,apply,annul,download}`.
+- **Carry-over:** the inscribed record keeps the cancelled one's `paid_at`,
+  `settled_by` / `settled_at`, and `rate_per_mille` when the classification
+  (destination, type, stratum) is unchanged. Its assessments are re-pointed to
+  the new record, because payments mark records paid through
+  `assessment.record_id` and skip soft-deleted rows.
+- **Owners** are cancelled for the line's fiscal year only (unlike
+  `IgacMutationApplier`, which cancels by document across all years).
+- **Effects ledger:** `property_mutation_effects` lists every row a line
+  cancelled, inscribed, created, restored or re-pointed. `PropertyMutationAnnuller`
+  replays it backwards; it refuses when the inscribed data was paid, settled,
+  documented or superseded after the apply.
+- **Debugging:** every activity logged during apply/annul carries
+  `properties.property_mutation_id` (`AuditContext::scope()`), filterable in the
+  activity log viewer; `treasury:inspect-property-mutation {consecutive}
+  --tenant=` prints lines, stored issues, the ledger, a fresh re-validation and
+  annul blockers without writing anything.
+
+The IGAC RES file import still uses `IgacMutationApplier` directly; moving it
+onto drafts of this flow is pending.
 
 ### Persuasive Invoice Rules
 

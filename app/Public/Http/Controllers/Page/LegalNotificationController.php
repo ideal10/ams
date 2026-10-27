@@ -66,7 +66,7 @@ class LegalNotificationController extends Controller
             'invoice' => $invoice,
             'property' => $invoice->property,
             'latest_record' => $invoice->property?->latest_record,
-            'main_owner' => $invoice->property?->owners()->main()->latest()->first(),
+            'main_owner' => $invoice->property?->owners()->mainAsOf(max($invoice->years))->first(),
             'owners' => $invoice->property?->owners()->latest()->get(),
             'financiero' => $this->financieroParameters->get(),
         ])

@@ -21,22 +21,23 @@ const { can } = usePermissions();
 </script>
 
 <template>
-    <Layout title="Condonaciones">
+    <Layout title="Prescripciones">
         <template #actions>
             <ActionButtons :enable-create="can('treasury.forgiveness.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable
             :paginator="forgiveness"
-            empty-title="Sin condonaciones registradas"
-            empty-message="Registra una nueva condonación para este predio."
+            empty-title="Sin prescripciones registradas"
+            empty-message="Registra una nueva prescripción para este predio."
         >
             <template #headers>
                 <th>#</th>
                 <th>Vigencias</th>
                 <th>Monto</th>
-                <th>Resolución</th>
+                <th>Soporte</th>
                 <th>Registrada</th>
+                <th>Por</th>
                 <th>Estado</th>
                 <th></th>
             </template>
@@ -45,8 +46,9 @@ const { can } = usePermissions();
                     <td>{{ item.consecutive }}</td>
                     <td>{{ item.years?.join(', ') }}</td>
                     <td>{{ formatCurrency(item.amount) }}</td>
-                    <td>{{ item.resolution_number ?? '—' }}</td>
+                    <td>{{ item.resolution_number ?? item.document_filename ?? '—' }}</td>
                     <td>{{ formatDate(item.created_at) }}</td>
+                    <td>{{ item.creator?.name ?? '—' }}</td>
                     <td>
                         <StatusBadge
                             :label="item.deleted_at ? 'Anulada' : 'Activa'"
@@ -61,7 +63,7 @@ const { can } = usePermissions();
                             permission="treasury.forgiveness.delete"
                             :label="item.deleted_at ? 'Restaurar' : 'Anular'"
                             :variant="item.deleted_at ? 'primary' : 'danger'"
-                            message="¿Confirmar?"
+                            message="Anular la prescripción reabre sus vigencias y reversa su comprobante contable. ¿Confirmar?"
                             @confirm="router.patch(trashedToggle({ property, forgiveness: item }).url)"
                         ></ConfirmAction>
                     </td>

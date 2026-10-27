@@ -26,6 +26,12 @@ enum Permission: string
     case PropertyDataImportsCreate = 'treasury.property_data_imports.create';
     case PropertyDataImportsDownload = 'treasury.property_data_imports.download';
 
+    case PropertyMutationsView = 'treasury.property_mutations.view';
+    case PropertyMutationsCreate = 'treasury.property_mutations.create';
+    case PropertyMutationsApply = 'treasury.property_mutations.apply';
+    case PropertyMutationsAnnul = 'treasury.property_mutations.annul';
+    case PropertyMutationsDownload = 'treasury.property_mutations.download';
+
     case InvoicesView = 'treasury.invoices.view';
     case InvoicesCreate = 'treasury.invoices.create';
     case InvoicesDelete = 'treasury.invoices.delete';
@@ -56,6 +62,11 @@ enum Permission: string
     case ForgivenessCreate = 'treasury.forgiveness.create';
     case ForgivenessDelete = 'treasury.forgiveness.delete';
     case ForgivenessDownload = 'treasury.forgiveness.download';
+
+    case ExemptionsView = 'treasury.exemptions.view';
+    case ExemptionsCreate = 'treasury.exemptions.create';
+    case ExemptionsDelete = 'treasury.exemptions.delete';
+    case ExemptionsDownload = 'treasury.exemptions.download';
 
     case PersuasiveInvoicesView = 'treasury.persuasive_invoices.view';
     case PersuasiveInvoicesCreate = 'treasury.persuasive_invoices.create';

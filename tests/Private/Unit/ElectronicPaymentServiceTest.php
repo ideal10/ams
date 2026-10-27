@@ -338,7 +338,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_resolve_service_returns_ecollect_instance(): void
     {
-        $setting = new ElectronicPaymentSetting(['type' => 'ecollect', 'test_mode' => true, 'settings' => ['entity_code' => 'X', 'api_key' => 'Y', 'service_code' => 'Z']]);
+        $setting = new ElectronicPaymentSetting(['type' => 'ecollect', 'settings' => ['test_mode' => true, 'entity_code' => 'X', 'api_key' => 'Y', 'service_code' => 'Z']]);
 
         $service = app(ElectronicPaymentService::class)->resolveService($setting);
 
