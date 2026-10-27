@@ -41,6 +41,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     {
         return array_merge(parent::getCustomColumns(), [
             'name',
+            'is_active',
             'department',
             'entity',
             'identification_number',
