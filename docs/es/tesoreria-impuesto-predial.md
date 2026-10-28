@@ -575,12 +575,15 @@ centralizado de deuda que debe reemplazarlas.
 
 ### Mutaciones Prediales (Cancela / Inscribe)
 
-El personal corrige datos de predios a mano como lo hace una resolución IGAC:
-cada línea indica un código catastral y una vigencia, **cancela** el o los
-registros y propietarios vigentes de ese año (soft delete) e **inscribe** los
-nuevos (`cancel_inscribe`, o solo `cancel` / `inscribe`). Ruta
-`treasury.property_mutations.*`; el embed "Actualización IGAC" de Financiero
-(`update_igac.index`) redirige allí.
+El personal corrige datos de predios a mano como lo hace una resolución IGAC.
+Cada línea indica un código catastral y una vigencia y **cancela** el o los
+registros y propietarios vigentes de ese año (`cancel`, soft delete; el editor
+los muestra sin poder editarlos) o **inscribe** los nuevos (`inscribe`). Para
+reemplazar una vigencia se usa una línea de cada tipo para el mismo código y
+vigencia; el aplicador ejecuta todas las líneas `cancel` antes que las
+`inscribe`, así que el orden no importa. No existe una operación combinada.
+Ruta `treasury.property_mutations.*`; el embed "Actualización IGAC" de
+Financiero (`update_igac.index`) redirige allí.
 
 - **Borrador → validar → aplicar.** `PropertyMutationDraftService` guarda
   borradores (las líneas pueden estar incompletas; toda edición descarta la

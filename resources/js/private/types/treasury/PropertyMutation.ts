@@ -1,6 +1,6 @@
 export type PropertyMutationStatus = 'draft' | 'applied' | 'annulled';
 
-export type PropertyMutationOperation = 'cancel_inscribe' | 'cancel' | 'inscribe';
+export type PropertyMutationOperation = 'cancel' | 'inscribe';
 
 export interface Option<T = string> {
     value: T;
@@ -115,11 +115,11 @@ export const propertyMutationStatusVariants: Record<PropertyMutationStatus, 'sec
     annulled: 'danger',
 };
 
-export function emptyPropertyMutationLine(): PropertyMutationLineInput {
+export function emptyPropertyMutationLine(operation: PropertyMutationOperation = 'inscribe', cadastralCode = '', fiscalYear: number | null = new Date().getFullYear()): PropertyMutationLineInput {
     return {
-        operation: 'cancel_inscribe',
-        cadastral_code: '',
-        fiscal_year: new Date().getFullYear(),
+        operation,
+        cadastral_code: cadastralCode,
+        fiscal_year: fiscalYear,
         address: null,
         appraisal_value: null,
         hectares: null,
@@ -129,7 +129,7 @@ export function emptyPropertyMutationLine(): PropertyMutationLineInput {
         property_type_id: null,
         economic_destination_code: null,
         economic_destination_id: null,
-        owners: [emptyPropertyMutationOwner(1)],
+        owners: operation === 'inscribe' ? [emptyPropertyMutationOwner(1)] : [],
     };
 }
 

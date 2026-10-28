@@ -71,7 +71,7 @@ class PropertyMutationAnnullerTest extends TenantTestCase
         );
 
         $applied = $this->apply($this->makeDraft([
-            ['appraisal_value' => '50000.00'],
+            ...$this->replacement(['appraisal_value' => '50000.00']),
             ['operation' => PropertyMutationOperation::INSCRIBE, 'cadastral_code' => '0100000000010001000000999'],
         ]));
 
@@ -108,7 +108,7 @@ class PropertyMutationAnnullerTest extends TenantTestCase
         $first = $this->apply($this->makeDraft());
 
         Carbon::setTestNow(now()->addDay());
-        $this->apply($this->makeDraft([['appraisal_value' => '30000.00']]));
+        $this->apply($this->makeDraft($this->replacement(['appraisal_value' => '30000.00'])));
 
         $this->assertAnnulBlocked($first, 'reemplazado por otra mutación');
     }
@@ -121,10 +121,10 @@ class PropertyMutationAnnullerTest extends TenantTestCase
         $mainOwner = $property->owners()->first();
         $mainOwner->update(['is_main' => true, 'order' => 1]);
 
-        $applied = $this->apply($this->makeDraft([[
+        $applied = $this->apply($this->makeDraft($this->replacement([
             'appraisal_value' => '20000.00',
             'owners' => [['identification_number' => $mainOwner->identification_number]],
-        ]]));
+        ])));
 
         Carbon::setTestNow(now()->addDay());
         app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(

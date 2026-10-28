@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { reactive } from 'vue';
+import { onMounted, reactive } from 'vue';
 import { lookup } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyMutationController';
 import {
     emptyPropertyMutationLine,
     emptyPropertyMutationOwner,
     type PropertyMutationFormOptions,
     type PropertyMutationLineInput,
+    type PropertyMutationOperation,
     type PropertyYearSnapshot,
 } from '@/private/types/treasury/PropertyMutation';
 
@@ -16,12 +17,16 @@ const { options, errors } = defineProps<{
     errors: Partial<Record<string, string>>;
 }>();
 
-/** Lookup state per line index: what the year currently holds, or why it could not be loaded. */
-const lookups = reactive<Record<number, { loading: boolean; snapshot: PropertyYearSnapshot | null; error: string | null }>>({});
-
-function inscribes(line: PropertyMutationLineInput): boolean {
-    return line.operation !== 'cancel';
+interface LookupState {
+    loading: boolean;
+    snapshot: PropertyYearSnapshot | null;
+    error: string | null;
 }
+
+/** What each line's property fiscal year currently holds, keyed by the line itself so removing lines keeps it aligned. */
+const lookups = reactive(new Map<PropertyMutationLineInput, LookupState>());
+
+const operationLabels: Record<PropertyMutationOperation, string> = { cancel: 'Cancela', inscribe: 'Inscribe' };
 
 function error(index: number, field: string): string | undefined {
     return errors[`lines.${index}.${field}`];
@@ -31,13 +36,13 @@ function ownerError(index: number, ownerIndex: number, field: string): string | 
     return errors[`lines.${index}.owners.${ownerIndex}.${field}`];
 }
 
-function addLine() {
-    lines.value.push(emptyPropertyMutationLine());
+function addLine(operation: PropertyMutationOperation) {
+    lines.value.push(emptyPropertyMutationLine(operation));
 }
 
 function removeLine(index: number) {
+    lookups.delete(lines.value[index]);
     lines.value.splice(index, 1);
-    delete lookups[index];
 }
 
 function addOwner(line: PropertyMutationLineInput) {
@@ -54,13 +59,14 @@ function setMainOwner(line: PropertyMutationLineInput, ownerIndex: number) {
     });
 }
 
-/**
- * Loads the year's live record and owners into the line, so the user only edits
- * what the resolution changes.
- */
-async function loadCurrent(index: number) {
-    const line = lines.value[index];
-    lookups[index] = { loading: true, snapshot: null, error: null };
+async function fetchCurrent(line: PropertyMutationLineInput): Promise<PropertyYearSnapshot | null> {
+    if (!line.cadastral_code || !line.fiscal_year) {
+        lookups.delete(line);
+
+        return null;
+    }
+
+    lookups.set(line, { loading: true, snapshot: null, error: null });
 
     try {
         const response = await fetch(lookup.url({ query: { cadastral_code: line.cadastral_code, fiscal_year: line.fiscal_year } }), {
@@ -72,55 +78,112 @@ async function loadCurrent(index: number) {
         }
 
         const snapshot = await response.json() as PropertyYearSnapshot;
-        lookups[index] = { loading: false, snapshot, error: null };
+        lookups.set(line, { loading: false, snapshot, error: null });
 
-        if (snapshot.record) {
-            Object.assign(line, {
-                address: snapshot.record.address,
-                appraisal_value: snapshot.record.appraisal_value,
-                hectares: snapshot.record.hectares,
-                square_meters: snapshot.record.square_meters,
-                built_area: snapshot.record.built_area,
-                stratum: snapshot.record.stratum,
-                property_type_id: snapshot.record.property_type_id,
-                economic_destination_code: snapshot.record.economic_destination_code,
-                economic_destination_id: snapshot.record.economic_destination_id,
-            });
-        }
-
-        if (snapshot.owners.length > 0) {
-            line.owners = snapshot.owners.map((owner) => ({ ...owner, name: owner.name ?? '', identification_number: owner.identification_number ?? '' }));
-        }
+        return snapshot;
     } catch (e) {
-        lookups[index] = { loading: false, snapshot: null, error: (e as Error).message };
+        lookups.set(line, { loading: false, snapshot: null, error: (e as Error).message });
+
+        return null;
     }
 }
+
+/** Fills an Inscribe line with the year's current data, so the user only edits what the resolution changes. */
+function fillFromSnapshot(line: PropertyMutationLineInput, snapshot: PropertyYearSnapshot) {
+    if (snapshot.record) {
+        Object.assign(line, {
+            address: snapshot.record.address,
+            appraisal_value: snapshot.record.appraisal_value,
+            hectares: snapshot.record.hectares,
+            square_meters: snapshot.record.square_meters,
+            built_area: snapshot.record.built_area,
+            stratum: snapshot.record.stratum,
+            property_type_id: snapshot.record.property_type_id,
+            economic_destination_code: snapshot.record.economic_destination_code,
+            economic_destination_id: snapshot.record.economic_destination_id,
+        });
+    }
+
+    if (snapshot.owners.length > 0) {
+        line.owners = snapshot.owners.map((owner) => ({ ...owner, name: owner.name ?? '', identification_number: owner.identification_number ?? '' }));
+    }
+}
+
+async function copyCurrent(line: PropertyMutationLineInput) {
+    const snapshot = await fetchCurrent(line);
+
+    if (snapshot) {
+        fillFromSnapshot(line, snapshot);
+    }
+}
+
+/** Adds the Inscribe line that replaces what a Cancela line removes, prefilled with the current data. */
+function addReplacement(index: number) {
+    const cancel = lines.value[index];
+    const replacement = emptyPropertyMutationLine('inscribe', cancel.cadastral_code, cancel.fiscal_year);
+    const snapshot = lookups.get(cancel)?.snapshot;
+
+    if (snapshot) {
+        fillFromSnapshot(replacement, snapshot);
+    }
+
+    lines.value.splice(index + 1, 0, replacement);
+}
+
+function hasReplacement(line: PropertyMutationLineInput): boolean {
+    return lines.value.some((other) => other.operation === 'inscribe'
+        && other.cadastral_code === line.cadastral_code
+        && other.fiscal_year === line.fiscal_year);
+}
+
+onMounted(() => {
+    lines.value.filter((line) => line.operation === 'cancel').forEach((line) => fetchCurrent(line));
+});
 </script>
 
 <template>
     <div>
-        <div v-for="(line, index) in lines" :key="index" class="card mb-3">
+        <div v-for="(line, index) in lines" :key="index" class="card mb-3" :class="line.operation === 'cancel' ? 'border-danger-subtle' : 'border-success-subtle'">
             <div class="card-header d-flex flex-wrap gap-2 align-items-end">
-                <strong class="me-2 align-self-center">Línea {{ index + 1 }}</strong>
-                <div>
-                    <label class="form-label small mb-0" :for="`operation-${index}`">Operación</label>
-                    <select :id="`operation-${index}`" v-model="line.operation" class="form-select form-select-sm" :class="{ 'is-invalid': error(index, 'operation') }">
-                        <option v-for="operation in options.operations" :key="operation.value" :value="operation.value">{{ operation.label }}</option>
-                    </select>
-                </div>
+                <strong class="align-self-center">Línea {{ index + 1 }}</strong>
+                <span class="badge align-self-center me-2" :class="line.operation === 'cancel' ? 'text-bg-danger' : 'text-bg-success'">
+                    {{ operationLabels[line.operation] }}
+                </span>
                 <div>
                     <label class="form-label small mb-0" :for="`cadastral-code-${index}`">Código catastral</label>
-                    <input :id="`cadastral-code-${index}`" v-model.trim="line.cadastral_code" type="text" inputmode="numeric" maxlength="30" class="form-control form-control-sm font-monospace" :class="{ 'is-invalid': error(index, 'cadastral_code') }">
+                    <input
+                        :id="`cadastral-code-${index}`"
+                        v-model.trim="line.cadastral_code"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="30"
+                        class="form-control form-control-sm font-monospace"
+                        :class="{ 'is-invalid': error(index, 'cadastral_code') }"
+                        @change="line.operation === 'cancel' && fetchCurrent(line)"
+                    >
                 </div>
                 <div style="width: 7rem">
                     <label class="form-label small mb-0" :for="`fiscal-year-${index}`">Vigencia</label>
-                    <input :id="`fiscal-year-${index}`" v-model.number="line.fiscal_year" type="number" class="form-control form-control-sm" :class="{ 'is-invalid': error(index, 'fiscal_year') }">
+                    <input
+                        :id="`fiscal-year-${index}`"
+                        v-model.number="line.fiscal_year"
+                        type="number"
+                        class="form-control form-control-sm"
+                        :class="{ 'is-invalid': error(index, 'fiscal_year') }"
+                        @change="line.operation === 'cancel' && fetchCurrent(line)"
+                    >
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!line.cadastral_code || !line.fiscal_year || lookups[index]?.loading" @click="loadCurrent(index)">
-                    <span v-if="lookups[index]?.loading" class="spinner-border spinner-border-sm me-1"></span>
-                    Cargar datos actuales
+                <button
+                    v-if="line.operation === 'inscribe'"
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    :disabled="!line.cadastral_code || !line.fiscal_year || lookups.get(line)?.loading"
+                    @click="copyCurrent(line)"
+                >
+                    <span v-if="lookups.get(line)?.loading" class="spinner-border spinner-border-sm me-1"></span>
+                    Copiar datos actuales
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-danger ms-auto" :disabled="lines.length === 1" @click="removeLine(index)">
+                <button type="button" class="btn btn-sm btn-outline-danger ms-auto" @click="removeLine(index)">
                     Quitar línea
                 </button>
             </div>
@@ -129,23 +192,93 @@ async function loadCurrent(index: number) {
                 <div v-for="field in ['operation', 'cadastral_code', 'fiscal_year']" :key="field">
                     <div v-if="error(index, field)" class="text-danger small">{{ error(index, field) }}</div>
                 </div>
+                <div v-if="lookups.get(line)?.error" class="alert alert-danger py-1 small">{{ lookups.get(line)?.error }}</div>
 
-                <div v-if="lookups[index]?.error" class="alert alert-danger py-1 small">{{ lookups[index]?.error }}</div>
-                <div v-else-if="lookups[index]?.snapshot" class="alert alert-light border py-1 small">
-                    <template v-if="!lookups[index]?.snapshot?.exists">El predio no existe; inscribirlo lo creará.</template>
-                    <template v-else-if="!lookups[index]?.snapshot?.record">El predio no tiene registro vigente para la vigencia {{ line.fiscal_year }}.</template>
-                    <template v-else>
-                        Datos vigentes cargados.
-                        <span v-if="lookups[index]?.snapshot?.record?.paid_at" class="badge text-bg-warning ms-1">Pagada {{ lookups[index]?.snapshot?.record?.paid_at }}</span>
-                        <span v-if="lookups[index]?.snapshot?.record?.settled_at" class="badge text-bg-warning ms-1">Saldada {{ lookups[index]?.snapshot?.record?.settled_at }}</span>
+                <!-- Cancela: shows, read-only, exactly what will be cancelled. -->
+                <template v-if="line.operation === 'cancel'">
+                    <p class="text-secondary small mb-2">
+                        Se desactivarán el registro y los propietarios vigentes de este predio para la vigencia. Para reemplazarlos,
+                        agregue una línea <strong>Inscribe</strong> del mismo predio y vigencia.
+                    </p>
+
+                    <div v-if="lookups.get(line)?.loading" class="text-secondary small">
+                        <span class="spinner-border spinner-border-sm me-1"></span> Consultando datos vigentes…
+                    </div>
+                    <div v-else-if="!line.cadastral_code || !line.fiscal_year" class="alert alert-light border py-1 small mb-0">
+                        Ingrese el código catastral y la vigencia para ver lo que se cancelará.
+                    </div>
+                    <template v-else-if="lookups.get(line)?.snapshot">
+                        <div v-if="!lookups.get(line)?.snapshot?.record" class="alert alert-warning py-1 small mb-0">
+                            {{ lookups.get(line)?.snapshot?.exists ? `El predio no tiene registro vigente para la vigencia ${line.fiscal_year}; no hay nada que cancelar.` : 'El predio no existe; no hay nada que cancelar.' }}
+                        </div>
+                        <fieldset v-else disabled>
+                            <div class="mb-2 small">
+                                <span v-if="lookups.get(line)?.snapshot?.record?.paid_at" class="badge text-bg-warning me-1">Pagada {{ lookups.get(line)?.snapshot?.record?.paid_at }}</span>
+                                <span v-if="lookups.get(line)?.snapshot?.record?.settled_at" class="badge text-bg-warning me-1">Saldada {{ lookups.get(line)?.snapshot?.record?.settled_at }}</span>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-0">Dirección</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.address" type="text" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Avalúo</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.appraisal_value" type="text" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Estrato</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.stratum" type="text" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Hectáreas</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.hectares" type="text" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Metros²</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.square_meters" type="text" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Área construida</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.built_area" type="text" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Destino (IGAC)</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.economic_destination_code" type="text" class="form-control form-control-sm">
+                                </div>
+                            </div>
+                            <table class="table table-sm align-middle mb-2">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 5rem">Orden</th>
+                                        <th>Nombre</th>
+                                        <th style="width: 10rem">Tipo doc.</th>
+                                        <th style="width: 12rem">Documento</th>
+                                        <th class="text-center" style="width: 6rem">Principal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="owner in lookups.get(line)?.snapshot?.owners" :key="owner.order">
+                                        <td><input :value="owner.order" type="text" class="form-control form-control-sm"></td>
+                                        <td><input :value="owner.name" type="text" class="form-control form-control-sm"></td>
+                                        <td><input :value="owner.identification_type?.toUpperCase()" type="text" class="form-control form-control-sm"></td>
+                                        <td><input :value="owner.identification_number" type="text" class="form-control form-control-sm"></td>
+                                        <td class="text-center"><input type="checkbox" class="form-check-input" :checked="owner.is_main"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </fieldset>
+                        <button
+                            v-if="lookups.get(line)?.snapshot?.record && !hasReplacement(line)"
+                            type="button"
+                            class="btn btn-sm btn-outline-success"
+                            @click="addReplacement(index)"
+                        >
+                            Agregar Inscribe para reemplazarlo
+                        </button>
                     </template>
-                    <span v-if="lookups[index]?.snapshot?.trashed" class="badge text-bg-secondary ms-1">Predio inactivo</span>
-                </div>
+                </template>
 
-                <p v-if="!inscribes(line)" class="text-secondary small mb-0">
-                    Solo cancela: el registro y los propietarios de la vigencia se desactivan sin reemplazo.
-                </p>
-
+                <!-- Inscribe: the record and owners to create. -->
                 <template v-else>
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
@@ -229,6 +362,13 @@ async function loadCurrent(index: number) {
             </div>
         </div>
 
-        <button type="button" class="btn btn-sm btn-outline-primary" @click="addLine">Agregar línea</button>
+        <div v-if="lines.length === 0" class="alert alert-light border small">
+            Agregue una línea <strong>Cancela</strong> para desactivar lo que hay en una vigencia, o <strong>Inscribe</strong> para registrar datos nuevos.
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-danger" @click="addLine('cancel')">Agregar Cancela</button>
+            <button type="button" class="btn btn-sm btn-outline-success" @click="addLine('inscribe')">Agregar Inscribe</button>
+        </div>
     </div>
 </template>

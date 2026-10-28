@@ -125,7 +125,7 @@ class PropertyMutationDraftService
 
         foreach (array_values($lines) as $index => $input) {
             $operation = PropertyMutationOperation::from($input['operation']);
-            $inscribes = $operation->inscribes();
+            $inscribes = $operation === PropertyMutationOperation::INSCRIBE;
             $cadastralCode = trim($input['cadastral_code']);
 
             /** @var PropertyMutationLine $line */

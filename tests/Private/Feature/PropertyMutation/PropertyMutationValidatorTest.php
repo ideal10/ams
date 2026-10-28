@@ -53,7 +53,7 @@ class PropertyMutationValidatorTest extends TenantTestCase
     public function test_reports_malformed_lines_and_missing_record(): void
     {
         $validation = $this->validate($this->makeDraft([
-            ['cadastral_code' => '12AB', 'fiscal_year' => 2030],
+            ['operation' => PropertyMutationOperation::CANCEL, 'cadastral_code' => '12AB', 'fiscal_year' => 2030],
         ]));
 
         $this->assertEqualsCanonicalizing(
@@ -66,13 +66,13 @@ class PropertyMutationValidatorTest extends TenantTestCase
     {
         $this->makeProperty();
 
-        $validation = $this->validate($this->makeDraft([[], []]));
+        $validation = $this->validate($this->makeDraft([...$this->replacement(), ['operation' => PropertyMutationOperation::INSCRIBE]]));
 
         $this->assertSame(['duplicate_line'], $this->issueCodes($validation, PropertyMutationIssueSeverity::ERROR));
-        $this->assertStringContainsString('Línea 2', $validation->errors()[0]->message());
+        $this->assertStringContainsString('Línea 3', $validation->errors()[0]->message());
     }
 
-    public function test_inscribe_only_requires_the_year_to_have_no_record(): void
+    public function test_inscribing_over_an_existing_record_requires_a_cancel_line_for_the_same_year(): void
     {
         $this->makeProperty();
 
@@ -93,9 +93,9 @@ class PropertyMutationValidatorTest extends TenantTestCase
     {
         $this->makeProperty();
 
-        $validation = $this->validate($this->makeDraft([
+        $validation = $this->validate($this->makeDraft($this->replacement(
             ['address' => '', 'appraisal_value' => '0', 'built_area' => -1, 'owners' => []],
-        ]));
+        )));
 
         $this->assertEqualsCanonicalizing(
             ['missing_inscribe_values', 'invalid_appraisal_value', 'negative_area', 'owners_missing'],
@@ -107,12 +107,12 @@ class PropertyMutationValidatorTest extends TenantTestCase
     {
         $this->makeProperty();
 
-        $validation = $this->validate($this->makeDraft([[
+        $validation = $this->validate($this->makeDraft($this->replacement([
             'owners' => [
                 ['order' => 1, 'is_main' => true],
                 ['order' => 1, 'is_main' => true, 'name' => ''],
             ],
-        ]]));
+        ])));
 
         $this->assertEqualsCanonicalizing(
             ['owners_duplicate_order', 'owners_main_count', 'owner_incomplete'],
@@ -153,10 +153,10 @@ class PropertyMutationValidatorTest extends TenantTestCase
             'agreed_at' => now(),
         ]);
 
-        $validation = $this->validate($this->makeDraft([[
+        $validation = $this->validate($this->makeDraft($this->replacement([
             'appraisal_value' => '10000.00',
             'owners' => [['identification_number' => $property->owners()->first()->identification_number]],
-        ]]));
+        ])));
 
         $this->assertContains('pending_invoice', $this->issueCodes($validation));
         $this->assertContains('active_agreement', $this->issueCodes($validation));
@@ -167,10 +167,10 @@ class PropertyMutationValidatorTest extends TenantTestCase
     {
         $this->makeProperty(['rate_per_mille' => 8]);
 
-        $validation = $this->validate($this->makeDraft([[
+        $validation = $this->validate($this->makeDraft($this->replacement([
             'stratum' => 3,
             'owners' => [['identification_number' => '2000000002']],
-        ]]));
+        ])));
 
         $this->assertEqualsCanonicalizing(
             ['rate_per_mille_reset', 'main_owner_changes'],
@@ -183,7 +183,7 @@ class PropertyMutationValidatorTest extends TenantTestCase
         $this->makeProperty();
         $other = $this->makeDraft();
 
-        $validation = $this->validate($this->makeDraft([['operation' => PropertyMutationOperation::CANCEL, 'owners' => []]]));
+        $validation = $this->validate($this->makeDraft([['operation' => PropertyMutationOperation::CANCEL]]));
 
         $this->assertEqualsCanonicalizing(
             ['cancel_without_inscribe', 'line_in_other_draft'],
@@ -210,18 +210,18 @@ class PropertyMutationValidatorTest extends TenantTestCase
     public function test_validate_and_store_persists_issues_and_fingerprints(): void
     {
         $property = $this->makeProperty(['paid_at' => '2026-01-15']);
-        $draft = $this->makeDraft([[], ['cadastral_code' => 'X']]);
+        $draft = $this->makeDraft([...$this->replacement(), ['operation' => PropertyMutationOperation::CANCEL, 'cadastral_code' => 'X']]);
 
         app(PropertyMutationValidator::class)->validateAndStore($draft);
 
         $draft->refresh()->load('issues', 'lines');
         $this->assertNotNull($draft->validated_at);
         $this->assertSame(
-            ['record_paid', 'invalid_cadastral_code', 'record_not_found', 'property_will_be_created'],
+            ['record_paid', 'invalid_cadastral_code', 'record_not_found', 'cancel_without_inscribe'],
             $draft->issues->pluck('code')->all(),
         );
         $this->assertSame($property->records()->first()->id, $draft->lines[0]->expected_record_id);
-        $this->assertNull($draft->lines[1]->expected_record_id);
+        $this->assertNull($draft->lines[2]->expected_record_id);
         $this->assertStringContainsString('vigencia está pagada', $draft->issues[0]->message);
     }
 }

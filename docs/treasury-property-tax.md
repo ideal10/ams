@@ -600,11 +600,14 @@ centralized debt ledger meant to replace them.
 
 ### Property Mutations (Cancela / Inscribe)
 
-Staff correct property data by hand the way an IGAC resolution does: each line
-names a cadastral code and fiscal year, **cancels** that year's live record(s)
-and owners (soft delete) and **inscribes** new ones (`cancel_inscribe`, or only
-`cancel` / `inscribe`). Route `treasury.property_mutations.*`; Financiero's
-"Actualización IGAC" embed (`update_igac.index`) redirects there.
+Staff correct property data by hand the way an IGAC resolution does. Each line
+names a cadastral code and fiscal year and either **cancels** that year's live
+record(s) and owners (`cancel`, soft delete; the editor shows them read-only) or
+**inscribes** new ones (`inscribe`). Replacing a year takes one line of each for
+the same code and year; the applier runs every `cancel` line before any
+`inscribe` line, so line order does not matter. There is no combined operation.
+Route `treasury.property_mutations.*`; Financiero's "Actualización IGAC" embed
+(`update_igac.index`) redirects there.
 
 - **Draft → validate → apply.** `PropertyMutationDraftService` saves drafts
   (lines may be incomplete; any edit discards the last validation).

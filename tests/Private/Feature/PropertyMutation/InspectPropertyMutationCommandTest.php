@@ -18,7 +18,7 @@ class InspectPropertyMutationCommandTest extends TenantTestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01 10:00:00'));
         $this->makeProperty();
-        $mutation = $this->makeDraft([['appraisal_value' => '12000.00']]);
+        $mutation = $this->makeDraft($this->replacement(['appraisal_value' => '12000.00']));
         app(PropertyMutationValidator::class)->validateAndStore($mutation);
         app(PropertyMutationApplier::class)->apply($mutation->refresh(), PrivateUserFactory::new()->create(), true);
         $updatedAt = $mutation->refresh()->updated_at;

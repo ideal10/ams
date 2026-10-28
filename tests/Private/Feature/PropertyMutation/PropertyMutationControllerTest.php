@@ -35,10 +35,18 @@ class PropertyMutationControllerTest extends TenantTestCase
     /**
      * @return array<string, mixed>
      */
+    private function cancelPayload(): array
+    {
+        return ['operation' => 'cancel', 'cadastral_code' => self::CODE, 'fiscal_year' => self::YEAR];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function linePayload(array $overrides = []): array
     {
         return [
-            'operation' => 'cancel_inscribe',
+            'operation' => 'inscribe',
             'cadastral_code' => self::CODE,
             'fiscal_year' => self::YEAR,
             'address' => 'CALLE 1 # 2-3',
@@ -60,7 +68,7 @@ class PropertyMutationControllerTest extends TenantTestCase
         return $this->actingAs($user ?? $this->user, 'private')
             ->post(route('private.treasury.property_mutations.store'), [
                 'document' => UploadedFile::fake()->create('resolucion-igac.pdf', 100),
-                'lines' => [$this->linePayload()],
+                'lines' => [$this->cancelPayload(), $this->linePayload()],
                 ...$overrides,
             ]);
     }
@@ -75,14 +83,14 @@ class PropertyMutationControllerTest extends TenantTestCase
             ->assertInertia(fn ($page) => $page
                 ->component('treasury/property-mutations/Index')
                 ->has('mutations.data', 1)
-                ->where('mutations.data.0.lines_count', 1));
+                ->where('mutations.data.0.lines_count', 2));
 
         $this->actingAs($this->user, 'private')
             ->get(route('private.treasury.property_mutations.create'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('treasury/property-mutations/Create')
-                ->has('operations', 3)
+                ->has('operations', 2)
                 ->has('idTypes'));
     }
 
@@ -103,7 +111,10 @@ class PropertyMutationControllerTest extends TenantTestCase
         $this->assertSame($this->user->id, $mutation->created_by);
         $this->assertSame('resolucion-igac.pdf', $mutation->document_filename);
         Storage::disk('local')->assertExists($mutation->document_path);
-        $this->assertSame('ANA GOMEZ', $mutation->lines[0]->owners[0]->name);
+        $this->assertSame(['cancel', 'inscribe'], $mutation->lines->pluck('operation')->map->value->all());
+        $this->assertNull($mutation->lines[0]->appraisal_value);
+        $this->assertCount(0, $mutation->lines[0]->owners);
+        $this->assertSame('ANA GOMEZ', $mutation->lines[1]->owners[0]->name);
         $this->assertTrue(Activity::query()
             ->where('subject_type', $mutation->getMorphClass())
             ->where('subject_id', $mutation->id)
@@ -117,7 +128,7 @@ class PropertyMutationControllerTest extends TenantTestCase
         $this->store(['document' => UploadedFile::fake()->create('script.exe', 10)])->assertSessionHasErrors('document');
         $this->store(['document' => UploadedFile::fake()->create('big.pdf', 20_000)])->assertSessionHasErrors('document');
         $this->store(['lines' => []])->assertSessionHasErrors('lines');
-        $this->store(['lines' => [$this->linePayload(['operation' => 'rename', 'fiscal_year' => 'abc'])]])
+        $this->store(['lines' => [$this->linePayload(['operation' => 'cancel_inscribe', 'fiscal_year' => 'abc'])]])
             ->assertSessionHasErrors(['lines.0.operation', 'lines.0.fiscal_year']);
 
         $this->assertSame(0, PropertyMutation::count());
@@ -135,13 +146,13 @@ class PropertyMutationControllerTest extends TenantTestCase
         $this->actingAs($this->user, 'private')
             ->put(route('private.treasury.property_mutations.update', $mutation), [
                 'document' => UploadedFile::fake()->create('resolucion-corregida.pdf', 100),
-                'lines' => [$this->linePayload(['appraisal_value' => '99000'])],
+                'lines' => [$this->cancelPayload(), $this->linePayload(['appraisal_value' => '99000'])],
             ])
             ->assertRedirect(route('private.treasury.property_mutations.show', $mutation));
 
         $mutation->refresh()->load('lines');
         $this->assertNull($mutation->validated_at);
-        $this->assertSame('99000.00', MoneyFactory::toDecimalString($mutation->lines[0]->appraisal_value));
+        $this->assertSame('99000.00', MoneyFactory::toDecimalString($mutation->lines[1]->appraisal_value));
         $this->assertSame('resolucion-corregida.pdf', $mutation->document_filename);
         Storage::disk('local')->assertMissing($oldDocument);
     }
@@ -174,7 +185,9 @@ class PropertyMutationControllerTest extends TenantTestCase
         $as->get(route('private.treasury.property_mutations.show', $mutation))
             ->assertInertia(fn ($page) => $page
                 ->where('mutation.status', 'applied')
-                ->has('lines.0.effects', 4)
+                ->has('lines.0.effects', 2)
+                ->has('lines.1.effects', 2)
+                ->where('lines.1.before.record.paid_at', '2026-01-10')
                 ->where('annulBlockers', []));
 
         $as->patch(route('private.treasury.property_mutations.annul', $mutation))
