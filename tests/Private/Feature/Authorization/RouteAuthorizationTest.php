@@ -16,7 +16,9 @@ class RouteAuthorizationTest extends TenantTestCase
     public static function representativeRoutes(): array
     {
         return [
-            'treasury index' => ['private.treasury.index', Permission::TreasuryAccess],
+            'treasury index' => ['private.treasury.index', Permission::InvoicesView],
+            'human resources index' => ['private.human_resources.index', Permission::PayrollSheetsView],
+            'administration index' => ['private.administration.index', Permission::ActivityLogView],
             'fiscal units' => ['private.treasury.fiscal_units.index', Permission::FiscalUnitsView],
             'interest rates' => ['private.treasury.interest_rates.index', Permission::InterestRatesView],
             'properties' => ['private.treasury.properties.index', Permission::PropertiesView],

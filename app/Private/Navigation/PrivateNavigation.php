@@ -3,36 +3,55 @@
 namespace App\Private\Navigation;
 
 /**
- * The full staff navigation, before it is filtered by what the current user
- * may reach. Labels live in `lang/es_CO/private.php` under `navigation.{key}`.
+ * The full staff navigation, one navbar per module, before it is filtered by
+ * what the current user may reach. Item labels live in
+ * `lang/es_CO/private.php` under `navigation.{key}`.
  */
 class PrivateNavigation
 {
     /**
-     * @return list<NavigationItem>
+     * @return list<NavigationModule>
      */
-    public static function definition(): array
+    public static function modules(): array
+    {
+        return [
+            self::treasury(),
+            self::humanResources(),
+            self::administration(),
+        ];
+    }
+
+    private static function treasury(): NavigationModule
     {
         $treasury = 'private.treasury.';
         $settings = $treasury.'property_tax_settings.';
 
-        return [
+        return new NavigationModule('treasury', $treasury.'index', [$treasury], 'bank', [
             NavigationItem::link('home', $treasury.'index', action: 'goToModuleIndex'),
-            NavigationItem::link('invoices', $treasury.'invoices.index'),
-            NavigationItem::link('account_statements', $treasury.'account_statements.index'),
-            NavigationItem::link('clearance_certificates', $treasury.'clearance_certificates.index'),
-            NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
-            NavigationItem::link('agreements', $treasury.'agreements.index'),
-            NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
-            NavigationItem::link('forgiveness', $treasury.'forgiveness.index'),
-            NavigationItem::link('exemptions', $treasury.'exemptions.index'),
+            NavigationItem::link('properties', $treasury.'properties.index'),
+
+            NavigationItem::group('documents', [
+                NavigationItem::link('invoices', $treasury.'invoices.index'),
+                NavigationItem::link('account_statements', $treasury.'account_statements.index'),
+                NavigationItem::link('clearance_certificates', $treasury.'clearance_certificates.index'),
+                NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
+                NavigationItem::link('agreements', $treasury.'agreements.index'),
+            ]),
+
+            NavigationItem::group('administrative_acts', [
+                NavigationItem::link('forgiveness', $treasury.'forgiveness.index'),
+                NavigationItem::link('exemptions', $treasury.'exemptions.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('property_mutations', $treasury.'property_mutations.index'),
+            ]),
 
             NavigationItem::group('processes', [
                 NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),
                 NavigationItem::link('mass_account_statement_generations', $treasury.'mass_account_statement_generations.index'),
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
-                NavigationItem::link('property_mutations', $treasury.'property_mutations.index'),
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
             ]),
 
@@ -54,8 +73,6 @@ class PrivateNavigation
                 NavigationItem::link('persuasive_invoice_template', $settings.'persuasive_invoice_template.edit'),
             ]),
 
-            NavigationItem::link('properties', $treasury.'properties.index'),
-
             // Developer tools: the routes themselves answer 404 unless `app.debug` is on.
             ...(config('app.debug') ? [
                 NavigationItem::group('debugging', [
@@ -68,12 +85,36 @@ class PrivateNavigation
                     ),
                 ]),
             ] : []),
+        ]);
+    }
 
-            NavigationItem::group('administration', [
+    private static function humanResources(): NavigationModule
+    {
+        return new NavigationModule(
+            'human_resources',
+            'private.human_resources.index',
+            ['private.human_resources.', 'private.payroll_sheets.', 'private.payroll_sheet_formats.'],
+            'people',
+            [
+                NavigationItem::link('home', 'private.human_resources.index'),
+                NavigationItem::link('payroll_sheets', 'private.payroll_sheets.index'),
+            ],
+        );
+    }
+
+    private static function administration(): NavigationModule
+    {
+        return new NavigationModule(
+            'administration',
+            'private.administration.index',
+            ['private.administration.', 'private.authorization.', 'private.audit.'],
+            'shield-lock',
+            [
+                NavigationItem::link('home', 'private.administration.index'),
                 NavigationItem::link('roles', 'private.authorization.roles.index'),
                 NavigationItem::link('users', 'private.authorization.users.index'),
                 NavigationItem::link('activity_log', 'private.audit.activity_log.index'),
-            ]),
-        ];
+            ],
+        );
     }
 }

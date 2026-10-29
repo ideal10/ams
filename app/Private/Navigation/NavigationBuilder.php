@@ -8,25 +8,197 @@ use Illuminate\Support\Facades\Route;
 
 /**
  * Builds the navigation the given user may see, ready to share with
- * Inertia. Links to routes that do not exist or that the user cannot reach
- * are dropped, groups left without links disappear, and dividers never end
- * up leading, trailing or doubled.
+ * Inertia: the modules they can open and the navbar of the module the
+ * current route belongs to. Links to routes that do not exist or that the
+ * user cannot reach are dropped, groups left without links disappear, and
+ * dividers never end up leading, trailing or doubled. A module only exists
+ * for a user who can reach at least one of its links.
  *
  * @phpstan-type NavigationNode array{key: string, label: ?string, href: ?string, action: ?string, divider: bool, children: list<array<string, mixed>>}
+ * @phpstan-type ModuleSummary array{key: string, label: string, description: string, icon: string, href: string}
+ * @phpstan-type IndexEntry array{key: string, label: string, group: ?string, module: string, module_key: string, href: string}
  */
 class NavigationBuilder
 {
     /**
-     * @param  list<NavigationItem>|null  $definition
+     * @param  list<NavigationModule>|null  $modules
+     * @return array{module: ModuleSummary|null, modules: list<ModuleSummary>, items: list<array<string, mixed>>}
+     */
+    public function build(?Authorizable $user, ?string $routeName, ?array $modules = null): array
+    {
+        $modules ??= PrivateNavigation::modules();
+
+        if ($user === null) {
+            return ['module' => null, 'modules' => [], 'items' => []];
+        }
+
+        $current = $routeName === null ? null : $this->current($user, $routeName, $modules);
+
+        return [
+            'module' => $current === null ? null : $this->summary($current),
+            'modules' => $this->modules($user, $modules),
+            'items' => $current === null ? [] : $this->items($user, $current),
+        ];
+    }
+
+    /**
+     * The modules the user can open, in navigation order.
+     *
+     * @param  list<NavigationModule>|null  $modules
+     * @return list<ModuleSummary>
+     */
+    public function modules(Authorizable $user, ?array $modules = null): array
+    {
+        return collect($modules ?? PrivateNavigation::modules())
+            ->filter(fn (NavigationModule $module): bool => $this->canOpen($user, $module))
+            ->map(fn (NavigationModule $module): array => $this->summary($module))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The module a route belongs to, when the user can open it.
+     *
+     * @param  list<NavigationModule>|null  $modules
+     */
+    public function current(Authorizable $user, string $routeName, ?array $modules = null): ?NavigationModule
+    {
+        foreach ($modules ?? PrivateNavigation::modules() as $module) {
+            if ($module->owns($routeName)) {
+                return $this->canOpen($user, $module) ? $module : null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The module's navbar, filtered for the user.
+     *
      * @return list<array<string, mixed>>
      */
-    public function build(?Authorizable $user, ?array $definition = null): array
+    public function items(Authorizable $user, NavigationModule $module): array
+    {
+        return $this->filter($user, $module->items);
+    }
+
+    /**
+     * Every link the user can reach across modules, flattened for the
+     * shortcut search.
+     *
+     * @return list<IndexEntry>
+     */
+    public function index(?Authorizable $user): array
     {
         if ($user === null) {
             return [];
         }
 
-        return $this->filter($user, $definition ?? PrivateNavigation::definition());
+        $entries = [];
+
+        foreach (PrivateNavigation::modules() as $module) {
+            if (! $this->canOpen($user, $module)) {
+                continue;
+            }
+
+            foreach ($this->items($user, $module) as $node) {
+                foreach ($node['children'] !== [] ? $node['children'] : [$node] as $leaf) {
+                    if ($leaf['href'] === null) {
+                        continue;
+                    }
+
+                    $isHome = $leaf['key'] === 'home';
+                    $entries[] = [
+                        'key' => "{$module->key}.{$leaf['key']}",
+                        'label' => $isHome ? $module->label() : $leaf['label'],
+                        'group' => $node['children'] !== [] ? $node['label'] : null,
+                        'module' => $module->label(),
+                        'module_key' => $module->key,
+                        'href' => $leaf['href'],
+                    ];
+                }
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * A module's landing page opens for anyone who can reach one of its
+     * links; it has no permission of its own.
+     */
+    public function canOpenModuleIndex(Authorizable $user, string $routeName): bool
+    {
+        foreach (PrivateNavigation::modules() as $module) {
+            if ($module->indexRoute === $routeName) {
+                return $this->canOpen($user, $module);
+            }
+        }
+
+        return false;
+    }
+
+    public function canReach(Authorizable $user, string $routeName): bool
+    {
+        if (! Route::has($routeName)) {
+            return false;
+        }
+
+        if (in_array($routeName, RoutePermissionMap::OPEN_ROUTES, true)) {
+            return true;
+        }
+
+        if (in_array($routeName, RoutePermissionMap::MODULE_INDEX_ROUTES, true)) {
+            return $this->canOpenModuleIndex($user, $routeName);
+        }
+
+        $permission = RoutePermissionMap::for($routeName);
+
+        return $permission !== null && $user->can($permission->value);
+    }
+
+    private function canOpen(Authorizable $user, NavigationModule $module): bool
+    {
+        return Route::has($module->indexRoute) && $this->hasReachableLink($user, $module->items, $module->indexRoute);
+    }
+
+    /**
+     * @param  list<NavigationItem>  $items
+     */
+    private function hasReachableLink(Authorizable $user, array $items, string $indexRoute): bool
+    {
+        foreach ($items as $item) {
+            if ($item->children !== [] && $this->hasReachableLink($user, $item->children, $indexRoute)) {
+                return true;
+            }
+
+            if ($item->routeName !== null && $item->routeName !== $indexRoute && $this->isAllowed($user, $item)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isAllowed(Authorizable $user, NavigationItem $item): bool
+    {
+        return $item->routeName !== null
+            && $this->canReach($user, $item->routeName)
+            && ($item->alsoRequires === null || $this->canReach($user, $item->alsoRequires));
+    }
+
+    /**
+     * @return ModuleSummary
+     */
+    private function summary(NavigationModule $module): array
+    {
+        return [
+            'key' => $module->key,
+            'label' => $module->label(),
+            'description' => $module->description(),
+            'icon' => $module->icon,
+            'href' => route($module->indexRoute, [], false),
+        ];
     }
 
     /**
@@ -54,8 +226,7 @@ class NavigationBuilder
                 continue;
             }
 
-            if ($item->routeName !== null && $this->canReach($user, $item->routeName)
-                && ($item->alsoRequires === null || $this->canReach($user, $item->alsoRequires))) {
+            if ($this->isAllowed($user, $item)) {
                 $nodes[] = [
                     'key' => $item->key,
                     'label' => $this->label($item),
@@ -85,21 +256,6 @@ class NavigationBuilder
             ->map(fn (string $uri): string => '/'.preg_replace('/\{[^}]+\}/', '*', $uri))
             ->values()
             ->all();
-    }
-
-    private function canReach(Authorizable $user, string $routeName): bool
-    {
-        if (! Route::has($routeName)) {
-            return false;
-        }
-
-        if (in_array($routeName, RoutePermissionMap::OPEN_ROUTES, true)) {
-            return true;
-        }
-
-        $permission = RoutePermissionMap::for($routeName);
-
-        return $permission !== null && $user->can($permission->value);
     }
 
     private function label(NavigationItem $item): string

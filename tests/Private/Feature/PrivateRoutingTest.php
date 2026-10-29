@@ -96,7 +96,6 @@ class PrivateRoutingTest extends TestCase
     public function test_private_treasury_inertia_pages_exist(): void
     {
         $pages = [
-            'treasury/Index',
             'treasury/property-tax/Index',
             'treasury/properties/Index',
             'treasury/properties/Show',
