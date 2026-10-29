@@ -38,6 +38,13 @@ class PropertyDataImportControllerTest extends TenantTestCase
         );
     }
 
+    public function test_financiero_igac_update_link_opens_the_imports(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.predial_igac_updates.index'))
+            ->assertRedirect(route('private.treasury.property_data_imports.index'));
+    }
+
     public function test_store_uploads_file_and_dispatches_job(): void
     {
         Queue::fake();
