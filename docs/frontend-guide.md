@@ -111,13 +111,42 @@ Private layout has embedded-mode support through `useIsEmbedded()`. Preserve
 this when building screens that may be loaded inside another frame or host
 system.
 
-The Private navbar is built on the server. `Default.vue` renders
-`PrivateNavigation.vue` from the shared `navigation` prop, which only contains
-what the user may reach (see `App\Private\Navigation\PrivateNavigation` and
-`NavigationBuilder`). To add a menu entry, add it to the definition, a label
-under `navigation.*` in `lang/es_CO/private.php`, and make sure its route is in
-`RoutePermissionMap`; never hard-code menu items in Vue. Navigation hrefs are
-server-generated strings, an intentional exception to the Wayfinder rule below.
+The Private navigation is built on the server, one navbar per module
+(`App\Private\Navigation\PrivateNavigation::modules()`: Tesorería, Recursos
+humanos, Administración). Each `NavigationModule` has a landing route, the
+route-name prefixes it owns and its items. `NavigationBuilder` filters it for the
+user and shares `navigation` as `{module, modules, items}`: the module the current
+route belongs to (`null` on the dashboard), the modules the user can open, and the
+current module's navbar. It also shares `navigationIndex` (a once prop with every
+reachable link) for the shortcut search. Never hard-code menu items in Vue.
+Navigation hrefs are server-generated strings, an intentional exception to the
+Wayfinder rule below.
+
+- **Add a link:** add a `NavigationItem` to its module, a label under
+  `navigation.*` in `lang/es_CO/private.php`, and map its route in
+  `RoutePermissionMap`. Put document-producing screens in a group
+  (`Documentos`, `Actos administrativos`, `Procesos`, `Parametrización`) rather
+  than at the top level.
+- **Add a module:** add a `NavigationModule` with its index route (rendered by
+  `ModuleIndexController` as `pages/modules/Index.vue`), list that route in
+  `RoutePermissionMap::MODULE_INDEX_ROUTES` and add `modules.{key}` label and
+  description. A module index has no permission of its own: it opens for anyone
+  who can reach one of the module's links, and a module with no reachable link
+  is hidden everywhere.
+- **Pending work:** dashboard and module-index counters live in
+  `App\Private\Navigation\PendingWork`; a counter is only computed for users
+  who can open the page it links to, and a failing counter shows "—" instead of
+  breaking the page.
+- **Overflow:** the bar never wraps or widens the page. `useNavOverflow` measures
+  the items and moves those that do not fit into a trailing "Más" dropdown (groups
+  become headers there); below 768px everything goes into a single menu. The bar
+  also clips with CSS until it is measured, and its dropdowns use Popper's fixed
+  strategy so they are never clipped.
+- **Embedded:** inside Financiero the bar is compact (`priv-navbar--compact`):
+  no brand, user area or module switcher; "Inicio" posts `goToModuleIndex` to
+  Financiero, and search results from another module open in a new tab.
+- `private.root` is the dashboard (module tiles, pending work, recent activity,
+  shortcut search) and the landing page after login.
 Use `usePermissions().can('treasury.invoices.delete')` to hide buttons the
 server would refuse; it is not a substitute for server-side authorization.
 `PropertyTax.vue` is now a thin wrapper over `Default.vue`.

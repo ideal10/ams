@@ -215,7 +215,9 @@ Subapp additions:
 - Admin shares `auth.user` from the `admin` guard.
 - Private shares `auth.user` from the `private` guard, `auth.permissions` (the
   catalog permissions the user holds, for hiding controls only), `navigation`
-  (the menu built on the server for that user) and `isEmbedded`.
+  (the modules the user can open and the current module's navbar, built on the
+  server for that user), `navigationIndex` (every reachable link, sent once, for
+  the shortcut search) and `isEmbedded`.
 - Public shares `auth.user` from the `public` guard.
 
 Each subapp has its own Blade root:

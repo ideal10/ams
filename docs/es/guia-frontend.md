@@ -112,6 +112,43 @@ El layout de Private tiene soporte de modo embebido a través de
 `useIsEmbedded()`. Preservar esto al construir pantallas que puedan cargarse
 dentro de otro frame o sistema anfitrión.
 
+La navegación de Private se construye en el servidor, una barra por módulo
+(`App\Private\Navigation\PrivateNavigation::modules()`: Tesorería, Recursos
+humanos, Administración). Cada `NavigationModule` tiene una ruta de inicio, los
+prefijos de nombres de ruta que le pertenecen y sus ítems. `NavigationBuilder` la
+filtra para el usuario y comparte `navigation` como `{module, modules, items}`: el
+módulo de la ruta actual (`null` en el tablero), los módulos que el usuario puede
+abrir y la barra del módulo actual. También comparte `navigationIndex` (prop
+*once* con todos los enlaces alcanzables) para la búsqueda de atajos. Nunca
+escribir ítems de menú a mano en Vue.
+
+- **Agregar un enlace:** agregar un `NavigationItem` a su módulo, una etiqueta en
+  `navigation.*` de `lang/es_CO/private.php` y mapear su ruta en
+  `RoutePermissionMap`. Las pantallas que generan documentos van en un grupo
+  (`Documentos`, `Actos administrativos`, `Procesos`, `Parametrización`), no en el
+  primer nivel.
+- **Agregar un módulo:** agregar un `NavigationModule` con su ruta de inicio
+  (renderizada por `ModuleIndexController` como `pages/modules/Index.vue`),
+  listar esa ruta en `RoutePermissionMap::MODULE_INDEX_ROUTES` y agregar la
+  etiqueta y descripción `modules.{key}`. El inicio de un módulo no tiene permiso
+  propio: abre para quien alcance alguno de sus enlaces, y un módulo sin enlaces
+  alcanzables se oculta en todas partes.
+- **Pendientes:** los contadores del tablero y de los inicios de módulo están en
+  `App\Private\Navigation\PendingWork`; un contador solo se calcula si el
+  usuario puede abrir la página a la que enlaza, y si falla muestra "—" sin romper
+  la página.
+- **Desbordamiento:** la barra nunca se parte ni ensancha la página.
+  `useNavOverflow` mide los ítems y pasa los que no caben a un menú "Más" al final
+  (los grupos quedan como encabezados); por debajo de 768px todo va a un único
+  menú. La barra además recorta con CSS hasta que se mide, y sus menús usan la
+  estrategia *fixed* de Popper para no quedar recortados.
+- **Embebido:** dentro de Financiero la barra es compacta (`priv-navbar--compact`):
+  sin marca, área de usuario ni selector de módulo; "Inicio" envía
+  `goToModuleIndex` a Financiero y los resultados de búsqueda de otro módulo se
+  abren en una pestaña nueva.
+- `private.root` es el tablero (módulos, pendientes, actividad reciente y búsqueda
+  de atajos) y la página de llegada tras iniciar sesión.
+
 ## Componentes Shared
 
 Los componentes Shared deben tener contratos neutrales.
