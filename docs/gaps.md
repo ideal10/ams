@@ -811,6 +811,31 @@ see the corrected §5 entry above; no code change was made for those two.
   `PropertyTaxDocumentGenerationTest::test_consecutive_assignment_locks_the_row_scan_to_prevent_a_race`
   (asserts the query SQL contains `for update`).
 
+- **Residual cross-table race window: `Invoice`/`AuthorizedInvoice` shared
+  consecutive series.** (2026-10-29) `AuthorizedInvoice` now draws its
+  `consecutive` from the same series as `Invoice` via `HasConsecutive::nextConsecutive()`'s
+  `$siblings` param (`Invoice::nextConsecutive(siblings: [AuthorizedInvoice::class])`
+  and vice versa), so financiero's `idpredial` mirror never sees the two
+  collide — see `docs/financiero-bridge.md`. This was a deliberate, lighter-weight
+  choice over introducing a dedicated shared-counter table: each sibling's
+  `MAX(consecutive)` is still scanned with `lockForUpdate()` per table, same as
+  the single-table case above, but there is no DB constraint spanning both
+  tables. A same-table race is still caught by the per-table `unique()` index
+  on `consecutive` (`ConsecutiveNumberingTest::test_a_consecutive_cannot_be_stored_twice_even_for_an_annulled_document`),
+  which throws `UniqueConstraintViolationException` on the loser. A cross-table
+  race has no such backstop: if two transactions creating an `Invoice` and an
+  `AuthorizedInvoice` at the same instant both lock-scan before either commits
+  (e.g. both tables currently at the same max, or the very first row of each
+  being created concurrently), they can independently compute and commit the
+  same `consecutive` value in two different tables with no exception raised.
+  Accepted as a narrow, unlikely-in-practice risk given current traffic
+  patterns; if it ever needs closing, revisit `app/Traits/HasConsecutive.php`
+  and the two call sites in
+  `PropertyTaxDocumentGenerationService::generateInvoiceForProperty()` /
+  `generateAuthorizedInvoiceFromAccountStatement()` with a real shared-counter
+  table (a single row both sides `lockForUpdate()` and increment) instead of
+  the sibling `MAX()` scan.
+
 ### Security — HIGH, newly discovered during the fix pass (not in the original audit)
 
 - **`financiero_service` bearer-token auth was fundamentally broken for real HTTP requests.**

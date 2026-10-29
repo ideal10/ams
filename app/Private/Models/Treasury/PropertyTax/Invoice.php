@@ -25,7 +25,7 @@ use Money\Money;
  * Property Tax Invoice
  *
  * @property string $id
- * @property int $consecutive The consecutive number of the invoice
+ * @property int $consecutive The consecutive number of the invoice, shared with `AuthorizedInvoice`'s series
  * @property Money $amount The total amount of the invoice
  * @property array<int> $years Years for which the invoice was generated
  * @property CarbonInterface $due_date Due date for the invoice
