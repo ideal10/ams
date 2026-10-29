@@ -271,6 +271,7 @@ class PropertyMutationApplier
             'address' => $line->address,
             'appraisal_value' => $line->appraisal_value,
             'stratum' => $line->stratum,
+            'rate_per_mille' => $line->rate_per_mille,
             'hectares' => $line->hectares,
             'square_meters' => $line->square_meters,
             'built_area' => $line->built_area,
@@ -284,10 +285,6 @@ class PropertyMutationApplier
             $record->settled_at = $cancelled->settled_at;
             $record->settled_by_type = $cancelled->settled_by_type;
             $record->settled_by_id = $cancelled->settled_by_id;
-
-            if ($this->validator->carriesRatePerMille($cancelled, $line)) {
-                $record->rate_per_mille = $cancelled->rate_per_mille;
-            }
         }
 
         $record->property()->associate($property);

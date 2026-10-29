@@ -37,6 +37,7 @@ use Money\Money;
  * @property float|null $square_meters
  * @property float|null $built_area
  * @property int|null $stratum
+ * @property float|null $rate_per_mille Given to the inscribed record as is; null lets the calculation resolve it from the concept rates
  * @property int|null $property_type_id
  * @property string|null $economic_destination_code
  * @property int|null $economic_destination_id

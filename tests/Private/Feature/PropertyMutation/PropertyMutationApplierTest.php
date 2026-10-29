@@ -108,7 +108,7 @@ class PropertyMutationApplierTest extends TenantTestCase
         $mainOwner = $property->owners()->first();
         $mainOwner->update(['is_main' => true, 'order' => 1]);
         $oldRecord = $property->records()->first();
-        $oldRecord->update(['rate_per_mille' => 8, 'stratum' => 2, 'economic_destination_code' => 'A', 'property_type_id' => null, 'economic_destination_id' => null]);
+        $oldRecord->update(['rate_per_mille' => 8]);
 
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
@@ -117,11 +117,12 @@ class PropertyMutationApplierTest extends TenantTestCase
 
         $this->validateAndApply($this->makeDraft($this->replacement([
             'appraisal_value' => '12000.00',
+            'rate_per_mille' => '9.5',
             'owners' => [['identification_number' => $mainOwner->identification_number]],
         ])));
 
         $newRecord = $property->records()->inYear(self::YEAR)->sole();
-        $this->assertEquals(8, $newRecord->rate_per_mille);
+        $this->assertEquals(9.5, $newRecord->rate_per_mille);
         $this->assertSame([$newRecord->id], $invoice->assessments()->pluck('record_id')->unique()->values()->all());
 
         // Regression: before re-pointing, this marked the soft-deleted record paid and left the new one outstanding.
@@ -139,6 +140,7 @@ class PropertyMutationApplierTest extends TenantTestCase
         $this->validateAndApply($this->makeDraft(array_reverse($this->replacement(['appraisal_value' => '15000.00']))));
 
         $newRecord = Property::firstWhere('cadastral_code', self::CODE)->records()->sole();
+        $this->assertNull($newRecord->rate_per_mille);
         $this->assertSame('2026-01-15', $newRecord->paid_at->toDateString());
         $this->assertSame('2026-01-20', $newRecord->settled_at->toDateString());
     }

@@ -98,6 +98,7 @@ function fillFromSnapshot(line: PropertyMutationLineInput, snapshot: PropertyYea
             square_meters: snapshot.record.square_meters,
             built_area: snapshot.record.built_area,
             stratum: snapshot.record.stratum,
+            rate_per_mille: snapshot.record.rate_per_mille,
             property_type_id: snapshot.record.property_type_id,
             economic_destination_code: snapshot.record.economic_destination_code,
             economic_destination_id: snapshot.record.economic_destination_id,
@@ -245,6 +246,10 @@ onMounted(() => {
                                     <label class="form-label small mb-0">Destino (IGAC)</label>
                                     <input :value="lookups.get(line)?.snapshot?.record?.economic_destination_code" type="text" class="form-control form-control-sm">
                                 </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">Tasa por mil (‰)</label>
+                                    <input :value="lookups.get(line)?.snapshot?.record?.rate_per_mille ?? '—'" type="text" class="form-control form-control-sm">
+                                </div>
                             </div>
                             <table class="table table-sm align-middle mb-2">
                                 <thead>
@@ -291,9 +296,23 @@ onMounted(() => {
                             <input :id="`appraisal-${index}`" v-model="line.appraisal_value" type="number" step="0.01" min="0" class="form-control form-control-sm" :class="{ 'is-invalid': error(index, 'appraisal_value') }">
                             <div class="invalid-feedback">{{ error(index, 'appraisal_value') }}</div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-1">
                             <label class="form-label small mb-0" :for="`stratum-${index}`">Estrato</label>
                             <input :id="`stratum-${index}`" v-model.number="line.stratum" type="number" min="0" max="9" class="form-control form-control-sm" :class="{ 'is-invalid': error(index, 'stratum') }">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small mb-0" :for="`rate-per-mille-${index}`">Tasa por mil (‰)</label>
+                            <input
+                                :id="`rate-per-mille-${index}`"
+                                v-model="line.rate_per_mille"
+                                type="number"
+                                step="0.0001"
+                                min="0"
+                                placeholder="Según configuración"
+                                class="form-control form-control-sm"
+                                :class="{ 'is-invalid': error(index, 'rate_per_mille') }"
+                            >
+                            <div class="invalid-feedback">{{ error(index, 'rate_per_mille') }}</div>
                         </div>
                         <div class="col-md-2">
                             <label class="form-label small mb-0" :for="`hectares-${index}`">Hectáreas</label>

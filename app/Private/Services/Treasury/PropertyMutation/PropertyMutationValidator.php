@@ -275,8 +275,8 @@ class PropertyMutationValidator
 
         array_push($issues, ...$this->ownerIssues($line, $error));
 
-        if ($currentRecord?->rate_per_mille !== null && ! $this->carriesRatePerMille($currentRecord, $line)) {
-            $issues[] = $warning('rate_per_mille_reset', ['rate' => $currentRecord->rate_per_mille]);
+        if ($currentRecord?->rate_per_mille !== null && $line->rate_per_mille === null) {
+            $issues[] = $warning('rate_per_mille_reset', ['rate' => (float) $currentRecord->rate_per_mille]);
         }
 
         if ($property !== null) {
@@ -321,16 +321,5 @@ class PropertyMutationValidator
             });
 
         return $issues;
-    }
-
-    /**
-     * A record's per-mille rate is a legacy/cached value tied to its
-     * classification; it is carried to the inscribed record only when the line
-     * keeps that classification, otherwise the calculation resolves it again.
-     */
-    public function carriesRatePerMille(PropertyRecord $cancelled, PropertyMutationLine $line): bool
-    {
-        return collect(['economic_destination_code', 'economic_destination_id', 'property_type_id', 'stratum'])
-            ->every(fn (string $attribute): bool => (string) $cancelled->getAttribute($attribute) === (string) $line->getAttribute($attribute));
     }
 }

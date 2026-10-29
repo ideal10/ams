@@ -71,6 +71,7 @@ class PropertyMutationLookup
             'square_meters' => $record->square_meters,
             'built_area' => $record->built_area,
             'stratum' => $record->stratum,
+            'rate_per_mille' => $record->rate_per_mille,
             'property_type_id' => $record->property_type_id,
             'economic_destination_code' => $record->economic_destination_code,
             'economic_destination_id' => $record->economic_destination_id,

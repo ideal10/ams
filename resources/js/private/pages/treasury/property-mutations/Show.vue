@@ -43,13 +43,14 @@ function lineIssues(line: PropertyMutationShowLine): PropertyMutationIssue[] {
 }
 
 /** Fields compared in the before/after table, with how to display them. */
-const fields: { key: 'address' | 'appraisal_value' | 'hectares' | 'square_meters' | 'built_area' | 'stratum' | 'economic_destination_code'; label: string; money?: boolean }[] = [
+const fields: { key: 'address' | 'appraisal_value' | 'hectares' | 'square_meters' | 'built_area' | 'stratum' | 'rate_per_mille' | 'economic_destination_code'; label: string; money?: boolean }[] = [
     { key: 'address', label: 'Dirección' },
     { key: 'appraisal_value', label: 'Avalúo', money: true },
     { key: 'hectares', label: 'Hectáreas' },
     { key: 'square_meters', label: 'Metros²' },
     { key: 'built_area', label: 'Área construida' },
     { key: 'stratum', label: 'Estrato' },
+    { key: 'rate_per_mille', label: 'Tasa por mil (‰)' },
     { key: 'economic_destination_code', label: 'Destino (IGAC)' },
 ];
 

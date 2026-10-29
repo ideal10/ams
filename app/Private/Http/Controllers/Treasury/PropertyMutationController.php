@@ -278,6 +278,7 @@ class PropertyMutationController extends Controller
             'square_meters' => $line->square_meters,
             'built_area' => $line->built_area,
             'stratum' => $line->stratum,
+            'rate_per_mille' => $line->rate_per_mille,
             'property_type_id' => $line->property_type_id,
             'economic_destination_code' => $line->economic_destination_code,
             'economic_destination_id' => $line->economic_destination_id,

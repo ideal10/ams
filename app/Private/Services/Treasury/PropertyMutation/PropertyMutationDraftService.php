@@ -22,7 +22,7 @@ use Throwable;
  * previous validation, so the draft must be validated again before applying.
  *
  * @phpstan-type OwnerInput array{order: int, name: string|null, identification_type: string, identification_number: string|null, is_main: bool}
- * @phpstan-type LineInput array{operation: string, cadastral_code: string, fiscal_year: int, address?: string|null, appraisal_value?: string|null, hectares?: string|null, square_meters?: string|null, built_area?: string|null, stratum?: int|null, property_type_id?: int|null, economic_destination_code?: string|null, economic_destination_id?: int|null, owners?: list<OwnerInput>}
+ * @phpstan-type LineInput array{operation: string, cadastral_code: string, fiscal_year: int, address?: string|null, appraisal_value?: string|null, hectares?: string|null, square_meters?: string|null, built_area?: string|null, stratum?: int|null, rate_per_mille?: string|null, property_type_id?: int|null, economic_destination_code?: string|null, economic_destination_id?: int|null, owners?: list<OwnerInput>}
  */
 class PropertyMutationDraftService
 {
@@ -136,7 +136,7 @@ class PropertyMutationDraftService
                 'fiscal_year' => (int) $input['fiscal_year'],
                 'property_id' => Property::withTrashed()->where('cadastral_code', $cadastralCode)->value('id'),
                 ...collect([
-                    'address', 'appraisal_value', 'hectares', 'square_meters', 'built_area', 'stratum',
+                    'address', 'appraisal_value', 'hectares', 'square_meters', 'built_area', 'stratum', 'rate_per_mille',
                     'property_type_id', 'economic_destination_code', 'economic_destination_id',
                 ])->mapWithKeys(fn (string $field): array => [$field => $inscribes ? ($input[$field] ?? null) : null])->all(),
             ]);

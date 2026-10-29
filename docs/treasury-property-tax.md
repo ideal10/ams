@@ -621,9 +621,11 @@ Route `treasury.property_mutations.*`; Financiero's "Actualización IGAC" embed
 - **Authorization:** an uploaded proof document (no typed resolution), with
   `created_by` / `applied_by` / `annulled_by`; permissions
   `treasury.property_mutations.{view,create,apply,annul,download}`.
-- **Carry-over:** the inscribed record keeps the cancelled one's `paid_at`,
-  `settled_by` / `settled_at`, and `rate_per_mille` when the classification
-  (destination, type, stratum) is unchanged. Its assessments are re-pointed to
+- **Carry-over:** the inscribed record keeps the cancelled one's `paid_at` and
+  `settled_by` / `settled_at`. Its `rate_per_mille` ("Tasa por mil") is the
+  line's own value, prefilled from the current record in the editor; left empty,
+  the calculation takes the rate from the configured concept rates, and the
+  validator warns when a paired cancelled record had one. Its assessments are re-pointed to
   the new record, because payments mark records paid through
   `assessment.record_id` and skip soft-deleted rows.
 - **Owners** are cancelled for the line's fiscal year only (unlike

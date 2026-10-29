@@ -74,7 +74,7 @@ return [
                     'record_settled' => 'Línea :line (:code, vigencia :year): la vigencia fue prescrita, exonerada o declarada exenta (:date); el nuevo registro conservará ese estado.',
                     'pending_invoice' => 'Línea :line (:code, vigencia :year): la factura pendiente #:consecutive incluye la vigencia; quedará asociada al nuevo registro con el valor liquidado antes del cambio.',
                     'active_agreement' => 'Línea :line (:code, vigencia :year): la vigencia está en un acuerdo de pago vigente; sus cuotas no se recalculan.',
-                    'rate_per_mille_reset' => 'Línea :line (:code, vigencia :year): cambia la clasificación del predio; la tarifa por mil registrada (:rate) no se conserva y se tomará de la configuración de tarifas.',
+                    'rate_per_mille_reset' => 'Línea :line (:code, vigencia :year): el registro cancelado tiene tasa por mil (:rate) y la línea la deja vacía; la vigencia tomará la tarifa de la configuración.',
                     'main_owner_changes' => 'Línea :line (:code, vigencia :year): cambia el propietario principal.',
                     'property_will_be_created' => 'Línea :line (:code): el predio no existe y se creará.',
                     'property_will_be_restored' => 'Línea :line (:code): el predio está inactivo y se reactivará.',

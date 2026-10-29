@@ -163,12 +163,11 @@ class PropertyMutationValidatorTest extends TenantTestCase
         $this->assertStringContainsString("#{$invoice->consecutive}", collect($validation->warnings())->firstWhere('code', 'pending_invoice')->message());
     }
 
-    public function test_warns_about_classification_and_main_owner_changes(): void
+    public function test_warns_about_a_dropped_rate_and_main_owner_changes(): void
     {
         $this->makeProperty(['rate_per_mille' => 8]);
 
         $validation = $this->validate($this->makeDraft($this->replacement([
-            'stratum' => 3,
             'owners' => [['identification_number' => '2000000002']],
         ])));
 
@@ -176,6 +175,9 @@ class PropertyMutationValidatorTest extends TenantTestCase
             ['rate_per_mille_reset', 'main_owner_changes'],
             $this->issueCodes($validation, PropertyMutationIssueSeverity::WARNING),
         );
+        $this->assertNotContains('rate_per_mille_reset', $this->issueCodes(
+            $this->validate($this->makeDraft($this->replacement(['rate_per_mille' => '8']))),
+        ));
     }
 
     public function test_warns_about_cancel_only_lines_and_other_drafts(): void

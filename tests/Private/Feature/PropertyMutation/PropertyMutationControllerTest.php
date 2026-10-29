@@ -55,6 +55,7 @@ class PropertyMutationControllerTest extends TenantTestCase
             'square_meters' => 120,
             'built_area' => 80,
             'stratum' => 2,
+            'rate_per_mille' => '7.25',
             'economic_destination_code' => 'A',
             'owners' => [
                 ['order' => 1, 'name' => 'ANA GOMEZ', 'identification_type' => 'cc', 'identification_number' => self::MAIN_DOCUMENT, 'is_main' => true],
@@ -115,6 +116,7 @@ class PropertyMutationControllerTest extends TenantTestCase
         $this->assertNull($mutation->lines[0]->appraisal_value);
         $this->assertCount(0, $mutation->lines[0]->owners);
         $this->assertSame('ANA GOMEZ', $mutation->lines[1]->owners[0]->name);
+        $this->assertEquals(7.25, $mutation->lines[1]->rate_per_mille);
         $this->assertTrue(Activity::query()
             ->where('subject_type', $mutation->getMorphClass())
             ->where('subject_id', $mutation->id)
