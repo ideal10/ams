@@ -1,6 +1,7 @@
 <?php
 
 use App\Private\Http\Controllers\EmbedLoginController;
+use App\Private\Http\Controllers\ModuleIndexController;
 use App\Private\Http\Middleware\AuthorizeRoutePermission;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,8 @@ Route::middleware(['auth:private', AuthorizeRoutePermission::class])->group(func
     require __DIR__.'/web/human_resources.php';
     require __DIR__.'/web/authorization.php';
     require __DIR__.'/web/audit.php';
+
+    Route::get('administration', ModuleIndexController::class)->name('administration.index');
 
     Route::get('/', fn () => redirect()->route('private.treasury.index'))->name('root');
 });

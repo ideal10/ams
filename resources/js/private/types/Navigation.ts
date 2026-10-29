@@ -14,3 +14,41 @@ export interface NavigationNode {
     active_paths?: string[],
     children: NavigationNode[],
 }
+
+/** A module the user can open (Tesorería, Recursos humanos, ...). */
+export interface NavigationModuleSummary {
+    key: string,
+    label: string,
+    description: string,
+    /** Bootstrap Icons name, without the `bi-` prefix. */
+    icon: string,
+    href: string,
+}
+
+/** The `navigation` shared prop: the modules and the current module's navbar. */
+export interface Navigation {
+    /** The module the current page belongs to; `null` on the dashboard. */
+    module: NavigationModuleSummary | null,
+    modules: NavigationModuleSummary[],
+    items: NavigationNode[],
+}
+
+/** One reachable link, flattened for the shortcut search. */
+export interface NavigationIndexEntry {
+    key: string,
+    label: string,
+    group: string | null,
+    module: string,
+    module_key: string,
+    href: string,
+}
+
+/** A counter of work waiting on staff, linking to where it is done. */
+export interface PendingWorkCounter {
+    key: string,
+    module: string,
+    label: string,
+    /** `null` when the counter could not be computed. */
+    count: number | null,
+    href: string,
+}

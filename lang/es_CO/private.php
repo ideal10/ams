@@ -48,8 +48,33 @@ return [
         ],
     ],
 
+    'modules' => [
+        'treasury' => [
+            'label' => 'Tesorería',
+            'description' => 'Impuesto predial: predios, documentos de cobro, actos administrativos, procesos masivos y parametrización.',
+        ],
+        'human_resources' => [
+            'label' => 'Recursos humanos',
+            'description' => 'Planillas de nómina y sus formatos.',
+        ],
+        'administration' => [
+            'label' => 'Administración',
+            'description' => 'Roles, usuarios y registro de auditoría.',
+        ],
+    ],
+
+    'pending_work' => [
+        'property_mutation_drafts' => 'Mutaciones prediales en borrador',
+        'failed_property_imports' => 'Importaciones de predios fallidas (últimos 30 días)',
+        'unposted_forgiveness_vouchers' => 'Prescripciones sin comprobante en Financiero',
+        'unposted_exemption_vouchers' => 'Exoneraciones y exentos sin comprobante en Financiero',
+    ],
+
     'navigation' => [
         'home' => 'Inicio',
+        'documents' => 'Documentos',
+        'administrative_acts' => 'Actos administrativos',
+        'payroll_sheets' => 'Planillas de nómina',
         'invoices' => 'Facturas Liquidación',
         'account_statements' => 'Estados de Cuenta',
         'clearance_certificates' => 'Paz y Salvos',
@@ -77,7 +102,6 @@ return [
         'fiscal_units' => 'Unidades Fiscales',
         'persuasive_invoice_template' => 'Plantilla Factura Persuasiva',
         'properties' => 'Predios',
-        'administration' => 'Administración',
         'debugging' => 'Debugging',
         'calculation_debug' => 'Cálculo del impuesto predial',
         'roles' => 'Roles',

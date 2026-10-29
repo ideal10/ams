@@ -1,5 +1,6 @@
 <?php
 
+use App\Private\Http\Controllers\ModuleIndexController;
 use App\Private\Http\Controllers\Treasury;
 use App\Private\Http\Controllers\Treasury\PropertyTax;
 use Illuminate\Support\Facades\Route;
@@ -10,7 +11,7 @@ Route::name('treasury.')->prefix('treasury')
 
         /* - Treasury - */
 
-        Route::get('/', fn () => Inertia::render('treasury/Index'))->name('index');
+        Route::get('/', ModuleIndexController::class)->name('index');
 
         /* - Stubs pending rewrite: routes exist so financiero can embed them, pages not yet implemented - */
 

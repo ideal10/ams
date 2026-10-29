@@ -600,6 +600,15 @@
         white-space: nowrap;
     }
 
+    // The bar never wraps nor pushes the page wider: items that do not fit go
+    // into "Más" (useNavOverflow), and until that is measured the area clips.
+    .priv-navbar__nav-area {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+    }
+
     .priv-navbar__nav {
         display: flex;
         align-items: center;
@@ -607,6 +616,94 @@
         list-style: none;
         margin: 0;
         padding: 0;
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .priv-navbar__nav--measure {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: max-content;
+        overflow: visible;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .priv-nav-overflow {
+        max-height: min(70vh, 32rem);
+        overflow-y: auto;
+    }
+
+    .priv-navbar__modules {
+        flex-shrink: 0;
+    }
+
+    .priv-navbar__module-toggle {
+        font-weight: 600;
+        color: var(--priv-slate-800);
+        max-width: 14rem;
+
+        .priv-navbar__module-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .priv-navbar__search-kbd {
+        font-size: 0.7rem;
+        padding: 0.1rem 0.35rem;
+        color: var(--priv-slate-500);
+        background-color: var(--priv-slate-100);
+        border: 1px solid var(--priv-slate-200);
+    }
+
+    @media (max-width: 991.98px) {
+        .priv-navbar__search-kbd,
+        .priv-navbar__user {
+            display: none;
+        }
+    }
+
+    .priv-navbar__logout-icon {
+        display: none;
+    }
+
+    @media (max-width: 767.98px) {
+        .priv-navbar {
+            padding: 0 0.75rem;
+            gap: 0.5rem;
+        }
+
+        .priv-navbar__left {
+            gap: 0.5rem;
+        }
+
+        .priv-navbar__name,
+        .priv-navbar__search-label,
+        .priv-navbar__module-label,
+        .priv-navbar__logout-label {
+            display: none;
+        }
+
+        .priv-navbar__logout-icon {
+            display: inline;
+        }
+    }
+
+    // Inside the Financiero iframe: no brand, user area or module switcher,
+    // and a shorter bar.
+    .priv-navbar--compact {
+        min-height: 2.5rem;
+        padding: 0 0.6rem;
+        gap: 0.5rem;
+
+        .priv-nav-btn,
+        .priv-nav-link {
+            font-size: 0.8125rem;
+            padding: 0.3rem 0.5rem;
+        }
     }
 
     .priv-nav-btn {
