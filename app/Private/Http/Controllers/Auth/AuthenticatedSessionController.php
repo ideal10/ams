@@ -39,7 +39,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return to_route('private.treasury.index');
+        return to_route('private.root');
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Private\Http\Controllers\DashboardController;
 use App\Private\Http\Controllers\EmbedLoginController;
 use App\Private\Http\Controllers\ModuleIndexController;
 use App\Private\Http\Middleware\AuthorizeRoutePermission;
@@ -19,5 +20,5 @@ Route::middleware(['auth:private', AuthorizeRoutePermission::class])->group(func
 
     Route::get('administration', ModuleIndexController::class)->name('administration.index');
 
-    Route::get('/', fn () => redirect()->route('private.treasury.index'))->name('root');
+    Route::get('/', [DashboardController::class, 'index'])->name('root');
 });

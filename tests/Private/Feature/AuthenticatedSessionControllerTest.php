@@ -33,7 +33,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
         $this->assertTrue(Auth::guard('private')->check());
         $this->assertTrue(Auth::guard('private')->user()->is($user));
-        $response->assertRedirect(route('private.treasury.index'));
+        $response->assertRedirect(route('private.root'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
