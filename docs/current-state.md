@@ -155,9 +155,10 @@ Active private Treasury routes (under prefix `private.treasury.`):
 
 `update_igac.index` now redirects to the v0.2 property mutations editor
 (`treasury.property_mutations.*`, see `treasury-property-tax.md`).
-Stub-only routes rendering `treasury/ComingSoon` (no real controller behind
-them yet): `predial_igac_updates`, `cartera_predials` (debt
-forgiveness), `paz_y_salvos` (clearance certificate). `EconomicDestinationController`
+`predial_igac_updates.index` (embedded by Financiero's IGAC import and update
+menu entries) redirects to the IGAC property data imports. There are no
+`treasury/ComingSoon` placeholder pages any more: the page and the unused
+`cartera_predials` stub were removed. `EconomicDestinationController`
 exists but is wired to no route at all.
 
 The file retains a large commented legacy route block. Treat that block as
@@ -362,9 +363,8 @@ These inconsistencies are known and should not be copied into new work:
   transitional pages;
 - legacy controllers (`FacturaMasivaController`, `CarteraPredialController`,
   `PrescripcionController`, `PazYSalvoController`, `UpdateIgacController`,
-  `PredialIgacUpdateController`) still exist in the codebase; their v0.2
-  routes (`cartera_predials`, `paz_y_salvos`, `predial_igac_updates`) render a `treasury/ComingSoon` placeholder instead
-  of calling them — do not wire a route directly to one of these controllers
+  `PredialIgacUpdateController`) still exist in the codebase; no v0.2 route
+  calls them — do not wire a route directly to one of these controllers
   as a shortcut, build the v0.2-native replacement instead (`NotificacionesController`
   has already been fully replaced this way — see `gaps.md` §2 — treat it as
   the model to follow, not a still-open example);

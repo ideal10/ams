@@ -64,9 +64,8 @@ class RoutePermissionMap
 
         return array_merge(
             self::group($t.'property_tax.index', [Permission::TreasuryAccess], ['']),
-            self::group($t.'predial_igac_updates', [Permission::TreasuryAccess], ['.index']),
+            self::group($t.'predial_igac_updates', [Permission::PropertyDataImportsView], ['.index']),
             self::group($t.'update_igac', [Permission::PropertyMutationsView], ['.index']),
-            self::group($t.'cartera_predials', [Permission::TreasuryAccess], ['.index']),
 
             self::resource($t.'fiscal_units', Permission::FiscalUnitsView, Permission::FiscalUnitsManage, ['index', 'show'], ['store', 'update', 'destroy', 'active_toggle']),
             self::resource($t.'fiscal_unit_values', null, Permission::FiscalUnitsManage, [], ['store', 'update', 'active_toggle', 'destroy']),

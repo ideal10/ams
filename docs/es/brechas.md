@@ -698,10 +698,10 @@ separado; eso era incorrecto.
   páginas de assessment fueron eliminadas — fueron reintroducidas como
   páginas de primera clase para el personal (ver `current-state.md`).
 
-**Rutas solo-stub** (placeholder `treasury/ComingSoon`, sin controlador real
-conectado): `predial_igac_updates`, `cartera_predials`
-(condonación — ver más abajo), `paz_y_salvos` (certificado de paz y salvo —
-ver más abajo).
+**Ya no hay rutas stub**: se eliminaron la página `treasury/ComingSoon` y el stub
+sin uso `cartera_predials`, y `predial_igac_updates` (embebida por las opciones
+de importación/actualización IGAC de Financiero) redirige a las importaciones de
+datos IGAC.
 
 **Resuelto 2026-07-20:** `EconomicDestinationController` ahora está
 conectado (`property_tax_settings.economic_destinations.*` —
