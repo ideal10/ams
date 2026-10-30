@@ -59,7 +59,7 @@ class ProcessPropertyDataImportTest extends TenantTestCase
 
         $result->refresh();
 
-        $this->assertEquals('completed', $result->status);
+        $this->assertEquals('completed_with_errors', $result->status);
         $this->assertNotNull($result->finished_at);
         $this->assertEquals(2, Property::count());
         $this->assertEquals(3, $result->details()->count());
@@ -68,6 +68,24 @@ class ProcessPropertyDataImportTest extends TenantTestCase
         $detail = $result->details()->whereNull('exception')->first();
         $this->assertEquals('0100000000010001000000000', $detail->cadastral_code);
         $this->assertEquals('JUAN PEREZ', $detail->owner_name);
+    }
+
+    public function test_file_without_line_errors_is_completed(): void
+    {
+        Storage::fake('local');
+        PropertyType::create(['name' => 'Urbano', 'code' => '01']);
+
+        Storage::put('property-data-imports/clean.txt', $this->r1Line('0100000000010001000000000')."\n");
+
+        $result = PropertyDataImportResult::create([
+            'type' => 'igac_r1',
+            'file' => 'property-data-imports/clean.txt',
+            'filename' => 'clean.txt',
+        ]);
+
+        (new ProcessPropertyDataImport($result))->handle(new IgacLineParser, app(IgacMutationApplier::class));
+
+        $this->assertEquals('completed', $result->fresh()->status);
     }
 
     public function test_marks_failed_on_missing_file(): void

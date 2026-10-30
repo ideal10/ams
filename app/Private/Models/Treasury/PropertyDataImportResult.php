@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  * @property int $id
  * @property string $type Type of data import (e.g., 'igac_r1', 'igac_res').
  * @property string $readable_type Readable type of the data import.
- * @property string $status Indicates if the import is currently being processed.
+ * @property string $status pending|processing|completed|completed_with_errors|failed
  * @property string $filename Name of the file associated with the data import.
  * @property string $file Stored file associated with the data import.
  * @property string|null $exception Exception message if any error occurred during processing.
