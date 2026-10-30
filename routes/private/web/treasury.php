@@ -1,5 +1,6 @@
 <?php
 
+use App\Private\Http\Controllers\ModuleIndexController;
 use App\Private\Http\Controllers\Treasury;
 use App\Private\Http\Controllers\Treasury\PropertyTax;
 use Illuminate\Support\Facades\Route;
@@ -10,14 +11,11 @@ Route::name('treasury.')->prefix('treasury')
 
         /* - Treasury - */
 
-        Route::get('/', fn () => Inertia::render('treasury/Index'))->name('index');
+        Route::get('/', ModuleIndexController::class)->name('index');
 
-        /* - Stubs pending rewrite: routes exist so financiero can embed them, pages not yet implemented - */
-
-        Route::get('predial_igac_updates', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Actualización IGAC (predial)']))
+        // Financiero's "Importar Información IGAC" and "Actualizar Resol. IGAC" menu entries embed this path.
+        Route::get('predial_igac_updates', fn () => to_route('private.treasury.property_data_imports.index'))
             ->name('predial_igac_updates.index');
-        Route::get('cartera_predials', fn () => Inertia::render('treasury/ComingSoon', ['title' => 'Cartera predial']))
-            ->name('cartera_predials.index');
 
         Route::resource('fiscal_units', Treasury\FiscalUnitController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);

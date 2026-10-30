@@ -7,7 +7,7 @@ import FormField from '@/private/components/forms/FormField.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import PropertyMutationLineEditor from '@/private/components/property/PropertyMutationLineEditor.vue';
 import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyMutationController';
-import { emptyPropertyMutationLine, type PropertyMutationFormOptions } from '@/private/types/treasury/PropertyMutation';
+import type { PropertyMutationFormOptions, PropertyMutationLineInput } from '@/private/types/treasury/PropertyMutation';
 
 const options = defineProps<PropertyMutationFormOptions>();
 
@@ -15,7 +15,7 @@ const page = usePage<{ errors: Record<string, string> }>();
 
 const form = useForm({
     document: null as File | null,
-    lines: [emptyPropertyMutationLine()],
+    lines: [] as PropertyMutationLineInput[],
 });
 </script>
 
@@ -27,7 +27,9 @@ const form = useForm({
         @submit="form.post(store().url)"
     >
         <div class="alert alert-info small">
-            Cada línea cancela el registro y los propietarios vigentes de un predio en una vigencia e inscribe los nuevos.
+            <strong>Cancela</strong> desactiva el registro y los propietarios vigentes de un predio en una vigencia;
+            <strong>Inscribe</strong> crea el registro y los propietarios nuevos. Para modificar una vigencia agregue una línea
+            de cada tipo para el mismo predio y vigencia.
             Al guardar se crea un <strong>borrador</strong>: nada cambia hasta validarlo y aplicarlo.
         </div>
 

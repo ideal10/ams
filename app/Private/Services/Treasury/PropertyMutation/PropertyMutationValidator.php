@@ -52,9 +52,12 @@ class PropertyMutationValidator
         }
 
         $positionsByKey = [];
+        $operationsByYear = $mutation->lines
+            ->groupBy(fn (PropertyMutationLine $line): string => $this->yearKey($line))
+            ->map(fn ($lines) => $lines->pluck('operation'));
 
         foreach ($mutation->lines as $line) {
-            $key = $line->cadastral_code.'|'.$line->fiscal_year;
+            $key = $this->yearKey($line).'|'.$line->operation->value;
 
             if (isset($positionsByKey[$key])) {
                 $issues[] = PropertyMutationIssueData::error('duplicate_line', $line->id, [
@@ -65,7 +68,11 @@ class PropertyMutationValidator
 
             $positionsByKey[$key] ??= $line->position;
 
-            [$lineIssues, $currentRecord] = $this->validateLine($mutation, $line, $now);
+            $paired = $operationsByYear[$this->yearKey($line)]->contains(
+                $line->operation === PropertyMutationOperation::CANCEL ? PropertyMutationOperation::INSCRIBE : PropertyMutationOperation::CANCEL,
+            );
+
+            [$lineIssues, $currentRecord] = $this->validateLine($mutation, $line, $paired, $now);
 
             array_push($issues, ...$lineIssues);
             $fingerprints[$line->id] = [
@@ -113,6 +120,15 @@ class PropertyMutationValidator
     }
 
     /**
+     * Lines with the same key touch the same property fiscal year: a Cancela and
+     * an Inscribe with the same key replace that year's data.
+     */
+    public function yearKey(PropertyMutationLine $line): string
+    {
+        return $line->cadastral_code.'|'.$line->fiscal_year;
+    }
+
+    /**
      * The live records a line would cancel, newest version first.
      *
      * @return Collection<int, PropertyRecord>
@@ -127,9 +143,10 @@ class PropertyMutationValidator
     }
 
     /**
+     * @param  bool  $paired  Whether the mutation has the other operation for the same property fiscal year
      * @return array{0: list<PropertyMutationIssueData>, 1: PropertyRecord|null}
      */
-    protected function validateLine(PropertyMutation $mutation, PropertyMutationLine $line, CarbonInterface $now): array
+    protected function validateLine(PropertyMutation $mutation, PropertyMutationLine $line, bool $paired, CarbonInterface $now): array
     {
         $issues = [];
         $params = ['line' => $line->position, 'code' => $line->cadastral_code, 'year' => $line->fiscal_year];
@@ -148,7 +165,7 @@ class PropertyMutationValidator
         $liveRecords = $this->liveRecords($property, $line->fiscal_year);
         $currentRecord = $liveRecords->first();
 
-        if ($line->operation->cancels()) {
+        if ($line->operation === PropertyMutationOperation::CANCEL) {
             if ($property?->trashed()) {
                 $issues[] = $error('property_trashed');
             } elseif ($currentRecord === null) {
@@ -156,24 +173,22 @@ class PropertyMutationValidator
             } else {
                 array_push($issues, ...$this->cancellationWarnings($property, $liveRecords, $line, $now, $warning));
             }
-        }
 
-        if ($line->operation === PropertyMutationOperation::INSCRIBE && $currentRecord !== null) {
-            $issues[] = $error('record_already_exists');
-        }
+            if (! $paired) {
+                $issues[] = $warning('cancel_without_inscribe');
+            }
+        } else {
+            if ($currentRecord !== null && ! $paired) {
+                $issues[] = $error('record_already_exists');
+            }
 
-        if ($line->operation->inscribes()) {
             if ($property === null) {
                 $issues[] = $warning('property_will_be_created');
-            } elseif ($property->trashed() && $line->operation === PropertyMutationOperation::INSCRIBE) {
+            } elseif ($property->trashed() && ! $paired) {
                 $issues[] = $warning('property_will_be_restored');
             }
 
-            array_push($issues, ...$this->inscriptionIssues($property, $currentRecord, $line, $error, $warning));
-        }
-
-        if ($line->operation === PropertyMutationOperation::CANCEL) {
-            $issues[] = $warning('cancel_without_inscribe');
+            array_push($issues, ...$this->inscriptionIssues($property, $paired ? $currentRecord : null, $line, $error, $warning));
         }
 
         $otherDraft = PropertyMutationLine::query()
@@ -260,8 +275,8 @@ class PropertyMutationValidator
 
         array_push($issues, ...$this->ownerIssues($line, $error));
 
-        if ($currentRecord?->rate_per_mille !== null && ! $this->carriesRatePerMille($currentRecord, $line)) {
-            $issues[] = $warning('rate_per_mille_reset', ['rate' => $currentRecord->rate_per_mille]);
+        if ($currentRecord?->rate_per_mille !== null && $line->rate_per_mille === null) {
+            $issues[] = $warning('rate_per_mille_reset', ['rate' => (float) $currentRecord->rate_per_mille]);
         }
 
         if ($property !== null) {
@@ -306,16 +321,5 @@ class PropertyMutationValidator
             });
 
         return $issues;
-    }
-
-    /**
-     * A record's per-mille rate is a legacy/cached value tied to its
-     * classification; it is carried to the inscribed record only when the line
-     * keeps that classification, otherwise the calculation resolves it again.
-     */
-    public function carriesRatePerMille(PropertyRecord $cancelled, PropertyMutationLine $line): bool
-    {
-        return collect(['economic_destination_code', 'economic_destination_id', 'property_type_id', 'stratum'])
-            ->every(fn (string $attribute): bool => (string) $cancelled->getAttribute($attribute) === (string) $line->getAttribute($attribute));
     }
 }

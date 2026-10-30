@@ -90,4 +90,20 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
         $this->assertNull($generation->exception);
         Queue::assertPushed(GenerateMassPersuasiveInvoices::class);
     }
+
+    public function test_regenerate_works_for_a_generation_completed_with_errors(): void
+    {
+        Queue::fake();
+
+        $user = PrivateUserFactory::new()->create();
+        $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed_with_errors']);
+
+        $response = $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.regenerate', $generation));
+
+        $response->assertRedirect(route('private.treasury.persuasive_invoice_generations.show', $generation));
+
+        $this->assertEquals('pending', $generation->refresh()->state);
+        Queue::assertPushed(GenerateMassPersuasiveInvoices::class);
+    }
 }

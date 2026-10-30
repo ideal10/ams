@@ -4,8 +4,8 @@ namespace App\Private\Http\Controllers\Audit;
 
 use App\Http\Controllers\Controller;
 use App\Private\Models\PrivateUser;
+use App\Private\Support\Audit\ActivitySubjectLabel;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Activitylog\Models\Activity;
@@ -42,7 +42,7 @@ class ActivityLogController extends Controller
                 'log_name' => $activity->log_name,
                 'event' => $activity->event,
                 'description' => $activity->description,
-                'subject_type' => $this->subjectLabel($activity->subject_type),
+                'subject_type' => ActivitySubjectLabel::for($activity->subject_type),
                 'subject_id' => $activity->subject_id,
                 'causer' => $activity->causer?->name,
                 'is_system' => $activity->causer_id === null,
@@ -57,26 +57,11 @@ class ActivityLogController extends Controller
                 'log_names' => Activity::query()->distinct()->orderBy('log_name')->pluck('log_name')->filter()->values(),
                 'events' => Activity::query()->distinct()->orderBy('event')->pluck('event')->filter()->values(),
                 'subject_types' => Activity::query()->distinct()->pluck('subject_type')->filter()
-                    ->map(fn (string $type): array => ['value' => $type, 'label' => $this->subjectLabel($type)])
+                    ->map(fn (string $type): array => ['value' => $type, 'label' => ActivitySubjectLabel::for($type)])
                     ->sortBy('label')->values(),
                 'causers' => PrivateUser::query()->orderBy('name')->get(['id', 'name']),
             ],
         ]);
-    }
-
-    /**
-     * Class names never reach the UI: subjects are shown with a Spanish label.
-     */
-    private function subjectLabel(?string $type): ?string
-    {
-        if ($type === null) {
-            return null;
-        }
-
-        $key = 'private.audit.subjects.'.Str::snake(class_basename($type));
-        $label = __($key);
-
-        return $label === $key ? class_basename($type) : $label;
     }
 
     /**

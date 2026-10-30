@@ -4,7 +4,7 @@ import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
 import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -13,20 +13,6 @@ import type { PropertyTaxMassAccountStatementGeneration } from '@/private/types/
 const { generations } = defineProps<{
     generations: LengthAwarePaginator<PropertyTaxMassAccountStatementGeneration>;
 }>();
-
-const stateVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
-    pending: 'secondary',
-    processing: 'warning',
-    completed: 'success',
-    failed: 'danger',
-};
-
-const stateLabel: Record<string, string> = {
-    pending: 'Pendiente',
-    processing: 'Procesando',
-    completed: 'Completado',
-    failed: 'Error',
-};
 
 const { can } = usePermissions();
 </script>
@@ -54,7 +40,7 @@ const { can } = usePermissions();
                     <td>{{ g.name ?? '—' }}</td>
                     <td>{{ g.from_year ?? '—' }} – {{ g.to_year ?? '—' }}</td>
                     <td>
-                        <StatusBadge :label="stateLabel[g.state ?? 'pending']" :variant="stateVariant[g.state ?? 'pending']"></StatusBadge>
+                        <BackgroundJobStateBadge :state="g.state"></BackgroundJobStateBadge>
                     </td>
                     <td>{{ formatDate(g.created_at) }}</td>
                     <td class="text-end">

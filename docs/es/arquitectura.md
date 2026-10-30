@@ -201,7 +201,11 @@ subapp aparezcan en otra a través de la sesión compartida:
 **Adiciones por subapp:**
 
 - Admin comparte `auth.user` del guard `admin`.
-- Private comparte `auth.user` del guard `private` e `isEmbedded`.
+- Private comparte `auth.user` del guard `private`, `auth.permissions` (permisos
+  del catálogo que tiene el usuario, solo para ocultar controles), `navigation`
+  (los módulos que el usuario puede abrir y la barra del módulo actual, construidos
+  en el servidor), `navigationIndex` (todos los enlaces alcanzables, enviado una
+  vez, para la búsqueda de atajos) e `isEmbedded`.
 - Public comparte `auth.user` del guard `public`.
 
 ## Entrypoints de Frontend

@@ -4,6 +4,7 @@ namespace Tests\Private\Feature\PropertyMutation\Concerns;
 
 use App\Enums\IdType;
 use App\Private\Enums\Treasury\PropertyMutationIssueSeverity;
+use App\Private\Enums\Treasury\PropertyMutationOperation;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationIssueData;
@@ -18,8 +19,8 @@ use Illuminate\Support\Arr;
 
 /**
  * A property with one fiscal year of data and drafts that edit it. Defaults
- * line up so a cancel_inscribe line with no overrides changes nothing and
- * raises no issues.
+ * line up so a replacement (Cancela + Inscribe) with no overrides changes
+ * nothing and raises no issues.
  */
 trait BuildsPropertyMutations
 {
@@ -63,15 +64,33 @@ trait BuildsPropertyMutations
     }
 
     /**
-     * @param  list<array<string, mixed>>  $lines  Line attributes; `owners` holds owner attribute overrides
+     * The Cancela + Inscribe lines that replace a property fiscal year's data.
+     *
+     * @param  array<string, mixed>  $inscribe  Inscribe line overrides; `cadastral_code` and `fiscal_year` apply to both lines
+     * @return list<array<string, mixed>>
+     */
+    protected function replacement(array $inscribe = []): array
+    {
+        return [
+            [
+                'operation' => PropertyMutationOperation::CANCEL,
+                ...Arr::only($inscribe, ['cadastral_code', 'fiscal_year']),
+            ],
+            ['operation' => PropertyMutationOperation::INSCRIBE, ...$inscribe],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>|null  $lines  Line attributes, a replacement of the default year when null; `owners` holds owner attribute overrides
      * @param  array<string, mixed>  $mutation
      */
-    protected function makeDraft(array $lines = [[]], array $mutation = []): PropertyMutation
+    protected function makeDraft(?array $lines = null, array $mutation = []): PropertyMutation
     {
         $draft = PropertyMutationFactory::new()->create($mutation);
 
-        foreach ($lines as $index => $attributes) {
-            $owners = Arr::pull($attributes, 'owners', [[]]);
+        foreach ($lines ?? $this->replacement() as $index => $attributes) {
+            $isCancel = ($attributes['operation'] ?? null) === PropertyMutationOperation::CANCEL;
+            $owners = Arr::pull($attributes, 'owners', $isCancel ? [] : [[]]);
 
             $line = PropertyMutationLineFactory::new()->create([
                 'mutation_id' => $draft->id,

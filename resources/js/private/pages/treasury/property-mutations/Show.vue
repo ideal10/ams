@@ -43,13 +43,14 @@ function lineIssues(line: PropertyMutationShowLine): PropertyMutationIssue[] {
 }
 
 /** Fields compared in the before/after table, with how to display them. */
-const fields: { key: 'address' | 'appraisal_value' | 'hectares' | 'square_meters' | 'built_area' | 'stratum' | 'economic_destination_code'; label: string; money?: boolean }[] = [
+const fields: { key: 'address' | 'appraisal_value' | 'hectares' | 'square_meters' | 'built_area' | 'stratum' | 'rate_per_mille' | 'economic_destination_code'; label: string; money?: boolean }[] = [
     { key: 'address', label: 'Dirección' },
     { key: 'appraisal_value', label: 'Avalúo', money: true },
     { key: 'hectares', label: 'Hectáreas' },
     { key: 'square_meters', label: 'Metros²' },
     { key: 'built_area', label: 'Área construida' },
     { key: 'stratum', label: 'Estrato' },
+    { key: 'rate_per_mille', label: 'Tasa por mil (‰)' },
     { key: 'economic_destination_code', label: 'Destino (IGAC)' },
 ];
 
@@ -181,7 +182,7 @@ function ownersText(owners: { order: number; name: string; identification_number
         <div v-for="line in lines" :key="line.id" class="card mb-3">
             <div class="card-header d-flex flex-wrap gap-2 align-items-center">
                 <strong>Línea {{ line.position }}</strong>
-                <span class="badge text-bg-light border">{{ line.operation_label }}</span>
+                <span class="badge" :class="line.operation === 'cancel' ? 'text-bg-danger' : 'text-bg-success'">{{ line.operation_label }}</span>
                 <span class="font-monospace">{{ line.cadastral_code }}</span>
                 <span>Vigencia {{ line.fiscal_year }}</span>
                 <span v-if="lineIssues(line).some((issue) => issue.severity === 'error')" class="badge text-bg-danger ms-auto">Con errores</span>
@@ -201,27 +202,33 @@ function ownersText(owners: { order: number; name: string; identification_number
                     <thead>
                         <tr>
                             <th style="width: 20%"></th>
-                            <th>{{ isDraft ? 'Actual' : 'Cancelado' }}</th>
-                            <th>{{ line.operation === 'cancel' ? '' : 'Inscrito' }}</th>
+                            <th v-if="line.operation === 'cancel'">{{ isDraft ? 'Se cancelará' : 'Cancelado' }}</th>
+                            <template v-else>
+                                <th>{{ isDraft ? 'Actual' : 'Anterior' }}</th>
+                                <th>{{ isDraft ? 'Se inscribirá' : 'Inscrito' }}</th>
+                            </template>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="field in fields" :key="field.key">
                             <th class="fw-normal text-secondary">{{ field.label }}</th>
                             <td>{{ display(line.before.record?.[field.key], field.money) }}</td>
-                            <td :class="{ 'fw-semibold text-primary': line.operation !== 'cancel' && changed(line.before.record?.[field.key], line[field.key]) }">
-                                {{ line.operation === 'cancel' ? '' : display(line[field.key], field.money) }}
+                            <td
+                                v-if="line.operation === 'inscribe'"
+                                :class="{ 'fw-semibold text-primary': changed(line.before.record?.[field.key], line[field.key]) }"
+                            >
+                                {{ display(line[field.key], field.money) }}
                             </td>
                         </tr>
-                        <tr>
+                        <tr v-if="line.operation === 'inscribe'">
                             <th class="fw-normal text-secondary">Tipo / destino</th>
                             <td>—</td>
-                            <td>{{ line.operation === 'cancel' ? '' : `${line.property_type?.name ?? '—'} / ${line.economic_destination?.name ?? '—'}` }}</td>
+                            <td>{{ `${line.property_type?.name ?? '—'} / ${line.economic_destination?.name ?? '—'}` }}</td>
                         </tr>
                         <tr>
                             <th class="fw-normal text-secondary">Propietarios</th>
                             <td style="white-space: pre-line">{{ ownersText(line.before.owners) }}</td>
-                            <td style="white-space: pre-line">{{ line.operation === 'cancel' ? '' : ownersText(line.owners) }}</td>
+                            <td v-if="line.operation === 'inscribe'" style="white-space: pre-line">{{ ownersText(line.owners) }}</td>
                         </tr>
                     </tbody>
                 </table>

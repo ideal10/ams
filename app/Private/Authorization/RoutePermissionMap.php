@@ -24,6 +24,17 @@ class RoutePermissionMap
     public const OPEN_ROUTES = ['private.root'];
 
     /**
+     * Module landing pages. They have no permission of their own: a module's
+     * index opens for anyone who can reach one of its links (see
+     * `NavigationBuilder::canOpenModuleIndex()`).
+     */
+    public const MODULE_INDEX_ROUTES = [
+        'private.treasury.index',
+        'private.human_resources.index',
+        'private.administration.index',
+    ];
+
+    /**
      * @var array<string, Permission>|null
      */
     private static ?array $map = null;
@@ -52,11 +63,9 @@ class RoutePermissionMap
         $t = self::TREASURY;
 
         return array_merge(
-            self::group($t.'index', [Permission::TreasuryAccess], ['']),
             self::group($t.'property_tax.index', [Permission::TreasuryAccess], ['']),
-            self::group($t.'predial_igac_updates', [Permission::TreasuryAccess], ['.index']),
+            self::group($t.'predial_igac_updates', [Permission::PropertyDataImportsView], ['.index']),
             self::group($t.'update_igac', [Permission::PropertyMutationsView], ['.index']),
-            self::group($t.'cartera_predials', [Permission::TreasuryAccess], ['.index']),
 
             self::resource($t.'fiscal_units', Permission::FiscalUnitsView, Permission::FiscalUnitsManage, ['index', 'show'], ['store', 'update', 'destroy', 'active_toggle']),
             self::resource($t.'fiscal_unit_values', null, Permission::FiscalUnitsManage, [], ['store', 'update', 'active_toggle', 'destroy']),

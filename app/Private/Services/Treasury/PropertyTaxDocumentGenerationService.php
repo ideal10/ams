@@ -270,7 +270,7 @@ class PropertyTaxDocumentGenerationService
                 $this->assertNoPendingInvoiceOverlap($property, $years, $now);
             }
 
-            $consecutive = Invoice::nextConsecutive();
+            $consecutive = Invoice::nextConsecutive(siblings: [AuthorizedInvoice::class]);
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);
 
@@ -536,7 +536,7 @@ class PropertyTaxDocumentGenerationService
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
         $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments) {
-            $consecutive = AuthorizedInvoice::nextConsecutive();
+            $consecutive = AuthorizedInvoice::nextConsecutive(siblings: [Invoice::class]);
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);
 

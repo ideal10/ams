@@ -22,9 +22,10 @@ use Money\Money;
  *
  * An exceptional invoice created by staff by reusing the assessments already
  * listed on an existing `AccountStatement`, outside the normal
- * invoice-generation flow. Own table and own `consecutive` counter, like
- * `PersuasiveInvoice` — but references the `AccountStatement` it was
- * authorized from for informational purposes.
+ * invoice-generation flow. Own table, but shares its `consecutive` series with
+ * `Invoice` (see `HasConsecutive::nextConsecutive()`'s `$siblings` param) so
+ * the two never collide on financiero's `idpredial` mirror — references the
+ * `AccountStatement` it was authorized from for informational purposes.
  *
  * Acts as an invoice: settled the same way an `Invoice` is (currently by
  * `PaymentReceipt`; `ElectronicPayment` could settle one too in the future).

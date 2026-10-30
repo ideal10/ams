@@ -454,7 +454,7 @@ Note: there is no `MassInvoiceGenerationController`/`treasury.mass_invoice_gener
 - Concept rate-filter and concept-cap controllers (formerly `RateFilterController`/`RateCapController`) — `property_tax_settings.concept_rate_filters.*` / `.concept_caps.*`, each with a `.debug` POST endpoint for previewing filter/cap evaluation against sample input. `statutes.debug` is a GET; concepts have no debug route. There is also `treasury.properties.calculation_debug`.
 - `AssessmentController` (`app/Private/Http/Controllers/Treasury/PropertyTax/AssessmentController.php`) — `treasury.properties.assessments.index`, `.create` (calculation preview), and `treasury.assessments.show`, rendering real Inertia pages at `resources/js/private/pages/treasury/assessments/{Index,Show}.vue`. This directly updates `current-state.md`'s claim that assessment pages were removed — they were reintroduced as first-class staff pages (see `current-state.md`).
 
-**Stub-only routes** (`treasury/ComingSoon` placeholder, no real controller wired): `predial_igac_updates`, `cartera_predials`. `update_igac` now redirects to the v0.2 manual Cancela/Inscribe editor (`PropertyMutationController`, `treasury.property_mutations.*`). The `paz_y_salvos` stub is gone; clearance certificates and forgiveness have real routes (§2).
+**No stub routes remain**: the `treasury/ComingSoon` page and the unused `cartera_predials` stub were removed, and `predial_igac_updates` (embedded by Financiero's IGAC import/update entries) redirects to the IGAC property data imports. `update_igac` now redirects to the v0.2 manual Cancela/Inscribe editor (`PropertyMutationController`, `treasury.property_mutations.*`). The `paz_y_salvos` stub is gone; clearance certificates and forgiveness have real routes (§2).
 
 **Resolved 2026-07-20:** `EconomicDestinationController` is now wired (`property_tax_settings.economic_destinations.*` — index/create/store/edit/update + `.trashed_toggle`). It also had stale code referencing a removed `codes` relationship and a `property_tax_economic_destination_codes` table that no longer exist (`EconomicDestination` is now just `{id, name, soft-deletes}` — economic destination codes were folded into a plain `economic_destination_code` string column directly on `PropertyRecord`, per `naming-and-language.md`). Fixed alongside the wiring: removed the stale `codes` validation/relation calls, added the `TrashedAttribute` trait (was missing — `is_trashed` wouldn't have worked), fixed the route-name prefix (was the legacy `org.*`), and built the previously-nonexistent Vue pages (`resources/js/private/pages/treasury/settings/economic-destinations/{Index,Create,Edit}.vue`) plus a feature test (`tests/Private/Feature/EconomicDestinationControllerTest.php`).
 
@@ -810,6 +810,31 @@ see the corrected §5 entry above; no code change was made for those two.
   `PersuasiveInvoice`, `AgreementPayment` and `PaymentReceipt`.) Test:
   `PropertyTaxDocumentGenerationTest::test_consecutive_assignment_locks_the_row_scan_to_prevent_a_race`
   (asserts the query SQL contains `for update`).
+
+- **Residual cross-table race window: `Invoice`/`AuthorizedInvoice` shared
+  consecutive series.** (2026-10-29) `AuthorizedInvoice` now draws its
+  `consecutive` from the same series as `Invoice` via `HasConsecutive::nextConsecutive()`'s
+  `$siblings` param (`Invoice::nextConsecutive(siblings: [AuthorizedInvoice::class])`
+  and vice versa), so financiero's `idpredial` mirror never sees the two
+  collide — see `docs/financiero-bridge.md`. This was a deliberate, lighter-weight
+  choice over introducing a dedicated shared-counter table: each sibling's
+  `MAX(consecutive)` is still scanned with `lockForUpdate()` per table, same as
+  the single-table case above, but there is no DB constraint spanning both
+  tables. A same-table race is still caught by the per-table `unique()` index
+  on `consecutive` (`ConsecutiveNumberingTest::test_a_consecutive_cannot_be_stored_twice_even_for_an_annulled_document`),
+  which throws `UniqueConstraintViolationException` on the loser. A cross-table
+  race has no such backstop: if two transactions creating an `Invoice` and an
+  `AuthorizedInvoice` at the same instant both lock-scan before either commits
+  (e.g. both tables currently at the same max, or the very first row of each
+  being created concurrently), they can independently compute and commit the
+  same `consecutive` value in two different tables with no exception raised.
+  Accepted as a narrow, unlikely-in-practice risk given current traffic
+  patterns; if it ever needs closing, revisit `app/Traits/HasConsecutive.php`
+  and the two call sites in
+  `PropertyTaxDocumentGenerationService::generateInvoiceForProperty()` /
+  `generateAuthorizedInvoiceFromAccountStatement()` with a real shared-counter
+  table (a single row both sides `lockForUpdate()` and increment) instead of
+  the sibling `MAX()` scan.
 
 ### Security — HIGH, newly discovered during the fix pass (not in the original audit)
 

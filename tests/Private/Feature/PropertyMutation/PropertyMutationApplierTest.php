@@ -21,6 +21,7 @@ use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyOwnerFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
@@ -61,7 +62,7 @@ class PropertyMutationApplierTest extends TenantTestCase
         }
     }
 
-    public function test_cancel_inscribe_replaces_the_years_record_and_owners_only(): void
+    public function test_a_cancel_and_inscribe_pair_replaces_the_years_record_and_owners_only(): void
     {
         $property = $this->makeProperty();
         $oldRecord = $property->records()->first();
@@ -72,11 +73,11 @@ class PropertyMutationApplierTest extends TenantTestCase
             'identification_number' => self::MAIN_DOCUMENT,
         ]);
 
-        $applied = $this->validateAndApply($this->makeDraft([[
+        $applied = $this->validateAndApply($this->makeDraft($this->replacement([
             'appraisal_value' => '25000.00',
             'address' => 'CARRERA 9 # 8-7',
             'owners' => [['name' => 'ANA GOMEZ'], ['name' => 'LUIS ROJAS', 'identification_number' => '3000000003']],
-        ]]));
+        ])));
 
         $this->assertSame(PropertyMutationStatus::APPLIED, $applied->status);
         $this->assertSame($this->user->id, $applied->applied_by);
@@ -93,12 +94,10 @@ class PropertyMutationApplierTest extends TenantTestCase
         $this->assertSame([true, false], $owners->pluck('is_main')->all());
         $this->assertSame(2, (int) $owners[0]->total);
 
-        $line = $applied->lines()->sole();
-        $this->assertSame($property->id, $line->property_id);
-        $this->assertSame(
-            ['cancelled', 'cancelled', 'inscribed', 'inscribed', 'inscribed'],
-            $line->effects->pluck('action')->map->value->all(),
-        );
+        [$cancelLine, $inscribeLine] = $applied->lines()->get()->all();
+        $this->assertSame([$property->id, $property->id], [$cancelLine->property_id, $inscribeLine->property_id]);
+        $this->assertSame(['cancelled', 'cancelled'], $cancelLine->effects->pluck('action')->map->value->all());
+        $this->assertSame(['inscribed', 'inscribed', 'inscribed'], $inscribeLine->effects->pluck('action')->map->value->all());
     }
 
     public function test_carries_status_and_moves_assessments_so_later_payments_settle_the_new_record(): void
@@ -109,20 +108,21 @@ class PropertyMutationApplierTest extends TenantTestCase
         $mainOwner = $property->owners()->first();
         $mainOwner->update(['is_main' => true, 'order' => 1]);
         $oldRecord = $property->records()->first();
-        $oldRecord->update(['rate_per_mille' => 8, 'stratum' => 2, 'economic_destination_code' => 'A', 'property_type_id' => null, 'economic_destination_id' => null]);
+        $oldRecord->update(['rate_per_mille' => 8]);
 
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
         );
 
-        $this->validateAndApply($this->makeDraft([[
+        $this->validateAndApply($this->makeDraft($this->replacement([
             'appraisal_value' => '12000.00',
+            'rate_per_mille' => '9.5',
             'owners' => [['identification_number' => $mainOwner->identification_number]],
-        ]]));
+        ])));
 
         $newRecord = $property->records()->inYear(self::YEAR)->sole();
-        $this->assertEquals(8, $newRecord->rate_per_mille);
+        $this->assertEquals(9.5, $newRecord->rate_per_mille);
         $this->assertSame([$newRecord->id], $invoice->assessments()->pluck('record_id')->unique()->values()->all());
 
         // Regression: before re-pointing, this marked the soft-deleted record paid and left the new one outstanding.
@@ -132,13 +132,15 @@ class PropertyMutationApplierTest extends TenantTestCase
         $this->assertSame([], $property->records()->outstanding()->pluck('id')->all());
     }
 
-    public function test_carries_paid_and_settled_status_to_the_new_record(): void
+    public function test_carries_paid_and_settled_status_to_the_new_record_whatever_the_line_order(): void
     {
         $this->makeProperty(['paid_at' => '2026-01-15 00:00:00', 'settled_at' => '2026-01-20 00:00:00']);
 
-        $this->validateAndApply($this->makeDraft([['appraisal_value' => '15000.00']]));
+        // The Inscribe line comes first: cancellations are still applied before it.
+        $this->validateAndApply($this->makeDraft(array_reverse($this->replacement(['appraisal_value' => '15000.00']))));
 
         $newRecord = Property::firstWhere('cadastral_code', self::CODE)->records()->sole();
+        $this->assertNull($newRecord->rate_per_mille);
         $this->assertSame('2026-01-15', $newRecord->paid_at->toDateString());
         $this->assertSame('2026-01-20', $newRecord->settled_at->toDateString());
     }
@@ -148,7 +150,7 @@ class PropertyMutationApplierTest extends TenantTestCase
         $property = $this->makeProperty();
 
         $applied = $this->validateAndApply($this->makeDraft([
-            ['operation' => PropertyMutationOperation::CANCEL, 'owners' => []],
+            ['operation' => PropertyMutationOperation::CANCEL],
             ['operation' => PropertyMutationOperation::INSCRIBE, 'cadastral_code' => '0100000000010001000000999'],
         ]));
 
@@ -173,7 +175,7 @@ class PropertyMutationApplierTest extends TenantTestCase
 
         $this->assertRefused('warnings_not_acknowledged', fn () => $this->validateAndApply($draft, acknowledge: false));
 
-        $broken = $this->makeDraft([['cadastral_code' => 'X']]);
+        $broken = $this->makeDraft([['operation' => PropertyMutationOperation::CANCEL, 'cadastral_code' => 'X']]);
         $this->assertRefused('has_errors', fn () => $this->validateAndApply($broken));
 
         $this->assertSame(PropertyMutationStatus::DRAFT, $draft->refresh()->status);
@@ -210,20 +212,20 @@ class PropertyMutationApplierTest extends TenantTestCase
     {
         $this->makeProperty();
         $this->makeProperty(code: '0100000000010001000000002');
-        $draft = $this->makeDraft([[], ['cadastral_code' => '0100000000010001000000002']]);
+        $draft = $this->makeDraft([...$this->replacement(), ...$this->replacement(['cadastral_code' => '0100000000010001000000002'])]);
         app(PropertyMutationValidator::class)->validateAndStore($draft);
-        $failingLine = $draft->lines[1];
+        $failingLine = $draft->lines[3];
         Log::spy();
 
         $applier = new class(app(PropertyMutationValidator::class)) extends PropertyMutationApplier
         {
-            protected function applyLine(PropertyMutationLine $line): int
+            protected function inscribeLine(PropertyMutationLine $line, Collection $cancelledRecords): int
             {
-                if ($line->position === 2) {
+                if ($line->position === 4) {
                     throw new RuntimeException('boom');
                 }
 
-                return parent::applyLine($line);
+                return parent::inscribeLine($line, $cancelledRecords);
             }
         };
 
@@ -246,7 +248,7 @@ class PropertyMutationApplierTest extends TenantTestCase
         $this->actingAs($this->user, 'private');
         $this->makeProperty();
 
-        $applied = $this->validateAndApply($this->makeDraft([['appraisal_value' => '11000.00']]));
+        $applied = $this->validateAndApply($this->makeDraft($this->replacement(['appraisal_value' => '11000.00'])));
 
         $activities = Activity::query()->where('properties->property_mutation_id', $applied->id)->get();
         $subjects = $activities->pluck('subject_type')->unique()->values()->all();

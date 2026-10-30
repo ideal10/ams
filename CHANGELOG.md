@@ -2,6 +2,15 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [0.2.29] - 2026-10-30
+
+feat(private): per-module navbars, dashboard and background job logs
+
+- Per-module staff navbars and a staff dashboard as the landing page; coming-soon placeholder pages removed.
+- Rate per mille input on property mutation inscriptions.
+- IGAC import details filterable and searchable; background jobs show completed-with-errors and filterable logs.
+- Shared activity subject labels helper.
+
 ## [0.2.28] - 2026-10-27
 
 feat(treasury): settled years, exonerations, exemptions and property mutations

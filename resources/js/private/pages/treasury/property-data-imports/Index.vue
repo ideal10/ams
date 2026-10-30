@@ -4,7 +4,8 @@ import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
+import type { BackgroundJobState } from '@/private/types/BackgroundJobState';
 import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyDataImportResultController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -13,7 +14,7 @@ interface ImportResult {
     id: number;
     type: string;
     readable_type: string;
-    status: string;
+    status: BackgroundJobState;
     filename: string;
     finished_at: string | null;
     created_at: string;
@@ -22,20 +23,6 @@ interface ImportResult {
 const { imports } = defineProps<{
     imports: LengthAwarePaginator<ImportResult>;
 }>();
-
-const statusVariant: Record<string, 'secondary' | 'warning' | 'success' | 'danger'> = {
-    pending: 'secondary',
-    processing: 'warning',
-    completed: 'success',
-    failed: 'danger',
-};
-
-const statusLabel: Record<string, string> = {
-    pending: 'Pendiente',
-    processing: 'Procesando',
-    completed: 'Completado',
-    failed: 'Error',
-};
 
 const { can } = usePermissions();
 </script>
@@ -64,10 +51,7 @@ const { can } = usePermissions();
                     <td>{{ item.readable_type }}</td>
                     <td>{{ item.filename }}</td>
                     <td>
-                        <StatusBadge
-                            :label="statusLabel[item.status ?? 'pending']"
-                            :variant="statusVariant[item.status ?? 'pending']"
-                        ></StatusBadge>
+                        <BackgroundJobStateBadge :state="item.status"></BackgroundJobStateBadge>
                     </td>
                     <td>{{ formatDate(item.created_at) }}</td>
                     <td>{{ item.finished_at ? formatDate(item.finished_at) : '—' }}</td>

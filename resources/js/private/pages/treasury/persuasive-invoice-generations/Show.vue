@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { usePermissions } from '@/private/composables/usePermissions';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { router, usePoll } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Modal from '@/shared/components/Modal.vue';
-import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import MassGenerationLogTable from '@/private/components/tables/MassGenerationLogTable.vue';
+import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
@@ -17,32 +17,6 @@ const { generation, property_types } = defineProps<{
     property_types: PropertyType[];
 }>();
 
-const stateVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
-    pending: 'secondary',
-    processing: 'warning',
-    completed: 'success',
-    failed: 'danger',
-};
-
-const stateLabel: Record<string, string> = {
-    pending: 'Pendiente',
-    processing: 'Procesando',
-    completed: 'Completado',
-    failed: 'Error',
-};
-
-const logVariant: Record<string, 'success' | 'danger' | 'warning' | 'secondary' | 'primary'> = {
-    success: 'success',
-    skipped: 'warning',
-    error: 'danger',
-};
-
-const logLabel: Record<string, string> = {
-    success: 'OK',
-    skipped: 'Omitido',
-    error: 'Error',
-};
-
 const progressPercent = computed(() => {
     if (!generation.total_count) {
         return 0;
@@ -51,13 +25,18 @@ const progressPercent = computed(() => {
     return Math.round(((generation.processed_count ?? 0) / generation.total_count) * 100);
 });
 
-const reversedLog = computed(() => [...(generation.log_entries ?? [])].reverse());
+const isRunning = computed(() => generation.state === 'pending' || generation.state === 'processing');
+const errorCount = computed(() => (generation.log_entries ?? []).filter((entry) => entry.type === 'error').length);
 
-if (generation.state === 'pending' || generation.state === 'processing') {
-    usePoll(5000, { only: ['generation'] });
-}
+const { stop: stopPolling } = usePoll(5000, { only: ['generation'] }, { autoStart: isRunning.value });
 
-const canRegenerate = computed(() => generation.state === 'completed' || generation.state === 'failed');
+watch(isRunning, (running) => {
+    if (!running) {
+        stopPolling();
+    }
+});
+
+const canRegenerate = computed(() => !isRunning.value);
 const regenerateLabel = computed(() => (generation.state === 'failed' ? 'Reintentar' : 'Regenerar'));
 const confirmingRegenerate = ref(false);
 
@@ -68,10 +47,6 @@ function confirmRegenerate() {
 
 const { can } = usePermissions();
 </script>
-
-<style scoped>
-.log-timestamp { font-size: 0.8em; }
-</style>
 
 <template>
     <Layout title="Generación de Facturas Persuasivas">
@@ -102,7 +77,7 @@ const { can } = usePermissions();
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>{{ generation.name ?? 'Sin nombre' }}</span>
-                <StatusBadge :label="stateLabel[generation.state ?? 'pending']" :variant="stateVariant[generation.state ?? 'pending']"></StatusBadge>
+                <BackgroundJobStateBadge :state="generation.state"></BackgroundJobStateBadge>
             </div>
             <div class="card-body">
                 <dl class="row mb-0">
@@ -152,8 +127,12 @@ const { can } = usePermissions();
             Generación completada.
         </div>
 
+        <div v-if="generation.state === 'completed_with_errors'" class="alert alert-warning">
+            Generación completada con {{ errorCount }} {{ errorCount === 1 ? 'error' : 'errores' }}. Revise el registro de eventos.
+        </div>
+
         <div v-if="generation.state === 'failed'" class="alert alert-danger">
-            La generación falló o se completó con errores.
+            La generación falló antes de terminar.
         </div>
 
         <div v-if="generation.folder" class="d-flex gap-2 mb-3">
@@ -168,28 +147,10 @@ const { can } = usePermissions();
             </a>
         </div>
 
-        <div v-if="reversedLog.length > 0" class="card mt-3">
-            <div class="card-header">Registro de eventos</div>
-            <div class="card-body p-0">
-                <ResourceTable :items="reversedLog">
-                    <template #headers>
-                        <th>Estado</th>
-                        <th>Código catastral</th>
-                        <th>Mensaje</th>
-                        <th>Fecha</th>
-                    </template>
-                    <template #rows="{ items }">
-                        <tr v-for="(entry, idx) in items" :key="idx">
-                            <td class="ps-3" style="width: 1%">
-                                <StatusBadge :label="logLabel[entry.type] ?? entry.type" :variant="logVariant[entry.type] ?? 'secondary'"></StatusBadge>
-                            </td>
-                            <td>{{ entry.cadastral_code }}</td>
-                            <td>{{ entry.message }}</td>
-                            <td class="text-muted text-nowrap pe-3 log-timestamp">{{ entry.timestamp }}</td>
-                        </tr>
-                    </template>
-                </ResourceTable>
-            </div>
-        </div>
+        <MassGenerationLogTable
+            v-if="(generation.log_entries ?? []).length > 0"
+            :entries="generation.log_entries ?? []"
+            :state="generation.state"
+        ></MassGenerationLogTable>
     </Layout>
 </template>

@@ -5,6 +5,7 @@ namespace App\Private\Services\Treasury\PropertyMutation;
 use App\Models\Concerns\AuditContext;
 use App\Private\Enums\Treasury\PropertyMutationEffectAction;
 use App\Private\Enums\Treasury\PropertyMutationIssueSeverity;
+use App\Private\Enums\Treasury\PropertyMutationOperation;
 use App\Private\Enums\Treasury\PropertyMutationStatus;
 use App\Private\Exceptions\Treasury\PropertyMutationException;
 use App\Private\Models\PrivateUser;
@@ -25,11 +26,11 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Applies a validated property mutation in one transaction. For each line it
- * cancels (soft-deletes) the fiscal year's live records and owners and
- * inscribes the new ones, carrying the cancelled record's paid/settled status
- * over and moving its assessments to the new record, so invoices and
- * agreements issued before the change still settle the right year.
+ * Applies a validated property mutation in one transaction. Cancela lines
+ * soft-delete their fiscal year's live records and owners first; Inscribe
+ * lines then create the new ones, carrying the paired cancelled record's
+ * paid/settled status over and moving its assessments to the new record, so
+ * invoices and agreements issued before the change still settle the right year.
  *
  * Every row touched is written to `property_mutation_effects` (what annulling
  * replays) and every activity logged carries the mutation id.
@@ -98,10 +99,25 @@ class PropertyMutationApplier
         $this->assertApplicable($mutation, $warningsAcknowledged, $now);
 
         $effectCount = 0;
+        $cancelledByYear = [];
 
-        foreach ($mutation->lines as $line) {
+        // Cancellations first, so an Inscribe line finds its year cleared and can take over what its paired Cancela removed.
+        $orderedLines = $mutation->lines->sortBy(fn (PropertyMutationLine $line): array => [
+            $line->operation === PropertyMutationOperation::CANCEL ? 0 : 1,
+            $line->position,
+        ]);
+
+        foreach ($orderedLines as $line) {
             $this->currentLineId = $line->id;
-            $effectCount += $this->applyLine($line);
+            $yearKey = $this->validator->yearKey($line);
+
+            if ($line->operation === PropertyMutationOperation::CANCEL) {
+                [$cancelledByYear[$yearKey], $effects] = $this->cancelLine($line);
+            } else {
+                $effects = $this->inscribeLine($line, $cancelledByYear[$yearKey] ?? collect());
+            }
+
+            $effectCount += $effects;
         }
 
         $this->currentLineId = null;
@@ -183,50 +199,64 @@ class PropertyMutationApplier
     }
 
     /**
-     * @return int The number of effects recorded
+     * Soft-deletes the year's live records and owners.
+     *
+     * @return array{0: Collection<int, PropertyRecord>, 1: int} The cancelled records and the number of effects recorded
      */
-    protected function applyLine(PropertyMutationLine $line): int
+    protected function cancelLine(PropertyMutationLine $line): array
     {
         $effects = 0;
         $property = Property::withTrashed()->firstWhere('cadastral_code', $line->cadastral_code);
-        $cancelledRecords = collect();
+        $cancelledRecords = $this->validator->liveRecords($property, $line->fiscal_year);
 
-        if ($line->operation->cancels()) {
-            $cancelledRecords = $this->validator->liveRecords($property, $line->fiscal_year);
-
-            // Per model (not a bulk query) so each change reaches the audit trail.
-            foreach ($cancelledRecords as $record) {
-                $record->delete();
-                $effects += $this->recordEffect($line, PropertyMutationEffectAction::CANCELLED, $record);
-            }
-
-            foreach ($property->owners()->inYear($line->fiscal_year)->get() as $owner) {
-                $owner->delete();
-                $effects += $this->recordEffect($line, PropertyMutationEffectAction::CANCELLED, $owner);
-            }
+        // Per model (not a bulk query) so each change reaches the audit trail.
+        foreach ($cancelledRecords as $record) {
+            $record->delete();
+            $effects += $this->recordEffect($line, PropertyMutationEffectAction::CANCELLED, $record);
         }
 
-        if ($line->operation->inscribes()) {
-            if ($property === null) {
-                $property = new Property;
-                $property->cadastral_code = $line->cadastral_code;
-                $property->save();
-                $effects += $this->recordEffect($line, PropertyMutationEffectAction::PROPERTY_CREATED, $property);
-            } elseif ($property->trashed()) {
-                $property->restore();
-                $effects += $this->recordEffect($line, PropertyMutationEffectAction::PROPERTY_RESTORED, $property);
-            }
-
-            $record = $this->inscribeRecord($property, $line, $cancelledRecords->first());
-            $effects += $this->recordEffect($line, PropertyMutationEffectAction::INSCRIBED, $record);
-
-            foreach ($line->owners as $lineOwner) {
-                $owner = $this->inscribeOwner($property, $line, $lineOwner);
-                $effects += $this->recordEffect($line, PropertyMutationEffectAction::INSCRIBED, $owner);
-            }
-
-            $effects += $this->repointAssessments($line, $cancelledRecords, $record);
+        foreach ($property->owners()->inYear($line->fiscal_year)->get() as $owner) {
+            $owner->delete();
+            $effects += $this->recordEffect($line, PropertyMutationEffectAction::CANCELLED, $owner);
         }
+
+        $line->property_id = $property->id;
+        $line->save();
+
+        return [$cancelledRecords, $effects];
+    }
+
+    /**
+     * Inscribes the line's record and owners, taking over the status and
+     * assessments of the records its paired Cancela line removed.
+     *
+     * @param  Collection<int, PropertyRecord>  $cancelledRecords
+     * @return int The number of effects recorded
+     */
+    protected function inscribeLine(PropertyMutationLine $line, Collection $cancelledRecords): int
+    {
+        $effects = 0;
+        $property = Property::withTrashed()->firstWhere('cadastral_code', $line->cadastral_code);
+
+        if ($property === null) {
+            $property = new Property;
+            $property->cadastral_code = $line->cadastral_code;
+            $property->save();
+            $effects += $this->recordEffect($line, PropertyMutationEffectAction::PROPERTY_CREATED, $property);
+        } elseif ($property->trashed()) {
+            $property->restore();
+            $effects += $this->recordEffect($line, PropertyMutationEffectAction::PROPERTY_RESTORED, $property);
+        }
+
+        $record = $this->inscribeRecord($property, $line, $cancelledRecords->first());
+        $effects += $this->recordEffect($line, PropertyMutationEffectAction::INSCRIBED, $record);
+
+        foreach ($line->owners as $lineOwner) {
+            $owner = $this->inscribeOwner($property, $line, $lineOwner);
+            $effects += $this->recordEffect($line, PropertyMutationEffectAction::INSCRIBED, $owner);
+        }
+
+        $effects += $this->repointAssessments($line, $cancelledRecords, $record);
 
         $line->property_id = $property->id;
         $line->save();
@@ -241,6 +271,7 @@ class PropertyMutationApplier
             'address' => $line->address,
             'appraisal_value' => $line->appraisal_value,
             'stratum' => $line->stratum,
+            'rate_per_mille' => $line->rate_per_mille,
             'hectares' => $line->hectares,
             'square_meters' => $line->square_meters,
             'built_area' => $line->built_area,
@@ -254,10 +285,6 @@ class PropertyMutationApplier
             $record->settled_at = $cancelled->settled_at;
             $record->settled_by_type = $cancelled->settled_by_type;
             $record->settled_by_id = $cancelled->settled_by_id;
-
-            if ($this->validator->carriesRatePerMille($cancelled, $line)) {
-                $record->rate_per_mille = $cancelled->rate_per_mille;
-            }
         }
 
         $record->property()->associate($property);

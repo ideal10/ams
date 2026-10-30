@@ -171,9 +171,10 @@ The queued `SyncPropertyTaxLiquidation` job calls
 `FinancieroPropertyTaxLiquidation` (upsert, then state `S`/`P`/`N`) when an
 invoice is created, paid or unpaid (`PaymentReconciliationService`), annulled,
 restored or deleted (staff UI, financiero's annulment call,
-`treasury:annul-expired-invoices`). Only `Invoice` is mirrored; authorized
-invoices and agreements have independent consecutive series that would collide
-on `idpredial`.
+`treasury:annul-expired-invoices`). Only `Invoice` is mirrored. `AuthorizedInvoice`
+now shares `Invoice`'s consecutive series (see `HasConsecutive::nextConsecutive()`'s
+`$siblings` param), so the two no longer collide on `idpredial`; `Agreement` still
+has its own independent series and is not mirrored at all.
 
 It exists only because `teso-recibocaja.php`, the `*-recibocaja-reflejar*` /
 `presu-reflejarrecibosmasivo.php` pages and `ReconocimientoLiquidacionModel`

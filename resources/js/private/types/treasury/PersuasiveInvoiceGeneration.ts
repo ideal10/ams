@@ -1,7 +1,17 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { BackgroundJobState } from '@/private/types/BackgroundJobState';
 
-export type PersuasiveInvoiceGenerationState = 'pending' | 'processing' | 'completed' | 'failed';
+export type MassGenerationState = BackgroundJobState;
+
+export type PersuasiveInvoiceGenerationState = MassGenerationState;
+
+export type MassGenerationLogEntry = {
+    type: 'success' | 'error' | 'skipped';
+    cadastral_code: string;
+    message: string;
+    timestamp: string;
+};
 
 export type PersuasiveInvoiceGeneration = {
     id?: string;
@@ -16,10 +26,5 @@ export type PersuasiveInvoiceGeneration = {
     folder?: string | null;
     total_count?: number;
     processed_count?: number;
-    log_entries?: Array<{
-        type: 'success' | 'error' | 'skipped';
-        cadastral_code: string;
-        message: string;
-        timestamp: string;
-    }> | null;
+    log_entries?: Array<MassGenerationLogEntry> | null;
 } & Timestamps & SoftDeletes;

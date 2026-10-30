@@ -24,7 +24,7 @@ class PropertyMutationLineFactory extends Factory
         return [
             'mutation_id' => PropertyMutationFactory::new(),
             'position' => 1,
-            'operation' => PropertyMutationOperation::CANCEL_INSCRIBE,
+            'operation' => PropertyMutationOperation::INSCRIBE,
             'cadastral_code' => $this->faker->numerify('#########################'),
             'fiscal_year' => now()->year,
             'address' => $this->faker->streetAddress(),

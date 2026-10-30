@@ -93,7 +93,7 @@ class PersuasiveInvoiceGenerationController extends Controller
 
     public function regenerate(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
     {
-        if (! in_array($persuasiveInvoiceGeneration->state, ['completed', 'failed'], true)) {
+        if (! in_array($persuasiveInvoiceGeneration->state, ['completed', 'completed_with_errors', 'failed'], true)) {
             return redirect()->back()->withErrors(['regenerate' => 'This generation cannot be regenerated while it is pending or processing.']);
         }
 

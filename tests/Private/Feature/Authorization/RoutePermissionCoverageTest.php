@@ -28,7 +28,8 @@ class RoutePermissionCoverageTest extends TestCase
         $unmapped = array_values(array_filter(
             $this->guardedRouteNames(),
             fn (string $name): bool => RoutePermissionMap::for($name) === null
-                && ! in_array($name, RoutePermissionMap::OPEN_ROUTES, true),
+                && ! in_array($name, RoutePermissionMap::OPEN_ROUTES, true)
+                && ! in_array($name, RoutePermissionMap::MODULE_INDEX_ROUTES, true),
         ));
 
         $this->assertSame([], $unmapped, 'Routes missing from RoutePermissionMap');

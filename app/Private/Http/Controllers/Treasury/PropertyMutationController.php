@@ -91,6 +91,11 @@ class PropertyMutationController extends Controller
             'lines.effects.subject', 'issues',
         ]);
 
+        // Once applied, what a year held is what its Cancela line removed; an Inscribe line shows its pair's.
+        $cancelLines = $mutation->lines
+            ->where('operation', PropertyMutationOperation::CANCEL)
+            ->keyBy(fn (PropertyMutationLine $line): string => $this->validator->yearKey($line));
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'mutation' => [
                 ...$mutation->only([
@@ -109,7 +114,7 @@ class PropertyMutationController extends Controller
                 'economic_destination' => $line->economic_destination?->only(['id', 'name']),
                 'before' => $mutation->isDraft()
                     ? $this->lookup->current($line->cadastral_code, $line->fiscal_year)
-                    : $this->lookup->cancelled($line),
+                    : $this->lookup->cancelled($cancelLines->get($this->validator->yearKey($line)) ?? $line),
                 'effects' => $line->effects->map(fn (PropertyMutationEffect $effect): array => [
                     'id' => $effect->id,
                     'action' => $effect->action->value,
@@ -273,6 +278,7 @@ class PropertyMutationController extends Controller
             'square_meters' => $line->square_meters,
             'built_area' => $line->built_area,
             'stratum' => $line->stratum,
+            'rate_per_mille' => $line->rate_per_mille,
             'property_type_id' => $line->property_type_id,
             'economic_destination_code' => $line->economic_destination_code,
             'economic_destination_id' => $line->economic_destination_id,

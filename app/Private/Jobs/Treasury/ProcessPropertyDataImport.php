@@ -75,7 +75,12 @@ class ProcessPropertyDataImport implements ShouldBeUnique, ShouldQueue
 
         fclose($handle);
 
-        $result->forceFill(['status' => 'completed', 'finished_at' => now()])->save();
+        $hasErrors = $result->details()->whereNotNull('exception')->exists();
+
+        $result->forceFill([
+            'status' => $hasErrors ? 'completed_with_errors' : 'completed',
+            'finished_at' => now(),
+        ])->save();
     }
 
     protected function processLine(
