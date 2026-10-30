@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { usePoll } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { router, usePoll } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import StatusBadge from '@/private/components/status/StatusBadge.vue';
+import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
+import FilterField from '@/private/components/filters/FilterField.vue';
+import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
+import { SEARCH_DEBOUNCE_MS } from '@/private/composables/useTableState';
 import { file as downloadFile } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyDataImportResultController';
 import { formatDate } from '@/private/formatting';
+import type { BackgroundJobState } from '@/private/types/BackgroundJobState';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 interface Detail {
@@ -20,11 +25,13 @@ interface Detail {
     stratum: string | null;
 }
 
+type DetailFilter = 'none' | 'all' | 'ok' | 'error';
+
 const props = defineProps<{
     import: {
         id: number;
         readable_type: string;
-        status: string;
+        status: BackgroundJobState;
         filename: string;
         exception: string | null;
         finished_at: string | null;
@@ -32,25 +39,51 @@ const props = defineProps<{
     };
     details: LengthAwarePaginator<Detail>;
     error_count: number;
+    detail_counts: Record<Exclude<DetailFilter, 'none'>, number>;
+    filters: { type: DetailFilter; search: string };
 }>();
 
-const statusVariant: Record<string, 'secondary' | 'warning' | 'success' | 'danger'> = {
-    pending: 'secondary',
-    processing: 'warning',
-    completed: 'success',
-    failed: 'danger',
-};
+const isRunning = computed(() => props.import.status === 'pending' || props.import.status === 'processing');
 
-const statusLabel: Record<string, string> = {
-    pending: 'Pendiente',
-    processing: 'Procesando',
-    completed: 'Completado',
-    failed: 'Error',
-};
+const { stop: stopPolling } = usePoll(4000, { only: ['import', 'details', 'error_count', 'detail_counts', 'filters'] }, { autoStart: isRunning.value });
 
-if (props.import.status === 'pending' || props.import.status === 'processing') {
-    usePoll(4000, { only: ['import', 'details', 'error_count'] });
+watch(isRunning, (running) => {
+    if (!running) {
+        stopPolling();
+    }
+});
+
+/** Reload the details keeping the other query params; leaving `type` out lets the server pick the default for the current status. */
+function reloadDetails(changes: Record<string, string | undefined>) {
+    const query = Object.fromEntries(new URLSearchParams(window.location.search));
+
+    router.reload({ data: { ...query, ...changes, page: undefined } });
 }
+
+const typeFilter = computed({
+    get: () => props.filters.type,
+    set: (type: DetailFilter) => reloadDetails({ type }),
+});
+
+const search = ref<string | undefined>(props.filters.search || undefined);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(search, (value) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => reloadDetails({ search: value }), SEARCH_DEBOUNCE_MS);
+});
+
+onBeforeUnmount(() => clearTimeout(searchTimer));
+
+const emptyMessage = computed(() => {
+    if (props.filters.type === 'none') {
+        return 'Selecciona un tipo de registro para ver el detalle.';
+    }
+
+    return isRunning.value
+        ? 'Esta importación aún no tiene registros procesados.'
+        : 'Ajusta la búsqueda o el filtro de tipo.';
+});
 </script>
 
 <template>
@@ -64,10 +97,7 @@ if (props.import.status === 'pending' || props.import.status === 'processing') {
                 <span>
                     <a :href="downloadFile(props.import.id).url">{{ props.import.filename }}</a>
                 </span>
-                <StatusBadge
-                    :label="statusLabel[props.import.status ?? 'pending']"
-                    :variant="statusVariant[props.import.status ?? 'pending']"
-                ></StatusBadge>
+                <BackgroundJobStateBadge :state="props.import.status"></BackgroundJobStateBadge>
             </div>
             <div class="card-body">
                 <dl class="row mb-0">
@@ -83,12 +113,35 @@ if (props.import.status === 'pending' || props.import.status === 'processing') {
             </div>
         </div>
 
+        <div v-if="props.import.status === 'completed_with_errors'" class="alert alert-warning">
+            Importación completada con {{ error_count }} {{ error_count === 1 ? 'línea' : 'líneas' }} con error. Revise el detalle.
+        </div>
+
         <div v-if="props.import.exception" class="alert alert-danger">{{ props.import.exception }}</div>
+
+        <ResourceFilters id="detail-filters">
+            <FilterField
+                id="detail-filter-search"
+                v-model="search"
+                label="Buscar"
+                type="search"
+                placeholder="Línea, código catastral, propietario, documento o error"
+            ></FilterField>
+            <div class="col-12 col-sm-auto">
+                <label class="field-label" for="detail-filter-type">Tipo</label>
+                <select id="detail-filter-type" v-model="typeFilter" class="form-select form-select-sm">
+                    <option value="none">Ninguno</option>
+                    <option value="all">Todos ({{ detail_counts.all }})</option>
+                    <option value="ok">OK ({{ detail_counts.ok }})</option>
+                    <option value="error">Errores ({{ detail_counts.error }})</option>
+                </select>
+            </div>
+        </ResourceFilters>
 
         <ResourceTable
             :paginator="details"
-            empty-title="Sin registros"
-            empty-message="Esta importación aún no tiene registros procesados."
+            empty-title="Sin registros para mostrar."
+            :empty-message="emptyMessage"
         >
             <template #headers>
                 <th>Línea</th>

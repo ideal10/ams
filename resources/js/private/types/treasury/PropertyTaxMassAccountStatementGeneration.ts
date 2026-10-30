@@ -1,6 +1,6 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { MassGenerationState } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
+import type { MassGenerationLogEntry, MassGenerationState } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 
 export type PropertyTaxMassAccountStatementGeneration = {
     id?: string;
@@ -14,10 +14,5 @@ export type PropertyTaxMassAccountStatementGeneration = {
     path?: string | null;
     total_count?: number;
     processed_count?: number;
-    log_entries?: Array<{
-        type: 'success' | 'error';
-        cadastral_code: string;
-        message: string;
-        timestamp: string;
-    }> | null;
+    log_entries?: Array<MassGenerationLogEntry> | null;
 } & Timestamps & SoftDeletes;
