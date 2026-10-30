@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Private\Enums\Treasury\PropertyDataImportType;
 use App\Private\Jobs\Treasury\ProcessPropertyDataImport;
 use App\Private\Models\Treasury\PropertyDataImportResult;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,11 @@ class PropertyDataImportResultController extends Controller
     protected const INERTIA_PREFIX = 'treasury/property-data-imports';
 
     protected const ROUTE_PREFIX = 'private.treasury.property_data_imports';
+
+    /**
+     * @var list<string>
+     */
+    private const DETAIL_FILTERS = ['none', 'all', 'ok', 'error'];
 
     public function index(): Response
     {
@@ -65,15 +71,43 @@ class PropertyDataImportResultController extends Controller
         return redirect()->route(static::ROUTE_PREFIX.'.show', $importResult);
     }
 
-    public function show(PropertyDataImportResult $importResult): Response
+    public function show(Request $request, PropertyDataImportResult $importResult): Response
     {
+        $detailFilter = in_array($request->query('type'), self::DETAIL_FILTERS, true)
+            ? $request->query('type')
+            : $importResult->defaultDetailFilter();
+        $search = trim($request->string('search')->toString());
+
+        $details = $importResult->details()
+            ->when($detailFilter === 'none', fn (Builder $query) => $query->whereRaw('1 = 0'))
+            ->when($detailFilter === 'ok', fn (Builder $query) => $query->whereNull('exception'))
+            ->when($detailFilter === 'error', fn (Builder $query) => $query->whereNotNull('exception'))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where('cadastral_code', 'like', "%{$search}%")
+                ->orWhere('owner_name', 'like', "%{$search}%")
+                ->orWhere('document', 'like', "%{$search}%")
+                ->orWhere('exception', 'like', "%{$search}%")
+                ->when(ctype_digit($search), fn (Builder $query) => $query->orWhere('line', (int) $search))))
+            ->orderBy('line')
+            ->paginate(50)
+            ->withQueryString();
+
+        $errorCount = $importResult->details()->whereNotNull('exception')->count();
+        $totalCount = $importResult->details()->count();
+
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'import' => $importResult,
-            'details' => $importResult->details()
-                ->orderBy('line')
-                ->paginate(50)
-                ->withQueryString(),
-            'error_count' => $importResult->details()->whereNotNull('exception')->count(),
+            'details' => $details,
+            'error_count' => $errorCount,
+            'detail_counts' => [
+                'all' => $totalCount,
+                'ok' => $totalCount - $errorCount,
+                'error' => $errorCount,
+            ],
+            'filters' => [
+                'type' => $detailFilter,
+                'search' => $search,
+            ],
         ]);
     }
 

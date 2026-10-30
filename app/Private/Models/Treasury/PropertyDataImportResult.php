@@ -55,6 +55,20 @@ class PropertyDataImportResult extends Model
         );
     }
 
+    /**
+     * Which detail lines the import page shows when the user has not picked a
+     * filter: everything while it runs, nothing once it finished cleanly, and
+     * only the failed lines when it finished with errors or failed.
+     */
+    public function defaultDetailFilter(): string
+    {
+        return match ($this->status) {
+            'completed' => 'none',
+            'completed_with_errors', 'failed' => 'error',
+            default => 'all',
+        };
+    }
+
     public function details(): HasMany
     {
         return $this->hasMany(PropertyDataImportResultDetail::class, 'import_result_id');

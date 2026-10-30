@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\TenantTestCase;
 
 class PropertyDataImportControllerTest extends TenantTestCase
@@ -90,5 +91,93 @@ class PropertyDataImportControllerTest extends TenantTestCase
             ->component('treasury/property-data-imports/Show')
             ->has('details.data', 1)
         );
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     */
+    private function showImport(PropertyDataImportResult $result, array $query = []): TestResponse
+    {
+        return $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_data_imports.show', ['importResult' => $result, ...$query]))
+            ->assertOk();
+    }
+
+    private function importWithDetails(string $status): PropertyDataImportResult
+    {
+        $result = PropertyDataImportResult::create(['type' => 'igac_r1', 'file' => 'x', 'filename' => 'x.txt']);
+        $result->forceFill(['status' => $status])->save();
+        $result->details()->create(['line' => 1, 'cadastral_code' => 'AAA111', 'owner_name' => 'JUAN PEREZ']);
+        $result->details()->create(['line' => 2, 'cadastral_code' => 'BBB222', 'owner_name' => 'ANA GOMEZ']);
+        $result->details()->create(['line' => 3, 'exception' => 'Longitud de línea inválida: 9']);
+
+        return $result;
+    }
+
+    public function test_show_lists_every_line_while_the_import_is_processing(): void
+    {
+        $this->showImport($this->importWithDetails('processing'))
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.type', 'all')
+                ->has('details.data', 3)
+                ->where('detail_counts', ['all' => 3, 'ok' => 2, 'error' => 1])
+            );
+    }
+
+    public function test_show_lists_nothing_by_default_once_completed(): void
+    {
+        $this->showImport($this->importWithDetails('completed'))
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.type', 'none')
+                ->has('details.data', 0)
+            );
+    }
+
+    public function test_show_lists_only_errors_by_default_when_completed_with_errors(): void
+    {
+        $this->showImport($this->importWithDetails('completed_with_errors'))
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.type', 'error')
+                ->has('details.data', 1)
+                ->where('details.data.0.line', 3)
+            );
+    }
+
+    public function test_show_lists_only_errors_by_default_when_failed(): void
+    {
+        $this->showImport($this->importWithDetails('failed'))
+            ->assertInertia(fn ($page) => $page->where('filters.type', 'error'));
+    }
+
+    public function test_show_applies_an_explicit_type_filter(): void
+    {
+        $this->showImport($this->importWithDetails('completed'), ['type' => 'ok'])
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.type', 'ok')
+                ->has('details.data', 2)
+            );
+    }
+
+    public function test_show_falls_back_to_the_default_for_an_unknown_type(): void
+    {
+        $this->showImport($this->importWithDetails('completed'), ['type' => 'bogus'])
+            ->assertInertia(fn ($page) => $page->where('filters.type', 'none'));
+    }
+
+    public function test_show_searches_by_cadastral_code_owner_message_or_line(): void
+    {
+        $result = $this->importWithDetails('completed');
+
+        $this->showImport($result, ['type' => 'all', 'search' => 'bbb'])
+            ->assertInertia(fn ($page) => $page->has('details.data', 1)->where('details.data.0.line', 2));
+
+        $this->showImport($result, ['type' => 'all', 'search' => 'perez'])
+            ->assertInertia(fn ($page) => $page->has('details.data', 1)->where('details.data.0.line', 1));
+
+        $this->showImport($result, ['type' => 'all', 'search' => 'Longitud'])
+            ->assertInertia(fn ($page) => $page->has('details.data', 1)->where('details.data.0.line', 3));
+
+        $this->showImport($result, ['type' => 'all', 'search' => '3'])
+            ->assertInertia(fn ($page) => $page->has('details.data', 1)->where('details.data.0.line', 3));
     }
 }
