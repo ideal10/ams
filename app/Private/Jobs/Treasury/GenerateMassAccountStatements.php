@@ -111,6 +111,14 @@ class GenerateMassAccountStatements implements ShouldBeUnique, ShouldQueue
                     'message' => $e->getMessage(),
                     'timestamp' => now()->toIso8601String(),
                 ];
+            } catch (Throwable $e) {
+                $errors++;
+                $log[] = [
+                    'type' => 'error',
+                    'cadastral_code' => $property->cadastral_code,
+                    'message' => $e->getMessage(),
+                    'timestamp' => now()->toIso8601String(),
+                ];
             }
 
             $i++;
@@ -124,7 +132,7 @@ class GenerateMassAccountStatements implements ShouldBeUnique, ShouldQueue
         $exportPath = (new MassAccountStatementExport)->generate($batch);
 
         $batch->update([
-            'state' => $errors === 0 ? 'completed' : 'failed',
+            'state' => $errors === 0 ? 'completed' : 'completed_with_errors',
             'log_entries' => $log,
             'path' => $exportPath,
         ]);

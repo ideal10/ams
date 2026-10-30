@@ -195,7 +195,7 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $generation->refresh();
 
         // Batch reaches a terminal state with output preserved, instead of aborting wholesale.
-        $this->assertEquals('failed', $generation->state);
+        $this->assertEquals('completed_with_errors', $generation->state);
         $this->assertNotNull($generation->folder);
         $this->assertEquals(1, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
 

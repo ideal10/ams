@@ -204,7 +204,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
         }
 
         $batch->update([
-            'state' => $errors === 0 ? 'completed' : 'failed',
+            'state' => $errors === 0 ? 'completed' : 'completed_with_errors',
             'log_entries' => $log,
             'folder' => $savedFolder,
         ]);

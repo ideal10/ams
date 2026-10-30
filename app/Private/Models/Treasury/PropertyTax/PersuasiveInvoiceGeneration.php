@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
  * @property string $id
  * @property string|null $name
  * @property int $from_consecutive Starting consecutive number for this generation's invoices
- * @property string $state pending|processing|completed|failed
+ * @property string $state pending|processing|completed|completed_with_errors|failed
  * @property float|null $minimum_debt
  * @property float|null $maximum_debt
  * @property int|null $from_year
