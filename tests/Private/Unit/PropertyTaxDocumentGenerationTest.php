@@ -16,15 +16,12 @@ use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
 class PropertyTaxDocumentGenerationTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_can_generate_invoice_for_property(): void
     {
         $property = PropertyFactory::new()
@@ -222,12 +219,20 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
-        Statute::create([
+        $oldStatute = Statute::create([
             'name' => 'Old statute',
             'applies_from_year' => 2020,
             'applies_to_year' => 2025,
             'administrative_charge' => 300.00,
         ]);
+
+        Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false,
+            'has_interest' => false,
+            'has_interest_discount' => false,
+            'statute_id' => $oldStatute->id,
+        ])->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         $newStatute = Statute::create([
             'name' => 'New statute',

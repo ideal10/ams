@@ -1849,7 +1849,7 @@ class TreasuryCalculationTest extends TenantTestCase
             'paid_at' => null,
         ]);
 
-        StatuteFactory::new()->create([
+        $statute = StatuteFactory::new()->create([
             'applies_from_year' => 2020,
             'applies_to_year' => null,
             'applies_from_month' => 1,
@@ -1857,6 +1857,12 @@ class TreasuryCalculationTest extends TenantTestCase
             'interest_start_year' => null,
             'interest_start_month' => 5,
         ]);
+
+        Concept::create([
+            'type' => 'property',
+            'has_incentive_discount' => false, 'has_interest' => true, 'has_interest_discount' => false,
+            'statute_id' => $statute->id,
+        ])->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 5, 'late_rate' => 1.5, 'current_rate' => 0]);
 
