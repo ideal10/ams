@@ -60,7 +60,7 @@ class NavigationBuilderTest extends TenantTestCase
         $items = $this->treasuryItemsFor(PrivateUser::factory()->create());
 
         $this->assertSame(
-            ['home', 'properties', 'documents', 'administrative_acts', 'processes', 'settings'],
+            ['home', 'properties', 'documents', 'administrative_acts', 'processes', 'ica_tax', 'settings'],
             array_column($items, 'key'),
         );
         $this->assertSame('Inicio', $items[0]['label']);
@@ -74,6 +74,11 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame(
             ['forgiveness', 'exemptions', 'divider', 'property_mutations'],
             array_column($items[3]['children'], 'key'),
+        );
+        $this->assertSame('Industria y Comercio', $items[5]['label']);
+        $this->assertSame(
+            ['ica_declarations', 'divider', 'ica_economic_activities', 'ica_concepts', 'ica_sanctions'],
+            array_column($items[5]['children'], 'key'),
         );
     }
 
