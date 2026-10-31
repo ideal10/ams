@@ -34,7 +34,12 @@ class FinancieroBridgeTest extends TestCase
         $id = (string) Str::ulid();
         $this->tenantIds[] = $id;
 
-        return Tenant::create(['id' => $id, 'name' => 'Bridge Tenant'] + $data);
+        $tenant = Tenant::create(['id' => $id, 'name' => 'Bridge Tenant'] + $data);
+
+        // Financiero identifies the tenant by its domain's first label.
+        $tenant->domains()->create(['domain' => strtolower($id).'.localhost']);
+
+        return $tenant;
     }
 
     private function actAsAdmin(): void
