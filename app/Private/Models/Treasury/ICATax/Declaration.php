@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\ICATax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Enums\Treasury\ICATax\DeclarationCalculationMode;
 use Carbon\CarbonInterface;
@@ -61,7 +62,7 @@ use Money\Money;
  */
 class Declaration extends Model
 {
-    use HasFactory, HasUlids, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, SoftDeletes;
 
     protected $table = 'ica_tax_declarations';
 

@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\ICATax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Traits\HasActiveState;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class EconomicActivity extends Model
 {
-    use HasActiveState, HasFactory;
+    use AuditsChanges, HasActiveState, HasFactory;
 
     protected $table = 'ica_tax_economic_activities';
 

@@ -2,6 +2,7 @@
 
 namespace App\Private\Models\Treasury\ICATax;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Private\Enums\Treasury\ICATax\ConceptType;
 use App\Traits\HasActiveState;
 use App\Traits\InYearRangeScope;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Concept extends Model
 {
-    use HasActiveState, HasFactory, InYearRangeScope;
+    use AuditsChanges, HasActiveState, HasFactory, InYearRangeScope;
 
     protected $table = 'ica_tax_concepts';
 
