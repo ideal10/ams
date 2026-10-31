@@ -17,7 +17,6 @@ use App\Private\Services\Treasury\EcollectElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Public\Http\Controllers\Page\ElectronicPaymentController;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -25,8 +24,6 @@ use Tests\TenantTestCase;
 
 class ElectronicPaymentTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function makePropertyWithStatute(): mixed
     {
         $property = PropertyFactory::new()
@@ -501,7 +498,8 @@ class ElectronicPaymentTest extends TenantTestCase
             'status' => TransactionStatus::PROCESSING->value,
         ]);
 
-        // Unlike eCollect, initiating a Wompi payment never calls out to Wompi.
-        Http::assertNothingSent();
+        // Unlike eCollect, initiating a Wompi payment never calls out to Wompi
+        // (the invoice still syncs with Financiero, which is not the provider).
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'wompi.co'));
     }
 }
