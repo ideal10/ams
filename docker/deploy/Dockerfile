@@ -5,7 +5,7 @@
 #             and Vite assets are built when the container boots, from that
 #             environment's runtime variables, so the image carries no
 #             per-environment configuration.
-#   schedule  PHP CLI only: runs the scheduler.
+#   schedule  PHP CLI only: runs migrations on boot, then the scheduler.
 #             Exactly one per environment.
 #
 # Nothing in this file reads an .env: the same digest is promoted from staging

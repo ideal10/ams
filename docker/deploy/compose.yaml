@@ -57,7 +57,8 @@ services:
         image: ghcr.io/ideal10/ams-schedule:${AMS_TAG:-staging}
         environment:
             <<: *ams-environment
-        # Exactly one: it runs the scheduler.
+            RUN_MIGRATIONS: "true"
+        # Exactly one: it runs the migrations and the scheduler.
         deploy:
             replicas: 1
         volumes:
