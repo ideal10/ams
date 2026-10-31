@@ -2,6 +2,7 @@
 
 use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Exceptions\TranslatableException;
+use App\Http\Controllers\HealthCheckController;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
@@ -20,6 +21,8 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
+        PreventRequestsDuringMaintenance::except('/up');
+
         Authenticate::redirectUsing(function (Request $request) {
             if (str_starts_with($request->path(), 'admin')) {
                 return route('admin.login');
@@ -101,9 +104,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withRouting(
         commands: __DIR__.'/../routes/console.php',
-        health: '/up',
         using: function () {
             $centralDomains = config('tenancy.central_domains', []);
+
+            // Health check on every host, without middleware groups.
+
+            Route::get('/up', HealthCheckController::class)->name('health');
 
             // Admin
 
