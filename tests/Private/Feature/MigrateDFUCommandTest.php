@@ -2715,7 +2715,9 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertNotNull($invoice);
         $this->assertNotNull($invoice->due_date, 'due_date should be resolver-computed when pague_hasta is null');
 
-        // Resolver: min(fiscalYears)=2022 < now->year=2026 → prior debt path: due = now() + 0 days
-        $this->assertSame(now()->toDateString(), substr($invoice->due_date, 0, 10));
+        // Resolver: min(fiscalYears)=2022 < now->year=2026 → prior debt path: due = end of today
+        // in the user timezone, stored in UTC (which can already be tomorrow's date).
+        $expected = now()->setTimezone(config('app.user_timezone'))->endOfDay()->utc()->toDateString();
+        $this->assertSame($expected, substr($invoice->due_date, 0, 10));
     }
 }
