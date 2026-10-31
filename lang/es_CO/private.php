@@ -161,6 +161,11 @@ return [
             'users' => 'Usuarios',
             'activity_log' => 'Registro de auditoría',
         ],
+            'ica_tax' => 'Industria y comercio',
+            'ica_declarations' => 'Declaraciones de ICA',
+            'ica_economic_activities' => 'Actividades económicas de ICA',
+            'ica_concepts' => 'Conceptos de ICA',
+            'ica_sanctions' => 'Sanciones de ICA',
 
         'modules' => [
             'treasury' => 'Tesorería',

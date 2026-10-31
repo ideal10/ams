@@ -128,6 +128,15 @@ class RoutePermissionMap
                 $t.'property_tax_settings.persuasive_invoice_template.update' => Permission::PersuasiveInvoiceTemplateManage,
             ],
 
+            [
+                $t.'ica_tax.index' => Permission::IcaTaxAccess,
+                $t.'ica_tax.taxpayers.search' => Permission::IcaDeclarationsView,
+            ],
+            self::resource($t.'ica_tax.declarations', Permission::IcaDeclarationsView, Permission::IcaDeclarationsCreate, ['index', 'show'], ['create', 'store']),
+            self::icaSettings('economic_activities', Permission::IcaEconomicActivitiesView, Permission::IcaEconomicActivitiesManage),
+            self::icaSettings('concepts', Permission::IcaConceptsView, Permission::IcaConceptsManage),
+            self::icaSettings('sanctions', Permission::IcaSanctionsView, Permission::IcaSanctionsManage),
+
             self::resource('private.authorization.roles', Permission::RolesView, Permission::RolesManage, ['index'], ['create', 'store', 'edit', 'update', 'destroy']),
             self::resource('private.authorization.users', Permission::UsersView, Permission::UsersAssignRoles, ['index'], ['update']),
 
@@ -227,6 +236,23 @@ class RoutePermissionMap
         }
 
         return $map;
+    }
+
+    /**
+     * An ICA tax settings resource: index needs view, everything else (the
+     * routes have no `show`) needs manage.
+     *
+     * @return array<string, Permission>
+     */
+    private static function icaSettings(string $resource, Permission $view, Permission $manage): array
+    {
+        return self::resource(
+            self::TREASURY.'ica_tax_settings.'.$resource,
+            $view,
+            $manage,
+            ['index'],
+            ['create', 'store', 'edit', 'update', 'destroy', 'active_toggle'],
+        );
     }
 
     /**
