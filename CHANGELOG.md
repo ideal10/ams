@@ -2,6 +2,16 @@
 
 All notable changes per tag. Versions follow semver (0.x.y).
 
+## [Unreleased]
+
+ci: build once, promote by tag, on a load-balanced topology
+
+- Two images per commit: `ams-app` (FrankenPHP and queue workers under supervisord, replicated behind the load balancer) and `ams-schedule` (migrations, then the scheduler; exactly one).
+- Wayfinder routes and Vite assets built on app node boot from runtime variables; `.env.build` and the per-environment env files removed.
+- Deploy workflow: main builds `sha-<commit>` images and deploys staging; a `v*` tag promotes the same digests to production; manual runs roll back or preview branches. Replaces the `staging` branch workflow.
+- Central and tenant migrations run on schedule node boot; scheduled commands run on one server.
+- `/up` health check now served (it was silently dropped by `withRouting(using:)`).
+
 ## [0.2.29] - 2026-10-30
 
 feat(private): per-module navbars, dashboard and background job logs

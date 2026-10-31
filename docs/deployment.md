@@ -1,24 +1,32 @@
 # Deployment
 
-AMS uses a FrankenPHP Docker image and requires three long-running processes:
-**web**, **queue worker**, and **scheduler**. All three run from the same image
-with different entrypoints. This document covers general deployment and includes
-Coolify-specific guidance where it differs from the defaults.
+AMS ships as two Docker images built from the same commit:
+
+- **app node** (`ghcr.io/ideal10/ams-app`): the FrankenPHP web server and the
+  queue workers under supervisord. Run it as N replicas behind the load
+  balancer.
+- **schedule node** (`ghcr.io/ideal10/ams-schedule`): runs migrations on boot,
+  then the scheduler. Run exactly one per environment.
+
+This document covers general deployment and includes Coolify-specific guidance
+where it differs from the defaults.
 
 ---
 
 ## Image Overview
 
-The production Dockerfile lives at `docker/deploy/Dockerfile`. It is a
-multi-stage build:
+The production Dockerfile lives at `docker/deploy/Dockerfile`. One multi-stage
+build produces both images:
 
-1. **vendor stage** (`php:8.5-fpm-alpine`): installs PHP extensions, Composer
-   dependencies, runs `php artisan wayfinder:generate`, installs Node/npm,
-   builds frontend assets with `npm run build`.
-2. **final stage** (`dunglas/frankenphp:php8.5-alpine`): copies vendor and
-   built assets from stage 1, copies source code, caches views with
-   `php artisan view:cache`, installs WeasyPrint and Puppeteer/Chromium for
-   PDF generation.
+1. **php-cli** (`php:8.5-cli-alpine`): PHP extensions shared by the build and
+   the schedule node.
+2. **vendor**: `composer install --no-dev` and an optimized autoloader.
+3. **node-modules** (`node:22-alpine`): `npm ci`.
+4. **app** target (`dunglas/frankenphp:php8.5-alpine`): source, `vendor/`,
+   `node_modules/`, supervisord, WeasyPrint and Puppeteer/Chromium for PDF
+   generation.
+5. **schedule** target (`php-cli`): source and `vendor/` only, no web server
+   and no Node.
 
 The web server is **Caddy** bundled in FrankenPHP
 (`docker/deploy/Caddyfile`). `auto_https off` is set — TLS termination is
@@ -26,37 +34,22 @@ expected at the reverse-proxy layer (Coolify, Traefik, Nginx, etc.).
 
 ---
 
-## Build-Time Environment (`.env.build`)
+## Frontend Build on Boot
 
-The Docker build process needs a `.env` file **at build time** for Vite and
-Wayfinder generation. This is not the runtime `.env`.
+The images carry **no per-environment configuration**: there is no `.env` at
+build time. Wayfinder bakes the central domain into the admin route URLs and
+Vite inlines every `VITE_*` value, so an app node builds both when it starts,
+from that environment's runtime variables:
 
-Create `docker/deploy/environments/.env.build` (or configure the build arg in
-your CI pipeline) with the variables Vite needs to embed in the JS bundle:
+1. `php artisan wayfinder:generate`
+2. `npm run build` (dependencies are already in the image; nothing is
+   installed at boot)
 
-```env
-APP_NAME=AMS
-APP_ENV=production
-APP_URL=https://ams.example.com
-APP_DOMAIN=ams.example.com
-
-PUSHER_APP_KEY=your_key_here
-PUSHER_HOST=ams.example.com
-PUSHER_PORT=6001
-PUSHER_SCHEME=http
-PUSHER_APP_CLUSTER=
-
-VITE_APP_NAME="${APP_NAME}"
-VITE_PUSHER_APP_KEY="${PUSHER_APP_KEY}"
-VITE_PUSHER_HOST="${PUSHER_HOST}"
-VITE_PUSHER_PORT="${PUSHER_PORT}"
-VITE_PUSHER_SCHEME="${PUSHER_SCHEME}"
-VITE_PUSHER_APP_CLUSTER="${PUSHER_APP_CLUSTER}"
-```
-
-The staging and production environment templates live in
-`docker/deploy/environments/`. **Do not commit real secrets** — use Coolify
-environment variable injection or a secrets manager instead.
+The web server starts only after the build, so a node passes its health check
+only once its assets exist. Every replica of a commit builds the same files
+with the same hashes, so a page served by one node can load its assets from
+another. This is what lets the exact digest tested on staging be promoted to
+production (see [Release Flow](#release-flow)).
 
 ---
 
@@ -83,14 +76,32 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 | `REDIS_HOST` | Valkey/Redis host |
 | `REDIS_PASSWORD` | Redis auth (if configured) |
 | `REDIS_PORT` | `6379` |
+| `CACHE_DRIVER` | `redis` — every app replica must see the same cache |
+| `SESSION_DRIVER` | `redis` — a request can land on any replica |
+| `QUEUE_CONNECTION` | `redis` — any replica's worker can take a job |
 
-### Strongly Recommended for Production
+### Node Settings
+
+| Variable | Node | Notes |
+|---|---|---|
+| `RUN_MIGRATIONS` | schedule | `true` runs `migrate --force` and `tenants:migrate --force` before the scheduler starts. Never set it on app nodes. |
+| `QUEUE_WORKERS` | app | Queue worker processes per replica, default `1` |
+
+### Frontend (read by the boot build)
+
+| Variable | Value |
+|---|---|
+| `VITE_APP_NAME` | Usually `${APP_NAME}` |
+| `VITE_PUSHER_APP_KEY` | `${PUSHER_APP_KEY}` |
+| `VITE_PUSHER_HOST` | Public Soketi host, as the browser reaches it |
+| `VITE_PUSHER_PORT` | `${PUSHER_PORT}` |
+| `VITE_PUSHER_SCHEME` | `${PUSHER_SCHEME}` |
+| `VITE_PUSHER_APP_CLUSTER` | `${PUSHER_APP_CLUSTER}` |
+
+### Recommended
 
 | Variable | Recommended value |
 |---|---|
-| `CACHE_DRIVER` | `redis` |
-| `QUEUE_CONNECTION` | `redis` |
-| `SESSION_DRIVER` | `redis` |
 | `SESSION_LIFETIME` | `120` (minutes) |
 | `LOG_CHANNEL` | `stderr` (Coolify captures stdout/stderr) |
 | `LOG_LEVEL` | `error` |
@@ -154,39 +165,41 @@ if real-time features are active:
 
 ---
 
-## Three Processes
+## Node Types
 
-All three processes use the same Docker image and differ only in their
-entrypoint command. In Coolify, create three services (or use `docker compose`
-with three service definitions).
+| Node | Image | Runs | Replicas |
+|---|---|---|---|
+| App | `ams-app` | supervisord: `web` (FrankenPHP) and `queue` (`queue:work` × `QUEUE_WORKERS`) | N, behind the load balancer |
+| Schedule | `ams-schedule` | migrations (if `RUN_MIGRATIONS=true`), then `schedule:work` | **exactly 1** |
 
-| Process | Entrypoint | Replicas |
-|---|---|---|
-| Web | `/entrypoints/app.sh` | 1+ (scale for load) |
-| Queue worker | `/entrypoints/queue.sh` | 1+ (scale for throughput) |
-| Schedule worker | `/entrypoints/schedule.sh` | **exactly 1** — do not scale |
+Both entrypoints source `docker/deploy/entrypoints/base.sh`, which checks the
+required variables, creates the storage directories and the `public/storage`
+symlink, and rebuilds the config cache. The app node then builds the frontend
+(see [Frontend Build on Boot](#frontend-build-on-boot)) and starts supervisord.
 
-Each entrypoint calls `base.sh` first, which:
+Every scheduled command declares `onOneServer()`, so even a second scheduler
+(a scaled service or an overlapping deploy) cannot run the same command twice
+in one minute. It takes its lock in the shared Redis cache.
 
-1. ensures the working directory is `/app`;
-2. creates the `public/storage` symlink if missing;
-3. runs `php artisan config:clear && php artisan config:cache`.
+`/up` is the health check: `200 {"status":"up"}`, or `500` when a
+`DiagnosingHealth` listener fails. The app image declares it as its Docker
+`HEALTHCHECK`.
 
-The scheduler runs `php artisan schedule:run` on a loop. Only one instance
-should ever run at a time.
+### Coolify — Docker Compose Stack
 
-### Coolify — Multiple Services from One Image
+`docker/deploy/compose.yaml` is the reference stack for one environment. Deploy
+it as a Coolify **Docker Compose** resource:
 
-In Coolify, set up one application with the `docker/deploy/Dockerfile` as the
-build source, then create additional **resource-level** services for queue and
-scheduler using the same image and overriding the start command:
+- `app`: `ghcr.io/ideal10/ams-app:${AMS_TAG}` with `APP_REPLICAS` replicas
+  (Traefik balances requests across them);
+- `schedule`: `ghcr.io/ideal10/ams-schedule:${AMS_TAG}` with
+  `RUN_MIGRATIONS=true`;
+- one `storage` volume mounted at `/app/storage` on both.
 
-- **Web:** no command override (uses Dockerfile `ENTRYPOINT`)
-- **Queue:** override command with `/entrypoints/queue.sh`
-- **Schedule:** override command with `/entrypoints/schedule.sh`
-
-Alternatively, use a Coolify Docker Compose deployment with three services that
-share the same built image.
+`AMS_TAG` is `staging` or `production`, the floating tags CI moves. MariaDB,
+Valkey and Soketi stay the environment's existing services. Soketi is not
+replicated: app nodes only call its HTTP API, so one instance serves any number
+of them.
 
 ---
 
@@ -194,16 +207,13 @@ share the same built image.
 
 ### Central Database
 
-Before first launch, create the central database and run central migrations:
+Before first launch, create the empty central database. The schedule node runs
+the central migrations when it starts (see [Migrations on Deploy](#migrations-on-deploy)).
+
+Then create the initial admin user from an app node:
 
 ```bash
-php artisan migrate --path=database/migrations
-```
-
-Create the initial admin user:
-
-```bash
-php artisan app:create-admin-user
+php artisan app:create-admin-user {name} {username} {password}
 ```
 
 ### Tenant Databases
@@ -221,20 +231,20 @@ Tenant databases follow the naming pattern: `tenant_<ulid>`.
 **Do not create tenant databases manually.** Let the tenancy lifecycle handle
 it to ensure migrations run correctly.
 
-### Migrations After Deploy
+### Migrations on Deploy
 
-After deploying a new release, run:
+The schedule node runs both on every boot when `RUN_MIGRATIONS=true`:
 
 ```bash
-# Central schema
-php artisan migrate --force
-
-# Tenant schemas (runs migrations for all tenants)
-php artisan tenants:migrate --force
+php artisan migrate --force          # central schema
+php artisan tenants:migrate --force  # every tenant schema
 ```
 
-In Coolify, these can be configured as post-deploy hooks or run manually via
-the terminal panel.
+They run on the schedule node because it is the only singleton:
+`tenants:migrate` takes no lock, so replicated app nodes would race each other.
+Staging runs every migration before production does. If a migration fails, the
+container exits instead of starting the scheduler on a half-migrated schema,
+and Coolify reports the failed deploy.
 
 ---
 
@@ -284,13 +294,15 @@ code.
 
 ## Storage
 
-The `storage/` directory must be writable by the web process. In Docker, it is
-inside the container by default.
+`/app/storage` holds uploads, generated documents and each tenant's files
+(stancl's `FilesystemTenancyBootstrapper` suffixes it per tenant). With several
+app replicas, a file written by one node must be readable by the others, so
+mount **one persistent volume at `/app/storage` on every app replica and on the
+schedule node**. On boot, `base.sh` creates the directories Laravel expects
+inside it and the `public/storage` symlink.
 
-For persistent uploads across container restarts, mount a volume at
-`/app/storage/app`. In Coolify, add a persistent volume for that path.
-
-The entrypoint automatically creates the `public/storage` symlink on startup.
+A shared volume assumes all nodes run on one Coolify host. Spreading nodes
+across hosts would require moving uploads to S3-compatible storage.
 
 ---
 
@@ -335,11 +347,12 @@ After every production deploy:
 - [ ] Confirm `APP_ENV=production` and `APP_DEBUG=false`.
 - [ ] Confirm `APP_DOMAIN` matches the actual central domain exactly (no
   trailing slash, no scheme).
-- [ ] Confirm `QUEUE_CONNECTION=redis` and `SESSION_DRIVER=redis`.
-- [ ] Run central migrations: `php artisan migrate --force`.
-- [ ] Run tenant migrations: `php artisan tenants:migrate --force`.
-- [ ] Confirm queue worker process is running.
-- [ ] Confirm scheduler process is running (one instance only).
+- [ ] Confirm `CACHE_DRIVER`, `SESSION_DRIVER` and `QUEUE_CONNECTION` are
+  `redis`.
+- [ ] Confirm the schedule node logged its migrations and is running (one
+  instance only).
+- [ ] Confirm every app replica is healthy (`/up`) and its queue workers are
+  running.
 - [ ] Verify Admin login at `https://APP_DOMAIN/admin/login`.
 - [ ] Verify tenant login at `https://<tenant-subdomain>.APP_DOMAIN/login`.
 - [ ] Verify a PDF download completes (WeasyPrint/DOMPDF both need correct
@@ -350,29 +363,48 @@ After every production deploy:
 
 ## First-Time Setup Sequence
 
-1. Build the Docker image from `docker/deploy/Dockerfile` with the correct
-   `.env.build`.
-2. Start infrastructure (MariaDB, Valkey/Redis, Soketi).
-3. Run the **web** container, which executes `base.sh` and caches config.
-4. Run central migrations: `php artisan migrate --force`.
-5. Create admin user: `php artisan app:create-admin-user`.
-6. Start **queue** and **scheduler** containers.
-7. Log in to Admin, create the first tenant and domain.
-8. Verify tenant provisioning created the tenant database.
-9. Verify Private and Public routes are accessible under the tenant subdomain.
+1. Start infrastructure (MariaDB, Valkey/Redis, Soketi).
+2. Create the Coolify stack from `docker/deploy/compose.yaml` with the
+   environment's variables and the shared storage volume.
+3. Start the **schedule** node: it caches config and runs the central
+   migrations.
+4. Start the **app** replicas and wait for `/up`.
+5. Create the admin user from an app node:
+   `php artisan app:create-admin-user {name} {username} {password}`.
+6. Log in to Admin, create the first tenant and domain.
+7. Verify tenant provisioning created the tenant database.
+8. Verify Private and Public routes are accessible under the tenant subdomain.
 
 ---
 
-## Upgrading
+## Release Flow
 
-On each release:
+`.github/workflows/deploy.yml` builds each commit once and promotes the same
+images. Every image is tagged `sha-<commit>`; `:staging` and `:production` are
+floating tags that Coolify pulls and CI moves with
+`docker buildx imagetools create`, which copies the manifest without
+rebuilding.
 
-1. Build and push the new image.
-2. Coolify detects the new image or is triggered by a webhook.
-3. Coolify redeploys the web, queue, and scheduler services.
-4. `base.sh` clears and rebuilds the config cache on startup.
-5. After containers are healthy, run migrations manually or via post-deploy
-   hook.
+| Trigger | Result |
+|---|---|
+| Push to `main` | Tests, build `ams-app` and `ams-schedule` as `sha-<commit>`, point `:staging` at them, trigger the Coolify staging deploy |
+| Push a `v*` tag | The tagged commit must be on `main` and already built. Point `:production` and `:<tag>` at its images, trigger the Coolify production deploy |
+| Manual run (`environment`, `ref`) | Redeploy or roll back any commit. For staging, a branch that was never built is built first (branch preview). For production, only built commits from `main` are accepted |
 
-If a release includes schema changes, always run migrations **after** the new
-image is live, not before, to avoid running new code against an old schema.
+To release: merge to `main`, check staging, then tag that commit:
+
+```bash
+git tag v0.2.30 <commit> && git push origin v0.2.30
+```
+
+The GitHub plan has no protected environments, so pushing the tag is the
+approval step.
+
+To **roll back**, run the Deploy workflow manually with the previous tag or
+commit. Rolling back moves the images only. Migrations are not reversed, so
+keep migrations backward compatible with the previous release.
+
+Coolify is triggered through `/api/v1/deploy?tag=<coolify tag>`. The tags come
+from the repository variables `COOLIFY_STAGING_TAG` (default `staging`) and
+`COOLIFY_PRODUCTION_TAG`. While `COOLIFY_PRODUCTION_TAG` is unset, a promotion
+moves `:production` without redeploying anything.
