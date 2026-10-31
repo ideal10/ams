@@ -28,6 +28,11 @@ class RouteAuthorizationTest extends TenantTestCase
             'agreement installment payments' => ['private.treasury.agreement_installment_payments.index', Permission::AgreementInstallmentPaymentsView],
             'persuasive generations' => ['private.treasury.persuasive_invoice_generations.index', Permission::PersuasiveInvoiceGenerationsView],
             'statutes' => ['private.treasury.property_tax_settings.statutes.index', Permission::StatutesView],
+            'ica tax home' => ['private.treasury.ica_tax.index', Permission::IcaTaxAccess],
+            'ica declarations' => ['private.treasury.ica_tax.declarations.index', Permission::IcaDeclarationsView],
+            'ica economic activities' => ['private.treasury.ica_tax_settings.economic_activities.index', Permission::IcaEconomicActivitiesView],
+            'ica concepts' => ['private.treasury.ica_tax_settings.concepts.index', Permission::IcaConceptsView],
+            'ica sanctions' => ['private.treasury.ica_tax_settings.sanctions.index', Permission::IcaSanctionsView],
             'payroll sheets' => ['private.payroll_sheets.index', Permission::PayrollSheetsView],
         ];
     }

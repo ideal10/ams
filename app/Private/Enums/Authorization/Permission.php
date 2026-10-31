@@ -107,6 +107,16 @@ enum Permission: string
     case PersuasiveInvoiceTemplateView = 'treasury.persuasive_invoice_template.view';
     case PersuasiveInvoiceTemplateManage = 'treasury.persuasive_invoice_template.manage';
 
+    case IcaTaxAccess = 'treasury.ica_tax.access';
+    case IcaDeclarationsView = 'treasury.ica_declarations.view';
+    case IcaDeclarationsCreate = 'treasury.ica_declarations.create';
+    case IcaEconomicActivitiesView = 'treasury.ica_economic_activities.view';
+    case IcaEconomicActivitiesManage = 'treasury.ica_economic_activities.manage';
+    case IcaConceptsView = 'treasury.ica_concepts.view';
+    case IcaConceptsManage = 'treasury.ica_concepts.manage';
+    case IcaSanctionsView = 'treasury.ica_sanctions.view';
+    case IcaSanctionsManage = 'treasury.ica_sanctions.manage';
+
     case PayrollSheetsView = 'human_resources.payroll_sheets.view';
     case PayrollSheetsCreate = 'human_resources.payroll_sheets.create';
     case PayrollSheetsDelete = 'human_resources.payroll_sheets.delete';
