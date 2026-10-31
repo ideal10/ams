@@ -12,7 +12,7 @@ class PrivateUserModelTest extends TestCase
         $user = new PrivateUser;
 
         $this->assertSame('private_users', $user->getTable());
-        $this->assertSame(['name', 'username', 'password'], $user->getFillable());
+        $this->assertSame(['name', 'username', 'identification_type', 'identification_number', 'email', 'password'], $user->getFillable());
         $this->assertContains('password', $user->getHidden());
         $this->assertSame(PrivateUser::class, config('auth.providers.private_users.model'));
         $this->assertSame('private_users', config('auth.guards.private.provider'));
