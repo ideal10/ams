@@ -11,13 +11,10 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class InvoicePendingOverlapTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     protected function makeBillableProperty(): Property
     {
         $property = PropertyFactory::new()

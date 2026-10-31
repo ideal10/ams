@@ -12,13 +12,12 @@ use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
 class AccountStatementControllerTest extends TenantTestCase
 {
-    use MakesBillableProperty, RefreshDatabase;
+    use MakesBillableProperty;
 
     private PrivateUser $user;
 

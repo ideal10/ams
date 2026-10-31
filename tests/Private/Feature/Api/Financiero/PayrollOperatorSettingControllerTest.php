@@ -2,13 +2,12 @@
 
 namespace Tests\Private\Feature\Api\Financiero;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Private\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
 class PayrollOperatorSettingControllerTest extends TenantTestCase
 {
-    use MakesFinancieroFixtures, RefreshDatabase;
+    use MakesFinancieroFixtures;
 
     protected function setUp(): void
     {

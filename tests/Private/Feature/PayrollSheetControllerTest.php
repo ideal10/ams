@@ -5,7 +5,6 @@ namespace Tests\Private\Feature;
 use App\Private\Models\HumanResources\PayrollSheet;
 use App\Private\Models\PrivateUser;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -14,8 +13,6 @@ use Tests\TenantTestCase;
 
 class PayrollSheetControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

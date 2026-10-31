@@ -7,13 +7,10 @@ use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class PropertyControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     private Property $property;

@@ -8,14 +8,11 @@ use App\Private\Models\Treasury\PropertyDataImportResult;
 use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\PropertyDataImport\IgacLineParser;
 use App\Private\Services\Treasury\PropertyDataImport\IgacMutationApplier;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TenantTestCase;
 
 class ProcessPropertyDataImportTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function field(string $line, int $start, int $len, string $value): string
     {
         return substr_replace($line, str_pad(substr($value, 0, $len), $len), $start, $len);

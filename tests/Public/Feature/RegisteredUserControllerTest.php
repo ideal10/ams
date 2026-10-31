@@ -4,13 +4,10 @@ namespace Tests\Public\Feature;
 
 use App\Public\Models\PublicUser;
 use Database\Factories\Public\Models\PublicUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class RegisteredUserControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_register_screen_can_be_rendered(): void
     {
         $response = $this->get(route('public.register'));

@@ -12,7 +12,6 @@ use App\Private\Services\Financiero\Treasury\FinancieroPropertyTaxLiquidation;
 use App\Private\Services\Treasury\PaymentReconciliationService;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +20,6 @@ use Tests\TenantTestCase;
 
 class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_payload_is_keyed_by_the_consecutive_and_splits_each_year_by_concept(): void
     {
         $invoice = $this->invoiceWithTwoYears(administrativeCharge: 500);

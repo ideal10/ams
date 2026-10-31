@@ -10,7 +10,6 @@ use App\Private\Models\Treasury\PropertyTax\Exemption;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ExemptionFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -22,7 +21,7 @@ use Tests\TenantTestCase;
 
 class ExemptionControllerTest extends TenantTestCase
 {
-    use MakesBillableProperty, RefreshDatabase;
+    use MakesBillableProperty;
 
     private PrivateUser $user;
 

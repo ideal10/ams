@@ -5,13 +5,10 @@ namespace Tests\Private\Feature;
 use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Private\Models\PrivateUser;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

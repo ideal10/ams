@@ -5,14 +5,11 @@ namespace Tests\Private\Feature;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_store_dispatches_generation_job(): void
     {
         Queue::fake();

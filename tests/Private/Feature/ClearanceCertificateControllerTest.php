@@ -10,7 +10,6 @@ use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
@@ -19,7 +18,6 @@ use Tests\TenantTestCase;
 class ClearanceCertificateControllerTest extends TenantTestCase
 {
     use MakesBillableProperty;
-    use RefreshDatabase;
 
     private PrivateUser $user;
 

@@ -12,14 +12,11 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
 class DocumentListSearchTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

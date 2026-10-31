@@ -6,14 +6,11 @@ use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Services\Treasury\PropertyTaxBarcodeService;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class PropertyTaxBarcodeServiceTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_builds_barcode_matching_current_format(): void
     {
         $this->tenant->update(['bank_account' => '111005001']);

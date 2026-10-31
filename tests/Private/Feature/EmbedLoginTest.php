@@ -3,13 +3,10 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Models\PrivateUser;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class EmbedLoginTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

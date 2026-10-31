@@ -13,14 +13,11 @@ use App\Private\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Models\Treasury\PropertyType;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
 class ActiveToggleTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

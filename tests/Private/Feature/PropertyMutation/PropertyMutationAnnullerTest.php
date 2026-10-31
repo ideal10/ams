@@ -14,7 +14,6 @@ use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;
@@ -24,7 +23,7 @@ use Tests\TenantTestCase;
 
 class PropertyMutationAnnullerTest extends TenantTestCase
 {
-    use BuildsPropertyMutations, MakesBillableProperty, RefreshDatabase;
+    use BuildsPropertyMutations, MakesBillableProperty;
 
     private PrivateUser $user;
 

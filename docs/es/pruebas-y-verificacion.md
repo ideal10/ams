@@ -65,6 +65,24 @@ Los casos de prueba deben cubrir:
 No depender únicamente de pruebas de controlador para la corrección del
 cálculo.
 
+## Aislamiento de pruebas con tenant
+
+`TenantTestCase` aprovisiona una base de datos tenant por proceso de pruebas
+(la primera prueba que la necesita) y, después de cada prueba, trunca las
+tablas en las que escribió y restaura las filas que siembran las migraciones
+del tenant (catálogo de permisos, roles por defecto). Cada worker en paralelo
+tiene su propia base central (`DatabaseTruncation`) y su propia base tenant,
+que se elimina al terminar el proceso.
+
+Consecuencias al escribir pruebas:
+
+- no depender de que las tablas se eliminen o alteren entre pruebas: una prueba
+  que elimina una tabla del tenant se detecta y la base se reaprovisiona para
+  la siguiente prueba, lo cual es lento;
+- una prueba que elimina el tenant también se detecta y la siguiente recibe
+  una base tenant nueva;
+- no agregar `RefreshDatabase` a una subclase de `TenantTestCase`.
+
 ## Pruebas de Tenant
 
 Las pruebas de tenant deben verificar que la base de datos tenant esté activa
@@ -151,8 +169,12 @@ Para cambios de frontend:
 Comandos útiles:
 
 ```bash
-php artisan test --compact
+php artisan test --compact --parallel
 ```
+
+La suite completa corre en pocos minutos en paralelo; en serie tarda horas
+porque la mayoría de las pruebas necesitan un tenant. Ejecutar un archivo o
+filtro individual en serie.
 
 ```bash
 php artisan test --compact tests/Private/Unit/ElectronicPaymentServiceTest.php

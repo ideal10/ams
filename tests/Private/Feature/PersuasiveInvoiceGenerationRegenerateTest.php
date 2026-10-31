@@ -6,15 +6,12 @@ use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_regenerate_clears_prior_output_and_redispatches_the_job(): void
     {
         Queue::fake();

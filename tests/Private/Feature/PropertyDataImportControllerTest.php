@@ -6,7 +6,6 @@ use App\Private\Jobs\Treasury\ProcessPropertyDataImport;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyDataImportResult;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -15,8 +14,6 @@ use Tests\TenantTestCase;
 
 class PropertyDataImportControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

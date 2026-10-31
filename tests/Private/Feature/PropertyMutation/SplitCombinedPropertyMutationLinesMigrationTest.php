@@ -9,7 +9,6 @@ use App\Private\Services\Treasury\PropertyMutation\PropertyMutationAnnuller;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationApplier;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Private\Feature\PropertyMutation\Concerns\BuildsPropertyMutations;
@@ -17,7 +16,7 @@ use Tests\TenantTestCase;
 
 class SplitCombinedPropertyMutationLinesMigrationTest extends TenantTestCase
 {
-    use BuildsPropertyMutations, RefreshDatabase;
+    use BuildsPropertyMutations;
 
     protected function setUp(): void
     {

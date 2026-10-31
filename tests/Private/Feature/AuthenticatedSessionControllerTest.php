@@ -3,14 +3,11 @@
 namespace Tests\Private\Feature;
 
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Tests\TenantTestCase;
 
 class AuthenticatedSessionControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_login_screen_can_be_rendered(): void
     {
         $response = $this->get(route('private.login'));

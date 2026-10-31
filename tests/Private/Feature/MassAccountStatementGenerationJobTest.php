@@ -14,14 +14,11 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 use Throwable;
 
 class MassAccountStatementGenerationJobTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     /**
      * @return Collection<int, Property>
      */

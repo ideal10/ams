@@ -11,13 +11,10 @@ use App\Private\Services\Treasury\PropertyDataImport\IgacResData;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class IgacMutationApplierTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function r1(array $overrides = []): IgacR1Data
     {
         return new IgacR1Data(...array_merge([

@@ -3,14 +3,11 @@
 namespace Tests\Public\Feature;
 
 use Database\Factories\Public\Models\PublicUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Tests\TenantTestCase;
 
 class AuthenticatedSessionControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_login_screen_can_be_rendered(): void
     {
         $response = $this->get(route('public.login'));

@@ -5,14 +5,11 @@ namespace Tests\Private\Feature\Api\Financiero;
 use App\Models\FinancieroServicePrincipal;
 use App\Private\Models\HumanResources\PayrollSheet;
 use Database\Factories\FinancieroServicePrincipalFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
 class RawPayrollSheetControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private FinancieroServicePrincipal $principal;
 
     protected function setUp(): void

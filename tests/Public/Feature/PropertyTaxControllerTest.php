@@ -12,13 +12,10 @@ use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class PropertyTaxControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_index_redacts_main_owner_name(): void
     {
         $property = PropertyFactory::new()

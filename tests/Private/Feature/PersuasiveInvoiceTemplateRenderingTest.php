@@ -13,14 +13,11 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     protected function tearDown(): void
     {
         Carbon::setTestNow();

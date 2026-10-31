@@ -63,6 +63,24 @@ Test cases should cover:
 
 Do not rely only on controller tests for calculation correctness.
 
+## Tenant Test Isolation
+
+`TenantTestCase` provisions one tenant database per test process (the first
+test that needs it) and, after every test, truncates the tables that test
+wrote to and restores the rows the tenant migrations seed (permission
+catalog, default roles). Parallel workers each get their own central database
+(`DatabaseTruncation`) and their own tenant database, which is dropped when
+the process ends.
+
+Consequences when writing tests:
+
+- do not rely on tables being dropped or altered between tests: a test that
+  drops a tenant table is detected and the database is re-provisioned for the
+  next test, which is slow;
+- a test that deletes the tenant is also detected and the next test gets a new
+  tenant database;
+- do not add `RefreshDatabase` to a `TenantTestCase` subclass.
+
 ## Tenant Tests
 
 Tenant tests must verify that the tenant database is active before querying
@@ -144,8 +162,11 @@ For frontend changes:
 Useful commands:
 
 ```bash
-php artisan test --compact
+php artisan test --compact --parallel
 ```
+
+The full suite runs in a few minutes in parallel; a serial run takes hours
+because most tests need a tenant. Run a single file or filter serially.
 
 ```bash
 php artisan test --compact tests/Private/Unit/ElectronicPaymentServiceTest.php

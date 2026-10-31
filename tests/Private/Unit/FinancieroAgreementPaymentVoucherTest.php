@@ -12,15 +12,12 @@ use App\Private\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private Agreement $agreement;
 
     protected function setUp(): void

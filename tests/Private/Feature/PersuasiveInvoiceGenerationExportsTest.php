@@ -10,14 +10,11 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceGenerationExportsTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_statement_export_contains_owner_and_concept_columns_and_summary_sheet(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));

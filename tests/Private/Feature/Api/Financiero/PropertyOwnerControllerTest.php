@@ -4,13 +4,12 @@ namespace Tests\Private\Feature\Api\Financiero;
 
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyOwnerFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Private\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
 class PropertyOwnerControllerTest extends TenantTestCase
 {
-    use MakesFinancieroFixtures, RefreshDatabase;
+    use MakesFinancieroFixtures;
 
     protected function setUp(): void
     {

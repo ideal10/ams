@@ -6,15 +6,12 @@ use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\TenantFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
 class TenantBindingTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private const ENDPOINT = '/private/api/financiero/property-tax/properties';
 
     private function principalForAnotherTenant(): FinancieroServicePrincipal

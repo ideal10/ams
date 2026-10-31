@@ -11,14 +11,11 @@ use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyOwnerFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
 class PropertySearchControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private FinancieroServicePrincipal $principal;
 
     protected function setUp(): void

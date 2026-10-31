@@ -10,13 +10,10 @@ use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptCapFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptRateFilterFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class ConceptControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

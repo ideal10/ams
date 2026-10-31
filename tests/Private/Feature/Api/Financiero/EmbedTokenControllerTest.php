@@ -8,14 +8,11 @@ use App\Private\Enums\Authorization\Permission;
 use App\Private\Enums\Authorization\RoleName;
 use App\Private\Models\PrivateUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
 class EmbedTokenControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private FinancieroServicePrincipal $principal;
 
     protected function setUp(): void

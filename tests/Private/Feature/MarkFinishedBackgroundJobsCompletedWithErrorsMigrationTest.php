@@ -5,13 +5,10 @@ namespace Tests\Private\Feature;
 use App\Private\Models\Treasury\PropertyDataImportResult;
 use App\Private\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class MarkFinishedBackgroundJobsCompletedWithErrorsMigrationTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function migration(): object
     {
         return require database_path('migrations/tenant/2026_10_30_154329_mark_finished_background_jobs_completed_with_errors.php');

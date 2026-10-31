@@ -11,7 +11,6 @@ use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidation;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
 use Tests\Private\Feature\PropertyMutation\Concerns\BuildsPropertyMutations;
@@ -19,7 +18,7 @@ use Tests\TenantTestCase;
 
 class PropertyMutationValidatorTest extends TenantTestCase
 {
-    use BuildsPropertyMutations, MakesBillableProperty, RefreshDatabase;
+    use BuildsPropertyMutations, MakesBillableProperty;
 
     protected function setUp(): void
     {

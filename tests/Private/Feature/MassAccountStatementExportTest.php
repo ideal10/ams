@@ -11,14 +11,11 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TenantTestCase;
 
 class MassAccountStatementExportTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function setupGenerationWithStatements(): MassAccountStatementGeneration
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));

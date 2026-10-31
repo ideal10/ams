@@ -6,13 +6,10 @@ use App\Private\Enums\Treasury\PropertyTax\ConceptRateFilterType;
 use App\Private\Models\PrivateUser;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptRateFilterFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class ConceptRateFilterControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

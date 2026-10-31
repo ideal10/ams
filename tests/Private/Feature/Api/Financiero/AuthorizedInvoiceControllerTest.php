@@ -3,13 +3,12 @@
 namespace Tests\Private\Feature\Api\Financiero;
 
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Private\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
 class AuthorizedInvoiceControllerTest extends TenantTestCase
 {
-    use MakesFinancieroFixtures, RefreshDatabase;
+    use MakesFinancieroFixtures;
 
     protected function setUp(): void
     {

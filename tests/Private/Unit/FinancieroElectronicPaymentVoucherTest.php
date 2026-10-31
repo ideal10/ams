@@ -13,15 +13,12 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_posts_a_self_contained_payload_for_the_invoice(): void
     {
         Http::fake();

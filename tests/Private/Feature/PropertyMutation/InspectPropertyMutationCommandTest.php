@@ -5,14 +5,13 @@ namespace Tests\Private\Feature\PropertyMutation;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationApplier;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\Private\Feature\PropertyMutation\Concerns\BuildsPropertyMutations;
 use Tests\TenantTestCase;
 
 class InspectPropertyMutationCommandTest extends TenantTestCase
 {
-    use BuildsPropertyMutations, RefreshDatabase;
+    use BuildsPropertyMutations;
 
     public function test_prints_lines_issues_effects_and_annul_state_without_writing(): void
     {

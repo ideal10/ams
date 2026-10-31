@@ -14,7 +14,6 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Private\Feature\Concerns\MakesBillableProperty;
@@ -22,7 +21,7 @@ use Tests\TenantTestCase;
 
 class InvoiceControllerTest extends TenantTestCase
 {
-    use MakesBillableProperty, RefreshDatabase;
+    use MakesBillableProperty;
 
     private PrivateUser $user;
 

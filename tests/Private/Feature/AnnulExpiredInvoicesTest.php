@@ -8,7 +8,6 @@ use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\TenantFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -16,8 +15,6 @@ use Tests\TenantTestCase;
 
 class AnnulExpiredInvoicesTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private int $consecutive = 0;
 
     private function invoice(Carbon $dueDate, array $overrides = []): Invoice

@@ -8,7 +8,6 @@ use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +18,7 @@ use Tests\TenantTestCase;
 
 class PropertyMutationControllerTest extends TenantTestCase
 {
-    use BuildsPropertyMutations, RefreshDatabase;
+    use BuildsPropertyMutations;
 
     private PrivateUser $user;
 

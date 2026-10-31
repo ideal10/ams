@@ -19,7 +19,6 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyOwnerFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +31,7 @@ use Tests\TenantTestCase;
 
 class PropertyMutationApplierTest extends TenantTestCase
 {
-    use BuildsPropertyMutations, MakesBillableProperty, RefreshDatabase;
+    use BuildsPropertyMutations, MakesBillableProperty;
 
     private PrivateUser $user;
 

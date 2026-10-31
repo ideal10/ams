@@ -12,13 +12,10 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class LegalNotificationTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     protected function makeNotifiedInvoice(int $consecutive = 1): PersuasiveInvoice
     {
         $property = PropertyFactory::new()

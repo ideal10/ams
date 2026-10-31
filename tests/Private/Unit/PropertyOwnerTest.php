@@ -3,14 +3,11 @@
 namespace Tests\Private\Unit;
 
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Tests\TenantTestCase;
 
 class PropertyOwnerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_main_as_of_resolves_the_exact_year_main_owner(): void
     {
         $property = PropertyFactory::new()->create();

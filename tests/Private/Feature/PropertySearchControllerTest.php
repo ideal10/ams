@@ -6,13 +6,10 @@ use App\Models\FinancieroServicePrincipal;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyType;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class PropertySearchControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     /**
      * Deliberately uses a real bearer-token header instead of Sanctum::actingAs() — this is the
      * only test in the suite that exercises the financiero_service guard's actual token-lookup

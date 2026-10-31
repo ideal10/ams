@@ -12,14 +12,11 @@ use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TenantTestCase;
 
 class MassPersuasiveInvoiceExportTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function setupGenerationWithInvoices(int $propertyCount = 2): PersuasiveInvoiceGeneration
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));

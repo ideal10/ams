@@ -3,7 +3,6 @@
 namespace Tests\Private\Feature;
 
 use Carbon\Carbon;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TenantTestCase;
@@ -16,8 +15,6 @@ use Tests\TenantTestCase;
  */
 class LegacyTenantLogoPdfTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function storeLogo(): void
     {
         Storage::disk('local')->putFileAs('private', UploadedFile::fake()->image('logo.png'), 'logo.png');

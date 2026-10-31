@@ -12,14 +12,11 @@ use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptRateFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\StatuteFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
 class AccountStatementControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private FinancieroServicePrincipal $principal;
 
     protected function setUp(): void

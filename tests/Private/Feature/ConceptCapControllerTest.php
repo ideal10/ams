@@ -7,13 +7,10 @@ use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyTax\ConceptCap;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\ConceptCapFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class ConceptCapControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

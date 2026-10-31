@@ -5,14 +5,11 @@ namespace Tests\Private\Feature\Api\Financiero;
 use App\Models\Tenant;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\TenantFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TenantTestCase;
 
 class HealthControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private const ENDPOINT = '/private/api/financiero/health';
 
     public function test_requires_a_service_token(): void

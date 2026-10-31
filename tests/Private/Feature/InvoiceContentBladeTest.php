@@ -9,13 +9,10 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class InvoiceContentBladeTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private function generateInvoice(): Invoice
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));

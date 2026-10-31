@@ -4,14 +4,11 @@ namespace Tests\Private\Feature;
 
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     public function test_destroy_deletes_the_record_and_its_folder(): void
     {
         Storage::fake('local');
