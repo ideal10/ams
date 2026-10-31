@@ -1,0 +1,67 @@
+# Reference stack for one AMS environment (Coolify "Docker Compose" resource).
+#
+# MariaDB, Valkey and Soketi are the environment's existing services: set the
+# DB_*, REDIS_* and PUSHER_* variables to reach them. CI moves the floating
+# AMS_TAG (staging or production) to a tested image; see docs/deployment.md.
+
+x-ams-environment: &ams-environment
+    APP_NAME: ${APP_NAME:-AMS}
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_KEY}
+    APP_URL: ${APP_URL}
+    APP_DOMAIN: ${APP_DOMAIN}
+    DB_CONNECTION: mysql
+    DB_HOST: ${DB_HOST}
+    DB_PORT: ${DB_PORT:-3306}
+    DB_DATABASE: ${DB_DATABASE}
+    DB_USERNAME: ${DB_USERNAME}
+    DB_PASSWORD: ${DB_PASSWORD}
+    REDIS_HOST: ${REDIS_HOST}
+    REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    REDIS_PORT: ${REDIS_PORT:-6379}
+    # Shared state: every app replica must see the same cache, sessions and queue.
+    CACHE_DRIVER: redis
+    SESSION_DRIVER: redis
+    QUEUE_CONNECTION: redis
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: ${LOG_LEVEL:-error}
+    BROADCAST_DRIVER: pusher
+    PUSHER_APP_ID: ${PUSHER_APP_ID}
+    PUSHER_APP_KEY: ${PUSHER_APP_KEY}
+    PUSHER_APP_SECRET: ${PUSHER_APP_SECRET}
+    PUSHER_HOST: ${PUSHER_HOST}
+    PUSHER_PORT: ${PUSHER_PORT:-6001}
+    PUSHER_SCHEME: ${PUSHER_SCHEME:-https}
+    PUSHER_APP_CLUSTER: ${PUSHER_APP_CLUSTER:-mt1}
+    # Read by the Vite build on app node boot.
+    VITE_APP_NAME: ${APP_NAME:-AMS}
+    VITE_PUSHER_APP_KEY: ${PUSHER_APP_KEY}
+    VITE_PUSHER_HOST: ${PUSHER_HOST}
+    VITE_PUSHER_PORT: ${PUSHER_PORT:-6001}
+    VITE_PUSHER_SCHEME: ${PUSHER_SCHEME:-https}
+    VITE_PUSHER_APP_CLUSTER: ${PUSHER_APP_CLUSTER:-mt1}
+
+services:
+    app:
+        image: ghcr.io/ideal10/ams-app:${AMS_TAG:-staging}
+        environment:
+            <<: *ams-environment
+            QUEUE_WORKERS: ${QUEUE_WORKERS:-1}
+        deploy:
+            replicas: ${APP_REPLICAS:-2}
+        volumes:
+            - storage:/app/storage
+
+    schedule:
+        image: ghcr.io/ideal10/ams-schedule:${AMS_TAG:-staging}
+        environment:
+            <<: *ams-environment
+        # Exactly one: it runs the scheduler.
+        deploy:
+            replicas: 1
+        volumes:
+            - storage:/app/storage
+
+volumes:
+    storage:
