@@ -9,14 +9,11 @@ use App\Private\Models\Treasury\ICATax\EconomicActivity;
 use App\Private\Models\Treasury\ICATax\Sanction;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\PrivateUserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
 class DeclarationControllerTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     private PrivateUser $user;
 
     protected function setUp(): void

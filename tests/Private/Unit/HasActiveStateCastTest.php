@@ -5,13 +5,10 @@ namespace Tests\Private\Unit;
 use App\Private\Models\Treasury\ICATax\Sanction;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TenantTestCase;
 
 class HasActiveStateCastTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
     /**
      * `is_active` is a plain `boolean()` migration column with no cast declared
      * on the model itself — without HasActiveState::initializeHasActiveState()
