@@ -34,7 +34,7 @@ class FinancieroTaxpayerTest extends TenantTestCase
 
         Http::assertSent(function ($request) {
             $config = config('services.financiero');
-            $expectedUrl = "{$config['scheme']}://{$config['host']}:{$config['port']}/api/terceros-search?q=acme";
+            $expectedUrl = "{$config['scheme']}://{$this->financieroHost()}:{$config['port']}/api/terceros-search?q=acme";
 
             return $request->url() === $expectedUrl;
         });
@@ -74,7 +74,7 @@ class FinancieroTaxpayerTest extends TenantTestCase
 
         Http::assertSent(function ($request) {
             $config = config('services.financiero');
-            $expectedUrl = "{$config['scheme']}://{$config['host']}:{$config['port']}/api/terceros?cedulanit=900123456";
+            $expectedUrl = "{$config['scheme']}://{$this->financieroHost()}:{$config['port']}/api/terceros?cedulanit=900123456";
 
             return $request->url() === $expectedUrl;
         });
@@ -96,5 +96,14 @@ class FinancieroTaxpayerTest extends TenantTestCase
         $taxpayer = app(FinancieroTaxpayer::class)->find('900123456');
 
         $this->assertNull($taxpayer);
+    }
+
+    /**
+     * Financiero identifies the tenant by the first label of the Host header,
+     * so the client prefixes the tenant's subdomain to the configured host.
+     */
+    private function financieroHost(): string
+    {
+        return explode('.', tenant()->domains()->value('domain'))[0].'.'.config('services.financiero.host');
     }
 }
