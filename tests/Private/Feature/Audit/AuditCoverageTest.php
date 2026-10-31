@@ -7,6 +7,9 @@ use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
 use App\Private\Models\Authorization\Permission;
 use App\Private\Models\HumanResources\PayrollSheetEntry;
+use App\Private\Models\Treasury\ICATax\DeclarationActivityDetail;
+use App\Private\Models\Treasury\ICATax\DeclarationSanction;
+use App\Private\Models\Treasury\ICATax\DeclarationTaxableBase;
 use App\Private\Models\Treasury\PropertyDataImportResultDetail;
 use App\Private\Models\Treasury\PropertyMutation\PropertyMutationEffect;
 use App\Private\Models\Treasury\PropertyMutation\PropertyMutationIssue;
@@ -38,6 +41,9 @@ class AuditCoverageTest extends TestCase
         PropertyDataImportResultDetail::class => 'One row per imported CSV line; the import result is audited.',
         PropertyMutationIssue::class => 'Derived diagnostics, recomputed by every validation of the audited mutation.',
         PropertyMutationEffect::class => 'Insert-only ledger of an apply; each subject change it records is audited on the subject itself.',
+        DeclarationActivityDetail::class => 'Derived from the audited ICA declaration.',
+        DeclarationSanction::class => 'Derived from the audited ICA declaration.',
+        DeclarationTaxableBase::class => 'Derived from the audited ICA declaration.',
         PayrollSheetEntry::class => 'One row per payroll line; the payroll sheet is audited.',
         PublicUser::class => 'Citizen self-registration; high volume and not staff-managed.',
         FinancieroServiceToken::class => 'Secret token; never logged.',
