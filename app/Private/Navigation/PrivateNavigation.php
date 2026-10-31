@@ -56,6 +56,14 @@ class PrivateNavigation
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
             ]),
 
+            NavigationItem::group('ica_tax', [
+                NavigationItem::link('ica_declarations', $treasury.'ica_tax.declarations.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('ica_economic_activities', $treasury.'ica_tax_settings.economic_activities.index'),
+                NavigationItem::link('ica_concepts', $treasury.'ica_tax_settings.concepts.index'),
+                NavigationItem::link('ica_sanctions', $treasury.'ica_tax_settings.sanctions.index'),
+            ]),
+
             NavigationItem::group('settings', [
                 NavigationItem::link('statutes', $settings.'statutes.index'),
                 NavigationItem::link('concepts', $settings.'concepts.index'),
