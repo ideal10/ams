@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { usePermissions } from '@/private/composables/usePermissions';
 import Layout from '@/private/layouts/IcaTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
@@ -18,12 +19,14 @@ defineProps<{
 }>();
 
 const { state } = useTableState({ version: undefined });
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Actividades Económicas (CIIU)">
         <template #actions>
-            <ActionButtons enable-create @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.ica_economic_activities.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
@@ -50,13 +53,14 @@ const { state } = useTableState({ version: undefined });
                 <th>Estado</th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="activity in items" :key="activity.id" class="cursor-pointer" @dblclick="router.get(edit(activity))">
+                <tr v-for="activity in items" :key="activity.id" class="cursor-pointer" @dblclick="can('treasury.ica_economic_activities.manage') && router.get(edit(activity))">
                     <td class="text-center">{{ activity.id }}</td>
                     <td class="text-center">{{ activity.code }}</td>
                     <td>{{ activity.name }}</td>
                     <td class="text-end">{{ formatFloat(activity.rate) }}</td>
                     <td class="text-center">{{ activity.version }}</td>
                     <ActiveToggle
+                        permission="treasury.ica_economic_activities.manage"
                         v-model="activity.is_active"
                         @update:model-value="router.patch(activeToggle(activity))"
                     ></ActiveToggle>

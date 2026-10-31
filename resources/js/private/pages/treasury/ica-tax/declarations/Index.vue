@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
+import { usePermissions } from '@/private/composables/usePermissions';
 import Layout from '@/private/layouts/IcaTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
@@ -14,12 +15,14 @@ import type { Declaration } from '@/private/types/treasury/ica-tax/Declaration';
 defineProps<{ declarations: LengthAwarePaginator<Declaration> }>();
 
 const { state } = useTableState({ year: undefined, taxpayer: undefined });
+
+const { can } = usePermissions();
 </script>
 
 <template>
     <Layout title="Declaraciones ICA">
         <template #actions>
-            <ActionButtons enable-create disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.ica_declarations.create')" disable-go-back @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
