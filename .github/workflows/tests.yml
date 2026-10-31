@@ -2,12 +2,16 @@ name: Tests
 
 on:
   push:
+    # main runs these tests through deploy.yml before building its images.
+    branches-ignore:
+      - main
     paths-ignore:
       - "README.md"
       - "CONTRIBUTING.md"
       - "SECURITY.md"
       - "docs/**"
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
