@@ -1,17 +1,5 @@
-{{-- v0.1 estado_cuenta footer note: collection account and daily-increase warning. --}}
+{{-- v0.1 estado_cuenta footer note: daily-increase warning. --}}
 <table class="border-none">
-    @if(tenant()->bank_account)
-        <tr>
-            <td class="border-none">
-                <p class="text-center fs-1">
-                    Consignar a: {{ tenant()->bank_account }}
-                </p>
-            </td>
-        </tr>
-    @endif
-
-    <tr><td colspan="10" class="border-none"></td></tr>
-
     <tr>
         <td class="border-none">
             <p class="fi mb-3 fw-bold text-center">
