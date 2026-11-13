@@ -12,6 +12,7 @@ class FinancieroPayrollSheetAuditTest extends TenantTestCase
 {
     public function test_post_sends_the_expected_payload(): void
     {
+        config(['services.financiero' => ['scheme' => 'http', 'host' => 'financiero.test', 'port' => 8000]]);
         Http::fake(['*' => Http::response(['ok' => true])]);
 
         $payrollSheet = new PayrollSheet;
@@ -22,11 +23,7 @@ class FinancieroPayrollSheetAuditTest extends TenantTestCase
         app(FinancieroPayrollSheetAudit::class)->post($request, 'Void', $payrollSheet);
 
         Http::assertSent(function ($request) {
-            $config = config('services.financiero');
-            $subdomain = explode('.', $this->tenant->domains()->value('domain'))[0];
-            $expectedUrl = "{$config['scheme']}://{$subdomain}.{$config['host']}:{$config['port']}/api/payroll-sheet-audit";
-
-            return $request->url() === $expectedUrl
+            return $request->url() === 'http://testing.financiero.test:8000/api/payroll-sheet-audit'
                 && $request['accion'] === 'Void'
                 && $request['payroll_sheet_id'] === 42
                 && $request['ip'] === '203.0.113.9';
