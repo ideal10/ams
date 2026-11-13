@@ -43,7 +43,7 @@ class DocumentListSearchTest extends TenantTestCase
     private function makeProperty(string $cadastralCode, string $ownerName, string $identification, string $address): Property
     {
         return PropertyFactory::new()
-            ->state(['cadastral_code' => $cadastralCode])
+            ->state(['cadastral_code' => $cadastralCode, 'registration_number' => null])
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => $ownerName, 'identification_number' => $identification])
             ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'address' => $address])
             ->create();
