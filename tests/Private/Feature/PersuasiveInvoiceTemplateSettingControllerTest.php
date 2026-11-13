@@ -29,7 +29,7 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
         $response->assertInertia(fn ($page) => $page
             ->component('treasury/settings/persuasive-invoice-template/Edit')
             ->where('template', PersuasiveInvoiceTemplate::CODED_HEADER->value)
-            ->has('options', 2));
+            ->has('options', count(PersuasiveInvoiceTemplate::cases())));
     }
 
     public function test_update_persists_a_valid_value(): void

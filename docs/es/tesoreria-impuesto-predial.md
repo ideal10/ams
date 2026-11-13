@@ -515,6 +515,20 @@ Copia banco" con el código de barras GS1-128), `AccountStatement` (secciones
 lettered A–D), `PersuasiveInvoice`, y `OfficialLiquidationNotice` (+ bundle)
 para las notificaciones legales públicas.
 
+`PersuasiveInvoice` tiene variantes de diseño por tenant, seleccionadas con
+`App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
+(`tenants.persuasive_invoice_template`, editable en la configuración de
+predial). Cada caso apunta a un parcial de contenido, encabezado y pie, más un
+parcial opcional de estilos. `BOXED` y `CODED_HEADER` comparten el cuerpo y
+solo cambian encabezado/pie. `IPU_BILLING_SYSTEM` porta el formato Word
+"MODELO FACTURA IPU" de San Juan de Arama: papel carta, redacción legal y
+tabla de liquidación propias (sobretasas y sus intereses en columnas
+separadas), y un encabezado de control documental y pie de firmas repetidos
+en cada página como elementos fijos. Su arte del escudo vive en
+`resources/images/pdf/persuasive-invoice-ipu-billing-system/`; los códigos de
+control documental, las citas normativas y el revisor son texto literal de
+ese formato aprobado.
+
 Las plantillas que renderizan referencias a artículos legales o la firma del
 tesorero usan
 `App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, un

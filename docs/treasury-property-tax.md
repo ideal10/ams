@@ -545,6 +545,20 @@ payment stubs with the GS1-128 barcode), `AccountStatement` (lettered A–D
 sections), `PersuasiveInvoice`, and `OfficialLiquidationNotice`
 (+ bundle) for the public legal notifications.
 
+`PersuasiveInvoice` has per-tenant layout variants selected through
+`App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
+(`tenants.persuasive_invoice_template`, edited under the property-tax
+settings). Each case maps to a content, header, and footer partial, plus an
+optional extra stylesheet partial. `BOXED` and `CODED_HEADER` share one body
+and only swap header/footer. `IPU_BILLING_SYSTEM` ports San Juan de Arama's
+"MODELO FACTURA IPU" Word format: Letter paper, its own legal wording and
+liquidation table (surcharges and their interest in separate columns), and a
+document-control header and sign-off footer repeated on every page as fixed
+elements. Its emblem artwork lives in
+`resources/images/pdf/persuasive-invoice-ipu-billing-system/`; the
+document-control codes, statute citations, and reviewer are literal text of
+that approved format.
+
 Templates that render legal article references or the treasurer signature use
 `App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, a
 read-only adapter over the Financiero system's database (null-safe when the
