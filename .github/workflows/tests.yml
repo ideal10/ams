@@ -93,6 +93,9 @@ jobs:
       - name: Run migrations
         run: php artisan migrate --seed --no-interaction
 
+      - name: Clear route cache
+        run: php artisan route:clear
+
       - name: Build frontend assets
         run: npm run build
 
