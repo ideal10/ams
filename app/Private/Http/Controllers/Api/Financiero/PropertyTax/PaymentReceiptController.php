@@ -6,15 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Private\Services\Financiero\PropertyTax\YearAmounts;
+use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PaymentReceiptController extends Controller
 {
     /**
-     * financiero identifies invoices/authorized invoices/payment receipts by
-     * their `consecutive` (its own legacy int ids are defined to always
-     * match it), not the AMS ULID.
+     * financiero identifies invoices/authorized invoices by their
+     * `consecutive` (its `idpredial` / `id_recaudo`), not the AMS ULID. It may
+     * send its own cash receipt number and how the money splits over fiscal
+     * years and concepts (`allocation`); when it does, the allocation must
+     * settle the document.
      */
     public function store(Request $request): JsonResponse
     {
@@ -25,15 +31,60 @@ class PaymentReceiptController extends Controller
             'authorized_invoice_consecutive' => 'required_without:invoice_consecutive|nullable|integer|exists:property_tax_authorized_invoices,consecutive',
             'amount' => 'required|numeric|min:0',
             'ip' => 'nullable|string',
+            'financiero_receipt_number' => 'nullable|integer|min:1',
+            'allocation' => 'nullable|array|min:1',
+            'allocation.*.fiscal_year' => 'required|integer',
+            'allocation.*.concept' => ['required', Rule::in(YearAmounts::ALLOCATABLE)],
+            'allocation.*.amount' => 'required|numeric|min:0',
         ]);
 
         $payable = isset($validated['authorized_invoice_consecutive'])
             ? AuthorizedInvoice::where('consecutive', $validated['authorized_invoice_consecutive'])->firstOrFail()
             : Invoice::where('consecutive', $validated['invoice_consecutive'])->firstOrFail();
 
-        $receipt = PaymentReceipt::record($payable, $validated['amount'], $validated['ip'] ?? $request->ip());
+        if (isset($validated['allocation'])) {
+            $this->assertAllocationSettles($payable, (float) $validated['amount'], $validated['allocation']);
+        }
+
+        $receipt = PaymentReceipt::record(
+            $payable,
+            $validated['amount'],
+            $validated['ip'] ?? $request->ip(),
+            financieroReceiptNumber: $validated['financiero_receipt_number'] ?? null,
+        );
 
         return response()->json($receipt, 201);
+    }
+
+    /**
+     * A receipt that says how its money splits over fiscal years and concepts
+     * must add up to its amount and settle every year of the document: AMS
+     * does not take partial payments yet, so each year's allocation must
+     * equal what Financiero was told the year costs (whole pesos).
+     *
+     * @param  list<array{fiscal_year: int, concept: string, amount: numeric}>  $allocation
+     */
+    private function assertAllocationSettles(Invoice|AuthorizedInvoice $payable, float $amount, array $allocation): void
+    {
+        $allocated = collect($allocation)->groupBy('fiscal_year')->map(fn ($lines) => round($lines->sum('amount'), 2));
+
+        if (round($allocated->sum(), 2) !== round($amount, 2)) {
+            throw ValidationException::withMessages(['allocation' => "The allocation ({$allocated->sum()}) does not add up to the amount ({$amount})."]);
+        }
+
+        $payable->load(['assessments.details', 'assessments.record']);
+        $owed = collect(app(YearAmounts::class)->forDocument($payable))
+            ->mapWithKeys(fn (array $year) => [$year['fiscal_year'] => (float) MoneyFactory::toWholeUnitDecimalString($year['total'])]);
+
+        if ($allocated->keys()->sort()->values()->all() !== $owed->keys()->sort()->values()->all()) {
+            throw ValidationException::withMessages(['allocation' => 'The allocation must cover exactly the fiscal years of the document: '.$owed->keys()->implode(', ').'.']);
+        }
+
+        foreach ($owed as $fiscalYear => $total) {
+            if (round($allocated[$fiscalYear], 2) !== round($total, 2)) {
+                throw ValidationException::withMessages(['allocation' => "Fiscal year {$fiscalYear} is allocated {$allocated[$fiscalYear]} but owes {$total}; partial payments are not supported."]);
+            }
+        }
     }
 
     public function destroy(Request $request, int $consecutive): JsonResponse

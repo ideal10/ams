@@ -63,6 +63,61 @@ class PaymentReceiptControllerTest extends TenantTestCase
             ->assertForbidden();
     }
 
+    public function test_a_receipt_keeps_financieros_receipt_number_and_accepts_an_allocation_that_settles_every_year(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $invoice = $this->makeBilledInvoice(consecutive: 7);
+
+        $this->postJson(route('private.api.financiero.property-tax.payment-receipts.store'), [
+            'invoice_consecutive' => 7,
+            'amount' => 1310,
+            'financiero_receipt_number' => 48266,
+            'allocation' => [
+                ['fiscal_year' => 2023, 'concept' => 'property', 'amount' => 800],
+                ['fiscal_year' => 2024, 'concept' => 'fire_department', 'amount' => 300],
+                ['fiscal_year' => 2024, 'concept' => 'fire_department_interest', 'amount' => 60],
+                ['fiscal_year' => 2024, 'concept' => 'street_lighting', 'amount' => 150],
+            ],
+        ])->assertCreated()->assertJsonPath('financiero_receipt_number', 48266);
+
+        $this->assertNotNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_an_allocation_that_leaves_a_year_partly_unpaid_is_refused(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $invoice = $this->makeBilledInvoice(consecutive: 7);
+
+        $this->postJson(route('private.api.financiero.property-tax.payment-receipts.store'), [
+            'invoice_consecutive' => 7,
+            'amount' => 1210,
+            'allocation' => [
+                ['fiscal_year' => 2023, 'concept' => 'property', 'amount' => 700],
+                ['fiscal_year' => 2024, 'concept' => 'fire_department', 'amount' => 510],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('allocation');
+
+        $this->assertNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_an_allocation_must_add_up_to_the_amount_and_name_known_concepts(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $this->makeBilledInvoice(consecutive: 7);
+
+        $this->postJson(route('private.api.financiero.property-tax.payment-receipts.store'), [
+            'invoice_consecutive' => 7,
+            'amount' => 1310,
+            'allocation' => [['fiscal_year' => 2023, 'concept' => 'property', 'amount' => 800]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('allocation');
+
+        $this->postJson(route('private.api.financiero.property-tax.payment-receipts.store'), [
+            'invoice_consecutive' => 7,
+            'amount' => 800,
+            'allocation' => [['fiscal_year' => 2023, 'concept' => 'predial', 'amount' => 800]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('allocation.0.concept');
+    }
+
     public function test_destroy_reverses_the_receipt_and_unmarks_the_invoice(): void
     {
         $this->actAsFinanciero(['property-tax:write']);

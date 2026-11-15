@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $payable_id
  * @property string $payable_type
  * @property float $amount
+ * @property int|null $financiero_receipt_number The Financiero cash receipt (`tesoreciboscaja.id_recibos`) it was recorded from
  * @property string|null $ip
  * @property string|null $private_user_id
  * @property CarbonInterface|null $reversed_at
@@ -59,12 +60,13 @@ class PaymentReceipt extends Model
         return $this->belongsTo(PrivateUser::class);
     }
 
-    public static function record(Model $payable, float $amount, ?string $ip = null, ?string $privateUserId = null): self
+    public static function record(Model $payable, float $amount, ?string $ip = null, ?string $privateUserId = null, ?int $financieroReceiptNumber = null): self
     {
-        return DB::transaction(function () use ($payable, $amount, $ip, $privateUserId) {
+        return DB::transaction(function () use ($payable, $amount, $ip, $privateUserId, $financieroReceiptNumber) {
             $receipt = new self([
                 'consecutive' => static::nextConsecutive(),
                 'amount' => $amount,
+                'financiero_receipt_number' => $financieroReceiptNumber,
                 'ip' => $ip,
                 'private_user_id' => $privateUserId,
             ]);
