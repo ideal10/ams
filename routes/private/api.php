@@ -11,14 +11,19 @@ use App\Private\Http\Controllers\Api\Financiero\HumanResources\RawPayrollSheetCo
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AccountStatementController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AgreementController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AgreementPaymentController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AgreementPaymentReadController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AssessmentController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\AuthorizedInvoiceController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\ConceptController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\DocumentController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\ExogenaReportController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\InvoiceController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PaymentReceiptController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyDebtController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyDirectoryController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
+use App\Private\Http\Controllers\Api\Financiero\PropertyTax\SettlementReadController;
 use App\Private\Http\Controllers\Api\WompiWebhookController;
 use Illuminate\Support\Facades\Route;
 use Tighten\Ziggy\Ziggy;
@@ -67,6 +72,19 @@ Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_s
         Route::delete('agreement-payments/{consecutive}', [AgreementPaymentController::class, 'destroy'])->name('agreement-payments.destroy');
         Route::get('exogena-1476', [ExogenaReportController::class, 'index'])->name('exogena-1476.index');
         Route::get('concepts/environmental', [ConceptController::class, 'environmental'])->name('concepts.environmental');
+
+        // Read routes that replace financiero's tesoliquidapredial mirror and gen-1 tables.
+        Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
+        Route::post('documents/lookup', [DocumentController::class, 'lookup'])->name('documents.lookup');
+        Route::get('documents/{consecutive}', [DocumentController::class, 'show'])->whereNumber('consecutive')->name('documents.show');
+        Route::get('agreement-payments', [AgreementPaymentReadController::class, 'index'])->name('agreement-payments.index');
+        Route::post('agreement-payments/lookup', [AgreementPaymentReadController::class, 'lookup'])->name('agreement-payments.lookup');
+        Route::get('property-debt', [PropertyDebtController::class, 'show'])->name('property-debt.show');
+        Route::get('property-debts', [PropertyDebtController::class, 'index'])->name('property-debts.index');
+        Route::get('property-directory', [PropertyDirectoryController::class, 'index'])->name('property-directory.index');
+        Route::post('property-directory/lookup', [PropertyDirectoryController::class, 'lookup'])->name('property-directory.lookup');
+        Route::get('property-directory/history', [PropertyDirectoryController::class, 'history'])->name('property-directory.history');
+        Route::get('settlements', [SettlementReadController::class, 'index'])->name('settlements.index');
     });
 
     Route::prefix('payroll')->name('payroll.')->group(function () {
