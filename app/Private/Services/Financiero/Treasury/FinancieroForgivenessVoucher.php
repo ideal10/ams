@@ -28,7 +28,7 @@ class FinancieroForgivenessVoucher
 
         return app(FinancieroApiClient::class)->post('/forgiveness-vouchers', [
             'forgiveness_consecutive' => $forgiveness->consecutive,
-            'codigo_catastro' => $property?->cadastral_code,
+            'cadastral_code' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first()?->identification_number,
             'date' => $forgiveness->created_at->format('Y-m-d'),
             'amount' => MoneyFactory::toWholeUnitDecimalString($amount),

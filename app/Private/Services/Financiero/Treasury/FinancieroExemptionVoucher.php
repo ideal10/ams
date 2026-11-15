@@ -31,7 +31,7 @@ class FinancieroExemptionVoucher
             'kind' => $exemption->kind->value,
             'voucher_type' => $exemption->kind->voucherType(),
             'exemption_consecutive' => $exemption->consecutive,
-            'codigo_catastro' => $property?->cadastral_code,
+            'cadastral_code' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : now()->year)->first()?->identification_number,
             'date' => $exemption->created_at->format('Y-m-d'),
             'amount' => MoneyFactory::toWholeUnitDecimalString($amount),

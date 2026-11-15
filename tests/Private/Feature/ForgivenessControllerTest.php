@@ -163,7 +163,7 @@ class ForgivenessControllerTest extends TenantTestCase
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'forgiveness-vouchers')
             && $request['forgiveness_consecutive'] === $forgiveness->consecutive
-            && $request['codigo_catastro'] === $this->property->cadastral_code
+            && $request['cadastral_code'] === $this->property->cadastral_code
             && collect($request['assessments'])->pluck('fiscal_year')->map(fn ($year) => (int) $year)->all() === [2018, 2019]);
         $this->assertSame(77, $forgiveness->financiero_voucher_number);
         $this->assertNotNull($forgiveness->financiero_synced_at);

@@ -35,16 +35,16 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         [$older, $latest] = $payload['years'];
 
         $this->assertSame(2023, $older['fiscal_year']);
-        $this->assertSame('800', $older['predial']);
+        $this->assertSame('800', $older['property']);
         $this->assertSame('200', $older['incentive_discount']);
         $this->assertSame('0', $older['administrative_charge']);
         $this->assertSame('800', $older['total']);
 
         // Interest is sent gross, with its discount beside it: the cash desk subtracts it itself.
         $this->assertSame(2024, $latest['fiscal_year']);
-        $this->assertSame('300', $latest['bomberil']);
-        $this->assertSame('100', $latest['bomberil_interest']);
-        $this->assertSame('40', $latest['bomberil_interest_discount']);
+        $this->assertSame('300', $latest['fire_department']);
+        $this->assertSame('100', $latest['fire_department_interest']);
+        $this->assertSame('40', $latest['fire_department_interest_discount']);
         $this->assertSame('150', $latest['street_lighting']);
     }
 

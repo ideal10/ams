@@ -31,13 +31,8 @@ class FinancieroPropertyTaxLiquidation
 
     public const STATE_ANNULLED = 'N';
 
-    /** Assessment detail type => column prefix of the legacy rows. */
-    private const CONCEPT_BY_TYPE = [
-        'property' => 'predial',
-        'fire_department' => 'bomberil',
-        'environmental' => 'ambiental',
-        'street_lighting' => 'street_lighting',
-    ];
+    /** Assessment detail types, which name the year amounts sent to Financiero. */
+    private const DETAIL_TYPES = ['property', 'fire_department', 'environmental', 'street_lighting'];
 
     /**
      * Writes (or rewrites, while still open) the mirror of an invoice.
@@ -135,9 +130,10 @@ class FinancieroPropertyTaxLiquidation
     }
 
     /**
-     * Collapses an assessment's details into the per-concept columns of a
-     * `tesoliquidapredial_det` / `_desc` row. Interest stays gross here, with
-     * its discount beside it, the way Financiero's cash desk subtracts it.
+     * Collapses an assessment's details into year amounts named by detail
+     * type, which Financiero writes into a `tesoliquidapredial_det` / `_desc`
+     * row. Interest stays gross here, with its discount beside it, the way
+     * Financiero's cash desk subtracts it.
      *
      * @return array<string, int|float|Money>
      */
@@ -148,17 +144,19 @@ class FinancieroPropertyTaxLiquidation
             'fiscal_year' => (int) $assessment->fiscal_year,
             'appraisal' => $assessment->record->appraisal_value,
             'rate_per_mille' => (float) ($assessment->record->rate_per_mille ?? 0),
-            'predial' => $zero, 'predial_interest' => $zero,
-            'predial_interest_discount' => $zero, 'incentive_discount' => $zero,
-            'bomberil' => $zero, 'bomberil_interest' => $zero, 'bomberil_interest_discount' => $zero,
-            'ambiental' => $zero, 'ambiental_interest' => $zero, 'ambiental_interest_discount' => $zero,
+            'property' => $zero, 'property_interest' => $zero,
+            'property_interest_discount' => $zero, 'incentive_discount' => $zero,
+            'fire_department' => $zero, 'fire_department_interest' => $zero, 'fire_department_interest_discount' => $zero,
+            'environmental' => $zero, 'environmental_interest' => $zero, 'environmental_interest_discount' => $zero,
             'street_lighting' => $zero,
             'administrative_charge' => $zero,
             'total' => $zero,
         ];
 
         foreach ($assessment->details as $detail) {
-            $prefix = self::CONCEPT_BY_TYPE[$detail->type] ?? throw new InvalidArgumentException("Unknown assessment detail type [{$detail->type}].");
+            $prefix = in_array($detail->type, self::DETAIL_TYPES, true)
+                ? $detail->type
+                : throw new InvalidArgumentException("Unknown assessment detail type [{$detail->type}].");
 
             $year['total'] = $year['total']->add($detail->total);
             $year[$prefix] = $year[$prefix]->add($detail->net_value ?? $zero);
@@ -170,7 +168,7 @@ class FinancieroPropertyTaxLiquidation
             $year["{$prefix}_interest"] = $year["{$prefix}_interest"]->add($detail->interest ?? $zero);
             $year["{$prefix}_interest_discount"] = $year["{$prefix}_interest_discount"]->add($detail->interest_discount ?? $zero);
 
-            if ($prefix === 'predial') {
+            if ($prefix === 'property') {
                 $year['incentive_discount'] = $year['incentive_discount']->add($detail->incentive_discount ?? $zero);
             }
         }
