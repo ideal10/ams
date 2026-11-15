@@ -283,5 +283,10 @@ Route::name('treasury.')->prefix('treasury')
                 ->name('persuasive_invoice_template.edit');
             Route::patch('persuasive_invoice_template', [PropertyTax\PersuasiveInvoiceTemplateSettingController::class, 'update'])
                 ->name('persuasive_invoice_template.update');
+
+            Route::get('document_settings', [PropertyTax\DocumentSettingController::class, 'edit'])
+                ->name('document_settings.edit');
+            Route::patch('document_settings', [PropertyTax\DocumentSettingController::class, 'update'])
+                ->name('document_settings.update');
         });
     });

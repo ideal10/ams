@@ -106,6 +106,8 @@ enum Permission: string
     case EconomicDestinationsManage = 'treasury.economic_destinations.manage';
     case PersuasiveInvoiceTemplateView = 'treasury.persuasive_invoice_template.view';
     case PersuasiveInvoiceTemplateManage = 'treasury.persuasive_invoice_template.manage';
+    case PropertyTaxDocumentSettingsView = 'treasury.property_tax_document_settings.view';
+    case PropertyTaxDocumentSettingsManage = 'treasury.property_tax_document_settings.manage';
 
     case PayrollSheetsView = 'human_resources.payroll_sheets.view';
     case PayrollSheetsCreate = 'human_resources.payroll_sheets.create';

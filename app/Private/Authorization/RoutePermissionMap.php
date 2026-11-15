@@ -126,6 +126,8 @@ class RoutePermissionMap
             [
                 $t.'property_tax_settings.persuasive_invoice_template.edit' => Permission::PersuasiveInvoiceTemplateView,
                 $t.'property_tax_settings.persuasive_invoice_template.update' => Permission::PersuasiveInvoiceTemplateManage,
+                $t.'property_tax_settings.document_settings.edit' => Permission::PropertyTaxDocumentSettingsView,
+                $t.'property_tax_settings.document_settings.update' => Permission::PropertyTaxDocumentSettingsManage,
             ],
 
             self::resource('private.authorization.roles', Permission::RolesView, Permission::RolesManage, ['index'], ['create', 'store', 'edit', 'update', 'destroy']),

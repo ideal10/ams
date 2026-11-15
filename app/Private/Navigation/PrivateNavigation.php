@@ -72,6 +72,7 @@ class PrivateNavigation
                 NavigationItem::link('fiscal_units', $treasury.'fiscal_units.index'),
                 NavigationItem::divider(),
                 NavigationItem::link('persuasive_invoice_template', $settings.'persuasive_invoice_template.edit'),
+                NavigationItem::link('document_settings', $settings.'document_settings.edit'),
             ]),
 
             // Developer tools: the routes themselves answer 404 unless `app.debug` is on.
