@@ -194,6 +194,34 @@ mirror by having those readers fetch the invoice from AMS (see `gaps.md` §6,
 "Retire the `tesoliquidapredial*` mirror"), then delete the two
 `api/property-tax-liquidation*.php` endpoints, the service and the job.
 
+### Read routes that replace the mirror and the gen-1 tables
+
+financiero's pages read property tax data from these routes (all under
+`financiero/property-tax`, `property-tax:read`) instead of the mirror and its
+gen-1 tables. Money is sent as whole-peso strings and years use the names of
+`App\Private\Services\Financiero\PropertyTax\YearAmounts` (`property`,
+`fire_department`, `environmental`, each with `_interest` gross and
+`_interest_discount`, plus `incentive_discount`, `street_lighting`,
+`administrative_charge`, `total`), the same numbers the mirror writes.
+`BridgePresenter` shapes every response.
+
+| Route | Controller | For |
+|---|---|---|
+| `GET documents/{consecutive}` | `DocumentController@show` | One invoice or authorized invoice (shared series): state, payer, per-year amounts, previous/next consecutive |
+| `POST documents/lookup` | `DocumentController@lookup` | Many documents by consecutive (`data`, `missing`), for receipt listings and re-post runs |
+| `GET documents` | `DocumentController@index` | Documents by issue date, state and/or cadastral code, cursor-paginated |
+| `POST agreement-payments/lookup`, `GET agreement-payments` | `AgreementPaymentReadController` | Agreement payments by consecutive or by payment date, with the years they settled |
+| `GET property-debt`, `GET property-debts` | `PropertyDebtController` | What a property owes as of a date, calculated without persisting, one property or a code range (cursor-paginated) |
+| `GET property-directory`, `POST property-directory/lookup`, `GET property-directory/history` | `PropertyDirectoryController` | Property search and master list, batch by codes with each year's state, one property's history |
+| `GET settlements` | `SettlementReadController` | Forgiveness or exemptions created between two dates, with per-year amounts |
+
+A property tax cash receipt's `id_recaudo` can be an invoice, an AMS agreement
+payment or a gen-1 agreement, so financiero looks each kind up separately.
+`POST payment-receipts` also takes financiero's `financiero_receipt_number`
+and an optional `allocation` (fiscal_year, concept, amount); an allocation must
+add up to the amount and settle every year of the document, since partial
+payments are not supported yet.
+
 ### Health checks and admin overview
 
 Each direction has a cheap authenticated `/health` endpoint:

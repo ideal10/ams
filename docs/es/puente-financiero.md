@@ -200,6 +200,34 @@ El espejo se retira haciendo que esos lectores obtengan la factura desde AMS
 eliminan los dos endpoints `api/property-tax-liquidation*.php`, el servicio y
 el job.
 
+### Rutas de lectura que reemplazan el espejo y las tablas gen-1
+
+Las páginas de financiero leen los datos prediales de estas rutas (todas bajo
+`financiero/property-tax`, con `property-tax:read`) en lugar del espejo y sus
+tablas gen-1. Los valores van en pesos enteros como texto y las vigencias usan
+los nombres de `App\Private\Services\Financiero\PropertyTax\YearAmounts`
+(`property`, `fire_department`, `environmental`, cada uno con `_interest`
+bruto y `_interest_discount`, más `incentive_discount`, `street_lighting`,
+`administrative_charge`, `total`), las mismas cifras que escribe el espejo.
+`BridgePresenter` arma cada respuesta.
+
+| Ruta | Controlador | Para |
+|---|---|---|
+| `GET documents/{consecutive}` | `DocumentController@show` | Una factura o factura autorizada (serie compartida): estado, contribuyente, valores por vigencia, consecutivo anterior/siguiente |
+| `POST documents/lookup` | `DocumentController@lookup` | Varios documentos por consecutivo (`data`, `missing`), para listados de recibos y reflejar masivo |
+| `GET documents` | `DocumentController@index` | Documentos por fecha de expedición, estado y/o código catastral, paginados con cursor |
+| `POST agreement-payments/lookup`, `GET agreement-payments` | `AgreementPaymentReadController` | Abonos por consecutivo o por fecha de pago, con las vigencias que saldaron |
+| `GET property-debt`, `GET property-debts` | `PropertyDebtController` | Lo que debe un predio a una fecha, calculado sin guardar, de un predio o de un rango de códigos (paginado con cursor) |
+| `GET property-directory`, `POST property-directory/lookup`, `GET property-directory/history` | `PropertyDirectoryController` | Búsqueda y listado de predios, lote por códigos con el estado de cada vigencia, histórico de un predio |
+| `GET settlements` | `SettlementReadController` | Prescripciones o exenciones creadas entre dos fechas, con valores por vigencia |
+
+El `id_recaudo` de un recibo de caja predial puede ser una factura, un abono de
+AMS o un acuerdo gen-1, así que financiero busca cada tipo por separado.
+`POST payment-receipts` además recibe el `financiero_receipt_number` de
+financiero y una `allocation` opcional (fiscal_year, concept, amount); la
+distribución debe sumar el valor y saldar cada vigencia del documento, ya que
+los pagos parciales aún no se admiten.
+
 ### Chequeos de salud y vista general en Admin
 
 Cada dirección tiene un endpoint `/health` autenticado y barato:
