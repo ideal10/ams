@@ -541,18 +541,23 @@ fuente (ascendente + descendente + interlineado), no por su tamaño, así que el
 interlineado se ajusta contra un render y no con aritmética de CSS.
 
 Las plantillas que renderizan referencias a artículos legales o la firma del
-tesorero usan
-`App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, un
-adaptador de solo lectura sobre la base de datos del sistema Financiero
-(null-safe cuando la integración no está disponible).
+tesorero, y el firmante del paz y salvo, leen los parámetros de documentos
+prediales del tenant (`App\Private\Models\Treasury\PropertyTax\DocumentSetting`,
+tabla `property_tax_document_settings`, una fila). El personal los edita en
+Parámetros → Parámetros de Documentos (`property_tax_settings.document_settings`);
+`php artisan treasury:import-document-settings [--tenant=…] [--force]` los copia
+una vez desde Financiero (`tesoparametros.nombreteso`, `configbasica.art_predial`
+/ `art_notificacion`, `firmaspdf_det` idfirmas 8, `codigosbarras` tipo 01),
+conservando los valores ya definidos en AMS salvo que se fuerce. Un parámetro
+vacío se omite del documento.
 
 ### Reglas de Negocio de la Factura
 
 - **Código de barras**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`
   construye el código de barras de pago GS1-128 (`barcode_bytes` crudo,
-  `barcode_string` legible) al crear la factura, leyendo la configuración
-  bancaria (`codigo`, `codini`) desde la tabla `codigosbarras` de Financiero.
-  Null-safe cuando Financiero no está configurado para el tenant. Existe un
+  `barcode_string` legible) al crear la factura con el prefijo y el código de
+  entidad de los parámetros de documentos (importados de `codigosbarras` de
+  Financiero). No se genera código de barras hasta que ambos estén definidos. Existe un
   único formato de código de barras fijo (AI 8020 = el código de servicio de
   eCollect de 2 dígitos, `01` para predial, + el consecutivo de 7 dígitos;
   monto AI 3900 de 10 dígitos, fecha de vencimiento AI 96; ver "Códigos de

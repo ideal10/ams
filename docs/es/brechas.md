@@ -38,9 +38,9 @@ inferencia):
    `properties.clearance_certificates`), páginas Vue bajo
    `resources/js/private/pages/treasury/properties/clearance-certificates/`,
    vista PDF (`pdf.treasury.property-tax.ClearanceCertificate`). El nombre/cargo
-   del firmante vienen del bridge de Financiero (`FinancieroTreasuryParameters`
-   → `firmaspdf_det WHERE idfirmas = 8` de financiero), no de un nuevo campo de AMS —
-   Financiero ya era dueño de ese dato. `MigrateDFU::migrateClearanceCertificates()`
+   del firmante vienen de los parámetros de documentos prediales de AMS
+   (`DocumentSetting`, desde el 2026-11-15), importados una vez desde
+   `firmaspdf_det WHERE idfirmas = 8` de financiero con `treasury:import-document-settings`. `MigrateDFU::migrateClearanceCertificates()`
    se actualizó para poblar las nuevas columnas a partir del blob JSON
    `paz_y_salvos.data` de v0.1. Pruebas:
    `tests/Private/Feature/ClearanceCertificateControllerTest.php`.
@@ -349,10 +349,10 @@ vista DomPDF.
 `pdf.treasury.property-tax.Invoice` renderizada con DOMPDF.
 `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()`
 construye el código de barras GS1-128 (`barcode_bytes` crudo,
-`barcode_string` legible por humanos), leyendo la configuración bancaria de
-la tabla `codigosbarras` de Financiero (vía el puente
-`/barcode-configuration`, con manejo seguro de nulos cuando no está
-disponible). `PropertyTaxDocumentGenerationService` lo llama y persiste
+`barcode_string` legible por humanos) con el prefijo y el código de entidad
+de los parámetros de documentos prediales de AMS (`DocumentSetting`,
+importados una vez desde `codigosbarras` tipo 01 de Financiero); sin ambos
+valores no se genera código de barras. `PropertyTaxDocumentGenerationService` lo llama y persiste
 ambos campos en `Invoice` al momento de la generación;
 `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php`
 lo renderiza vía `DNS1DFacade::getBarcodePNG()`.
@@ -404,11 +404,10 @@ páginas Vue bajo
 `resources/js/private/pages/treasury/properties/clearance-certificates/`,
 vista PDF
 (`resources/views/pdf/treasury/property-tax/ClearanceCertificate.blade.php`).
-El nombre/cargo del firmante mostrado en el PDF se obtiene en vivo desde
-Financiero (`FinancieroTreasuryParameters` → `firmaspdf_det WHERE idfirmas = 8`)
-en vez de almacenarse como un nuevo campo de AMS, ya que Financiero ya era
-dueño de ese dato — mismo patrón que la búsqueda existente de
-`treasurer_name`. `PazYSalvoController` (el antiguo controlador legacy que
+El nombre/cargo del firmante mostrado en el PDF son parámetros de documentos
+prediales de AMS (`DocumentSetting`, desde el 2026-11-15), importados una vez
+desde `firmaspdf_det WHERE idfirmas = 8` de Financiero, igual que el
+`treasurer_name` que imprimen las facturas persuasivas. `PazYSalvoController` (el antiguo controlador legacy que
 referencia clases de modelo inexistentes, `routes/public/web.php:31-96`)
 permanece como código muerto/comentado, sin tocar. Pruebas:
 `tests/Private/Feature/ClearanceCertificateControllerTest.php`.
@@ -858,15 +857,16 @@ lados). Contexto de diseño completo:
   contraseña en este flujo (el antiguo round trip a `/verify-credentials` se
   eliminó, commit `7500b28d`).
 - **Dirección AMS → financiero**: `FinancieroApiClient` (HTTP, no BD cruda)
-  respalda a `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`,
+  respalda a `FinancieroPayrollSheetAudit`,
   `FinancieroForgivenessVoucher` y `FinancieroElectronicPaymentVoucher`, todos
   ya fuera de `Tenant::legacyDatabase()`. El `api/` de financiero tiene
-  `treasury-parameters`, `payroll-sheet-audit`, `forgiveness-vouchers`,
+  `payroll-sheet-audit`, `forgiveness-vouchers`,
   `terceros` y `terceros-search`; los dos últimos aún no tienen llamador en
-  AMS (reservados para el trabajo de ICA).
+  AMS (reservados para el trabajo de ICA). `treasury-parameters` y
+  `barcode-configuration` perdieron su llamador el 2026-11-15 (los parámetros
+  pasaron a `DocumentSetting`) y se eliminan en el corte del retiro predial.
 - **Aún sobre `Tenant::legacyDatabase()` crudo** (la Fase 3 del plan del
-  bridge no está terminada): `PropertyTaxBarcodeService` (lee
-  `codigosbarras`), `PazYSalvoController`, `PayrollSheetController`,
+  bridge no está terminada): `PazYSalvoController`, `PayrollSheetController`,
   `PredialTransactionContabilidad`. (`PrescripcionController` y
   `ContabilidadPrescripcion` eran código muerto y se eliminaron el
   2026-10-25.) (El stub muerto `FinancieroPropertyTaxAssessmentStorage`
@@ -968,7 +968,9 @@ escritura separado del formulario de Admin). Este es un paso intencional
 hacia el estado final: **ningún código de AMS debería conectarse
 directamente a la base de datos de Financiero** — los siete sitios de
 llamada restantes deberían migrar a `FinancieroApiClient` (HTTP) de la misma
-forma en que ya lo hicieron `FinancieroTreasuryParameters`/`FinancieroPayrollSheetAudit`,
+forma en que ya lo hizo `FinancieroPayrollSheetAudit` (los importadores de una
+sola vez como `migrate:dfu` y `treasury:import-document-settings` leen la base
+legacy por diseño),
 y una vez hecho eso, `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, y
 el propio `legacy_database_credentials` pueden eliminarse por completo.
 

@@ -570,18 +570,24 @@ multiplies `line-height` by the font's own height (ascent + descent + line
 gap), not its size, so tune line spacing against a render rather than by
 CSS arithmetic.
 
-Templates that render legal article references or the treasurer signature use
-`App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, a
-read-only adapter over the Financiero system's database (null-safe when the
-integration is unavailable).
+Templates that render legal article references or the treasurer signature,
+and the clearance certificate's signer, read the tenant's property tax
+document settings (`App\Private\Models\Treasury\PropertyTax\DocumentSetting`,
+table `property_tax_document_settings`, one row). Staff edit them under
+Settings → Parámetros de Documentos (`property_tax_settings.document_settings`);
+`php artisan treasury:import-document-settings [--tenant=…] [--force]` copies
+them once from Financiero (`tesoparametros.nombreteso`, `configbasica.art_predial`
+/ `art_notificacion`, `firmaspdf_det` idfirmas 8, `codigosbarras` tipo 01),
+keeping values already set in AMS unless forced. A setting left empty is left
+out of the document.
 
 ### Invoice Business Rules
 
 - **Barcode**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`
   builds the GS1-128 payment barcode (`barcode_bytes` raw, `barcode_string`
-  human-readable) at invoice creation, reading the bank configuration
-  (`codigo`, `codini`) from the Financiero `codigosbarras` table. Null-safe
-  when Financiero is not configured for the tenant. There is a single fixed
+  human-readable) at invoice creation from the document settings' barcode
+  prefix and entity code (imported from Financiero's `codigosbarras`). No
+  barcode is generated until both are set. There is a single fixed
   barcode format (AI 8020 = the 2-digit eCollect service code, `01` for
   property tax, + the 7-digit consecutive; AI 3900 10-digit amount, AI 96 due
   date; see "eCollect ERP Agent service codes" below); the legacy `tipo_barras`-based

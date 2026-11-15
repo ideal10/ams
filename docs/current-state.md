@@ -183,7 +183,7 @@ directly into each other's databases:
   `EmbedTokenController`, then `GET /private/embed/login` establishes the AMS
   session and redirects with `?embedded=1`.
 - AMS-to-financiero direction (`FinancieroApiClient`, HTTP) backs
-  `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit` and the forgiveness / electronic-payment voucher services; several other legacy
+  `FinancieroPayrollSheetAudit` and the forgiveness / electronic-payment voucher services; several other legacy
   call sites still use raw `Tenant::legacyDatabase()` (see `gaps.md` §6 for the
   list) — the bridge migration is not finished.
 - financiero-side client (in the `ams/financiero` repo, not this one): a
@@ -194,7 +194,7 @@ directly into each other's databases:
   on any transport failure, non-2xx response, or non-JSON body. financiero
   also exposes a small inbound surface back to AMS
   (`api/forgiveness-vouchers.php`, `api/payroll-sheet-audit.php`,
-  `api/treasury-parameters.php`, plus the transitional
+  plus the transitional
   `api/property-tax-liquidations.php` / `api/property-tax-liquidation-state.php`
   mirror of invoices into `tesoliquidapredial*`), guarded by `ams_require_inbound_token()`
   checking a shared `AMS_INBOUND_TOKEN` bearer token. See `gaps.md` §6 for

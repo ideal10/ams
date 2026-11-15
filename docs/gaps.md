@@ -43,9 +43,9 @@ now resolved (verified by direct code/test inspection, not inferred):
    `properties.clearance_certificates`), Vue pages under
    `resources/js/private/pages/treasury/properties/clearance-certificates/`,
    PDF view (`pdf.treasury.property-tax.ClearanceCertificate`). Signer
-   name/title come from the Financiero bridge (`FinancieroTreasuryParameters`
-   → financiero's `firmaspdf_det WHERE idfirmas = 8`), not a new AMS field —
-   Financiero already owned that data. `MigrateDFU::migrateClearanceCertificates()`
+   name/title come from the AMS property tax document settings
+   (`DocumentSetting`, since 2026-11-15), imported once from financiero's
+   `firmaspdf_det WHERE idfirmas = 8` by `treasury:import-document-settings`. `MigrateDFU::migrateClearanceCertificates()`
    updated to populate the new columns from v0.1's `paz_y_salvos.data` JSON
    blob. Tests: `tests/Private/Feature/ClearanceCertificateControllerTest.php`.
 2. **Debt forgiveness (`property_tax_forgiveness`)** — DONE, with one addition
@@ -119,11 +119,10 @@ existing tenant-logo/signature migration's documented limitation). Tests:
 `tests/Private/Feature/PayrollSheetControllerTest.php`,
 `tests/Private/Feature/Api/Financiero/RawPayrollSheetControllerTest.php`.
 
-Resolved (2026-10-24): `PropertyTaxBarcodeService`'s barcode config went the
-"read via the bridge" direction (`FinancieroBarcodeConfiguration` →
-`/barcode-configuration`), and the bank-account segment comes from the
-tenant's `bank_account` (commit `ebb213cb`). No AMS-side settings table was
-needed (see §2).
+Resolved (2026-10-24, superseded 2026-11-15): `PropertyTaxBarcodeService`'s
+barcode prefix and entity code are AMS document settings (`DocumentSetting`,
+imported once from financiero's `codigosbarras` tipo 01), and the bank-account
+segment comes from the tenant's `bank_account` (commit `ebb213cb`).
 
 ---
 
@@ -259,9 +258,9 @@ The property-type-match filter in `ConceptRateFilterCallables` (formerly `RateFi
 
 **v0.1:** `FacturaPredialController::store()` generated a GS1-128 barcode and persisted it in the `data` JSON column. `show()` streamed a DomPDF view.
 
-**v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), reading bank configuration from the Financiero `codigosbarras` table (via the Financiero bridge `/barcode-configuration` through `FinancieroBarcodeConfiguration`, null-safe when unavailable). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
+**v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Private\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), from the barcode prefix and entity code in the AMS property tax document settings (`DocumentSetting`, imported once from Financiero's `codigosbarras`; no barcode until both are set). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
 
-**Closed (confirmed 2026-10-24):** this was kept PARTIAL on 2026-07-20 because the config was read through raw `tenant()->legacyDatabase()`. That no longer holds: `PropertyTaxBarcodeService` makes no legacy-DB call (commit `53a0b4c6` moved it to `FinancieroBarcodeConfiguration`). The bank-account segment comes from `tenant()->bank_account` (falling back to `DEFAULT_BANK_ACCOUNT`; commit `ebb213cb`), and the service code comes from the tenant's eCollect `ElectronicPaymentSetting`.
+**Closed (confirmed 2026-10-24):** this was kept PARTIAL on 2026-07-20 because the config was read through raw `tenant()->legacyDatabase()`. That no longer holds: `PropertyTaxBarcodeService` makes no legacy-DB call (commit `53a0b4c6` moved it to the bridge; since 2026-11-15 it reads AMS's `DocumentSetting`). The bank-account segment comes from `tenant()->bank_account` (falling back to `DEFAULT_BANK_ACCOUNT`; commit `ebb213cb`), and the service code comes from the tenant's eCollect `ElectronicPaymentSetting`.
 
 ---
 
@@ -287,9 +286,9 @@ relations), `ClearanceCertificateController` (nested under `properties.clearance
 index/create/store/show/download/trashedToggle), Vue pages under
 `resources/js/private/pages/treasury/properties/clearance-certificates/`, PDF view
 (`resources/views/pdf/treasury/property-tax/ClearanceCertificate.blade.php`). The signer
-name/title shown on the PDF are fetched live from Financiero (`FinancieroTreasuryParameters`
-→ `firmaspdf_det WHERE idfirmas = 8`) rather than stored as a new AMS field, since Financiero
-already owns that data — same pattern as the existing `treasurer_name` lookup.
+name/title shown on the PDF are AMS property tax document settings (`DocumentSetting`, since
+2026-11-15), imported once from financiero's `firmaspdf_det WHERE idfirmas = 8`, like the
+`treasurer_name` the persuasive invoices print.
 Since 2026-10-24 the certificate also records its creator (`created_by`, `creator()` relation)
 and the PDF lists all active owners.
 `PazYSalvoController` (the old legacy controller referencing non-existent model classes; its
@@ -535,19 +534,21 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   token. No password is ever sent to or stored by AMS for this flow (the
   earlier `/verify-credentials` round trip was dropped, commit `7500b28d`).
 - **AMS → financiero direction**: `FinancieroApiClient` (HTTP, not raw DB)
-  backs `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`,
+  backs `FinancieroPayrollSheetAudit`,
   `FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`,
   `FinancieroAgreementPaymentVoucher`, `FinancieroBankAccounts`,
-  `FinancieroBarcodeConfiguration`, `FinancieroCashReceipt`,
+  `FinancieroCashReceipt`,
   `FinancieroIcaLiquidation`, `FinancieroPropertyTaxLiquidation` and the Admin
   bridge `/health` check — none of them use `Tenant::legacyDatabase()`.
-  financiero's `api/` has `treasury-parameters`, `payroll-sheet-audit`,
+  financiero's `api/` has `payroll-sheet-audit`,
   `forgiveness-vouchers`, `electronic-payment-voucher`,
-  `agreement-payment-voucher`(`-reversal`), `barcode-configuration`,
+  `agreement-payment-voucher`(`-reversal`),
   `cash-receipt`, `ica-electronic-payment-voucher`, `ica-pending-liquidations`,
   `property-tax-liquidations`, `property-tax-liquidation-state`,
   `treasury-bank-accounts`, `health`, `terceros` and `terceros-search`.
-  `terceros`/`terceros-search` still have no AMS caller.
+  `terceros`/`terceros-search` still have no AMS caller; `treasury-parameters`
+  and `barcode-configuration` lost theirs on 2026-11-15 (the settings moved to
+  `DocumentSetting`) and are deleted at the property tax retirement cutover.
 - **Electronic-payment voucher (`/electronic-payment-voucher`)**: built on the
   `feat/electronic-payment-voucher` branch of `ams/financiero`
   (`api/electronic-payment-voucher.php` + `Modelos/Tesoreria/Predial/ContabilidadPredialShared.php`,
@@ -641,8 +642,9 @@ four remaining call sites listed above (seven at the time) are unchanged for now
 migration, since that's a separate write path from the admin form). This is an
 intentional step toward the end state: **no AMS code should connect directly
 to Financiero's database** — all remaining call sites should migrate to
-`FinancieroApiClient` (HTTP) the same way `FinancieroTreasuryParameters`/
-`FinancieroPayrollSheetAudit` already did, and once that's done
+`FinancieroApiClient` (HTTP) the same way `FinancieroPayrollSheetAudit` already
+did (one-time importers such as `migrate:dfu` and `treasury:import-document-settings`
+read the legacy database by design), and once that's done
 `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, and
 `legacy_database_credentials` itself can be deleted entirely.
 

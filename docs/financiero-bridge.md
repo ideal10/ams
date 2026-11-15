@@ -23,8 +23,8 @@ Two independent directions exist, each with its own auth:
    `/private/api/financiero/*` JSON API for property-tax and payroll data
    that now lives in AMS.
 2. **AMS → financiero**: AMS calls a small set of endpoints financiero still
-   exposes, for data that hasn't migrated yet (`FinancieroTreasuryParameters`,
-   `FinancieroPayrollSheetAudit`) and to push accounting vouchers into it
+   exposes, for data that hasn't migrated yet (`FinancieroPayrollSheetAudit`,
+   `FinancieroCashReceipt`, `FinancieroBankAccounts`) and to push accounting vouchers into it
    (`FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`).
 
 There is also an **embed flow**: financiero renders AMS pages inside an
@@ -87,11 +87,9 @@ iframe so staff don't need two separate UIs during the migration.
 ### AMS → financiero direction
 
 - `FinancieroApiClient` (HTTP client, not raw DB) is the AMS-side equivalent
-  for calls going the other way. It currently backs `FinancieroTreasuryParameters`
-  (`/treasury-parameters`), `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
+  for calls going the other way. It currently backs `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) and
-  `FinancieroBarcodeConfiguration` (`/barcode-configuration`) and
   `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
   `/property-tax-liquidation-state`; a **transitional mirror**, see below) and
   `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
@@ -298,9 +296,9 @@ call site.
 
 ### Exposing a new financiero endpoint to AMS (the other direction)
 
-1. Add a plain PHP script under `api/` (see `api/treasury-parameters.php` for
+1. Add a plain PHP script under `api/` (see `api/payroll-sheet-audit.php` for
    the current pattern) that calls `ams_require_inbound_token()` first, before
    touching any request data.
 2. Have `FinancieroApiClient` (AMS side) call it, following the existing
-   `FinancieroTreasuryParameters`/`FinancieroPayrollSheetAudit` pattern rather than adding
+   `FinancieroPayrollSheetAudit` pattern rather than adding
    a new raw `Tenant::legacyDatabase()` read.

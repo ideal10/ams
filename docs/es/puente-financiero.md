@@ -24,7 +24,8 @@ Existen dos direcciones independientes, cada una con su propia autenticación:
    predial y nómina que ahora viven en AMS.
 2. **AMS → financiero**: AMS llama a un pequeño conjunto de endpoints que
    financiero todavía expone, para datos que aún no se han migrado
-   (`FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit`) y para
+   (`FinancieroPayrollSheetAudit`, `FinancieroCashReceipt`,
+   `FinancieroBankAccounts`) y para
    registrar comprobantes contables en él (`FinancieroForgivenessVoucher`,
    `FinancieroElectronicPaymentVoucher`).
 
@@ -95,11 +96,9 @@ durante la migración.
 
 - `FinancieroApiClient` (cliente HTTP, no acceso directo a BD) es el
   equivalente del lado AMS para llamadas en la dirección contraria.
-  Actualmente respalda a `FinancieroTreasuryParameters` (`/treasury-parameters`),
-  `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
+  Actualmente respalda a `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) y
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) y
-  `FinancieroBarcodeConfiguration` (`/barcode-configuration`) y
   `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
   `/property-tax-liquidation-state`; un **espejo transitorio**, ver abajo) y
   `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
@@ -311,9 +310,9 @@ esto; no agregar un nuevo sitio de llamada sin protección.
 
 ### Exponer un nuevo endpoint de financiero a AMS (la dirección contraria)
 
-1. Agregar un script PHP plano bajo `api/` (ver `api/treasury-parameters.php`
+1. Agregar un script PHP plano bajo `api/` (ver `api/payroll-sheet-audit.php`
    para el patrón actual) que llame primero a `ams_require_inbound_token()`,
    antes de tocar cualquier dato del request.
 2. Hacer que `FinancieroApiClient` (lado AMS) lo llame, siguiendo el patrón
-   existente de `FinancieroTreasuryParameters`/`FinancieroPayrollSheetAudit` en lugar de
+   existente de `FinancieroPayrollSheetAudit` en lugar de
    agregar una nueva lectura directa con `Tenant::legacyDatabase()`.

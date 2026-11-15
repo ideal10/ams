@@ -192,7 +192,7 @@ mutuas:
   `EmbedTokenController`, luego `GET /private/embed/login` establece la
   sesión de AMS y redirige con `?embedded=1`.
 - La dirección AMS-a-financiero (`FinancieroApiClient`, HTTP) respalda a
-  `FinancieroTreasuryParameters`, `FinancieroPayrollSheetAudit` y los servicios de comprobantes de condonación y pago electrónico; varios otros puntos de
+  `FinancieroPayrollSheetAudit` y los servicios de comprobantes de condonación y pago electrónico; varios otros puntos de
   código legacy todavía usan `Tenant::legacyDatabase()` directamente (ver
   `./brechas.md` §6 para el listado) — la migración del bridge no está
   terminada.
@@ -204,7 +204,7 @@ mutuas:
   `ApiException` ante cualquier fallo de transporte, respuesta no-2xx, o
   cuerpo no-JSON. financiero también expone una pequeña superficie entrante
   de vuelta hacia AMS (`api/forgiveness-vouchers.php`,
-  `api/payroll-sheet-audit.php`, `api/treasury-parameters.php`, más el espejo
+  `api/payroll-sheet-audit.php`, más el espejo
   transitorio `api/property-tax-liquidations.php` /
   `api/property-tax-liquidation-state.php` de facturas hacia `tesoliquidapredial*`), protegida
   por `ams_require_inbound_token()`, que verifica un token bearer compartido
