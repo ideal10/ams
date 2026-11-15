@@ -15,7 +15,7 @@
             'property' => $property,
             'latest_record' => $latest_record ?? null,
             'main_owner' => $main_owner ?? null,
-            'financiero' => $financiero ?? null,
+            'documentSettings' => $documentSettings ?? null,
             'template' => $resolvedTemplate,
         ])
     </body>

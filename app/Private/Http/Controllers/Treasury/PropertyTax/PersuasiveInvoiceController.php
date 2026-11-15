@@ -2,11 +2,11 @@
 
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PdfViewToWordExportService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
@@ -27,7 +27,6 @@ class PersuasiveInvoiceController extends Controller
     public function __construct(
         protected PropertyTaxCalculationService $taxService,
         protected PropertyTaxDocumentGenerationService $documentService,
-        protected FinancieroTreasuryParameters $financieroParameters,
     ) {}
 
     public function index(Request $request, ?Property $property = null): Response
@@ -143,7 +142,7 @@ class PersuasiveInvoiceController extends Controller
             'latest_record' => $property->latest_record,
             'main_owner' => $property->owners()->mainAsOf(max($persuasiveInvoice->years))->first(),
             'owners' => $property->owners()->newestFirst()->get(),
-            'financiero' => $this->financieroParameters->get(),
+            'documentSettings' => DocumentSetting::current(),
         ];
     }
 }

@@ -10,7 +10,6 @@ use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
@@ -165,10 +164,6 @@ class AuditTrailTest extends TenantTestCase
 
     public function test_mass_generation_run_writes_one_summary_activity_on_the_batch(): void
     {
-        $parameters = $this->createMock(FinancieroTreasuryParameters::class);
-        $parameters->method('get')->willReturn([]);
-        $this->app->instance(FinancieroTreasuryParameters::class, $parameters);
-
         $generation = PersuasiveInvoiceGeneration::create(['name' => 'Corrida']);
 
         app()->call([new GenerateMassPersuasiveInvoices($generation), 'handle']);

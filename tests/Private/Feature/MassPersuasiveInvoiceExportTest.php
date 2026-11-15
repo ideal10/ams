@@ -8,7 +8,6 @@ use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -53,7 +52,6 @@ class MassPersuasiveInvoiceExportTest extends TenantTestCase
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
-            app(FinancieroTreasuryParameters::class),
         );
 
         return $generation->refresh();

@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\ElectronicPayment;
@@ -110,7 +111,7 @@ class InvoiceControllerTest extends TenantTestCase
         $this->assertNull($invoice->barcode_string);
         $this->assertNull($invoice->barcode_bytes);
 
-        Http::fake(['*/api/barcode-configuration' => Http::response(['codigo' => '1234567', 'codini' => '891'])]);
+        DocumentSettingFactory::new()->create(['barcode_prefix' => '891', 'barcode_code' => '1234567']);
 
         $response = $this->actingAs($this->user, 'private')->get(route(
             'private.treasury.properties.invoices.download',

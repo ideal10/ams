@@ -2,9 +2,9 @@
 
 namespace App\Public\Http\Controllers\Page;
 
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -25,7 +25,6 @@ class LegalNotificationController extends Controller
 
     public function __construct(
         protected PiiRedactor $redactor,
-        protected FinancieroTreasuryParameters $financieroParameters,
     ) {}
 
     public function index(Request $request): Response
@@ -68,7 +67,7 @@ class LegalNotificationController extends Controller
             'latest_record' => $invoice->property?->latest_record,
             'main_owner' => $invoice->property?->owners()->mainAsOf(max($invoice->years))->first(),
             'owners' => $invoice->property?->owners()->latest()->get(),
-            'financiero' => $this->financieroParameters->get(),
+            'documentSettings' => DocumentSetting::current(),
         ])
             ->driver('dompdf')
             ->name("notificacion-{$invoice->consecutive}.pdf")
@@ -98,7 +97,7 @@ class LegalNotificationController extends Controller
 
         return Pdf::view('pdf.treasury.property-tax.OfficialLiquidationNoticeBundle', [
             'invoices' => $entries,
-            'financiero' => $this->financieroParameters->get(),
+            'documentSettings' => DocumentSetting::current(),
         ])
             ->driver('dompdf')
             ->name("notificaciones-{$validated['from']}-{$validated['to']}.pdf")

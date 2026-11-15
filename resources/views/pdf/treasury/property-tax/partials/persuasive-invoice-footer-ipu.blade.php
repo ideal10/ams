@@ -8,7 +8,7 @@
     record of who drafted, reviewed or approved the document.
 
     Parameters:
-    - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null} $financiero
+    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
 --}}
 <div class="ipu ipu-page-footer">
     <table class="ipu-signoff-table">

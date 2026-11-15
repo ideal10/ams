@@ -8,7 +8,6 @@ use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -47,7 +46,6 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
-            app(FinancieroTreasuryParameters::class),
         );
 
         $generation->refresh();
@@ -92,7 +90,6 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 501]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
-            app(FinancieroTreasuryParameters::class),
         );
 
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
@@ -121,7 +118,6 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $generation = PersuasiveInvoiceGeneration::create([]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
-            app(FinancieroTreasuryParameters::class),
         );
 
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
@@ -186,7 +182,6 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
-            app(FinancieroTreasuryParameters::class),
         );
 
         $generation->refresh();
@@ -231,7 +226,6 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
 
         (new GenerateMassPersuasiveInvoices($generation))->handle(
             app(PropertyTaxDocumentGenerationService::class),
-            app(FinancieroTreasuryParameters::class),
         );
 
         $persuasiveInvoice = PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->firstOrFail();
@@ -264,12 +258,11 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             ->create();
 
         $documentService = app(PropertyTaxDocumentGenerationService::class);
-        $financiero = app(FinancieroTreasuryParameters::class);
 
         foreach (range(1, 2) as $run) {
             $generation = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
             (new GenerateMassPersuasiveInvoices($generation, Carbon::parse('2026-02-01')))
-                ->handle($documentService, $financiero);
+                ->handle($documentService);
         }
 
         $consecutives = PersuasiveInvoice::pluck('consecutive');

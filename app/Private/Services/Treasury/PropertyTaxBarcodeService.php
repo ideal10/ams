@@ -3,7 +3,7 @@
 namespace App\Private\Services\Treasury;
 
 use App\Admin\Models\ElectronicPaymentSetting;
-use App\Private\Services\Financiero\Treasury\FinancieroBarcodeConfiguration;
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Money\Money;
@@ -11,11 +11,10 @@ use Money\Money;
 /**
  * GS1-128 payment barcode generation for property tax invoices.
  *
- * Faithful port of the v0.1 FacturaPredial::generateBarcode(): the bank
- * barcode configuration (EAN prefix, entity code and format variant) lives
- * in the `codigosbarras` table of the Financiero system — a separate
- * product AMS integrates with through the Financiero bridge
- * (FinancieroBarcodeConfiguration). chr(241) is the FNC1 separator required by the GS1-128
+ * Faithful port of the v0.1 FacturaPredial::generateBarcode(). The bank
+ * barcode prefix (application identifier) and entity code are the tenant's
+ * property tax document settings (DocumentSetting), imported from Financiero's
+ * `codigosbarras` table. chr(241) is the FNC1 separator required by the GS1-128
  * symbology.
  *
  * The `8020` segment is the 2-digit eCollect ERP Agent service code (`01` is
@@ -29,20 +28,18 @@ class PropertyTaxBarcodeService
 
     private ?string $service_code = null;
 
-    public function __construct(protected FinancieroBarcodeConfiguration $barcode_configuration) {}
-
     /**
-     * @return array{raw: string, human: string}|null Null when no active barcode configuration is available.
+     * @return array{raw: string, human: string}|null Null when the tenant has no barcode prefix and code configured.
      */
     public function generate(int $consecutive, Money $amount, CarbonInterface $due_date): ?array
     {
-        $config = $this->barcode_configuration->get();
+        $settings = DocumentSetting::current();
 
-        if ($config === null) {
+        if (! $settings->hasBarcode()) {
             return null;
         }
 
-        return $this->fromConfig($config, $consecutive, $amount, $due_date, $this->serviceCode());
+        return $this->fromCodes($settings->barcode_prefix, $settings->barcode_code, $consecutive, $amount, $due_date, $this->serviceCode());
     }
 
     /**
@@ -56,12 +53,13 @@ class PropertyTaxBarcodeService
     }
 
     /**
-     * Build the barcode strings from an already-resolved `codigosbarras` row.
+     * Build the barcode strings from the bank barcode prefix (application
+     * identifier, `codigosbarras.codini` in Financiero) and the entity code
+     * (`codigosbarras.codigo`).
      *
-     * @param  object{codigo: string, codini: string, tipo_barras: int|string}  $config
      * @return array{raw: string, human: string}
      */
-    public function fromConfig(object $config, int $consecutive, Money $amount, CarbonInterface $due_date, string $service_code = ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE): array
+    public function fromCodes(string $prefix, string $entity_code, int $consecutive, Money $amount, CarbonInterface $due_date, string $service_code = ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE): array
     {
         // Round up to whole currency units, matching v0.1's Round::pesos()
         // (ceil), which is applied to the liquidation total before it ever
@@ -72,12 +70,12 @@ class PropertyTaxBarcodeService
         $service_code = \str_pad(\substr($service_code, 0, 2), 2, '0', STR_PAD_LEFT);
         $bank_account = tenant()->bank_account ?: self::DEFAULT_BANK_ACCOUNT;
 
-        $raw = \chr(241).$config->codini.$config->codigo.'8020'.$service_code.
+        $raw = \chr(241).$prefix.$entity_code.'8020'.$service_code.
             \sprintf('%07d', $consecutive).$bank_account.
             \chr(241).'3900'.\sprintf('%010d', $amount).
             \chr(241).'96'.$due_date->format('Ymd');
 
-        $human = '('.$config->codini.')'.$config->codigo.'(8020)'.$service_code.
+        $human = '('.$prefix.')'.$entity_code.'(8020)'.$service_code.
             \sprintf('%07d', $consecutive).$bank_account.
             '(3900)'.\sprintf('%010d', $amount).
             '(96)'.$due_date->format('Ymd');

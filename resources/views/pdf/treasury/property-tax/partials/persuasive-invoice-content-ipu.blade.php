@@ -15,7 +15,7 @@
     - \App\Private\Models\Treasury\Property $property
     - \App\Private\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
     - \App\Private\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
-    - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null} $financiero
+    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
     - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
     - bool $in_bundle (suppresses the annulled watermark and the fixed page header/footer, which the bundle emits once at body level)
 --}}
@@ -26,7 +26,7 @@
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;
     $resolvedMainOwner = $main_owner ?? $property->latest_main_owner;
     $inBundle = $in_bundle ?? false;
-    $financiero = $financiero ?? ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => null];
+    $documentSettings = $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 
     $signatureDataUri = TreasurySignatureHelper::base64ForTenant();
 
@@ -79,7 +79,7 @@
         <div class="state">anulado</div>
     @endif
 
-    @include($template->pageChromePartial(), ['template' => $template, 'financiero' => $financiero])
+    @include($template->pageChromePartial(), ['template' => $template, 'documentSettings' => $documentSettings])
 @endunless
 
 <main class="ipu">

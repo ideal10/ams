@@ -9,7 +9,7 @@
     - \App\Private\Models\Treasury\Property $property
     - \App\Private\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
     - \App\Private\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
-    - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null} $financiero
+    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
     - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate|null $template (defaults to the tenant's configured template)
     - bool $in_bundle (suppresses the fixed page footer, mirrors invoice-content.blade.php)
 --}}
@@ -37,7 +37,7 @@
     $signatureDataUri = TreasurySignatureHelper::base64ForTenant();
 
     $zone = str_starts_with($property->cadastral_code ?? '', '00') ? 'Rural' : 'Urbana';
-    $financiero = $financiero ?? ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => null];
+    $documentSettings = $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 @endphp
 
 @unless($inBundle)
@@ -65,7 +65,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $financiero['art_predial'] ? ' y '.$financiero['art_predial'] : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $resolvedLatestRecord?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $resolvedMainOwner?->name }} identificado con la C.C./Nit. No. {{ $resolvedMainOwner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 0, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                    La Secretaría de Hacienda del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $documentSettings->property_tax_article ? ' y '.$documentSettings->property_tax_article : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $resolvedLatestRecord?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $resolvedMainOwner?->name }} identificado con la C.C./Nit. No. {{ $resolvedMainOwner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 0, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                 </p>
             </td>
         </tr>
@@ -119,7 +119,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante el Alcalde Municipal, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de los {{ $financiero['art_notificacion'] }} y siguientes{{ $financiero['art_predial'] ? ' del '.$financiero['art_predial'] : '' }}. Una vez en firme el presente acto administrativo presta mérito ejecutivo.
+                    Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante el Alcalde Municipal, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de los {{ $documentSettings->notification_article }} y siguientes{{ $documentSettings->property_tax_article ? ' del '.$documentSettings->property_tax_article : '' }}. Una vez en firme el presente acto administrativo presta mérito ejecutivo.
                 </p>
             </td>
         </tr>
@@ -145,7 +145,7 @@
 
     <p class="notify-heading">NOTIFÍQUESE Y CÚMPLASE,</p>
 
-    @include($resolvedTemplate->footerPartial(), ['financiero' => $financiero, 'signature_data_uri' => $signatureDataUri])
+    @include($resolvedTemplate->footerPartial(), ['documentSettings' => $documentSettings, 'signature_data_uri' => $signatureDataUri])
 </main>
 
 @unless($inBundle)

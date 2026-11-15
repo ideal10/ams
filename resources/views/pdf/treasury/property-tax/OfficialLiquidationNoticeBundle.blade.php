@@ -12,14 +12,14 @@
     <body>
         @includeWhen($resolvedTemplate->pageChromePartial() !== null, $resolvedTemplate->pageChromePartial() ?? '', [
             'template' => $resolvedTemplate,
-            'financiero' => $financiero,
+            'documentSettings' => $documentSettings,
         ])
         @foreach ($invoices as $entry)
             <div style="page-break-after: {{ $loop->last ? 'auto' : 'always' }};">
                 @include($resolvedTemplate->contentPartial(), [
                     'invoice' => $entry['invoice'],
                     'property' => $entry['property'],
-                    'financiero' => $financiero,
+                    'documentSettings' => $documentSettings,
                     'template' => $resolvedTemplate,
                     'in_bundle' => true,
                 ])

@@ -6,7 +6,7 @@
 
     Parameters:
     - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
-    - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null}|null $financiero
+    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting|null $documentSettings
 --}}
 @php
     $imageDataUri = static function (string $file): ?string {
@@ -20,5 +20,5 @@
     'header_right_data_uri' => $imageDataUri('header-right.jpg'),
 ])
 @include($template->footerPartial(), [
-    'financiero' => $financiero ?? ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => null],
+    'documentSettings' => $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting,
 ])

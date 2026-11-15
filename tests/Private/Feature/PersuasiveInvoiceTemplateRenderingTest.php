@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyOwner;
@@ -55,7 +56,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
             'property' => $property,
             'latest_record' => $property->records()->latest()->first(),
             'main_owner' => $property->owners()->main()->latest()->first(),
-            'financiero' => ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => 'Test Treasurer'],
+            'documentSettings' => new DocumentSetting(['treasurer_name' => 'Test Treasurer']),
         ])->render();
 
         $this->assertStringContainsString((string) $invoice->consecutive, $html);
@@ -83,7 +84,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
             'property' => $property,
             'latest_record' => $property->records()->latest()->first(),
             'main_owner' => $property->owners()->main()->latest()->first(),
-            'financiero' => ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => 'Test Treasurer'],
+            'documentSettings' => new DocumentSetting(['treasurer_name' => 'Test Treasurer']),
         ], 'factura-persuasiva-test.docx');
 
         $this->assertSame(
@@ -174,7 +175,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
         $html = view('pdf.treasury.property-tax.OfficialLiquidationNoticeBundle', [
             'invoices' => [$entry, $entry],
-            'financiero' => ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => 'Test Treasurer'],
+            'documentSettings' => new DocumentSetting(['treasurer_name' => 'Test Treasurer']),
         ])->render();
 
         $this->assertSame(2, substr_count($html, 'FACTURA No. '.$invoice->consecutive.'-2026'));
@@ -219,7 +220,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
      * The data printed in the municipality's "MODELO FACTURA IPU" Word sample:
      * one owner and six fiscal years, built in memory.
      *
-     * @return array{invoice: PersuasiveInvoice, property: Property, latest_record: PropertyRecord, main_owner: PropertyOwner, financiero: array{art_predial: null, art_notificacion: null, treasurer_name: string}}
+     * @return array{invoice: PersuasiveInvoice, property: Property, latest_record: PropertyRecord, main_owner: PropertyOwner}
      */
     private function wordSampleInvoice(): array
     {
@@ -286,7 +287,6 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
             'property' => $property,
             'latest_record' => $latestRecord,
             'main_owner' => $mainOwner,
-            'financiero' => ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => 'DIANA MILENA CELIS HERNANDEZ'],
         ];
     }
 
@@ -297,7 +297,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
             'property' => $invoice->property,
             'latest_record' => $invoice->property->records()->latest()->first(),
             'main_owner' => $invoice->property->owners()->main()->latest()->first(),
-            'financiero' => ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => 'Test Treasurer'],
+            'documentSettings' => new DocumentSetting(['treasurer_name' => 'Test Treasurer']),
         ])->render();
     }
 

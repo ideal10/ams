@@ -2,12 +2,12 @@
 
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Private\Services\Financiero\Treasury\FinancieroCashReceipt;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
@@ -122,12 +122,12 @@ class ClearanceCertificateController extends Controller
         ]);
     }
 
-    public function download(Property $property, ClearanceCertificate $clearanceCertificate, Request $request, FinancieroTreasuryParameters $treasuryParameters): HttpResponse
+    public function download(Property $property, ClearanceCertificate $clearanceCertificate, Request $request): HttpResponse
     {
         $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->mainAsOf(($clearanceCertificate->created_at ?? now())->year)->first();
         $owners = $this->documentService->activeOwnersForProperty($property);
-        $signer = $treasuryParameters->get();
+        $documentSettings = DocumentSetting::current();
 
         return Pdf::view('pdf.treasury.property-tax.ClearanceCertificate', [
             'property' => $property,
@@ -136,8 +136,8 @@ class ClearanceCertificateController extends Controller
             'main_owner' => $mainOwner,
             'owners' => $owners,
             'processed_by_name' => $clearanceCertificate->creator?->name,
-            'signer_name' => $signer['clearance_certificate_signer_name'] ?? null,
-            'signer_title' => $signer['clearance_certificate_signer_title'] ?? null,
+            'signer_name' => $documentSettings->clearance_signer_name,
+            'signer_title' => $documentSettings->clearance_signer_title,
         ])
             ->driver('dompdf')
             ->name("paz-y-salvo-{$clearanceCertificate->consecutive}.pdf")

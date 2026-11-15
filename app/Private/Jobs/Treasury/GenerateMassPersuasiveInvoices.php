@@ -2,12 +2,12 @@
 
 namespace App\Private\Jobs\Treasury;
 
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exports\Treasury\MassPersuasiveInvoiceExport;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
@@ -46,11 +46,11 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
         return $this->persuasiveInvoiceGeneration->id;
     }
 
-    public function handle(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
+    public function handle(PropertyTaxDocumentGenerationService $documentService): void
     {
         // Per-row logging would flood the audit trail; the run is recorded
         // once, on the batch, when it finishes.
-        activity()->withoutLogging(fn () => $this->generate($documentService, $financieroParameters));
+        activity()->withoutLogging(fn () => $this->generate($documentService));
 
         $this->logRunSummary();
     }
@@ -71,9 +71,9 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
             ->log('Mass persuasive invoice generation run');
     }
 
-    private function generate(PropertyTaxDocumentGenerationService $documentService, FinancieroTreasuryParameters $financieroParameters): void
+    private function generate(PropertyTaxDocumentGenerationService $documentService): void
     {
-        $financiero = $financieroParameters->get();
+        $documentSettings = DocumentSetting::current();
         $batch = $this->persuasiveInvoiceGeneration;
         $now = $this->now ?? $batch->created_at;
         $disk = Storage::disk('local');
@@ -101,7 +101,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
         $pdfPaths = [];
 
         $query->lazy()->each(function (Property $property) use (
-            $documentService, $batch, $filterYears, $folder, $disk, $financiero, $now,
+            $documentService, $batch, $filterYears, $folder, $disk, $documentSettings, $now,
             &$log, &$i, &$errors, &$isFirst, &$pdfPaths
         ) {
             try {
@@ -127,7 +127,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
                     'latest_record' => $persuasiveInvoice->property?->latest_record,
                     'main_owner' => $persuasiveInvoice->property?->owners()->mainAsOf(max($persuasiveInvoice->years))->first(),
                     'owners' => $persuasiveInvoice->property?->owners()->newestFirst()->get(),
-                    'financiero' => $financiero,
+                    'documentSettings' => $documentSettings,
                 ];
 
                 $pdfRelative = $folder."/factura-persuasiva-{$persuasiveInvoice->consecutive}.pdf";
