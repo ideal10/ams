@@ -52,6 +52,48 @@ servida por un nodo puede cargar sus assets desde otro. Esto permite promover a
 producción exactamente el digest probado en staging (ver
 [Flujo de Release](#flujo-de-release)).
 
+### Posible Evolución: Build Único, Sin Build al Arrancar
+
+El build al arrancar es un compromiso deliberado. Hace más lento el arranque de
+un nodo y mantiene Node y `node_modules` en la imagen `app`. Existe solo porque
+dos tipos de valor llegan al bundle en tiempo de build. Ambos pueden pasar a
+runtime, lo que convertiría la imagen en un artefacto de build único, sin
+`.env` y sin paso de arranque. **No está implementado**; es la dirección
+prevista si el build al arrancar se vuelve un problema.
+
+| Valor en build hoy | Dónde se incrusta | Reemplazo en runtime |
+|---|---|---|
+| `VITE_PUSHER_*` | `resources/js/public.ts` | `App\Services\BroadcastConfig::forClient()` renderiza `window.BroadcastConfig` en los layouts Blade, leído de `config('broadcasting.connections.pusher.*')` (las mismas variables `PUSHER_*` de runtime) |
+| `VITE_APP_NAME` | `resources/js/shared/composables/useAppName.ts` | `App\Services\AppConfig::forClient()` renderiza `window.AppConfig`, igual que `@routes` de Ziggy renderiza `window.Ziggy` |
+| Dominio central en las rutas admin de Wayfinder | `resources/js/{actions,routes}/**` generados | ver abajo |
+
+Wayfinder escribe el dominio de toda ruta registrada con `->domain()` en su URL
+generada (`//<dominio>/admin/...`). Solo las rutas admin están ligadas a un
+dominio (`bootstrap/app.php` recorre `tenancy.central_domains`); las rutas
+private y public generan URLs sin host. Diez archivos Vue de admin importan
+esas acciones y las páginas admin solo se sirven desde el host central, así que
+una URL `/admin/...` sin host se comporta igual. La forma preferida es
+registrar las rutas admin **sin** `->domain()` mientras corre
+`wayfinder:generate` (un interruptor solo de build en `bootstrap/app.php`), de
+modo que las URLs generadas no lleven dominio y la restricción en runtime
+quede intacta. Quitar el dominio de los archivos generados con `sed` es más
+simple pero frágil, porque `@laravel/vite-plugin-wayfinder` los regenera
+durante `npm run build`. Si se usa, ejecutarlo después de la generación
+sobrescribiendo la opción `command` del plugin.
+
+Puntos por definir al implementarlo:
+
+- Proteger la configuración de Echo cuando no hay clave de Pusher, en lugar de
+  pasar una clave vacía.
+- Decidir el valor por defecto del nombre de la app (`AMS` o `FinancieroAMS`).
+- El build aún necesita un `.env` que arranque: `COPY .env.example .env`, un
+  archivo estático sin valores específicos de entorno.
+- Agregar una prueba de que el bundle compilado y las rutas generadas no
+  contienen dominio.
+- Quitar `VITE_*` de las plantillas de entorno y de las variables de
+  [Frontend](#frontend-leídas-por-el-build-al-arrancar), y eliminar los pasos
+  `wayfinder:generate` y `npm run build` de `app-node.sh`.
+
 ---
 
 ## Variables de Entorno en Runtime

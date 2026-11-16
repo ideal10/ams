@@ -51,6 +51,47 @@ with the same hashes, so a page served by one node can load its assets from
 another. This is what lets the exact digest tested on staging be promoted to
 production (see [Release Flow](#release-flow)).
 
+### Possible Evolution: Build Once, No Boot Build
+
+The boot build is a deliberate compromise. It costs a slower node start and
+keeps Node and `node_modules` in the `app` image. It exists only because two
+kinds of value reach the bundle at build time. Both can be moved to runtime,
+which would make the image a plain build-once artifact with no `.env` and no
+boot step. This is **not implemented**; it is the intended direction if the
+boot build becomes a problem.
+
+| Build-time value today | Where it is baked | Runtime replacement |
+|---|---|---|
+| `VITE_PUSHER_*` | `resources/js/public.ts` | `App\Services\BroadcastConfig::forClient()` renders `window.BroadcastConfig` in the Blade layouts, read from `config('broadcasting.connections.pusher.*')` (the same `PUSHER_*` runtime variables) |
+| `VITE_APP_NAME` | `resources/js/shared/composables/useAppName.ts` | `App\Services\AppConfig::forClient()` renders `window.AppConfig`, the same way Ziggy's `@routes` renders `window.Ziggy` |
+| Central domain in Wayfinder admin routes | generated `resources/js/{actions,routes}/**` | see below |
+
+Wayfinder writes the domain of any route registered with `->domain()` into its
+generated URL (`//<domain>/admin/...`). Only the admin routes are
+domain-bound (`bootstrap/app.php` loops over `tenancy.central_domains`); the
+private and public routes generate host-less URLs. Ten admin Vue files import
+those actions, and the admin pages are only ever served from the central host,
+so a host-less `/admin/...` URL behaves the same. The preferred way to get
+there is to register the admin routes **without** `->domain()` while
+`wayfinder:generate` runs (a build-only switch in `bootstrap/app.php`), so the
+generated URLs carry no domain while the runtime constraint is untouched.
+Stripping the domain from the generated files with `sed` is simpler but
+fragile, because `@laravel/vite-plugin-wayfinder` regenerates them during
+`npm run build`. If used, run it after generation by overriding the plugin's
+`command` option.
+
+Points to settle when implementing it:
+
+- Guard Echo setup when no Pusher key is configured instead of passing an empty
+  key.
+- Decide the app-name fallback (`AMS` or `FinancieroAMS`).
+- The build still needs a bootable `.env`: `COPY .env.example .env`, a static
+  file with no environment-specific values.
+- Add a test that the built bundle and generated routes contain no domain.
+- Remove `VITE_*` from the environment templates and from the
+  [Frontend](#frontend-read-by-the-boot-build) variables below, and drop the
+  `wayfinder:generate` and `npm run build` steps from `app-node.sh`.
+
 ---
 
 ## Runtime Environment Variables
