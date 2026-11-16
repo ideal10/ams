@@ -18,15 +18,15 @@ where it differs from the defaults.
 The production Dockerfile lives at `docker/deploy/Dockerfile`. One multi-stage
 build produces both images:
 
-1. **php-cli** (`php:8.5-cli-alpine`): PHP extensions shared by the build and
-   the schedule node.
+1. **php** (`dunglas/frankenphp:php8.5-alpine`): the PHP extensions, compiled
+   once and shared by every later stage. The image also ships the `php` CLI.
 2. **vendor**: `composer install --no-dev` and an optimized autoloader.
-3. **node-modules** (`node:22-alpine`): `npm ci`.
-4. **app** target (`dunglas/frankenphp:php8.5-alpine`): source, `vendor/`,
-   `node_modules/`, supervisord, WeasyPrint and Puppeteer/Chromium for PDF
-   generation.
-5. **schedule** target (`php-cli`): source and `vendor/` only, no web server
-   and no Node.
+3. **schedule** target: source and `vendor/` only, no Node, and the base
+   image's health check disabled (no web server runs there).
+4. **app** target: source, `vendor/`, supervisord, and Node 24 from Alpine's
+   repository with `npm ci` for the boot build. PDFs are rendered by dompdf,
+   which needs only the `gd` extension, so the image carries no browser or
+   PDF binaries.
 
 The web server is **Caddy** bundled in FrankenPHP
 (`docker/deploy/Caddyfile`). `auto_https off` is set — TLS termination is
@@ -396,8 +396,8 @@ After every production deploy:
   running.
 - [ ] Verify Admin login at `https://APP_DOMAIN/admin/login`.
 - [ ] Verify tenant login at `https://<tenant-subdomain>.APP_DOMAIN/login`.
-- [ ] Verify a PDF download completes (WeasyPrint/DOMPDF both need correct
-  runtime environment).
+- [ ] Verify a PDF download completes (dompdf, with the built-in
+  Arial/Helvetica PDF fonts; no system fonts are needed).
 - [ ] Confirm `TELESCOPE_ENABLED=false` unless actively debugging.
 
 ---

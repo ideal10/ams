@@ -18,15 +18,16 @@ Coolify.
 El Dockerfile de producción está en `docker/deploy/Dockerfile`. Un solo build
 multi-etapa produce ambas imágenes:
 
-1. **php-cli** (`php:8.5-cli-alpine`): extensiones PHP compartidas por el build
-   y el nodo schedule.
+1. **php** (`dunglas/frankenphp:php8.5-alpine`): las extensiones PHP,
+   compiladas una sola vez y compartidas por las demás etapas. La imagen
+   también incluye el CLI `php`.
 2. **vendor**: `composer install --no-dev` y autoloader optimizado.
-3. **node-modules** (`node:22-alpine`): `npm ci`.
-4. Target **app** (`dunglas/frankenphp:php8.5-alpine`): código fuente,
-   `vendor/`, `node_modules/`, supervisord, WeasyPrint y Puppeteer/Chromium
-   para la generación de PDFs.
-5. Target **schedule** (`php-cli`): solo código fuente y `vendor/`, sin
-   servidor web ni Node.
+3. Target **schedule**: solo código fuente y `vendor/`, sin Node, y con el
+   health check de la imagen base desactivado (allí no corre servidor web).
+4. Target **app**: código fuente, `vendor/`, supervisord, y Node 24 del
+   repositorio de Alpine con `npm ci` para el build de arranque. Los PDFs los
+   genera dompdf, que solo necesita la extensión `gd`, así que la imagen no
+   lleva navegador ni binarios de PDF.
 
 El servidor web es **Caddy** empaquetado en FrankenPHP (`docker/deploy/Caddyfile`).
 `auto_https off` está configurado — la terminación TLS se espera en la capa de
@@ -359,8 +360,8 @@ Después de cada despliegue a producción:
   colas corren.
 - [ ] Verificar login de Admin en `https://APP_DOMAIN/admin/login`.
 - [ ] Verificar login del funcionario en `https://<subdominio>.APP_DOMAIN/login`.
-- [ ] Verificar que la descarga de un PDF funciona (WeasyPrint y DOMPDF requieren
-  el entorno de runtime correcto).
+- [ ] Verificar que la descarga de un PDF funciona (dompdf, con las fuentes PDF
+  integradas Arial/Helvetica; no se necesitan fuentes del sistema).
 - [ ] Confirmar `TELESCOPE_ENABLED=false` salvo que se esté depurando activamente.
 
 ---

@@ -8,20 +8,25 @@
 #   schedule  PHP CLI only: runs migrations on boot, then the scheduler.
 #             Exactly one per environment.
 #
+# Both targets share the php stage, so the PHP extensions are compiled once.
 # Nothing in this file reads an .env: the same digest is promoted from staging
 # to production.
 
 ARG PHP_EXTENSIONS="gd pdo_mysql mbstring intl bcmath zip pcntl redis opcache"
 
-FROM php:8.5-cli-alpine AS php-cli
+# FrankenPHP's image also ships the php CLI, which the vendor and schedule
+# stages use.
+FROM dunglas/frankenphp:php8.5-alpine AS php
 
 ARG PHP_EXTENSIONS
+WORKDIR /app
+
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions ${PHP_EXTENSIONS}
+RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
+COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
 
-FROM php-cli AS vendor
-
-WORKDIR /app
+FROM php AS vendor
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY composer.json composer.lock ./
@@ -34,38 +39,38 @@ RUN composer install \
 COPY . .
 RUN composer dump-autoload --optimize --no-dev --no-interaction
 
-FROM node:22-alpine AS node-modules
-
-WORKDIR /app
-
-COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
-
-FROM dunglas/frankenphp:php8.5-alpine AS app
-
-ARG PHP_EXTENSIONS
-WORKDIR /app
-
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
-
-RUN apk add --no-cache \
-    supervisor \
-    mariadb-client \
-    weasyprint \
-    nodejs npm \
-    chromium \
-    just \
-    nss freetype harfbuzz ca-certificates ttf-freefont
-RUN npm install -g puppeteer --unsafe-perm
-RUN install-php-extensions ${PHP_EXTENSIONS}
+FROM php AS schedule
 
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=vendor /app/bootstrap/cache ./bootstrap/cache
-COPY --from=node-modules /app/node_modules ./node_modules
-RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
-COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
+COPY docker/deploy/entrypoints/ /entrypoints/
+RUN chmod +x /entrypoints/*.sh
+
+# The base image probes FrankenPHP's admin port, which this node never opens.
+HEALTHCHECK NONE
+
+ENTRYPOINT ["/entrypoints/schedule-node.sh"]
+CMD []
+
+FROM php AS app
+
+# Node 24 from Alpine's own repository, matching docker/dev and CI. Only
+# dompdf renders PDFs, and it needs nothing beyond the gd extension.
+RUN apk add --no-cache \
+    'nodejs~24' \
+    npm \
+    supervisor \
+    mariadb-client \
+    just \
+    ca-certificates
+
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=vendor /app/bootstrap/cache ./bootstrap/cache
 COPY docker/deploy/Caddyfile /etc/frankenphp/Caddyfile
 COPY docker/deploy/supervisord.conf /etc/supervisord.conf
 COPY docker/deploy/entrypoints/ /entrypoints/
@@ -76,17 +81,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=300s --retries=3 \
     CMD wget -qO /dev/null http://127.0.0.1/up || exit 1
 
 ENTRYPOINT ["/entrypoints/app-node.sh"]
-
-FROM php-cli AS schedule
-
-WORKDIR /app
-
-COPY . .
-COPY --from=vendor /app/vendor ./vendor
-COPY --from=vendor /app/bootstrap/cache ./bootstrap/cache
-RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
-COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
-COPY docker/deploy/entrypoints/ /entrypoints/
-RUN chmod +x /entrypoints/*.sh
-
-ENTRYPOINT ["/entrypoints/schedule-node.sh"]
+CMD []
