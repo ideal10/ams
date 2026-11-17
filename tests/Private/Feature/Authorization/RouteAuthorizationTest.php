@@ -25,6 +25,7 @@ class RouteAuthorizationTest extends TenantTestCase
             'invoices' => ['private.treasury.invoices.index', Permission::InvoicesView],
             'account statements' => ['private.treasury.account_statements.index', Permission::AccountStatementsView],
             'agreements' => ['private.treasury.agreements.index', Permission::AgreementsView],
+            'agreement installment payments' => ['private.treasury.agreement_installment_payments.index', Permission::AgreementInstallmentPaymentsView],
             'persuasive generations' => ['private.treasury.persuasive_invoice_generations.index', Permission::PersuasiveInvoiceGenerationsView],
             'statutes' => ['private.treasury.property_tax_settings.statutes.index', Permission::StatutesView],
             'payroll sheets' => ['private.payroll_sheets.index', Permission::PayrollSheetsView],

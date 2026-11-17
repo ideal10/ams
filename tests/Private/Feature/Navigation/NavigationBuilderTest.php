@@ -68,7 +68,7 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame('/private/treasury', $items[0]['href']);
         $this->assertSame('Actos administrativos', $items[3]['label']);
         $this->assertSame(
-            ['invoices', 'account_statements', 'clearance_certificates', 'authorized_invoices', 'divider', 'persuasive_invoices', 'agreements'],
+            ['invoices', 'account_statements', 'clearance_certificates', 'authorized_invoices', 'divider', 'persuasive_invoices', 'agreements', 'agreement_installment_payments'],
             array_column($items[2]['children'], 'key'),
         );
         $this->assertSame(

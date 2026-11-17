@@ -87,6 +87,9 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('agreements', PropertyTax\AgreementController::class)
             ->only(['index']);
 
+        Route::get('agreement_installment_payments', [PropertyTax\AgreementInstallmentPaymentController::class, 'index'])
+            ->name('agreement_installment_payments.index');
+
         Route::resource('authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
             ->withTrashed()
             ->only(['index']);

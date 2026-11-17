@@ -38,6 +38,7 @@ class PrivateNavigation
                 NavigationItem::divider(),
                 NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
                 NavigationItem::link('agreements', $treasury.'agreements.index'),
+                NavigationItem::link('agreement_installment_payments', $treasury.'agreement_installment_payments.index'),
             ]),
 
             NavigationItem::group('administrative_acts', [
