@@ -59,7 +59,9 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         ])->render();
 
         $this->assertStringContainsString((string) $invoice->consecutive, $html);
-        $this->assertStringContainsString('TEST TREASURER', mb_strtoupper($html));
+        // The IPU format prints its own signer instead of the Financiero treasurer.
+        $expectedSigner = $template === PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM ? 'DIANA MILENA CELIS HERNANDEZ' : 'TEST TREASURER';
+        $this->assertStringContainsString($expectedSigner, mb_strtoupper($html));
     }
 
     public function test_invalid_stored_template_falls_back_to_boxed(): void
@@ -112,7 +114,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         // Issued 2026-02-01 00:00 UTC, which is still January 31 in Bogotá.
         $this->assertStringContainsString('Dada en el municipio de San Juan de Arama (Meta), a los 31 días del mes de enero de 2026.', $html);
         $this->assertStringContainsString('Secretaria Financiera-Municipio San Juan de Arama-Meta', $html);
-        $this->assertStringContainsString('Test Treasurer', $html);
+        $this->assertStringContainsString('<p class="ipu-title">DIANA MILENA CELIS HERNANDEZ</p>', $html);
 
         // Appraisal 10,000 at 10 x mil: tarifa, impuesto, and the row/grand totals.
         $this->assertMatchesRegularExpression('/<td class="ipu-amount">10<\/td>\s*<td class="ipu-amount">100<\/td>/', $html);
@@ -121,6 +123,11 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         // The classic body's wording and grouped surcharge column must not leak in.
         $this->assertStringNotContainsString('SOBRETASA BOMBERIL', $html);
         $this->assertStringNotContainsString('NOTIFÍQUESE Y CÚMPLASE,', $html);
+
+        // The sign-off table's signers are literal text of the format.
+        $this->assertStringContainsString('<td>Adriana María Rodriguez P.</td>', $html);
+        $this->assertStringContainsString('<td>O.P.S No 116 de 2026</td>', $html);
+        $this->assertStringContainsString('<td>Diana Milena Celis Hernández</td>', $html);
     }
 
     public function test_ipu_billing_system_template_fits_the_word_samples_data_on_one_page(): void

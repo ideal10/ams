@@ -175,7 +175,7 @@
                 <img src="{{ $signatureDataUri }}" height="48" width="116" alt="">
             @endif
         </div>
-        <p class="ipu-title">{{ mb_strtoupper($financiero['treasurer_name'] ?? '') }}</p>
+        <p class="ipu-title">DIANA MILENA CELIS HERNANDEZ</p>
         <p class="ipu-centered">Secretaria Financiera-{{ preg_replace('/^Municipio de /u', 'Municipio ', tenant()->name) }}{{ $departmentName !== '' ? '-'.$departmentName : '' }}</p>
         <div class="ipu-gap"></div>
         <p class="ipu-legal-note">

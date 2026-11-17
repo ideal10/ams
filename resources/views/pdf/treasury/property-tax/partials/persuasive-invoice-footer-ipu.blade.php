@@ -3,9 +3,9 @@
     (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM).
 
     A fixed element repeated on every page: the Proyectó/Revisó/Aprobó
-    sign-off table plus the municipality's contact lines. "Proyectó" stays
-    blank — AMS keeps no record of who drafted the document. The approver is
-    the treasurer who signs the act.
+    sign-off table plus the municipality's contact lines. The signers are San
+    Juan de Arama's, as literal text of the approved format — AMS keeps no
+    record of who drafted, reviewed or approved the document.
 
     Parameters:
     - array{art_predial: string|null, art_notificacion: string|null, treasurer_name: string|null} $financiero
@@ -19,8 +19,8 @@
         </tr>
         <tr>
             <td style="width: 9%;">Proyecto</td>
-            <td></td>
-            <td></td>
+            <td>Adriana María Rodriguez P.</td>
+            <td>O.P.S No 116 de 2026</td>
             <td></td>
         </tr>
         <tr>
@@ -31,7 +31,7 @@
         </tr>
         <tr>
             <td>Aprobó</td>
-            <td>{{ mb_convert_case($financiero['treasurer_name'] ?? '', MB_CASE_TITLE) }}</td>
+            <td>Diana Milena Celis Hernández</td>
             <td>Secretaria Financiera</td>
             <td></td>
         </tr>
