@@ -26,6 +26,7 @@ class EcollectAgentReferenceTest extends TestCase
         return [
             'property tax' => ['010000042111005001', 'property_tax', '42'],
             'ica' => ['020700001111005001', 'ica', '700001'],
+            'agreement installment invoice' => ['040000052111005057', 'agreement_installment', '52'],
             'the rest is ignored' => ['010000042', 'property_tax', '42'],
             'another service' => ['090000042111005001', 'unknown', '42'],
         ];
@@ -49,6 +50,7 @@ class EcollectAgentReferenceTest extends TestCase
             'dash' => ['01-0000042', 'property_tax', '42'],
             'the code wins over the service code' => ['02-700001', 'ica', '700001'],
             'space' => ['02 700001', 'ica', '700001'],
+            'agreement installment' => ['04-0000052', 'agreement_installment', '52'],
             'several separators' => ['01 - 42', 'property_tax', '42'],
             'another service' => ['09-0000042', 'unknown', '42'],
         ];
@@ -81,6 +83,8 @@ class EcollectAgentReferenceTest extends TestCase
 
         $this->assertSame(['kind' => 'ica', 'reference2' => '700001'], $reference->interpret('02', '700001', null));
         $this->assertSame(['kind' => 'property_tax', 'reference2' => 'abc'], $reference->interpret('01', 'abc', null));
+        $this->assertSame(['kind' => 'agreement_installment', 'reference2' => '52'], $reference->interpret('04', '52', null));
+        $this->assertSame(['kind' => 'agreement_installment', 'reference2' => null], $reference->interpret('04', null, null));
     }
 
     public function test_a_blank_service_code_is_a_hard_error_without_a_barcode(): void
@@ -94,11 +98,14 @@ class EcollectAgentReferenceTest extends TestCase
 
     public function test_the_settings_overrides_are_honoured(): void
     {
-        $setting = new ElectronicPaymentSetting(['type' => 'ecollect', 'settings' => ['property_tax_service_code' => '11', 'ica_service_code' => '12']]);
+        $setting = new ElectronicPaymentSetting(['type' => 'ecollect', 'settings' => ['property_tax_service_code' => '11', 'ica_service_code' => '12', 'agreement_installment_service_code' => '14']]);
         $reference = new EcollectAgentReference;
 
         $this->assertSame('property_tax', $reference->interpret(null, '110000042111005001', $setting)['kind']);
         $this->assertSame('ica', $reference->interpret(null, '120000042111005001', $setting)['kind']);
+        $this->assertSame('agreement_installment', $reference->interpret(null, '140000052111005057', $setting)['kind']);
+        $this->assertSame('agreement_installment', $reference->interpret('14', '52', $setting)['kind']);
         $this->assertSame('unknown', $reference->interpret(null, '010000042111005001', $setting)['kind']);
+        $this->assertSame('unknown', $reference->interpret(null, '040000052111005057', $setting)['kind']);
     }
 }

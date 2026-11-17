@@ -8,13 +8,14 @@ use App\Admin\Models\ElectronicPaymentSetting;
  * Reads which kind of document an eCollect ERP Agent reference points at.
  *
  * `Reference2` arrives as the invoice barcode's `8020` field: the 2-digit
- * service code (`01` property tax, `02` ICA unless the setting overrides
- * them), the 7-digit consecutive and a trailing part that is ignored for now,
- * e.g. `010000042111005001`. Some agents send the service code and the
+ * service code (`01` property tax, `02` ICA, `04` Financiero property tax
+ * agreement installment, unless the setting overrides them), the 7-digit
+ * consecutive (the agreement number for `04`) and a trailing part that is
+ * ignored for now, e.g. `010000042111005001`. Some agents send the service code and the
  * consecutive split by a non-digit separator instead, e.g. `01-0000042`; that
  * form is read the same way. The service code in either form always wins over
- * the request's `ServiceCode`, and a code that is neither the property tax nor
- * the ICA one is `unknown`. Whenever `Reference2` is not shaped like either
+ * the request's `ServiceCode`, and a code that is none of the configured
+ * ones is `unknown`. Whenever `Reference2` is not shaped like either
  * form — a plain consecutive, or absent entirely (an owner-only lookup by
  * `Reference1`) — there is no barcode to read a service code from, so the
  * request's `ServiceCode` is required to pick the kind; a blank one is a
@@ -27,12 +28,13 @@ class EcollectAgentReference
     private const CONSECUTIVE_LENGTH = 7;
 
     /**
-     * @return array{kind: 'property_tax'|'ica'|'unknown'|'missing_service_code', reference2: ?string}
+     * @return array{kind: 'property_tax'|'ica'|'agreement_installment'|'unknown'|'missing_service_code', reference2: ?string}
      */
     public function interpret(?string $serviceCode, ?string $reference2, ?ElectronicPaymentSetting $setting): array
     {
         $propertyTaxCode = $setting?->propertyTaxServiceCode() ?? ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE;
         $icaCode = $setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE;
+        $agreementInstallmentCode = $setting?->agreementInstallmentServiceCode() ?? ElectronicPaymentSetting::DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE;
 
         $barcode = $this->parseBarcodeField($reference2) ?? $this->parseSeparatedField($reference2);
 
@@ -40,17 +42,20 @@ class EcollectAgentReference
             $serviceCode = $barcode['service_code'];
             $reference2 = $barcode['consecutive'];
 
-            if (! in_array($serviceCode, [$propertyTaxCode, $icaCode], true)) {
+            if (! in_array($serviceCode, [$propertyTaxCode, $icaCode, $agreementInstallmentCode], true)) {
                 return ['kind' => 'unknown', 'reference2' => $reference2];
             }
         } elseif (blank($serviceCode)) {
             return ['kind' => 'missing_service_code', 'reference2' => $reference2];
         }
 
-        return [
-            'kind' => $serviceCode !== null && $serviceCode === $icaCode ? 'ica' : 'property_tax',
-            'reference2' => $reference2,
-        ];
+        $kind = match ($serviceCode) {
+            $icaCode => 'ica',
+            $agreementInstallmentCode => 'agreement_installment',
+            default => 'property_tax',
+        };
+
+        return ['kind' => $kind, 'reference2' => $reference2];
     }
 
     /**
