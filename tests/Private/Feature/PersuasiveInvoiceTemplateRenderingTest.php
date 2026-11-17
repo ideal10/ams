@@ -4,12 +4,17 @@ namespace Tests\Private\Feature;
 
 use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyOwner;
+use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PdfViewToWordExportService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
@@ -118,6 +123,24 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $this->assertStringNotContainsString('NOTIFÍQUESE Y CÚMPLASE,', $html);
     }
 
+    public function test_ipu_billing_system_template_fits_the_word_samples_data_on_one_page(): void
+    {
+        tenant()->update([
+            'persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value,
+            'name' => 'Municipio de San Juan de Arama',
+            'department' => 'Departamento del Meta',
+            'identification_number' => '800098205-6',
+            'address' => 'Carrera 9 No 11-25-35, Barrio el Centro',
+            'website' => 'https://www.sanjuandearama-meta.gov.co/',
+            'email' => 'alcaldia@sanjuandearama-meta.gov.co',
+        ]);
+
+        $html = view('pdf.treasury.property-tax.PersuasiveInvoice', $this->wordSampleInvoice())->render();
+        $pdf = base64_decode(Pdf::html($html)->driver('dompdf')->base64());
+
+        $this->assertMatchesRegularExpression('#/Type /Pages\s+/Kids \[[^\]]*\]\s+/Count 1\b#', $pdf);
+    }
+
     public function test_ipu_billing_system_template_renders_a_real_pdf(): void
     {
         [$invoice] = $this->makeInvoice();
@@ -129,6 +152,9 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $this->assertStringStartsWith('%PDF-', $pdf);
         // US Letter (612 x 792 pt), as the source Word format, not the dompdf A4 default.
         $this->assertMatchesRegularExpression('/MediaBox \[0(\.0+)? 0(\.0+)? 612(\.0+)? 792(\.0+)?\]/', $pdf);
+        // The bundled Arial Narrow stand-in is embedded, not replaced by dompdf's Helvetica fallback.
+        $this->assertMatchesRegularExpression('#/BaseFont /[A-Z]{6}\+NimbusSansNarrow-Regular#', $pdf);
+        $this->assertMatchesRegularExpression('#/BaseFont /[A-Z]{6}\+NimbusSansNarrow-Bold#', $pdf);
     }
 
     public function test_ipu_billing_system_bundle_emits_the_fixed_page_header_and_footer_once_at_body_level(): void
@@ -180,6 +206,81 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $html = $this->renderInvoice($invoice);
 
         $this->assertStringNotContainsString('VIGENCIAS ANTERIORES', $html);
+    }
+
+    /**
+     * The data printed in the municipality's "MODELO FACTURA IPU" Word sample:
+     * one owner and six fiscal years, built in memory.
+     *
+     * @return array{invoice: PersuasiveInvoice, property: Property, latest_record: PropertyRecord, main_owner: PropertyOwner, financiero: array{art_predial: null, art_notificacion: null, treasurer_name: string}}
+     */
+    private function wordSampleInvoice(): array
+    {
+        $money = static fn (int $amount) => MoneyFactory::fromDecimalString((string) $amount);
+        $rows = [
+            // [year, appraisal, tax, tax interest, CAR, CAR interest, fire, fire interest, total]
+            [2019, 1873057000, 29968912, 42118112, 2809586, 1873057, 1873057, 1873057, 80718241],
+            [2020, 1929249000, 30867984, 36085854, 2893874, 1929249, 1929249, 1929249, 75160010],
+            [2021, 1987126000, 31794016, 28258799, 2980689, 1987126, 1987126, 1987126, 67669892],
+            [2022, 2046740000, 32747840, 20648050, 3070110, 2046740, 2046740, 2046740, 60448495],
+            [2024, 10189440000, 67460544, 4726109, 6324426, 4216284, 4216284, 4216284, 83170436],
+            [2025, 10189440000, 67460544, 4726109, 6324426, 4216284, 4216284, 4216284, 83170436],
+        ];
+
+        $detail = static function (string $type, int $net, int $interest) use ($money): AssessmentDetail {
+            $detail = new AssessmentDetail;
+            $detail->type = $type;
+            $detail->value = $money($net);
+            $detail->net_value = $money($net);
+            $detail->interest = $money($interest);
+            $detail->setRelation('conceptRate', null);
+
+            return $detail;
+        };
+
+        $assessments = collect($rows)->map(function (array $row) use ($money, $detail): Assessment {
+            $record = new PropertyRecord;
+            $record->appraisal_value = $money($row[1]);
+            $record->rate_per_mille = $row[0] >= 2024 ? 6.6 : 16;
+
+            $assessment = new Assessment;
+            $assessment->fiscal_year = $row[0];
+            $assessment->total = $money($row[8]);
+            $assessment->setRelation('record', $record);
+            $assessment->setRelation('details', collect([
+                $detail('property', $row[2], $row[3]),
+                $detail('environmental', $row[4], $row[5]),
+                $detail('fire_department', $row[6], $row[7]),
+            ]));
+
+            return $assessment;
+        });
+
+        $invoice = new PersuasiveInvoice;
+        $invoice->consecutive = 1;
+        $invoice->amount = $money(560444292);
+        $invoice->created_at = Carbon::parse('2026-08-16 15:00:00');
+        $invoice->setRelation('assessments', $assessments);
+        $invoice->setRelation('generation', null);
+
+        $property = new Property;
+        $property->cadastral_code = '0100000000630003000000000';
+        $property->registration_number = '236-3456';
+
+        $latestRecord = new PropertyRecord;
+        $latestRecord->address = 'CRA 20 30 45';
+
+        $mainOwner = new PropertyOwner;
+        $mainOwner->name = 'FLOR MARINA GONZALEZ DE PEÑA';
+        $mainOwner->identification_number = '40568765';
+
+        return [
+            'invoice' => $invoice,
+            'property' => $property,
+            'latest_record' => $latestRecord,
+            'main_owner' => $mainOwner,
+            'financiero' => ['art_predial' => null, 'art_notificacion' => null, 'treasurer_name' => 'DIANA MILENA CELIS HERNANDEZ'],
+        ];
     }
 
     private function renderInvoice(PersuasiveInvoice $invoice): string

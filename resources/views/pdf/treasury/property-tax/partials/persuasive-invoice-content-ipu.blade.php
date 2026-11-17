@@ -172,7 +172,7 @@
         </p>
         <div class="ipu-signature">
             @if($signatureDataUri)
-                <img src="{{ $signatureDataUri }}" height="58" width="140" alt="">
+                <img src="{{ $signatureDataUri }}" height="48" width="116" alt="">
             @endif
         </div>
         <p class="ipu-title">{{ mb_strtoupper($financiero['treasurer_name'] ?? '') }}</p>

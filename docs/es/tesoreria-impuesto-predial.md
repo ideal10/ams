@@ -527,7 +527,18 @@ separadas), y un encabezado de control documental y pie de firmas repetidos
 en cada página como elementos fijos. Su arte del escudo vive en
 `resources/images/pdf/persuasive-invoice-ipu-billing-system/`; los códigos de
 control documental, las citas normativas y el revisor son texto literal de
-ese formato aprobado.
+ese formato aprobado. El formato Word usa Arial Narrow; la plantilla usa
+Nimbus Sans Narrow, de métricas compatibles, incluida en
+`resources/fonts/nimbus-sans-narrow/` (URW, AGPL-3.0 con excepción de
+incrustación de fuentes, por lo que incrustarla no afecta los PDF generados).
+
+Las fuentes incluidas se cargan con una regla `@font-face` que apunta a la ruta
+absoluta del archivo. `App\Services\Pdf\DomPdfDriver` (registrado sobre
+`laravel-pdf.driver.dompdf` de spatie/laravel-pdf) agrega `resources/fonts` al
+chroot de dompdf y guarda las métricas de fuentes en `storage/fonts` central,
+no en `vendor/`. dompdf multiplica `line-height` por la altura propia de la
+fuente (ascendente + descendente + interlineado), no por su tamaño, así que el
+interlineado se ajusta contra un render y no con aritmética de CSS.
 
 Las plantillas que renderizan referencias a artículos legales o la firma del
 tesorero usan

@@ -36,7 +36,7 @@
             <td></td>
         </tr>
     </table>
-    <div style="height: 9pt;"></div>
+    <div style="height: 4.5pt;"></div>
     <p class="ipu-footer-address">{{ tenant()->address }}{!! str_repeat('&#160;', 10) !!}Código Postal: 504041</p>
     <p class="ipu-footer-address ipu-footer-links">
         URL: <span class="ipu-link">{{ trim(preg_replace('#^https?://#i', '', tenant()->website ?? ''), '/') }}</span>{!! str_repeat('&#160;', 7) !!}

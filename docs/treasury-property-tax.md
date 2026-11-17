@@ -557,7 +557,18 @@ document-control header and sign-off footer repeated on every page as fixed
 elements. Its emblem artwork lives in
 `resources/images/pdf/persuasive-invoice-ipu-billing-system/`; the
 document-control codes, statute citations, and reviewer are literal text of
-that approved format.
+that approved format. The Word format is set in Arial Narrow; the template
+uses the metric-compatible Nimbus Sans Narrow bundled in
+`resources/fonts/nimbus-sans-narrow/` (URW, AGPL-3.0 with a font-embedding
+exception, so embedding it does not affect the generated PDFs).
+
+Bundled fonts are loaded with an `@font-face` rule pointing at the file's
+absolute path. `App\Services\Pdf\DomPdfDriver` (bound over spatie/laravel-pdf's
+`laravel-pdf.driver.dompdf`) adds `resources/fonts` to dompdf's chroot and
+caches font metrics in the central `storage/fonts`, not in `vendor/`. dompdf
+multiplies `line-height` by the font's own height (ascent + descent + line
+gap), not its size, so tune line spacing against a render rather than by
+CSS arithmetic.
 
 Templates that render legal article references or the treasurer signature use
 `App\Private\Services\Financiero\Treasury\FinancieroTreasuryParameters`, a
