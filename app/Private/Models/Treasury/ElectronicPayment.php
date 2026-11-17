@@ -34,8 +34,9 @@ use Money\Money;
  * @property string|null $currency The requested currency of the payment
  * @property string|null $service_currency The currency of the payment (service info)
  * @property string|null $service_currency_rate The exchange rate used for the payment, if applicable (service info)
- * @property string $payable_id The ID of the payable model
- * @property string $payable_type The type of the payable model
+ * @property string|null $payable_id The ID of the payable model; null for a rejected eCollect ERP Agent notification or a document AMS does not model
+ * @property string|null $payable_type The type of the payable model
+ * @property string|null $external_reference The document a payment with no payable settles, e.g. `financiero-agreement:42:installment:3`
  * @property mixed|null $service_data Additional data returned by the payment service, stored as JSON (service info)
  * @property CarbonInterface|null $processed_at The date and time when the payment was processed (service info)
  * @property CarbonInterface|null $updated_at
