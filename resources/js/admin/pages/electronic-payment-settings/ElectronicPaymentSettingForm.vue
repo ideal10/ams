@@ -84,6 +84,15 @@ const availableTypes = ['ecollect', 'wompi'];
 
             <div class="mb-3 row">
                 <div class="col-md-6">
+                    <label for="agreement_installment_service_code" class="form-label">Agreement Installment ERP Agent Service Code (optional)</label>
+                    <input type="text" id="agreement_installment_service_code" class="form-control" :class="{ 'is-invalid': form.errors.agreement_installment_service_code }" v-model="form.agreement_installment_service_code" maxlength="2" placeholder="04">
+                    <p class="invalid-feedback">{{ form.errors.agreement_installment_service_code }}</p>
+                    <div class="form-text">Two digits. Blank uses <code>04</code>, the code printed in Financiero's agreement installment invoice barcode (<code>8020</code>).</div>
+                </div>
+            </div>
+
+            <div class="mb-3 row">
+                <div class="col-md-6">
                     <label for="api_key" class="form-label">API Key</label>
                     <input type="password" id="api_key" class="form-control" :class="{ 'is-invalid': form.errors.api_key }" v-model="form.api_key" required autocomplete="new-password">
                     <p class="invalid-feedback">{{ form.errors.api_key }}</p>

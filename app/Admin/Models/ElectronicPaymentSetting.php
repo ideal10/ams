@@ -29,13 +29,17 @@ class ElectronicPaymentSetting extends Model
 
     /**
      * The service codes eCollect assigns to the ERP Agent requests: they tell
-     * the property tax and the ICA documents apart, and the property tax one
-     * is also the `8020` segment of the invoice barcode. Both can be
-     * overridden per setting (`property_tax_service_code`, `ica_service_code`).
+     * the property tax, the ICA and the Financiero agreement installment
+     * documents apart. The property tax and agreement installment ones are
+     * also the `8020` segment of their invoice barcodes. Each can be
+     * overridden per setting (`property_tax_service_code`, `ica_service_code`,
+     * `agreement_installment_service_code`).
      */
     public const DEFAULT_PROPERTY_TAX_SERVICE_CODE = '01';
 
     public const DEFAULT_ICA_SERVICE_CODE = '02';
+
+    public const DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE = '04';
 
     protected $table = 'electronic_payment_settings';
 
@@ -49,6 +53,13 @@ class ElectronicPaymentSetting extends Model
     public function icaServiceCode(): string
     {
         return filled($this->ica_service_code) ? (string) $this->ica_service_code : self::DEFAULT_ICA_SERVICE_CODE;
+    }
+
+    public function agreementInstallmentServiceCode(): string
+    {
+        return filled($this->agreement_installment_service_code)
+            ? (string) $this->agreement_installment_service_code
+            : self::DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE;
     }
 
     public function tenant(): BelongsTo
