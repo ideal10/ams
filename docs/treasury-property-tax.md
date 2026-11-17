@@ -745,13 +745,16 @@ both the query and the payment notification.
 #### eCollect ERP Agent service codes
 
 eCollect assigns one service code per kind of document paid through the ERP
-Agent: **`01` is property tax and `02` is Industry and Commerce Tax (ICA)**.
-They are the defaults (`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`
-and `DEFAULT_ICA_SERVICE_CODE`), and the tenant's eCollect setting can
-override each one (Admin form: "Property Tax ERP Agent Service Code", exactly
-two digits, and "ICA ERP Agent Service Code"; stored as
-`property_tax_service_code` and `ica_service_code`). Read them through
-`propertyTaxServiceCode()` and `icaServiceCode()`.
+Agent: **`01` is property tax, `02` is Industry and Commerce Tax (ICA) and
+`04` is a Financiero property tax agreement installment**. They are the
+defaults (`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`,
+`DEFAULT_ICA_SERVICE_CODE` and `DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE`),
+and the tenant's eCollect setting can override each one (Admin form:
+"Property Tax ERP Agent Service Code" and "Agreement Installment ERP Agent
+Service Code", exactly two digits, and "ICA ERP Agent Service Code"; stored as
+`property_tax_service_code`, `agreement_installment_service_code` and
+`ica_service_code`). Read them through `propertyTaxServiceCode()`,
+`agreementInstallmentServiceCode()` and `icaServiceCode()`.
 
 They are used in three places:
 
@@ -761,7 +764,8 @@ They are used in three places:
   digits;
 - the `ServiceCode` of every record `GetRecordsForPayment` returns;
 - routing in both endpoints: a document whose `ServiceCode` is the ICA code
-  is an ICA installment, anything else is a property tax invoice. (This
+  is an ICA installment, one with the agreement installment code is a
+  Financiero agreement installment, anything else is a property tax invoice. (This
   `ServiceCode` is unrelated to the setting's `service_code`, the `SrvCode`
   of eCollect's checkout API, e.g. `1001`.)
 
@@ -770,11 +774,11 @@ They are used in three places:
 `Reference2` arrives as the invoice barcode's `8020` field, e.g.
 `010000042111005001`: characters 1-2 are the service code (`01` property tax,
 `02` ICA, or the setting's overrides), characters 3-9 the 7-digit consecutive
-(`0000042` is invoice 42; for ICA, Financiero's liquidation number), and the
-rest is ignored for now. `EcollectAgentReference` does the reading for both
+(`0000042` is invoice 42; for ICA, Financiero's liquidation number; for
+`04`, Financiero's agreement number), and the rest is ignored for now. `EcollectAgentReference` does the reading for both
 endpoints; the service code in the field wins over the request's
-`ServiceCode`, and a code that is neither of the two means this entity does
-not collect it (`NO_RECORDS` on the query, a rejection on the notification).
+`ServiceCode`, and a code that is none of the configured ones means this
+entity does not collect it (`NO_RECORDS` on the query, a rejection on the notification).
 
 Some agents send the service code and the consecutive split by a non-digit
 separator instead, e.g. `01-0000042` or `02 700001`. That form is read the
@@ -813,6 +817,43 @@ overridden) is an ICA installment instead of a property tax invoice.
   installment, refuses a different amount or an installment that is no
   longer the next one, and is idempotent on payment + liquidation +
   installment. See [financiero-bridge.md](financiero-bridge.md).
+
+#### Financiero agreement installments (service code `04`)
+
+Tenants that still keep property tax payment agreements in Financiero
+(`tesoacuerdopredial`, its installments in `tesoacuerdopredial_pagos`, the
+abonos in `tesoabono`) print each installment invoice from
+`teso-acuerdoCuotaPredialPdf.php`, whose barcode carries
+`(8020)04` + the 7-digit agreement number + `111005057`. A document with the
+agreement installment service code (`04` unless overridden) is one of those
+installments. AMS reads it from Financiero and **only records** its payment:
+nothing is booked in Financiero and no AMS `AgreementPayment` is created.
+
+- AMS reads the installment due through `FinancieroAgreementInstallment::pending()`
+  (`GET /property-tax-agreement-installments`) via
+  `EcollectAgentAgreementInstallmentLookupService`. Each open agreement
+  reports one installment: the first its active abonos do not fully cover,
+  for what is left of it (the rule of Financiero's abono screen). Agreements
+  whose installments do not add up to the agreement total are left out for
+  the cash desk.
+- `ReferenceArray` = `[taxpayer identification, Reference2 as received (or
+  the agreement number), installment]`. `MaxDateArray` is Financiero's
+  `fecha_pago` while it is still ahead; a past or missing (`--`) date is
+  payable until the end of the current year.
+- An accepted notification turns the ticket's audit row into the payment:
+  `succeeded`, no payable, the installment named in `external_reference`
+  (`financiero-agreement:{agreement}:installment:{n}`) and Financiero's
+  figures under the `financiero_agreement_installment` service data entry.
+  It does not go through `updateStatus()`, so nothing is marked paid and no
+  voucher is queued. Such a document must be the only one of its ticket, and
+  its amount must match the installment due.
+- Financiero keeps reporting the installment as due until staff book the
+  abono, so an installment with a `succeeded` payment is neither offered by
+  the query nor accepted again on another ticket (rechecked under a lock).
+- Staff book each one as an abono in Financiero from **Tesorería → Documentos
+  → Cuotas de Acuerdo Pagadas en Línea**
+  (`private.treasury.agreement_installment_payments.index`, permission
+  `treasury.agreement_installment_payments.view`).
 
 #### Audit trail
 

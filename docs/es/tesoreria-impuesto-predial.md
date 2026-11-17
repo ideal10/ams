@@ -727,14 +727,18 @@ tanto en la consulta como en la notificación de pago.
 #### Códigos de servicio del Agente ERP de eCollect
 
 eCollect asigna un código de servicio por tipo de documento pagado por el
-Agente ERP: **`01` es impuesto predial y `02` es Impuesto de Industria y
-Comercio (ICA)**. Son los valores por defecto
-(`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE` y
-`DEFAULT_ICA_SERVICE_CODE`) y el `ElectronicPaymentSetting` de eCollect del
-tenant puede sobrescribir cada uno (formulario de Admin: "Property Tax ERP
-Agent Service Code", exactamente dos dígitos, e "ICA ERP Agent Service
-Code"; guardados como `property_tax_service_code` e `ica_service_code`). Se
-leen con `propertyTaxServiceCode()` e `icaServiceCode()`.
+Agente ERP: **`01` es impuesto predial, `02` es Impuesto de Industria y
+Comercio (ICA) y `04` es una cuota de acuerdo de pago predial de
+Financiero**. Son los valores por defecto
+(`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`,
+`DEFAULT_ICA_SERVICE_CODE` y `DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE`) y
+el `ElectronicPaymentSetting` de eCollect del tenant puede sobrescribir cada
+uno (formulario de Admin: "Property Tax ERP Agent Service Code" y "Agreement
+Installment ERP Agent Service Code", exactamente dos dígitos, e "ICA ERP
+Agent Service Code"; guardados como `property_tax_service_code`,
+`agreement_installment_service_code` e `ica_service_code`). Se leen con
+`propertyTaxServiceCode()`, `agreementInstallmentServiceCode()` e
+`icaServiceCode()`.
 
 Se usan en tres lugares:
 
@@ -744,7 +748,8 @@ Se usan en tres lugares:
   a dos dígitos;
 - el `ServiceCode` de cada registro que devuelve `GetRecordsForPayment`;
 - el enrutamiento en ambos endpoints: un documento cuyo `ServiceCode` es el
-  de ICA es una cuota de ICA, cualquier otro es una factura de predial. (No
+  de ICA es una cuota de ICA, uno con el código de cuotas de acuerdo es una
+  cuota de acuerdo de Financiero, cualquier otro es una factura de predial. (No
   tiene relación con el `service_code` del setting, el `SrvCode` de la API de
   checkout de eCollect, p. ej. `1001`.)
 
@@ -754,10 +759,11 @@ Se usan en tres lugares:
 p. ej. `010000042111005001`: los caracteres 1-2 son el código de servicio
 (`01` predial, `02` ICA, o las sobrescrituras del setting), los caracteres
 3-9 el consecutivo de 7 dígitos (`0000042` es la factura 42; en ICA, el
-número de liquidación de Financiero), y el resto se ignora por ahora.
+número de liquidación de Financiero; en `04`, el número de acuerdo de
+Financiero), y el resto se ignora por ahora.
 `EcollectAgentReference` lo lee para ambos endpoints; el código de servicio
 del campo prevalece sobre el `ServiceCode` de la solicitud, y un código que
-no sea ninguno de los dos significa que esta entidad no lo recauda
+no sea ninguno de los configurados significa que esta entidad no lo recauda
 (`NO_RECORDS` en la consulta, rechazo en la notificación).
 
 Algunos agentes envían el código de servicio y el consecutivo separados por
@@ -800,6 +806,43 @@ predial.
   rechaza un valor distinto o una cuota que ya no sea la siguiente, y es
   idempotente sobre pago + liquidación + cuota. Ver
   [puente-financiero.md](puente-financiero.md).
+
+#### Cuotas de acuerdo de pago de Financiero (código de servicio `04`)
+
+Los tenants que aún llevan los acuerdos de pago predial en Financiero
+(`tesoacuerdopredial`, sus cuotas en `tesoacuerdopredial_pagos`, los abonos en
+`tesoabono`) imprimen la factura de cada cuota desde
+`teso-acuerdoCuotaPredialPdf.php`, cuyo código de barras lleva `(8020)04` + el
+número de acuerdo de 7 dígitos + `111005057`. Un documento con el código de
+cuotas de acuerdo (`04` salvo que se sobrescriba) es una de esas cuotas. AMS
+la lee de Financiero y **solo registra** su pago: nada se contabiliza en
+Financiero y no se crea un `AgreementPayment` de AMS.
+
+- AMS lee la cuota por pagar con `FinancieroAgreementInstallment::pending()`
+  (`GET /property-tax-agreement-installments`) a través de
+  `EcollectAgentAgreementInstallmentLookupService`. Cada acuerdo abierto
+  informa una cuota: la primera que sus abonos activos no cubren por
+  completo, por lo que falte de ella (la regla de la pantalla de abonos de
+  Financiero). Los acuerdos cuyas cuotas no suman el total del acuerdo se
+  omiten para la caja.
+- `ReferenceArray` = `[identificación del contribuyente, Reference2 tal como
+  llegó (o el número de acuerdo), cuota]`. `MaxDateArray` es la `fecha_pago`
+  de Financiero mientras no haya pasado; una fecha vencida o ausente (`--`)
+  se puede pagar hasta el fin del año en curso.
+- Una notificación aceptada convierte la fila de auditoría del ticket en el
+  pago: `succeeded`, sin payable, la cuota nombrada en `external_reference`
+  (`financiero-agreement:{acuerdo}:installment:{n}`) y las cifras de
+  Financiero en la entrada `financiero_agreement_installment` de los datos
+  del servicio. No pasa por `updateStatus()`, así que nada se marca pagado ni
+  se encola comprobante. Ese documento debe ser el único de su ticket y su
+  valor debe coincidir con la cuota por pagar.
+- Financiero sigue mostrando la cuota por pagar hasta que el personal
+  registre el abono, así que una cuota con un pago `succeeded` ni se ofrece en
+  la consulta ni se acepta de nuevo con otro ticket (se verifica con bloqueo).
+- El personal registra cada una como abono en Financiero desde **Tesorería →
+  Documentos → Cuotas de Acuerdo Pagadas en Línea**
+  (`private.treasury.agreement_installment_payments.index`, permiso
+  `treasury.agreement_installment_payments.view`).
 
 #### Rastro de auditoría
 

@@ -136,6 +136,19 @@ retiradas de Financiero) y por el backfill DFU se crean con
 `syncToFinanciero: false`: su contabilidad ya existe en Financiero. Orden de
 despliegue: primero Financiero, luego AMS.
 
+### Cuotas de acuerdo pagadas por eCollect
+
+Para los tenants cuyos acuerdos de pago predial siguen en Financiero,
+`GET api/property-tax-agreement-installments.php?tercero=&idacuerdo=` es de
+solo lectura: la cuota que cada acuerdo abierto tiene por pagar
+(`tesoacuerdopredial` `estado='S'`, `tesoacuerdopredial_pagos` cubiertas en
+orden por las filas activas de `tesoabono`), por lo que los abonos dejen de
+ella. Los acuerdos cuyas cuotas no suman `valor_pago` se omiten. AMS responde
+con ella el código de servicio `04` de eCollect y solo registra el pago como
+`ElectronicPayment`; no hay endpoint de escritura, el personal registra el
+abono en Financiero (ver `tesoreria-impuesto-predial.md`, "Cuotas de acuerdo
+de pago de Financiero (código de servicio `04`)").
+
 ### Pagos de Industria y Comercio (ICA)
 
 ICA (`tesoindustria*`) no tiene dominio en AMS; Financiero lo liquida y

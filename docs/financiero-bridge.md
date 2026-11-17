@@ -133,6 +133,19 @@ of each post is stored on the payment (`financiero_synced_at`,
 
 Deploy order: Financiero first (the endpoints), then AMS.
 
+### Agreement installments paid through eCollect
+
+For tenants whose property tax payment agreements are still in Financiero,
+`GET api/property-tax-agreement-installments.php?tercero=&idacuerdo=` is
+read-only: the installment each open agreement has due (`tesoacuerdopredial`
+`estado='S'`, `tesoacuerdopredial_pagos` covered in order by the active
+`tesoabono` rows), for what the abonos leave of it. Agreements whose
+installments do not add up to `valor_pago` are left out. AMS answers eCollect
+service code `04` from it and only records the payment as an
+`ElectronicPayment`; there is no write endpoint, staff book the abono in
+Financiero (see `treasury-property-tax.md`, "Financiero agreement
+installments (service code `04`)").
+
 ### Industry and Commerce Tax (ICA) payments
 
 ICA (`tesoindustria*`) has no AMS domain; Financiero liquidates it and books
