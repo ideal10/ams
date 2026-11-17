@@ -6,11 +6,13 @@ use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
+use App\Private\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -21,13 +23,16 @@ use RuntimeException;
  * "Consulta de Factura" — eCollect ERP Agent's GetRecordsForPayment.
  *
  * A reference whose `ServiceCode` is the tenant's ICA service code is looked
- * up in Financiero's ICA liquidations; anything else is a property tax invoice.
+ * up in Financiero's ICA liquidations, one with the agreement installment code
+ * in Financiero's property tax agreements; anything else is a property tax
+ * invoice.
  */
 class InvoiceQueryController extends Controller
 {
     public function __construct(
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
+        protected EcollectAgentAgreementInstallmentLookupService $agreementInstallments,
         protected EcollectAgentReference $references,
     ) {}
 
@@ -84,6 +89,12 @@ class InvoiceQueryController extends Controller
 
         if ($kind === 'unknown') {
             return collect();
+        }
+
+        if ($kind === 'agreement_installment') {
+            return $this->agreementInstallments
+                ->resolve($reference['Reference1'] ?? null, $reference2, $reference['Reference3'] ?? null)
+                ->map(fn (array $installment) => $this->toAgreementInstallmentRecord($installment, $reference['Reference2'] ?? null, $setting));
         }
 
         if ($kind === 'ica') {
@@ -152,6 +163,47 @@ class InvoiceQueryController extends Controller
             'ValueDateArray' => [$value],
             'SrvCurrency' => 'COP',
         ];
+    }
+
+    /**
+     * A Financiero agreement installment, which AMS does not model. Its
+     * `Reference2` is echoed back the same way as in `toRecord()`, falling
+     * back to the agreement number. Financiero's due date is kept while it is
+     * still ahead; a past one, or a legacy `--`, is payable until the end of
+     * the current year, like an ICA installment.
+     *
+     * @param  array<string, mixed>  $installment
+     */
+    private function toAgreementInstallmentRecord(array $installment, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
+    {
+        $value = MoneyFactory::toWholeUnitDecimalString(EcollectAgentAgreementInstallmentLookupService::amount($installment));
+
+        return [
+            ...$this->recordFields($setting?->agreementInstallmentServiceCode() ?? ElectronicPaymentSetting::DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE),
+            'ReferenceArray' => [
+                (string) $installment['tercero'],
+                $rawReference2 ?? (string) $installment['idacuerdo'],
+                (string) $installment['installment'],
+            ],
+            'ItemArray' => [[
+                'ItemCode' => '00',
+                'ItemDesc' => "Acuerdo de pago {$installment['idacuerdo']} cuota {$installment['installment']} de {$installment['installments']}",
+                'FlagDbCr' => '0',
+                'ItemValue' => $value,
+            ]],
+            'MaxDateArray' => [$this->agreementInstallmentMaxDate((string) $installment['due_date'])->format('Y-m-d\TH:i:s')],
+            'ValueDateArray' => [$value],
+            'SrvCurrency' => 'COP',
+        ];
+    }
+
+    private function agreementInstallmentMaxDate(string $dueDate): CarbonImmutable
+    {
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate) === 1
+            ? CarbonImmutable::createFromFormat('!Y-m-d', $dueDate)?->endOfDay()
+            : null;
+
+        return $date !== null && $date->isFuture() ? $date : now()->toImmutable()->endOfYear();
     }
 
     /**

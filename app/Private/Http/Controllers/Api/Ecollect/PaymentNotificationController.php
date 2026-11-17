@@ -6,6 +6,7 @@ use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Private\Services\Treasury\EcollectAgentReference;
@@ -38,12 +39,19 @@ use Throwable;
  * A document whose `ServiceCode` is the tenant's ICA service code settles
  * an installment of a Financiero ICA liquidation; anything else is a
  * property tax invoice.
+ *
+ * A document with the agreement installment service code is a Financiero
+ * property tax agreement installment, which AMS does not model: the payment
+ * is only recorded, as the attempt's electronic payment with no payable and
+ * the installment named in `external_reference`, for staff to book as an
+ * abono in Financiero. Such a document must be the only one of its ticket.
  */
 class PaymentNotificationController extends Controller
 {
     public function __construct(
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
+        protected EcollectAgentAgreementInstallmentLookupService $agreementInstallments,
         protected EcollectAgentReference $references,
     ) {}
 
@@ -83,7 +91,14 @@ class PaymentNotificationController extends Controller
                 $payables = collect($validated['DocumentsArray'])
                     ->map(fn (array $document) => $this->resolveDocument($document, $setting));
 
-                $this->assertPaidAmountMatches($payables, (string) $validated['TransValue']);
+                if ($payables->contains(fn (Model|array $payable) => is_array($payable))) {
+                    return $this->recordAgreementInstallment($payables, $attempt, (string) $validated['TransValue']);
+                }
+
+                $this->assertPaidAmountMatches(
+                    $payables->reduce(fn (Money $total, Model $payable) => $total->add($payable->amount), MoneyFactory::zero()),
+                    (string) $validated['TransValue'],
+                );
 
                 $payment = ElectronicPayment::findOrFail($attempt->id);
 
@@ -164,9 +179,52 @@ class PaymentNotificationController extends Controller
     }
 
     /**
-     * @param  array<string, mixed>  $document
+     * Records an accepted agreement installment payment on the attempt's row.
+     * It does not go through `updateStatus()`: there is no payable to mark
+     * paid and no Financiero voucher to post. The settled check is repeated
+     * under a lock so two tickets cannot both take the same installment.
+     *
+     * @param  Collection<int, Model|array<string, mixed>>  $documents
      */
-    private function resolveDocument(array $document, ?ElectronicPaymentSetting $setting): Model
+    private function recordAgreementInstallment(Collection $documents, ElectronicPayment $attempt, string $reportedAmount): string
+    {
+        if ($documents->count() !== 1) {
+            throw new RuntimeException('An agreement installment must be the only document of its ticket.');
+        }
+
+        $installment = $documents->first();
+        $externalReference = EcollectAgentAgreementInstallmentLookupService::externalReference($installment);
+        $amount = EcollectAgentAgreementInstallmentLookupService::amount($installment);
+
+        $this->assertPaidAmountMatches($amount, $reportedAmount);
+
+        $alreadySettled = ElectronicPayment::where('external_reference', $externalReference)
+            ->where('status', TransactionStatus::SUCCEEDED)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($alreadySettled) {
+            throw new RuntimeException("Agreement installment [{$externalReference}] was already paid electronically.");
+        }
+
+        $payment = ElectronicPayment::findOrFail($attempt->id);
+        $payment->amount = $amount;
+        $payment->external_reference = $externalReference;
+        $payment->status = TransactionStatus::SUCCEEDED;
+        $payment->processed_at = now();
+        $payment->insertServiceData('financiero_agreement_installment', Arr::only($installment, [
+            'idacuerdo', 'tercero', 'codcatastral', 'installment', 'installments', 'amount', 'due_date',
+        ]));
+        $payment->save();
+
+        return 'SUCCESS';
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @return Model|array<string, mixed> The payable, or the Financiero agreement installment
+     */
+    private function resolveDocument(array $document, ?ElectronicPaymentSetting $setting): Model|array
     {
         [$reference1, $rawReference2] = $document['ReferenceArray'];
         $reference3 = $document['ReferenceArray'][2] ?? null;
@@ -181,6 +239,11 @@ class PaymentNotificationController extends Controller
             throw new RuntimeException("Reference [{$rawReference2}] is for a service this entity does not collect.");
         }
 
+        if ($kind === 'agreement_installment') {
+            return $this->agreementInstallments->resolve($reference1, $reference2, $reference3)->first()
+                ?? throw new RuntimeException("No agreement installment due for reference [{$reference1}, {$reference2}, {$reference3}].");
+        }
+
         if ($kind === 'ica') {
             return $this->icaPayments->resolve($reference1, $reference2, $reference3)->first()
                 ?? throw new RuntimeException("No matching ICA installment for reference [{$reference1}, {$reference2}, {$reference3}].");
@@ -190,16 +253,8 @@ class PaymentNotificationController extends Controller
             ?? throw new RuntimeException("No matching invoice for reference [{$reference1}, {$reference2}].");
     }
 
-    /**
-     * @param  Collection<int, Model>  $payables
-     */
-    private function assertPaidAmountMatches(Collection $payables, string $reportedAmount): void
+    private function assertPaidAmountMatches(Money $expected, string $reportedAmount): void
     {
-        $expected = $payables->reduce(
-            fn (Money $total, Model $payable) => $total->add($payable->amount),
-            MoneyFactory::zero(),
-        );
-
         if (! MoneyFactory::equalsWholeUnits($expected, $reportedAmount)) {
             throw new RuntimeException(sprintf(
                 'Reported amount %s does not match the documents total %s.',
