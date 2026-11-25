@@ -392,14 +392,18 @@ mismas imágenes. Cada imagen se etiqueta `sha-<commit>`; `:staging` y
 | Disparador | Resultado |
 |---|---|
 | Push a `main` | Tests, build de `ams-app` y `ams-schedule` como `sha-<commit>`, `:staging` apunta a ellas, se dispara el despliegue de staging en Coolify |
-| Push de un tag `v*` | El commit etiquetado debe estar en `main` y ya construido. `:production` y `:<tag>` apuntan a sus imágenes, se dispara el despliegue de producción en Coolify |
+| Push de un tag `YYYY.M.N` | El commit etiquetado debe estar en `main` y ya construido. `:production` y `:<tag>` apuntan a sus imágenes, se dispara el despliegue de producción en Coolify |
 | Ejecución manual (`environment`, `ref`) | Redesplegar o revertir cualquier commit. En staging, una rama nunca construida se construye primero (preview de rama). En producción solo se aceptan commits de `main` ya construidos |
 
 Para publicar un release: merge a `main`, revisar staging y etiquetar ese commit:
 
 ```bash
-git tag v0.2.30 <commit> && git push origin v0.2.30
+git tag -a 2026.11.0 <commit> -m "2026.11.0" && git push origin 2026.11.0
 ```
+
+Los releases usan calver: `YYYY.M.N`, donde `N` cuenta los releases del mes
+empezando en 0 (sin ceros a la izquierda). El workflow solo acepta tags con esa
+forma, así que los tags legados `v0.1.x` nunca pueden disparar una promoción.
 
 El plan de GitHub no tiene entornos protegidos, así que hacer push del tag es el
 paso de aprobación.

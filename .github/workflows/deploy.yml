@@ -2,7 +2,7 @@ name: Deploy
 
 # Build once, promote:
 #   push to main      tests, build ams-app and ams-schedule as sha-<commit>, deploy staging
-#   push a v* tag     promote that commit's images to production (no rebuild)
+#   push a YYYY.M.N tag   promote that commit's images to production (no rebuild)
 #   manual run        redeploy or roll back any commit; staging also builds branch previews
 #
 # Coolify pulls the floating :staging and :production tags, which are moved
@@ -14,7 +14,7 @@ on:
     branches:
       - main
     tags:
-      - 'v*'
+      - '20[0-9][0-9].[0-9]*.[0-9]*'
   workflow_dispatch:
     inputs:
       environment:

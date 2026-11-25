@@ -429,14 +429,18 @@ rebuilding.
 | Trigger | Result |
 |---|---|
 | Push to `main` | Tests, build `ams-app` and `ams-schedule` as `sha-<commit>`, point `:staging` at them, trigger the Coolify staging deploy |
-| Push a `v*` tag | The tagged commit must be on `main` and already built. Point `:production` and `:<tag>` at its images, trigger the Coolify production deploy |
+| Push a `YYYY.M.N` tag | The tagged commit must be on `main` and already built. Point `:production` and `:<tag>` at its images, trigger the Coolify production deploy |
 | Manual run (`environment`, `ref`) | Redeploy or roll back any commit. For staging, a branch that was never built is built first (branch preview). For production, only built commits from `main` are accepted |
 
 To release: merge to `main`, check staging, then tag that commit:
 
 ```bash
-git tag v0.2.30 <commit> && git push origin v0.2.30
+git tag -a 2026.11.0 <commit> -m "2026.11.0" && git push origin 2026.11.0
 ```
+
+Releases use calver: `YYYY.M.N`, where `N` counts releases within the month
+starting at 0 (no zero-padding). The workflow only accepts tags of that shape,
+so the legacy `v0.1.x` tags can never trigger a promotion.
 
 The GitHub plan has no protected environments, so pushing the tag is the
 approval step.

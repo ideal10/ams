@@ -1,6 +1,9 @@
 # Changelog
 
-All notable changes per tag. Versions follow semver (0.x.y).
+All notable changes per tag. Releases are tagged with calver, `YYYY.M.N`
+(`N` counts releases within the month, starting at 0). The 0.2 line was
+re-tagged from `v0.2.N` to calver by tag date; v0.1.x tags are unchanged
+legacy history.
 
 ## [Unreleased]
 
@@ -12,7 +15,7 @@ ci: build once, promote by tag, on a load-balanced topology
 - Central and tenant migrations run on schedule node boot; scheduled commands run on one server.
 - `/up` health check now served (it was silently dropped by `withRouting(using:)`).
 
-## [0.2.29] - 2026-10-30
+## [2026.10.10] - 2026-10-30
 
 feat(private): per-module navbars, dashboard and background job logs
 
@@ -21,7 +24,7 @@ feat(private): per-module navbars, dashboard and background job logs
 - IGAC import details filterable and searchable; background jobs show completed-with-errors and filterable logs.
 - Shared activity subject labels helper.
 
-## [0.2.28] - 2026-10-27
+## [2026.10.9] - 2026-10-27
 
 feat(treasury): settled years, exonerations, exemptions and property mutations
 
@@ -29,7 +32,7 @@ feat(treasury): settled years, exonerations, exemptions and property mutations
 - Manual property mutation (Cancela and Inscribe) schema, models, validation, apply and annul, editor and inspect command.
 - Activities tagged inside an audit context scope.
 
-## [0.2.27] - 2026-10-24
+## [2026.10.8] - 2026-10-24
 
 feat(treasury): payment agreements lifecycle and conventional commit lint
 
@@ -38,7 +41,7 @@ feat(treasury): payment agreements lifecycle and conventional commit lint
 - Aplica Rezago statute option and a rebuilt cap debug tool; clearance certificates track their creator.
 - Conventional commit lint on communal branches and a shared VS Code folder.
 
-## [0.2.26] - 2026-10-19
+## [2026.10.7] - 2026-10-19
 
 feat(authorization): add private permissions, roles, audit trail and server navbar
 
@@ -47,7 +50,7 @@ feat(authorization): add private permissions, roles, audit trail and server navb
 - Private navbar built on the server from the user's permissions.
 - Search on document list pages, SearchesByProperty trait and recomputed missing previous years as law-cap baselines.
 
-## [0.2.25] - 2026-10-14
+## [2026.10.6] - 2026-10-14
 
 feat(ecollect): log ERP Agent queries and mirror invoices
 
@@ -55,7 +58,7 @@ feat(ecollect): log ERP Agent queries and mirror invoices
 - Property tax invoices mirrored into Financiero's tesoliquidapredial; account statement API serves property, owners and year records.
 - Per-setting ERP Agent service codes and service code and consecutive read from the Reference2 barcode field.
 
-## [0.2.24] - 2026-10-14
+## [2026.10.5] - 2026-10-14
 
 feat(ecollect): add ICA payments and paz y salvo cash receipts
 
@@ -63,7 +66,7 @@ feat(ecollect): add ICA payments and paz y salvo cash receipts
 - eCollect serves ICA installments and verifies NotifyPayments.
 - Paz y salvo form warns about debt and records and validates the cash receipt; admin saves tenant logo and signature uploads.
 
-## [0.2.23] - 2026-10-12
+## [2026.10.4] - 2026-10-12
 
 refactor(dfu): review fixes, legacy timestamps and rural law cap exclusion
 
@@ -72,7 +75,7 @@ refactor(dfu): review fixes, legacy timestamps and rural law cap exclusion
 - Law caps do not apply to rural properties of 100 hectares or more; one definition of the default exempt destinations.
 - Docker Hub login before the staging build; service token minting extracted into an action.
 
-## [0.2.22] - 2026-10-09
+## [2026.10.3] - 2026-10-09
 
 feat(treasury): law cap timing and dfu run reporting
 
@@ -80,7 +83,7 @@ feat(treasury): law cap timing and dfu run reporting
 - Newest version of a fiscal year's property record used in calculations.
 - migrate:dfu per-tenant results table, --json output, distinct exit codes, and persuasive notices imported as staff-only documents without a due date.
 
-## [0.2.21] - 2026-10-08
+## [2026.10.2] - 2026-10-08
 
 feat(dfu): stricter options and gateway payment history import
 
@@ -88,7 +91,7 @@ feat(dfu): stricter options and gateway payment history import
 - Gateway payment history imported for reference without changing paid status.
 - Destinations exempt from the law caps become a data point of each cap.
 
-## [0.2.20] - 2026-10-08
+## [2026.10.1] - 2026-10-08
 
 feat(financiero): add ICA wage floor, shared tables and ecollect voucher data
 
@@ -96,7 +99,7 @@ feat(financiero): add ICA wage floor, shared tables and ecollect voucher data
 - Debounced table search, ResourceTable in the table-pub design, whole-property assessment listing with in-browser search and sort, newest-first liquidation table.
 - Third-party-safe session cookie for the Financiero embed; test workflow on PHP 8.5.
 
-## [0.2.19] - 2026-10-08
+## [2026.10.0] - 2026-10-08
 
 feat(treasury): index redesign, shared labels and PHP 8.5
 
@@ -104,7 +107,7 @@ feat(treasury): index redesign, shared labels and PHP 8.5
 - Real-time totals card on assessment fiscal-year tables and shared property-tax lookup labels.
 - Persuasive-invoice migrations folded into the master schema; dev and deploy images and the platform constraint moved to PHP 8.5.
 
-## [0.2.18] - 2026-09-02
+## [2026.9.0] - 2026-09-02
 
 feat(treasury): persuasive invoice runs, templates and namespace flatten
 
@@ -112,7 +115,7 @@ feat(treasury): persuasive invoice runs, templates and namespace flatten
 - Persuasive invoices without a batch, manual single-property creation and a tenant-selectable PDF template built on shared partials.
 - Destructive confirmations routed through a shared Modal; App\Shared namespace flattened into App.
 
-## [0.2.17] - 2026-08-18
+## [2026.8.3] - 2026-08-18
 
 feat(treasury): payment agreements and authorized invoices
 
@@ -121,7 +124,7 @@ feat(treasury): payment agreements and authorized invoices
 - ElectronicPaymentGateway interface with a real Wompi gateway; Financiero contabilidad voucher for electronic payments.
 - Activitylog groundwork replaces private_user_id on PropertyTax documents.
 
-## [0.2.16] - 2026-08-15
+## [2026.8.2] - 2026-08-15
 
 refactor(treasury): introduce Concept and ConceptRate models
 
@@ -129,7 +132,7 @@ refactor(treasury): introduce Concept and ConceptRate models
 - ConceptRateController, rates UI rebranded from vigencias to tarifas, cap details in popovers and updated PDF templates.
 - migrate:dfu supports tenant re-migration; tenant storage directory deleted with the tenant.
 
-## [0.2.15] - 2026-08-09
+## [2026.8.1] - 2026-08-09
 
 feat(treasury): add Money value object and eCollect ERP Agent
 
@@ -138,7 +141,7 @@ feat(treasury): add Money value object and eCollect ERP Agent
 - Per-provider electronic payment webhook controllers and the first eCollect ERP Agent inbound endpoints.
 - Dismissable FlashMessages replace Alerts.
 
-## [0.2.14] - 2026-08-02
+## [2026.8.0] - 2026-08-02
 
 feat(treasury): applied rate caps snapshot and treasury property tax pages
 
@@ -147,7 +150,7 @@ feat(treasury): applied rate caps snapshot and treasury property tax pages
 - Persuasive invoice generation date pinned and legal notifications deduplicated by consecutive.
 - Flash errors on the admin and Private login pages; public registration validates email and collects identification details.
 
-## [0.2.13] - 2026-07-27
+## [2026.7.5] - 2026-07-27
 
 feat(public): module console home, welcome redesign and Private login
 
@@ -155,7 +158,7 @@ feat(public): module console home, welcome redesign and Private login
 - Private login page and authentication flow.
 - Financiero bridge assessments accept an optional fiscal year and report owner count.
 
-## [0.2.12] - 2026-07-21
+## [2026.7.4] - 2026-07-21
 
 feat(treasury): clearance certificates, payroll sheets and image migration
 
@@ -164,7 +167,7 @@ feat(treasury): clearance certificates, payroll sheets and image migration
 - v0.1 tenant firma and imagen images migrated; statute, rate setting and property-record lookups memoised in migrate:dfu.
 - Financiero tenant host resolved through a network alias; dedicated audit bridge endpoint.
 
-## [0.2.11] - 2026-07-15
+## [2026.7.3] - 2026-07-15
 
 feat: financiero bridge API and public help centre
 
@@ -173,7 +176,7 @@ feat: financiero bridge API and public help centre
 - Public help centre with a property tax guide, property search tutorial, tenant NIT in the footer and a redesigned home page.
 - Rate settings and statutes UI cleanup.
 
-## [0.2.10] - 2026-07-09
+## [2026.7.2] - 2026-07-09
 
 feat(treasury): v0.1 PDF parity and PersuasiveInvoice
 
@@ -182,7 +185,7 @@ feat(treasury): v0.1 PDF parity and PersuasiveInvoice
 - v0.1 look restored for invoice, account statement and persuasive notice PDFs, with .docx export.
 - MassInvoice renamed PersuasiveInvoice; PersuasiveInvoice model, document generation service, Cartera sheet and public legal notifications rebuilt on mass invoice generations.
 
-## [0.2.9] - 2026-07-06
+## [2026.7.1] - 2026-07-06
 
 feat(treasury): property data import and mass statement exports
 
@@ -190,7 +193,7 @@ feat(treasury): property data import and mass statement exports
 - Cartera-parity sheets in the mass statement export, consecutive and owner columns in the mass invoice export, bundle PDF view and bundle state columns.
 - ICA and vehicle tax service cards on the citizen portal home.
 
-## [0.2.8] - 2026-07-06
+## [2026.7.0] - 2026-07-06
 
 refactor(private): treasury navigation, shared formatters and mass generation schema
 
@@ -198,7 +201,7 @@ refactor(private): treasury navigation, shared formatters and mass generation sc
 - Wayfinder replaces route() across treasury and admin pages; subapp-aware login redirects.
 - Shared number formatters; AssessmentController and legacy PDF blades removed; mass generation schema squashed into the base tenant migration.
 
-## [0.2.7] - 2026-06-30
+## [2026.6.4] - 2026-06-30
 
 refactor(treasury): gross and net value on assessment details and public portal restyle
 
@@ -206,7 +209,7 @@ refactor(treasury): gross and net value on assessment details and public portal 
 - Public portal restyled with the emerald design system, rate-type labels, a clearer assessment table and a flash banner.
 - raw_error removed from shared Inertia flash props.
 
-## [0.2.6] - 2026-06-23
+## [2026.6.3] - 2026-06-23
 
 refactor(treasury): rename to FiscalUnit and migrate to Wayfinder
 
@@ -214,7 +217,7 @@ refactor(treasury): rename to FiscalUnit and migrate to Wayfinder
 - Properties, assessments and account-statements pages migrated to the Private component system, with ErrorAlert, RetryAction and useResourceChannel.
 - Public portal gains a formatting module and ResourceCards, and moves from Ziggy to Wayfinder.
 
-## [0.2.5] - 2026-06-20
+## [2026.6.2] - 2026-06-20
 
 feat(private): electronic payments and the Private UI component system
 
@@ -222,7 +225,7 @@ feat(private): electronic payments and the Private UI component system
 - Property-tax electronic payment flow with a real-time result page on the public portal.
 - Private UI component skeleton, form layer, table infrastructure, formatting utils and lifecycle contracts (is_active for config, SoftDeletes for transactional).
 
-## [0.2.4] - 2026-06-18
+## [2026.6.1] - 2026-06-18
 
 feat(treasury): statute-driven law caps and the MigrateDFU command
 
@@ -231,7 +234,7 @@ feat(treasury): statute-driven law caps and the MigrateDFU command
 - MigrateDFU artisan command with integration tests, populating administrative_charge, falling back to PropertyTaxDueDateResolver and using statute-level law caps.
 - PII-redaction service for public routes; calculator engine improvements and v0.2 test infrastructure.
 
-## [0.2.3] - 2026-06-12
+## [2026.6.0] - 2026-06-12
 
 refactor(treasury): property tax domain, tenant tests and financiero user adapter
 
@@ -240,7 +243,7 @@ refactor(treasury): property tax domain, tenant tests and financiero user adapte
 - Telescope and Pulse migrations, updated Spanish localisation, TenantTestCase for unit tests and a streamlined test workflow.
 - Factories and migrations for the property tax models.
 
-## [0.2.2] - 2026-05-24
+## [2026.5.0] - 2026-05-24
 
 build: staging CI, Docker rewrite and treasury settings
 
@@ -249,7 +252,7 @@ build: staging CI, Docker rewrite and treasury settings
 - Staging deployment workflows (Docker Compose, .env.staging build secret, nixpacks) and a Laravel Sail Docker rewrite with Nginx and PHP configuration.
 - Telescope and Pulse links in the admin layout.
 
-## [0.2.1] - 2025-09-27
+## [2025.9.0] - 2025-09-27
 
 refactor: project structure, Sail, TypeScript frontend and Treasury rename
 
@@ -258,7 +261,7 @@ refactor: project structure, Sail, TypeScript frontend and Treasury rename
 - Tesoreria module renamed Treasury and organization frontend moved; unused blade templates removed.
 - Property tax assessment work in progress.
 
-## [0.2.0] - 2025-05-28
+## [2025.5.0] - 2025-05-28
 
 feat(facturas): v0.2 baseline from the financiero_ams fork, mass invoices and resolutions PDF
 
