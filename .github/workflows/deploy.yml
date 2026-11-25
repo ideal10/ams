@@ -214,7 +214,7 @@ jobs:
         env:
           COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
-          COOLIFY_STAGING_TAG: ${{ vars.COOLIFY_STAGING_TAG || 'staging' }}
+          COOLIFY_STAGING_TAG: ${{ vars.COOLIFY_STAGING_TAG }}
           COOLIFY_PRODUCTION_TAG: ${{ vars.COOLIFY_PRODUCTION_TAG }}
         run: |
           # Production stays on v0.1 until COOLIFY_PRODUCTION_TAG is set, so a
