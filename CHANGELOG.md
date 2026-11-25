@@ -5,15 +5,22 @@ All notable changes per tag. Releases are tagged with calver, `YYYY.M.N`
 re-tagged from `v0.2.N` to calver by tag date; v0.1.x tags are unchanged
 legacy history.
 
-## [Unreleased]
+## [2026.11.0] - 2026-11-25
 
-ci: build once, promote by tag, on a load-balanced topology
+ci: build once, promote by tag, and eCollect agreement installments
 
 - Two images per commit: `ams-app` (FrankenPHP and queue workers under supervisord, replicated behind the load balancer) and `ams-schedule` (migrations, then the scheduler; exactly one).
 - Wayfinder routes and Vite assets built on app node boot from runtime variables; `.env.build` and the per-environment env files removed.
-- Deploy workflow: main builds `sha-<commit>` images and deploys staging; a `v*` tag promotes the same digests to production; manual runs roll back or preview branches. Replaces the `staging` branch workflow.
+- Deploy workflow: main builds `sha-<commit>` images and deploys staging; a calver tag (`YYYY.M.N`) promotes the same digests to production; manual runs roll back or preview branches. Replaces the `staging` branch workflow.
+- Releases are tagged with calver (`YYYY.M.N`); the `v0.2.N` tags were renamed by tag date.
 - Central and tenant migrations run on schedule node boot; scheduled commands run on one server.
 - `/up` health check now served (it was silently dropped by `withRouting(using:)`).
+- Node 24 in CI and the dev image; PHP extensions compiled once in the image and unused PDF tooling dropped; Docker Hub login before pulling base images; the tests workflow is reusable.
+- eCollect service code 04 reads a Financiero agreement installment: a setting for the code, answering and recording the payment, naming the document a payment without a payable settles, and listing the installments paid online.
+- IPU persuasive invoice template set in Nimbus Sans Narrow on one page, with San Juan de Arama's signers; dompdf loads fonts bundled in `resources/fonts`.
+- Account statement: the collection account line is dropped from the note and the footer is no longer cut by the bottom margin.
+- Wayfinder routes generated through the Vite plugin; frontend dependencies updated.
+- Tests: one tenant database per process, `paratest` for parallel runs, and fixes for the Wompi, DFU, statute, bridge and user model tests.
 
 ## [2026.10.10] - 2026-10-30
 
