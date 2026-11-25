@@ -34,11 +34,11 @@
                 font-size: 14pt;
             }
             @page {
-                margin-bottom: 160px;
+                margin-bottom: 190px;
             }
             footer {
-                height: 160px;
-                bottom: -160px;
+                height: 190px;
+                bottom: -190px;
             }
         </style>
     </head>
