@@ -192,6 +192,22 @@ jobs:
 
       - name: Point the environment tags at the commit's images
         run: |
+          # ghcr answered 403 on the first run, seconds after it created the
+          # package, and not on a rerun. Retrying is idempotent: it moves tags
+          # to the same digest.
+          retry() {
+            local attempts=4 delay=10 attempt=1
+            until "$@"; do
+              if [ "$attempt" -ge "$attempts" ]; then
+                return 1
+              fi
+              echo "::warning::Attempt $attempt/$attempts failed, retrying in ${delay}s: $*"
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+
           for target in app schedule; do
             image="$REGISTRY/ams-$target"
             if ! docker buildx imagetools inspect "$image:sha-$SHA" > /dev/null 2>&1; then
@@ -206,7 +222,7 @@ jobs:
             if [ -n "$RELEASE" ]; then
               tags+=(-t "$image:$RELEASE")
             fi
-            docker buildx imagetools create "${tags[@]}" "$image:sha-$SHA"
+            retry docker buildx imagetools create "${tags[@]}" "$image:sha-$SHA"
             echo "$image:sha-$SHA → ${tags[*]}" >> "$GITHUB_STEP_SUMMARY"
           done
 
