@@ -413,6 +413,8 @@ anterior. Revertir solo mueve las imágenes. Las migraciones no se deshacen, as�
 que deben mantenerse compatibles con el release anterior.
 
 Coolify se dispara con `/api/v1/deploy?tag=<tag de coolify>`. Los tags vienen de
-las variables del repositorio `COOLIFY_STAGING_TAG` (por defecto `staging`) y
-`COOLIFY_PRODUCTION_TAG`. Mientras `COOLIFY_PRODUCTION_TAG` no esté definida,
-una promoción mueve `:production` sin redesplegar nada.
+las variables del repositorio `COOLIFY_STAGING_TAG` y `COOLIFY_PRODUCTION_TAG`,
+ninguna con valor por defecto. Mientras `COOLIFY_STAGING_TAG` no esté definida,
+un push a `main` construye y etiqueta las imágenes pero no redespliega staging.
+Mientras `COOLIFY_PRODUCTION_TAG` no esté definida, una promoción mueve
+`:production` sin redesplegar nada.

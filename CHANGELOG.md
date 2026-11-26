@@ -13,6 +13,7 @@ ci: build once, promote by tag, and eCollect agreement installments
 - Wayfinder routes and Vite assets built on app node boot from runtime variables; `.env.build` and the per-environment env files removed.
 - Deploy workflow: main builds `sha-<commit>` images and deploys staging; a calver tag (`YYYY.M.N`) promotes the same digests to production; manual runs roll back or preview branches. Replaces the `staging` branch workflow.
 - Releases are tagged with calver (`YYYY.M.N`); the `v0.2.N` tags were renamed by tag date.
+- Staging is redeployed only once `COOLIFY_STAGING_TAG` is set (no more `staging` default); until then a push to `main` only builds and tags the images.
 - Central and tenant migrations run on schedule node boot; scheduled commands run on one server.
 - `/up` health check now served (it was silently dropped by `withRouting(using:)`).
 - Node 24 in CI and the dev image; PHP extensions compiled once in the image and unused PDF tooling dropped; Docker Hub login before pulling base images; the tests workflow is reusable.

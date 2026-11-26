@@ -450,6 +450,8 @@ commit. Rolling back moves the images only. Migrations are not reversed, so
 keep migrations backward compatible with the previous release.
 
 Coolify is triggered through `/api/v1/deploy?tag=<coolify tag>`. The tags come
-from the repository variables `COOLIFY_STAGING_TAG` (default `staging`) and
-`COOLIFY_PRODUCTION_TAG`. While `COOLIFY_PRODUCTION_TAG` is unset, a promotion
+from the repository variables `COOLIFY_STAGING_TAG` and
+`COOLIFY_PRODUCTION_TAG`, neither of which has a default. While
+`COOLIFY_STAGING_TAG` is unset, a push to `main` builds and tags the images but
+does not redeploy staging. While `COOLIFY_PRODUCTION_TAG` is unset, a promotion
 moves `:production` without redeploying anything.
