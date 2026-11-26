@@ -114,9 +114,10 @@ class Property extends Model
             get: fn () => $this->relationLoaded('owners')
                 ? $this->owners->sortBy([
                     ['is_main', 'desc'],
+                    ['fiscal_year', 'desc'],
                     ['created_at', 'desc'],
                 ])->first()
-                : $this->owners()->main()->latest()->first(),
+                : $this->owners()->main()->orderByDesc('fiscal_year')->latest()->first(),
         );
     }
 }

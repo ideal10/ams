@@ -126,7 +126,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
                     'property' => $persuasiveInvoice->property,
                     'latest_record' => $persuasiveInvoice->property?->latest_record,
                     'main_owner' => $persuasiveInvoice->property?->owners()->mainAsOf(max($persuasiveInvoice->years))->first(),
-                    'owners' => $persuasiveInvoice->property?->owners()->latest()->get(),
+                    'owners' => $persuasiveInvoice->property?->owners()->newestFirst()->get(),
                     'financiero' => $financiero,
                 ];
 

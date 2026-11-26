@@ -76,6 +76,18 @@ class PropertyOwner extends Model implements HasPiiFields
         $query->whereIn('fiscal_year', $years);
     }
 
+    /**
+     * Newest vigencia first; within a vigencia by owner order, then newest row first.
+     */
+    #[Scope]
+    protected function newestFirst(Builder $query): void
+    {
+        $query->orderByDesc('fiscal_year')
+            ->orderByDesc('order')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
     #[Scope]
     protected function main(Builder $query): void
     {
