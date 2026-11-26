@@ -49,6 +49,17 @@ class PropertyMutationValidatorTest extends TenantTestCase
         $this->assertSame(['missing_document', 'no_lines'], $this->issueCodes($validation));
     }
 
+    public function test_requires_exactly_25_characters_on_inscribed_codes_only(): void
+    {
+        $inscribe = fn (string $code) => $this->issueCodes($this->validate($this->makeDraft([
+            ['operation' => PropertyMutationOperation::INSCRIBE, 'cadastral_code' => $code],
+        ])), PropertyMutationIssueSeverity::ERROR);
+
+        $this->assertContains('invalid_cadastral_code', $inscribe(substr(self::CODE, 0, 24)));
+        $this->assertContains('invalid_cadastral_code', $inscribe(self::CODE.'1'));
+        $this->assertNotContains('invalid_cadastral_code', $inscribe(self::CODE));
+    }
+
     public function test_reports_malformed_lines_and_missing_record(): void
     {
         $validation = $this->validate($this->makeDraft([
@@ -56,7 +67,7 @@ class PropertyMutationValidatorTest extends TenantTestCase
         ]));
 
         $this->assertEqualsCanonicalizing(
-            ['invalid_cadastral_code', 'fiscal_year_out_of_range', 'record_not_found'],
+            ['fiscal_year_out_of_range', 'record_not_found'],
             $this->issueCodes($validation, PropertyMutationIssueSeverity::ERROR),
         );
     }
@@ -218,7 +229,7 @@ class PropertyMutationValidatorTest extends TenantTestCase
         $draft->refresh()->load('issues', 'lines');
         $this->assertNotNull($draft->validated_at);
         $this->assertSame(
-            ['record_paid', 'invalid_cadastral_code', 'record_not_found', 'cancel_without_inscribe'],
+            ['record_paid', 'record_not_found', 'cancel_without_inscribe'],
             $draft->issues->pluck('code')->all(),
         );
         $this->assertSame($property->records()->first()->id, $draft->lines[0]->expected_record_id);

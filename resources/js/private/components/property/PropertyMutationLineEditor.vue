@@ -121,7 +121,7 @@ async function copyCurrent(line: PropertyMutationLineInput) {
 /** Adds the Inscribe line that replaces what a Cancela line removes, prefilled with the current data. */
 function addReplacement(index: number) {
     const cancel = lines.value[index];
-    const replacement = emptyPropertyMutationLine('inscribe', cancel.cadastral_code, cancel.fiscal_year);
+    const replacement = emptyPropertyMutationLine('inscribe', cancel.cadastral_code.length === 25 ? cancel.cadastral_code : '', cancel.fiscal_year);
     const snapshot = lookups.get(cancel)?.snapshot;
 
     if (snapshot) {
@@ -157,7 +157,7 @@ onMounted(() => {
                         v-model.trim="line.cadastral_code"
                         type="text"
                         inputmode="numeric"
-                        maxlength="30"
+                        :maxlength="line.operation === 'inscribe' ? 25 : undefined"
                         class="form-control form-control-sm font-monospace"
                         :class="{ 'is-invalid': error(index, 'cadastral_code') }"
                         @change="line.operation === 'cancel' && fetchCurrent(line)"

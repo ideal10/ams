@@ -27,9 +27,10 @@ class PropertyMutationValidator
     public const MIN_FISCAL_YEAR = 1990;
 
     /**
-     * IGAC cadastral codes: 15 digits (old) up to the 30-digit national code.
+     * Cadastral codes inscribed by a mutation must have exactly this many characters. Cancelled lines are
+     * not restricted, since legacy rows may carry codes of any length.
      */
-    public const CADASTRAL_CODE_PATTERN = '/^\d{15,30}$/';
+    public const INSCRIBED_CADASTRAL_CODE_LENGTH = 25;
 
     public function __construct(
         protected PropertyTaxDocumentGenerationService $documentService,
@@ -153,7 +154,8 @@ class PropertyMutationValidator
         $error = fn (string $code, array $extra = []) => PropertyMutationIssueData::error($code, $line->id, [...$params, ...$extra]);
         $warning = fn (string $code, array $extra = []) => PropertyMutationIssueData::warning($code, $line->id, [...$params, ...$extra]);
 
-        if (! preg_match(self::CADASTRAL_CODE_PATTERN, $line->cadastral_code)) {
+        if ($line->operation === PropertyMutationOperation::INSCRIBE
+            && mb_strlen($line->cadastral_code) !== self::INSCRIBED_CADASTRAL_CODE_LENGTH) {
             $issues[] = $error('invalid_cadastral_code');
         }
 

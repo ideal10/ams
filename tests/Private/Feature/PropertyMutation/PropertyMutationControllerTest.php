@@ -73,6 +73,22 @@ class PropertyMutationControllerTest extends TenantTestCase
             ]);
     }
 
+    public function test_inscribed_cadastral_code_must_have_exactly_25_characters(): void
+    {
+        foreach ([substr(self::CODE, 0, 24), self::CODE.'1'] as $code) {
+            $this->store(['lines' => [$this->cancelPayload(), $this->linePayload(['cadastral_code' => $code])]])
+                ->assertSessionHasErrors('lines.1.cadastral_code');
+        }
+    }
+
+    public function test_cancelled_cadastral_code_can_have_any_length(): void
+    {
+        $this->store(['lines' => [
+            [...$this->cancelPayload(), 'cadastral_code' => '12345'],
+            $this->linePayload(),
+        ]])->assertSessionDoesntHaveErrors();
+    }
+
     public function test_index_and_create_render(): void
     {
         $this->makeDraft();

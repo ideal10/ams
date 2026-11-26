@@ -6,6 +6,8 @@ use App\Enums\IdType;
 use App\Private\Enums\Treasury\PropertyMutationOperation;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyType;
+use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,7 +32,7 @@ class StorePropertyMutationRequest extends FormRequest
             'document' => $this->documentRules(),
             'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.operation' => ['required', Rule::enum(PropertyMutationOperation::class)],
-            'lines.*.cadastral_code' => ['required', 'string', 'max:30'],
+            'lines.*.cadastral_code' => ['required', 'string', $this->cadastralCodeLengthRule()],
             'lines.*.fiscal_year' => ['required', 'integer', 'digits:4'],
             'lines.*.address' => ['nullable', 'string', 'max:500'],
             'lines.*.appraisal_value' => ['nullable', 'numeric', 'max:99999999999999999'],
@@ -49,6 +51,24 @@ class StorePropertyMutationRequest extends FormRequest
             'lines.*.owners.*.identification_number' => ['nullable', 'string', 'max:30'],
             'lines.*.owners.*.is_main' => ['boolean'],
         ];
+    }
+
+    /**
+     * Inscribed lines need a cadastral code of exactly 25 characters; cancelled lines are unrestricted
+     * because legacy rows may have other lengths.
+     */
+    protected function cadastralCodeLengthRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $index = explode('.', $attribute)[1] ?? null;
+            $operation = $this->input("lines.{$index}.operation");
+
+            if ($operation === PropertyMutationOperation::INSCRIBE->value
+                && is_string($value)
+                && mb_strlen($value) !== PropertyMutationValidator::INSCRIBED_CADASTRAL_CODE_LENGTH) {
+                $fail('validation.size.string')->translate(['size' => PropertyMutationValidator::INSCRIBED_CADASTRAL_CODE_LENGTH]);
+            }
+        };
     }
 
     /**
