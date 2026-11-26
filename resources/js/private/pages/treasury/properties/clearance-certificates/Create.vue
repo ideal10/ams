@@ -13,6 +13,7 @@ import type { Property } from '@/private/types/treasury/Property';
 
 const { property } = defineProps<{
     property: Property;
+    has_current_vigencia: boolean;
     has_debt: boolean;
     debt_total: string;
 }>();
@@ -26,14 +27,19 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt" @submit="form.post(store(property).url)">
+    <FormPage :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt || !has_current_vigencia" @submit="form.post(store(property).url)">
         <div class="alert alert-info">
             <strong>Generar paz y salvo para el predio {{ property.cadastral_code }}</strong>
         </div>
 
         <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
 
-        <div v-if="has_debt" class="alert alert-danger">
+        <div v-if="!has_current_vigencia" class="alert alert-danger">
+            <strong>No se puede generar el paz y salvo.</strong>
+            El predio no tiene registro para la vigencia actual.
+        </div>
+
+        <div v-else-if="has_debt" class="alert alert-danger">
             <strong>No se puede generar el paz y salvo.</strong>
             El predio tiene deuda pendiente por {{ formatCurrency(Number(debt_total)) }}.
             <Link :href="createInvoice(property).url" class="alert-link">Generar factura predial</Link>

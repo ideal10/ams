@@ -29,6 +29,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->user = PrivateUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
+        PropertyRecordFactory::new()->for($this->property)->create(['fiscal_year' => now()->year, 'paid_at' => now()]);
     }
 
     public function test_index_renders_with_clearance_certificates(): void
@@ -109,6 +110,35 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $this->actingAs($this->user, 'private')
             ->get(route('private.treasury.properties.clearance_certificates.create', $this->property))
             ->assertInertia(fn ($page) => $page->where('has_debt', false));
+    }
+
+    public function test_create_flags_a_property_without_a_record_for_the_current_vigencia(): void
+    {
+        $property = PropertyFactory::new()->create();
+        PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => now()->year - 1, 'paid_at' => now()]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.clearance_certificates.create', $property))
+            ->assertInertia(fn ($page) => $page->where('has_current_vigencia', false));
+    }
+
+    public function test_create_reports_the_current_vigencia_when_the_property_has_a_record_for_it(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.clearance_certificates.create', $this->property))
+            ->assertInertia(fn ($page) => $page->where('has_current_vigencia', true));
+    }
+
+    public function test_store_is_rejected_without_a_record_for_the_current_vigencia(): void
+    {
+        $property = PropertyFactory::new()->create();
+        PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => now()->year - 1, 'paid_at' => now()]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
+            ->assertSessionHasErrors('error');
+
+        $this->assertSame(0, ClearanceCertificate::count());
     }
 
     public function test_store_creates_clearance_certificate(): void

@@ -844,6 +844,14 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * Whether the property has a record for the current vigencia (fiscal year), required to issue a clearance certificate.
+     */
+    public function hasRecordForCurrentVigencia(Property $property, ?CarbonInterface $now = null): bool
+    {
+        return $property->records()->where('fiscal_year', ($now ?? Carbon::now())->year)->exists();
+    }
+
+    /**
      * @param  array{purpose?: string|null, cash_receipt_number?: string|null}  $attrs
      *
      * @throws PropertyTaxCalculationException
@@ -855,6 +863,13 @@ class PropertyTaxDocumentGenerationService
         ?CarbonInterface $now = null,
     ): ClearanceCertificate {
         $now ??= Carbon::now();
+
+        if (! $this->hasRecordForCurrentVigencia($property, $now)) {
+            throw new PropertyTaxCalculationException(
+                'exceptions.private.treasury.property_tax.clearance_without_current_vigencia',
+                ['year' => $now->year],
+            );
+        }
 
         $debt = $this->outstandingDebtForProperty($property, $now);
 

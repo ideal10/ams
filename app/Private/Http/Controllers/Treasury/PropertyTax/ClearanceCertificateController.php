@@ -69,6 +69,7 @@ class ClearanceCertificateController extends Controller
 
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'property' => $property,
+            'has_current_vigencia' => $this->documentService->hasRecordForCurrentVigencia($property),
             'has_debt' => $debt->isPositive(),
             'debt_total' => MoneyFactory::toDecimalString($debt),
         ]);
