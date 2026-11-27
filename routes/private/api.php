@@ -25,6 +25,7 @@ use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerControl
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
 use App\Private\Http\Controllers\Api\Financiero\PropertyTax\SettlementReadController;
 use App\Private\Http\Controllers\Api\WompiWebhookController;
+use App\Private\Http\Middleware\SerializeMoneyAsWholeUnits;
 use Illuminate\Support\Facades\Route;
 use Tighten\Ziggy\Ziggy;
 
@@ -48,7 +49,7 @@ Route::name('v1.')->prefix('v1')->group(function () {
 
 // financiero bridge: server-to-server API consumed by the legacy financiero
 // application, replacing its previous direct tenant-database access.
-Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, 'throttle:financiero-api'])->group(function () {
+Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])->group(function () {
     Route::get('health', [HealthController::class, 'show'])->name('health.show');
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
 

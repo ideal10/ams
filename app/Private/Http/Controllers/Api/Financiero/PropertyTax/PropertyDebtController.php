@@ -119,7 +119,8 @@ class PropertyDebtController extends Controller
             ->where(fn ($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $asOf->copy()->startOfDay()))
             ->get(['consecutive', 'years']);
 
-        $total = array_reduce($assessments, fn (Money $sum, Assessment $assessment) => $sum->add($assessment->total), MoneyFactory::zero());
+        // Each year goes out rounded up, so the total is the sum of those, not a separately rounded sum.
+        $total = array_reduce($assessments, fn (Money $sum, Assessment $assessment) => $sum->add(MoneyFactory::ceilToMajorUnit($assessment->total)), MoneyFactory::zero());
 
         return $base + [
             'total' => MoneyFactory::toWholeUnitDecimalString($total),

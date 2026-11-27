@@ -94,4 +94,24 @@ class ExogenaReportControllerTest extends TenantTestCase
 
         $response->assertUnauthorized();
     }
+
+    public function test_index_reports_the_appraisal_value_as_a_whole_unit_string(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:read'], 'financiero_service');
+
+        $property = PropertyFactory::new()->create();
+
+        PropertyRecordFactory::new()->for($property)->create([
+            'fiscal_year' => 2024,
+            'address' => 'Calle 1 # 2-3',
+            'appraisal_value' => '1000.10',
+        ]);
+
+        $response = $this->getJson(route('private.api.financiero.property-tax.exogena-1476.index', [
+            'fiscal_year' => 2024,
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonPath('0.appraisal_value', '1001');
+    }
 }

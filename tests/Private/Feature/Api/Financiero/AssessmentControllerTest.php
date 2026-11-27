@@ -103,4 +103,28 @@ class AssessmentControllerTest extends TenantTestCase
 
         $response->assertUnauthorized();
     }
+
+    public function test_index_rounds_money_up_to_whole_units_for_financiero(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:read'], 'financiero_service');
+
+        $property = PropertyFactory::new()->create();
+        $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
+
+        Assessment::forceCreate([
+            'fiscal_year' => 2024,
+            'total_value' => '1000.40',
+            'total' => '1234.01',
+            'record_id' => $record->id,
+            'statute_id' => StatuteFactory::new()->create()->id,
+        ]);
+
+        $response = $this->getJson(route('private.api.financiero.property-tax.assessments.index', [
+            'property' => $property->id,
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonPath('0.total', '1235');
+        $response->assertJsonPath('0.total_value', '1001');
+    }
 }

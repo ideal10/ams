@@ -5,6 +5,7 @@ namespace App\Private\Http\Controllers\Api\Financiero\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\PropertyOwner;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -44,7 +45,9 @@ class ExogenaReportController extends Controller
                     'cadastral_code' => $record->property->cadastral_code,
                     'owner_identification_number' => $mainOwner?->identification_number,
                     'address' => $record->address,
-                    'appraisal_value' => $assessment?->total_value ?? $record->appraisal_value,
+                    'appraisal_value' => ($appraisal = $assessment?->total_value ?? $record->appraisal_value) === null
+                        ? null
+                        : MoneyFactory::toWholeUnitDecimalString($appraisal),
                     'rate_per_mille' => $record->rate_per_mille,
                     'registration_number' => $record->property->registration_number,
                     'economic_destination_code' => $record->economic_destination_code,
