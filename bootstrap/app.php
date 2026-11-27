@@ -3,6 +3,7 @@
 use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Exceptions\TranslatableException;
 use App\Http\Controllers\HealthCheckController;
+use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
@@ -16,7 +17,6 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -57,7 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('tenancy', [
             SetTenantDefaultParameter::class,
             PreventAccessFromCentralDomains::class,
-            InitializeTenancyBySubdomain::class,
+            InitializeTenancyByAllowedSubdomain::class,
         ]);
 
         // Admin

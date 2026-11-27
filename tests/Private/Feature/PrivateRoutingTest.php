@@ -2,9 +2,9 @@
 
 namespace Tests\Private\Feature;
 
+use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Private\Http\Middleware\Authenticate;
 use Illuminate\Http\Request;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use Tests\TestCase;
 
@@ -142,7 +142,7 @@ class PrivateRoutingTest extends TestCase
         $this->assertContains('private.web', $loginMiddleware);
         $this->assertContains('tenancy', $privateWebGroup);
         $this->assertContains(PreventAccessFromCentralDomains::class, $tenancyGroup);
-        $this->assertContains(InitializeTenancyBySubdomain::class, $tenancyGroup);
+        $this->assertContains(InitializeTenancyByAllowedSubdomain::class, $tenancyGroup);
     }
 
     public function test_private_auth_middleware_redirects_to_private_login(): void

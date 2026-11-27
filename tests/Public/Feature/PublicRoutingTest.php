@@ -2,11 +2,11 @@
 
 namespace Tests\Public\Feature;
 
+use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Public\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Public\Http\Controllers\Auth\RegisteredUserController;
 use App\Public\Http\Controllers\Page\HomeController;
 use App\Public\Http\Controllers\Page\PropertyTaxController;
-use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use Tests\TestCase;
 
@@ -38,6 +38,6 @@ class PublicRoutingTest extends TestCase
         $this->assertContains('public.web', $propertyTaxMiddleware);
         $this->assertContains('tenancy', $publicWebGroup);
         $this->assertContains(PreventAccessFromCentralDomains::class, $tenancyGroup);
-        $this->assertContains(InitializeTenancyBySubdomain::class, $tenancyGroup);
+        $this->assertContains(InitializeTenancyByAllowedSubdomain::class, $tenancyGroup);
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Models\Tenant;
 use App\UlidGenerator;
-use Illuminate\Support\Arr;
 use Stancl\Tenancy\Bootstrappers\CacheTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\FilesystemTenancyBootstrapper;
@@ -27,7 +26,26 @@ return [
      *
      * Only relevant if you're using the domain or subdomain identification middleware.
      */
-    'central_domains' => Arr::wrap(env('APP_DOMAIN', ['localhost', '127.0.0.1'])),
+    /*
+     * Central domains serve Admin. APP_DOMAIN accepts a comma-separated list,
+     * e.g. "ideal-10.com,webams.co".
+     */
+    'central_domains' => array_values(array_filter(array_map(
+        trim(...),
+        explode(',', (string) env('APP_DOMAIN', 'localhost,127.0.0.1')),
+    ))),
+
+    /*
+     * Central domains whose subdomains resolve tenants (*.domain). A central
+     * domain left out of this list is central-only. Null means every central
+     * domain allows subdomain tenancy. Comma-separated in the environment.
+     */
+    'subdomain_tenancy_domains' => env('APP_SUBDOMAIN_TENANCY_DOMAINS') === null
+        ? null
+        : array_values(array_filter(array_map(
+            trim(...),
+            explode(',', (string) env('APP_SUBDOMAIN_TENANCY_DOMAINS')),
+        ))),
 
     /**
      * Tenancy bootstrappers are executed when tenancy is initialized.

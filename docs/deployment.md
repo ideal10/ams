@@ -108,7 +108,7 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 | `APP_DEBUG` | `false` |
 | `APP_KEY` | Generate with `php artisan key:generate --show` |
 | `APP_URL` | Full URL with scheme: `https://ams.example.com` |
-| `APP_DOMAIN` | **Bare domain, no scheme:** `ams.example.com` — this is the tenancy central domain. Tenant subdomains are derived from it. |
+| `APP_DOMAIN` | **Bare domain, no scheme:** `ams.example.com` — this is the tenancy central domain. Tenant subdomains are derived from it. Comma-separate several central domains; restrict subdomain tenancy with `APP_SUBDOMAIN_TENANCY_DOMAINS` (default: all). |
 | `DB_HOST` | MariaDB host |
 | `DB_PORT` | `3306` |
 | `DB_DATABASE` | Central database name |
