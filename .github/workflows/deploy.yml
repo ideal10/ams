@@ -196,7 +196,7 @@ jobs:
           # package, and not on a rerun. Retrying is idempotent: it moves tags
           # to the same digest.
           retry() {
-            local attempts=4 delay=10 attempt=1
+            local attempts=5 delay=30 attempt=1
             until "$@"; do
               if [ "$attempt" -ge "$attempts" ]; then
                 return 1
