@@ -208,12 +208,24 @@ jobs:
             done
           }
 
+          # A tag pushed together with main starts before the main run has
+          # tested and built the images, so production waits for them.
+          wait_minutes=0
+          if [ "$ENVIRONMENT" = production ]; then
+            wait_minutes=30
+          fi
+
           for target in app schedule; do
             image="$REGISTRY/ams-$target"
-            if ! docker buildx imagetools inspect "$image:sha-$SHA" > /dev/null 2>&1; then
-              echo "::error::$image:sha-$SHA does not exist; merge the commit to main so it is built and tested first"
-              exit 1
-            fi
+            deadline=$(( $(date +%s) + wait_minutes * 60 ))
+            until docker buildx imagetools inspect "$image:sha-$SHA" > /dev/null 2>&1; do
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "::error::$image:sha-$SHA does not exist; merge the commit to main so it is built and tested first"
+                exit 1
+              fi
+              echo "Waiting for $image:sha-$SHA to be built on main..."
+              sleep 30
+            done
           done
 
           for target in app schedule; do
