@@ -21,7 +21,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_edit_renders_the_current_settings(): void
     {
-        DocumentSettingFactory::new()->create(['treasurer_name' => 'Tesorera', 'barcode_prefix' => '415']);
+        DocumentSettingFactory::new()->create(['treasurer_name' => 'Tesorera', 'treasurer_title' => 'Tesorera Municipal', 'barcode_prefix' => '415']);
 
         $response = $this->actingAs($this->user, 'private')
             ->get(route('private.treasury.property_tax_settings.document_settings.edit'));
@@ -30,6 +30,7 @@ class DocumentSettingControllerTest extends TenantTestCase
         $response->assertInertia(fn ($page) => $page
             ->component('treasury/settings/document-settings/Edit')
             ->where('settings.treasurer_name', 'Tesorera')
+            ->where('settings.treasurer_title', 'Tesorera Municipal')
             ->where('settings.barcode_prefix', '415'));
     }
 
@@ -48,6 +49,7 @@ class DocumentSettingControllerTest extends TenantTestCase
             $this->actingAs($this->user, 'private')
                 ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
                     'treasurer_name' => $name,
+                    'treasurer_title' => 'Tesorera Municipal',
                     'clearance_signer_name' => 'Firmante',
                     'clearance_signer_title' => 'Secretario de Hacienda',
                     'property_tax_article' => 'Acuerdo 015 de 2016',
@@ -61,6 +63,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
         $this->assertSame(1, DocumentSetting::count());
         $this->assertSame('Segunda', DocumentSetting::current()->treasurer_name);
+        $this->assertSame('Tesorera Municipal', DocumentSetting::current()->treasurer_title);
         $this->assertTrue(DocumentSetting::current()->hasBarcode());
     }
 

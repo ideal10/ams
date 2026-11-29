@@ -21,6 +21,7 @@ class DocumentSettingFactory extends Factory
     {
         return [
             'treasurer_name' => $this->faker->name(),
+            'treasurer_title' => 'Tesorero Municipal',
             'clearance_signer_name' => $this->faker->name(),
             'clearance_signer_title' => 'Secretario de Hacienda',
             'property_tax_article' => 'Acuerdo '.$this->faker->numberBetween(1, 30).' de 2016',

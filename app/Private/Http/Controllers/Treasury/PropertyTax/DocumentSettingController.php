@@ -20,6 +20,7 @@ class DocumentSettingController extends Controller
         return Inertia::render('treasury/settings/document-settings/Edit', [
             'settings' => DocumentSetting::current()->only([
                 'treasurer_name',
+                'treasurer_title',
                 'clearance_signer_name',
                 'clearance_signer_title',
                 'property_tax_article',
@@ -34,6 +35,7 @@ class DocumentSettingController extends Controller
     {
         $validated = $request->validate([
             'treasurer_name' => ['nullable', 'string', 'max:255'],
+            'treasurer_title' => ['nullable', 'string', 'max:255'],
             'clearance_signer_name' => ['nullable', 'string', 'max:255'],
             'clearance_signer_title' => ['nullable', 'string', 'max:255'],
             'property_tax_article' => ['nullable', 'string', 'max:255'],

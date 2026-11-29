@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * Property Tax Document Settings
  *
  * The tenant's property tax document settings, kept as a single row: the
- * treasurer who signs persuasive invoices and legal notifications, the
+ * treasurer (name and title) who signs persuasive invoices and legal notifications, the
  * clearance certificate signer, the statute articles those documents cite,
  * and the bank barcode prefix (`codini`) and entity code (`codigo`) printed
  * on invoices. Every column is optional: documents leave out what is not set,
@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property string|null $treasurer_name
+ * @property string|null $treasurer_title
  * @property string|null $clearance_signer_name
  * @property string|null $clearance_signer_title
  * @property string|null $property_tax_article

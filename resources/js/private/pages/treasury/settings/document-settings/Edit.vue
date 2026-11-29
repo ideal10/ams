@@ -9,6 +9,7 @@ import { update } from '@/actions/App/Private/Http/Controllers/Treasury/Property
 
 type DocumentSettings = {
     treasurer_name: string | null;
+    treasurer_title: string | null;
     clearance_signer_name: string | null;
     clearance_signer_title: string | null;
     property_tax_article: string | null;
@@ -29,6 +30,9 @@ const form = useForm({ ...props.settings });
         <FormSection title="Firmas">
             <FormField id="treasurer-name" label="Tesorero (facturas persuasivas y notificaciones)" :error="form.errors.treasurer_name">
                 <TextInput id="treasurer-name" v-model="form.treasurer_name" :error="form.errors.treasurer_name"></TextInput>
+            </FormField>
+            <FormField id="treasurer-title" label="Cargo del tesorero" :error="form.errors.treasurer_title">
+                <TextInput id="treasurer-title" v-model="form.treasurer_title" :error="form.errors.treasurer_title"></TextInput>
             </FormField>
             <FormField id="clearance-signer-name" label="Firmante del paz y salvo" :error="form.errors.clearance_signer_name">
                 <TextInput id="clearance-signer-name" v-model="form.clearance_signer_name" :error="form.errors.clearance_signer_name"></TextInput>
