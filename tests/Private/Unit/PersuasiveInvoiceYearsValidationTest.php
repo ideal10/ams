@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Unit;
 
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
@@ -66,6 +67,53 @@ class PersuasiveInvoiceYearsValidationTest extends TenantTestCase
         app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
             property: $property,
             filter_years: [2024, 2026], // skips 2025
+            now: Carbon::now(),
+        );
+    }
+
+    public function test_manual_creation_accepts_non_consecutive_years_with_the_ipu_template(): void
+    {
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $property = $this->propertyWithDebtIn2024Through2026();
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+            property: $property,
+            filter_years: [2024, 2026], // skips 2025
+            now: Carbon::now(),
+        );
+
+        $this->assertEquals([2024, 2026], $invoice->years);
+        $this->assertNull($invoice->prior_years_amount);
+    }
+
+    public function test_the_ipu_template_has_no_prior_years_total(): void
+    {
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $property = $this->propertyWithDebtIn2024Through2026();
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+            property: $property,
+            filter_years: [2025, 2026], // 2024 would be the prior-years row on other templates
+            now: Carbon::now(),
+        );
+
+        $this->assertEquals([2025, 2026], $invoice->years);
+        $this->assertNull($invoice->prior_years_amount);
+        $this->assertNull($invoice->prior_years_from);
+        $this->assertNull($invoice->prior_years_to);
+    }
+
+    public function test_manual_creation_with_the_ipu_template_still_requires_the_latest_debt_year(): void
+    {
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $property = $this->propertyWithDebtIn2024Through2026();
+
+        $this->expectException(PropertyTaxInvalidNoticeYearsException::class);
+        $this->expectExceptionMessage(__('exceptions.private.treasury.property_tax.notice_years_not_latest'));
+
+        app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+            property: $property,
+            filter_years: [2024, 2025], // omits 2026, the latest year with debt
             now: Carbon::now(),
         );
     }

@@ -2,6 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
@@ -325,7 +326,9 @@ class PropertyTaxDocumentGenerationService
     /**
      * Persuasive invoices must cover consecutive fiscal years starting at the
      * latest year with outstanding debt; older debt is carried as the
-     * "Años anteriores" aggregate instead of being re-detailed. Only enforced
+     * "Años anteriores" aggregate instead of being re-detailed. Templates
+     * without that aggregate row (IPU) may skip years in between, but must
+     * still include the latest year with debt. Only enforced
      * for manually-created invoices — mass generation applies a from/to-year
      * range filter across a whole portfolio, not staff-picked years.
      *
@@ -334,7 +337,7 @@ class PropertyTaxDocumentGenerationService
      *
      * @throws PropertyTaxInvalidNoticeYearsException
      */
-    protected function assertPersuasiveInvoiceYearsAreConsecutiveFromLatest(array $filter_years, array $available_years): void
+    protected function assertPersuasiveInvoiceYearsAreConsecutiveFromLatest(array $filter_years, array $available_years, PersuasiveInvoiceTemplate $template): void
     {
         $selected = array_values(array_unique(array_map('intval', $filter_years)));
         sort($selected);
@@ -343,7 +346,7 @@ class PropertyTaxDocumentGenerationService
             throw new PropertyTaxInvalidNoticeYearsException('exceptions.private.treasury.property_tax.notice_years_empty');
         }
 
-        if ($selected !== range(min($selected), max($selected))) {
+        if ($template->hasPriorYearsTotal() && $selected !== range(min($selected), max($selected))) {
             throw new PropertyTaxInvalidNoticeYearsException('exceptions.private.treasury.property_tax.notice_years_not_consecutive');
         }
 
@@ -414,10 +417,11 @@ class PropertyTaxDocumentGenerationService
         );
 
         $allAssessments = $calculation_result['assessments'];
+        $template = PersuasiveInvoiceTemplate::resolveForTenant();
 
         if ($batch === null && $filter_years !== null) {
             $available_years = array_map(fn (Assessment $a) => $a->fiscal_year, $allAssessments);
-            $this->assertPersuasiveInvoiceYearsAreConsecutiveFromLatest($filter_years, $available_years);
+            $this->assertPersuasiveInvoiceYearsAreConsecutiveFromLatest($filter_years, $available_years, $template);
         }
 
         $assessments = $filter_years !== null
@@ -431,7 +435,7 @@ class PropertyTaxDocumentGenerationService
             throw new PropertyTaxDebtOutOfRangeException('exceptions.private.treasury.property_tax.no_pending_debt');
         }
 
-        $prior_assessments = $filter_years !== null && $filter_years !== []
+        $prior_assessments = $template->hasPriorYearsTotal() && $filter_years !== null && $filter_years !== []
             ? array_values(array_filter(
                 $allAssessments,
                 fn (Assessment $a) => $a->fiscal_year < min($filter_years),

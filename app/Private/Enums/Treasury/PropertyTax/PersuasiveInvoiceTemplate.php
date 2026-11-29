@@ -78,6 +78,20 @@ enum PersuasiveInvoiceTemplate: string
         };
     }
 
+    /**
+     * Whether the invoice carries debt older than its selected years as an
+     * "Años anteriores" aggregate row. That row only makes sense when the
+     * selected years are an unbroken run ending at the latest year with debt,
+     * so templates without it (IPU) let staff pick non-consecutive years.
+     */
+    public function hasPriorYearsTotal(): bool
+    {
+        return match ($this) {
+            self::IPU_BILLING_SYSTEM => false,
+            default => true,
+        };
+    }
+
     public function headerPartial(): string
     {
         return $this->map('header_partials');
