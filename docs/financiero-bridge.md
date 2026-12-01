@@ -144,6 +144,16 @@ service code `04` from it and only records the payment as an
 Financiero (see `treasury-property-tax.md`, "Financiero agreement
 installments (service code `04`)").
 
+### Other collections paid through eCollect
+
+`GET api/other-collections-pending.php?tercero=&id_recaudo=` is read-only: the
+*otros recaudos* (`tesorecaudos` `estado='S'`) a taxpayer can still pay, as
+`{collections: [{id_recaudo, tercero, date, year, concept, total}]}`. AMS
+answers eCollect service code `03` from it and only records the payment as an
+`ElectronicPayment`; there is no write endpoint, staff book the cash receipt in
+Financiero (see `treasury-property-tax.md`, "Financiero other collections
+(service code `03`)").
+
 ### Industry and Commerce Tax (ICA) payments
 
 ICA (`tesoindustria*`) has no AMS domain; Financiero liquidates it and books

@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
@@ -24,8 +25,8 @@ use RuntimeException;
  *
  * A reference whose `ServiceCode` is the tenant's ICA service code is looked
  * up in Financiero's ICA liquidations, one with the agreement installment code
- * in Financiero's property tax agreements; anything else is a property tax
- * invoice.
+ * in Financiero's property tax agreements, one with the other collections code
+ * in Financiero's other collections; anything else is a property tax invoice.
  */
 class InvoiceQueryController extends Controller
 {
@@ -33,6 +34,7 @@ class InvoiceQueryController extends Controller
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
         protected EcollectAgentAgreementInstallmentLookupService $agreementInstallments,
+        protected EcollectAgentOtherCollectionLookupService $otherCollections,
         protected EcollectAgentReference $references,
     ) {}
 
@@ -95,6 +97,12 @@ class InvoiceQueryController extends Controller
             return $this->agreementInstallments
                 ->resolve($reference['Reference1'] ?? null, $reference2, $reference['Reference3'] ?? null)
                 ->map(fn (array $installment) => $this->toAgreementInstallmentRecord($installment, $reference['Reference2'] ?? null, $setting));
+        }
+
+        if ($kind === 'other_collection') {
+            return $this->otherCollections
+                ->resolve($reference['Reference1'] ?? null, $reference2)
+                ->map(fn (array $collection) => $this->toOtherCollectionRecord($collection, $reference['Reference2'] ?? null, $setting));
         }
 
         if ($kind === 'ica') {
@@ -192,6 +200,37 @@ class InvoiceQueryController extends Controller
                 'ItemValue' => $value,
             ]],
             'MaxDateArray' => [$this->agreementInstallmentMaxDate((string) $installment['due_date'])->format('Y-m-d\TH:i:s')],
+            'ValueDateArray' => [$value],
+            'SrvCurrency' => 'COP',
+        ];
+    }
+
+    /**
+     * A Financiero other collection, which AMS does not model. Financiero
+     * reports no due date for it, so it can be paid for its stated value until
+     * the end of the current year, like an ICA installment. `Reference2` is
+     * echoed back the same way as in `toRecord()`, falling back to the
+     * collection number.
+     *
+     * @param  array<string, mixed>  $collection
+     */
+    private function toOtherCollectionRecord(array $collection, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
+    {
+        $value = MoneyFactory::toWholeUnitDecimalString(EcollectAgentOtherCollectionLookupService::amount($collection));
+
+        return [
+            ...$this->recordFields($setting?->otherCollectionsServiceCode() ?? ElectronicPaymentSetting::DEFAULT_OTHER_COLLECTIONS_SERVICE_CODE),
+            'ReferenceArray' => [
+                (string) $collection['tercero'],
+                $rawReference2 ?? (string) $collection['id_recaudo'],
+            ],
+            'ItemArray' => [[
+                'ItemCode' => '00',
+                'ItemDesc' => "Otros recaudos {$collection['id_recaudo']}: {$collection['concept']}",
+                'FlagDbCr' => '0',
+                'ItemValue' => $value,
+            ]],
+            'MaxDateArray' => [now()->endOfYear()->format('Y-m-d\TH:i:s')],
             'ValueDateArray' => [$value],
             'SrvCurrency' => 'COP',
         ];

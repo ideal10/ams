@@ -9,6 +9,7 @@ use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Private\Services\Treasury\EcollectAgentInvoiceLookupService;
+use App\Private\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Private\Services\Treasury\EcollectAgentReference;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Support\Money\MoneyFactory;
@@ -45,6 +46,10 @@ use Throwable;
  * is only recorded, as the attempt's electronic payment with no payable and
  * the installment named in `external_reference`, for staff to book as an
  * abono in Financiero. Such a document must be the only one of its ticket.
+ *
+ * A document with the other collections service code is a Financiero other
+ * collection (`otros recaudos`), recorded the same way for staff to book as a
+ * cash receipt in Financiero. It must also be the only one of its ticket.
  */
 class PaymentNotificationController extends Controller
 {
@@ -52,6 +57,7 @@ class PaymentNotificationController extends Controller
         protected EcollectAgentInvoiceLookupService $invoices,
         protected EcollectAgentIcaLookupService $icaPayments,
         protected EcollectAgentAgreementInstallmentLookupService $agreementInstallments,
+        protected EcollectAgentOtherCollectionLookupService $otherCollections,
         protected EcollectAgentReference $references,
     ) {}
 
@@ -90,6 +96,10 @@ class PaymentNotificationController extends Controller
 
                 $payables = collect($validated['DocumentsArray'])
                     ->map(fn (array $document) => $this->resolveDocument($document, $setting));
+
+                if ($payables->contains(fn (Model|array $payable) => is_array($payable) && array_key_exists('id_recaudo', $payable))) {
+                    return $this->recordOtherCollection($payables, $attempt, (string) $validated['TransValue']);
+                }
 
                 if ($payables->contains(fn (Model|array $payable) => is_array($payable))) {
                     return $this->recordAgreementInstallment($payables, $attempt, (string) $validated['TransValue']);
@@ -221,8 +231,51 @@ class PaymentNotificationController extends Controller
     }
 
     /**
+     * Records an accepted other collection payment on the attempt's row, the
+     * way `recordAgreementInstallment()` does: no payable to mark paid and no
+     * Financiero voucher to post, since Financiero stays the source of truth
+     * and staff book the cash receipt there. The settled check is repeated
+     * under a lock so two tickets cannot both take the same collection.
+     *
+     * @param  Collection<int, Model|array<string, mixed>>  $documents
+     */
+    private function recordOtherCollection(Collection $documents, ElectronicPayment $attempt, string $reportedAmount): string
+    {
+        if ($documents->count() !== 1) {
+            throw new RuntimeException('An other collection must be the only document of its ticket.');
+        }
+
+        $collection = $documents->first();
+        $externalReference = EcollectAgentOtherCollectionLookupService::externalReference($collection);
+        $amount = EcollectAgentOtherCollectionLookupService::amount($collection);
+
+        $this->assertPaidAmountMatches($amount, $reportedAmount);
+
+        $alreadySettled = ElectronicPayment::where('external_reference', $externalReference)
+            ->where('status', TransactionStatus::SUCCEEDED)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($alreadySettled) {
+            throw new RuntimeException("Other collection [{$externalReference}] was already paid electronically.");
+        }
+
+        $payment = ElectronicPayment::findOrFail($attempt->id);
+        $payment->amount = $amount;
+        $payment->external_reference = $externalReference;
+        $payment->status = TransactionStatus::SUCCEEDED;
+        $payment->processed_at = now();
+        $payment->insertServiceData('financiero_other_collection', Arr::only($collection, [
+            'id_recaudo', 'tercero', 'date', 'year', 'concept', 'total',
+        ]));
+        $payment->save();
+
+        return 'SUCCESS';
+    }
+
+    /**
      * @param  array<string, mixed>  $document
-     * @return Model|array<string, mixed> The payable, or the Financiero agreement installment
+     * @return Model|array<string, mixed> The payable, or the Financiero agreement installment or other collection
      */
     private function resolveDocument(array $document, ?ElectronicPaymentSetting $setting): Model|array
     {
@@ -237,6 +290,11 @@ class PaymentNotificationController extends Controller
 
         if ($kind === 'unknown') {
             throw new RuntimeException("Reference [{$rawReference2}] is for a service this entity does not collect.");
+        }
+
+        if ($kind === 'other_collection') {
+            return $this->otherCollections->resolve($reference1, $reference2)->first()
+                ?? throw new RuntimeException("No other collection pending for reference [{$reference1}, {$rawReference2}].");
         }
 
         if ($kind === 'agreement_installment') {
