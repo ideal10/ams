@@ -751,16 +751,19 @@ both the query and the payment notification.
 #### eCollect ERP Agent service codes
 
 eCollect assigns one service code per kind of document paid through the ERP
-Agent: **`01` is property tax, `02` is Industry and Commerce Tax (ICA) and
-`04` is a Financiero property tax agreement installment**. They are the
-defaults (`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`,
-`DEFAULT_ICA_SERVICE_CODE` and `DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE`),
-and the tenant's eCollect setting can override each one (Admin form:
-"Property Tax ERP Agent Service Code" and "Agreement Installment ERP Agent
-Service Code", exactly two digits, and "ICA ERP Agent Service Code"; stored as
-`property_tax_service_code`, `agreement_installment_service_code` and
-`ica_service_code`). Read them through `propertyTaxServiceCode()`,
-`agreementInstallmentServiceCode()` and `icaServiceCode()`.
+Agent: **`01` is property tax, `02` is Industry and Commerce Tax (ICA), `03`
+is a Financiero other collection (`otros recaudos`) and `04` is a Financiero
+property tax agreement installment**. They are the defaults
+(`ElectronicPaymentSetting::DEFAULT_PROPERTY_TAX_SERVICE_CODE`,
+`DEFAULT_ICA_SERVICE_CODE`, `DEFAULT_OTHER_COLLECTIONS_SERVICE_CODE` and
+`DEFAULT_AGREEMENT_INSTALLMENT_SERVICE_CODE`), and the tenant's eCollect
+setting can override each one (Admin form: "Property Tax ERP Agent Service
+Code", "Agreement Installment ERP Agent Service Code" and "Other Collections
+ERP Agent Service Code", exactly two digits, and "ICA ERP Agent Service Code";
+stored as `property_tax_service_code`, `agreement_installment_service_code`,
+`other_collections_service_code` and `ica_service_code`). Read them through
+`propertyTaxServiceCode()`, `agreementInstallmentServiceCode()`,
+`otherCollectionsServiceCode()` and `icaServiceCode()`.
 
 They are used in three places:
 
@@ -771,7 +774,8 @@ They are used in three places:
 - the `ServiceCode` of every record `GetRecordsForPayment` returns;
 - routing in both endpoints: a document whose `ServiceCode` is the ICA code
   is an ICA installment, one with the agreement installment code is a
-  Financiero agreement installment, anything else is a property tax invoice. (This
+  Financiero agreement installment, one with the other collections code is a
+  Financiero other collection, anything else is a property tax invoice. (This
   `ServiceCode` is unrelated to the setting's `service_code`, the `SrvCode`
   of eCollect's checkout API, e.g. `1001`.)
 
@@ -860,6 +864,36 @@ nothing is booked in Financiero and no AMS `AgreementPayment` is created.
   → Cuotas de Acuerdo Pagadas en Línea**
   (`private.treasury.agreement_installment_payments.index`, permission
   `treasury.agreement_installment_payments.view`).
+
+#### Financiero other collections (service code `03`)
+
+Financiero's *otros recaudos* (`tesorecaudos`) are printed from
+`Vistas/Tesoreria/Ingresos/OtrosRecaudos/otros-recaudos-pdf.php`, whose barcode
+carries `(8020)03` + the 7-digit collection number (`id_recaudo`) +
+`000000000`. A document with the other collections service code (`03` unless
+overridden) is one of those. It works exactly like the agreement installments
+above: AMS reads it from Financiero and **only records** its payment; nothing is
+booked in Financiero.
+
+- AMS reads the collections pending through `FinancieroOtherCollection::pending()`
+  (`GET /other-collections-pending`) via
+  `EcollectAgentOtherCollectionLookupService`. A collection is pending while
+  `tesorecaudos.estado = 'S'`.
+- `ReferenceArray` = `[taxpayer identification, Reference2 as received (or the
+  collection number)]`. Financiero reports no due date, so `MaxDateArray` is
+  the end of the current year. Partial payments are not supported.
+- An accepted notification turns the ticket's audit row into the payment:
+  `succeeded`, no payable, the collection named in `external_reference`
+  (`financiero-other-collection:{id_recaudo}`) and Financiero's figures under
+  the `financiero_other_collection` service data entry. It does not go through
+  `updateStatus()`, so no voucher is queued. Such a document must be the only
+  one of its ticket, and its amount must match the collection total.
+- Financiero keeps reporting the collection as pending until staff book the
+  cash receipt, so a collection with a `succeeded` payment is neither offered
+  by the query nor accepted again on another ticket (rechecked under a lock).
+- There is no AMS screen yet listing these payments for staff, unlike the
+  agreement installments; they are found through the `electronic_payments`
+  rows whose `external_reference` starts with `financiero-other-collection:`.
 
 #### Audit trail
 
