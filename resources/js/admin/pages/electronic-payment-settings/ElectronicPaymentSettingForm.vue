@@ -93,6 +93,15 @@ const availableTypes = ['ecollect', 'wompi'];
 
             <div class="mb-3 row">
                 <div class="col-md-6">
+                    <label for="other_collections_service_code" class="form-label">Other Collections ERP Agent Service Code (optional)</label>
+                    <input type="text" id="other_collections_service_code" class="form-control" :class="{ 'is-invalid': form.errors.other_collections_service_code }" v-model="form.other_collections_service_code" maxlength="2" placeholder="03">
+                    <p class="invalid-feedback">{{ form.errors.other_collections_service_code }}</p>
+                    <div class="form-text">Two digits. Blank uses <code>03</code>, the code printed in Financiero's other collections (<em>otros recaudos</em>) invoice barcode (<code>8020</code>).</div>
+                </div>
+            </div>
+
+            <div class="mb-3 row">
+                <div class="col-md-6">
                     <label for="api_key" class="form-label">API Key</label>
                     <input type="password" id="api_key" class="form-control" :class="{ 'is-invalid': form.errors.api_key }" v-model="form.api_key" required autocomplete="new-password">
                     <p class="invalid-feedback">{{ form.errors.api_key }}</p>

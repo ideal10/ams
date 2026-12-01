@@ -24,6 +24,7 @@ class StoreElectronicPaymentSettingRequest extends FormRequest
             'property_tax_service_code' => ['nullable', 'string', 'digits:2'],
             'ica_service_code' => ['nullable', 'string'],
             'agreement_installment_service_code' => ['nullable', 'string', 'digits:2'],
+            'other_collections_service_code' => ['nullable', 'string', 'digits:2'],
             'public_key' => ['required_if:type,wompi', 'string'],
             'private_key' => ['required_if:type,wompi', 'string'],
             'integrity_secret' => ['required_if:type,wompi', 'string'],

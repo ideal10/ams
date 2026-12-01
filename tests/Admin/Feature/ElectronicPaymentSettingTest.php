@@ -168,4 +168,27 @@ class ElectronicPaymentSettingTest extends TestCase
             $this->assertFalse(validator(['property_tax_service_code' => '123'], $rules)->passes());
         }
     }
+
+    public function test_the_other_collections_service_code_defaults_to_03_and_can_be_overridden(): void
+    {
+        $setting = $this->makeSetting();
+
+        $this->assertSame('03', $setting->otherCollectionsServiceCode());
+
+        $setting->other_collections_service_code = '13';
+
+        $this->assertSame('13', $setting->otherCollectionsServiceCode());
+    }
+
+    public function test_the_other_collections_service_code_must_be_two_digits_because_it_goes_in_the_barcode(): void
+    {
+        foreach ([new StoreElectronicPaymentSettingRequest, new UpdateElectronicPaymentSettingRequest] as $request) {
+            $rules = ['other_collections_service_code' => $request->rules()['other_collections_service_code']];
+
+            $this->assertTrue(validator(['other_collections_service_code' => null], $rules)->passes());
+            $this->assertTrue(validator(['other_collections_service_code' => '03'], $rules)->passes());
+            $this->assertFalse(validator(['other_collections_service_code' => '3'], $rules)->passes());
+            $this->assertFalse(validator(['other_collections_service_code' => '123'], $rules)->passes());
+        }
+    }
 }

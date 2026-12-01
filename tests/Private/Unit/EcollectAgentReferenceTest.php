@@ -108,4 +108,23 @@ class EcollectAgentReferenceTest extends TestCase
         $this->assertSame('unknown', $reference->interpret(null, '010000042111005001', $setting)['kind']);
         $this->assertSame('unknown', $reference->interpret(null, '040000052111005057', $setting)['kind']);
     }
+
+    public function test_the_other_collections_code_is_read_from_the_barcode_and_the_service_code(): void
+    {
+        $reference = new EcollectAgentReference;
+
+        $this->assertSame(['kind' => 'other_collection', 'reference2' => '17'], $reference->interpret(null, '030000017000000000', null));
+        $this->assertSame(['kind' => 'other_collection', 'reference2' => '17'], $reference->interpret(null, '03-0000017', null));
+        $this->assertSame(['kind' => 'other_collection', 'reference2' => '17'], $reference->interpret('03', '17', null));
+        $this->assertSame('other_collection', $reference->interpret('03', null, null)['kind']);
+    }
+
+    public function test_the_other_collections_code_override_is_honoured(): void
+    {
+        $setting = new ElectronicPaymentSetting(['type' => 'ecollect', 'settings' => ['other_collections_service_code' => '13']]);
+        $reference = new EcollectAgentReference;
+
+        $this->assertSame('other_collection', $reference->interpret(null, '130000017000000000', $setting)['kind']);
+        $this->assertSame('unknown', $reference->interpret(null, '030000017000000000', $setting)['kind']);
+    }
 }

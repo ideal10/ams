@@ -22,6 +22,7 @@ const form = useForm<ElectronicPaymentSetting>({
     property_tax_service_code: setting.property_tax_service_code ?? '',
     ica_service_code: setting.ica_service_code ?? '',
     agreement_installment_service_code: setting.agreement_installment_service_code ?? '',
+    other_collections_service_code: setting.other_collections_service_code ?? '',
     public_key: setting.public_key,
     private_key: setting.private_key,
     integrity_secret: setting.integrity_secret,
