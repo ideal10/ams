@@ -1,0 +1,111 @@
+# Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
+
+## Context
+
+`../ideal-10.com` is a small Laravel 12 / Inertia v2 / Vue 3 / Tailwind 4 app: a server-rendered (SSR) marketing site for IDEAL.10 plus a CMS-style admin (services, clients, entities + sub-entities, product modules "componentes" with Markdown, interest links with file uploads, support phones, users, audit log, site-visit dashboard, es/en admin locale). AMS's current central Admin is a thin panel (tenants CRUD, electronic-payment settings, Financiero bridge, a stub dashboard, and a `Welcome.vue` tenant directory at `/`).
+
+Goal: one codebase, one deploy.
+- `ideal-10.com` (apex) serves the marketing site at `/` and the new Admin at `/admin`.
+- `*.webams.co` serves tenants (Private/Public subapps, unchanged behaviour).
+- The new Admin replaces the old shell/dashboard; tenants, electronic-payment settings and Financiero bridge are re-homed inside it (no functionality lost).
+- AMS frontend moves from Bootstrap/SCSS to **Tailwind 4**, guarded by **pixel-comparison tests** so existing pages do not change visually. ideal-10 code is upgraded to Inertia v3, and Ziggy is replaced by Wayfinder.
+- Users: ideal-10 users are merged into `admin_users`.
+
+### Decisions taken (from the user)
+1. Merge AMS admin features into the new panel (not drop, not two panels).
+2. Rewrite AMS frontend in Tailwind with pixel regression tests; Inertia v3; Wayfinder instead of Ziggy.
+3. Two central domains: `ideal-10.com` (apex) and `webams.co` (tenant base domain).
+4. Central DB tables; unify on `AdminUser`.
+
+### Assumptions to confirm at approval (flagged, cheap to change)
+- "Rewrite AMS with Tailwind" = **all three AMS subapps (Admin, Private, Public)** drop Bootstrap; this is the largest piece and is isolated in its own phase.
+- New **fourth surface `Site`** (`app/Site`, `routes/site`, `resources/js/site`) for the marketing pages. CLAUDE.md forbids new base folders without approval; Site isn't citizen-facing (Public) nor tenant staff, so it gets its own namespace. `docs/architecture.md` and `docs/naming-and-language.md` get updated.
+- `webams.co` apex (no subdomain) 301-redirects to `https://ideal-10.com`.
+- The old tenant directory (`Welcome.vue` + `WelcomeController`, its route `admin.welcome`, its tests and its `BrandBar` cross-subapp import) is **dropped**, not re-homed; public `/` is the marketing home. The Admin Tenants CRUD stays. ideal-10's own "entity directory" page is ported unchanged and is unrelated to tenants.
+- New code uses English names: `Componente` → `ProductModule` (`product_modules`), `Cliente`/`Client` → `Client`, `InterestLink`, `SupportPhone`, `Service`, `Entity`/`EntityLink`, `SiteVisit`. **Public URLs stay Spanish** (`/nosotros`, `/contacto`, `/ideal-10`, `/enlaces_de_interes`, `/componentes/{slug}`) for SEO/link continuity.
+
+## Phase 0 – Safety net first (before any change)
+
+0. **Isolate the work**: create a dedicated branch (`feat/ideal10-site-merge`, cut from `main`) in a separate git worktree (via EnterWorktree, e.g. `../ams-ideal10-merge`) and do all phases there; `main` and the current checkout (which has an unrelated modified `financiero` submodule pointer) stay untouched. Each phase lands as focused, atomic commits on that branch (conventional commits per commitlint, no attribution trailers); PRs to `main` per phase as listed under delivery order. The worktree needs its own `.env`, `vendor`/`node_modules` install and Sail ports/volumes so it does not clash with the main checkout's containers.
+
+1. Add Playwright visual-regression harness (new dev dep, approved via this plan): `tests/Visual/` + `playwright.config.ts`, deterministic setup (fixed viewport set 1440/768/390, frozen time, animations off, fonts self-hosted/pinned, seeded data via factories, `toHaveScreenshot` with small `maxDiffPixelRatio`). Runs in a pinned Playwright container so CI == local. Not part of the default PHPUnit run; separate `just visual` recipe and CI job.
+2. Capture **baselines of the current Bootstrap AMS** for every Admin, Private and Public page (login, dashboard, tenants, property search/assessment tables, invoices, etc.; list generated from `routes/*/web.php`). Commit baselines.
+3. Capture baselines of **ideal-10.com's current pages** (all public pages, admin pages, login) from its running app with representative data (export a DB snapshot / seed fixture). These are the targets the ported site/admin must match.
+
+## Phase 1 – Domains and routing (`bootstrap/app.php`, `config/tenancy.php`, `config/session.php`, `config/sanctum.php`, `config/cors.php`)
+
+- Config: `APP_DOMAIN=ideal-10.com` (site + admin host) and new `TENANT_DOMAIN=webams.co`. `tenancy.central_domains = [APP_DOMAIN, TENANT_DOMAIN]` (stancl's `InitializeTenancyBySubdomain` strips a central domain suffix, so `webams.co` must be listed so `acme.webams.co` resolves, and `PreventAccessFromCentralDomains` blocks tenant routes on both). Parse comma-separated env properly.
+- Register Admin and Site routes **only** on `APP_DOMAIN`, not on every central domain (today's loop over `central_domains` would expose admin on `webams.co`). Add a `webams.co` apex route redirecting to `ideal-10.com`.
+- Tenant route helpers (`tenant_route`, `SetTenantDefaultParameter`, Wayfinder generated URLs) must use `webams.co`; Wayfinder bakes the central domain at build time (`app-node.sh` runs `wayfinder:generate`), so verify generated URLs per domain.
+- Sessions: cookie domain must not be shared across `ideal-10.com` and `*.webams.co` (separate registrable domains, so already isolated); confirm `SESSION_DOMAIN` unset. Update CORS pattern (`^https?://.*\.ams.ideal-10\.com$` → `*.webams.co`), Sanctum stateful domains, trusted proxies, `.env.example`, `docs/deployment.md`.
+- Route names: Site under `site.*`; Admin remains `admin.*`. ideal-10's Breeze `/login`, `/dashboard`, `/profile` map to `/admin/login`, `/admin`, `/admin/profile`. Add redirects only where old URLs were public/SEO-relevant. `/up` unchanged.
+- Update `tests/Admin/Feature/AdminRoutingTest` and `PublicRoutingTest` for the new host expectations.
+
+## Phase 2 – Data layer (new incremental central migrations; never edit the baseline)
+
+- New migration(s) in `database/migrations` for central tables: `services`, `clients`, `entities`, `entity_links`, `product_modules`, `interest_links`, `support_phones`, `site_visits`. Collapse ideal-10's 16 migrations into the final schema (ignore dropped columns: `nav_items`, `entities.public`, icon/description on links). No name collisions with existing central tables.
+- `admin_users`: add `locale` (es/en, default es) and make `email` optional/nullable if absent; `username` already exists. Add Profile + password-reset flow (ideal-10 has forgot/reset password; AMS admin has none) only if mail is configured centrally. Otherwise keep admin-created passwords. Decide at implementation, default: port reset flow, off until mail set.
+- Auditing: drop ideal-10's custom `audit_logs`/`Auditable`/`Audit`; use AMS's existing `App\Models\Concerns\AuditsChanges` (spatie activitylog, central `activity_log`) on all new models, and log login/logout/login_failed as activities. Admin "Auditoría" page reads from `Activity`.
+- Models under `app/Site/Models` (content) and `app/Admin` as appropriate, with factories + seeders (CLAUDE.md requires them), FormRequests ported 1:1 (validation rules incl. Colombian phone regex, upload limits, 200 MB file uploads – check PHP/Caddy limits).
+- Storage: files on the `public` disk under the same folder names (`clients/`, `entities/`, `componentes`→`product-modules/`, interest-link files); reuse AMS filesystem config. Move static legacy files in `public/assets/**` into `public/`.
+- **One-off importer** `artisan site:import-legacy {--source-db=} {--source-storage=}`: copies content tables (mapping `componentes`→`product_modules`, remapping image paths), merges users into `admin_users` (keep bcrypt hashes; username collisions reported, not overwritten), copies uploaded files. Dry-run mode and a row-count report. Optionally import old `audit_logs` into `activity_log` (skip by default).
+
+## Phase 3 – Frontend foundation in AMS
+
+1. Tailwind 4 into AMS Vite (`@tailwindcss/vite`, `@tailwindcss/typography`); per-surface CSS entries (`resources/css/{admin,private,public,site}.css`) with a shared token layer. Remove Bootstrap, Bootstrap Icons, Sass and scss files at the end of Phase 6 (not before baselines pass).
+2. Inertia: ideal-10 code ported to Inertia v3 (`@inertiajs/vue3` v3; axios not used; event renames per the v3 notes in CLAUDE.md), TypeScript (`<script setup lang="ts">`), Wayfinder `@/actions` / `@/routes` imports replacing Ziggy `route()` (and ideal-10's `lib/route.js`, `config/ziggy.php` two-group trick). Also remove Ziggy from AMS entries (ZiggyVue is still in `admin.ts`/`public.ts`).
+3. Reuse, don't duplicate: AMS `HandleInertiaRequestsBase`, flash-prefix pattern, `Shared` frontend utilities; ideal-10's `InertiaSurface` (surface-by-middleware) is replaced by AMS's per-subapp middleware + root views.
+4. Port ideal-10's i18n (`lang/es.json`, `en.json`, `SetUserLocale`) for the Admin surface only; merge with AMS `lang/`.
+
+## Phase 4 – Site (marketing) subapp + SSR
+
+- `app/Site/Http/Controllers` (Page, ProductModule, InterestLink, Contact, Whatsapp), `routes/site/web.php`, middleware group `site.web` (`web` + Site Inertia middleware, **no tenancy**), `resources/views/site.blade.php`, `resources/js/site.ts`, pages under `resources/js/site/pages` (Home, Nosotros, Contacto, Ideal10, EnlacesDeInteres, ProductModules/Show, Error), components (Navbar, Footer, Seo, ServiceCard, ClientLogo/Ticker, IntegrationDiagram, ProductMockup, WhatsappFloat, CatalogIcon). Port `PublicLayout`, `app.css` design tokens (emerald/slate), Lucide icon build (`resources/icons/`), Markdown rendering (`ProductModule::renderMarkdown`), `VisitTracker`/`RecordPageView` (`track.visit`), `SiteHealth`, `VisitStats`, `IntegrationDiagram`, `Icons` support classes → `app/Site/Support` or `app/Admin/Support` by owner.
+- 404 for the central host renders Site `Error` page (AMS exception renderer already namespaces by route prefix; add `site`).
+- Contact form: today it only validates and flashes (TODO upstream) and `.env` has a stale `WEB3FORMS_KEY`. Port as-is; flag as follow-up, don't invent delivery.
+- SSR: AMS has none (Inertia SSR default-on in `config/inertia.php` but no bundle). Add `resources/js/ssr.ts` for Site only (Inertia v3 `@inertiajs/vite` simplified SSR), `vite build --ssr`, `INERTIA_SSR_*` env, and set SSR disabled for Admin/Private/Public so those requests don't attempt it. Keep ideal-10's graceful fallback (`PublicSsrGateway`).
+- Pixel tests: Site pages must match Phase 0 ideal-10 baselines.
+
+## Phase 5 – New Admin panel (replace old shell, keep AMS functions)
+
+- Adopt ideal-10 `AdminLayout` (sidebar, responsive drawer, user menu), `AdminNavigation` single source for sidebar+dashboard, Dashboard (section counts, recent changes, site-health, visits card), shared Admin components (Modal, DeleteModal, IconPicker, MarkdownEditor, ReorderArrows, PageHeader, Flash…), `ReordersRecords` trait.
+- New admin pages: Services, Clients, Entities (+sub-entities), Product modules, Interest links, Support phones, Users (= `AdminUser`), Audit log, Entity directory (ideal-10's, read-only), Profile.
+- Re-home existing AMS admin features as pages in the new layout and nav groups: Tenants (Index/Create/Edit/TenantForm), Electronic payment settings, Financiero bridge. Keep their controllers/requests/tests; only layout and styles change (they become Tailwind in Phase 6/here).
+- Auth: single `admin` guard/`AdminUser` (username login). Delete `Welcome.vue`/`WelcomeController`/`admin.welcome` and its tests (dropped, see assumptions); point `Authenticate::redirectUsing` for `admin*` unchanged. Replace ideal-10's `auth` with `auth:admin`. Authorization stays "any admin = full access", matching both apps today (no Spatie permission in Admin); note as a known limitation.
+- `AdminSeeder`/`CreateAdminUser` unified with ideal-10's `app:create-admin-user`.
+
+## Phase 6 – Convert AMS Private + Public (and existing admin pages) from Bootstrap to Tailwind
+
+- Per-surface, per-page loop: rewrite templates with Tailwind utilities/component classes, run visual tests against the Phase 0 baselines, fix until within threshold, commit. Order: Admin (already in new shell) → Public → Private (largest: property search/assessment tables; follow memory notes on Private design scope: white background, denser spacing, don't touch ActionButtons).
+- Shared primitives first (buttons, forms, tables, modals, alerts, badges, grid/spacing) as Tailwind `@layer components` so pages convert mechanically. Replace Bootstrap JS behaviours (modals, dropdowns, tooltips, collapse) with Vue implementations (ideal-10 `Modal`/`Dropdown` are reusable).
+- Only after all three surfaces pass: remove `bootstrap`, `bootstrap-icons`, `sass`, scss files; `package.json` cleanup (needs approval already covered by this plan).
+- Risk: pixel parity across Bootstrap→Tailwind is time-consuming; agree thresholds (suggest ≤0.1% pixel ratio, per-page overrides documented) and treat intentional differences via explicit baseline updates in the same commit.
+
+## Phase 7 – Build, CI, deploy, cutover
+
+- `docker/deploy`: keep AMS's boot-time `wayfinder:generate` + `npm run build` (add `--ssr`); add an `ssr` program (`php artisan inertia:start-ssr`) to supervisord in the `app` target; node already in image. Dev supervisord + Sail: ssr process for Site.
+- CI: `tests.yml` add Vite SSR build; add visual-regression job (Playwright container); keep commitlint.
+- Coolify: add `ideal-10.com` (apex) and `*.webams.co` (wildcard) to the same app; DNS + TLS for both; `APP_DOMAIN`, `TENANT_DOMAIN` env.
+- Cutover: freeze ideal-10.com content edits → run importer against production DB + copy storage → verify counts/images → switch DNS → keep old app read-only for 1–2 weeks → archive repo. Old `ams.ideal-10.com` / `*.ams.ideal-10.com` hostnames (if in use by existing tenants) need a redirect or dual-domain period: **verify current tenant hostnames in `domains` table before DNS change**.
+- Docs: update `docs/architecture.md`, `docs/frontend-guide.md`, `docs/deployment.md`, `docs/project-orientation.md`, `docs/naming-and-language.md`, `docs/testing-and-verification.md`, `CHANGELOG.md`.
+
+## Tests (PHPUnit, per CLAUDE.md; port don't delete)
+
+- Port ideal-10 feature tests to `tests/Site/{Feature,Unit}` and `tests/Admin/Feature` (Services/Clients/Entities/ProductModules/InterestLinks/SupportPhones/Users/AuditLog/Dashboard/Profile/Locale, ComponenteShow, ContactForm, HomeIntegrationDiagram, VisitTracking, SharingAndWhatsapp, SpanishTranslations). Convert any Pest to PHPUnit; drop Breeze tests that don't apply (registration).
+- New: domain routing tests (admin only on `ideal-10.com`, tenants only on `*.webams.co`, `webams.co` apex redirect, admin not reachable on `webams.co`), importer tests (mapping, collisions, dry-run), SSR-on-Site-only test (port `RendersWithSsr` concern).
+- Visual regression (Playwright) as described.
+- Pint on all PHP; run affected tests per phase, ask before the whole suite.
+
+## Verification
+
+1. `vendor/bin/sail artisan test --compact` per phase with filters; full suite at the end (ask first).
+2. `vendor/bin/sail npm run build` (client + SSR) and `vue-tsc` clean; `wayfinder:generate` emits `ideal-10.com`/`webams.co` URLs correctly.
+3. Local multi-domain check (e.g. `ideal-10.test`, `acme.webams.test` via hosts/dnsmasq): marketing home, admin login → dashboard, all admin CRUD + reorder + uploads, tenant subdomain public and private logins, apex redirect.
+4. Visual regression suite green against Phase 0 baselines for all surfaces.
+5. Importer dry-run on a copy of production ideal-10.com data; compare counts and spot-check images/files.
+6. Staging deploy (main → staging via existing workflow) before tagging production.
+
+## Suggested delivery order / PRs
+Phase 0 → 1 → 2 → 3 (Inertia/Wayfinder/Tailwind scaffolding, no visual change) → 4 → 5 → 6 (one PR per surface) → 7. Phases 4–5 can ship behind the new domain before Phase 6 completes, since ported ideal-10 pages are already Tailwind (both CSS systems coexist per-surface until Bootstrap is removed).
+
+## Critical files
+`bootstrap/app.php`, `config/tenancy.php`, `config/inertia.php`, `vite.config.ts`, `app/Admin/**`, `routes/admin/*`, `resources/js/admin/**`, `resources/views/*.blade.php`, `docker/deploy/**`, `.github/workflows/*`; ideal-10 sources: `routes/{web,admin}.php`, `app/Http/Controllers/**`, `app/Models/**`, `app/Support/**`, `resources/js/{Pages,Components,Layouts,lib}/**`, `resources/css/app.css`, `resources/icons/**`, `database/migrations/**`, `tests/**`.
