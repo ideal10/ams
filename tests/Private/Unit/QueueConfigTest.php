@@ -3,6 +3,7 @@
 namespace Tests\Private\Unit;
 
 use App\Private\Jobs\Treasury\GenerateMassAccountStatements;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Jobs\Treasury\ProcessPropertyDataImport;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -19,6 +20,7 @@ class QueueConfigTest extends TestCase
         return [
             'mass account statements' => [GenerateMassAccountStatements::class],
             'mass persuasive invoices' => [GenerateMassPersuasiveInvoices::class],
+            'mass persuasive invoice documents' => [GenerateMassPersuasiveInvoiceDocuments::class],
             'property data import' => [ProcessPropertyDataImport::class],
         ];
     }

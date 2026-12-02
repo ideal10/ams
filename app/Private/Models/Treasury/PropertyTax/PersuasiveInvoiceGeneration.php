@@ -32,8 +32,11 @@ use Illuminate\Support\Collection;
  * @property string|null $folder Storage-relative folder (local disk) containing all generated files for this run
  * @property int $total_count
  * @property int $processed_count
+ * @property string|null $documents_state null until the user starts PDF generation, then pending|processing|completed|completed_with_errors|failed
+ * @property int $documents_processed_count
  * @property array|null $log_entries
  * @property string|null $exception
+ * @property string|null $documents_exception
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -64,8 +67,11 @@ class PersuasiveInvoiceGeneration extends Model
         'folder',
         'total_count',
         'processed_count',
+        'documents_state',
+        'documents_processed_count',
         'log_entries',
         'exception',
+        'documents_exception',
     ];
 
     protected function casts(): array
@@ -75,6 +81,16 @@ class PersuasiveInvoiceGeneration extends Model
             'log_entries' => 'array',
             'from_consecutive' => 'integer',
         ];
+    }
+
+    /**
+     * Whether the generation finished and its PDFs can be started now.
+     */
+    public function canGenerateDocuments(): bool
+    {
+        return in_array($this->state, ['completed', 'completed_with_errors'], true)
+            && ! in_array($this->documents_state, ['pending', 'processing'], true)
+            && $this->persuasiveInvoices()->exists();
     }
 
     public function persuasiveInvoices(): HasMany
@@ -91,6 +107,6 @@ class PersuasiveInvoiceGeneration extends Model
 
     protected function auditIgnoredOnlyChanges(): array
     {
-        return ['state', 'total_count', 'processed_count'];
+        return ['state', 'total_count', 'processed_count', 'documents_state', 'documents_processed_count'];
     }
 }

@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Unit;
 
-use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use ReflectionMethod;
 use setasign\Fpdi\Fpdi;
@@ -50,7 +50,7 @@ class PersuasiveInvoicePdfConcatenationTest extends TestCase
 
         $outputPath = $this->workDir.'/bundle.pdf';
 
-        $job = new GenerateMassPersuasiveInvoices(new PersuasiveInvoiceGeneration);
+        $job = new GenerateMassPersuasiveInvoiceDocuments(new PersuasiveInvoiceGeneration);
         $job->concatenationChunkSize = 2;
 
         $method = new ReflectionMethod($job, 'concatenatePdfs');
@@ -89,12 +89,12 @@ class PersuasiveInvoicePdfConcatenationTest extends TestCase
         }
 
         $manyChunksOutput = $this->workDir.'/bundle-many-chunks.pdf';
-        $job = new GenerateMassPersuasiveInvoices(new PersuasiveInvoiceGeneration);
+        $job = new GenerateMassPersuasiveInvoiceDocuments(new PersuasiveInvoiceGeneration);
         $job->concatenationChunkSize = 1;
         (new ReflectionMethod($job, 'concatenatePdfs'))->invoke($job, $pdfPaths, $manyChunksOutput);
 
         $oneChunkOutput = $this->workDir.'/bundle-one-chunk.pdf';
-        $job = new GenerateMassPersuasiveInvoices(new PersuasiveInvoiceGeneration);
+        $job = new GenerateMassPersuasiveInvoiceDocuments(new PersuasiveInvoiceGeneration);
         $job->concatenationChunkSize = $sourceCount;
         (new ReflectionMethod($job, 'concatenatePdfs'))->invoke($job, $pdfPaths, $oneChunkOutput);
 

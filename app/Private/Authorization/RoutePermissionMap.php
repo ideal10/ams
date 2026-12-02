@@ -102,6 +102,7 @@ class RoutePermissionMap
 
             self::documents($t.'persuasive_invoice_generations', Permission::PersuasiveInvoiceGenerationsView, Permission::PersuasiveInvoiceGenerationsCreate, Permission::PersuasiveInvoiceGenerationsDelete, ['download_xlsx', 'download_bundle'], Permission::PersuasiveInvoiceGenerationsDownload),
             [$t.'persuasive_invoice_generations.regenerate' => Permission::PersuasiveInvoiceGenerationsRegenerate],
+            [$t.'persuasive_invoice_generations.generate_documents' => Permission::PersuasiveInvoiceGenerationsCreate],
             self::documents($t.'mass_account_statement_generations', Permission::MassAccountStatementGenerationsView, Permission::MassAccountStatementGenerationsCreate, null, ['download'], Permission::MassAccountStatementGenerationsDownload),
 
             [$t.'notifications.index' => Permission::NotificationsView],

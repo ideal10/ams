@@ -304,7 +304,7 @@ route sits inside the commented-out block at `routes/public/web.php:31-96`) is s
 **v0.2:** Rebuilt from scratch per v0.2 patterns rather than uncommented from the legacy controller (commit `e3b7f21e`, 2026-07-09, and `6fee31ab`, 2026-07-15):
 
 - `PersuasiveInvoice`/`PersuasiveInvoiceGeneration` models (`app/Private/Models/Treasury/PropertyTax/`) replace the earlier `PersuasiveNotice` model, which was deleted outright — the public "Notificaciones Jurídicas" page reads `PersuasiveInvoice` directly instead of a separate notice model.
-- `PersuasiveInvoiceGenerationController` (staff-facing, `private.treasury.persuasive_invoice_generations.*`: index/create/store/show/regenerate/destroy/downloadXlsx/downloadBundle) plus `GenerateMassPersuasiveInvoices` job and inline `MassPersuasiveInvoiceExport` (XLSX always produced alongside the PDF bundle, no separate export step).
+- `PersuasiveInvoiceGenerationController` (staff-facing, `private.treasury.persuasive_invoice_generations.*`: index/create/store/show/regenerate/destroy/downloadXlsx/downloadBundle) plus `GenerateMassPersuasiveInvoices` job and inline `MassPersuasiveInvoiceExport` (the job creates the invoices and the XLSX; no separate export step). PDF rendering (individual PDFs, combined PDF, ZIP) is a separate user-started job, `GenerateMassPersuasiveInvoiceDocuments` (`generate_documents` route, tracked by `documents_state`), because rendering thousands of PDFs exhausted queue worker memory; queue workers now run with `memory_limit=2G`.
 - `App\Public\Http\Controllers\Page\LegalNotificationController` publishes mass-generated invoices as official liquidation acts under `/notificaciones` (search + single/batch PDF download) — the public-facing replacement for the old `NotificacionesController`.
 - All generated files live under `private/persuasive-invoices/{id}/` via `Storage::disk('local')`.
 
@@ -1278,7 +1278,7 @@ connectivity pages, `app:create-admin-user`. Covered by `tests/Admin/Feature`.
 
 ### Correctness (2026-07-27 audit — see §9, all fixed same-day)
 - [x] Fix `RateFilterCallables::appraisalInFiscalUnitRange()` (now in `ConceptRateFilterCallables`) — fixed, now checks all configured range IDs
-- [x] Address mass-export OOM risk in `MassPersuasiveInvoiceExport`/`MassAccountStatementExport` — fixed via `PhpSpreadsheet::setCache()` + a dedicated disk-backed PSR-16 adapter; the `memory_limit=1G` queue config change is kept as a complementary safety net
+- [x] Address mass-export OOM risk in `MassPersuasiveInvoiceExport`/`MassAccountStatementExport` — fixed via `PhpSpreadsheet::setCache()` + a dedicated disk-backed PSR-16 adapter; the queue worker `memory_limit` (now `2G`) is kept as a complementary safety net
 - [x] Guard `LateInterestCalculator::calculateDaysOfDelay()` against `to < from` — fixed
 - [x] ~~Delete the stale duplicate `tests/Private/Feature/PropertySearchControllerTest.php`~~ — correction: it is not a duplicate, don't delete it; it's the only real-bearer-token regression test and caught the auth-guard bug above
 

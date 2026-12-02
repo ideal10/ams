@@ -10,7 +10,7 @@ import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobSt
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
-import { downloadBundle, downloadXlsx, destroy, index, regenerate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import { downloadBundle, downloadXlsx, destroy, generateDocuments, index, regenerate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 
 const { generation, property_types } = defineProps<{
     generation: PersuasiveInvoiceGeneration;
@@ -25,16 +25,34 @@ const progressPercent = computed(() => {
     return Math.round(((generation.processed_count ?? 0) / generation.total_count) * 100);
 });
 
-const isRunning = computed(() => generation.state === 'pending' || generation.state === 'processing');
+const isGenerating = computed(() => generation.state === 'pending' || generation.state === 'processing');
+const isRenderingDocuments = computed(() => generation.documents_state === 'pending' || generation.documents_state === 'processing');
+const isRunning = computed(() => isGenerating.value || isRenderingDocuments.value);
+const hasFinished = computed(() => generation.state === 'completed' || generation.state === 'completed_with_errors');
+const canGenerateDocuments = computed(() => hasFinished.value && !isRenderingDocuments.value && (generation.total_count ?? 0) > 0);
+const hasDocuments = computed(() => generation.documents_state === 'completed' || generation.documents_state === 'completed_with_errors');
+const documentsProgressPercent = computed(() => {
+    if (!generation.total_count) {
+        return 0;
+    }
+
+    return Math.round(((generation.documents_processed_count ?? 0) / generation.total_count) * 100);
+});
 const errorCount = computed(() => (generation.log_entries ?? []).filter((entry) => entry.type === 'error').length);
 
-const { stop: stopPolling } = usePoll(5000, { only: ['generation'] }, { autoStart: isRunning.value });
+const { start: startPolling, stop: stopPolling } = usePoll(5000, { only: ['generation'] }, { autoStart: isRunning.value });
 
 watch(isRunning, (running) => {
-    if (!running) {
+    if (running) {
+        startPolling();
+    } else {
         stopPolling();
     }
 });
+
+function startDocuments() {
+    router.post(generateDocuments(generation).url);
+}
 
 const canRegenerate = computed(() => !isRunning.value);
 const regenerateLabel = computed(() => (generation.state === 'failed' ? 'Reintentar' : 'Regenerar'));
@@ -52,7 +70,7 @@ const { can } = usePermissions();
     <Layout title="Generación de Facturas Persuasivas">
         <template #actions>
             <ActionButtons
-                :enable-delete="generation.state !== 'processing' && can('treasury.persuasive_invoice_generations.delete')"
+                :enable-delete="generation.state !== 'processing' && generation.documents_state !== 'processing' && can('treasury.persuasive_invoice_generations.delete')"
                 @delete="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
             >
                 <button v-if="canRegenerate && can('treasury.persuasive_invoice_generations.regenerate')" class="btn btn-action" @click="confirmingRegenerate = true">
@@ -135,14 +153,55 @@ const { can } = usePermissions();
             La generación falló antes de terminar.
         </div>
 
-        <div v-if="generation.folder" class="d-flex gap-2 mb-3">
-            <a :href="downloadBundle([generation.id, 'pdf']).url" class="btn btn-sm btn-outline-success">
-                PDF combinado
-            </a>
-            <a :href="downloadBundle([generation.id, 'zip']).url" class="btn btn-sm btn-outline-success">
-                ZIP
-            </a>
-            <a :href="downloadXlsx(generation.id).url" class="btn btn-sm btn-outline-success">
+        <div v-if="generation.documents_state === 'pending'" class="alert alert-secondary">
+            PDFs en cola. Esta página se actualizará automáticamente.
+        </div>
+
+        <div v-if="generation.documents_state === 'processing'" class="mb-3">
+            <div class="d-flex justify-content-between mb-1">
+                <small class="text-muted">Generando PDFs...</small>
+                <small class="text-muted">{{ generation.documents_processed_count }} / {{ generation.total_count }}</small>
+            </div>
+            <div class="progress">
+                <div
+                    class="progress-bar progress-bar-striped progress-bar-animated"
+                    role="progressbar"
+                    :style="{ width: documentsProgressPercent + '%' }"
+                    :aria-valuenow="generation.documents_processed_count"
+                    :aria-valuemin="0"
+                    :aria-valuemax="generation.total_count"
+                >
+                    {{ documentsProgressPercent }}%
+                </div>
+            </div>
+        </div>
+
+        <div v-if="generation.documents_state === 'completed_with_errors'" class="alert alert-warning">
+            PDFs generados con errores. Revise el registro de eventos.
+        </div>
+
+        <div v-if="generation.documents_state === 'failed'" class="alert alert-danger">
+            La generación de los PDFs falló{{ generation.documents_exception ? `: ${generation.documents_exception}` : '.' }}
+        </div>
+
+        <div v-if="generation.folder || canGenerateDocuments" class="d-flex gap-2 mb-3">
+            <button
+                v-if="canGenerateDocuments && can('treasury.persuasive_invoice_generations.create')"
+                type="button"
+                class="btn btn-sm btn-primary"
+                @click="startDocuments"
+            >
+                {{ generation.documents_state === 'failed' ? 'Reintentar PDFs' : hasDocuments ? 'Volver a generar PDFs' : 'Generar PDFs' }}
+            </button>
+            <template v-if="hasDocuments">
+                <a :href="downloadBundle([generation.id, 'pdf']).url" class="btn btn-sm btn-outline-success">
+                    PDF combinado
+                </a>
+                <a :href="downloadBundle([generation.id, 'zip']).url" class="btn btn-sm btn-outline-success">
+                    ZIP
+                </a>
+            </template>
+            <a v-if="generation.folder" :href="downloadXlsx(generation.id).url" class="btn btn-sm btn-outline-success">
                 XLSX
             </a>
         </div>

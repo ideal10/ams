@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -91,9 +92,27 @@ class PersuasiveInvoiceGenerationController extends Controller
         return response()->download($disk->path($path), $persuasiveInvoiceGeneration->name.$ext);
     }
 
+    public function generateDocuments(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
+    {
+        if (! $persuasiveInvoiceGeneration->canGenerateDocuments()) {
+            return redirect()->back()->withErrors(['generate_documents' => 'The PDFs can only be generated once the generation has finished and while they are not already being generated.']);
+        }
+
+        $persuasiveInvoiceGeneration->update([
+            'documents_state' => 'pending',
+            'documents_processed_count' => 0,
+            'documents_exception' => null,
+        ]);
+
+        GenerateMassPersuasiveInvoiceDocuments::dispatch($persuasiveInvoiceGeneration);
+
+        return redirect()->route(static::ROUTE_PREFIX.'.show', $persuasiveInvoiceGeneration);
+    }
+
     public function regenerate(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
     {
-        if (! in_array($persuasiveInvoiceGeneration->state, ['completed', 'completed_with_errors', 'failed'], true)) {
+        if (! in_array($persuasiveInvoiceGeneration->state, ['completed', 'completed_with_errors', 'failed'], true)
+            || in_array($persuasiveInvoiceGeneration->documents_state, ['pending', 'processing'], true)) {
             return redirect()->back()->withErrors(['regenerate' => 'This generation cannot be regenerated while it is pending or processing.']);
         }
 
@@ -111,8 +130,11 @@ class PersuasiveInvoiceGenerationController extends Controller
             'folder' => null,
             'total_count' => 0,
             'processed_count' => 0,
+            'documents_state' => null,
+            'documents_processed_count' => 0,
             'log_entries' => [],
             'exception' => null,
+            'documents_exception' => null,
         ]);
 
         GenerateMassPersuasiveInvoices::dispatch($persuasiveInvoiceGeneration);
@@ -122,7 +144,7 @@ class PersuasiveInvoiceGenerationController extends Controller
 
     public function destroy(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): RedirectResponse
     {
-        if ($persuasiveInvoiceGeneration->state === 'processing') {
+        if ($persuasiveInvoiceGeneration->state === 'processing' || $persuasiveInvoiceGeneration->documents_state === 'processing') {
             return redirect()->back()->withErrors(['delete' => 'This generation cannot be deleted while it is still processing.']);
         }
 

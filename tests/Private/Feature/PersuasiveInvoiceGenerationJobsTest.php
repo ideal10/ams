@@ -2,7 +2,9 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Illuminate\Support\Facades\Queue;
@@ -45,5 +47,106 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $generation->refresh();
         $this->assertEquals('failed', $generation->state);
         $this->assertEquals('boom', $generation->exception);
+    }
+
+    public function test_store_does_not_dispatch_the_documents_job(): void
+    {
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
+
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.store'), []);
+
+        Queue::assertNotPushed(GenerateMassPersuasiveInvoiceDocuments::class);
+    }
+
+    public function test_generate_documents_dispatches_the_documents_job_for_a_finished_generation(): void
+    {
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
+        $generation = $this->finishedGenerationWithInvoice();
+
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.generate_documents', $generation))
+            ->assertRedirect(route('private.treasury.persuasive_invoice_generations.show', $generation));
+
+        Queue::assertPushed(
+            GenerateMassPersuasiveInvoiceDocuments::class,
+            fn (GenerateMassPersuasiveInvoiceDocuments $job) => $job->persuasiveInvoiceGeneration->is($generation),
+        );
+        $this->assertEquals('pending', $generation->refresh()->documents_state);
+    }
+
+    public function test_generate_documents_is_refused_while_the_generation_is_still_running(): void
+    {
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
+        $generation = $this->finishedGenerationWithInvoice(['state' => 'processing']);
+
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.generate_documents', $generation))
+            ->assertSessionHasErrors('generate_documents');
+
+        Queue::assertNotPushed(GenerateMassPersuasiveInvoiceDocuments::class);
+    }
+
+    public function test_generate_documents_is_refused_while_documents_are_already_running(): void
+    {
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
+        $generation = $this->finishedGenerationWithInvoice(['documents_state' => 'processing']);
+
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.generate_documents', $generation))
+            ->assertSessionHasErrors('generate_documents');
+
+        Queue::assertNotPushed(GenerateMassPersuasiveInvoiceDocuments::class);
+    }
+
+    public function test_generate_documents_is_refused_when_the_generation_created_no_invoices(): void
+    {
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
+        $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed']);
+
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.generate_documents', $generation))
+            ->assertSessionHasErrors('generate_documents');
+
+        Queue::assertNotPushed(GenerateMassPersuasiveInvoiceDocuments::class);
+    }
+
+    public function test_generate_documents_can_retry_after_a_failed_documents_run(): void
+    {
+        Queue::fake();
+        $user = PrivateUserFactory::new()->create();
+        $generation = $this->finishedGenerationWithInvoice([
+            'documents_state' => 'failed',
+            'documents_exception' => 'boom',
+        ]);
+
+        $this->actingAs($user, 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.generate_documents', $generation));
+
+        Queue::assertPushed(GenerateMassPersuasiveInvoiceDocuments::class);
+        $this->assertNull($generation->refresh()->documents_exception);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function finishedGenerationWithInvoice(array $attributes = []): PersuasiveInvoiceGeneration
+    {
+        $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed', 'total_count' => 1, ...$attributes]);
+
+        PersuasiveInvoice::create([
+            'persuasive_invoice_generation_id' => $generation->id,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now(),
+        ]);
+
+        return $generation;
     }
 }

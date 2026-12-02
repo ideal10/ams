@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
@@ -23,7 +24,79 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         parent::tearDown();
     }
 
-    public function test_main_job_generates_persuasive_invoices_bundle_pdf_and_zip(): void
+    public function test_generation_job_creates_invoices_and_xlsx_but_no_pdfs(): void
+    {
+        $generation = $this->generateTwoInvoices();
+
+        $this->assertEquals('completed', $generation->state);
+        $this->assertNull($generation->documents_state);
+        $this->assertNotNull($generation->folder);
+        $this->assertEquals(2, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
+
+        $folder = storage_path('app/'.$generation->folder);
+
+        $this->assertFileExists($folder.'/export.xlsx');
+        $this->assertFileDoesNotExist($folder.'/bundle.pdf');
+        $this->assertFileDoesNotExist($folder.'/bundle.zip');
+        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-1.pdf');
+    }
+
+    public function test_documents_job_generates_bundle_pdf_and_zip(): void
+    {
+        $generation = $this->generateTwoInvoices();
+
+        (new GenerateMassPersuasiveInvoiceDocuments($generation))->handle();
+
+        $generation->refresh();
+
+        $this->assertEquals('completed', $generation->documents_state);
+        $this->assertEquals(2, $generation->documents_processed_count);
+
+        $folder = storage_path('app/'.$generation->folder);
+
+        // Individual PDFs cleaned up after bundling
+        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-1.pdf');
+        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-2.pdf');
+
+        $this->assertFileExists($folder.'/bundle.pdf');
+        $this->assertFileExists($folder.'/bundle.zip');
+        $zip = new \ZipArchive;
+        $zip->open($folder.'/bundle.zip');
+        $this->assertEquals(2, $zip->numFiles);
+        $zip->close();
+    }
+
+    public function test_documents_job_records_a_failed_invoice_without_aborting(): void
+    {
+        $generation = $this->generateTwoInvoices();
+
+        // An invoice whose property is gone cannot be rendered.
+        PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)
+            ->where('consecutive', 1)
+            ->update(['property_id' => null]);
+
+        (new GenerateMassPersuasiveInvoiceDocuments($generation))->handle();
+
+        $generation->refresh();
+
+        $this->assertEquals('completed_with_errors', $generation->documents_state);
+        $this->assertContains('error', array_column($generation->log_entries, 'type'));
+        $this->assertFileExists(storage_path('app/'.$generation->folder.'/bundle.pdf'));
+    }
+
+    public function test_documents_job_failed_persists_state_and_exception(): void
+    {
+        $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed']);
+
+        (new GenerateMassPersuasiveInvoiceDocuments($generation))->failed(new \RuntimeException('boom'));
+
+        $generation->refresh();
+        $this->assertEquals('failed', $generation->documents_state);
+        $this->assertEquals('boom', $generation->documents_exception);
+        $this->assertEquals('completed', $generation->state);
+    }
+
+    private function generateTwoInvoices(): PersuasiveInvoiceGeneration
     {
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
 
@@ -48,24 +121,7 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
             app(PropertyTaxDocumentGenerationService::class),
         );
 
-        $generation->refresh();
-
-        $this->assertEquals('completed', $generation->state);
-        $this->assertNotNull($generation->folder);
-        $this->assertEquals(2, PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)->count());
-
-        $folder = storage_path('app/'.$generation->folder);
-
-        // Individual PDFs cleaned up after bundling
-        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-1.pdf');
-        $this->assertFileDoesNotExist($folder.'/factura-persuasiva-2.pdf');
-
-        // ZIP contains the 2 individual PDFs
-        $this->assertFileExists($folder.'/bundle.zip');
-        $zip = new \ZipArchive;
-        $zip->open($folder.'/bundle.zip');
-        $this->assertEquals(2, $zip->numFiles);
-        $zip->close();
+        return $generation->refresh();
     }
 
     public function test_from_consecutive_sets_starting_persuasive_invoice_number(): void
@@ -195,9 +251,7 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $this->assertCount(1, $errorEntries);
         $this->assertSame('Unexpected rendering failure', array_values($errorEntries)[0]['message']);
 
-        $folder = storage_path('app/'.$generation->folder);
-        $this->assertFileExists($folder.'/bundle.pdf');
-        $this->assertFileExists($folder.'/bundle.zip');
+        $this->assertFileExists(storage_path('app/'.$generation->folder).'/export.xlsx');
     }
 
     public function test_persuasive_invoice_created_at_matches_the_generation_created_at(): void

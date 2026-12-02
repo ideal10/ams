@@ -2,7 +2,6 @@
 
 namespace App\Private\Jobs\Treasury;
 
-use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Private\Exports\Treasury\MassPersuasiveInvoiceExport;
@@ -17,10 +16,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
-use setasign\Fpdi\Fpdi;
-use Spatie\LaravelPdf\Facades\Pdf;
 use Throwable;
-use ZipArchive;
 
 class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 {
@@ -33,8 +29,6 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
     public int $uniqueFor = self::RUN_TIMEOUT_SECONDS;
 
     public int $tries = 1;
-
-    public int $concatenationChunkSize = 100;
 
     public function __construct(
         public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
@@ -73,7 +67,6 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
     private function generate(PropertyTaxDocumentGenerationService $documentService): void
     {
-        $documentSettings = DocumentSetting::current();
         $batch = $this->persuasiveInvoiceGeneration;
         $now = $this->now ?? $batch->created_at;
         $disk = Storage::disk('local');
@@ -98,11 +91,11 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
         $i = 0;
         $errors = 0;
         $isFirst = true;
-        $pdfPaths = [];
+        $created = 0;
 
         $query->lazy()->each(function (Property $property) use (
-            $documentService, $batch, $filterYears, $folder, $disk, $documentSettings, $now,
-            &$log, &$i, &$errors, &$isFirst, &$pdfPaths
+            $documentService, $batch, $filterYears, $now,
+            &$log, &$i, &$errors, &$isFirst, &$created
         ) {
             try {
                 $persuasiveInvoice = $documentService->generatePersuasiveInvoiceForProperty(
@@ -119,21 +112,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
                 $persuasiveInvoice->created_at = $batch->created_at;
                 $persuasiveInvoice->save();
-                $persuasiveInvoice->setRelation('generation', $batch);
-
-                $entry = [
-                    'invoice' => $persuasiveInvoice,
-                    'property' => $persuasiveInvoice->property,
-                    'latest_record' => $persuasiveInvoice->property?->latest_record,
-                    'main_owner' => $persuasiveInvoice->property?->owners()->mainAsOf(max($persuasiveInvoice->years))->first(),
-                    'owners' => $persuasiveInvoice->property?->owners()->newestFirst()->get(),
-                    'documentSettings' => $documentSettings,
-                ];
-
-                $pdfRelative = $folder."/factura-persuasiva-{$persuasiveInvoice->consecutive}.pdf";
-                $pdfAbsolute = $disk->path($pdfRelative);
-                Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', $entry)->driver('dompdf')->save($pdfAbsolute);
-                $pdfPaths[] = $pdfAbsolute;
+                $created++;
 
                 $log[] = [
                     'type' => 'success',
@@ -176,28 +155,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
 
         $savedFolder = null;
 
-        if (! empty($pdfPaths)) {
-            $bundleAbsolute = $disk->path($folder.'/bundle.pdf');
-            $this->concatenatePdfs($pdfPaths, $bundleAbsolute);
-
-            $zipAbsolute = $disk->path($folder.'/bundle.zip');
-            $zip = new ZipArchive;
-            $openResult = $zip->open($zipAbsolute, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-
-            if ($openResult !== true) {
-                throw new \RuntimeException("ZipArchive::open failed with code {$openResult}: {$zipAbsolute}");
-            }
-
-            foreach ($pdfPaths as $pdfAbsolute) {
-                $zip->addFile($pdfAbsolute, basename($pdfAbsolute));
-            }
-
-            $zip->close();
-
-            foreach ($pdfPaths as $pdfAbsolute) {
-                $disk->delete(str_replace($disk->path(''), '', $pdfAbsolute));
-            }
-
+        if ($created > 0) {
             (new MassPersuasiveInvoiceExport)->generate($batch);
 
             $savedFolder = $folder;
@@ -216,87 +174,5 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
             'state' => 'failed',
             'exception' => $exception->getMessage(),
         ]);
-    }
-
-    /**
-     * Concatenate PDFs page-by-page via FPDI so dompdf never renders all invoices at once.
-     *
-     * Runs in two passes so no invoice page is ever re-imported as a page of an
-     * already-merged document:
-     *
-     * 1. Source files are merged in small chunks, each chunk flushed to its own
-     *    intermediate file on disk. Each source PDF is imported exactly once here.
-     * 2. The intermediate files are merged once more into the final output, each
-     *    imported exactly once.
-     *
-     * Every invoice therefore ends up nested exactly two Form XObjects deep,
-     * regardless of how many chunks it took to get there. A single long-lived
-     * Fpdi instance across all invoices, or re-feeding a chunk's own output back
-     * into itself as a source page, would otherwise (a) keep a file handle open
-     * per source PDF for the whole run, exhausting the process' file descriptor
-     * limit on large batches, (b) accumulate every page of every invoice in
-     * memory before the final Output() call, exhausting available memory, and/or
-     * (c) wrap earlier chunks' pages in one more nested transparency-group Form
-     * XObject per subsequent chunk, producing PDFs that only lenient readers
-     * (e.g. Firefox) can open.
-     *
-     * @param  string[]  $pdfPaths
-     */
-    private function concatenatePdfs(array $pdfPaths, string $outputPath): void
-    {
-        $chunkPaths = [];
-        $chunkIndex = 0;
-
-        foreach (array_chunk($pdfPaths, $this->concatenationChunkSize) as $chunk) {
-            $chunkIndex++;
-            $fpdi = new Fpdi;
-
-            foreach ($chunk as $pdfPath) {
-                $this->importPdfPages($fpdi, $pdfPath);
-            }
-
-            $chunkOutput = $outputPath.'.part'.$chunkIndex;
-            $fpdi->Output($chunkOutput, 'F');
-            unset($fpdi);
-
-            $chunkPaths[] = $chunkOutput;
-            gc_collect_cycles();
-        }
-
-        if (count($chunkPaths) === 1) {
-            rename($chunkPaths[0], $outputPath);
-
-            return;
-        }
-
-        $fpdi = new Fpdi;
-
-        foreach ($chunkPaths as $chunkPath) {
-            $this->importPdfPages($fpdi, $chunkPath);
-        }
-
-        $fpdi->Output($outputPath, 'F');
-        unset($fpdi);
-
-        foreach ($chunkPaths as $chunkPath) {
-            unlink($chunkPath);
-        }
-    }
-
-    private function importPdfPages(Fpdi $fpdi, string $pdfPath): void
-    {
-        $pageCount = $fpdi->setSourceFile($pdfPath);
-
-        for ($page = 1; $page <= $pageCount; $page++) {
-            $template = $fpdi->importPage($page);
-            $size = $fpdi->getTemplateSize($template);
-
-            $fpdi->AddPage(
-                ($size['width'] > $size['height']) ? 'L' : 'P',
-                [$size['width'], $size['height']]
-            );
-
-            $fpdi->useTemplate($template);
-        }
     }
 }
