@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=UTC
 ENV SUPERVISOR_PHP_COMMAND="/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80"
 ENV SUPERVISOR_PHP_USER="sail"
-ENV SUPERVISOR_PHP_QUEUE_COMMAND="/usr/bin/php -d variables_order=EGPCS -d memory_limit=1G /var/www/html/artisan queue:work --timeout=0 --sleep=3 --tries=3"
+ENV SUPERVISOR_PHP_QUEUE_COMMAND="/usr/bin/php -d variables_order=EGPCS -d memory_limit=2G /var/www/html/artisan queue:work --timeout=0 --sleep=3 --tries=3"
 ENV SUPERVISOR_NPM_COMMAND="/usr/bin/npm run --prefix /var/www/html/ dev"
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
