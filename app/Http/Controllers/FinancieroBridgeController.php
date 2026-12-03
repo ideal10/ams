@@ -39,8 +39,8 @@ class FinancieroBridgeController extends Controller
 
         return Inertia::render('financiero-bridge/Index', [
             'tenants' => $tenants,
-            // financiero prefixes each tenant's subdomain onto AMS_HOST, so the base host is the central domain.
-            'defaultHost' => collect(config('tenancy.central_domains'))->first(),
+            // financiero prefixes each tenant's subdomain onto AMS_HOST, so the base host is the first subdomain-tenancy domain.
+            'defaultHost' => collect(config('tenancy.subdomain_tenancy_domains') ?? config('tenancy.central_domains'))->first(),
         ]);
     }
 

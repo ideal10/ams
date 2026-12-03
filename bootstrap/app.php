@@ -118,6 +118,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         using: function () {
             $centralDomains = config('tenancy.central_domains', []);
+            $adminDomains = config('tenancy.admin_domains') ?? $centralDomains;
 
             // Health check on every host, without middleware groups.
 
@@ -125,7 +126,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Admin
 
-            foreach ($centralDomains as $domain) {
+            foreach ($adminDomains as $domain) {
                 /*
                 Route::middleware('admin.api')
                     ->domain($domain)
@@ -137,6 +138,15 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->domain($domain)
                     ->name('admin.')
                     ->group(__DIR__.'/../routes/admin/web.php');
+            }
+
+            // Central domains that do not serve Admin send their apex to the first admin domain.
+
+            foreach (array_diff($centralDomains, $adminDomains) as $domain) {
+                Route::domain($domain)->get('/', fn () => redirect()->away(
+                    request()->getScheme().'://'.$adminDomains[0],
+                    301,
+                ))->name('central-apex-redirect.'.$domain);
             }
 
             // Office

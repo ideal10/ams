@@ -47,6 +47,19 @@ return [
             explode(',', (string) env('APP_SUBDOMAIN_TENANCY_DOMAINS')),
         ))),
 
+    /*
+     * Central domains that serve Admin (and the marketing Site). Central
+     * domains left out (e.g. a tenant-only base domain) redirect their apex
+     * to the first admin domain. Null means every central domain serves Admin.
+     * Comma-separated in the environment.
+     */
+    'admin_domains' => env('APP_ADMIN_DOMAINS') === null
+        ? null
+        : array_values(array_filter(array_map(
+            trim(...),
+            explode(',', (string) env('APP_ADMIN_DOMAINS')),
+        ))),
+
     /**
      * Tenancy bootstrappers are executed when tenancy is initialized.
      * Their responsibility is making Laravel features tenant-aware.
