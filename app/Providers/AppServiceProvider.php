@@ -26,6 +26,9 @@ use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\FiscalUnitValue;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\InterestRate;
+use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
+use App\Office\Models\Treasury\Ledger\Transaction;
+use App\Office\Models\Treasury\Ledger\TransactionLine;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyDataImportResult;
 use App\Office\Models\Treasury\PropertyDataImportResultDetail;
@@ -184,7 +187,10 @@ class AppServiceProvider extends ServiceProvider
             'property_type' => PropertyType::class,
             'role' => Role::class,
             'statute' => Statute::class,
+            'taxpayer_account' => TaxpayerAccount::class,
             'tenant' => Tenant::class,
+            'transaction' => Transaction::class,
+            'transaction_line' => TransactionLine::class,
         ];
     }
 }

@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Office\Services\Treasury\Ledger;
+
+use App\Office\Enums\Treasury\Ledger\LedgerConcept;
+use App\Office\Models\Treasury\PropertyTax\Assessment;
+use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Office\Support\Money\MoneyFactory;
+use Money\Money;
+
+/**
+ * Turns persisted assessments into what they charge, per fiscal year and
+ * concept: each detail's net amount as its capital concept, and its interest
+ * net of the interest discount as its interest concept. A document-level
+ * administrative charge has no fiscal year.
+ */
+class AssessmentLedgerEntries
+{
+    /**
+     * @param  iterable<Assessment>  $assessments  with `details` and `record` loaded or loadable
+     * @param  Money|null  $target  what the document totals; when it differs from the
+     *                              assessments by less than one currency unit per entry (the
+     *                              rounding of whole-peso documents), the last entry absorbs it
+     * @return list<LedgerEntry> positive amounts
+     */
+    public function forAssessments(iterable $assessments, ?Money $administrativeCharge = null, ?Money $target = null): array
+    {
+        $entries = [];
+
+        if ($administrativeCharge !== null && $administrativeCharge->isPositive()) {
+            $entries[] = new LedgerEntry(LedgerConcept::ADMINISTRATIVE_CHARGE, $administrativeCharge);
+        }
+
+        foreach (collect($assessments)->sortBy('fiscal_year') as $assessment) {
+            $amounts = [];
+
+            /** @var AssessmentDetail $detail */
+            foreach ($assessment->details as $detail) {
+                $capital = LedgerConcept::forDetailType($detail->type);
+                $amounts[$capital->value] = ($amounts[$capital->value] ?? MoneyFactory::zero())->add($detail->net_amount);
+
+                $interestConcept = LedgerConcept::interestForDetailType($detail->type);
+
+                if ($interestConcept !== null) {
+                    $interest = ($detail->interest ?? MoneyFactory::zero())->subtract($detail->interest_discount ?? MoneyFactory::zero());
+                    $amounts[$interestConcept->value] = ($amounts[$interestConcept->value] ?? MoneyFactory::zero())->add($interest);
+                }
+            }
+
+            foreach ($amounts as $concept => $amount) {
+                if ($amount->isZero()) {
+                    continue;
+                }
+
+                $entries[] = new LedgerEntry(
+                    LedgerConcept::from($concept),
+                    $amount,
+                    (int) $assessment->fiscal_year,
+                    $assessment->record?->property_id,
+                    $assessment->record_id,
+                );
+            }
+        }
+
+        return $target === null ? $entries : $this->reconcile($entries, $target);
+    }
+
+    /**
+     * @param  list<LedgerEntry>  $entries
+     * @return list<LedgerEntry>
+     */
+    private function reconcile(array $entries, Money $target): array
+    {
+        if ($entries === []) {
+            return $entries;
+        }
+
+        $drift = $target->subtract(ImputationAllocator::total($entries));
+        $tolerance = MoneyFactory::fromDecimalString((string) count($entries));
+
+        if ($drift->isZero() || $drift->absolute()->greaterThanOrEqual($tolerance)) {
+            return $entries;
+        }
+
+        $last = array_key_last($entries);
+        $entries[$last] = $entries[$last]->withAmount($entries[$last]->amount->add($drift));
+
+        return $entries;
+    }
+}
