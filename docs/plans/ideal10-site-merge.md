@@ -14,7 +14,7 @@ Goal: one codebase, one deploy.
 ### Decisions taken (from the user)
 1. Merge AMS admin features into the new panel (not drop, not two panels).
 2. Rewrite AMS frontend in Tailwind with pixel regression tests; Inertia v3; Wayfinder instead of Ziggy.
-3. Two central domains: `ideal-10.com` (apex) and `webams.co` (tenant base domain).
+3. Two central domains: `ideal-10.com` (apex) and `webams.co` (tenant base domain) — config support already merged to `main`.
 4. Central DB tables; unify on `AdminUser`.
 
 ### Assumptions to confirm at approval (flagged, cheap to change)
@@ -23,6 +23,13 @@ Goal: one codebase, one deploy.
 - `webams.co` apex (no subdomain) 301-redirects to `https://ideal-10.com`.
 - The old tenant directory (`Welcome.vue` + `WelcomeController`, its route `admin.welcome`, its tests and its `BrandBar` cross-subapp import) is **dropped**, not re-homed; public `/` is the marketing home. The Admin Tenants CRUD stays. ideal-10's own "entity directory" page is ported unchanged and is unrelated to tenants.
 - New code uses English names: `Componente` → `ProductModule` (`product_modules`), `Cliente`/`Client` → `Client`, `InterestLink`, `SupportPhone`, `Service`, `Entity`/`EntityLink`, `SiteVisit`. **Public URLs stay Spanish** (`/nosotros`, `/contacto`, `/ideal-10`, `/enlaces_de_interes`, `/componentes/{slug}`) for SEO/link continuity.
+
+### ideal-10.com source state (re-read at `e49be02`, 2026-12-03)
+Port from this commit, not the earlier snapshot. Notable state: frontend already Inertia v2 + Vue SSR (public) with two Vite entries/blade roots (`admin.js`/`admin.blade.php`, `public.js`/`public.blade.php`, `ssr.js`); Blade/Alpine/Flowbite removed; pages live in `resources/js/Pages/{Admin,Auth,Profile,Public}`; newest changes:
+- Navbar (`Components/Public/Navbar.vue`): `Contáctanos` is now a regular menu link (`/contacto`, active on `contacto`); the green header button is **"Acceso al sistema"** → sign-in, a plain `<a rel="nofollow">` full page load (sign-in lives in the other bundle), with a phone-only twin at the end of the collapsible menu; the user icon (`UserIcon`) is gone. In AMS the button targets the Admin login (`/admin/login`, Wayfinder URL, still a full page load since Site and Admin are separate Vite entries); update `NavbarTest` equivalents accordingly.
+- `Layouts/GuestLayout.vue`: rounded (`rounded-3xl`) white card with the logo inside, `bg-gray-100`; used by Login/Forgot/Reset/Verify/Confirm → becomes the Admin guest layout (Admin login restyles to it; Phase 0 baseline for admin login must come from this version, not AMS's old login).
+- Also recent: cookieless site-visit stats + dashboard site-status card, directory search/side panel fixes, mobile-friendly admin menu, WhatsApp float + link previews (SEO), code-drawn Ideal10 screen, mint-and-white contact block, recoloured process map. All covered by the existing port list; Phase 0 baselines of ideal-10 must be captured at this commit.
+- Tests to port now include `Pages/NavbarTest`, `InertiaSurfaceTest` (reshaped for AMS per-subapp middleware), `UserLocaleTest`, `SpanishTranslationsTest`.
 
 ## Phase 0 – Safety net first (before any change)
 
@@ -34,12 +41,12 @@ Goal: one codebase, one deploy.
 
 ## Phase 1 – Domains and routing (`bootstrap/app.php`, `config/tenancy.php`, `config/session.php`, `config/sanctum.php`, `config/cors.php`)
 
-- Config: `APP_DOMAIN=ideal-10.com` (site + admin host) and new `TENANT_DOMAIN=webams.co`. `tenancy.central_domains = [APP_DOMAIN, TENANT_DOMAIN]` (stancl's `InitializeTenancyBySubdomain` strips a central domain suffix, so `webams.co` must be listed so `acme.webams.co` resolves, and `PreventAccessFromCentralDomains` blocks tenant routes on both). Parse comma-separated env properly.
-- Register Admin and Site routes **only** on `APP_DOMAIN`, not on every central domain (today's loop over `central_domains` would expose admin on `webams.co`). Add a `webams.co` apex route redirecting to `ideal-10.com`.
-- Tenant route helpers (`tenant_route`, `SetTenantDefaultParameter`, Wayfinder generated URLs) must use `webams.co`; Wayfinder bakes the central domain at build time (`app-node.sh` runs `wayfinder:generate`), so verify generated URLs per domain.
+- **Already on `main` (commit 02011816, now in this branch):** `APP_DOMAIN` is a comma-separated list parsed into `tenancy.central_domains`; `APP_SUBDOMAIN_TENANCY_DOMAINS` → `tenancy.subdomain_tenancy_domains` (null = all) selects which central domains resolve tenants; `App\Http\Middleware\InitializeTenancyByAllowedSubdomain` replaces stancl's middleware in the `tenancy` group; `PreventAccessFromCentralDomains` blocks tenant routes on every central domain; covered by `tests/Private/Feature/MultipleCentralDomainsTest`. No work needed here. Production env: `APP_DOMAIN=ideal-10.com,webams.co`, `APP_SUBDOMAIN_TENANCY_DOMAINS=webams.co`.
+- **Remaining gap:** `bootstrap/app.php` (`->using` closure, ~line 108) still loops Admin routes over *every* central domain, so Admin would also be served on `webams.co`. Add `tenancy.admin_domains` (env `APP_ADMIN_DOMAINS`, comma-separated, default = all central domains so current behaviour/tests are unchanged; production `ideal-10.com`). Admin **and the new Site routes** register only on `admin_domains`. Central domains not in `admin_domains` (the `webams.co` apex) get a route redirecting to the first admin domain. Document the variable in `.env.example` and `docs/deployment.md`, and extend `MultipleCentralDomainsTest` / `AdminRoutingTest` (admin 404 on `webams.co`, redirect on apex).
+- Tenant URL helpers: `FinancieroBridgeController` (`defaultHost` = first central domain) and any `tenant_route`/`SetTenantDefaultParameter`/Wayfinder-baked host must use the first `subdomain_tenancy_domains` entry, not `central_domains[0]` (which becomes `ideal-10.com`). `tests/TenantTestCase` builds `testing.<central_domains[0]>`; keep working by default (tests don't set admin/tenancy env) or point it at the tenancy domain. Wayfinder bakes hosts at build time (`app-node.sh` runs `wayfinder:generate`), so verify generated URLs per domain.
 - Sessions: cookie domain must not be shared across `ideal-10.com` and `*.webams.co` (separate registrable domains, so already isolated); confirm `SESSION_DOMAIN` unset. Update CORS pattern (`^https?://.*\.ams.ideal-10\.com$` → `*.webams.co`), Sanctum stateful domains, trusted proxies, `.env.example`, `docs/deployment.md`.
 - Route names: Site under `site.*`; Admin remains `admin.*`. ideal-10's Breeze `/login`, `/dashboard`, `/profile` map to `/admin/login`, `/admin`, `/admin/profile`. Add redirects only where old URLs were public/SEO-relevant. `/up` unchanged.
-- Update `tests/Admin/Feature/AdminRoutingTest` and `PublicRoutingTest` for the new host expectations.
+- `PublicRoutingTest`/`PrivateRoutingTest` already updated upstream; only Admin/Site host tests remain.
 
 ## Phase 2 – Data layer (new incremental central migrations; never edit the baseline)
 
