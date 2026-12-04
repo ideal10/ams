@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import Modal from '@/shared/components/Modal.vue';
 import FormPage from '@/private/components/forms/FormPage.vue';
 import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import TextareaInput from '@/private/components/forms/inputs/TextareaInput.vue';
+import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
 import { preview, update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/DocumentSettingController';
 
 type LegalTextField = 'legal_basis_text' | 'appeal_text' | 'notification_text';
@@ -13,6 +16,8 @@ type LegalTextField = 'legal_basis_text' | 'appeal_text' | 'notification_text';
 type DocumentSettings = {
     treasurer_name: string | null;
     treasurer_title: string | null;
+    treasurer_title_article: string | null;
+    issuer_uses_treasurer_title: boolean | null;
     clearance_signer_name: string | null;
     clearance_signer_title: string | null;
     legal_basis_text: string | null;
@@ -28,9 +33,18 @@ const props = defineProps<{
     labels: Record<LegalTextField, string>;
     /** The fixed invoice wording before and after each legal text. */
     preview_context: Record<LegalTextField, [string, string]>;
+    treasurer_title_label: string;
+    treasurer_title_articles: string[];
+    tenant_entity: string | null;
+    tenant_name: string | null;
 }>();
 
-const form = useForm({ ...props.settings });
+const form = useForm({
+    ...props.settings,
+    treasurer_title_article: props.settings.treasurer_title_article ?? 'El',
+    issuer_uses_treasurer_title: props.settings.issuer_uses_treasurer_title ?? false,
+});
+
 
 const legalTextFields: Array<{ field: LegalTextField; id: string }> = [
     { field: 'legal_basis_text', id: 'legal-basis-text' },
@@ -38,11 +52,72 @@ const legalTextFields: Array<{ field: LegalTextField; id: string }> = [
     { field: 'notification_text', id: 'notification-text' },
 ];
 
-function openPdfPreview(): void {
-    const query = Object.fromEntries(legalTextFields.map(({ field }) => [field, form[field] ?? '']));
+const pdfPreviewOpen = ref(false);
+const pdfPreviewUrl = ref<string | null>(null);
+const pdfPreviewError = ref<string | null>(null);
 
-    window.open(preview.url({ query }), '_blank');
+/**
+ * Renders the preview with the unsaved values and shows it in a modal. It is
+ * fetched from this page rather than opened in a new tab because, embedded in
+ * Financiero, the session cookie is partitioned to the embed and a new tab
+ * would ask the user to sign in again.
+ */
+async function openPdfPreview(): Promise<void> {
+    closePdfPreview();
+    pdfPreviewOpen.value = true;
+
+    const query: Record<string, string> = {
+        treasurer_name: form.treasurer_name ?? '',
+        treasurer_title: form.treasurer_title ?? '',
+        treasurer_title_article: form.treasurer_title_article ?? '',
+        issuer_uses_treasurer_title: form.issuer_uses_treasurer_title ? '1' : '0',
+        ...Object.fromEntries(legalTextFields.map(({ field }) => [field, form[field] ?? ''])),
+    };
+
+    try {
+        const response = await fetch(preview.url({ query }), {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/pdf, application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            pdfPreviewError.value = body?.message ?? `No se pudo generar la vista previa (error ${response.status}).`;
+
+            return;
+        }
+
+        const blob = await response.blob();
+
+        // Closed while it was rendering.
+        if (!pdfPreviewOpen.value) {
+            return;
+        }
+
+        pdfPreviewUrl.value = URL.createObjectURL(blob);
+    } catch {
+        pdfPreviewError.value = 'No se pudo generar la vista previa.';
+    }
 }
+
+function closePdfPreview(): void {
+    pdfPreviewOpen.value = false;
+    pdfPreviewError.value = null;
+
+    if (pdfPreviewUrl.value) {
+        URL.revokeObjectURL(pdfPreviewUrl.value);
+        pdfPreviewUrl.value = null;
+    }
+}
+
+function onPdfPreviewToggle(open: boolean): void {
+    if (!open) {
+        closePdfPreview();
+    }
+}
+
+const issuerArticle = computed(() => (form.issuer_uses_treasurer_title ? form.treasurer_title_article : 'La'));
+const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.treasurer_title : props.tenant_entity) ?? '');
 </script>
 
 <template>
@@ -51,9 +126,31 @@ function openPdfPreview(): void {
             <FormField id="treasurer-name" label="Tesorero (facturas persuasivas y notificaciones)" :error="form.errors.treasurer_name">
                 <TextInput id="treasurer-name" v-model="form.treasurer_name" :error="form.errors.treasurer_name"></TextInput>
             </FormField>
-            <FormField id="treasurer-title" label="Cargo del tesorero" :error="form.errors.treasurer_title">
-                <TextInput id="treasurer-title" v-model="form.treasurer_title" :error="form.errors.treasurer_title"></TextInput>
+            <FormField id="treasurer-title" label="Cargo del tesorero" :error="form.errors.treasurer_title ?? form.errors.treasurer_title_article">
+                <div class="input-group input-group-sm flex-nowrap">
+                    <select
+                        id="treasurer-title-article"
+                        v-model="form.treasurer_title_article"
+                        :class="['form-select', 'form-select-sm', 'treasurer-title-article', form.errors.treasurer_title_article ? 'is-invalid' : '']"
+                        aria-label="Artículo del cargo del tesorero"
+                    >
+                        <option v-for="article in treasurer_title_articles" :key="article" :value="article">{{ article }}</option>
+                    </select>
+                    <TextInput id="treasurer-title" v-model="form.treasurer_title" :error="form.errors.treasurer_title"></TextInput>
+                </div>
             </FormField>
+            <div class="col-12">
+                <BooleanInput
+                    id="issuer-uses-treasurer-title"
+                    v-model="form.issuer_uses_treasurer_title"
+                    label="Iniciar la factura persuasiva con el cargo del tesorero en lugar del nombre de la entidad"
+                    :error="form.errors.issuer_uses_treasurer_title"
+                ></BooleanInput>
+                <div class="legal-text-preview small text-muted mt-1 p-2 rounded">
+                    <span class="fw-semibold">Vista previa:</span>
+                    {{ issuerArticle }} <mark v-if="issuerPreview" class="legal-text-value">{{ issuerPreview }}</mark><span v-else class="legal-text-missing">{{ treasurer_title_label.toLocaleUpperCase('es') }}</span> del {{ tenant_name }}, en uso de sus facultades legales y reglamentarias…
+                </div>
+            </div>
             <FormField id="clearance-signer-name" label="Firmante del paz y salvo" :error="form.errors.clearance_signer_name">
                 <TextInput id="clearance-signer-name" v-model="form.clearance_signer_name" :error="form.errors.clearance_signer_name"></TextInput>
             </FormField>
@@ -72,8 +169,15 @@ function openPdfPreview(): void {
             </FormField>
             <div class="col-12">
                 <button type="button" class="btn btn-sm btn-outline-secondary" @click="openPdfPreview">Vista previa PDF</button>
-                <span class="form-text ms-2">Usa los textos sin guardar y datos de ejemplo; no guarda nada.</span>
+                <span class="form-text ms-2">Usa los valores sin guardar y datos de ejemplo; no guarda nada.</span>
             </div>
+            <Modal :model-value="pdfPreviewOpen" title="Vista previa de la factura persuasiva" size="xl" @update:model-value="onPdfPreviewToggle">
+                <div v-if="pdfPreviewError" class="alert alert-danger mb-0">{{ pdfPreviewError }}</div>
+                <iframe v-else-if="pdfPreviewUrl" :src="pdfPreviewUrl" title="Vista previa de la factura persuasiva" class="pdf-preview-frame"></iframe>
+                <div v-else class="d-flex align-items-center justify-content-center pdf-preview-frame">
+                    <div class="spinner-border text-secondary" role="status"><span class="visually-hidden">Generando vista previa…</span></div>
+                </div>
+            </Modal>
         </FormSection>
 
         <FormSection title="Código de barras de las facturas">
@@ -95,6 +199,16 @@ function openPdfPreview(): void {
 .legal-text-value {
     background-color: #e7f1ff;
     padding: 0 0.15em;
+}
+
+.treasurer-title-article {
+    flex: 0 0 4.5rem;
+}
+
+.pdf-preview-frame {
+    width: 100%;
+    height: 75vh;
+    border: 0;
 }
 
 .legal-text-missing {

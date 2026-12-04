@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property string|null $treasurer_name
  * @property string|null $treasurer_title
+ * @property string $treasurer_title_article
+ * @property bool $issuer_uses_treasurer_title
  * @property string|null $clearance_signer_name
  * @property string|null $clearance_signer_title
  * @property string|null $legal_basis_text
@@ -37,6 +39,30 @@ class DocumentSetting extends Model
     protected $table = 'property_tax_document_settings';
 
     protected $guarded = [];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'issuer_uses_treasurer_title' => 'boolean',
+        ];
+    }
+
+    /**
+     * Label of the treasurer title, printed (uppercase, highlighted) where the
+     * persuasive invoice needs it but it is not configured.
+     */
+    public const TREASURER_TITLE_LABEL = 'Cargo del tesorero';
+
+    /**
+     * Articles the treasurer title can take when it opens the persuasive
+     * invoice ("La Tesorera Municipal…", "El Tesorero Municipal…").
+     *
+     * @var list<string>
+     */
+    public const TREASURER_TITLE_ARTICLES = ['La', 'El'];
 
     /**
      * Labels of the persuasive invoice legal texts, shared by the settings
@@ -87,6 +113,15 @@ class DocumentSetting extends Model
 
         return 'los '.trim($notificationArticle).' y siguientes'
             .(filled($propertyTaxArticle) ? ' del '.trim($propertyTaxArticle) : '');
+    }
+
+    /**
+     * The article printed before the treasurer title; "El" unless the tenant
+     * chose another.
+     */
+    public function treasurerTitleArticle(): string
+    {
+        return $this->treasurer_title_article ?? 'El';
     }
 
     /**

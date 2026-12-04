@@ -565,7 +565,14 @@ etiquetas y la redacción fija alrededor de cada texto viven en
 `PERSUASIVE_INVOICE_TEXT_CONTEXT`) y alimentan la vista previa en vivo del
 formulario; su botón "Vista previa PDF" renderiza una factura de ejemplo
 ficticia (no lee datos de contribuyentes) con los textos sin guardar, sin
-almacenar nada.
+almacenar nada. La vista previa la descarga la página y la muestra en un modal,
+nunca en una pestaña nueva: embebida en Financiero, la cookie de sesión está
+particionada al iframe y una pestaña nueva pediría iniciar sesión otra vez. El
+interruptor `issuer_uses_treasurer_title` hace que el cuerpo empiece con el
+cargo del tesorero ("{La|El} {treasurer_title} del {municipio}") en lugar de
+la entidad del tenant. El artículo es el parámetro `treasurer_title_article`,
+un selector antes del cargo en el formulario; por defecto es "El".
+
 
 ### Reglas de Negocio de la Factura
 

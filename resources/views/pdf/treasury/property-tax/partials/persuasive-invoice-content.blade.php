@@ -40,11 +40,15 @@
     $zone = str_starts_with($property->cadastral_code ?? '', '00') ? 'Rural' : 'Urbana';
     $documentSettings = $documentSettings ?? new DocumentSetting;
 
-    // A legal text the tenant has not configured prints its label over a
-    // yellow background, so staff spot it before sending the invoice out.
-    $legalText = fn (string $field): string => filled($documentSettings->{$field})
+    // A setting the tenant has not configured prints its label over a yellow
+    // background, so staff spot it before sending the invoice out.
+    $settingOrLabel = fn (string $field, string $label): string => filled($documentSettings->{$field})
         ? e($documentSettings->{$field})
-        : '<span style="background-color: #ffff00;">'.e(mb_strtoupper(DocumentSetting::PERSUASIVE_INVOICE_TEXT_LABELS[$field])).'</span>';
+        : '<span style="background-color: #ffff00;">'.e(mb_strtoupper($label)).'</span>';
+    $legalText = fn (string $field): string => $settingOrLabel($field, DocumentSetting::PERSUASIVE_INVOICE_TEXT_LABELS[$field]);
+    $issuer = $documentSettings->issuer_uses_treasurer_title
+        ? e($documentSettings->treasurerTitleArticle()).' '.$settingOrLabel('treasurer_title', DocumentSetting::TREASURER_TITLE_LABEL)
+        : 'La '.e(tenant()->entity);
 @endphp
 
 @unless($inBundle)
@@ -72,7 +76,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    La {{ tenant()->entity }} del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016, {!! $legalText('legal_basis_text') !!} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $resolvedLatestRecord?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $resolvedMainOwner?->name }} identificado con la C.C./Nit. No. {{ $resolvedMainOwner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 0, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                    {!! $issuer !!} del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016, {!! $legalText('legal_basis_text') !!} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $resolvedLatestRecord?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $resolvedMainOwner?->name }} identificado con la C.C./Nit. No. {{ $resolvedMainOwner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 0, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                 </p>
             </td>
         </tr>

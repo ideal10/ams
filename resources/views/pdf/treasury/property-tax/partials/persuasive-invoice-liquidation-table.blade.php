@@ -72,7 +72,7 @@
         @if($invoice->prior_years_amount !== null && $priorYearsFromYear !== null)
             <tr>
                 <td class="fs-s-1 fw-bold" colspan="7">
-                    IMPUESTO PREDIAL UNIFICADO VIGENCIAS ANTERIORES (FACTURACIÓN {{ $priorYearsFromYear - 2 }}-{{ $priorYearsFromYear - 1 }})
+                    CARTERA FACTURACIONES ANTERIORES
                 </td>
                 <td class="fs-s-1 fw-bold" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_amount), 0, thousands_separator: '.') }}</td>
             </tr>

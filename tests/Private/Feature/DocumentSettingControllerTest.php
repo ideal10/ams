@@ -74,6 +74,85 @@ class DocumentSettingControllerTest extends TenantTestCase
         $this->assertSame('artículo 565 del Estatuto Tributario', DocumentSetting::current()->notification_text);
     }
 
+    public function test_update_stores_the_opening_line_toggle(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'treasurer_title' => 'Tesorera Municipal',
+                'issuer_uses_treasurer_title' => true,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue(DocumentSetting::current()->issuer_uses_treasurer_title);
+    }
+
+    public function test_preview_applies_the_unsaved_opening_line_toggle_and_treasurer_title(): void
+    {
+        Pdf::fake();
+        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+        DocumentSettingFactory::new()->create(['treasurer_title' => 'Guardado', 'issuer_uses_treasurer_title' => false]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview', [
+                'treasurer_title' => 'Tesorero Municipal',
+                'issuer_uses_treasurer_title' => '1',
+            ]))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf) => $pdf->contains('El Tesorero Municipal del'));
+        $this->assertFalse(DocumentSetting::current()->issuer_uses_treasurer_title);
+        $this->assertSame('Guardado', DocumentSetting::current()->treasurer_title);
+    }
+
+    public function test_the_treasurer_title_article_must_be_la_or_el(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'treasurer_title_article' => 'Los',
+            ])
+            ->assertSessionHasErrors('treasurer_title_article');
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'treasurer_title' => 'Tesorera Municipal',
+                'treasurer_title_article' => 'La',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('La', DocumentSetting::current()->treasurer_title_article);
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'treasurer_title_article' => null,
+            ])
+            ->assertSessionHasErrors('treasurer_title_article');
+    }
+
+    public function test_preview_applies_the_unsaved_article(): void
+    {
+        Pdf::fake();
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview', [
+                'treasurer_title' => 'Tesorera Municipal',
+                'treasurer_title_article' => 'La',
+                'issuer_uses_treasurer_title' => '1',
+            ]))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf) => $pdf->contains('La Tesorera Municipal del'));
+    }
+
+    public function test_preview_validation_errors_are_json_for_the_modal(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->getJson(route('private.treasury.property_tax_settings.document_settings.preview', [
+                'appeal_text' => str_repeat('a', 1001),
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('appeal_text');
+    }
+
     public function test_edit_sends_the_legal_text_labels_and_their_preview_context(): void
     {
         $this->actingAs($this->user, 'private')
@@ -84,7 +163,12 @@ class DocumentSettingControllerTest extends TenantTestCase
                 ->where('labels.notification_text', 'Fundamento de la notificación')
                 ->has('preview_context.legal_basis_text', 2)
                 ->has('preview_context.appeal_text', 2)
-                ->has('preview_context.notification_text', 2));
+                ->has('preview_context.notification_text', 2)
+                ->where('treasurer_title_label', 'Cargo del tesorero')
+                ->where('treasurer_title_articles', ['La', 'El'])
+                ->has('tenant_entity')
+                ->has('tenant_name')
+                ->where('settings.issuer_uses_treasurer_title', null));
     }
 
     public function test_legal_texts_are_limited_to_1000_characters(): void

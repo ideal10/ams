@@ -4,7 +4,7 @@ import { onUnmounted, watch } from 'vue';
 const props = withDefaults(defineProps<{
     modelValue: boolean;
     title?: string;
-    size?: 'sm' | 'md' | 'lg';
+    size?: 'sm' | 'md' | 'lg' | 'xl';
 }>(), {
     size: 'md',
 });

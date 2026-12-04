@@ -12,6 +12,7 @@ use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -28,6 +29,8 @@ class DocumentSettingController extends Controller
             'settings' => DocumentSetting::current()->only([
                 'treasurer_name',
                 'treasurer_title',
+                'treasurer_title_article',
+                'issuer_uses_treasurer_title',
                 'clearance_signer_name',
                 'clearance_signer_title',
                 'legal_basis_text',
@@ -38,17 +41,19 @@ class DocumentSettingController extends Controller
             ]),
             'labels' => DocumentSetting::PERSUASIVE_INVOICE_TEXT_LABELS,
             'preview_context' => DocumentSetting::PERSUASIVE_INVOICE_TEXT_CONTEXT,
+            'treasurer_title_label' => DocumentSetting::TREASURER_TITLE_LABEL,
+            'treasurer_title_articles' => DocumentSetting::TREASURER_TITLE_ARTICLES,
+            'tenant_entity' => tenant()->entity,
+            'tenant_name' => tenant()->name,
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'treasurer_name' => ['nullable', 'string', 'max:255'],
-            'treasurer_title' => ['nullable', 'string', 'max:255'],
+            ...$this->persuasiveInvoiceRules(),
             'clearance_signer_name' => ['nullable', 'string', 'max:255'],
             'clearance_signer_title' => ['nullable', 'string', 'max:255'],
-            ...$this->legalTextRules(),
             'barcode_prefix' => ['nullable', 'required_with:barcode_code', 'digits_between:1,20'],
             'barcode_code' => ['nullable', 'required_with:barcode_prefix', 'digits_between:1,30'],
         ]);
@@ -60,16 +65,18 @@ class DocumentSettingController extends Controller
 
     /**
      * A persuasive invoice for a made-up taxpayer, rendered with the given,
-     * unsaved, legal texts. Nothing is read from or stored for any taxpayer.
+     * unsaved, settings the invoice prints (treasurer, opening line and legal
+     * texts). Nothing is read from or stored for any taxpayer.
      */
     public function preview(Request $request): HttpResponse
     {
-        $validated = $request->validate($this->legalTextRules());
+        $rules = $this->persuasiveInvoiceRules();
+        $validated = $request->validate($rules);
 
         $documentSettings = DocumentSetting::current()->fill([
-            'legal_basis_text' => $validated['legal_basis_text'] ?? null,
-            'appeal_text' => $validated['appeal_text'] ?? null,
-            'notification_text' => $validated['notification_text'] ?? null,
+            ...array_fill_keys(array_keys($rules), null),
+            ...$validated,
+            'issuer_uses_treasurer_title' => $request->boolean('issuer_uses_treasurer_title'),
         ]);
 
         return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', [
@@ -79,6 +86,22 @@ class DocumentSettingController extends Controller
             ->driver('dompdf')
             ->name('vista-previa-factura-persuasiva.pdf')
             ->toResponse($request);
+    }
+
+    /**
+     * Rules of the settings the persuasive invoice prints.
+     *
+     * @return array<string, list<mixed>>
+     */
+    private function persuasiveInvoiceRules(): array
+    {
+        return [
+            'treasurer_name' => ['nullable', 'string', 'max:255'],
+            'treasurer_title' => ['nullable', 'string', 'max:255'],
+            'treasurer_title_article' => ['sometimes', 'required', Rule::in(DocumentSetting::TREASURER_TITLE_ARTICLES)],
+            'issuer_uses_treasurer_title' => ['boolean'],
+            ...$this->legalTextRules(),
+        ];
     }
 
     /**

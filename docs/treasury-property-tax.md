@@ -593,7 +593,14 @@ the fixed wording around each text live in `DocumentSetting`
 (`PERSUASIVE_INVOICE_TEXT_LABELS`, `PERSUASIVE_INVOICE_TEXT_CONTEXT`) and feed
 the settings form's live preview; its "Vista previa PDF" button renders a
 made-up sample invoice (no taxpayer data is read) with the unsaved texts
-without storing anything.
+without storing anything. The preview is fetched by the page and shown in a
+modal, never a new tab: embedded in Financiero the session cookie is
+partitioned to the iframe, so a new tab would ask for a fresh login. The
+`issuer_uses_treasurer_title` toggle makes the body open with the treasurer
+title ("{La|El} {treasurer_title} del {municipio}") instead of the tenant's
+entity. The article is the `treasurer_title_article` setting, a select before
+the title in the form; it defaults to "El".
+
 
 ### Invoice Business Rules
 

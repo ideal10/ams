@@ -105,6 +105,69 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $this->assertStringNotContainsString('FUNDAMENTO LEGAL', $html);
     }
 
+    public function test_the_opening_line_names_the_entity_by_default(): void
+    {
+        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+
+        $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting(['treasurer_title' => 'Tesorera Municipal']));
+
+        $this->assertStringContainsString('La Secretaría de Hacienda del '.e(tenant()->name).', en uso de sus facultades', $html);
+    }
+
+    public function test_the_opening_line_can_name_the_treasurer_title_instead(): void
+    {
+        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+
+        $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting([
+            'treasurer_title' => 'Tesorera Municipal',
+            'treasurer_title_article' => 'La',
+            'issuer_uses_treasurer_title' => true,
+        ]));
+
+        $this->assertStringContainsString('La Tesorera Municipal del '.e(tenant()->name).', en uso de sus facultades', $html);
+        $this->assertStringNotContainsString('La Secretaría de Hacienda del', $html);
+    }
+
+    public function test_the_opening_line_article_defaults_to_el(): void
+    {
+        $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting([
+            'treasurer_title' => 'Tesorero Municipal',
+            'issuer_uses_treasurer_title' => true,
+        ]));
+
+        $this->assertStringContainsString('El Tesorero Municipal del '.e(tenant()->name).', en uso de sus facultades', $html);
+    }
+
+    public function test_the_opening_line_uses_the_article_chosen_in_the_settings(): void
+    {
+        $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting([
+            'treasurer_title' => 'Tesorera Municipal',
+            'treasurer_title_article' => 'La',
+            'issuer_uses_treasurer_title' => true,
+        ]));
+
+        $this->assertStringContainsString('La Tesorera Municipal del', $html);
+    }
+
+    public function test_the_article_is_ignored_while_the_opening_line_names_the_entity(): void
+    {
+        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+
+        $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting([
+            'treasurer_title' => 'Tesorero Municipal',
+            'treasurer_title_article' => 'El',
+        ]));
+
+        $this->assertStringContainsString('La Secretaría de Hacienda del', $html);
+    }
+
+    public function test_the_opening_line_highlights_a_missing_treasurer_title(): void
+    {
+        $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting(['issuer_uses_treasurer_title' => true]));
+
+        $this->assertStringContainsString('El <span style="background-color: #ffff00;">CARGO DEL TESORERO</span> del', $html);
+    }
+
     private function renderWithSettings(PersuasiveInvoiceTemplate $template, DocumentSetting $settings): string
     {
         [$invoice, $property] = $this->makeInvoice();
@@ -244,7 +307,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $this->assertLessThan($firstInvoiceWrapper, strpos($html, 'class="ipu ipu-page-footer"'));
     }
 
-    public function test_prior_years_row_shows_collapsed_total_labeled_with_previous_generation_years(): void
+    public function test_prior_years_row_shows_collapsed_total_labeled_as_previous_billing_portfolio(): void
     {
         $batch = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1, 'from_year' => 2026]);
 
@@ -253,10 +316,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
         $html = $this->renderInvoice($invoice);
 
-        $this->assertStringContainsString(
-            'IMPUESTO PREDIAL UNIFICADO VIGENCIAS ANTERIORES (FACTURACIÓN 2024-2025)',
-            $html,
-        );
+        $this->assertStringContainsString('CARTERA FACTURACIONES ANTERIORES', $html);
         $this->assertStringContainsString('$100', $html);
     }
 
@@ -268,7 +328,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
         $html = $this->renderInvoice($invoice);
 
-        $this->assertStringNotContainsString('VIGENCIAS ANTERIORES', $html);
+        $this->assertStringNotContainsString('CARTERA FACTURACIONES ANTERIORES', $html);
     }
 
     /**
