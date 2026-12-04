@@ -133,11 +133,11 @@ class AccountStatementControllerTest extends TenantTestCase
         ])->render();
 
         $this->assertMatchesRegularExpression(
-            '/<tr>\s*<td colspan="4">Juan Pérez<\/td>\s*<td colspan="3">111<\/td>\s*<\/tr>/',
+            '/<tr>\s*<td>Juan Pérez<\/td>\s*<td>111<\/td>\s*<\/tr>/',
             $html,
         );
         $this->assertMatchesRegularExpression(
-            '/<tr>\s*<td colspan="4">Ana Gómez<\/td>\s*<td colspan="3">222<\/td>\s*<\/tr>/',
+            '/<tr>\s*<td>Ana Gómez<\/td>\s*<td>222<\/td>\s*<\/tr>/',
             $html,
         );
     }
