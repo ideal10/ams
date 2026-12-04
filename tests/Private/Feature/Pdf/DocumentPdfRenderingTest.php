@@ -78,6 +78,43 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $this->assertPdf('02-factura-predial-varias-paginas', $this->privateGet('properties.invoices.download', [$property, $invoice]));
     }
 
+    public function test_invoice_carries_the_last_vigencias_to_the_page_of_the_stubs(): void
+    {
+        $property = $this->billableProperty(range(1994, 2026));
+        $invoice = $this->documents()->generateAndPersistInvoiceForProperty(property: $property, now: now());
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record');
+
+        $html = view('pdf.treasury.property-tax.partials.invoice-content', [
+            'invoice' => $invoice,
+            'property' => $property,
+        ])->render();
+
+        [$firstPage, $lastPage] = explode('Liquidación (continuación)', $html);
+
+        $this->assertStringContainsString('<td class="doc-center">1999</td>', $firstPage);
+        $this->assertStringNotContainsString('<td class="doc-center">1998</td>', $firstPage);
+        $this->assertSame(5, preg_match_all('/<td class="doc-center">(199[4-8])<\/td>/', $lastPage));
+        $this->assertStringContainsString('Valor a pagar', $lastPage);
+    }
+
+    public function test_invoice_keeps_seventeen_vigencias_and_the_total_on_the_page_of_the_stubs(): void
+    {
+        $html = $this->renderInvoiceContent(range(2010, 2026));
+
+        $this->assertStringNotContainsString('Liquidación (continuación)', $html);
+        $this->assertStringContainsString('Valor a pagar', $html);
+    }
+
+    public function test_invoice_moves_the_eighteenth_vigencia_off_the_page_of_the_stubs_to_leave_room_for_the_total(): void
+    {
+        [$firstPage, $lastPage] = explode('Liquidación (continuación)', $this->renderInvoiceContent(range(2009, 2026)));
+
+        $this->assertSame(13, preg_match_all('/<td class="doc-center">(20\d\d)<\/td>/', $firstPage));
+        $this->assertSame(5, preg_match_all('/<td class="doc-center">(20\d\d)<\/td>/', $lastPage));
+        $this->assertStringNotContainsString('Valor a pagar', $firstPage);
+        $this->assertStringContainsString('Valor a pagar', $lastPage);
+    }
+
     public function test_public_invoice(): void
     {
         $property = $this->billableProperty([2025, 2026]);
@@ -292,6 +329,21 @@ class DocumentPdfRenderingTest extends TenantTestCase
      *
      * @param  array<int>  $years
      */
+    /**
+     * @param  list<int>  $years
+     */
+    private function renderInvoiceContent(array $years): string
+    {
+        $property = $this->billableProperty($years);
+        $invoice = $this->documents()->generateAndPersistInvoiceForProperty(property: $property, now: now());
+        $invoice->load('assessments.details.conceptRate.concept', 'assessments.record');
+
+        return view('pdf.treasury.property-tax.partials.invoice-content', [
+            'invoice' => $invoice,
+            'property' => $property,
+        ])->render();
+    }
+
     private function billableProperty(array $years, int $owners = 1): Property
     {
         $property = PropertyFactory::new()->create([

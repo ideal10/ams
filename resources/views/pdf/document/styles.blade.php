@@ -13,6 +13,7 @@
 <meta name="pdf-page-numbers" content="true">
 <style type="text/css">
     @page {
+        size: letter portrait;
         margin: 132px 30px 58px 30px;
     }
 
@@ -248,6 +249,10 @@
         font-weight: bold;
     }
 
+    .doc-fields-compact td {
+        padding: 2px 6px;
+    }
+
     .doc-money {
         text-align: right;
         white-space: nowrap;
@@ -340,6 +345,13 @@
 
     .doc-page-break {
         page-break-after: always;
+    }
+
+    .doc-foot {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
     }
 
     .doc-cut {
