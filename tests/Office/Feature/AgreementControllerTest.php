@@ -307,6 +307,28 @@ class AgreementControllerTest extends TenantTestCase
             ->has('agreement.installments', 1));
     }
 
+    public function test_show_passes_the_ledger_progress_and_each_abono_posting(): void
+    {
+        $agreement = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+        $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
+        $payment = AgreementPayment::record($agreement, [$installment->id => 400], syncToFinanciero: false);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.properties.agreements.show', [$this->property, $agreement]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('progress')
+                ->where('postings.'.$payment->id.'.status', 'external')
+                ->where('postings.'.$payment->id.'.retryable', false));
+    }
+
     public function test_annul_marks_agreement_annulled(): void
     {
         $agreement = Agreement::create([

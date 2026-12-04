@@ -57,6 +57,12 @@ enum Permission: string
 
     case AgreementInstallmentPaymentsView = 'treasury.agreement_installment_payments.view';
 
+    case FinancieroPostingsView = 'treasury.financiero_postings.view';
+    case FinancieroPostingsRetry = 'treasury.financiero_postings.retry';
+    case FinancieroPostingsResolve = 'treasury.financiero_postings.resolve';
+
+    case TaxpayerAccountsView = 'treasury.taxpayer_accounts.view';
+
     case AuthorizedInvoicesView = 'treasury.authorized_invoices.view';
     case AuthorizedInvoicesCreate = 'treasury.authorized_invoices.create';
     case AuthorizedInvoicesDelete = 'treasury.authorized_invoices.delete';

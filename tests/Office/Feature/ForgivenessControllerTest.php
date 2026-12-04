@@ -2,7 +2,10 @@
 
 namespace Tests\Office\Feature;
 
+use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
@@ -18,9 +21,6 @@ use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
-use App\Office\Enums\Treasury\Ledger\TransactionKind;
-use App\Office\Models\Treasury\Financiero\FinancieroPosting;
-use App\Office\Models\Treasury\Ledger\Transaction;
 use Tests\TenantTestCase;
 
 class ForgivenessControllerTest extends TenantTestCase

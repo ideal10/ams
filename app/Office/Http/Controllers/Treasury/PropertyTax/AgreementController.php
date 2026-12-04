@@ -5,11 +5,15 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exports\Treasury\AgreementReportExport;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
+use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -138,7 +142,41 @@ class AgreementController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'agreement' => $agreement,
+            'progress' => array_map(fn (array $row): array => [
+                'fiscal_year' => $row['fiscal_year'],
+                'concept' => $row['concept']->label(),
+                'charged' => MoneyFactory::toDecimalString($row['charged']),
+                'paid' => MoneyFactory::toDecimalString($row['paid']),
+                'outstanding' => MoneyFactory::toDecimalString($row['outstanding']),
+            ], app(AgreementLedger::class)->progress($agreement)),
+            'postings' => $this->latestPostings($agreement),
         ]);
+    }
+
+    /**
+     * Each abono's latest Financiero posting (its voucher, or the reversal
+     * of it), keyed by abono id, for the "Contabilidad" column.
+     *
+     * @return array<string, array{id: string, operation: string, status: string, status_label: string, status_variant: string, retryable: bool}>
+     */
+    private function latestPostings(Agreement $agreement): array
+    {
+        return FinancieroPosting::query()
+            ->where('postable_type', (new AgreementPayment)->getMorphClass())
+            ->whereIn('postable_id', $agreement->payments->modelKeys())
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get()
+            ->keyBy('postable_id')
+            ->map(fn (FinancieroPosting $posting): array => [
+                'id' => $posting->id,
+                'operation' => $posting->operation->label(),
+                'status' => $posting->status->value,
+                'status_label' => $posting->status->label(),
+                'status_variant' => $posting->status->variant(),
+                'retryable' => $posting->isRetryable(),
+            ])
+            ->all();
     }
 
     public function annul(Property $property, Agreement $agreement): RedirectResponse

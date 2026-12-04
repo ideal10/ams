@@ -3,6 +3,7 @@
 namespace App\Office\Navigation;
 
 use App\Office\Enums\Treasury\PropertyMutationStatus;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyDataImportResult;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
@@ -95,6 +96,13 @@ class PendingWork
                 'route' => $treasury.'exemptions.index',
                 'query' => [],
                 'count' => fn (): int => Exemption::query()->notAnnulled()->whereNotNull('financiero_sync_error')->count(),
+            ],
+            [
+                'key' => 'financiero_postings_needing_attention',
+                'module' => 'treasury',
+                'route' => $treasury.'financiero_postings.index',
+                'query' => ['attention' => '1'],
+                'count' => fn (): int => FinancieroPosting::query()->needingAttention()->count(),
             ],
         ];
     }

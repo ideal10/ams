@@ -57,6 +57,9 @@ class OfficeNavigation
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
+                NavigationItem::divider(),
+                NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
+                NavigationItem::link('taxpayer_accounts', $treasury.'taxpayer_accounts.index'),
             ]),
 
             // What is not of one tax only.

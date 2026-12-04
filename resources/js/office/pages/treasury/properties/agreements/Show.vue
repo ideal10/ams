@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { UiButton, UiDetails, UiEmpty, UiPanel, UiTable, type UiColumn } from '@ideal10/stylebook';
@@ -9,19 +9,28 @@ import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import { annul, download, downloadInstallment } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
 import { create as createPayment, reverse } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
+import { retry, show as showPosting } from '@/actions/App/Office/Http/Controllers/Treasury/FinancieroPostingController';
 import { formatDate } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
+import type { AgreementProgressRow, PostingSummary } from '@/office/types/treasury/FinancieroPosting';
 import agreementsRoutes from '@/routes/office/treasury/agreements';
 import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
 
-const { property, agreement } = defineProps<{
+const { property, agreement, progress, postings } = defineProps<{
     property: Property;
     agreement: PropertyTaxAgreement;
+    progress: AgreementProgressRow[] | null;
+    /** Each abono's latest Financiero posting, keyed by abono id. */
+    postings: Record<string, PostingSummary>;
 }>();
 
 const { can } = usePermissions();
+
+function postingOf(payment: { id?: string }): PostingSummary | undefined {
+    return payment.id === undefined ? undefined : postings[payment.id];
+}
 
 const details = [
     { label: 'Consecutivo', value: agreement.consecutive },
@@ -39,6 +48,14 @@ const installmentColumns: UiColumn[] = [
     { key: 'actions', label: '' },
 ];
 
+const progressColumns: UiColumn[] = [
+    { key: 'fiscal_year', label: 'Vigencia', format: (value: number | null) => String(value ?? '—') },
+    { key: 'concept', label: 'Concepto' },
+    { key: 'charged', label: 'Valor acordado', format: (value: number) => formatCurrency(value), align: 'right' },
+    { key: 'paid', label: 'Abonado', format: (value: number) => formatCurrency(value), align: 'right' },
+    { key: 'outstanding', label: 'Saldo', format: (value: number) => formatCurrency(value), align: 'right' },
+];
+
 const paymentColumns: UiColumn[] = [
     { key: 'consecutive', label: '#' },
     { key: 'amount', label: 'Valor', format: (value: number) => formatCurrency(value), align: 'right' },
@@ -49,6 +66,9 @@ const paymentColumns: UiColumn[] = [
     { key: 'actions', label: '' },
 ];
 
+function retryPosting(id: string) {
+    router.post(retry(id).url, {}, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -104,17 +124,51 @@ const paymentColumns: UiColumn[] = [
             </UiTable>
         </UiPanel>
 
+        <UiPanel v-if="progress !== null" title="Progreso por vigencia y concepto" flush>
+            <UiTable
+                v-if="progress.length"
+                :columns="progressColumns"
+                :rows="progress"
+                :row-key="(row: AgreementProgressRow) => `${row.fiscal_year}-${row.concept}`"
+                bare
+            ></UiTable>
+            <UiEmpty v-else title="Sin movimientos" text="El acuerdo aún no tiene movimientos en el registro de tesorería."></UiEmpty>
+        </UiPanel>
+
         <UiPanel title="Abonos" flush>
             <UiTable v-if="agreement.payments?.length" :columns="paymentColumns" :rows="agreement.payments" bare>
                 <template #cell-installments="{ row }">
                     {{ row.installments?.map((i: { number?: number }) => i.number).join(', ') }}
                 </template>
                 <template #cell-posting="{ row }">
-                    <StatusBadge
-                        v-if="!row.reversed_at"
-                        :label="row.financiero_synced_at ? 'Contabilizado' : (row.financiero_sync_error ? 'Error' : 'Pendiente')"
-                        :variant="row.financiero_synced_at ? 'success' : (row.financiero_sync_error ? 'danger' : 'secondary')"
-                    ></StatusBadge>
+                    <div class="flex items-center gap-1">
+                        <template v-if="postingOf(row)">
+                            <Link
+                                v-if="can('treasury.financiero_postings.view')"
+                                :href="showPosting(postingOf(row)!.id).url"
+                            >
+                                <StatusBadge :label="postingOf(row)!.status_label" :variant="postingOf(row)!.status_variant"></StatusBadge>
+                            </Link>
+                            <StatusBadge
+                                v-else
+                                :label="postingOf(row)!.status_label"
+                                :variant="postingOf(row)!.status_variant"
+                            ></StatusBadge>
+                            <ConfirmAction
+                                v-if="postingOf(row)!.retryable"
+                                permission="treasury.financiero_postings.retry"
+                                label="Reintentar"
+                                variant="primary"
+                                message="¿Enviar de nuevo este abono a Financiero? Financiero no lo registra dos veces."
+                                @confirm="retryPosting(postingOf(row)!.id)"
+                            ></ConfirmAction>
+                        </template>
+                        <StatusBadge
+                            v-else-if="!row.reversed_at"
+                            :label="row.financiero_synced_at ? 'Contabilizado' : (row.financiero_sync_error ? 'Error' : 'Pendiente')"
+                            :variant="row.financiero_synced_at ? 'success' : (row.financiero_sync_error ? 'danger' : 'secondary')"
+                        ></StatusBadge>
+                    </div>
                 </template>
                 <template #cell-status="{ row }">
                     <StatusBadge

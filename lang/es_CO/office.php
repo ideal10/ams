@@ -68,6 +68,7 @@ return [
         'failed_property_imports' => 'Importaciones de predios fallidas (últimos 30 días)',
         'unposted_forgiveness_vouchers' => 'Prescripciones sin comprobante en Financiero',
         'unposted_exemption_vouchers' => 'Exoneraciones y exentos sin comprobante en Financiero',
+        'financiero_postings_needing_attention' => 'Contabilizaciones en Financiero fallidas o por registrar a mano',
     ],
 
     'navigation' => [
@@ -85,6 +86,8 @@ return [
         'persuasive_invoices' => 'Facturas Persuasivas',
         'agreements' => 'Acuerdos de Pago',
         'agreement_installment_payments' => 'Cuotas de Acuerdo Pagadas en Línea',
+        'financiero_postings' => 'Contabilización en Financiero',
+        'taxpayer_accounts' => 'Cuentas de Contribuyentes',
         'authorized_invoices' => 'Facturas Autorizadas',
         'forgiveness' => 'Prescripciones',
         'exemptions' => 'Exoneraciones y Exentos',
@@ -131,6 +134,8 @@ return [
             'regenerate' => 'Regenerar',
             'register_payment' => 'Registrar pago de',
             'reverse_payment' => 'Reversar pago de',
+            'retry' => 'Reintentar',
+            'resolve' => 'Marcar como registradas las',
             'assign_roles' => 'Asignar roles a',
         ],
 
@@ -148,6 +153,8 @@ return [
             'agreements' => 'Acuerdos de pago',
             'electronic_payments' => 'Pagos en línea',
             'agreement_installment_payments' => 'Cuotas de acuerdo pagadas en línea',
+            'financiero_postings' => 'Contabilizaciones en Financiero',
+            'taxpayer_accounts' => 'Cuentas de contribuyentes',
             'authorized_invoices' => 'Facturas autorizadas',
             'forgiveness' => 'Prescripciones',
             'exemptions' => 'Exoneraciones y exentos',

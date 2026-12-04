@@ -99,6 +99,12 @@ class RoutePermissionMap
                 $t.'properties.agreements.payments.store' => Permission::AgreementsRegisterPayment,
                 $t.'properties.agreements.payments.reverse' => Permission::AgreementsReversePayment,
                 $t.'agreement_installment_payments.index' => Permission::AgreementInstallmentPaymentsView,
+                $t.'financiero_postings.index' => Permission::FinancieroPostingsView,
+                $t.'financiero_postings.show' => Permission::FinancieroPostingsView,
+                $t.'financiero_postings.retry' => Permission::FinancieroPostingsRetry,
+                $t.'financiero_postings.resolve' => Permission::FinancieroPostingsResolve,
+                $t.'taxpayer_accounts.index' => Permission::TaxpayerAccountsView,
+                $t.'taxpayer_accounts.show' => Permission::TaxpayerAccountsView,
             ],
 
             self::documents($t.'persuasive_invoice_generations', Permission::PersuasiveInvoiceGenerationsView, Permission::PersuasiveInvoiceGenerationsCreate, Permission::PersuasiveInvoiceGenerationsDelete, ['download_xlsx', 'download_bundle'], Permission::PersuasiveInvoiceGenerationsDownload),

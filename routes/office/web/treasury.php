@@ -93,6 +93,20 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('agreement_installment_payments', [PropertyTax\AgreementInstallmentPaymentController::class, 'index'])
             ->name('agreement_installment_payments.index');
 
+        Route::get('financiero_postings', [Treasury\FinancieroPostingController::class, 'index'])
+            ->name('financiero_postings.index');
+        Route::get('financiero_postings/{financiero_posting}', [Treasury\FinancieroPostingController::class, 'show'])
+            ->name('financiero_postings.show');
+        Route::post('financiero_postings/{financiero_posting}/retry', [Treasury\FinancieroPostingController::class, 'retry'])
+            ->name('financiero_postings.retry');
+        Route::post('financiero_postings/{financiero_posting}/resolve', [Treasury\FinancieroPostingController::class, 'resolve'])
+            ->name('financiero_postings.resolve');
+
+        Route::get('taxpayer_accounts', [Treasury\TaxpayerAccountController::class, 'index'])
+            ->name('taxpayer_accounts.index');
+        Route::get('taxpayer_accounts/{taxpayer_account}', [Treasury\TaxpayerAccountController::class, 'show'])
+            ->name('taxpayer_accounts.show');
+
         Route::resource('authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
             ->withTrashed()
             ->only(['index']);
