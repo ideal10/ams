@@ -1,5 +1,21 @@
 # Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
 
+## Status (2026-12-04)
+
+| Phase | State | Commits |
+|---|---|---|
+| 0 Safety net | Done: Playwright visual suite, 85 AMS + 35 ideal-10 pages x 3 viewports | `0e8192e4`, `f878544c`, `7b2e451e` and earlier harness commits |
+| 1 Domains | Done: `tenancy.admin_domains` / `APP_ADMIN_DOMAINS`, apex redirect, Financiero host | earlier commits on this branch |
+| 2 Data layer | Done: central migration, `app/Site/Models`, factories, `site:import-legacy` | `d9557374` |
+| 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
+| 4 Site + SSR | Next | |
+| 5-7 | Not started | |
+
+Deviations from the plan as originally written:
+- Phase 2: models are in `app/Site/Models` (log name `site_content`); route/icon-dependent helpers (`publicData`, `publicHref`) were left out and belong in Phase 4. `admin_users` only gained `locale` (no email column). The importer reads the legacy SQLite file via `--source-db`, keeps row ids, rewrites `/storage/componentes/` to `/storage/product-modules/`. Old `audit_logs` are not imported.
+- Phase 3: Inertia was already v3 in AMS (nothing to upgrade). Ziggy is fully removed (only three live `route()` calls existed; dead `pages_`/`components_` folders under `resources/js/{private,public}` still hold old `route()` calls and are unreferenced, delete them in Phase 6 with approval). Tailwind 4 installed (exact pins); `resources/css/site.css` is the Site entry, `resources/css/ideal10/components.css` holds the shared design system and `ideal10/admin-shell.css` the admin shell (to be imported by the Admin entry in Phase 5). Admin-only i18n (`lang/es.json`, `en.json`, `SetUserLocale`) is deferred to Phase 5. Bootstrap entries are unchanged (visual suite still green on desktop).
+- Phase 0: baselines are committed in `tests/Visual/__screenshots__` (24 MB, plain git; revisit Git LFS if they grow). See `docs/testing-and-verification.md` > Visual Regression.
+
 ## Context
 
 `../ideal-10.com` is a small Laravel 12 / Inertia v2 / Vue 3 / Tailwind 4 app: a server-rendered (SSR) marketing site for IDEAL.10 plus a CMS-style admin (services, clients, entities + sub-entities, product modules "componentes" with Markdown, interest links with file uploads, support phones, users, audit log, site-visit dashboard, es/en admin locale). AMS's current central Admin is a thin panel (tenants CRUD, electronic-payment settings, Financiero bridge, a stub dashboard, and a `Welcome.vue` tenant directory at `/`).
