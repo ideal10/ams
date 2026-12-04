@@ -13,6 +13,7 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Support\Facades\Process;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
@@ -59,6 +60,8 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $this->assertFileDoesNotExist($folder.'/factura-persuasiva-2.pdf');
 
         $this->assertFileExists($folder.'/bundle.pdf');
+        $this->assertTrue(Process::run(['qpdf', '--check', $folder.'/bundle.pdf'])->successful());
+        $this->assertGreaterThanOrEqual(2, (int) Process::run(['qpdf', '--show-npages', $folder.'/bundle.pdf'])->output());
         $this->assertFileExists($folder.'/bundle.zip');
         $zip = new \ZipArchive;
         $zip->open($folder.'/bundle.zip');

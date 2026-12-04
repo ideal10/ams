@@ -25,8 +25,10 @@ build produces both images:
    image's health check disabled (no web server runs there).
 4. **app** target: source, `vendor/`, supervisord, and Node 24 from Alpine's
    repository with `npm ci` for the boot build. PDFs are rendered by dompdf,
-   which needs only the `gd` extension, so the image carries no browser or
-   PDF binaries.
+   which needs only the `gd` extension, so the image carries no browser. The
+   one PDF binary is `qpdf`, which merges the persuasive invoice PDFs into
+   `bundle.pdf` (`GenerateMassPersuasiveInvoiceDocuments`) without holding
+   every input open, so large runs stay within the container's `ulimit -n`.
 
 The web server is **Caddy** bundled in FrankenPHP
 (`docker/deploy/Caddyfile`). `auto_https off` is set — TLS termination is

@@ -27,7 +27,10 @@ multi-etapa produce ambas imágenes:
 4. Target **app**: código fuente, `vendor/`, supervisord, y Node 24 del
    repositorio de Alpine con `npm ci` para el build de arranque. Los PDFs los
    genera dompdf, que solo necesita la extensión `gd`, así que la imagen no
-   lleva navegador ni binarios de PDF.
+   lleva navegador. El único binario de PDF es `qpdf`, que une los PDFs de
+   las facturas persuasivas en `bundle.pdf` (`GenerateMassPersuasiveInvoiceDocuments`)
+   sin mantener abiertos todos los archivos, de modo que las corridas grandes
+   no superan el `ulimit -n` del contenedor.
 
 El servidor web es **Caddy** empaquetado en FrankenPHP (`docker/deploy/Caddyfile`).
 `auto_https off` está configurado — la terminación TLS se espera en la capa de

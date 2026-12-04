@@ -55,14 +55,16 @@ CMD []
 
 FROM php AS app
 
-# Node 24 from Alpine's own repository, matching docker/dev and CI. Only
-# dompdf renders PDFs, and it needs nothing beyond the gd extension.
+# Node 24 from Alpine's own repository, matching docker/dev and CI. dompdf
+# renders the PDFs with nothing beyond the gd extension; qpdf merges the
+# persuasive invoice PDFs into one bundle (GenerateMassPersuasiveInvoiceDocuments).
 RUN apk add --no-cache \
     'nodejs~24' \
     npm \
     supervisor \
     mariadb-client \
     just \
+    qpdf \
     ca-certificates
 
 COPY package.json package-lock.json ./

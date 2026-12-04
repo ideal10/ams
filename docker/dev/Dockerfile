@@ -48,10 +48,11 @@ RUN curl -fsSL "https://deb.nodesource.com/setup_$NODE_VERSION.x" | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && corepack enable
 
-# MySQL client + WeasyPrint
+# MySQL client + WeasyPrint + qpdf (merges persuasive invoice PDF bundles)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     $MYSQL_CLIENT \
     weasyprint \
+    qpdf \
     && rm -rf /var/lib/apt/lists/*
 
 # Puppeteer (global) + Chromium dependencies

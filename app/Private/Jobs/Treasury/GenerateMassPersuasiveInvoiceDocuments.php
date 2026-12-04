@@ -11,9 +11,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
-use setasign\Fpdi\Fpdi;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Throwable;
 use ZipArchive;
@@ -25,6 +25,11 @@ use ZipArchive;
  * Kept apart from GenerateMassPersuasiveInvoices because rendering thousands of
  * PDFs is what exhausts the queue worker's memory; the user starts it on demand
  * once the generation has finished.
+ *
+ * The combined PDF is assembled by the external `qpdf` CLI (installed in the
+ * deploy `app` image and the dev image), which copies pages without
+ * re-rendering or wrapping them, keeps PHP memory flat regardless of bundle
+ * size, and is told not to hold every input open at once.
  */
 class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQueue
 {
@@ -32,13 +37,21 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
 
     private const RUN_TIMEOUT_SECONDS = 10800;
 
+    /**
+     * Seconds qpdf may take to merge every invoice of the run into bundle.pdf.
+     */
+    private const CONCATENATION_TIMEOUT_SECONDS = 3600;
+
     public int $timeout = self::RUN_TIMEOUT_SECONDS;
 
     public int $uniqueFor = self::RUN_TIMEOUT_SECONDS;
 
     public int $tries = 1;
 
-    public int $concatenationChunkSize = 100;
+    /**
+     * The qpdf executable; overridable so tests can exercise a missing binary.
+     */
+    public string $qpdfBinary = 'qpdf';
 
     public function __construct(
         public PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration,
@@ -134,19 +147,7 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
 
         $this->concatenatePdfs($pdfPaths, $disk->path($folder.'/bundle.pdf'));
 
-        $zipAbsolute = $disk->path($folder.'/bundle.zip');
-        $zip = new ZipArchive;
-        $openResult = $zip->open($zipAbsolute, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-
-        if ($openResult !== true) {
-            throw new RuntimeException("ZipArchive::open failed with code {$openResult}: {$zipAbsolute}");
-        }
-
-        foreach ($pdfPaths as $pdfAbsolute) {
-            $zip->addFile($pdfAbsolute, basename($pdfAbsolute));
-        }
-
-        $zip->close();
+        $this->zipPdfs($pdfPaths, $disk->path($folder.'/bundle.zip'));
 
         foreach ($pdfPaths as $pdfAbsolute) {
             $disk->delete(str_replace($disk->path(''), '', $pdfAbsolute));
@@ -168,84 +169,88 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
     }
 
     /**
-     * Concatenate PDFs page-by-page via FPDI so dompdf never renders all invoices at once.
+     * Concatenate the invoice PDFs into one file with qpdf.
      *
-     * Runs in two passes so no invoice page is ever re-imported as a page of an
-     * already-merged document:
+     * qpdf copies each page object into the output as-is, so pages are never
+     * re-rendered nor wrapped in Form XObjects, and the work happens outside
+     * PHP, so the worker's memory does not grow with the bundle. Two limits of
+     * large runs are handled explicitly:
      *
-     * 1. Source files are merged in small chunks, each chunk flushed to its own
-     *    intermediate file on disk. Each source PDF is imported exactly once here.
-     * 2. The intermediate files are merged once more into the final output, each
-     *    imported exactly once.
+     * - `--keep-files-open=n` makes qpdf open each input only while copying
+     *   from it. Its default keeps every input open below
+     *   `--keep-files-open-threshold` (200 files), which is already enough to
+     *   exhaust a low `ulimit -n`.
+     * - Paths are passed through an `@file` argument list instead of argv, so
+     *   thousands of absolute paths cannot exceed the kernel's ARG_MAX.
      *
-     * Every invoice therefore ends up nested exactly two Form XObjects deep,
-     * regardless of how many chunks it took to get there. A single long-lived
-     * Fpdi instance across all invoices, or re-feeding a chunk's own output back
-     * into itself as a source page, would otherwise (a) keep a file handle open
-     * per source PDF for the whole run, exhausting the process' file descriptor
-     * limit on large batches, (b) accumulate every page of every invoice in
-     * memory before the final Output() call, exhausting available memory, and/or
-     * (c) wrap earlier chunks' pages in one more nested transparency-group Form
-     * XObject per subsequent chunk, producing PDFs that only lenient readers
-     * (e.g. Firefox) can open.
+     * `--warning-exit-0` accepts output qpdf wrote despite recoverable input
+     * damage; any real failure exits non-zero and is rethrown with qpdf's
+     * stderr so `failed()` stores an actionable message.
      *
      * @param  string[]  $pdfPaths
      */
     private function concatenatePdfs(array $pdfPaths, string $outputPath): void
     {
-        $chunkPaths = [];
-        $chunkIndex = 0;
+        $argumentsPath = $outputPath.'.qpdf-arguments';
 
-        foreach (array_chunk($pdfPaths, $this->concatenationChunkSize) as $chunk) {
-            $chunkIndex++;
-            $fpdi = new Fpdi;
+        file_put_contents($argumentsPath, implode("\n", [
+            '--empty',
+            '--keep-files-open=n',
+            '--warning-exit-0',
+            '--pages',
+            ...$pdfPaths,
+            '--',
+            $outputPath,
+        ])."\n");
 
-            foreach ($chunk as $pdfPath) {
-                $this->importPdfPages($fpdi, $pdfPath);
-            }
-
-            $chunkOutput = $outputPath.'.part'.$chunkIndex;
-            $fpdi->Output($chunkOutput, 'F');
-            unset($fpdi);
-
-            $chunkPaths[] = $chunkOutput;
-            gc_collect_cycles();
+        try {
+            $result = Process::timeout(self::CONCATENATION_TIMEOUT_SECONDS)
+                ->run([$this->qpdfBinary, '@'.$argumentsPath]);
+        } finally {
+            @unlink($argumentsPath);
         }
 
-        if (count($chunkPaths) === 1) {
-            rename($chunkPaths[0], $outputPath);
+        if ($result->failed()) {
+            @unlink($outputPath);
 
-            return;
-        }
+            $errorOutput = trim($result->errorOutput()) ?: trim($result->output()) ?: 'sin salida de error';
+            $hint = $result->exitCode() === 127 ? ' ¿Está instalado qpdf?' : '';
 
-        $fpdi = new Fpdi;
-
-        foreach ($chunkPaths as $chunkPath) {
-            $this->importPdfPages($fpdi, $chunkPath);
-        }
-
-        $fpdi->Output($outputPath, 'F');
-        unset($fpdi);
-
-        foreach ($chunkPaths as $chunkPath) {
-            unlink($chunkPath);
+            throw new RuntimeException(sprintf(
+                'No se pudo unir %d PDFs en %s con qpdf (código de salida %s):%s %s',
+                count($pdfPaths),
+                basename($outputPath),
+                $result->exitCode() ?? 'desconocido',
+                $hint,
+                $errorOutput,
+            ));
         }
     }
 
-    private function importPdfPages(Fpdi $fpdi, string $pdfPath): void
+    /**
+     * Zip the individual invoice PDFs.
+     *
+     * `addFile` only records the path: libzip opens each source when `close()`
+     * writes the archive and releases it before the next, so the number of
+     * open descriptors does not grow with the number of files.
+     *
+     * @param  string[]  $pdfPaths
+     */
+    private function zipPdfs(array $pdfPaths, string $zipPath): void
     {
-        $pageCount = $fpdi->setSourceFile($pdfPath);
+        $zip = new ZipArchive;
+        $openResult = $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
-        for ($page = 1; $page <= $pageCount; $page++) {
-            $template = $fpdi->importPage($page);
-            $size = $fpdi->getTemplateSize($template);
+        if ($openResult !== true) {
+            throw new RuntimeException("ZipArchive::open failed with code {$openResult}: {$zipPath}");
+        }
 
-            $fpdi->AddPage(
-                ($size['width'] > $size['height']) ? 'L' : 'P',
-                [$size['width'], $size['height']]
-            );
+        foreach ($pdfPaths as $pdfPath) {
+            $zip->addFile($pdfPath, basename($pdfPath));
+        }
 
-            $fpdi->useTemplate($template);
+        if (! $zip->close()) {
+            throw new RuntimeException("ZipArchive::close failed ({$zip->getStatusString()}): {$zipPath}");
         }
     }
 }
