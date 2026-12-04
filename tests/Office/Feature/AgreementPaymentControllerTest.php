@@ -2,7 +2,10 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
@@ -185,7 +188,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
         $this->assertSame('2026-10-21', $payment->paid_on->toDateString());
         $this->assertSame('Abono de prueba', $payment->concept);
         $this->assertSame([], $payment->settled_years);
-        Queue::assertPushed(PostAgreementPaymentVoucher::class, fn (PostAgreementPaymentVoucher $job) => ! $job->reversal && $job->payment->is($payment));
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->operation === FinancieroPostingOperation::VOUCHER && $job->posting->postable_id === $payment->id);
     }
 
     public function test_store_requires_a_bank_account_when_paying_by_bank(): void
@@ -246,11 +249,11 @@ class AgreementPaymentControllerTest extends TenantTestCase
         Queue::fake();
 
         $payment = AgreementPayment::record($this->agreement, [$this->installmentOne->id => 500]);
-        $payment->forceFill(['financiero_synced_at' => now()])->save();
+        FinancieroPosting::query()->update(['status' => FinancieroPostingStatus::POSTED]);
 
         $payment->reverse();
 
-        Queue::assertPushed(PostAgreementPaymentVoucher::class, fn (PostAgreementPaymentVoucher $job) => $job->reversal);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL);
     }
 
     public function test_reversing_a_payment_that_never_reached_financiero_queues_nothing_extra(): void

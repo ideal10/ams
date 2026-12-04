@@ -2,7 +2,9 @@
 
 namespace Tests\Office\Unit;
 
-use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
@@ -139,9 +141,10 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
         $payment = AgreementPayment::record($this->agreement, [$installments[0]->id => 600], syncToFinanciero: false);
         $payment->reverse();
 
-        PostAgreementPaymentVoucher::dispatchSync($payment);
+        $posting = app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
 
         Http::assertNothingSent();
+        $this->assertSame(FinancieroPostingStatus::SKIPPED, $posting->fresh()->status);
     }
 
     public function test_the_service_throws_when_financiero_rejects_the_call(): void

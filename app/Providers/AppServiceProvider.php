@@ -21,6 +21,8 @@ use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
 use App\Office\Models\Treasury\FiscalUnit;
 use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\FiscalUnitValue;
@@ -155,6 +157,8 @@ class AppServiceProvider extends ServiceProvider
             'entity_level' => EntityLevel::class,
             'entity_setting' => EntitySetting::class,
             'exemption' => Exemption::class,
+            'financiero_posting' => FinancieroPosting::class,
+            'financiero_posting_attempt' => FinancieroPostingAttempt::class,
             'financiero_service_principal' => FinancieroServicePrincipal::class,
             'financiero_service_token' => FinancieroServiceToken::class,
             'fiscal_unit' => FiscalUnit::class,

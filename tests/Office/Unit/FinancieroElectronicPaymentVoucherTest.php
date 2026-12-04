@@ -3,7 +3,9 @@
 namespace Tests\Office\Unit;
 
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
@@ -179,36 +181,36 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         });
     }
 
-    public function test_job_records_a_successful_post(): void
+    public function test_posting_records_a_successful_post_on_the_payment(): void
     {
         Http::fake(['*' => Http::response(['ok' => true])]);
         $payment = $this->succeededInvoicePayment();
 
-        PostElectronicPaymentVoucher::dispatchSync($payment);
+        app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
 
-        $entry = collect($payment->fresh()->service_data)->firstWhere('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION);
+        $entry = collect($payment->fresh()->service_data)->firstWhere('action', ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION);
         $this->assertTrue($entry['data']['posted']);
     }
 
-    public function test_job_records_a_failure_without_failing_a_synchronous_caller(): void
+    public function test_posting_records_a_failure_without_failing_a_synchronous_caller(): void
     {
         Http::fake(['*' => Http::response(null, 500)]);
         $payment = $this->succeededInvoicePayment();
 
-        PostElectronicPaymentVoucher::dispatchSync($payment);
+        app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
 
-        $entry = collect($payment->fresh()->service_data)->firstWhere('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION);
+        $entry = collect($payment->fresh()->service_data)->firstWhere('action', ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION);
         $this->assertFalse($entry['data']['posted']);
         $this->assertNotEmpty($entry['data']['error']);
     }
 
-    public function test_job_does_nothing_for_a_payment_that_is_no_longer_succeeded(): void
+    public function test_posting_skips_a_payment_that_is_no_longer_succeeded(): void
     {
         Http::fake();
         $payment = $this->succeededInvoicePayment();
         $payment->forceFill(['status' => TransactionStatus::CANCELLED])->save();
 
-        PostElectronicPaymentVoucher::dispatchSync($payment);
+        app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
 
         Http::assertNothingSent();
     }
@@ -227,7 +229,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'payable_type' => (new IcaPayment)->getMorphClass(),
         ]);
 
-        $this->assertTrue(app(FinancieroElectronicPaymentVoucher::class)->post($payment));
+        $this->assertSame(48136, app(FinancieroElectronicPaymentVoucher::class)->post($payment)['id_recibos']);
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'ica-electronic-payment-voucher')
             && $request['electronic_payment_id'] === $payment->id

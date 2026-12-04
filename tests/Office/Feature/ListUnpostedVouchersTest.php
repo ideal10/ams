@@ -3,7 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
@@ -39,7 +39,7 @@ class ListUnpostedVouchersTest extends TenantTestCase
             ->assertExitCode(1);
 
         tenancy()->initialize($this->tenant);
-        $unposted->insertServiceData(PostElectronicPaymentVoucher::SERVICE_DATA_ACTION, ['posted' => true]);
+        $unposted->insertServiceData(ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION, ['posted' => true]);
         $unposted->save();
 
         $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])->assertExitCode(0);

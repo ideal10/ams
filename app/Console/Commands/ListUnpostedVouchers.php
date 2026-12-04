@@ -3,18 +3,27 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Lists what still has to reach Financiero's Contabilidad: postings that
+ * failed, wait for a manual booking or are stuck, and succeeded electronic
+ * payments from before the posting log that never got their voucher (or got
+ * one and then stopped being succeeded).
+ */
 class ListUnpostedVouchers extends Command
 {
     protected $signature = 'treasury:list-unposted-vouchers
         {--tenant= : Only inspect the given tenant ID (defaults to all active tenants)}';
 
-    protected $description = 'List succeeded electronic payments whose Financiero voucher was never accepted, and payments that left SUCCEEDED after one was posted';
+    protected $description = 'List Financiero postings that failed, wait for a manual booking or are stuck, and older electronic payments whose voucher never went out';
 
     public function handle(): int
     {
@@ -28,40 +37,66 @@ class ListUnpostedVouchers extends Command
             tenancy()->initialize($tenant);
 
             try {
-                ElectronicPayment::query()->with('payable')->lazy()->each(function (ElectronicPayment $payment) use ($tenant, &$rows) {
-                    if (! FinancieroElectronicPaymentVoucher::supports($payment->payable)) {
-                        return;
-                    }
+                FinancieroPosting::query()
+                    ->where(fn ($query) => $query->needingAttention()->orWhere(fn ($query) => $query->stalled()))
+                    ->orderBy('created_at')
+                    ->lazy()
+                    ->each(function (FinancieroPosting $posting) use ($tenant, &$rows): void {
+                        $rows[] = [
+                            $tenant->id,
+                            class_basename(Model::getActualClassNameForMorph($posting->postable_type)).' '.$posting->postable_id,
+                            $posting->operation->value,
+                            $posting->status->value.($posting->last_error ? ': '.$posting->last_error : ''),
+                        ];
+                    });
 
-                    $posted = $this->voucherWasPosted($payment);
-                    $succeeded = $payment->status === TransactionStatus::SUCCEEDED;
-
-                    if ($succeeded && ! $posted) {
-                        $rows[] = [$tenant->id, $payment->id, $payment->status->value, 'voucher not posted'];
-                    } elseif (! $succeeded && $posted) {
-                        $rows[] = [$tenant->id, $payment->id, $payment->status->value, 'voucher posted but payment no longer succeeded (needs reversal)'];
-                    }
-                });
+                $this->legacyElectronicPayments($tenant, $rows);
             } finally {
                 tenancy()->end();
             }
         }
 
         if ($rows === []) {
-            $this->info('Every succeeded electronic payment has its Financiero voucher.');
+            $this->info('Everything owed to Financiero has been booked.');
 
             return self::SUCCESS;
         }
 
-        $this->table(['Tenant', 'Electronic payment', 'Status', 'Problem'], $rows);
+        $this->table(['Tenant', 'Document', 'Operation', 'Problem'], $rows);
 
         return self::FAILURE;
     }
 
-    private function voucherWasPosted(ElectronicPayment $payment): bool
+    /**
+     * Electronic payments with no posting at all, judged by the voucher
+     * attempts kept in their service data.
+     *
+     * @param  list<array<int, string>>  $rows
+     */
+    private function legacyElectronicPayments(Tenant $tenant, array &$rows): void
     {
-        return collect($payment->service_data ?? [])
-            ->where('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION)
-            ->contains(fn (array $entry) => ($entry['data']['posted'] ?? false) === true);
+        ElectronicPayment::query()
+            ->with('payable')
+            ->whereNotIn('id', FinancieroPosting::query()
+                ->where('postable_type', (new ElectronicPayment)->getMorphClass())
+                ->select('postable_id'))
+            ->lazy()
+            ->each(function (ElectronicPayment $payment) use ($tenant, &$rows): void {
+                if (! FinancieroElectronicPaymentVoucher::supports($payment->payable)) {
+                    return;
+                }
+
+                $posted = collect($payment->service_data ?? [])
+                    ->where('action', ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION)
+                    ->contains(fn (array $entry) => ($entry['data']['posted'] ?? false) === true);
+                $succeeded = $payment->status === TransactionStatus::SUCCEEDED;
+                $document = 'ElectronicPayment '.$payment->id;
+
+                if ($succeeded && ! $posted) {
+                    $rows[] = [$tenant->id, $document, FinancieroPostingOperation::VOUCHER->value, 'voucher not posted'];
+                } elseif (! $succeeded && $posted) {
+                    $rows[] = [$tenant->id, $document, FinancieroPostingOperation::VOUCHER->value, 'voucher posted but payment no longer succeeded (needs reversal)'];
+                }
+            });
     }
 }

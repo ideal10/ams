@@ -4,8 +4,10 @@ namespace App\Office\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
-use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\OfficeUser;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
@@ -139,7 +141,7 @@ class AgreementPayment extends Model
             }
 
             if ($syncToFinanciero) {
-                PostAgreementPaymentVoucher::dispatch($payment)->afterCommit();
+                app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
             }
 
             return $payment;
@@ -179,10 +181,25 @@ class AgreementPayment extends Model
             app(PaymentReconciliationService::class)->markUnpaid($agreement);
         }
 
-        // Payments never sent to Financiero (historical backfill, or reversed before the post ran) have nothing to undo there.
-        if ($this->financiero_synced_at !== null || $this->financiero_sync_error !== null) {
-            PostAgreementPaymentVoucher::dispatch($this, reversal: true)->afterCommit();
+        if ($this->voucherMayHaveReachedFinanciero()) {
+            app(FinancieroPostingRecorder::class)->queue($this, FinancieroPostingOperation::VOUCHER_REVERSAL);
         }
+    }
+
+    /**
+     * Payments never sent to Financiero (historical backfill, or reversed
+     * before their voucher went out) have nothing to undo there. Payments
+     * from before the posting log are judged by their own sync columns.
+     */
+    private function voucherMayHaveReachedFinanciero(): bool
+    {
+        $voucher = app(FinancieroPostingRecorder::class)->latest($this, FinancieroPostingOperation::VOUCHER);
+
+        if ($voucher === null) {
+            return $this->financiero_synced_at !== null || $this->financiero_sync_error !== null;
+        }
+
+        return in_array($voucher->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true);
     }
 
     /**

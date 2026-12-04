@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Office\Services\Treasury\Financiero\Handlers;
+
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Services\Financiero\Treasury\FinancieroExemptionVoucher;
+use App\Office\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
+use Throwable;
+
+/**
+ * A forgiveness's or an exemption's voucher and its reversal.
+ */
+class SettlementVoucherHandler implements FinancieroPostingHandler
+{
+    public function supports(FinancieroPosting $posting): bool
+    {
+        return in_array($posting->postable_type, [(new Forgiveness)->getMorphClass(), (new Exemption)->getMorphClass()], true);
+    }
+
+    public function send(FinancieroPosting $posting): ?array
+    {
+        $document = $posting->loadPostable();
+
+        // A document annulled before its voucher went out has nothing to post; its reversal posting covers any partial post.
+        if (! ($document instanceof Forgiveness || $document instanceof Exemption)
+            || ($posting->operation === FinancieroPostingOperation::VOUCHER && $document->isAnnulled())) {
+            return null;
+        }
+
+        $voucher = $document instanceof Forgiveness
+            ? app(FinancieroForgivenessVoucher::class)
+            : app(FinancieroExemptionVoucher::class);
+
+        return $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL
+            ? $voucher->reverse($document)
+            : $voucher->post($document);
+    }
+
+    public function recordOutcome(FinancieroPosting $posting, ?array $response, ?Throwable $error): void
+    {
+        $document = $posting->loadPostable();
+
+        if (! ($document instanceof Forgiveness || $document instanceof Exemption)) {
+            return;
+        }
+
+        if ($error !== null) {
+            $document->forceFill(['financiero_sync_error' => $error->getMessage()])->saveQuietly();
+
+            return;
+        }
+
+        $document->forceFill([
+            'financiero_voucher_number' => $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL
+                ? $document->financiero_voucher_number
+                : ($response['numerotipo'] ?? $document->financiero_voucher_number),
+            'financiero_synced_at' => now(),
+            'financiero_sync_error' => null,
+        ])->saveQuietly();
+    }
+}

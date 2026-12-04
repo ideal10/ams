@@ -4,11 +4,13 @@ namespace App\Office\Services\Treasury;
 
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
-use App\Office\Jobs\Treasury\PostSettlementVoucher;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
@@ -34,6 +36,7 @@ class PropertyTaxSettlementDocumentService
         protected PropertyTaxCalculationService $calculation_service,
         protected PropertyRecordSettlementService $settlement_service,
         protected PropertyTaxStatuteOfLimitations $statute_of_limitations,
+        protected FinancieroPostingRecorder $postings,
     ) {}
 
     /**
@@ -115,23 +118,33 @@ class PropertyTaxSettlementDocumentService
 
     public function annul(Forgiveness|Exemption $document): void
     {
-        $annulled = DB::transaction(function () use ($document): bool {
-            $annulled = $document->annul();
-
-            if ($annulled) {
-                $this->settlement_service->unsettle($document);
+        DB::transaction(function () use ($document): void {
+            if (! $document->annul()) {
+                return;
             }
 
-            return $annulled;
+            $this->settlement_service->unsettle($document);
+
+            if ($this->voucherMayHaveReachedFinanciero($document)) {
+                $this->postings->queue($document, FinancieroPostingOperation::VOUCHER_REVERSAL);
+            }
         });
+    }
 
-        if (! $annulled) {
-            return;
+    /**
+     * Documents never sent to Financiero (imported, or annulled before their
+     * voucher went out) have nothing to undo there. Documents from before the
+     * posting log are judged by their own sync columns.
+     */
+    private function voucherMayHaveReachedFinanciero(Forgiveness|Exemption $document): bool
+    {
+        $voucher = $this->postings->latest($document, FinancieroPostingOperation::VOUCHER);
+
+        if ($voucher === null) {
+            return $document->financiero_synced_at !== null || $document->financiero_sync_error !== null;
         }
 
-        if ($document->financiero_synced_at !== null || $document->financiero_sync_error !== null) {
-            PostSettlementVoucher::dispatch($document, reversal: true)->afterCommit();
-        }
+        return in_array($voucher->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true);
     }
 
     /**
@@ -149,9 +162,9 @@ class PropertyTaxSettlementDocumentService
 
             $document->reinstate();
             $this->settlement_service->settle($document, $property, $years);
-        });
 
-        PostSettlementVoucher::dispatch($document)->afterCommit();
+            $this->postings->queue($document, FinancieroPostingOperation::VOUCHER);
+        });
     }
 
     /**
@@ -206,6 +219,8 @@ class PropertyTaxSettlementDocumentService
                 $settled->assessments()->attach($assessments);
                 $this->settlement_service->settle($settled, $property, $years, $now);
 
+                $this->postings->queue($settled, FinancieroPostingOperation::VOUCHER);
+
                 return $settled;
             });
         } catch (Throwable $e) {
@@ -213,8 +228,6 @@ class PropertyTaxSettlementDocumentService
 
             throw $e;
         }
-
-        PostSettlementVoucher::dispatch($settled)->afterCommit();
 
         return $settled;
     }

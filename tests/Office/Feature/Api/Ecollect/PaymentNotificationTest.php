@@ -5,7 +5,7 @@ namespace Tests\Office\Feature\Api\Ecollect;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
-use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaPayment;
@@ -292,7 +292,7 @@ class PaymentNotificationTest extends TenantTestCase
             'payable_id' => $ica->id,
             'status' => TransactionStatus::SUCCEEDED->value,
         ]);
-        Queue::assertPushed(PostElectronicPaymentVoucher::class);
+        Queue::assertPushed(ProcessFinancieroPosting::class);
     }
 
     public function test_ica_notification_with_the_wrong_amount_is_rejected(): void

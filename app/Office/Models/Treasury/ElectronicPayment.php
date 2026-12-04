@@ -5,10 +5,13 @@ namespace App\Office\Models\Treasury;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -107,13 +110,25 @@ class ElectronicPayment extends Model
 
             $service = app(PaymentReconciliationService::class);
 
+            $postings = app(FinancieroPostingRecorder::class);
+
             if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
                 $service->markPaid($this->payable);
-                PostElectronicPaymentVoucher::dispatch($this)->afterCommit();
+
+                if (FinancieroElectronicPaymentVoucher::supports($this->payable)) {
+                    $postings->queue($this, FinancieroPostingOperation::VOUCHER);
+                }
             } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
                 $service->markUnpaid($this->payable);
 
-                Log::warning('Electronic payment left SUCCEEDED; its Financiero voucher is not reversed.', [
+                // Financiero has no reversal endpoint for these vouchers: staff undo it by hand.
+                $voucher = $postings->latest($this, FinancieroPostingOperation::VOUCHER);
+
+                if (in_array($voucher?->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true)) {
+                    $postings->manual($this, 'reversal', ['status' => $status->value]);
+                }
+
+                Log::warning('Electronic payment left SUCCEEDED; its Financiero voucher must be reversed by hand.', [
                     'electronic_payment_id' => $this->id,
                 ]);
             }

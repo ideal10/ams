@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Office\Services\Treasury\Financiero\Handlers;
+
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
+use Throwable;
+
+/**
+ * An agreement payment's (abono's) voucher and its reversal.
+ */
+class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
+{
+    public function __construct(private FinancieroAgreementPaymentVoucher $voucher) {}
+
+    public function supports(FinancieroPosting $posting): bool
+    {
+        return $posting->postable_type === (new AgreementPayment)->getMorphClass();
+    }
+
+    public function send(FinancieroPosting $posting): ?array
+    {
+        $payment = $posting->loadPostable();
+
+        // A payment reversed before its voucher went out has nothing to post; its reversal posting covers any partial post.
+        if (! $payment instanceof AgreementPayment
+            || ($posting->operation === FinancieroPostingOperation::VOUCHER && $payment->reversed_at !== null)) {
+            return null;
+        }
+
+        return $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL
+            ? $this->voucher->reverse($payment)
+            : $this->voucher->post($payment);
+    }
+
+    public function recordOutcome(FinancieroPosting $posting, ?array $response, ?Throwable $error): void
+    {
+        $payment = $posting->loadPostable();
+
+        if (! $payment instanceof AgreementPayment) {
+            return;
+        }
+
+        if ($error !== null) {
+            $payment->forceFill(['financiero_sync_error' => $error->getMessage()])->saveQuietly();
+
+            return;
+        }
+
+        $payment->forceFill([
+            'financiero_receipt_ids' => $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL ? null : ($response['id_recibos'] ?? []),
+            'financiero_synced_at' => now(),
+            'financiero_sync_error' => null,
+        ])->saveQuietly();
+    }
+}

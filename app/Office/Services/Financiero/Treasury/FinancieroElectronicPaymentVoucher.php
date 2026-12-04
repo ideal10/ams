@@ -23,7 +23,7 @@ use Money\Money;
  * references an existing Financiero record, this payload is self-contained:
  * Financiero has nothing to look up by legacy ID for an AMS-originated payment.
  *
- * Failures throw so the caller (`PostElectronicPaymentVoucher`) can retry and
+ * Failures throw so the caller (`ProcessFinancieroPosting`) can retry and
  * record them; the citizen's payment confirmation never waits on this.
  */
 class FinancieroElectronicPaymentVoucher
@@ -37,16 +37,16 @@ class FinancieroElectronicPaymentVoucher
     }
 
     /**
-     * @return bool false when the payable type has no voucher, true once Financiero accepted it
+     * @return array<string, mixed>|null null when the payable type has no voucher, Financiero's answer once it accepted it
      *
      * @throws RequestException
      */
-    public function post(ElectronicPayment $payment): bool
+    public function post(ElectronicPayment $payment): ?array
     {
         $payable = $payment->payable;
 
         if (! self::supports($payable)) {
-            return false;
+            return null;
         }
 
         if ($payable instanceof IcaPayment) {
@@ -54,12 +54,10 @@ class FinancieroElectronicPaymentVoucher
 
             $payable->forceFill(['financiero_receipt_id' => $response['id_recibos'] ?? null])->save();
 
-            return true;
+            return $response;
         }
 
-        app(FinancieroApiClient::class)->post('/electronic-payment-voucher', $this->buildPayload($payment, $payable));
-
-        return true;
+        return app(FinancieroApiClient::class)->post('/electronic-payment-voucher', $this->buildPayload($payment, $payable));
     }
 
     /**
