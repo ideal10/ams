@@ -5,6 +5,8 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\OfficeUser;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
@@ -76,6 +78,10 @@ class PaymentReceipt extends Model
 
             app(PaymentReconciliationService::class)->markPaid($payable);
 
+            // Financiero booked the cash receipt before telling AMS: the ledger records it, nothing is sent back.
+            $transaction = app(DocumentLedger::class)->recordPayment($receipt, $payable, $receipt->amount, $receipt->created_at, $officeUserId);
+            app(FinancieroPostingRecorder::class)->external($receipt, ['financiero_receipt_number' => $financieroReceiptNumber], $transaction);
+
             return $receipt;
         });
     }
@@ -90,5 +96,6 @@ class PaymentReceipt extends Model
         $this->save();
 
         app(PaymentReconciliationService::class)->markUnpaid($this->payable);
+        app(DocumentLedger::class)->reversePayment($this);
     }
 }

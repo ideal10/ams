@@ -12,6 +12,7 @@ use App\Office\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Office\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Office\Services\Treasury\EcollectAgentReference;
 use App\Office\Services\Treasury\ElectronicPaymentService;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -227,6 +228,9 @@ class PaymentNotificationController extends Controller
         ]));
         $payment->save();
 
+        // Financiero has no endpoint to book it: staff do, from the postings screen's list.
+        app(FinancieroPostingRecorder::class)->manual($payment, 'booking', ['external_reference' => $externalReference]);
+
         return 'SUCCESS';
     }
 
@@ -269,6 +273,9 @@ class PaymentNotificationController extends Controller
             'id_recaudo', 'tercero', 'date', 'year', 'concept', 'total',
         ]));
         $payment->save();
+
+        // Financiero has no endpoint to book it: staff do, from the postings screen's list.
+        app(FinancieroPostingRecorder::class)->manual($payment, 'booking', ['external_reference' => $externalReference]);
 
         return 'SUCCESS';
     }

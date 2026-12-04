@@ -11,6 +11,7 @@ use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
@@ -37,6 +38,7 @@ class PropertyTaxSettlementDocumentService
         protected PropertyRecordSettlementService $settlement_service,
         protected PropertyTaxStatuteOfLimitations $statute_of_limitations,
         protected FinancieroPostingRecorder $postings,
+        protected DocumentLedger $ledger,
     ) {}
 
     /**
@@ -124,6 +126,7 @@ class PropertyTaxSettlementDocumentService
             }
 
             $this->settlement_service->unsettle($document);
+            $this->ledger->reverseSettlement($document);
 
             if ($this->voucherMayHaveReachedFinanciero($document)) {
                 $this->postings->queue($document, FinancieroPostingOperation::VOUCHER_REVERSAL);
@@ -163,7 +166,8 @@ class PropertyTaxSettlementDocumentService
             $document->reinstate();
             $this->settlement_service->settle($document, $property, $years);
 
-            $this->postings->queue($document, FinancieroPostingOperation::VOUCHER);
+            $transaction = $this->ledger->recordSettlement($document, $property, $document->assessments()->get());
+            $this->postings->queue($document, FinancieroPostingOperation::VOUCHER, $transaction);
         });
     }
 
@@ -219,7 +223,8 @@ class PropertyTaxSettlementDocumentService
                 $settled->assessments()->attach($assessments);
                 $this->settlement_service->settle($settled, $property, $years, $now);
 
-                $this->postings->queue($settled, FinancieroPostingOperation::VOUCHER);
+                $transaction = $this->ledger->recordSettlement($settled, $property, $assessments);
+                $this->postings->queue($settled, FinancieroPostingOperation::VOUCHER, $transaction);
 
                 return $settled;
             });

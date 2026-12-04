@@ -18,6 +18,9 @@ use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
+use App\Office\Enums\Treasury\Ledger\TransactionKind;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Ledger\Transaction;
 use Tests\TenantTestCase;
 
 class ForgivenessControllerTest extends TenantTestCase
@@ -215,6 +218,14 @@ class ForgivenessControllerTest extends TenantTestCase
         $this->assertNotNull($this->property->records()->inYear(2026)->first()->paid_at);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'forgiveness-voucher-reversal')
             && $request['forgiveness_consecutive'] === $forgiveness->consecutive);
+        $this->assertSame(
+            ['charge', 'settlement', 'reversal', 'reversal'],
+            Transaction::orderBy('consecutive')->get()->map(fn (Transaction $transaction) => $transaction->kind->value)->all(),
+        );
+        $this->assertSame(
+            ['voucher' => 'posted', 'voucher_reversal' => 'posted'],
+            FinancieroPosting::orderBy('created_at')->get()->mapWithKeys(fn (FinancieroPosting $posting) => [$posting->operation->value => $posting->status->value])->all(),
+        );
     }
 
     public function test_restoring_settles_the_years_again(): void
@@ -227,6 +238,8 @@ class ForgivenessControllerTest extends TenantTestCase
 
         $this->assertDatabaseHas('property_tax_forgiveness', ['id' => $forgiveness->id, 'annulled_at' => null]);
         $this->assertSame([2026], $this->outstandingYears());
+        $this->assertSame(2, Transaction::where('kind', TransactionKind::SETTLEMENT)->count());
+        $this->assertSame(3, FinancieroPosting::count());
     }
 
     public function test_restoring_is_blocked_once_a_year_was_paid_meanwhile(): void

@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -114,12 +115,14 @@ class ElectronicPayment extends Model
 
             if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
                 $service->markPaid($this->payable);
+                $transaction = app(DocumentLedger::class)->recordPayment($this, $this->payable, $this->amount, $this->processed_at);
 
                 if (FinancieroElectronicPaymentVoucher::supports($this->payable)) {
-                    $postings->queue($this, FinancieroPostingOperation::VOUCHER);
+                    $postings->queue($this, FinancieroPostingOperation::VOUCHER, $transaction);
                 }
             } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
                 $service->markUnpaid($this->payable);
+                app(DocumentLedger::class)->reversePayment($this);
 
                 // Financiero has no reversal endpoint for these vouchers: staff undo it by hand.
                 $voucher = $postings->latest($this, FinancieroPostingOperation::VOUCHER);
