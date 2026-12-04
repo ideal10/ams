@@ -345,7 +345,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $this->assertStringContainsString('111 y OTROS,', $html);
     }
 
-    public function test_the_certificate_pdf_keeps_the_default_page_margins_for_its_inline_header_and_fixed_footer(): void
+    public function test_the_certificate_pdf_repeats_the_document_header_and_footer_on_every_page(): void
     {
         $property = PropertyFactory::new()->create();
         $certificate = ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
@@ -361,8 +361,10 @@ class ClearanceCertificateControllerTest extends TenantTestCase
             'signer_title' => null,
         ])->render();
 
-        $this->assertStringNotContainsString('@page', $html);
-        $this->assertDoesNotMatchRegularExpression('/footer\s*\{[^}]*bottom:\s*-/', $html);
+        $this->assertStringContainsString('class="doc-header"', $html);
+        $this->assertStringContainsString('class="doc-footer"', $html);
+        $this->assertStringContainsString('<meta name="pdf-page-numbers"', $html);
+        $this->assertStringContainsString('CERTIFICADO DE PAZ Y SALVO PREDIAL', mb_strtoupper($html));
     }
 
     public function test_the_certificate_pdf_omits_the_owners_note_for_a_single_owner(): void
