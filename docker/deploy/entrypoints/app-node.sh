@@ -13,5 +13,7 @@ php artisan wayfinder:generate
 npm run build
 
 export QUEUE_WORKERS="${QUEUE_WORKERS:-1}"
+export QUEUE_MEMORY_LIMIT="${QUEUE_MEMORY_LIMIT:-2G}"
+export QUEUE_TRIES="${QUEUE_TRIES:-3}"
 
 exec supervisord -c /etc/supervisord.conf

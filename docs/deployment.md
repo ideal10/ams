@@ -127,6 +127,8 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 |---|---|---|
 | `RUN_MIGRATIONS` | schedule | `true` runs `migrate --force` and `tenants:migrate --force` before the scheduler starts. Never set it on app nodes. |
 | `QUEUE_WORKERS` | app | Queue worker processes per replica, default `1` |
+| `QUEUE_MEMORY_LIMIT` | app | PHP `memory_limit` for each queue worker, default `2G` |
+| `QUEUE_TRIES` | app | `queue:work --tries` for jobs without their own `$tries`, default `3` |
 
 ### Frontend (read by the boot build)
 

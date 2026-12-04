@@ -48,6 +48,8 @@ services:
         environment:
             <<: *ams-environment
             QUEUE_WORKERS: ${QUEUE_WORKERS:-1}
+            QUEUE_MEMORY_LIMIT: ${QUEUE_MEMORY_LIMIT:-2G}
+            QUEUE_TRIES: ${QUEUE_TRIES:-3}
         deploy:
             replicas: ${APP_REPLICAS:-2}
         volumes:

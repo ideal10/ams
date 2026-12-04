@@ -130,6 +130,8 @@ de la app corre `php artisan config:cache` al arrancar usando estos valores.
 |---|---|---|
 | `RUN_MIGRATIONS` | schedule | `true` corre `migrate --force` y `tenants:migrate --force` antes de iniciar el scheduler. Nunca en nodos app. |
 | `QUEUE_WORKERS` | app | Procesos worker de colas por réplica, por defecto `1` |
+| `QUEUE_MEMORY_LIMIT` | app | `memory_limit` de PHP para cada worker de colas, por defecto `2G` |
+| `QUEUE_TRIES` | app | `queue:work --tries` para jobs sin `$tries` propio, por defecto `3` |
 
 ### Frontend (leídas por el build al arrancar)
 
