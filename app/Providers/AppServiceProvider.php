@@ -73,6 +73,7 @@ use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Pennant\Feature;
@@ -102,6 +103,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (app()->environment('visual') && config('app.visual_frozen_now')) {
+            Carbon::setTestNow(config('app.visual_frozen_now'));
+        }
+
         Model::preventSilentlyDiscardingAttributes(app()->isLocal() || app()->runningUnitTests());
 
         TenantFeature::define();

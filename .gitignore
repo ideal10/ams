@@ -21,3 +21,10 @@ _ide_helper_models.php
 /resources/js/actions/
 /resources/js/routes/
 /resources/js/wayfinder/
+!.env.visual
+
+# Visual regression suite
+/tests/Visual/.auth
+/tests/Visual/.results
+/tests/Visual/.report
+/tests/Visual/.fixtures.json

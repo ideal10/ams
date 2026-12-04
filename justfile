@@ -91,6 +91,28 @@ pint:
 tinker:
     {{sail}} tinker
 
+# --- Visual regression (Playwright) ------------------------------------
+
+# Build the frontend with the visual environment (.env.visual)
+visual-build:
+    set -a; . ./.env.visual; set +a; npm run build
+
+# Recreate the visual databases with deterministic data
+visual-prepare:
+    tests/Visual/prepare.sh
+
+# Serve the app with the visual environment on :8123 (keep running)
+visual-serve:
+    tests/Visual/serve.sh
+
+# Compare every page with its baseline in the pinned Playwright container, e.g. `just visual --project=mobile`
+visual *args:
+    tests/Visual/run.sh {{args}}
+
+# Accept the current rendering as the new baselines (commit the changed PNGs deliberately)
+visual-update *args:
+    tests/Visual/run.sh --update-snapshots {{args}}
+
 # --- Interactive dev utilities (docker/dev/bin) ----------------------------
 
 # Dev wizard menu (docker/dev/bin/dev): setup, tenants, bridge, Financiero

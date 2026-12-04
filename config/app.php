@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Facade;
+use Milon\Barcode\Facades\DNS1DFacade;
+use Milon\Barcode\Facades\DNS2DFacade;
 
 return [
 
@@ -86,6 +88,11 @@ return [
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'es'),
 
+    /*
+     * Fixed clock for the visual-regression suite (APP_ENV=visual only).
+     */
+    'visual_frozen_now' => env('VISUAL_FROZEN_NOW'),
+
     'faker_locale' => env('APP_FAKER_LOCALE', 'es_CO'),
 
     /*
@@ -139,8 +146,8 @@ return [
     */
 
     'aliases' => Facade::defaultAliases()->merge([
-        'DNS1D' => Milon\Barcode\Facades\DNS1DFacade::class,
-        'DNS2D' => Milon\Barcode\Facades\DNS2DFacade::class,
+        'DNS1D' => DNS1DFacade::class,
+        'DNS2D' => DNS2DFacade::class,
     ])->toArray(),
 
 ];

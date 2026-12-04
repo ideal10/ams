@@ -172,6 +172,29 @@ For frontend changes:
 - verify text and table columns fit expected Spanish UI;
 - verify Counter pages do not show staff/admin controls.
 
+## Visual Regression
+
+`tests/Visual` holds a Playwright suite that screenshots every Admin, Private
+and Public page at 1440, 768 and 390 px and compares it with the committed
+baselines in `tests/Visual/__screenshots__`. It is separate from PHPUnit and is
+the guard for the Bootstrap to Tailwind conversion.
+
+- `just visual-build` builds assets, `just visual-prepare` recreates the
+  `ams_visual` and `tenant_visual` databases (fixed faker seed, sequential ULIDs,
+  frozen clock from `.env.visual`), and `just visual-serve` serves the app on
+  `:8123` with `APP_ENV=visual`.
+- `just visual` runs Playwright in the pinned `mcr.microsoft.com/playwright`
+  container (host network), so fonts and rendering match local and CI. External
+  requests such as Google Fonts are blocked.
+- `just visual-update` accepts the current rendering; commit the changed PNGs
+  deliberately and only when the visual change is intended.
+- Add a page to `tests/Visual/support/pages.ts`. Paths may use `{property}`-style
+  placeholders resolved from `tests/Visual/.fixtures.json`, written by
+  `VisualSeeder`.
+- Not covered yet: screens that need Financiero or legacy data (payroll sheet
+  creation) or debug mode (calculation debug), and records that have no factory
+  (invoices, agreements, assessments), which show their empty states.
+
 ## Backend Verification Commands
 
 Useful commands:
