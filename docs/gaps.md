@@ -332,7 +332,7 @@ created through `PropertyTaxSettlementDocumentService::createForgiveness()`:
 - Estatuto Tributario art. 817 is enforced (`PropertyTaxStatuteOfLimitations`): a year
   prescribes five years after its statute's `interest_start_month`, and only prescribed years
   can be forgiven.
-- Voucher: type 18, one line per year and concept, posted by the queued `PostSettlementVoucher`
+- Voucher: type 18, one line per year and concept, posted through the Financiero posting log (formerly the queued `PostSettlementVoucher`)
   job through `api/forgiveness-vouchers.php` (reversal: `api/forgiveness-voucher-reversal.php`).
 
 The dead `PrescripcionController`/`ContabilidadPrescripcion`/`pages_/Prescripcions` carry-over
@@ -386,6 +386,13 @@ turns v0.1's `pagado` prescribed years into settled ones.
 - **Wompi: CLOSED.** `WompiElectronicPaymentService::updateTransaction()` verifies the event checksum locally, matches the reference to the payment and maps the status. Both gateways now also compare the reported amount with the payment before marking it paid (2026-10-08), and `ElectronicPayment::updateStatus()` re-reads the stored status under a row lock so duplicate notifications settle once. Tests: `tests/Office/Unit/ElectronicPaymentServiceTest.php`.
 
 ---
+
+### Electronic payment reversals (2026-12-04)
+
+An electronic payment that leaves `SUCCEEDED` after its voucher was sent still has no
+Financiero endpoint to undo it. It is no longer silent: the ledger reverses the payment and a
+`manual_required` posting asks staff to reverse it in Financiero and mark it as booked
+(`financiero-bridge.md`, "Posting log").
 
 ### PARTIAL — eCollect ERP Agent for ICA (2026-10-14)
 
@@ -562,8 +569,8 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   earlier "refuses an `administrative_charge`" behavior is gone. **It has only been exercised against a scratch schema
   built from the old code's column usage, not a real Financiero database**: run it
   against a staging Financiero and compare the entries before relying on it. AMS
-  posts it from the queued `PostElectronicPaymentVoucher` job;
-  `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
+  posts it through the Financiero posting log (`financiero-bridge.md`, "Posting log"), which
+  staff can retry; `treasury:list-unposted-vouchers` lists the postings that never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
   not finished): `PayrollSheetController` (`PrescripcionController` and
   `ContabilidadPrescripcion` were deleted 2026-10-25).
@@ -1123,7 +1130,7 @@ password and **cannot log in** until one is set.
 
 ---
 
-## 12. Debt Ledger — No Central Record of How Debt Ends (OPEN, 2026-10-25)
+## 12. Debt Ledger — No Central Record of How Debt Ends (PARTIAL, 2026-12-04)
 
 **Gap:** a fiscal year's debt ends in several places that nothing ties together:
 `property_records.paid_at` (cash-desk receipts, eCollect/Wompi payments, a fully paid
@@ -1146,6 +1153,15 @@ receipt, payment, agreement payment, forgiveness, exemption or adjustment, date,
 `paid_at`/`settled_at` and the outstanding balance derived from it, and the debt calculation
 reading the balance instead of the flags. Out of scope of the 2026-10-25 settlement work, which
 deliberately kept `settled_by` as the single extra flag so the ledger can replace both later.
+
+**Update 2026-12-04 — PARTIAL.** The treasury ledger exists (`treasury-property-tax.md`,
+"Treasury Ledger"): taxpayer accounts per tax, append-only transactions with signed lines per
+year and concept, ET art. 804 imputation, balances in favor. Agreements, abonos, electronic
+payments, cash-desk receipts and settlements all write it, and agreements show their progress
+per concept from it. **Still open:** the debt calculation reads `paid_at`/`settled_by`, not the
+ledger; adjustments after a recalculation have no writer or screen; the flags and the legacy
+`financiero_*` columns are still written. Next step: compare the ledger with the flags on real
+tenants after `treasury:backfill-agreement-ledger`, then move the calculation onto it.
 
 ---
 

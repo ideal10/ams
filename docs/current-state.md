@@ -162,6 +162,10 @@ Active Office Treasury routes (under prefix `office.treasury.`):
   show + activeToggle; Statute/RateFilter/RateCap/RateSetting additionally
   expose a `.debug` endpoint for previewing evaluation against sample input.
 
+- `financiero_postings.*` (index, show, retry, resolve) and
+  `taxpayer_accounts.*` (index, show) — the Financiero posting log and the
+  treasury ledger accounts.
+
 `update_igac.index` now redirects to the v0.2 property mutations editor
 (`treasury.property_mutations.*`, see `treasury-property-tax.md`).
 `predial_igac_updates.index` (embedded by Financiero's IGAC import and update
@@ -342,6 +346,11 @@ Current Office backend contains:
 - Treasury calculation services;
 - Agreement/payment-plan models (`Agreement`, `AgreementInstallment`,
   `AgreementPayment`) — see `gaps.md` §7;
+- the treasury ledger (`Models/Treasury/Ledger`, `Services/Treasury/Ledger`)
+  and the Financiero posting log (`Models/Treasury/Financiero`,
+  `Services/Treasury/Financiero`, `ProcessFinancieroPosting`) — see
+  `treasury-property-tax.md` "Treasury Ledger" and `financiero-bridge.md`
+  "Posting log";
 - a Financiero API bridge subtree (`app/Office/Http/Controllers/Api/Financiero/`)
   — JSON controllers consumed by financiero, not by AMS's own Vue pages; see
   "Financiero Bridge" above.

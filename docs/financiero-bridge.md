@@ -98,12 +98,65 @@ iframe so staff don't need two separate UIs during the migration.
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
 
+### Posting log
+
+Every booking AMS owes Contabilidad is a row in `financiero_postings`
+(`FinancieroPosting`), written in the same database transaction as the
+payment or document it books (an outbox), so a lost job never loses it. Each
+posting has an operation (`voucher`, `voucher_reversal`, `manual_booking`), a
+status and a unique `idempotency_key` (`{morph}:{id}:{operation}:{cycle}`; the
+cycle counts earlier voucher/reversal rounds of the same document, so a
+restored settlement books again).
+
+| Status | Meaning |
+|---|---|
+| `pending`, `processing` | queued or being sent |
+| `posted` | Financiero answered; `financiero_reference` keeps what it returned |
+| `failed` | the last attempt failed; `last_error` says why |
+| `skipped` | nothing to send (a payable Financiero has no voucher for) |
+| `external` | already booked in Financiero (a cash-desk receipt, an abono recorded from Financiero) |
+| `manual_required` | Financiero has no endpoint; staff book it by hand (ERP Agent `03`/`04`, an electronic payment leaving `SUCCEEDED`) |
+| `resolved` | booked by hand and confirmed in AMS |
+
+`ProcessFinancieroPosting` sends a posting: it claims the row under a lock,
+records a `financiero_posting_attempts` row (who triggered it, the outcome,
+the error or response) and delegates to a handler
+(`AgreementPaymentVoucherHandler`, `SettlementVoucherHandler`,
+`ElectronicPaymentVoucherHandler`). The handlers call the same Financiero
+services with the same payloads as before, and still write the legacy
+`financiero_*` columns and the electronic payment `financiero_voucher`
+service data entry, so the existing badges keep working. Financiero is
+idempotent on the same document keys, so resending after an unclear failure
+never books twice.
+
+- `tries` 5, backoff 30 s, 2 min, 10 min, 30 min; a posting left `failed`
+  stays visible.
+- `treasury:dispatch-stalled-postings` (every 15 minutes, on one server)
+  re-dispatches `pending` postings whose job was lost and `processing` ones
+  stuck for more than 15 minutes.
+- `treasury:list-unposted-vouchers` lists the postings needing attention or
+  stalled, plus legacy electronic payments that have no posting.
+- `treasury:backfill-financiero-postings [--tenant=]` creates postings for
+  documents booked before the log, from the legacy columns and service data
+  (idempotent).
+- Tesorería → Contabilización en Financiero lists the postings
+  (`treasury.financiero_postings.view`). A failed or stalled posting can be
+  sent again (`treasury.financiero_postings.retry`); a manual one can be
+  marked as booked, with its Financiero reference and a note
+  (`treasury.financiero_postings.resolve`). The dashboard counts the postings
+  needing attention. The agreement screen's "Contabilidad" column shows each
+  abono's posting with the same retry action.
+
+The old `PostAgreementPaymentVoucher`, `PostSettlementVoucher` and
+`PostElectronicPaymentVoucher` jobs remain only as deprecated shims that queue
+a posting, so jobs already queued at deploy time still run.
+
 ### Agreement payments (abonos)
 
 AMS owns payment agreements (`Agreement`, `AgreementInstallment`,
 `AgreementPayment`); Financiero keeps the accounting. Recording an abono in
-the AMS screen queues `PostAgreementPaymentVoucher`, which calls
-`FinancieroAgreementPaymentVoucher` (two narrow endpoints, both idempotent on
+the AMS screen queues a `voucher` posting (see "Posting log"), whose handler
+calls `FinancieroAgreementPaymentVoucher` (two narrow endpoints, both idempotent on
 the AMS payment `consecutive`):
 
 - `POST api/agreement-payment-voucher.php` — stage 1: comprobante type 34,
@@ -124,10 +177,11 @@ the AMS payment `consecutive`):
 
 Payments that reach AMS through `api/…/agreement-payments` (the bridge used by
 Financiero's retired abono pages) and the DFU backfill are created with
-`syncToFinanciero: false`: their books already exist in Financiero. The outcome
-of each post is stored on the payment (`financiero_synced_at`,
-`financiero_receipt_ids`, `financiero_sync_error`) and shown as the
-"Contabilidad" badge on the agreement screen.
+`syncToFinanciero: false`: their books already exist in Financiero, so their
+posting is `external`. The outcome of each post is kept on the posting and
+still mirrored on the payment (`financiero_synced_at`,
+`financiero_receipt_ids`, `financiero_sync_error`). A reversal is queued when
+the abono's voucher posting is posted, failed or in flight, as before.
 
 Deploy order: Financiero first (the endpoints), then AMS.
 

@@ -680,16 +680,18 @@ voucher 18) and `Exemption` (`ExemptionKind::EXONERATION`, voucher 32, or
   outstanding and not on a pending invoice or live agreement;
 - annulling reopens only the years that document settled and
   queues the voucher reversal; restoring re-checks the years;
-- the voucher is posted per year and concept by the queued
-  `PostSettlementVoucher` job.
+- the voucher is posted per year and concept through the Financiero posting
+  log (`financiero-bridge.md`, "Posting log"); the ledger charges the years
+  and settles them under the document, and an annulment reverses both.
 
 Estatuto Tributario art. 817 applies to forgiveness only and is mandatory:
 `PropertyTaxStatuteOfLimitations` considers a year prescribed five years after
 its statute's `interest_start_month` (January 1 when unset), and a forgiveness
 can only include prescribed years.
 
-Payments and settlements are still separate flags; `gaps.md` §12 tracks the
-centralized debt ledger meant to replace them.
+Payments and settlements are still the flags the debt calculation reads; the
+treasury ledger (below) records the same events alongside them, and
+`gaps.md` §12 tracks moving the calculation onto it.
 
 ### Property Mutations (Cancela / Inscribe)
 
@@ -750,6 +752,62 @@ mass-generated invoices as official liquidation acts under `/notificaciones`
 (search + single/batch PDF download), replacing the v0.1
 `NotificacionesController` that read the externally populated
 `facturas_masivas` table.
+
+## Treasury Ledger
+
+AMS keeps its own record of what each taxpayer owes and paid, before (and
+independently of) what Financiero's Contabilidad books. Contabilidad only
+learns that an amount was paid; the ledger records what that amount paid for,
+per fiscal year and concept, including partial payments and balances in favor.
+
+- **Accounts** (`TaxpayerAccount`, `taxpayer_accounts`) are keyed by taxpayer
+  identification and tax (`TaxType`: `property_tax`, `ica`).
+  `TaxpayerAccountResolver` picks the property's main owner as of the fiscal
+  year, falling back to `predio:{cadastral_code}` when the property has no
+  owner.
+- **Transactions** (`Ledger\Transaction`, `treasury_transactions`) are
+  append-only: `charge`, `payment`, `settlement`, `reversal`. Every one points
+  at its source document (morph `source`). A correction is a reversal whose
+  lines negate the original (`reverses_transaction_id`); nothing is updated.
+- **Lines** (`TransactionLine`) carry the property, record, fiscal year,
+  concept (`LedgerConcept`) and a signed amount: positive is owed, negative
+  reduces the debt. An account's balance is the sum of its lines; a negative
+  balance is in the taxpayer's favor (`credit_balance` lines).
+- **Imputation** follows Estatuto Tributario art. 804 (`ImputationAllocator`):
+  oldest year first (the administrative charge, which has no year, before
+  all); within a year, charges, then interest, then capital. What exceeds
+  the open items becomes `credit_balance`.
+- **Idempotency:** `TreasuryLedger` is the only writer. A transaction's
+  `idempotency_key` is its source, kind and how many earlier transactions of
+  that source and kind were reversed, so recording the same event twice
+  returns the first transaction, while recording it after a reversal (a
+  restored settlement) writes a new one.
+
+What writes it:
+
+| Event | Ledger |
+|---|---|
+| Agreement made | `AgreementLedger::charge` — the frozen assessments, net of discounts |
+| Abono recorded / reversed | `AgreementLedger::recordPayment` (split over what the agreement still owes) / `reversePayment` |
+| Agreement annulled | the agreement's charge is reversed |
+| Electronic payment settles an invoice, authorized invoice or ICA installment / leaves `SUCCEEDED` | `DocumentLedger::recordPayment` (charge + payment under the payment) / `reversePayment` |
+| Cash-desk receipt recorded / reversed | `DocumentLedger::recordPayment` / `reversePayment` |
+| Forgiveness or exemption created / annulled / restored | `DocumentLedger::recordSettlement` / `reverseSettlement` |
+
+ICA installments are one `ica` line each: Financiero holds the liquidation and
+reports no breakdown AMS can trust per installment.
+
+The agreement screen shows the per-year, per-concept progress
+(`AgreementLedger::progress`): charged, paid and outstanding. Staff with
+`treasury.taxpayer_accounts.view` see each account (Tesorería → Cuentas de
+contribuyentes): its balance, what is owed per year and concept, and every
+transaction.
+
+The ledger runs **alongside** `paid_at` / `settled_by`: the debt calculation
+still reads the flags. Agreements made before the ledger are brought up to
+date by `treasury:backfill-agreement-ledger [--tenant=]` (idempotent; it
+charges each agreement and replays its abonos in order), and also lazily the
+first time one of their abonos is recorded.
 
 ## Electronic Payment Services
 
@@ -882,8 +940,9 @@ overridden) is an ICA installment instead of a property tax invoice.
   year, and the interest is the one fixed when the liquidation was made.
 - On a verified notification AMS saves the `IcaPayment` snapshot
   (`ica_payments`, unique per liquidation and installment) and an
-  `ElectronicPayment`; settling it queues `PostElectronicPaymentVoucher`,
-  which posts the cash receipt through
+  `ElectronicPayment`; settling it records the installment on the
+  taxpayer's ICA ledger account and queues a `voucher` posting, which posts
+  the cash receipt through
   `FinancieroIcaLiquidation::postVoucher()`
   (`POST /ica-electronic-payment-voucher`). Financiero recomputes the
   installment, refuses a different amount or an installment that is no
