@@ -117,6 +117,7 @@ trait AuditsChanges
             str_contains(static::class, '\\Treasury\\') => 'treasury',
             str_contains(static::class, '\\HumanResources\\') => 'human_resources',
             str_contains(static::class, '\\Admin\\'), static::class === Tenant::class => 'settings',
+            str_contains(static::class, '\\Site\\') => 'site_content',
             default => 'access',
         };
     }

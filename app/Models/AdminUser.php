@@ -16,6 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $name
  * @property string $username
  * @property string $password
+ * @property string $locale
  * @property CarbonInterface|null $last_login_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -30,6 +31,7 @@ class AdminUser extends Authenticatable
         'name',
         'username',
         'password',
+        'locale',
     ];
 
     protected $hidden = [

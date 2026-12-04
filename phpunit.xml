@@ -25,6 +25,13 @@
         <testsuite name="Counter-Feature">
             <directory>tests/Counter/Feature</directory>
         </testsuite>
+
+        <testsuite name="Site-Unit">
+            <directory>tests/Site/Unit</directory>
+        </testsuite>
+        <testsuite name="Site-Feature">
+            <directory>tests/Site/Feature</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
