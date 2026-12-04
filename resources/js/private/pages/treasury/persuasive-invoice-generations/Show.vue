@@ -29,15 +29,20 @@ const isGenerating = computed(() => generation.state === 'pending' || generation
 const isRenderingDocuments = computed(() => generation.documents_state === 'pending' || generation.documents_state === 'processing');
 const isRunning = computed(() => isGenerating.value || isRenderingDocuments.value);
 const hasFinished = computed(() => generation.state === 'completed' || generation.state === 'completed_with_errors');
-const canGenerateDocuments = computed(() => hasFinished.value && !isRenderingDocuments.value && (generation.total_count ?? 0) > 0);
+const invoiceCount = computed(() => generation.persuasive_invoices_count ?? 0);
+const canGenerateDocuments = computed(() => hasFinished.value && !isRenderingDocuments.value && invoiceCount.value > 0);
 const hasDocuments = computed(() => generation.documents_state === 'completed' || generation.documents_state === 'completed_with_errors');
 const documentsProgressPercent = computed(() => {
-    if (!generation.total_count) {
+    if (!invoiceCount.value) {
         return 0;
     }
 
-    return Math.round(((generation.documents_processed_count ?? 0) / generation.total_count) * 100);
+    return Math.round(((generation.documents_processed_count ?? 0) / invoiceCount.value) * 100);
 });
+// Every invoice is rendered; the job is now merging them into the combined PDF and ZIP.
+const isBundlingDocuments = computed(
+    () => generation.documents_state === 'processing' && invoiceCount.value > 0 && (generation.documents_processed_count ?? 0) >= invoiceCount.value,
+);
 const errorCount = computed(() => (generation.log_entries ?? []).filter((entry) => entry.type === 'error').length);
 
 const { start: startPolling, stop: stopPolling } = usePoll(5000, { only: ['generation'] }, { autoStart: isRunning.value });
@@ -159,8 +164,8 @@ const { can } = usePermissions();
 
         <div v-if="generation.documents_state === 'processing'" class="mb-3">
             <div class="d-flex justify-content-between mb-1">
-                <small class="text-muted">Generando PDFs...</small>
-                <small class="text-muted">{{ generation.documents_processed_count }} / {{ generation.total_count }}</small>
+                <small class="text-muted">{{ isBundlingDocuments ? 'Uniendo PDFs en el archivo combinado y el ZIP...' : 'Generando PDFs...' }}</small>
+                <small class="text-muted">{{ generation.documents_processed_count }} / {{ invoiceCount }}</small>
             </div>
             <div class="progress">
                 <div
@@ -169,7 +174,7 @@ const { can } = usePermissions();
                     :style="{ width: documentsProgressPercent + '%' }"
                     :aria-valuenow="generation.documents_processed_count"
                     :aria-valuemin="0"
-                    :aria-valuemax="generation.total_count"
+                    :aria-valuemax="invoiceCount"
                 >
                     {{ documentsProgressPercent }}%
                 </div>

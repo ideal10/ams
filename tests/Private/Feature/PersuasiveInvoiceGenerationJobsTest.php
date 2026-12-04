@@ -132,6 +132,19 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $this->assertNull($generation->refresh()->documents_exception);
     }
 
+    public function test_show_sends_the_invoice_count_the_documents_progress_is_measured_against(): void
+    {
+        $user = PrivateUserFactory::new()->create();
+        // Ten candidate properties, of which only one produced an invoice.
+        $generation = $this->finishedGenerationWithInvoice(['total_count' => 10]);
+
+        $this->actingAs($user, 'private')
+            ->get(route('private.treasury.persuasive_invoice_generations.show', $generation))
+            ->assertInertia(fn ($page) => $page
+                ->where('generation.total_count', 10)
+                ->where('generation.persuasive_invoices_count', 1));
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */

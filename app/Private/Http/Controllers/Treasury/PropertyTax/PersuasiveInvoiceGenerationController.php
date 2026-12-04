@@ -63,7 +63,10 @@ class PersuasiveInvoiceGenerationController extends Controller
     public function show(PersuasiveInvoiceGeneration $persuasiveInvoiceGeneration): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
-            'generation' => $persuasiveInvoiceGeneration,
+            // The PDF run renders one file per invoice, so its progress is
+            // measured against the invoice count, not total_count (every
+            // candidate property, including skipped ones).
+            'generation' => $persuasiveInvoiceGeneration->loadCount('persuasiveInvoices'),
             'property_types' => $persuasiveInvoiceGeneration->propertyTypes(),
         ]);
     }

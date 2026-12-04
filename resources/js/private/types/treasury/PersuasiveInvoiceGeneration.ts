@@ -28,6 +28,7 @@ export type PersuasiveInvoiceGeneration = {
     processed_count?: number;
     documents_state?: PersuasiveInvoiceGenerationState | null;
     documents_processed_count?: number;
+    persuasive_invoices_count?: number;
     documents_exception?: string | null;
     log_entries?: Array<MassGenerationLogEntry> | null;
 } & Timestamps & SoftDeletes;
