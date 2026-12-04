@@ -191,6 +191,12 @@ the guard for the Bootstrap to Tailwind conversion.
 - Add a page to `tests/Visual/support/pages.ts`. Paths may use `{property}`-style
   placeholders resolved from `tests/Visual/.fixtures.json`, written by
   `VisualSeeder`.
+- `ideal10*` specs capture the standalone ideal-10.com app (the target the
+  ported Site and Admin must match) from a scratch clone pinned to commit
+  `e49be02`: `just visual-ideal10-prepare`, then `just visual-ideal10-serve`.
+  Baselines are named `ideal10-{site,auth,admin}-*`.
+- Re-run the prepare recipes before each comparison: signing in writes audit
+  rows, so the audit pages only match on a freshly seeded database.
 - Not covered yet: screens that need Financiero or legacy data (payroll sheet
   creation) or debug mode (calculation debug), and records that have no factory
   (invoices, agreements, assessments), which show their empty states.

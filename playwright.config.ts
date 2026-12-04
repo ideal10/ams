@@ -7,6 +7,7 @@ import { defineConfig } from "@playwright/test";
  * identical locally and in CI.
  */
 const port = process.env.VISUAL_PORT ?? "8123";
+const ideal10Port = process.env.IDEAL10_PORT ?? "8124";
 
 /*
  * The app builds absolute URLs from its domains without a port, so the browser
@@ -16,6 +17,8 @@ const port = process.env.VISUAL_PORT ?? "8123";
 export const hosts = {
     central: "http://localhost",
     tenant: "http://visual.localhost",
+    // Scratch checkout of ideal-10.com (tests/Visual/ideal10), the target the ported Site and Admin must match.
+    ideal10: "http://ideal10.localhost",
 };
 
 const viewports = {
@@ -50,7 +53,7 @@ export default defineConfig({
         serviceWorkers: "block",
         launchOptions: {
             args: [
-                `--host-resolver-rules=MAP localhost 127.0.0.1:${port}, MAP visual.localhost 127.0.0.1:${port}`,
+                `--host-resolver-rules=MAP localhost 127.0.0.1:${port}, MAP visual.localhost 127.0.0.1:${port}, MAP ideal10.localhost 127.0.0.1:${ideal10Port}`,
             ],
         },
     },

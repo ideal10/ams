@@ -33,3 +33,14 @@ setup("public sign-in", async ({ page }) => {
         .context()
         .storageState({ path: "tests/Visual/.auth/public.json" });
 });
+
+setup("ideal-10.com admin sign-in", async ({ page }) => {
+    await page.goto(`${hosts.ideal10}/login`);
+    await page.fill("#login", "admin");
+    await page.fill("#password", "password");
+    await page.click("button[type=submit]");
+    await expect(page).not.toHaveURL(/\/login/);
+    await page
+        .context()
+        .storageState({ path: "tests/Visual/.auth/ideal10.json" });
+});

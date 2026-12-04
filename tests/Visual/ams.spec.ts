@@ -13,7 +13,7 @@ for (const entry of pages) {
         test(entry.name, async ({ page }) => {
             // External requests (web fonts, analytics) are not deterministic: render with the container's fonts.
             await page.route(
-                /^https?:\/\/(?!localhost|visual\.localhost)/,
+                /^https?:\/\/(?!localhost|visual\.localhost|ideal10\.localhost)/,
                 (route) => route.abort(),
             );
 
