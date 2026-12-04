@@ -10,6 +10,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -160,11 +161,28 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
         ]);
     }
 
+    /**
+     * A MaxAttemptsExceededException here means a previous attempt's worker
+     * died without reporting anything (PHP fatal errors are reported by
+     * FailRunningJobOnFatalError instead), so say that rather than the
+     * misleading "attempted too many times".
+     */
     public function failed(Throwable $exception): void
     {
-        $this->persuasiveInvoiceGeneration->update([
+        $batch = $this->persuasiveInvoiceGeneration->refresh();
+
+        $message = $exception instanceof MaxAttemptsExceededException
+            ? sprintf(
+                'El proceso que generaba los documentos terminó abruptamente tras procesar %d de %d facturas, '
+                .'sin reportar un error (por ejemplo, el sistema operativo lo detuvo por falta de memoria o el servidor se reinició).',
+                $batch->documents_processed_count ?? 0,
+                $batch->persuasiveInvoices()->count(),
+            )
+            : $exception->getMessage();
+
+        $batch->update([
             'documents_state' => 'failed',
-            'documents_exception' => $exception->getMessage(),
+            'documents_exception' => $message,
         ]);
     }
 

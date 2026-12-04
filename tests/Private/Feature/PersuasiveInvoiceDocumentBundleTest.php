@@ -13,6 +13,7 @@ use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Process;
 use Tests\TenantTestCase;
 
@@ -97,6 +98,21 @@ class PersuasiveInvoiceDocumentBundleTest extends TenantTestCase
         $this->assertEquals('failed', $generation->documents_state);
         $this->assertEquals('boom', $generation->documents_exception);
         $this->assertEquals('completed', $generation->state);
+    }
+
+    public function test_documents_job_failed_explains_a_worker_that_died_mid_run(): void
+    {
+        $generation = $this->generateTwoInvoices();
+        $generation->update(['documents_state' => 'processing', 'documents_processed_count' => 1]);
+
+        (new GenerateMassPersuasiveInvoiceDocuments($generation))->failed(
+            new MaxAttemptsExceededException('App\\Jobs\\Example has been attempted too many times.'),
+        );
+
+        $generation->refresh();
+        $this->assertEquals('failed', $generation->documents_state);
+        $this->assertStringContainsString('terminó abruptamente tras procesar 1 de 2 facturas', $generation->documents_exception);
+        $this->assertStringNotContainsString('attempted too many times', $generation->documents_exception);
     }
 
     private function generateTwoInvoices(): PersuasiveInvoiceGeneration
