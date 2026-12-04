@@ -20,8 +20,6 @@
 --}}
 @php
     use App\Private\Support\Money\MoneyFactory;
-
-    $priorYearsFromYear = $invoice->generation?->from_year;
 @endphp
 <table class="body-table">
     <tr>
@@ -69,7 +67,7 @@
             <td class="fs-0 fw-bold" style="white-space: nowrap;">${{ number_format($grand_total, 0, thousands_separator: '.') }}</td>
         </tr>
 
-        @if($invoice->prior_years_amount !== null && $priorYearsFromYear !== null)
+        @if($invoice->prior_years_amount !== null)
             <tr>
                 <td class="fs-s-1 fw-bold" colspan="7">
                     CARTERA FACTURACIONES ANTERIORES

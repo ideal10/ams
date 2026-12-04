@@ -68,6 +68,8 @@
     $amountColumns = ['tax', 'tax_interest', 'environmental', 'environmental_interest', 'fire', 'fire_interest'];
     $grandTotal = $whole($invoice->amount);
     $priorYearsFromYear = $invoice->generation?->from_year;
+    $priorYearsLabel = 'IMPUESTO PREDIAL UNIFICADO VIGENCIAS ANTERIORES'
+        .($priorYearsFromYear !== null ? ' (FACTURACIÓN '.($priorYearsFromYear - 2).'-'.($priorYearsFromYear - 1).')' : '');
 
     // Amount columns fit nine digits at the regular size; anything larger is set smaller instead of overprinting its neighbours.
     $largestAmount = max([$grandTotal, ...$rows->flatMap(fn (array $row) => array_map(fn (string $column) => abs($row[$column]), [...$amountColumns, 'total']))->all(), ...array_map(fn (string $column) => abs($rows->sum($column)), $amountColumns)]);
@@ -141,10 +143,10 @@
             @endforeach
             <td class="ipu-amount"><strong>{{ $formatted($grandTotal) }}</strong></td>
         </tr>
-        @if($invoice->prior_years_amount !== null && $priorYearsFromYear !== null)
+        @if($invoice->prior_years_amount !== null)
             <tr>
                 <td colspan="9">
-                    <strong>IMPUESTO PREDIAL UNIFICADO VIGENCIAS ANTERIORES (FACTURACIÓN {{ $priorYearsFromYear - 2 }}-{{ $priorYearsFromYear - 1 }})</strong>
+                    <strong>{{ $priorYearsLabel }}</strong>
                 </td>
                 <td class="ipu-amount"><strong>{{ $formatted($whole($invoice->prior_years_amount)) }}</strong></td>
             </tr>

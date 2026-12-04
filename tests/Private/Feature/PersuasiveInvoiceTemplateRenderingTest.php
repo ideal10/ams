@@ -320,15 +320,46 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $this->assertStringContainsString('$100', $html);
     }
 
-    public function test_prior_years_row_is_hidden_when_the_generation_year_is_unknown(): void
+    public function test_prior_years_row_shows_without_a_generation_year(): void
     {
-        // Manual invoices carry no generation at all, so there's nothing to
-        // derive the "previous generation" billing years from.
+        // Manual invoices carry no generation; the row's label cites no years,
+        // so the collapsed total still prints.
         $invoice = $this->makeInvoiceWithPriorYearsDebt(batch: null);
 
         $html = $this->renderInvoice($invoice);
 
-        $this->assertStringNotContainsString('CARTERA FACTURACIONES ANTERIORES', $html);
+        $this->assertStringContainsString('CARTERA FACTURACIONES ANTERIORES', $html);
+        $this->assertStringContainsString('$100', $html);
+    }
+
+    public function test_ipu_prior_years_row_shows_without_a_generation_year(): void
+    {
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $data = $this->wordSampleInvoice();
+        $data['invoice']->prior_years_amount = MoneyFactory::fromDecimalString('1234567');
+
+        $html = view('pdf.treasury.property-tax.PersuasiveInvoice', [
+            ...$data,
+            'documentSettings' => new DocumentSetting,
+        ])->render();
+
+        $this->assertStringContainsString('<strong>IMPUESTO PREDIAL UNIFICADO VIGENCIAS ANTERIORES</strong>', $html);
+        $this->assertStringContainsString('1,234,567', $html);
+    }
+
+    public function test_ipu_prior_years_row_cites_the_previous_billing_years_of_the_generation(): void
+    {
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $data = $this->wordSampleInvoice();
+        $data['invoice']->prior_years_amount = MoneyFactory::fromDecimalString('1234567');
+        $data['invoice']->setRelation('generation', new PersuasiveInvoiceGeneration(['from_year' => 2026]));
+
+        $html = view('pdf.treasury.property-tax.PersuasiveInvoice', [
+            ...$data,
+            'documentSettings' => new DocumentSetting,
+        ])->render();
+
+        $this->assertStringContainsString('IMPUESTO PREDIAL UNIFICADO VIGENCIAS ANTERIORES (FACTURACIÓN 2024-2025)', $html);
     }
 
     /**

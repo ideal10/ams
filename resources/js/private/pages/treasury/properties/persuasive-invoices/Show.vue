@@ -68,8 +68,10 @@ const { property, persuasiveInvoice } = defineProps<{
                     <div class="card-header">Años Anteriores</div>
                     <div class="card-body">
                         <dl class="row mb-0">
-                            <dt class="col-sm-5">Vigencias</dt>
-                            <dd class="col-sm-7">{{ persuasiveInvoice.prior_years_from }} – {{ persuasiveInvoice.prior_years_to }}</dd>
+                            <template v-if="persuasiveInvoice.prior_years_from && persuasiveInvoice.prior_years_to">
+                                <dt class="col-sm-5">Vigencias</dt>
+                                <dd class="col-sm-7">{{ persuasiveInvoice.prior_years_from }} – {{ persuasiveInvoice.prior_years_to }}</dd>
+                            </template>
                             <dt class="col-sm-5">Total</dt>
                             <dd class="col-sm-7 fw-bold">{{ formatCurrency(persuasiveInvoice.prior_years_amount) }}</dd>
                         </dl>
