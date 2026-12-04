@@ -523,27 +523,55 @@ Test coverage lives at `tests/Office/Unit/PropertyTaxDocumentGenerationTest.php`
 Add cases there when introducing a new tax document type or changing payload
 shape.
 
-### PDF Templates (v0.1 Look)
+### PDF Templates (Document Kit)
 
-The citizen/staff-facing PDF documents keep the official v0.1 visual design.
-Shared building blocks live in `resources/views/pdf/treasury/partials/`:
+Since 2026-12 every Treasury PDF except the persuasive invoices (and the
+public legal notifications built from them) uses the document design
+introduced by financiero commit `81422ebd` (`App\Pdf\Palette`, `App\Pdf\Issuer`,
+`TransferCertificatePdf`), ported to dompdf as the Blade partials in
+`resources/views/pdf/document/`:
 
-- `styles` — the v0.1 CSS (light-blue `#b5d8fc` banners, bordered tables,
-  fixed footer, "anulado" watermark, barcode sizing);
-- `tenant-header` / `tenant-footer` — logo + name/NIT/entity header table and
-  the address/timestamps/IP/page-number footer;
-- `liquidation-table` — the wide row-per-vigencia table. Row values are read
+- `styles`: the interface palette (header fill `#d0fae5`, header text
+  `#006045`, stripes `#f0fdf4`, borders `#e2e8f0`, text `#1e293b`, muted
+  `#64748b`), the `@page` margins, and the `doc-*` classes (fields, summary
+  boxes, striped tables with a repeated `thead`, totals row, notes, badges,
+  "anulado" watermark, cut line). It also carries
+  `<meta name="pdf-page-numbers">`, which makes `App\Services\Pdf\DomPdfDriver`
+  stamp "Página X de Y" on every page after rendering (CSS
+  `counter(pages)` always renders 0 in dompdf).
+- `header`: a fixed header repeated on every page, with the logo
+  (`TreasuryLogoHelper`), the issuer (`App\Services\Pdf\DocumentIssuer` → name,
+  NIT, entity), the document title, and a pastel panel of label/value rows.
+  Pass `inline => true` for documents stacked in one PDF (`InvoiceBundle`).
+- `footer`: the issuer's contact lines and the elaboration / print
+  timestamps and IP.
+- `liquidation-table`: the wide row-per-vigencia table. Row values are read
   directly from `Assessment` / `AssessmentDetail` accessors
   (`property_detail`, `fire_department_detail`, `environmental_detail`,
   `street_lighting_detail`, `net_amount`, `surcharge_interest`); the
   conditional-column flags and column totals come from
   `App\Office\Helpers\Treasury\AssessmentLiquidationTable`.
+- `signatures`: centred signature lines, three per row.
+
+Format dates with `App\Services\Pdf\DocumentDate` (`app.user_timezone`),
+not a hardcoded timezone. Columns cast as `date` (midnight UTC, such as an
+installment's `due_date`) go through `DocumentDate::day()`, which prints them
+unconverted so they do not shift to the day before.
 
 Document templates under `resources/views/pdf/treasury/property-tax/`:
 `Invoice` (+ `InvoiceBundle` and the "Copia contribuyente / Copia banco"
 payment stubs with the GS1-128 barcode), `AccountStatement` (lettered A–D
-sections), `PersuasiveInvoice`, and `OfficialLiquidationNotice`
-(+ bundle) for the Counter legal notifications.
+sections), `AuthorizedInvoice`, `Agreement` / `AgreementInstallment`,
+`ClearanceCertificate` (also served to citizens by
+`counter.property-tax.clearance-certificate.download`), `Forgiveness` /
+`Exemption`, `PropertyHistory`,
+and `PersuasiveInvoice` / `OfficialLiquidationNoticeBundle`. The persuasive
+templates keep the v0.1 look through `pdf.treasury.partials.styles` and
+their own `persuasive-invoice-*` partials.
+
+`tests/Office/Feature/Pdf/DocumentPdfRenderingTest.php` renders every kit
+document through its download route with realistic data; run it with
+`PDF_PREVIEW_DIR=storage/app/pdf-previews` to keep the PDFs for review.
 
 `PersuasiveInvoice` has per-tenant layout variants selected through
 `App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`

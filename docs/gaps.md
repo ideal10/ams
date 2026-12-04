@@ -260,7 +260,7 @@ The property-type-match filter in `ConceptRateFilterCallables` (formerly `RateFi
 
 **v0.2:** `InvoiceController::download()` streams a DOMPDF-rendered `pdf.treasury.property-tax.Invoice` blade view. `App\Office\Services\Treasury\PropertyTaxBarcodeService::generate()` builds the GS1-128 barcode (`barcode_bytes` raw, `barcode_string` human-readable), from the barcode prefix and entity code in the AMS property tax document settings (`DocumentSetting`, imported once from Financiero's `codigosbarras`; no barcode until both are set). `PropertyTaxDocumentGenerationService` calls it and persists both fields on `Invoice` at generation time; `resources/views/pdf/treasury/property-tax/partials/invoice-content.blade.php` renders it via `DNS1DFacade::getBarcodePNG()`.
 
-**Closed (confirmed 2026-10-24):** this was kept PARTIAL on 2026-07-20 because the config was read through raw `tenant()->legacyDatabase()`. That no longer holds: `PropertyTaxBarcodeService` makes no legacy-DB call (commit `53a0b4c6` moved it to the bridge; since 2026-11-15 it reads AMS's `DocumentSetting`). The bank-account segment comes from `tenant()->bank_account` (falling back to `DEFAULT_BANK_ACCOUNT`; commit `ebb213cb`), and the service code comes from the tenant's eCollect `ElectronicPaymentSetting`.
+**Closed (confirmed 2026-10-24):** this was kept PARTIAL on 2026-07-20 because the config was read through raw `tenant()->legacyDatabase()`. That no longer holds: `PropertyTaxBarcodeService` makes no legacy-DB call (commit `53a0b4c6` moved it to the bridge; since 2026-11-15 it reads AMS's `DocumentSetting`). The bank-account segment comes from `$entitySettings->bank_account` (falling back to `DEFAULT_BANK_ACCOUNT`; commit `ebb213cb`), and the service code comes from the tenant's eCollect `ElectronicPaymentSetting`.
 
 ---
 
@@ -291,8 +291,8 @@ name/title shown on the PDF are AMS property tax document settings (`DocumentSet
 `treasurer_name` the persuasive invoices print.
 Since 2026-10-24 the certificate also records its creator (`created_by`, `creator()` relation)
 and the PDF lists all active owners.
-`PazYSalvoController` (the old legacy controller referencing non-existent model classes; its
-route sits inside the commented-out block at `routes/counter/web.php:31-96`) is still on disk as dead code. Tests:
+Citizens download the v0.2 certificate from the Counter property page
+(`counter.property-tax.clearance-certificate.download`; annulled ones are not served). Tests:
 `tests/Office/Feature/ClearanceCertificateControllerTest.php`.
 
 ---
@@ -565,16 +565,13 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   posts it from the queued `PostElectronicPaymentVoucher` job;
   `treasury:list-unposted-vouchers` lists payments whose voucher never landed.
 - **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
-  not finished): `PazYSalvoController`, `PayrollSheetController`
-  (confirmed 2026-10-24 as the only call sites; `PrescripcionController` and
+  not finished): `PayrollSheetController` (`PrescripcionController` and
   `ContabilidadPrescripcion` were deleted 2026-10-25).
   `PredialTransactionContabilidad` was deleted 2026-08-17 and the dead
   `FinancieroPropertyTaxAssessmentStorage` stub 2026-10-13; the stub's job is
   now done by the `tesoliquidapredial*` mirror (`SyncPropertyTaxLiquidation` →
   `FinancieroPropertyTaxLiquidation` → financiero `api/property-tax-liquidations.php`).
-  `PazYSalvoController` is dead legacy code, since clearance certificates now have
-  a v0.2-native replacement (§2), so deleting it is likely simpler than migrating it.
-  `PayrollSheetController` is the only live one.
+  `PayrollSheetController` is the only one left.
 
 **financiero-side client hardening (2026-07-27 to 2026-07-30, in the
 `ams/financiero` repo):**
@@ -1187,15 +1184,17 @@ clearance validity as Bogota end-of-day (`LegacyTimestamps`).
 - [ ] **OPEN — PDF Blade views still format some raw UTC values** (re-checked
   2026-10-24). An evening record in Bogota (after 19:00) prints the next
   calendar day wherever a raw UTC Carbon value is formatted:
-  - `paz_y_salvo.blade.php` — mostly converted, but one `created_at->format()`
-    (around line 256) is raw.
   - `persuasive-invoice-content` — the header date (`created_at->day` /
     `translatedFormat('F')`, around line 33) is raw.
   - `clearance-certificate-content` — converted, except `valid_until`.
+  - Agreement and installment PDFs: `AgreementInstallment.due_date` is a
+    `date` cast (midnight UTC), so converting it to Bogota prints the day
+    before.
 
-  Every existing conversion hardcodes `'America/Bogota'` rather than reading
-  `config('app.user_timezone')`. Centralize it (a Blade helper or a single
-  Carbon macro) and add a test with a 23:30 Bogota timestamp.
+  Partly done 2026-12-04: the document-kit PDFs format dates through
+  `App\Services\Pdf\DocumentDate` (`config('app.user_timezone')`, tested
+  with a 23:30 Bogota timestamp in `DocumentIssuerTest`). The persuasive
+  templates still hardcode `'America/Bogota'`.
 - [ ] **OPEN — Counter frontend does not pin the timezone.**
   `resources/js/counter/formatting/dates.ts` and `shared/format_plugin.ts` use no
   `timeZone`, so citizen pages show the visitor's browser timezone. Mirror the
@@ -1252,7 +1251,7 @@ connectivity pages, `app:create-admin-user`. Covered by `tests/Admin/Feature`.
 - [ ] Build the centralized debt ledger (see §12)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PayrollSheetController` is live; `PazYSalvoController` is dead legacy code and is likely better deleted — see §6; `PrescripcionController` and `ContabilidadPrescripcion` were deleted 2026-10-25). `PropertyTaxBarcodeService` came off this list in commit `53a0b4c6`. `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PayrollSheetController` is the only one left; `PrescripcionController` and `ContabilidadPrescripcion` were deleted 2026-10-25). `PropertyTaxBarcodeService` came off this list in commit `53a0b4c6`. `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
 - [ ] Retire the `tesoliquidapredial*` mirror by moving its Financiero readers onto AMS (see §6).
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 
