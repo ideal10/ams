@@ -11,7 +11,8 @@ use Throwable;
 /**
  * One-time import of the property tax document settings AMS used to read
  * from Financiero at render time: the treasurer (`tesoparametros.nombreteso`),
- * the statute articles (`configbasica.art_predial` / `art_notificacion`), the
+ * the statute articles (`configbasica.art_predial` / `art_notificacion`,
+ * turned into the persuasive invoice's legal basis and appeal texts), the
  * clearance certificate signer (`firmaspdf_det`, idfirmas 8) and the bank
  * barcode prefix and entity code (`codigosbarras` tipo 01).
  *
@@ -102,8 +103,8 @@ class ImportPropertyTaxDocumentSettings extends Command
 
         return [
             'treasurer_name' => $treasury->nombreteso ?? null,
-            'property_tax_article' => $articles->art_predial ?? null,
-            'notification_article' => $articles->art_notificacion ?? null,
+            'legal_basis_text' => $articles->art_predial ?? null,
+            'appeal_text' => DocumentSetting::appealTextFromArticles($articles->art_notificacion ?? null, $articles->art_predial ?? null),
             'clearance_signer_name' => $signer->funcionario ?? null,
             'clearance_signer_title' => $signer->titulo ?? null,
             'barcode_prefix' => $barcode->codini ?? null,

@@ -44,13 +44,13 @@ class ImportPropertyTaxDocumentSettingsTest extends TenantTestCase
             'treasurer_name' => 'MURILLO HERNANDEZ LUZ OMAIRA',
             'clearance_signer_name' => 'PEDRO PEREZ',
             'clearance_signer_title' => 'SECRETARIO DE HACIENDA',
-            'property_tax_article' => 'Acuerdo 015 de 2016',
-            'notification_article' => 'artículos 720 y 722',
+            'legal_basis_text' => 'Acuerdo 015 de 2016',
+            'appeal_text' => 'los artículos 720 y 722 y siguientes del Acuerdo 015 de 2016',
             'barcode_prefix' => '415',
             'barcode_code' => '7709998001234',
         ], DocumentSetting::current()->only([
             'treasurer_name', 'clearance_signer_name', 'clearance_signer_title',
-            'property_tax_article', 'notification_article', 'barcode_prefix', 'barcode_code',
+            'legal_basis_text', 'appeal_text', 'barcode_prefix', 'barcode_code',
         ]));
     }
 

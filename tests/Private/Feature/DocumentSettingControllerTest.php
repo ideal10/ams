@@ -2,10 +2,15 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Enums\Authorization\Permission;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
+use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use Database\Factories\Private\Models\PrivateUserFactory;
+use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
+use Spatie\LaravelPdf\Facades\Pdf;
+use Spatie\LaravelPdf\PdfBuilder;
 use Tests\TenantTestCase;
 
 class DocumentSettingControllerTest extends TenantTestCase
@@ -52,8 +57,9 @@ class DocumentSettingControllerTest extends TenantTestCase
                     'treasurer_title' => 'Tesorera Municipal',
                     'clearance_signer_name' => 'Firmante',
                     'clearance_signer_title' => 'Secretario de Hacienda',
-                    'property_tax_article' => 'Acuerdo 015 de 2016',
-                    'notification_article' => 'artículos 720 y 722',
+                    'legal_basis_text' => 'Acuerdo 015 de 2016',
+                    'appeal_text' => 'los artículos 720 y siguientes del Estatuto Tributario',
+                    'notification_text' => 'artículo 565 del Estatuto Tributario',
                     'barcode_prefix' => '415',
                     'barcode_code' => '7709998001234',
                 ])
@@ -65,6 +71,102 @@ class DocumentSettingControllerTest extends TenantTestCase
         $this->assertSame('Segunda', DocumentSetting::current()->treasurer_name);
         $this->assertSame('Tesorera Municipal', DocumentSetting::current()->treasurer_title);
         $this->assertTrue(DocumentSetting::current()->hasBarcode());
+        $this->assertSame('artículo 565 del Estatuto Tributario', DocumentSetting::current()->notification_text);
+    }
+
+    public function test_edit_sends_the_legal_text_labels_and_their_preview_context(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.edit'))
+            ->assertInertia(fn ($page) => $page
+                ->where('labels.legal_basis_text', 'Fundamento legal')
+                ->where('labels.appeal_text', 'Fundamento del recurso')
+                ->where('labels.notification_text', 'Fundamento de la notificación')
+                ->has('preview_context.legal_basis_text', 2)
+                ->has('preview_context.appeal_text', 2)
+                ->has('preview_context.notification_text', 2));
+    }
+
+    public function test_legal_texts_are_limited_to_1000_characters(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'appeal_text' => str_repeat('a', 1001),
+            ])
+            ->assertSessionHasErrors('appeal_text');
+    }
+
+    public function test_preview_renders_a_pdf_with_the_unsaved_texts_and_stores_nothing(): void
+    {
+        DocumentSettingFactory::new()->create(['legal_basis_text' => 'Guardado']);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview', [
+                'legal_basis_text' => 'Sin guardar',
+            ]));
+
+        $response->assertOk();
+        $this->assertStringStartsWith('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertSame('Guardado', DocumentSetting::current()->legal_basis_text);
+        $this->assertSame(1, DocumentSetting::count());
+    }
+
+    public function test_preview_uses_made_up_sample_data_instead_of_any_real_invoice(): void
+    {
+        Pdf::fake();
+
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'REAL TAXPAYER NAME'])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026])
+            ->create(['cadastral_code' => '999888777666555']);
+        PersuasiveInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 4321,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now(),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview', ['appeal_text' => 'Texto sin guardar']))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf) => $pdf->contains('CONTRIBUYENTE DE EJEMPLO')
+            && $pdf->contains('Texto sin guardar')
+            && ! $pdf->contains(['REAL TAXPAYER NAME', '999888777666555']));
+    }
+
+    public function test_preview_works_for_a_tenant_without_settings(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview'))
+            ->assertOk();
+
+        $this->assertFalse(DocumentSetting::query()->exists());
+    }
+
+    public function test_preview_rejects_texts_longer_than_1000_characters(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview', [
+                'notification_text' => str_repeat('a', 1001),
+            ]))
+            ->assertSessionHasErrors('notification_text');
+    }
+
+    public function test_preview_needs_the_document_settings_view_permission(): void
+    {
+        $user = PrivateUserFactory::new()->withPermissions(Permission::PropertyTaxDocumentSettingsView)->create();
+        $userWithout = PrivateUserFactory::new()->withoutRoles()->create();
+
+        $this->actingAs($user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview'))
+            ->assertOk();
+
+        $this->actingAs($userWithout, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.preview'))
+            ->assertForbidden();
     }
 
     public function test_the_barcode_needs_both_its_prefix_and_its_code(): void

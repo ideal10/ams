@@ -2,7 +2,6 @@
 
 namespace Tests\Private\Feature;
 
-use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyOwner;
@@ -10,6 +9,7 @@ use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -63,6 +63,61 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         // The IPU format prints its own signer instead of the Financiero treasurer.
         $expectedSigner = $template === PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM ? 'DIANA MILENA CELIS HERNANDEZ' : 'TEST TREASURER';
         $this->assertStringContainsString($expectedSigner, mb_strtoupper($html));
+    }
+
+    /**
+     * @return array<string, array{PersuasiveInvoiceTemplate}>
+     */
+    public static function legalTextTemplateProvider(): array
+    {
+        return [
+            'boxed' => [PersuasiveInvoiceTemplate::BOXED],
+            'coded_header' => [PersuasiveInvoiceTemplate::CODED_HEADER],
+        ];
+    }
+
+    #[DataProvider('legalTextTemplateProvider')]
+    public function test_configured_legal_texts_fill_their_paragraphs(PersuasiveInvoiceTemplate $template): void
+    {
+        $settings = new DocumentSetting([
+            'legal_basis_text' => 'Acuerdo 015 de 2016',
+            'appeal_text' => 'los artículos 720 y siguientes del Estatuto Tributario',
+            'notification_text' => 'artículo 565 del Estatuto Tributario',
+        ]);
+
+        $html = $this->renderWithSettings($template, $settings);
+
+        // The settings form previews each text between these same fragments.
+        foreach (DocumentSetting::PERSUASIVE_INVOICE_TEXT_CONTEXT as $field => [$before, $after]) {
+            $this->assertStringContainsString($before.e($settings->{$field}).$after, $html);
+        }
+
+        $this->assertStringNotContainsString('background-color: #ffff00', $html);
+    }
+
+    #[DataProvider('legalTextTemplateProvider')]
+    public function test_missing_legal_texts_print_their_uppercase_label_highlighted(PersuasiveInvoiceTemplate $template): void
+    {
+        $html = $this->renderWithSettings($template, new DocumentSetting(['legal_basis_text' => 'Acuerdo 015 de 2016']));
+
+        $this->assertStringContainsString('<span style="background-color: #ffff00;">FUNDAMENTO DEL RECURSO</span>', $html);
+        $this->assertStringContainsString('<span style="background-color: #ffff00;">FUNDAMENTO DE LA NOTIFICACIÓN</span>', $html);
+        $this->assertStringNotContainsString('FUNDAMENTO LEGAL', $html);
+    }
+
+    private function renderWithSettings(PersuasiveInvoiceTemplate $template, DocumentSetting $settings): string
+    {
+        [$invoice, $property] = $this->makeInvoice();
+
+        tenant()->update(['persuasive_invoice_template' => $template->value]);
+
+        return view('pdf.treasury.property-tax.PersuasiveInvoice', [
+            'invoice' => $invoice,
+            'property' => $property,
+            'latest_record' => $property->records()->latest()->first(),
+            'main_owner' => $property->owners()->main()->latest()->first(),
+            'documentSettings' => $settings,
+        ])->render();
     }
 
     public function test_invalid_stored_template_falls_back_to_boxed(): void

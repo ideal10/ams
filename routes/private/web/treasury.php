@@ -290,5 +290,7 @@ Route::name('treasury.')->prefix('treasury')
                 ->name('document_settings.edit');
             Route::patch('document_settings', [PropertyTax\DocumentSettingController::class, 'update'])
                 ->name('document_settings.update');
+            Route::get('document_settings/preview', [PropertyTax\DocumentSettingController::class, 'preview'])
+                ->name('document_settings.preview');
         });
     });

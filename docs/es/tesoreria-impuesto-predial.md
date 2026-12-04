@@ -551,6 +551,22 @@ una vez desde Financiero (`tesoparametros.nombreteso`, `configbasica.art_predial
 conservando los valores ya definidos en AMS salvo que se fuerce. Un parámetro
 vacío se omite del documento.
 
+El cuerpo por defecto de la factura persuasiva (plantillas de encabezado
+clásico y con control documental) cita tres textos legales configurables, uno
+por párrafo: `legal_basis_text` (tras "…artículo 354 de la Ley 1819 de
+2016,"), `appeal_text` (tras "en virtud de") y `notification_text` (tras
+"conforme al artículo No.354 Ley 1819 de 2016,"). El `art_predial` de
+Financiero pasa a ser el fundamento legal, y el texto del recurso se compone
+como "los {art_notificacion} y siguientes del {art_predial}". A diferencia de
+los demás parámetros, un texto legal vacío no se omite: el PDF imprime su
+etiqueta en mayúsculas sobre fondo amarillo para que el personal lo note. Las
+etiquetas y la redacción fija alrededor de cada texto viven en
+`DocumentSetting` (`PERSUASIVE_INVOICE_TEXT_LABELS`,
+`PERSUASIVE_INVOICE_TEXT_CONTEXT`) y alimentan la vista previa en vivo del
+formulario; su botón "Vista previa PDF" renderiza una factura de ejemplo
+ficticia (no lee datos de contribuyentes) con los textos sin guardar, sin
+almacenar nada.
+
 ### Reglas de Negocio de la Factura
 
 - **Código de barras**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`

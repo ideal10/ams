@@ -5,24 +5,44 @@ import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/DocumentSettingController';
+import TextareaInput from '@/private/components/forms/inputs/TextareaInput.vue';
+import { preview, update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/DocumentSettingController';
+
+type LegalTextField = 'legal_basis_text' | 'appeal_text' | 'notification_text';
 
 type DocumentSettings = {
     treasurer_name: string | null;
     treasurer_title: string | null;
     clearance_signer_name: string | null;
     clearance_signer_title: string | null;
-    property_tax_article: string | null;
-    notification_article: string | null;
+    legal_basis_text: string | null;
+    appeal_text: string | null;
+    notification_text: string | null;
     barcode_prefix: string | null;
     barcode_code: string | null;
 };
 
 const props = defineProps<{
     settings: DocumentSettings;
+    /** Label of each persuasive invoice legal text, also printed (uppercase) in the PDF while it is empty. */
+    labels: Record<LegalTextField, string>;
+    /** The fixed invoice wording before and after each legal text. */
+    preview_context: Record<LegalTextField, [string, string]>;
 }>();
 
 const form = useForm({ ...props.settings });
+
+const legalTextFields: Array<{ field: LegalTextField; id: string }> = [
+    { field: 'legal_basis_text', id: 'legal-basis-text' },
+    { field: 'appeal_text', id: 'appeal-text' },
+    { field: 'notification_text', id: 'notification-text' },
+];
+
+function openPdfPreview(): void {
+    const query = Object.fromEntries(legalTextFields.map(({ field }) => [field, form[field] ?? '']));
+
+    window.open(preview.url({ query }), '_blank');
+}
 </script>
 
 <template>
@@ -42,13 +62,18 @@ const form = useForm({ ...props.settings });
             </FormField>
         </FormSection>
 
-        <FormSection title="Artículos citados">
-            <FormField id="property-tax-article" label="Acuerdo o estatuto del impuesto predial" :error="form.errors.property_tax_article">
-                <TextInput id="property-tax-article" v-model="form.property_tax_article" :error="form.errors.property_tax_article"></TextInput>
+        <FormSection title="Textos de la factura persuasiva">
+            <FormField v-for="{ field, id } in legalTextFields" :key="field" :id="id" :label="labels[field]" :error="form.errors[field]" :span="3">
+                <TextareaInput :id="id" v-model="form[field]" :error="form.errors[field]" :rows="2"></TextareaInput>
+                <div class="legal-text-preview small text-muted mt-1 p-2 rounded">
+                    <span class="fw-semibold">Vista previa:</span>
+                    …{{ preview_context[field][0] }}<mark v-if="form[field]" class="legal-text-value">{{ form[field] }}</mark><span v-else class="legal-text-missing">{{ labels[field].toLocaleUpperCase('es') }}</span>{{ preview_context[field][1] }}…
+                </div>
             </FormField>
-            <FormField id="notification-article" label="Artículos de notificación" :error="form.errors.notification_article">
-                <TextInput id="notification-article" v-model="form.notification_article" :error="form.errors.notification_article"></TextInput>
-            </FormField>
+            <div class="col-12">
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="openPdfPreview">Vista previa PDF</button>
+                <span class="form-text ms-2">Usa los textos sin guardar y datos de ejemplo; no guarda nada.</span>
+            </div>
         </FormSection>
 
         <FormSection title="Código de barras de las facturas">
@@ -61,3 +86,19 @@ const form = useForm({ ...props.settings });
         </FormSection>
     </FormPage>
 </template>
+
+<style scoped>
+.legal-text-preview {
+    background-color: #f4f5f7;
+}
+
+.legal-text-value {
+    background-color: #e7f1ff;
+    padding: 0 0.15em;
+}
+
+.legal-text-missing {
+    background-color: #ffff00;
+    color: #000;
+}
+</style>

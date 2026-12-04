@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * The tenant's property tax document settings, kept as a single row: the
  * treasurer (name and title) who signs persuasive invoices and legal notifications, the
- * clearance certificate signer, the statute articles those documents cite,
+ * clearance certificate signer, the legal texts persuasive invoices cite,
  * and the bank barcode prefix (`codini`) and entity code (`codigo`) printed
  * on invoices. Every column is optional: documents leave out what is not set,
  * and invoices carry no barcode until both barcode values are.
@@ -22,8 +22,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $treasurer_title
  * @property string|null $clearance_signer_name
  * @property string|null $clearance_signer_title
- * @property string|null $property_tax_article
- * @property string|null $notification_article
+ * @property string|null $legal_basis_text
+ * @property string|null $appeal_text
+ * @property string|null $notification_text
  * @property string|null $barcode_prefix
  * @property string|null $barcode_code
  * @property CarbonInterface|null $created_at
@@ -38,12 +39,54 @@ class DocumentSetting extends Model
     protected $guarded = [];
 
     /**
+     * Labels of the persuasive invoice legal texts, shared by the settings
+     * form and the PDF, which prints a text's label in uppercase over a
+     * yellow background while it is not configured.
+     *
+     * @var array<string, string>
+     */
+    public const PERSUASIVE_INVOICE_TEXT_LABELS = [
+        'legal_basis_text' => 'Fundamento legal',
+        'appeal_text' => 'Fundamento del recurso',
+        'notification_text' => 'Fundamento de la notificación',
+    ];
+
+    /**
+     * The fixed wording around each persuasive invoice legal text, as
+     * [before, after], for the settings form's preview. Each pair is the
+     * exact text that surrounds the setting in
+     * pdf/treasury/property-tax/partials/persuasive-invoice-content.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const PERSUASIVE_INVOICE_TEXT_CONTEXT = [
+        'legal_basis_text' => ['modificada por el artículo 354 de la Ley 1819 de 2016, ', ' profiere el presente acto de liquidación'],
+        'appeal_text' => ['siguientes a la notificación del presente acto, en virtud de ', '. Una vez en firme el presente acto'],
+        'notification_text' => ['conforme al artículo No.354 Ley 1819 de 2016, ', '.'],
+    ];
+
+    /**
      * The tenant's settings row, or an unsaved empty one when the tenant has
      * none yet.
      */
     public static function current(): self
     {
         return static::query()->oldest('id')->first() ?? new static;
+    }
+
+    /**
+     * The appeal text as persuasive invoices used to build it from the
+     * notification and property tax statute articles: "los {notification} y
+     * siguientes del {property tax}". Null without a notification article.
+     */
+    public static function appealTextFromArticles(?string $notificationArticle, ?string $propertyTaxArticle): ?string
+    {
+        if (blank($notificationArticle)) {
+            return null;
+        }
+
+        return 'los '.trim($notificationArticle).' y siguientes'
+            .(filled($propertyTaxArticle) ? ' del '.trim($propertyTaxArticle) : '');
     }
 
     /**

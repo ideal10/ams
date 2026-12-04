@@ -581,6 +581,20 @@ them once from Financiero (`tesoparametros.nombreteso`, `configbasica.art_predia
 keeping values already set in AMS unless forced. A setting left empty is left
 out of the document.
 
+The default persuasive invoice body (boxed and coded-header templates) cites
+three configurable legal texts, one per paragraph: `legal_basis_text` (after
+"…artículo 354 de la Ley 1819 de 2016,"), `appeal_text` (after "en virtud de")
+and `notification_text` (after "conforme al artículo No.354 Ley 1819 de
+2016,"). Financiero's `art_predial` becomes the legal basis, and the appeal
+text is composed as "los {art_notificacion} y siguientes del {art_predial}".
+Unlike other settings, an empty legal text is not omitted: the PDF prints its
+label in uppercase over a yellow background so staff notice it. Labels and
+the fixed wording around each text live in `DocumentSetting`
+(`PERSUASIVE_INVOICE_TEXT_LABELS`, `PERSUASIVE_INVOICE_TEXT_CONTEXT`) and feed
+the settings form's live preview; its "Vista previa PDF" button renders a
+made-up sample invoice (no taxpayer data is read) with the unsaved texts
+without storing anything.
+
 ### Invoice Business Rules
 
 - **Barcode**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`

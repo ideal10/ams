@@ -9,7 +9,7 @@
     - \App\Private\Models\Treasury\Property $property
     - \App\Private\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
     - \App\Private\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
+    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings (its legal texts fill the three legal paragraphs)
     - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate|null $template (defaults to the tenant's configured template)
     - bool $in_bundle (suppresses the fixed page footer, mirrors invoice-content.blade.php)
 --}}
@@ -17,6 +17,7 @@
     use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
     use App\Private\Helpers\Treasury\TreasuryLogoHelper;
     use App\Private\Helpers\Treasury\TreasurySignatureHelper;
+    use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
     use App\Private\Support\Money\MoneyFactory;
     use Illuminate\Support\Number;
 
@@ -37,7 +38,13 @@
     $signatureDataUri = TreasurySignatureHelper::base64ForTenant();
 
     $zone = str_starts_with($property->cadastral_code ?? '', '00') ? 'Rural' : 'Urbana';
-    $documentSettings = $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting;
+    $documentSettings = $documentSettings ?? new DocumentSetting;
+
+    // A legal text the tenant has not configured prints its label over a
+    // yellow background, so staff spot it before sending the invoice out.
+    $legalText = fn (string $field): string => filled($documentSettings->{$field})
+        ? e($documentSettings->{$field})
+        : '<span style="background-color: #ffff00;">'.e(mb_strtoupper(DocumentSetting::PERSUASIVE_INVOICE_TEXT_LABELS[$field])).'</span>';
 @endphp
 
 @unless($inBundle)
@@ -65,7 +72,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    La {{ tenant()->entity }} del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016{{ $documentSettings->property_tax_article ? ' y '.$documentSettings->property_tax_article : '' }} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $resolvedLatestRecord?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $resolvedMainOwner?->name }} identificado con la C.C./Nit. No. {{ $resolvedMainOwner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 0, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
+                    La {{ tenant()->entity }} del {{ tenant()->name }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997; Art.59 Ley 788 de 2002; artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 de la Ley 1819 de 2016, {!! $legalText('legal_basis_text') !!} profiere el presente acto de liquidación del Impuesto Predial Unificado, tasas y sobretasas, con relación al predio identificado con cédula catastral No.{{ $property->cadastral_code }} denominado y/o ubicado en {{ $resolvedLatestRecord?->address }} zona {{ $zone }}, del {{ tenant()->name }}, y con cargo al contribuyente {{ $resolvedMainOwner?->name }} identificado con la C.C./Nit. No. {{ $resolvedMainOwner?->identification_number }} y/o actual propietario o poseedor del predio referido, deuda que equivale a la suma de {{ $debtInWords }} M/CTE (${{ number_format($grandTotal, 0, thousands_separator: '.') }}), discriminados en los siguientes periodos gravables y conceptos que permiten calcular el monto de la obligación, así:
                 </p>
             </td>
         </tr>
@@ -119,7 +126,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante el Alcalde Municipal, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de los {{ $documentSettings->notification_article }} y siguientes{{ $documentSettings->property_tax_article ? ' del '.$documentSettings->property_tax_article : '' }}. Una vez en firme el presente acto administrativo presta mérito ejecutivo.
+                    Contra la presente Liquidación Oficial procede el Recurso de Reconsideración, el cual deberá interponerse ante el Alcalde Municipal, dentro de los dos (2) meses siguientes a la notificación del presente acto, en virtud de {!! $legalText('appeal_text') !!}. Una vez en firme el presente acto administrativo presta mérito ejecutivo.
                 </p>
             </td>
         </tr>
@@ -131,7 +138,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->name }} {{ tenant()->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la {{ tenant()->entity }}, conforme al artículo No.354 Ley 1819 de 2016.
+                    La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->name }} {{ tenant()->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la {{ tenant()->entity }}, conforme al artículo No.354 Ley 1819 de 2016, {!! $legalText('notification_text') !!}.
                 </p>
                 <p>
                     Los intereses de mora se liquidarán hasta el momento del pago total, calculados de conformidad con las normas legales vigentes. De conformidad con el Decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
