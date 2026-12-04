@@ -30,6 +30,7 @@ export default defineConfig({
                 'resources/js/office.ts',
                 'resources/css/counter.scss',
                 'resources/js/counter.ts',
+                'resources/css/site.css',
             ],
             refresh: true,
         }),

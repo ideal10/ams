@@ -1,0 +1,16 @@
+/**
+ * Marketing site stylesheet (Tailwind 4, CSS-first). Site pages live in
+ * resources/js/site and resources/views/site.blade.php.
+ */
+
+@import "tailwindcss" source(none);
+@plugin "@tailwindcss/typography";
+
+/* Toggle dark mode via a `.dark` class on <html> or any ancestor. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source "../views/site.blade.php";
+@source "../js/site/**/*.vue";
+@source "../js/site/**/*.ts";
+
+@import "./ideal10/components.css";

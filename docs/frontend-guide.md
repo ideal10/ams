@@ -215,7 +215,7 @@ or structurally different. Create a Counter type.
 
 ## Routes From Vue
 
-The project uses Ziggy/Wayfinder-style route helpers.
+The project uses Wayfinder route helpers (Ziggy was removed).
 
 Rules:
 
@@ -377,3 +377,13 @@ mount themselves.
   `FormPage`, `FilterField`, `ConfirmAction`...) are built on the stylebook and
   keep their props; icons are the stylebook's (`UiIcon`), and
   `shared/stylebookIcon.ts` translates a Bootstrap Icons name.
+
+## Tailwind (site and new Admin)
+
+Tailwind 4 (`@tailwindcss/vite`, `@tailwindcss/typography`) is installed with
+CSS-first config. Each Tailwind surface has its own entry that imports
+`resources/css/ideal10/components.css` (shared design-system classes):
+`resources/css/site.css` for the marketing site; the Admin entry follows in the
+new-Admin phase (`ideal10/admin-shell.css`). The Bootstrap surfaces keep their
+SCSS entries untouched until they are converted, so Tailwind's preflight never
+touches them.
