@@ -8,6 +8,7 @@ use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyType;
@@ -97,6 +98,10 @@ class PropertyTaxController extends Controller
             ->orderByDesc('created_at')
             ->get(['id', 'consecutive', 'years', 'valid_before', 'created_at']);
 
+        $clearanceCertificates = $property->clearanceCertificates()
+            ->orderByDesc('created_at')
+            ->get(['id', 'consecutive', 'valid_until', 'created_at']);
+
         $this->redactor->startRedacting();
         $owner = $property->latest_main_owner;
         $propertyData = $property->makeHidden(['latest_main_owner'])->toArray();
@@ -109,6 +114,7 @@ class PropertyTaxController extends Controller
             'paymentServices' => $paymentServices,
             'invoices' => $invoices,
             'accountStatements' => $accountStatements,
+            'clearanceCertificates' => $clearanceCertificates,
             'lookups' => [
                 'propertyTypes' => PropertyType::orderBy('name')->get(['id', 'name', 'code']),
                 'economicDestinations' => EconomicDestination::orderBy('name')->get(['id', 'name']),
@@ -162,6 +168,22 @@ class PropertyTaxController extends Controller
         ])
             ->driver('dompdf')
             ->name("estado-cuenta-{$account_statement->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    /**
+     * Annulled certificates are not served (soft-deleted rows do not bind).
+     */
+    public function downloadClearanceCertificate(Property $property, ClearanceCertificate $clearance_certificate, Request $request): HttpResponse
+    {
+        abort_if($clearance_certificate->property_id !== $property->id, 404);
+
+        return Pdf::view(
+            'pdf.treasury.property-tax.ClearanceCertificate',
+            $this->documentService->clearanceCertificatePdfData($property, $clearance_certificate),
+        )
+            ->driver('dompdf')
+            ->name("paz-y-salvo-{$clearance_certificate->consecutive}.pdf")
             ->toResponse($request);
     }
 }

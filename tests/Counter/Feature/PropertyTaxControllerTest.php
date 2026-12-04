@@ -6,6 +6,7 @@ use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
@@ -107,6 +108,66 @@ class PropertyTaxControllerTest extends TenantTestCase
             ->has('invoices', 1)
             ->has('accountStatements', 1)
         );
+    }
+
+    public function test_show_lists_clearance_certificates_without_the_annulled_ones(): void
+    {
+        $property = PropertyFactory::new()->create();
+        ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1, 'valid_until' => now()->endOfYear()]);
+        ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 2])->delete();
+
+        $this->get(route('counter.property-tax.show', ['property' => $property->id], false))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('clearanceCertificates', 1)
+                ->where('clearanceCertificates.0.consecutive', 1)
+            );
+    }
+
+    public function test_download_clearance_certificate_returns_the_pdf(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026])
+            ->create();
+        $certificate = ClearanceCertificate::create([
+            'property_id' => $property->id,
+            'consecutive' => 7,
+            'valid_until' => now()->endOfYear(),
+        ]);
+
+        $response = $this->get(route('counter.property-tax.clearance-certificate.download', [
+            'property' => $property->id,
+            'clearance_certificate' => $certificate->id,
+        ], false));
+
+        $response->assertOk();
+        $response->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('paz-y-salvo-7.pdf', $response->headers->get('content-disposition'));
+        $this->assertStringStartsWith('%PDF', (string) $response->getContent());
+    }
+
+    public function test_download_clearance_certificate_returns_404_for_wrong_property(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $certificate = ClearanceCertificate::create(['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => 1]);
+
+        $this->get(route('counter.property-tax.clearance-certificate.download', [
+            'property' => $property->id,
+            'clearance_certificate' => $certificate->id,
+        ], false))->assertNotFound();
+    }
+
+    public function test_download_clearance_certificate_returns_404_when_annulled(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $certificate = ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
+        $certificate->delete();
+
+        $this->get(route('counter.property-tax.clearance-certificate.download', [
+            'property' => $property->id,
+            'clearance_certificate' => $certificate->id,
+        ], false))->assertNotFound();
     }
 
     public function test_download_invoice_returns_404_for_wrong_property(): void

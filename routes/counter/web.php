@@ -19,6 +19,7 @@ Route::get('/predial/{property}/pago/{electronicPayment}', [ElectronicPaymentCon
 Route::get('/predial/{property}/facturas/{invoice}/descargar', [PropertyTaxController::class, 'downloadInvoice'])->name('property-tax.invoice.download');
 Route::get('/predial/{property}/facturas-autorizadas/{authorized_invoice}/descargar', [PropertyTaxController::class, 'downloadAuthorizedInvoice'])->name('property-tax.authorized-invoice.download');
 Route::get('/predial/{property}/estados/{account_statement}/descargar', [PropertyTaxController::class, 'downloadAccountStatement'])->name('property-tax.account-statement.download');
+Route::get('/predial/{property}/paz-y-salvo/{clearance_certificate}/descargar', [PropertyTaxController::class, 'downloadClearanceCertificate'])->name('property-tax.clearance-certificate.download');
 
 Route::get('/notificaciones', [LegalNotificationController::class, 'index'])->name('legal-notifications.index');
 Route::get('/notificaciones/lote/descargar', [LegalNotificationController::class, 'downloadBatch'])->name('legal-notifications.batch.download');
@@ -32,7 +33,6 @@ Route::get('/ayuda', [HelpController::class, 'index'])->name('help.index');
 /*
     Route::resource('estado_cuentas', EstadoCuentaController::class)->only(['store', 'show']);
     Route::resource('factura_predials', FacturaPredialController::class)->only(['store', 'show']);
-    Route::resource('paz_y_salvos', PazYSalvoController::class)->only(['store', 'show']);
 
     Route::get('/', fn () => inertia('Index'))->name('index');
 

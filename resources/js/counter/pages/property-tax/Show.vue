@@ -12,7 +12,7 @@ import Badge from '@/counter/components/Badge.vue';
 import InlineAlert from '@/counter/components/InlineAlert.vue';
 import CounterPaginator from '@/counter/components/CounterPaginator.vue';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
-import { index as propertyTaxIndex, downloadInvoice, downloadAuthorizedInvoice, downloadAccountStatement } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
+import { index as propertyTaxIndex, downloadInvoice, downloadAuthorizedInvoice, downloadAccountStatement, downloadClearanceCertificate } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { initiate } from '@/actions/App/Counter/Http/Controllers/Page/ElectronicPaymentController';
 import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/counter/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/shared/formatting/propertyTaxModifiers';
@@ -24,13 +24,14 @@ import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxA
 import type { PropertyTaxAssessmentDetail } from '@/office/types/treasury/PropertyTaxAssessmentDetail';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
+import type { PropertyTaxClearanceCertificate } from '@/office/types/treasury/PropertyTaxClearanceCertificate';
 
 type PaymentService = { type: string };
 type PaymentInitiateResponse = { payment_url: string };
 
 type DocumentRow = {
     id: string;
-    type: 'invoice' | 'account_statement';
+    type: 'invoice' | 'account_statement' | 'clearance_certificate';
     consecutive: number;
     years: number[];
     date: string;
@@ -46,6 +47,7 @@ const props = defineProps<{
     paymentServices: PaymentService[],
     invoices: PropertyTaxInvoice[],
     accountStatements: PropertyTaxAccountStatement[],
+    clearanceCertificates: PropertyTaxClearanceCertificate[],
     lookups: PropertyTaxModifierLookups,
     title?: string,
 }>();
@@ -159,6 +161,12 @@ function formatSelectedTotal(value: number): string {
     return selectedYears.value.length === 0 ? '—' : formatCurrency(value);
 }
 
+const documentBadges: Record<DocumentRow['type'], { label: string; variant: 'primary' | 'secondary' | 'success' }> = {
+    invoice: { label: 'Factura', variant: 'primary' },
+    account_statement: { label: 'Estado de cuenta', variant: 'secondary' },
+    clearance_certificate: { label: 'Paz y salvo', variant: 'success' },
+};
+
 const combinedDocuments = computed<DocumentRow[]>(() => {
     const invoiceRows: DocumentRow[] = props.invoices.map(inv => ({
         id: inv.id!,
@@ -185,7 +193,18 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
         createdAt: stmt.created_at ?? '',
     }));
 
-    return [...invoiceRows, ...statementRows]
+    const certificateRows: DocumentRow[] = props.clearanceCertificates.map(certificate => ({
+        id: certificate.id!,
+        type: 'clearance_certificate',
+        consecutive: certificate.consecutive!,
+        years: [],
+        date: certificate.valid_until ?? '',
+        amount: undefined,
+        downloadUrl: downloadClearanceCertificate({ property: props.property.id!, clearance_certificate: certificate.id! }).url,
+        createdAt: certificate.created_at ?? '',
+    }));
+
+    return [...invoiceRows, ...statementRows, ...certificateRows]
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 });
 </script>
@@ -521,12 +540,12 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                     <tr v-for="doc in combinedDocuments" :key="doc.id">
                                         <td>
                                             <Badge
-                                                :label="doc.type === 'invoice' ? 'Factura' : 'Estado de cuenta'"
-                                                :variant="doc.type === 'invoice' ? 'primary' : 'secondary'"
+                                                :label="documentBadges[doc.type].label"
+                                                :variant="documentBadges[doc.type].variant"
                                             />
                                         </td>
                                         <td class="fw-medium">{{ doc.consecutive }}</td>
-                                        <td>{{ doc.years.join(', ') }}</td>
+                                        <td>{{ doc.years.length ? doc.years.join(', ') : '—' }}</td>
                                         <td class="text-muted-pub">{{ formatDate(doc.date) }}</td>
                                         <td class="text-end fw-medium">
                                             {{ doc.amount !== undefined ? formatCurrency(doc.amount) : '—' }}

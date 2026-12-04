@@ -175,6 +175,20 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $this->assertPdf('08-paz-y-salvo', $this->privateGet('properties.clearance_certificates.download', [$property, $certificate]));
     }
 
+    public function test_public_clearance_certificate(): void
+    {
+        $property = $this->billableProperty([2026], owners: 2);
+        $certificate = ClearanceCertificate::create([
+            'property_id' => $property->id,
+            'consecutive' => 153,
+            'valid_until' => now()->endOfYear(),
+            'created_by' => $this->user->id,
+            'ip' => '10.0.0.15',
+        ]);
+
+        $this->assertPdf('08b-paz-y-salvo-publico', $this->get(route('public.property-tax.clearance-certificate.download', [$property, $certificate], false)));
+    }
+
     public function test_forgiveness(): void
     {
         [$property, $statement] = $this->propertyWithStatement(range(2010, 2020));
