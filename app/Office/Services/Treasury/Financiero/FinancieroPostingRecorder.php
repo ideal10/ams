@@ -79,6 +79,17 @@ class FinancieroPostingRecorder
     }
 
     /**
+     * A posting whose outcome is already known, for postings rebuilt from
+     * the sync columns AMS kept before the posting log. Nothing is queued.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function adopt(Model $postable, FinancieroPostingOperation $operation, FinancieroPostingStatus $status, array $attributes = []): FinancieroPosting
+    {
+        return $this->firstOrCreate($postable, $operation, $this->key($postable, $operation), ['status' => $status, ...$attributes]);
+    }
+
+    /**
      * The postable's latest posting of the operation, if any.
      */
     public function latest(Model $postable, FinancieroPostingOperation $operation): ?FinancieroPosting

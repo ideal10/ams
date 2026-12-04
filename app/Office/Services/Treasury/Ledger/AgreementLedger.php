@@ -54,9 +54,45 @@ class AgreementLedger
         );
     }
 
+    /**
+     * Brings an agreement made before the ledger up to date: charges it if it
+     * was never charged and replays, oldest first, the abonos the ledger has
+     * not seen (a reversed one is reversed right away, which leaves the same
+     * result, since only the latest standing abono can be reversed). An
+     * annulled agreement ends with its charge reversed.
+     */
+    public function sync(Agreement $agreement, ?AgreementPayment $except = null): void
+    {
+        if (! $this->ledger->ofSource($agreement)->where('kind', TransactionKind::CHARGE)->exists()) {
+            $this->charge($agreement);
+        }
+
+        $agreement->payments()
+            ->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except->getKey()))
+            ->orderBy('consecutive')
+            ->get()
+            ->reject(fn (AgreementPayment $payment): bool => $this->ledger->ofSource($payment)->exists())
+            ->each(function (AgreementPayment $payment): void {
+                $this->recordPayment($payment);
+
+                if ($payment->reversed_at !== null) {
+                    $this->reversePayment($payment);
+                }
+            });
+
+        if ($agreement->annulled_at !== null) {
+            $this->annul($agreement);
+        }
+    }
+
     public function recordPayment(AgreementPayment $payment): Transaction
     {
         $agreement = $payment->agreement;
+
+        if (! $this->ledger->ofSource($agreement)->where('kind', TransactionKind::CHARGE)->exists()) {
+            $this->sync($agreement, except: $payment);
+        }
+
         $charge = $this->charge($agreement);
 
         return $this->ledger->pay(

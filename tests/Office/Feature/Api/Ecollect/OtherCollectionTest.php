@@ -12,6 +12,8 @@ use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use Tests\TenantTestCase;
 
 /**
@@ -184,6 +186,11 @@ class OtherCollectionTest extends TenantTestCase
         $this->assertSame(17, $collection['id_recaudo']);
         $this->assertSame('900555111', $collection['tercero']);
         $this->assertSame('Alquiler de escenario', $collection['concept']);
+
+        $posting = FinancieroPosting::sole();
+        $this->assertSame(FinancieroPostingStatus::MANUAL_REQUIRED, $posting->status);
+        $this->assertSame('financiero-other-collection:17', $posting->financiero_reference['external_reference']);
+        $this->assertTrue($posting->postable_id === $payment->id);
 
         Queue::assertNothingPushed();
         Http::assertNotSent(fn ($request) => ! str_contains($request->url(), 'other-collections-pending'));

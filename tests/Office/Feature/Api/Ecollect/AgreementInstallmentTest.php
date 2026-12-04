@@ -12,6 +12,8 @@ use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use Tests\TenantTestCase;
 
 /**
@@ -200,6 +202,11 @@ class AgreementInstallmentTest extends TenantTestCase
         $this->assertSame(52, $installment['idacuerdo']);
         $this->assertSame(3, $installment['installment']);
         $this->assertSame('000300030018000', $installment['codcatastral']);
+
+        $posting = FinancieroPosting::sole();
+        $this->assertSame(FinancieroPostingStatus::MANUAL_REQUIRED, $posting->status);
+        $this->assertSame('financiero-agreement:52:installment:3', $posting->financiero_reference['external_reference']);
+        $this->assertTrue($posting->postable_id === $payment->id);
 
         Queue::assertNothingPushed();
         Http::assertNotSent(fn ($request) => ! str_contains($request->url(), 'property-tax-agreement-installments'));
