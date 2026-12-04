@@ -198,8 +198,10 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
      *   from it. Its default keeps every input open below
      *   `--keep-files-open-threshold` (200 files), which is already enough to
      *   exhaust a low `ulimit -n`.
-     * - Paths are passed through an `@file` argument list instead of argv, so
-     *   thousands of absolute paths cannot exceed the kernel's ARG_MAX.
+     * - The arguments are piped to qpdf's standard input (`@-`) instead of
+     *   argv, so thousands of absolute paths cannot exceed the kernel's
+     *   ARG_MAX. (An `@file` argument list on disk was not read by qpdf on
+     *   the CI runners.)
      *
      * `--warning-exit-0` accepts output qpdf wrote despite recoverable input
      * damage; any real failure exits non-zero and is rethrown with qpdf's
@@ -209,9 +211,7 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
      */
     private function concatenatePdfs(array $pdfPaths, string $outputPath): void
     {
-        $argumentsPath = $outputPath.'.qpdf-arguments';
-
-        file_put_contents($argumentsPath, implode("\n", [
+        $arguments = implode("\n", [
             '--empty',
             '--keep-files-open=n',
             '--warning-exit-0',
@@ -219,14 +219,11 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
             ...$pdfPaths,
             '--',
             $outputPath,
-        ])."\n");
+        ])."\n";
 
-        try {
-            $result = Process::timeout(self::CONCATENATION_TIMEOUT_SECONDS)
-                ->run([$this->qpdfBinary, '@'.$argumentsPath]);
-        } finally {
-            @unlink($argumentsPath);
-        }
+        $result = Process::timeout(self::CONCATENATION_TIMEOUT_SECONDS)
+            ->input($arguments)
+            ->run([$this->qpdfBinary, '@-']);
 
         if ($result->failed()) {
             @unlink($outputPath);

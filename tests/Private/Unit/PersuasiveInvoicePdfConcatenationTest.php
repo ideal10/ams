@@ -53,7 +53,6 @@ class PersuasiveInvoicePdfConcatenationTest extends TestCase
         $this->concatenate($this->makeJob(), $pdfPaths, $outputPath);
 
         $this->assertSame(4, $this->pageCount($outputPath));
-        $this->assertFileDoesNotExist($outputPath.'.qpdf-arguments');
 
         $qdf = Process::run(['qpdf', '--qdf', '--object-streams=disable', $outputPath, '-'])->throw()->output();
         $this->assertLessThan(
@@ -129,7 +128,6 @@ class PersuasiveInvoicePdfConcatenationTest extends TestCase
         }
 
         $this->assertFileDoesNotExist($outputPath);
-        $this->assertFileDoesNotExist($outputPath.'.qpdf-arguments');
     }
 
     public function test_concatenation_failure_reports_a_missing_qpdf_binary(): void
