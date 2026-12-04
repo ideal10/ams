@@ -1,21 +1,21 @@
 <?php
 
-namespace Tests\Private\Feature\Pdf;
+namespace Tests\Office\Feature\Pdf;
 
-use App\Private\Enums\Treasury\PropertyTax\ExemptionKind;
-use App\Private\Models\PrivateUser;
-use App\Private\Models\Treasury\InterestRate;
-use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\AccountStatement;
-use App\Private\Models\Treasury\PropertyTax\Agreement;
-use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Private\Models\Treasury\PropertyTax\ClearanceCertificate;
-use App\Private\Models\Treasury\PropertyTax\Concept;
-use App\Private\Models\Treasury\PropertyTax\Exemption;
-use App\Private\Models\Treasury\PropertyTax\Forgiveness;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
-use App\Private\Support\Money\MoneyFactory;
+use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
+use App\Office\Models\PrivateUser;
+use App\Office\Models\Treasury\InterestRate;
+use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\AccountStatement;
+use App\Office\Models\Treasury\PropertyTax\Agreement;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Office\Models\Treasury\PropertyTax\Concept;
+use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -133,6 +133,30 @@ class DocumentPdfRenderingTest extends TenantTestCase
 
         $this->assertPdf('06-acuerdo-de-pago', $this->privateGet('properties.agreements.download', [$property, $agreement]));
         $this->assertPdf('07-cuota-acuerdo-de-pago', $this->privateGet('properties.agreements.installments.download', [$property, $agreement, $agreement->installments()->where('number', 4)->first()]));
+    }
+
+    public function test_agreement_prints_installment_due_dates_on_their_calendar_day(): void
+    {
+        [$property, $statement] = $this->propertyWithStatement([2026]);
+        $agreement = Agreement::create([
+            'property_id' => $property->id,
+            'account_statement_id' => $statement->id,
+            'consecutive' => 8,
+            'total_amount' => 100000,
+            'years' => $statement->years,
+            'agreed_at' => now(),
+        ]);
+        $agreement->installments()->create(['number' => 1, 'due_date' => '2026-09-15', 'amount' => 100000]);
+
+        $html = view('pdf.treasury.property-tax.Agreement', [
+            'property' => $property,
+            'agreement' => $agreement->fresh('installments'),
+            'latest_record' => null,
+            'main_owner' => null,
+        ])->render();
+
+        $this->assertStringContainsString('15/09/2026', $html);
+        $this->assertStringNotContainsString('14/09/2026', $html);
     }
 
     public function test_clearance_certificate(): void
