@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\OfficeUser;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
@@ -140,8 +141,13 @@ class AgreementPayment extends Model
                 app(PaymentReconciliationService::class)->markPaid($agreement);
             }
 
+            $transaction = app(AgreementLedger::class)->recordPayment($payment);
+            $postings = app(FinancieroPostingRecorder::class);
+
             if ($syncToFinanciero) {
-                app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
+                $postings->queue($payment, FinancieroPostingOperation::VOUCHER, $transaction);
+            } else {
+                $postings->external($payment, ['source' => 'financiero'], $transaction);
             }
 
             return $payment;
@@ -170,6 +176,8 @@ class AgreementPayment extends Model
 
         $this->reversed_at = now();
         $this->save();
+
+        app(AgreementLedger::class)->reversePayment($this);
 
         foreach ($this->installments as $installment) {
             $installment->forceFill(['paid_at' => null])->save();

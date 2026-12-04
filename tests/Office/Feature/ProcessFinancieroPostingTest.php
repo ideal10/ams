@@ -26,6 +26,9 @@ class ProcessFinancieroPostingTest extends TenantTestCase
         $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
         $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 600]);
         $this->payment = AgreementPayment::record($agreement, [$installment->id => 600], syncToFinanciero: false);
+
+        // A payment recorded from Financiero is already booked; these tests send it as if it were not.
+        FinancieroPosting::query()->delete();
     }
 
     public function test_a_failure_is_kept_as_an_attempt_and_a_retry_posts_it(): void
@@ -108,10 +111,9 @@ class ProcessFinancieroPostingTest extends TenantTestCase
     {
         Queue::fake();
         $posting = app(FinancieroPostingRecorder::class)->queue($this->payment, FinancieroPostingOperation::VOUCHER);
-        $fresh = app(FinancieroPostingRecorder::class)->queue(
-            AgreementPayment::record($this->payment->agreement, [], syncToFinanciero: false),
-            FinancieroPostingOperation::VOUCHER,
-        );
+        $other = AgreementPayment::record($this->payment->agreement, [], syncToFinanciero: false);
+        FinancieroPosting::query()->where('postable_id', $other->id)->delete();
+        $fresh = app(FinancieroPostingRecorder::class)->queue($other, FinancieroPostingOperation::VOUCHER);
         FinancieroPosting::query()->whereKey($posting->id)->toBase()->update(['updated_at' => now()->subMinutes(30)]);
         Queue::fake();
 

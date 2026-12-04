@@ -5,6 +5,7 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\Treasury\Property;
+use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -173,6 +174,8 @@ class Agreement extends Model
             ->orderByDesc('consecutive')
             ->get()
             ->each(fn (AgreementPayment $payment) => $payment->reverse());
+
+        app(AgreementLedger::class)->annul($this);
 
         $this->annulled_at = now();
         $this->save();

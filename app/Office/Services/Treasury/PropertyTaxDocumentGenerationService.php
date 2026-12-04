@@ -22,6 +22,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
@@ -700,6 +701,8 @@ class PropertyTaxDocumentGenerationService
                     'amount' => $installment['amount'],
                 ]);
             }
+
+            app(AgreementLedger::class)->charge($agreement);
 
             return $agreement;
         });

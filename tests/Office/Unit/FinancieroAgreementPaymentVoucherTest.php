@@ -5,6 +5,7 @@ namespace Tests\Office\Unit;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
@@ -140,6 +141,7 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
         $installments = $this->agreement->installments()->orderBy('number')->get();
         $payment = AgreementPayment::record($this->agreement, [$installments[0]->id => 600], syncToFinanciero: false);
         $payment->reverse();
+        FinancieroPosting::query()->delete();
 
         $posting = app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
 
