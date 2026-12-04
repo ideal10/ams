@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import type { RouteDefinition } from '@/wayfinder';
 
 type Href = string | RouteDefinition<'get'>;
@@ -8,30 +8,20 @@ type Item = {
     href: Href;
     label: string;
     icon: string;
-    routeName?: string;
     children?: Item[];
 };
 
 defineProps<{ items: Item[]; stacked?: boolean }>();
 
-const isActive = (routeName?: string): boolean => {
-    if (!routeName) {
-        return false;
-    }
+const page = usePage();
 
-    try {
-        return route().current(routeName) === true;
-    } catch {
-        return false;
-    }
-};
+const pathOf = (href: Href): string =>
+    new URL(typeof href === 'string' ? href : href.url, 'http://placeholder.invalid').pathname;
+
+const isActive = (item: Item): boolean => pathOf(item.href) === new URL(page.url, 'http://placeholder.invalid').pathname;
 
 const isGroupActive = (item: Item): boolean => {
-    if (isActive(item.routeName)) {
-        return true;
-    }
-
-    return (item.children ?? []).some((child) => isActive(child.routeName));
+    return isActive(item) || (item.children ?? []).some(isActive);
 };
 </script>
 
@@ -49,7 +39,7 @@ const isGroupActive = (item: Item): boolean => {
             <Link
                 :href="item.href"
                 class="nav-link-pub"
-                :class="{ active: item.children?.length ? isGroupActive(item) : isActive(item.routeName), 'navbar-items__toggle': item.children?.length }"
+                :class="{ active: item.children?.length ? isGroupActive(item) : isActive(item), 'navbar-items__toggle': item.children?.length }"
             >
                 <i v-if="item.icon" :class="`bi bi-${item.icon}`"></i>
                 <span>{{ item.label }}</span>
@@ -62,7 +52,7 @@ const isGroupActive = (item: Item): boolean => {
                         <Link
                             :href="child.href"
                             class="nav-link-pub nav-link-pub--child"
-                            :class="{ active: isActive(child.routeName) }"
+                            :class="{ active: isActive(child) }"
                         >
                             <i v-if="child.icon" :class="`bi bi-${child.icon}`"></i>
                             <span>{{ child.label }}</span>
@@ -74,7 +64,7 @@ const isGroupActive = (item: Item): boolean => {
                         <Link
                             :href="child.href"
                             class="navbar-items__submenu-item"
-                            :class="{ active: isActive(child.routeName) }"
+                            :class="{ active: isActive(child) }"
                         >
                             <i v-if="child.icon" :class="`bi bi-${child.icon}`"></i>
                             <span>{{ child.label }}</span>

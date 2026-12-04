@@ -4,7 +4,6 @@
         <meta charset="utf-8">
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
-        @routes
         @vite(['resources/css/admin.scss', 'resources/js/admin.ts'])
         <x-inertia::head />
     </head>

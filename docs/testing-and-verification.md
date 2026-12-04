@@ -168,7 +168,7 @@ For frontend changes:
 
 - run `npm run build` before merging when assets or types change;
 - manually check the relevant Inertia page in the correct portal (or Admin);
-- verify route names resolve through Ziggy;
+- verify route names resolve through Wayfinder;
 - verify text and table columns fit expected Spanish UI;
 - verify Counter pages do not show staff/admin controls.
 

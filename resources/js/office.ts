@@ -1,6 +1,5 @@
 import { createApp, h } from 'vue';
 import { createInertiaApp, Link } from '@inertiajs/vue3';
-import { ZiggyVue } from 'ziggy-js';
 import { configure } from '@ideal10/stylebook';
 import { ActionsPlugin } from '@/shared/actions_plugin';
 import { PrintPlugin } from '@/shared/format_plugin';
@@ -22,7 +21,6 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         createApp({ render: () => h(App, props) })
             .use(plugin)
-            .use(ZiggyVue)
             .use(ActionsPlugin)
             .use(PrintPlugin)
             .mount(el);

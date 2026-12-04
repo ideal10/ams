@@ -16,7 +16,6 @@ class OfficeRoutingTest extends TestCase
         $this->assertSame('office/logout', $this->routeByName('office.logout')->uri());
         $this->assertSame('office/treasury', $this->routeByName('office.treasury.index')->uri());
         $this->assertSame('office/treasury/property_tax', $this->routeByName('office.treasury.property_tax.index')->uri());
-        $this->assertSame('office/api/v1/ziggy', $this->routeByName('office.api.v1.ziggy')->uri());
     }
 
     public function test_office_treasury_ui_route_names_are_registered(): void

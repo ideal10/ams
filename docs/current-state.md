@@ -131,7 +131,6 @@ Active Office web route inclusion:
 
 Office API currently exposes:
 
-- `office.api.v1.ziggy`;
 - `office.api.v1.electronic-payments.*` and `office.api.v1.ecollect.*`
   gateway endpoints;
 - `office.api.financiero.*` — see "Financiero Bridge" below.

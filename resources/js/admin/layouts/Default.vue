@@ -74,7 +74,7 @@ defineProps<{ title?: string }>();
                 </li>
 
                 <li>
-                    <a :href="route('pulse')" target="_blank" class="nav-link">
+                    <a href="/admin/pulse" target="_blank" class="nav-link">
                         Laravel Pulse
                     </a>
                 </li>

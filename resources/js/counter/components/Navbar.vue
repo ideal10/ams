@@ -16,22 +16,20 @@ const user = useCounterUser();
 const entity = useEntity() as CurrentEntity;
 
 const navbarItems = [
-    { href: homeIndex(), label: 'Inicio', icon: 'house-door', routeName: 'counter.home' },
+    { href: homeIndex(), label: 'Inicio', icon: 'house-door' },
     {
         href: propertyTaxIndex(),
         label: 'Impuesto Predial',
         icon: 'journals',
-        routeName: 'counter.property-tax.index',
         children: [
             {
                 href: legalNotificationsIndex(),
                 label: 'Notificaciones Jurídicas',
                 icon: 'envelope-paper',
-                routeName: 'counter.legal-notifications.index',
             },
         ],
     },
-    { href: helpIndex(), label: 'Ayuda', icon: 'life-preserver', routeName: 'counter.help.index' },
+    { href: helpIndex(), label: 'Ayuda', icon: 'life-preserver' },
 ];
 
 const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
