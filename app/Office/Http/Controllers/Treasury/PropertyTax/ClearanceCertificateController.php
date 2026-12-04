@@ -2,7 +2,6 @@
 
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
-use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\Property;
@@ -124,21 +123,7 @@ class ClearanceCertificateController extends Controller
 
     public function download(Property $property, ClearanceCertificate $clearanceCertificate, Request $request): HttpResponse
     {
-        $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->mainAsOf(($clearanceCertificate->created_at ?? now())->year)->first();
-        $owners = $this->documentService->activeOwnersForProperty($property);
-        $documentSettings = DocumentSetting::current();
-
-        return Pdf::view('pdf.treasury.property-tax.ClearanceCertificate', [
-            'property' => $property,
-            'clearanceCertificate' => $clearanceCertificate,
-            'latest_record' => $latestRecord,
-            'main_owner' => $mainOwner,
-            'owners' => $owners,
-            'processed_by_name' => $clearanceCertificate->creator?->name,
-            'signer_name' => $documentSettings->clearance_signer_name,
-            'signer_title' => $documentSettings->clearance_signer_title,
-        ])
+        return Pdf::view('pdf.treasury.property-tax.ClearanceCertificate', $this->documentService->clearanceCertificatePdfData($property, $clearanceCertificate))
             ->driver('dompdf')
             ->name("paz-y-salvo-{$clearanceCertificate->consecutive}.pdf")
             ->toResponse($request);

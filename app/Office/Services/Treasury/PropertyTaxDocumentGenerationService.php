@@ -11,11 +11,13 @@ use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
+use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -971,5 +973,27 @@ class PropertyTaxDocumentGenerationService
             ->get()
             ->unique('identification_number')
             ->values();
+    }
+
+    /**
+     * The data the clearance certificate PDF prints, shared by the staff and
+     * the citizen downloads.
+     *
+     * @return array{property: Property, clearanceCertificate: ClearanceCertificate, latest_record: PropertyRecord|null, main_owner: PropertyOwner|null, owners: Collection<int, PropertyOwner>, processed_by_name: string|null, signer_name: string|null, signer_title: string|null}
+     */
+    public function clearanceCertificatePdfData(Property $property, ClearanceCertificate $clearanceCertificate): array
+    {
+        $documentSettings = DocumentSetting::current();
+
+        return [
+            'property' => $property,
+            'clearanceCertificate' => $clearanceCertificate,
+            'latest_record' => $property->latest_record,
+            'main_owner' => $property->owners()->mainAsOf(($clearanceCertificate->created_at ?? now())->year)->first(),
+            'owners' => $this->activeOwnersForProperty($property),
+            'processed_by_name' => $clearanceCertificate->creator?->name,
+            'signer_name' => $documentSettings->clearance_signer_name,
+            'signer_title' => $documentSettings->clearance_signer_title,
+        ];
     }
 }
