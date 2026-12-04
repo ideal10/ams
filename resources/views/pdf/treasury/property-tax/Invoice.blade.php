@@ -2,7 +2,7 @@
 <html lang="es">
     <head>
         <meta charset="utf-8">
-        @include('pdf.treasury.partials.styles')
+        @include('pdf.document.styles')
     </head>
     <body>
         @include('pdf.treasury.property-tax.partials.invoice-content', [

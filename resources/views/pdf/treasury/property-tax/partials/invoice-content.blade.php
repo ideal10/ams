@@ -1,6 +1,7 @@
 @php
     use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
     use App\Office\Support\Money\MoneyFactory;
+    use App\Services\Pdf\DocumentDate;
     use Milon\Barcode\Facades\DNS1DFacade;
 
     // v0.1 pagination: 27 vigencia rows per page, stubs fit under a table of <= 7 rows.
@@ -34,123 +35,120 @@
     $lastChunkRows = $chunks->isNotEmpty() ? $chunks->last()->count() : 0;
     $stubsFitOnLastPage = $lastChunkRows <= $stubRowLimit;
     $inBundle = $in_bundle ?? false;
+    $money = fn ($value): string => '$'.number_format(MoneyFactory::toWholeUnitDecimalString($value), 0, ',', '.');
+
+    $header = [
+        'title' => 'Recibo de cobro impuesto predial unificado',
+        'panel' => [
+            'No. de recibo' => $invoice->consecutive,
+            'Fecha de liquidación' => DocumentDate::format($invoice->created_at),
+            'Periodo' => $billedPeriod,
+        ],
+    ];
 @endphp
 
 @unless($inBundle)
-    @include('pdf.treasury.partials.tenant-footer', [
+    @include('pdf.document.header', $header)
+    @include('pdf.document.footer', [
         'document_created_at' => $invoice->created_at,
         'document_ip' => $invoice->ip,
     ])
 
     @if($invoice->deleted_at)
-        <div class="state">anulado</div>
+        <div class="doc-state">anulado</div>
     @endif
 @endunless
 
 <main>
     @foreach($chunks as $chunk)
-        <div>
-            @include('pdf.treasury.partials.tenant-header', [
-                'number_label' => 'No. de recibo',
-                'number_value' => $invoice->consecutive,
-                'date_label' => 'Fecha de liquidación',
-                'date_value' => $invoice->created_at?->copy()->setTimezone('America/Bogota')->format('d/m/Y'),
-            ])
-            <table class="border-none">
-                <tr>
-                    <td colspan="10" class="border-none bg-primary fw-bold text-center fs-3">Recibo de cobro impuesto predial unificado</td>
-                </tr>
-            </table>
-            <table>
-                <tr>
-                    <td colspan="2">
-                        <p class="fs-1 vertical-top fw-bold">Referencia Catastral</p>
-                        <p class="fs-1">{{ $property->cadastral_code }}</p>
-                    </td>
-                    @if($property->registration_number)
-                        <td>
-                            <p class="fs-1 vertical-top fw-bold">Matrícula Inmobiliaria</p>
-                            <p class="fs-1">{{ $property->registration_number }}</p>
-                        </td>
-                    @endif
-                    <td colspan="2">
-                        <p class="fs-1 vertical-top fw-bold">Dirección</p>
-                        <p class="fs-1">{{ $property->latest_record?->address }}</p>
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <p class="fs-1 vertical-top fw-bold">Nombres y apellidos</p>
-                        <p class="fs-1">{{ $property->latest_main_owner?->name }}</p>
-                    </td>
-                    <td colspan="2">
-                        <p class="fs-1 vertical-top fw-bold">Identificación</p>
-                        <p class="fs-1">{{ $property->latest_main_owner?->identification_number }}</p>
-                    </td>
-                    <td>
-                        <p class="fs-1 vertical-top fw-bold">Área del terreno </p>
-                        <p class="fs-1">{{ $property->latest_record?->hectares }} Ha - {{ $property->latest_record?->square_meters }} m2</p>
-                    </td>
-                    <td>
-                        <p class="fs-1 vertical-top fw-bold">Área construida</p>
-                        <p class="fs-1">{{ $property->latest_record?->built_area }} m2</p>
-                    </td>
-                </tr>
-            </table>
-        </div>
+        @if($inBundle)
+            @include('pdf.document.header', $header + ['inline' => true])
+        @endif
 
-        @include('pdf.treasury.partials.liquidation-table', [
+        <p class="doc-section">Información del predio y del contribuyente</p>
+        <table class="doc-fields">
+            <tr>
+                <td colspan="2">
+                    <span class="doc-label">Referencia catastral</span>
+                    <span class="doc-value">{{ $property->cadastral_code }}</span>
+                </td>
+                @if($property->registration_number)
+                    <td>
+                        <span class="doc-label">Matrícula inmobiliaria</span>
+                        <span class="doc-value">{{ $property->registration_number }}</span>
+                    </td>
+                @endif
+                <td colspan="{{ $property->registration_number ? 2 : 3 }}">
+                    <span class="doc-label">Dirección</span>
+                    <span class="doc-value">{{ $property->latest_record?->address }}</span>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <span class="doc-label">Nombres y apellidos</span>
+                    <span class="doc-value">{{ $property->latest_main_owner?->name }}</span>
+                </td>
+                <td>
+                    <span class="doc-label">Identificación</span>
+                    <span class="doc-value">{{ $property->latest_main_owner?->identification_number }}</span>
+                </td>
+                <td>
+                    <span class="doc-label">Área del terreno</span>
+                    <span class="doc-value">{{ $property->latest_record?->hectares }} Ha - {{ $property->latest_record?->square_meters }} m2</span>
+                </td>
+                <td colspan="2">
+                    <span class="doc-label">Área construida</span>
+                    <span class="doc-value">{{ $property->latest_record?->built_area }} m2</span>
+                </td>
+            </tr>
+        </table>
+
+        <p class="doc-section">Liquidación</p>
+        @include('pdf.document.liquidation-table', [
             'assessments' => $chunk,
             'flags' => $flags,
             'totals' => $totals,
         ])
 
-        <table>
+        <table class="doc-summary">
             <tr>
-                <td class="fs-2 bg-primary fw-bold">
-                    Pague hasta
+                <td>
+                    <span class="doc-label">Pague hasta</span>
+                    <span class="doc-value doc-emphasis">{{ DocumentDate::format($invoice->due_date) }}</span>
                 </td>
-                <td class="text-center">
-                    <p class="fs-0 vertical-top fw-bold">Fecha</p>
-                    <p class="fs-0">{{ $invoice->due_date?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</p>
-                </td>
-                <td class="text-right">
-                    <p class="fs-0 vertical-top fw-bold">Valor</p>
-                    <p class="fs-0">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0, ',', '.') }}</p>
+                <td class="doc-right">
+                    <span class="doc-label">Valor a pagar</span>
+                    <span class="doc-value doc-emphasis">{{ $money($invoice->amount) }}</span>
                 </td>
             </tr>
-            @if($invoice->administrative_charge && ! $invoice->administrative_charge->isZero())
-                <tr>
-                    <td class="fs-0 fw-bold" colspan="2">Cargo administrativo (incluido en el valor)</td>
-                    <td class="fs-0 text-right">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->administrative_charge), 0, ',', '.') }}</td>
-                </tr>
-            @endif
-            @if($invoice->paid_at)
-                <tr>
-                    <td class="fs-2 bg-green-400 fw-bold text-center" colspan="3">
-                        Factura Pagada
-                    </td>
-                </tr>
-            @endif
         </table>
 
-        @if($loop->last && $stubsFitOnLastPage)
-            <table class="border-none">
-                @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia contribuyente'])
-                @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia banco'])
+        @if($invoice->administrative_charge && ! $invoice->administrative_charge->isZero())
+            <table class="doc-fields">
+                <tr>
+                    <td><span class="doc-value">Cargo administrativo (incluido en el valor)</span></td>
+                    <td class="doc-money"><span class="doc-value">{{ $money($invoice->administrative_charge) }}</span></td>
+                </tr>
             </table>
         @endif
 
+        @if($invoice->paid_at)
+            <div class="doc-badge">Factura pagada</div>
+        @endif
+
+        @if($loop->last && $stubsFitOnLastPage)
+            @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia contribuyente'])
+            @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia banco'])
+        @endif
+
         @unless($loop->last)
-            <div style="page-break-after: always;"></div>
+            <div class="doc-page-break"></div>
         @endunless
     @endforeach
 
     @unless($stubsFitOnLastPage)
-        <div style="page-break-after: always;"></div>
-        <table class="border-none">
-            @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia contribuyente'])
-            @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia banco'])
-        </table>
+        <div class="doc-page-break"></div>
+        @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia contribuyente'])
+        @include('pdf.treasury.property-tax.partials.invoice-stub', $stubData + ['copy_label' => 'Copia banco'])
     @endunless
 </main>

@@ -1,6 +1,6 @@
 {{--
-    v0.1 payment stub ("Copia contribuyente" / "Copia banco"): cut line,
-    tenant identification, invoice reference block and optional barcode.
+    Payment stub ("Copia contribuyente" / "Copia banco"): cut line, issuer,
+    invoice reference block and optional barcode.
 
     Parameters:
     - string $copy_label       "Copia contribuyente" or "Copia banco".
@@ -10,38 +10,35 @@
     - string|null $barcode_png Base64 PNG of the barcode, when available.
     - string|null $barcode_human
 --}}
-<tr><td class="border-none text-center fw-bold fs-0" colspan="10">{{ $copy_label }}</td></tr>
-<tr><td class="border-dotted" colspan="10"></td></tr>
-<tr>
-    <td colspan="10" class="border-none text-center">
-        <p class="fs-0">{{ tenant()->name }}</p>
-        <p class="fs-0">{{ $entitySettings->entity }}</p>
-    </td>
-</tr>
-<tr>
-    <td colspan="4">
-        <p class="fs-0 vertical-top fw-bold">Referencia Catastral</p>
-        <p class="fs-0">{{ $property->cadastral_code }}</p>
-    </td>
-    <td colspan="3">
-        <p class="fs-0 vertical-top fw-bold">Periodo facturado</p>
-        <p class="fs-0">{{ $billed_period }}</p>
-    </td>
-    <td colspan="3">
-        <p class="fs-0 vertical-top fw-bold">No liquidación</p>
-        <p class="fs-0">{{ $invoice->consecutive }}</p>
-    </td>
-</tr>
-@if($barcode_png)
-    <tr>
-        <td colspan="10" class="border-none text-center"><img src="data:image/png;base64,{{ $barcode_png }}" class="barcode" alt="barcode" /></td>
-    </tr>
-    <tr>
-        <td colspan="10" class="border-none text-center">
-            <p class="fs-s-1">{{ $barcode_human }}</p>
-            <p class="fs-s-1">
-                Señor Cajero: Por favor no colocar el sello en el código de barras
-            </p>
-        </td>
-    </tr>
-@endif
+<div style="page-break-inside: avoid;">
+    <div class="doc-cut"></div>
+    <table class="doc-layout">
+        <tr>
+            <td class="doc-small doc-bold doc-muted">{{ mb_strtoupper($copy_label) }}</td>
+            <td class="doc-small doc-right">{{ tenant()->name }} · {{ $entitySettings->entity }}</td>
+        </tr>
+    </table>
+    <table class="doc-fields" style="margin-top: 3px;">
+        <tr>
+            <td>
+                <span class="doc-label">Referencia catastral</span>
+                <span class="doc-value">{{ $property->cadastral_code }}</span>
+            </td>
+            <td>
+                <span class="doc-label">Periodo facturado</span>
+                <span class="doc-value">{{ $billed_period }}</span>
+            </td>
+            <td>
+                <span class="doc-label">No. liquidación</span>
+                <span class="doc-value doc-bold">{{ $invoice->consecutive }}</span>
+            </td>
+        </tr>
+    </table>
+    @if($barcode_png)
+        <div class="doc-center">
+            <img src="data:image/png;base64,{{ $barcode_png }}" style="display: block; width: 140mm; height: 14mm; margin: 2mm auto 1mm auto;" alt="barcode" />
+            <p class="doc-small">{{ $barcode_human }}</p>
+            <p class="doc-small doc-muted">Señor Cajero: Por favor no colocar el sello en el código de barras</p>
+        </div>
+    @endif
+</div>

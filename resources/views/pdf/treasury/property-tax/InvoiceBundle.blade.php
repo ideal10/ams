@@ -2,11 +2,11 @@
 <html lang="es">
     <head>
         <meta charset="utf-8">
-        @include('pdf.treasury.partials.styles')
+        @include('pdf.document.styles')
         <style type="text/css">
-            /* Bundles stack many invoices: the fixed per-invoice footer would overlap on every page. */
-            footer {
-                display: none;
+            /* Bundles print each invoice's header in the flow, so no fixed header margin is needed. */
+            @page {
+                margin: 30px 30px 40px 30px;
             }
         </style>
     </head>
