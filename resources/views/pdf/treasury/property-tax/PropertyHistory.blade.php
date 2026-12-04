@@ -1,70 +1,80 @@
 @php
     use App\Office\Support\Money\MoneyFactory;
+    use App\Services\Pdf\DocumentDate;
 @endphp
 
 <!DOCTYPE html>
 <html lang="es">
     <head>
         <meta charset="utf-8">
-        @include('pdf.treasury.partials.styles')
+        @include('pdf.document.styles')
     </head>
     <body>
-        @include('pdf.treasury.partials.tenant-footer', [
+        @include('pdf.document.header', [
+            'title' => 'Histórico predial',
+            'panel' => [
+                'Fecha de consulta' => DocumentDate::format(now()),
+                'Facturas' => $invoices->count(),
+            ],
+        ])
+        @include('pdf.document.footer', [
             'document_created_at' => now(),
-            'document_ip' => null,
+            'show_printed_at' => false,
         ])
 
         <main>
-            @include('pdf.treasury.partials.tenant-header', [
-                'number_label' => 'Cédula Catastral',
-                'number_value' => $property->cadastral_code,
-                'date_label' => 'Fecha de consulta',
-                'date_value' => now()->setTimezone('America/Bogota')->format('d/m/Y'),
-            ])
-
-            <table class="border-none">
+            <p class="doc-section">Información del predio y del contribuyente</p>
+            <table class="doc-fields">
                 <tr>
-                    <td class="border-none text-center">
-                        <h2>HISTÓRICO PREDIAL</h2>
+                    <td>
+                        <span class="doc-label">Cédula catastral</span>
+                        <span class="doc-value">{{ $property->cadastral_code }}</span>
                     </td>
-                </tr>
-                <tr>
-                    <td class="border-none fs-2">
-                        <p>Propietario: {{ $main_owner?->name }} ({{ $main_owner?->identification_number }})</p>
-                        <p>Dirección: {{ $latest_record?->address }}</p>
+                    <td>
+                        <span class="doc-label">Propietario</span>
+                        <span class="doc-value">{{ $main_owner?->name }} ({{ $main_owner?->identification_number }})</span>
+                    </td>
+                    <td>
+                        <span class="doc-label">Dirección</span>
+                        <span class="doc-value">{{ $latest_record?->address }}</span>
                     </td>
                 </tr>
             </table>
 
-            <table>
-                <tr class="bg-primary">
-                    <th class="fw-bold">#</th>
-                    <th class="fw-bold">Vigencias</th>
-                    <th class="fw-bold">Valor</th>
-                    <th class="fw-bold">Vencimiento</th>
-                    <th class="fw-bold">Estado</th>
-                </tr>
-                @forelse($invoices as $invoice)
+            <p class="doc-section">Facturas</p>
+            <table class="doc-table">
+                <thead>
                     <tr>
-                        <td class="text-center">{{ $invoice->consecutive }}</td>
-                        <td class="text-center">{{ implode(', ', $invoice->years ?? []) }}</td>
-                        <td class="text-center">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0, ',', '.') }}</td>
-                        <td class="text-center">{{ $invoice->due_date?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</td>
-                        <td class="text-center">
-                            @if($invoice->deleted_at)
-                                Anulada
-                            @elseif($invoice->paid_at)
-                                Pagada
-                            @else
-                                Activa
-                            @endif
-                        </td>
+                        <th>#</th>
+                        <th>Vigencias</th>
+                        <th>Valor</th>
+                        <th>Vencimiento</th>
+                        <th>Estado</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="5" class="text-center">Sin facturas generadas</td>
-                    </tr>
-                @endforelse
+                </thead>
+                <tbody>
+                    @forelse($invoices as $invoice)
+                        <tr>
+                            <td class="doc-center">{{ $invoice->consecutive }}</td>
+                            <td class="doc-center">{{ implode(', ', $invoice->years ?? []) }}</td>
+                            <td class="doc-money">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0, ',', '.') }}</td>
+                            <td class="doc-center">{{ DocumentDate::format($invoice->due_date) }}</td>
+                            <td class="doc-center">
+                                @if($invoice->deleted_at)
+                                    Anulada
+                                @elseif($invoice->paid_at)
+                                    Pagada
+                                @else
+                                    Activa
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="doc-center">Sin facturas generadas</td>
+                        </tr>
+                    @endforelse
+                </tbody>
             </table>
         </main>
     </body>
