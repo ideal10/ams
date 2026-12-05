@@ -307,6 +307,65 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         $this->assertLessThan($firstInvoiceWrapper, strpos($html, 'class="ipu ipu-page-footer"'));
     }
 
+    public function test_ipu_billing_system_template_lists_every_owner_of_the_main_owners_year(): void
+    {
+        [$invoice, $property] = $this->makeInvoice();
+        $this->addCoOwners($property);
+
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+
+        $mainOwner = $property->owners()->mainAsOf(2026)->first();
+
+        $html = view('pdf.treasury.property-tax.PersuasiveInvoice', [
+            'invoice' => $invoice,
+            'property' => $property,
+            'main_owner' => $mainOwner,
+            'documentSettings' => new DocumentSetting,
+        ])->render();
+
+        $this->assertStringContainsString('No.<strong>'.e($mainOwner->identification_number).'</strong> y OTROS y/o actual propietario', $html);
+
+        // The main owner keeps the labelled first row; co-owners follow once each.
+        $this->assertStringContainsString('<strong>SUJETO PASIVO Y/O RESPONSABLE</strong><br>'.e($mainOwner->name).'</td>', $html);
+        $this->assertSame(1, substr_count($html, '<td>ANA CO-OWNER</td>'));
+        $this->assertStringContainsString('<td class="ipu-indented">111222333</td>', $html);
+        $this->assertSame(1, substr_count($html, '<td>LUIS CO-OWNER</td>'));
+        $this->assertStringContainsString('<td class="ipu-indented">444555666</td>', $html);
+        $this->assertLessThan(strpos($html, 'LUIS CO-OWNER'), strpos($html, 'ANA CO-OWNER'));
+
+        // Owners of other fiscal years are not part of this invoice.
+        $this->assertStringNotContainsString('FORMER OWNER', $html);
+    }
+
+    public function test_ipu_billing_system_template_with_a_single_owner_omits_y_otros(): void
+    {
+        [$invoice] = $this->makeInvoice();
+
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+
+        $html = $this->renderInvoice($invoice);
+
+        $this->assertStringNotContainsString('y OTROS', $html);
+        $this->assertSame(1, substr_count($html, '<strong>SUJETO PASIVO Y/O RESPONSABLE</strong>'));
+    }
+
+    public function test_ipu_billing_system_bundle_lists_every_owner(): void
+    {
+        [$invoice, $property] = $this->makeInvoice();
+        $this->addCoOwners($property);
+
+        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+
+        $html = view('pdf.treasury.property-tax.OfficialLiquidationNoticeBundle', [
+            'invoices' => [['invoice' => $invoice, 'property' => $property]],
+            'documentSettings' => new DocumentSetting,
+        ])->render();
+
+        $this->assertStringContainsString(' y OTROS y/o actual propietario', $html);
+        $this->assertStringContainsString('<td>ANA CO-OWNER</td>', $html);
+        $this->assertStringContainsString('<td>LUIS CO-OWNER</td>', $html);
+    }
+
     public function test_prior_years_row_shows_collapsed_total_labeled_as_previous_billing_portfolio(): void
     {
         $batch = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1, 'from_year' => 2026]);
@@ -434,6 +493,21 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
             'latest_record' => $latestRecord,
             'main_owner' => $mainOwner,
         ];
+    }
+
+    /**
+     * Two 2026 co-owners (one also listed twice under the same identification
+     * number) next to the main owner from makeInvoice(), plus a 2025 owner.
+     */
+    private function addCoOwners(Property $property): void
+    {
+        $property->owners()->update(['order' => 1]);
+        $property->owners()->createMany([
+            ['fiscal_year' => 2026, 'name' => 'ANA CO-OWNER', 'identification_type' => 'cc', 'identification_number' => '111222333', 'order' => 2, 'is_main' => false],
+            ['fiscal_year' => 2026, 'name' => 'ANA CO-OWNER', 'identification_type' => 'cc', 'identification_number' => '111222333', 'order' => 3, 'is_main' => false],
+            ['fiscal_year' => 2026, 'name' => 'LUIS CO-OWNER', 'identification_type' => 'cc', 'identification_number' => '444555666', 'order' => 4, 'is_main' => false],
+            ['fiscal_year' => 2025, 'name' => 'FORMER OWNER', 'identification_type' => 'cc', 'identification_number' => '777888999', 'order' => 1, 'is_main' => true],
+        ]);
     }
 
     private function renderInvoice(PersuasiveInvoice $invoice): string

@@ -18,6 +18,11 @@
     - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
     - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
     - bool $in_bundle (suppresses the annulled watermark and the fixed page header/footer, which the bundle emits once at body level)
+
+    Every owner of the main owner's fiscal year is listed in the "SUJETO
+    PASIVO" table (main owner first, deduplicated by identification number);
+    the opening paragraph names the main owner and adds "y OTROS" when the
+    property has co-owners.
 --}}
 @php
     use App\Private\Helpers\Treasury\TreasurySignatureHelper;
@@ -25,6 +30,14 @@
 
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;
     $resolvedMainOwner = $main_owner ?? $property->latest_main_owner;
+    $yearOwners = $resolvedMainOwner?->fiscal_year !== null && $property->exists
+        ? $property->owners()->inYear($resolvedMainOwner->fiscal_year)->main()->orderBy('order')->get()
+        : collect();
+    $owners = collect([$resolvedMainOwner])
+        ->filter()
+        ->concat($yearOwners)
+        ->unique('identification_number')
+        ->values();
     $inBundle = $in_bundle ?? false;
     $documentSettings = $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 
@@ -94,7 +107,7 @@
         </p>
         <div class="ipu-gap"></div>
         <p>
-            La Secretaria Financiera del {{ $municipality }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997, Art.59 Ley 788 de 2002, artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 Ley 1819 de 2016 y Acuerdo N°025 de 2018, modificado por el Acuerdo 016 del 2020, profiere el presente acto administrativo de determinación y liquidación del Impuesto Predial Unificado, Tasas y Sobretasas, a través del sistema de facturación, con cargo al contribuyente <strong>{{ $resolvedMainOwner?->name }}</strong> identificado(a) con la C.C. o NIT. No.<strong>{{ $resolvedMainOwner?->identification_number }}</strong> y/o actual propietario, poseedor usufructuario, solidario o responsable, del predio relacionado a continuación y por las vigencias y conceptos que permiten calcular el monto de la obligación, así:
+            La Secretaria Financiera del {{ $municipality }}, en uso de sus facultades legales y reglamentarias, especialmente las conferidas en el Art.66 Ley 383 de 1997, Art.59 Ley 788 de 2002, artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 Ley 1819 de 2016 y Acuerdo N°025 de 2018, modificado por el Acuerdo 016 del 2020, profiere el presente acto administrativo de determinación y liquidación del Impuesto Predial Unificado, Tasas y Sobretasas, a través del sistema de facturación, con cargo al contribuyente <strong>{{ $resolvedMainOwner?->name }}</strong> identificado(a) con la C.C. o NIT. No.<strong>{{ $resolvedMainOwner?->identification_number }}</strong>{{ $owners->count() > 1 ? ' y OTROS' : '' }} y/o actual propietario, poseedor usufructuario, solidario o responsable, del predio relacionado a continuación y por las vigencias y conceptos que permiten calcular el monto de la obligación, así:
         </p>
         <div class="ipu-gap"></div>
     </div>
@@ -107,10 +120,22 @@
         </tr>
     </table>
     <table class="ipu-liquidation-table">
-        <tr>
-            <td style="width: 58.9%;"><strong>SUJETO PASIVO Y/O RESPONSABLE</strong><br>{{ $resolvedMainOwner?->name }}</td>
-            <td style="width: 41.1%;" class="ipu-indented"><strong>NIT/C.C.</strong><br>{{ $resolvedMainOwner?->identification_number }}</td>
-        </tr>
+        @forelse($owners as $owner)
+            <tr>
+                @if($loop->first)
+                    <td style="width: 58.9%;"><strong>SUJETO PASIVO Y/O RESPONSABLE</strong><br>{{ $owner->name }}</td>
+                    <td style="width: 41.1%;" class="ipu-indented"><strong>NIT/C.C.</strong><br>{{ $owner->identification_number }}</td>
+                @else
+                    <td>{{ $owner->name }}</td>
+                    <td class="ipu-indented">{{ $owner->identification_number }}</td>
+                @endif
+            </tr>
+        @empty
+            <tr>
+                <td style="width: 58.9%;"><strong>SUJETO PASIVO Y/O RESPONSABLE</strong><br></td>
+                <td style="width: 41.1%;" class="ipu-indented"><strong>NIT/C.C.</strong><br></td>
+            </tr>
+        @endforelse
     </table>
     <table class="ipu-liquidation-table {{ $amountSizeClass }}">
         <tr>
