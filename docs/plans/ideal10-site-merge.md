@@ -9,7 +9,8 @@
 | 2 Data layer | Done: central migration, `app/Site/Models`, factories, `site:import-legacy` | `d9557374` |
 | 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
 | 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
-| 5-7 | Not started | |
+| R Restack | Waiting: rebase onto the implemented entity-portals and tenant-settings, then reconcile (section below) | |
+| 5-7 | Not started; replanned 2026-12-05 for the unified entity model | |
 
 Deviations from the plan as originally written:
 - Phase 2: models are in `app/Site/Models` (log name `site_content`); route/icon-dependent helpers (`publicData`, `publicHref`) were left out and belong in Phase 4. `admin_users` only gained `locale` (no email column). The importer reads the legacy SQLite file via `--source-db`, keeps row ids, rewrites `/storage/componentes/` to `/storage/product-modules/`. Old `audit_logs` are not imported.
@@ -17,14 +18,43 @@ Deviations from the plan as originally written:
 - Phase 4: routes in `routes/site/web.php` (names `site.*`, Spanish URLs) under middleware group `site.web`, registered per admin domain; Admin's `/` Welcome route is retired (`WelcomeController`/`Welcome.vue` are dead files, drop in Phase 5) and admin logout now goes to `admin.login`. SSR is scoped by `App\Site\Support\SiteSsrGateway` (a request attribute set by the Site Inertia middleware; it also forgets the scoped `SsrState`), bundle `bootstrap/ssr/ssr.js` from `resources/js/ssr.ts`; Site pages use the default `app` element id (v3 SSR options forbid `id`). Unknown URLs on admin domains render the Site `Error` page (Inertia requests get a 409 location, JSON keeps the default). All Site links use Wayfinder (which bakes the domain in: `//host/path`). The interest-link download now also requires the link to be active. `SiteHealth`, `VisitStats` (dashboard-only) and the product-module image prune command are deferred to Phase 5; `SiteVisit` pruning is scheduled daily. Visual parity spec `tests/Visual/site.spec.ts` + `VisualSiteSeeder` exist but the comparison run against the `ideal10/site/*` baselines has not been executed yet.
 - Phase 0: baselines are committed in `tests/Visual/__screenshots__` (24 MB, plain git; revisit Git LFS if they grow). See `docs/testing-and-verification.md` > Visual Regression.
 
+## Order and stacking (2026-12-05)
+
+This branch is third in a four-branch stack: `main` → `feature/entity-portals` → `feature/tenant-settings` → **`feature/ideal10-site-merge`** → `feature/ideal10-oauth-sso`. It was rebased onto the `feature/tenant-settings` tip. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`. Read it before changing anything about entities, tenants or Admin.
+
+What that means here:
+- **Entities are unified.** ideal-10.com's entities and entity directory merge with AMS tenants and the Office/Counter portals into the central `entities` table that entity-portals creates. This branch no longer creates its own `entities` table and no longer treats the directory as unrelated to tenants.
+- **Settings moved by tenant-settings are out of this plan.** The tenant identity and business fields (`entity`, `department`, `slogan`, `address`, NIT, `email`, `website`, `phone_number`, `bank_account`, `payroll_operator`, persuasive-invoice template) become tenant `entity_settings` edited in Office, and electronic payment settings become tenant-scoped. The new Admin shows neither as tenant form fields.
+- **Names follow entity-portals.** `Private` → `Office`, `Public` → `Counter`, `app/Admin` flattened into `app/` (`App\Models\AdminUser`, `app/Http/Controllers`, …), stable morph aliases. Phases 5-7 below use those names; Phases 0-4 were implemented with the old ones and are renamed in the restack.
+- **Lands after tenant-settings** as its own release. oauth-sso stacks on this branch.
+
+### Restack reconciliation (when entity-portals and tenant-settings are implemented)
+Do this before Phase 5, as its own commits:
+1. **Rebase.** `git rebase --onto <new tenant-settings tip> <old tenant-settings tip>`. Expect conflicts in:
+   - `bootstrap/app.php` (renamed route groups next to the `admin_domains` / `site.web` registration);
+   - `app/Admin/**` edits (`AuthenticatedSessionController`, `FinancieroBridgeController`, `AdminUser`), which move to the flattened paths;
+   - `HandleInertiaRequests*`, plus the `tests/Private` / `tests/Public` additions (now `tests/Office` / `tests/Counter`).
+2. **Content migration.** `2026_12_04_000000_create_site_content_tables` is not on `main`, so edit it in place:
+   - stop creating `entities`;
+   - add `entities.client_id` (nullable FK to `clients`);
+   - recreate `entity_links` as product links (`entity_id` FK to the entity-portals `entities`, `kind` such as `financiero|website|other`, `name`, `href`, `client_id`, `order`).
+   - Logos use `entities.branding.logo`.
+3. **Models.** Drop `App\Site\Models\Entity`; `EntityLink` and `Client` relate to `App\Models\Entity`. Register morph aliases for every Site model.
+4. **Importer** (`site:import-legacy`):
+   - match ideal-10 entities to existing entities by `slug`, or create directory-only entities (no tenant);
+   - turn sub-entities into child entities (`parent_id`), with their `href` stored as a product link;
+   - report ambiguous rows instead of guessing (see open questions in the roadmap).
+5. **Welcome directory.** It is now entity-backed (entity-portals). Phase 4 already retired its route, so keep deleting it here.
+6. **Visual suite.** The AMS baselines cover `/private/*` URLs, which entity-portals moves to `/office/*`. Update the spec paths (not the images), then re-run the full visual suite and `tests/Site` + `tests/Admin`.
+
 ## Context
 
 `../ideal-10.com` is a small Laravel 12 / Inertia v2 / Vue 3 / Tailwind 4 app: a server-rendered (SSR) marketing site for IDEAL.10 plus a CMS-style admin (services, clients, entities + sub-entities, product modules "componentes" with Markdown, interest links with file uploads, support phones, users, audit log, site-visit dashboard, es/en admin locale). AMS's current central Admin is a thin panel (tenants CRUD, electronic-payment settings, Financiero bridge, a stub dashboard, and a `Welcome.vue` tenant directory at `/`).
 
 Goal: one codebase, one deploy.
 - `ideal-10.com` (apex) serves the marketing site at `/` and the new Admin at `/admin`.
-- `*.webams.co` serves tenants (Private/Public subapps, unchanged behaviour).
-- The new Admin replaces the old shell/dashboard; tenants, electronic-payment settings and Financiero bridge are re-homed inside it (no functionality lost).
+- `*.webams.co` serves each entity's Office and Counter portals (renamed from Private/Public by entity-portals; behaviour unchanged here).
+- The new Admin replaces the old shell/dashboard. The entity CRUD (from entity-portals, including tenant, domains, portals and modules), the tenant-scoped electronic-payment settings (from tenant-settings) and the Financiero bridge are re-homed inside it, with no functionality lost.
 - AMS frontend moves from Bootstrap/SCSS to **Tailwind 4**, guarded by **pixel-comparison tests** so existing pages do not change visually. ideal-10 code is upgraded to Inertia v3, and Ziggy is replaced by Wayfinder.
 - Users: ideal-10 users are merged into `admin_users`.
 
@@ -38,7 +68,7 @@ Goal: one codebase, one deploy.
 - "Rewrite AMS with Tailwind" = **all three AMS subapps (Admin, Private, Public)** drop Bootstrap; this is the largest piece and is isolated in its own phase.
 - New **fourth surface `Site`** (`app/Site`, `routes/site`, `resources/js/site`) for the marketing pages. CLAUDE.md forbids new base folders without approval; Site isn't citizen-facing (Public) nor tenant staff, so it gets its own namespace. `docs/architecture.md` and `docs/naming-and-language.md` get updated.
 - `webams.co` apex (no subdomain) 301-redirects to `https://ideal-10.com`.
-- The old tenant directory (`Welcome.vue` + `WelcomeController`, its route `admin.welcome`, its tests and its `BrandBar` cross-subapp import) is **dropped**, not re-homed; public `/` is the marketing home. The Admin Tenants CRUD stays. ideal-10's own "entity directory" page is ported unchanged and is unrelated to tenants.
+- The central `Welcome` directory (`Welcome.vue` + `WelcomeController`, entity-backed since entity-portals) is replaced, not kept: public `/` is the marketing home, and the directory becomes a Site page (`/entidades`, active entities with their Office/Counter and product links) plus ideal-10's read-only Admin directory. Both read the unified `entities` table (superseded 2026-12-05: the directory is no longer "unrelated to tenants").
 - New code uses English names: `Componente` → `ProductModule` (`product_modules`), `Cliente`/`Client` → `Client`, `InterestLink`, `SupportPhone`, `Service`, `Entity`/`EntityLink`, `SiteVisit`. **Public URLs stay Spanish** (`/nosotros`, `/contacto`, `/ideal-10`, `/enlaces_de_interes`, `/componentes/{slug}`) for SEO/link continuity.
 
 ### ideal-10.com source state (re-read at `e49be02`, 2026-12-03)
@@ -70,7 +100,8 @@ Port from this commit, not the earlier snapshot. Notable state: frontend already
 - New migration(s) in `database/migrations` for central tables: `services`, `clients`, `entities`, `entity_links`, `product_modules`, `interest_links`, `support_phones`, `site_visits`. Collapse ideal-10's 16 migrations into the final schema (ignore dropped columns: `nav_items`, `entities.public`, icon/description on links). No name collisions with existing central tables.
 - `admin_users`: add `locale` (es/en, default es) and make `email` optional/nullable if absent; `username` already exists. Add Profile + password-reset flow (ideal-10 has forgot/reset password; AMS admin has none) only if mail is configured centrally. Otherwise keep admin-created passwords. Decide at implementation, default: port reset flow, off until mail set.
 - Auditing: drop ideal-10's custom `audit_logs`/`Auditable`/`Audit`; use AMS's existing `App\Models\Concerns\AuditsChanges` (spatie activitylog, central `activity_log`) on all new models, and log login/logout/login_failed as activities. Admin "Auditoría" page reads from `Activity`.
-- Models under `app/Site/Models` (content) and `app/Admin` as appropriate, with factories + seeders (CLAUDE.md requires them), FormRequests ported 1:1 (validation rules incl. Colombian phone regex, upload limits, 200 MB file uploads – check PHP/Caddy limits).
+- (Implemented with its own `entities` table; reworked by the restack reconciliation above to extend the entity-portals `entities` instead.)
+- Models under `app/Site/Models` (content) and the flattened `app/Models` as appropriate, with factories + seeders (CLAUDE.md requires them), FormRequests ported 1:1 (validation rules incl. Colombian phone regex, upload limits, 200 MB file uploads – check PHP/Caddy limits).
 - Storage: files on the `public` disk under the same folder names (`clients/`, `entities/`, `componentes`→`product-modules/`, interest-link files); reuse AMS filesystem config. Move static legacy files in `public/assets/**` into `public/`.
 - **One-off importer** `artisan site:import-legacy {--source-db=} {--source-storage=}`: copies content tables (mapping `componentes`→`product_modules`, remapping image paths), merges users into `admin_users` (keep bcrypt hashes; username collisions reported, not overwritten), copies uploaded files. Dry-run mode and a row-count report. Optionally import old `audit_logs` into `activity_log` (skip by default).
 
@@ -92,14 +123,22 @@ Port from this commit, not the earlier snapshot. Notable state: frontend already
 ## Phase 5 – New Admin panel (replace old shell, keep AMS functions)
 
 - Adopt ideal-10 `AdminLayout` (sidebar, responsive drawer, user menu), `AdminNavigation` single source for sidebar+dashboard, Dashboard (section counts, recent changes, site-health, visits card), shared Admin components (Modal, DeleteModal, IconPicker, MarkdownEditor, ReorderArrows, PageHeader, Flash…), `ReordersRecords` trait.
-- New admin pages: Services, Clients, Entities (+sub-entities), Product modules, Interest links, Support phones, Users (= `AdminUser`), Audit log, Entity directory (ideal-10's, read-only), Profile.
-- Re-home existing AMS admin features as pages in the new layout and nav groups: Tenants (Index/Create/Edit/TenantForm), Electronic payment settings, Financiero bridge. Keep their controllers/requests/tests; only layout and styles change (they become Tailwind in Phase 6/here).
-- Auth: single `admin` guard/`AdminUser` (username login). Delete `Welcome.vue`/`WelcomeController`/`admin.welcome` and its tests (dropped, see assumptions); point `Authenticate::redirectUsing` for `admin*` unchanged. Replace ideal-10's `auth` with `auth:admin`. Authorization stays "any admin = full access", matching both apps today (no Spatie permission in Admin); note as a known limitation.
+- New admin pages: Services, Clients, Product modules, Interest links, Support phones, Users (= `AdminUser`), Audit log, Profile.
+- **Entities (one page set, not two).** Merge ideal-10's Entities admin (name, slug, logo, client, sub-entities with links) with the entity-portals entity CRUD:
+  - **Directory:** name, slug, level, parent, branding/logo, client.
+  - **Products:** the `entity_links` rows.
+  - **AMS:** attach or create a tenant, its domains, the Office/Counter toggles and the Pennant modules.
+  - **Integrations side panel:** payment and Financiero-bridge status, linking to those pages.
+  - There is no separate Tenants nav item, and no business fields: legal name, NIT, contact and bank details are edited by entity staff in Office (tenant-settings).
+- **Entity directory** (ideal-10's, read-only): the tree of entities, each with links to its Office, Counter and products.
+- **Site directory page** (`/entidades`): see Assumptions.
+- **Re-home** the remaining AMS admin features into the new layout: Electronic payment settings (the tenant-scoped controller from tenant-settings, index aggregated across tenants) and the Financiero bridge (tokens stay in central `tenants.data`). Keep their controllers, requests and tests; only layout and styles change.
+- Auth: single `admin` guard/`AdminUser` (username login). Delete `Welcome.vue`/`WelcomeController`/`admin.welcome` and its tests (replaced by the Site and Admin directories, see assumptions); point `Authenticate::redirectUsing` for `admin*` unchanged. Replace ideal-10's `auth` with `auth:admin`. Authorization stays "any admin = full access", matching both apps today (no Spatie permission in Admin); note as a known limitation.
 - `AdminSeeder`/`CreateAdminUser` unified with ideal-10's `app:create-admin-user`.
 
-## Phase 6 – Convert AMS Private + Public (and existing admin pages) from Bootstrap to Tailwind
+## Phase 6 – Convert AMS Office + Counter (formerly Private + Public, and existing admin pages) from Bootstrap to Tailwind
 
-- Per-surface, per-page loop: rewrite templates with Tailwind utilities/component classes, run visual tests against the Phase 0 baselines, fix until within threshold, commit. Order: Admin (already in new shell) → Public → Private (largest: property search/assessment tables; follow memory notes on Private design scope: white background, denser spacing, don't touch ActionButtons).
+- Per-surface, per-page loop: rewrite templates with Tailwind utilities/component classes, run visual tests against the Phase 0 baselines, fix until within threshold, commit. Order: Admin (already in new shell) → Counter → Office (largest: property search/assessment tables; follow memory notes on Private design scope: white background, denser spacing, don't touch ActionButtons).
 - Shared primitives first (buttons, forms, tables, modals, alerts, badges, grid/spacing) as Tailwind `@layer components` so pages convert mechanically. Replace Bootstrap JS behaviours (modals, dropdowns, tooltips, collapse) with Vue implementations (ideal-10 `Modal`/`Dropdown` are reusable).
 - Only after all three surfaces pass: remove `bootstrap`, `bootstrap-icons`, `sass`, scss files; `package.json` cleanup (needs approval already covered by this plan).
 - Risk: pixel parity across Bootstrap→Tailwind is time-consuming; agree thresholds (suggest ≤0.1% pixel ratio, per-page overrides documented) and treat intentional differences via explicit baseline updates in the same commit.
@@ -129,7 +168,7 @@ Port from this commit, not the earlier snapshot. Notable state: frontend already
 6. Staging deploy (main → staging via existing workflow) before tagging production.
 
 ## Suggested delivery order / PRs
-Phase 0 → 1 → 2 → 3 (Inertia/Wayfinder/Tailwind scaffolding, no visual change) → 4 → 5 → 6 (one PR per surface) → 7. Phases 4–5 can ship behind the new domain before Phase 6 completes, since ported ideal-10 pages are already Tailwind (both CSS systems coexist per-surface until Bootstrap is removed).
+Phase 0 → 1 → 2 → 3 (Inertia/Wayfinder/Tailwind scaffolding, no visual change) → 4 → restack reconciliation → 5 → 6 (one PR per surface) → 7. Phases 4–5 can ship behind the new domain before Phase 6 completes, since ported ideal-10 pages are already Tailwind (both CSS systems coexist per-surface until Bootstrap is removed).
 
 ## Critical files
-`bootstrap/app.php`, `config/tenancy.php`, `config/inertia.php`, `vite.config.ts`, `app/Admin/**`, `routes/admin/*`, `resources/js/admin/**`, `resources/views/*.blade.php`, `docker/deploy/**`, `.github/workflows/*`; ideal-10 sources: `routes/{web,admin}.php`, `app/Http/Controllers/**`, `app/Models/**`, `app/Support/**`, `resources/js/{Pages,Components,Layouts,lib}/**`, `resources/css/app.css`, `resources/icons/**`, `database/migrations/**`, `tests/**`.
+`bootstrap/app.php`, `config/tenancy.php`, `config/inertia.php`, `vite.config.ts`, `app/Admin/**` (flattened into `app/` by entity-portals), `routes/admin/*`, `resources/js/admin/**`, `resources/views/*.blade.php`, `docker/deploy/**`, `.github/workflows/*`; ideal-10 sources: `routes/{web,admin}.php`, `app/Http/Controllers/**`, `app/Models/**`, `app/Support/**`, `resources/js/{Pages,Components,Layouts,lib}/**`, `resources/css/app.css`, `resources/icons/**`, `database/migrations/**`, `tests/**`.

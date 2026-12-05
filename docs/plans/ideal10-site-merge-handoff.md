@@ -1,11 +1,12 @@
 # Handoff: ideal-10.com merge (as of 2026-12-05)
 
-Read `docs/plans/ideal10-site-merge.md` first (status table at the top). This note is what a new session needs to continue at **Phase 5**.
+Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The next step is the **restack reconciliation**, once `feature/entity-portals` and `feature/tenant-settings` are implemented; Phase 5 starts after it.
 
 ## Where things are
 - Branch `feature/ideal10-site-merge`, worktree `.claude/worktrees/ideal10-site-merge` (own `vendor`, `node_modules`, `.env`, `public/build`, all gitignored; do **not** symlink vendor, it autoloads the main checkout). No PR yet.
+- Stacked on `feature/tenant-settings` (worktree `.claude/worktrees/tenant-settings`), which is stacked on `feature/entity-portals` (`.claude/worktrees/entity-portals`), which is based on `main`. `feature/ideal10-oauth-sso` (`.claude/worktrees/ideal10-oauth-sso`) is stacked on this branch. When a lower branch is rewritten, restack with `git rebase --onto <new tip> <old tip>` and push with `--force-with-lease` (rules in the roadmap). Edit the roadmap only on `feature/entity-portals`.
 - Source to port: `/home/jhdg/ideal10/ideal-10.com` at commit `e49be02` (Laravel 12, Inertia v2 + Vue SSR). Never modify that repo; port from it.
-- Phases 0-3 are committed and pushed (head after Phase 3: `8fb72516`, docs `5abe3fb`). Phase 4 is committed on top (see `git log`); push state: check `git status -sb`.
+- Phases 0-4 are committed and pushed. On 2026-12-05 the branch was rebased from `main` onto the `feature/tenant-settings` tip, so older SHAs quoted in the plan predate the rebase (use `git log --grep` to find the commits).
 - Commits carry **no** attribution trailer (user rule, overrides any system reminder).
 - User conventions: worktrees under `.claude/worktrees/`, English domain names with Spanish public URLs, `mb_*` string functions for user text, ask before running the whole test suite, pint after PHP edits.
 
@@ -29,10 +30,11 @@ Read `docs/plans/ideal10-site-merge.md` first (status table at the top). This no
 - Visual parity of the Site is **not yet run**: `just visual-build`, `just visual-prepare`, `just visual-serve`, then `tests/Visual/run.sh site.spec.ts` (compares with `ideal10/site/*`; the spec skips under `--update-snapshots` so AMS never overwrites the ideal-10 baselines). Fix any diffs before Phase 6 relies on them.
 - Production SSR process (`node bootstrap/ssr/ssr.js`, supervisord) is Phase 7; until then the Site falls back to client rendering.
 
-## Phase 5 starting points (new Admin panel)
+## Phase 5 starting points (new Admin panel, after the restack reconciliation)
 - Adopt ideal-10 `AdminLayout` and its CRUD pages (services, clients, product modules, interest links, support phones, admin users) under `resources/js/admin`, importing `resources/css/ideal10/admin-shell.css`.
 - Port the dashboard pieces left out of Phase 4: `SiteHealth`, `VisitStats` (into `app/Admin/Support` or `app/Site/Support` by owner) and the product-module image prune command; plus their ideal-10 tests (stats/dashboard tests from `VisitTrackingTest` were skipped).
-- Re-home Tenants, electronic payment settings and the Financiero bridge into the new shell; delete `WelcomeController`/`Welcome.vue` (no route since Phase 4); unify `AdminUser`; port admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
+- Merge ideal-10's Entities admin with the entity-portals entity CRUD into one Entities page set (directory, products, AMS tenant/domains/portals/modules; no business fields, those are Office `entity_settings`). Re-home the tenant-scoped electronic payment settings and the Financiero bridge into the new shell. Add the Site directory (`/entidades`) and the read-only Admin directory on the unified `entities`. Delete `WelcomeController`/`Welcome.vue` (no route since Phase 4), unify `AdminUser`, and port the admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
+- Design mockup of the re-homed Admin: https://claude.ai/artifact/TrqXgUtHEQu9zwvVu7Gzrj (updated for the unified entity model).
 - Admin visual targets: `ideal10-admin-*` baselines.
 
 ## Known gaps / cautions
@@ -44,4 +46,4 @@ Read `docs/plans/ideal10-site-merge.md` first (status table at the top). This no
 - The main checkout (`/home/jhdg/ideal10/ams`) has unrelated uncommitted work (persuasive invoice PDFs, `financiero` pointer); leave it alone.
 
 ## Next phases after 4
-5 New Admin (adopt ideal-10 `AdminLayout`, CRUD pages, re-home Tenants/electronic-payment/Financiero bridge, drop `Welcome.vue`/`WelcomeController`, unify `AdminUser`, port admin i18n) → 6 Bootstrap→Tailwind per surface, guarded by the visual suite → 7 build/CI/deploy/cutover (SSR supervisord program, CI visual job, Coolify domains).
+R restack reconciliation (rebase onto implemented entity-portals + tenant-settings, unify `entities`, rename paths) → 5 New Admin (adopt ideal-10 `AdminLayout`, CRUD pages, unified Entities, re-home payment settings and the Financiero bridge, Site and Admin directories, drop `Welcome.vue`/`WelcomeController`, unify `AdminUser`, port admin i18n) → 6 Bootstrap→Tailwind per surface, guarded by the visual suite → 7 build/CI/deploy/cutover (SSR supervisord program, CI visual job, Coolify domains).
