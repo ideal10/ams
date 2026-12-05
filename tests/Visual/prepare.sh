@@ -14,4 +14,6 @@ mysql_cmd() {
 
 mysql_cmd "DROP DATABASE IF EXISTS tenant_visual; DROP DATABASE IF EXISTS ${DB_DATABASE}; CREATE DATABASE ${DB_DATABASE};"
 php artisan migrate --force --no-interaction
+# Site logos and downloads (VisualSiteSeeder) are served from the public disk.
+php artisan storage:link --force --quiet
 php artisan db:seed --class=VisualSeeder --force --no-interaction

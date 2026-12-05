@@ -46,6 +46,8 @@ class VisualSeeder extends Seeder
 
         AdminUser::factory()->create(['name' => 'Admin', 'username' => 'admin']);
 
+        $this->call(VisualSiteSeeder::class);
+
         $tenant = Tenant::factory()->create([
             'id' => self::TENANT_ID,
             'name' => 'Municipio de Demostración',
