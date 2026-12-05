@@ -1,6 +1,6 @@
 # Plan: Office/Counter portals, Admin flattening and entity hierarchy (`feature/entity-portals`)
 
-Planned only. This branch lands first, directly on `main`, and gets re-planned in detail against the current `main` before implementation. `feature/tenant-settings` is stacked on it and lands afterwards as a separate release (see `docs/plans/tenant-settings.md`).
+Planned only. This branch lands first, directly on `main`, and gets re-planned in detail against the current `main` before implementation. It is the bottom of a four-branch stack: `feature/tenant-settings`, then `feature/ideal10-site-merge`, then `feature/ideal10-oauth-sso` land after it as separate releases. The order, the shared entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`, which lives on this branch.
 
 ## Vocabulary
 
@@ -8,8 +8,8 @@ AMS is organised as **portals**: user-facing areas, each with one single-word na
 
 | Portal | Replaces | Audience | Host | URL prefix |
 |---|---|---|---|---|
-| `Site` | (from `feature/ideal10-site-merge`) | Prospects and visitors; the entity directory links into each entity's Office and Counter | central domains | none |
-| `Admin` | `Admin` | Platform operators | `APP_ADMIN_DOMAINS` | none (domain-routed) |
+| `Site` | (added later by `feature/ideal10-site-merge`) | Prospects and visitors; its entity directory links into each entity's Office and Counter | `APP_ADMIN_DOMAINS` | none |
+| `Admin` | `Admin` | Platform operators | central domains (`APP_ADMIN_DOMAINS` once site-merge lands) | `/admin` today (site-merge keeps it) |
 | `Office` | `Private` | Entity staff, with roles assigned by the entity admin | tenant domains | `/office` |
 | `Counter` | `Public` | General public: invoices, accounts and other information each entity publishes | tenant domains | none (unchanged) |
 
@@ -49,20 +49,21 @@ A data migration rewrites stored FQCNs (`App\Admin\Models\*`, `App\Private\…`,
 
 - **Office**: fully migrate `/private/*` → `/office/*`, including `/private/api/*` → `/office/api/*`, embed login and the Financiero bridge. Update the `financiero` submodule client and deploy both together. The only compatibility aliases are the e-collect ERP agent endpoints; take the exact list from `route:list` filtered by `ecollect`.
 - **Counter**: URLs stay prefix-less, as they are today (`/`, `/login`, `/api/*`). Only the route names, guard and code namespace change.
-- **Site vs Counter**: both are prefix-less but never collide, because Site serves central domains and Counter serves tenant domains. Add a test that asserts this host split.
+- **Central vs Counter**: both are prefix-less but never collide, because the central directory (`/`, and later the Site) serves central domains and Counter serves tenant domains. Add a test that asserts this host split.
 
 ## 5. Entities
 
 - **Schema**: an incremental central migration adds:
   - `entity_levels` (name, ordering);
-  - `entities` (`tenant_id` unique, `parent_id` self-FK, `entity_level_id`, name, code, `is_active`, `is_office_enabled`, `is_counter_enabled`, `branding` JSON), which forms a hierarchy across tenants.
+  - `entities` (`tenant_id` nullable unique, `parent_id` self-FK, `entity_level_id`, `name`, `slug` unique, `code`, `is_active`, `is_office_enabled`, `is_counter_enabled`, `branding` JSON with `logo` and colors), which forms a hierarchy across tenants.
+- **One entity table for the whole ecosystem.** `entities` is the only central entity table. `feature/ideal10-site-merge` later merges ideal-10.com's directory entities into it, adding `client_id` and `entity_links` (product links) through its own incremental migration, so do not add directory or product columns here. An entity may exist without a tenant (a directory-only or Financiero-only organization); `slug` is what the ideal-10 importer matches on. Enabling Office or Counter requires a tenant (validation and a check in the portal guard).
 - **No separate portals table.** Portal hosts come from the existing tenancy `domains` table: Office and Counter share an entity's domains and are told apart by the `/office` prefix. Feature modules are Pennant flags scoped to the entity, not a column.
-- **Backfill**: one entity per existing tenant, with both portals enabled.
-- **Admin**: entity CRUD with parent and level selectors, portal on/off toggles, branding, and the entity's Pennant modules.
-- **Site directory**: list active entities and link to their enabled Office/Counter portals.
+- **Backfill**: one entity per existing tenant, with both portals enabled. `name` comes from the tenant's display name and `slug` from its first subdomain.
+- **Admin**: entity CRUD with parent and level selectors, an optional tenant (attach an existing tenant or create one, with its domains), portal on/off toggles, branding, and the entity's Pennant modules. This replaces the Tenants pages as the operator's entry point; keep it in the current Bootstrap Admin, since site-merge restyles it into the ideal-10 shell.
+- **Central directory**: `WelcomeController` / `Welcome.vue` (today's `/` on central domains) lists active entities from `entities` only, with links to their enabled Office/Counter portals, instead of reading identity columns from `tenants`. This frees `feature/tenant-settings` to move those columns. site-merge later replaces this page with the Site directory.
 - **Portal guard**: middleware on the `office.*` and `counter.*` groups returns 404 when the current entity has that portal disabled.
 - **Shared Inertia props**: the current entity (name, branding, enabled portals, active Pennant modules).
-- **Tests**: cycle prevention, level ordering, ancestors/descendants, a disabled portal returns 404, the e-collect alias still resolves, the old `/private/*` URLs return 404, and Counter URLs are unchanged.
+- **Tests**: cycle prevention, level ordering, ancestors/descendants, a disabled portal returns 404, the e-collect alias still resolves, the old `/private/*` URLs return 404, Counter URLs are unchanged, an entity without a tenant cannot enable a portal, and the central directory renders without entering any tenant.
 
 ## Production rollout
 
@@ -87,7 +88,7 @@ Migrations handle schema, table renames, persisted FQCNs and the entity backfill
 9. Rename `PRIVATE_EMBED_DEFAULT_ROLE` → `OFFICE_EMBED_DEFAULT_ROLE` in the production `.env`. The fallback covers the gap; remove the fallback in the next release.
 10. Update the Wompi events URL in each entity's merchant dashboard to `/office/api/v1/electronic-payments/wompi/{electronicPayment}/webhook`.
 11. Ask eCollect to move the ERP agent to the `/office/api/v1/ecollect/*` URLs so the compatibility aliases can be dropped later.
-12. Smoke test: Admin login, Office login and a Treasury screen, Counter home and property-tax lookup, the financiero bridge, and the Site entity directory links.
+12. Smoke test: Admin login, Office login and a Treasury screen, Counter home and property-tax lookup, the financiero bridge, and the central directory links.
 
 Old `/private/*` links (bookmarks, already-sent emails) will return 404. That is accepted for now; no redirects or webhook aliases are planned.
 
@@ -98,7 +99,7 @@ No Caddy or container changes are needed: neither has path-specific rules.
 1. Flatten Admin, then the persisted-FQCN migration and morph map.
 2. Rename Private → Office (code, then tables and guards, then URLs, with the financiero client update).
 3. Rename Public → Counter (code, tables, guards; no URL change).
-4. Entities schema, the portal guard, Admin CRUD and the Site directory.
+4. Entities schema, the portal guard, Admin CRUD and the central directory.
 5. Docs and naming rules.
 
-Will be re-planned in detail against the merged state of `main` (and `feature/ideal10-site-merge`, which introduces `Site` and domain-routed Admin).
+Will be re-planned in detail against the merged state of `main`. `feature/ideal10-site-merge` (Site, domain-routed Admin, Tailwind) lands after this branch and tenant-settings, so nothing here depends on it; it adapts to the names and tables introduced here.
