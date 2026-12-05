@@ -1,6 +1,6 @@
 # Plan: Office/Counter portals, Admin flattening and entity hierarchy (`feature/entity-portals`)
 
-Planned only. Branch from `main` after `feature/tenant-settings` merges and re-plan in detail against the merged state.
+Planned only. This branch lands first, directly on `main`, and gets re-planned in detail against the current `main` before implementation. `feature/tenant-settings` is stacked on it and lands afterwards as a separate release (see `docs/plans/tenant-settings.md`).
 
 ## Vocabulary
 
@@ -51,16 +51,17 @@ A data migration rewrites stored FQCNs (`App\Admin\Models\*`, `App\Private\…`,
 - **Counter**: URLs stay prefix-less, as they are today (`/`, `/login`, `/api/*`). Only the route names, guard and code namespace change.
 - **Site vs Counter**: both are prefix-less but never collide, because Site serves central domains and Counter serves tenant domains. Add a test that asserts this host split.
 
-## 5. Entities and portals
+## 5. Entities
 
 - **Schema**: an incremental central migration adds:
   - `entity_levels` (name, ordering);
-  - `entities` (`tenant_id` unique, `parent_id` self-FK, `entity_level_id`, name, code, `is_active`), which forms a hierarchy across tenants;
-  - `entity_portals` (`entity_id`, `type` `office|counter`, `enabled`, domains, branding JSON, enabled modules via Pennant).
+  - `entities` (`tenant_id` unique, `parent_id` self-FK, `entity_level_id`, name, code, `is_active`, `is_office_enabled`, `is_counter_enabled`, `branding` JSON), which forms a hierarchy across tenants.
+- **No separate portals table.** Portal hosts come from the existing tenancy `domains` table: Office and Counter share an entity's domains and are told apart by the `/office` prefix. Feature modules are Pennant flags scoped to the entity, not a column.
 - **Backfill**: one entity per existing tenant, with both portals enabled.
-- **Admin**: entity CRUD with parent and level selectors, plus a portal configuration screen.
-- **Site directory**: list active entities and link to the enabled Office/Counter portals.
-- **Shared Inertia props**: the current entity and portal (name, branding, enabled modules).
+- **Admin**: entity CRUD with parent and level selectors, portal on/off toggles, branding, and the entity's Pennant modules.
+- **Site directory**: list active entities and link to their enabled Office/Counter portals.
+- **Portal guard**: middleware on the `office.*` and `counter.*` groups returns 404 when the current entity has that portal disabled.
+- **Shared Inertia props**: the current entity (name, branding, enabled portals, active Pennant modules).
 - **Tests**: cycle prevention, level ordering, ancestors/descendants, a disabled portal returns 404, the e-collect alias still resolves, the old `/private/*` URLs return 404, and Counter URLs are unchanged.
 
 ## Production rollout
@@ -97,7 +98,7 @@ No Caddy or container changes are needed: neither has path-specific rules.
 1. Flatten Admin, then the persisted-FQCN migration and morph map.
 2. Rename Private → Office (code, then tables and guards, then URLs, with the financiero client update).
 3. Rename Public → Counter (code, tables, guards; no URL change).
-4. Entities and portals schema, Admin CRUD and the Site directory.
+4. Entities schema, the portal guard, Admin CRUD and the Site directory.
 5. Docs and naming rules.
 
 Will be re-planned in detail against the merged state of `main` (and `feature/ideal10-site-merge`, which introduces `Site` and domain-routed Admin).
