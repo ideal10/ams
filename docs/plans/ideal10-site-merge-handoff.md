@@ -34,7 +34,7 @@ Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) an
 - Adopt ideal-10 `AdminLayout` and its CRUD pages (services, clients, product modules, interest links, support phones, admin users) under `resources/js/admin`, importing `resources/css/ideal10/admin-shell.css`.
 - Port the dashboard pieces left out of Phase 4: `SiteHealth`, `VisitStats` (into `app/Admin/Support` or `app/Site/Support` by owner) and the product-module image prune command; plus their ideal-10 tests (stats/dashboard tests from `VisitTrackingTest` were skipped).
 - Merge ideal-10's Entities admin with the entity-portals entity CRUD into one Entities page set (directory, products, AMS tenant/domains/portals/modules; no business fields, those are Office `entity_settings`). Re-home the tenant-scoped electronic payment settings and the Financiero bridge into the new shell. Add the Site directory (`/entidades`) and the read-only Admin directory on the unified `entities`. Delete `WelcomeController`/`Welcome.vue` (no route since Phase 4), unify `AdminUser`, and port the admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
-- Design mockup of the re-homed Admin: https://claude.ai/artifact/TrqXgUtHEQu9zwvVu7Gzrj (updated for the unified entity model).
+- Design mockup of the re-homed Admin: https://claude.ai/artifact/TrqXgUtHEQu9zwvVu7Gzrj. It predates the unified entity model: its separate Tenants pages and tenant business fields are superseded by the plan.
 - Admin visual targets: `ideal10-admin-*` baselines.
 
 ## Known gaps / cautions
