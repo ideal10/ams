@@ -4,7 +4,7 @@
 Central `tenants` still carries business configuration as plain columns, and `electronic_payment_settings` lives centrally, forcing `tenancy()->central()` hops. `DocumentSetting` established the pattern (single-row tenant table, `current()` helper, `AuditsChanges`, inline-validated controller, one-off import command, factory). Apply it to the rest.
 
 ## Order
-This branch lands **after `feature/entity-portals`** (see `docs/plans/entity-portals.md`). It is stacked on that branch. All names below are post-rename names: `Office` (was `Private`), `Counter` (was `Public`), the Admin code flattened into `app/`, central `entities` / `entity_portals`, and the morph map.
+This branch lands **after `feature/entity-portals`** (see `docs/plans/entity-portals.md`). It is stacked on that branch. All names below are post-rename names: `Office` (was `Private`), `Counter` (was `Public`), the Admin code flattened into `app/`, central `entities` (no `entity_portals` table), and the morph map.
 
 1. `feature/entity-portals` merges into `main` and its production rollout completes.
 2. Rebase this branch onto `main` (`git rebase --onto main <entity-portals tip> feature/tenant-settings`), then re-check every path and line number in this plan against the merged code before implementing. Paths quoted here are predictions from the entity-portals plan, not verified code.
@@ -15,16 +15,16 @@ Until step 1, this branch only carries the plan and is rebased whenever `feature
 ## Branch `feature/tenant-settings`
 
 ### Central vs tenant split
-entity-portals adds central `entities` (`tenant_id`, `parent_id`, `entity_level_id`, `name`, `code`, `is_active`) and `entity_portals` (`type`, `enabled`, domains, `branding` JSON, modules). These are platform identity: the Site directory, Admin and portal routing read them without entering a tenant. This branch moves only what the entity itself owns and uses inside its own portals.
+entity-portals adds central `entities` (`tenant_id`, `parent_id`, `entity_level_id`, `name`, `code`, `is_active`, `is_office_enabled`, `is_counter_enabled`, `branding` JSON), with portal hosts from the tenancy `domains` table and modules as entity-scoped Pennant flags. This is platform identity: the Site directory, Admin and portal routing read it without entering a tenant. This branch moves only what the entity itself owns and uses inside its own portals.
 
 - **Central `entities.name`** is the display name (directory, Admin lists, search). The tenant `entity` column is the legal/letterhead name printed on documents. They can differ; neither is derived from the other.
-- **Site directory**: the central `WelcomeController` (which reads `entity`, `department`, `slogan`, `website` from `tenants`) is retired. The entity-portals Site directory replaces it and reads only central `entities` / `entity_portals`. All moved fields are therefore tenant-only, with no central copy.
-- **Branding** (logo, colors) stays in `entity_portals.branding` and is out of scope.
+- **Site directory**: the central `WelcomeController` (which reads `entity`, `department`, `slogan`, `website` from `tenants`) is retired. The entity-portals Site directory replaces it and reads only central `entities`. All moved fields are therefore tenant-only, with no central copy.
+- **Branding** (logo, colors) stays in `entities.branding` and is out of scope.
 
 ### Scope (decided)
 **Single-row tenant table `entity_settings`** (model `App\Office\Models\EntitySetting`, `current()` returns oldest row or unsaved `new static`, `AuditsChanges`, `$guarded=[]`, factory, morph map alias `entity_setting`): `department`, `entity`, `identification_number`, `identification_type`, `slogan`, `address`, `email`, `website`, `phone_number`, `bank_account`, `payroll_operator`, `persuasive_invoice_template` (keep its controller/route/permissions, swap storage only).
 **Multi-row tenant table `electronic_payment_settings`**: `type`, `is_active`, `settings` JSON, softDeletes, no `tenant_id`. The model moves from `app/Models/ElectronicPaymentSetting.php` (where entity-portals put it when flattening Admin) to `app/Office/Models/Treasury/`, keeping its JSON attribute overrides, credential-key audit hook and morph alias. Because of the morph map, existing `activity_log` rows need no FQCN rewrite. Historical audit rows stay in the central log, and new changes are logged in the tenant.
-**Stay central**: `tenants` (`id`, `name`, `is_active`, timestamps, `data`), `domains`, `entities`, `entity_levels`, `entity_portals`, `admin_users`, `financiero_service_principals`, `personal_access_tokens`, `jobs`, `failed_jobs`, `activity_log`, `features` (Pennant); `data` keys `legacy_database_credentials`, `financiero_api_token`, `v0_1_id`. Do not touch "entity code" (bank barcode code) in `PropertyTaxBarcodeService`/`DocumentSetting`. It is unrelated to `entities.code`.
+**Stay central**: `tenants` (`id`, `name`, `is_active`, timestamps, `data`), `domains`, `entities`, `entity_levels`, `admin_users`, `financiero_service_principals`, `personal_access_tokens`, `jobs`, `failed_jobs`, `activity_log`, `features` (Pennant); `data` keys `legacy_database_credentials`, `financiero_api_token`, `v0_1_id`. Do not touch "entity code" (bank barcode code) in `PropertyTaxBarcodeService`/`DocumentSetting`. It is unrelated to `entities.code`.
 
 ### Steps (atomic commits in this order)
 1. Rebase onto merged `main` and re-verify paths (see Order).
@@ -34,7 +34,7 @@ entity-portals adds central `entities` (`tenant_id`, `parent_id`, `entity_level_
 5. Switch readers to `EntitySetting::current()` / local payment settings:
    - PDF views under `resources/views/pdf/**` (tenant header/footer, paz y salvo, property-tax partials). Pass a variable with a `?? new EntitySetting` fallback, like `documentSettings`.
    - Office code: `PropertyTaxBarcodeService`, both `AgreementPaymentController`s, `FinancieroElectronicPaymentVoucher`, `FinancieroAgreementPaymentVoucher`, `FinancieroIcaLiquidation`, `PayrollSheetController`, `PayrollOperatorSettingController` (read+write), `PersuasiveInvoiceTemplate::resolveForTenant()` and its setting controller.
-   - Shared Inertia props: entity-portals adds the current entity/portal to `HandleInertiaRequestsBase`. Extend that prop with the `EntitySetting` fields Office/Counter pages use, and replace the `tenant` prop and `resources/js/shared/types/models/Tenant.ts` with it.
+   - Shared Inertia props: entity-portals adds the current entity to `HandleInertiaRequestsBase`. Extend that prop with the `EntitySetting` fields Office/Counter pages use, and replace the `tenant` prop and `resources/js/shared/types/models/Tenant.ts` with it.
    - Electronic payments: drop `tenancy()->central()` in `ElectronicPaymentService`. The Wompi webhook and eCollect `InvoiceQueryController` / `PaymentNotificationController` (now under `/office/api/...`), `EcollectAgentReference` and the services all query locally.
 6. Writers:
    - New Office `EntitySettingController` modeled on `DocumentSettingController`: edit/update, inline validation, Permission View/Manage + `RoutePermissionMap`, nav entry, `lang/es_CO/office.php`, a Vue page under `resources/js/office`, `office.` route names, Wayfinder regenerate.
