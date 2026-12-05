@@ -1,6 +1,6 @@
 # Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
 
-## Status (2026-12-04)
+## Status (2026-12-05)
 
 | Phase | State | Commits |
 |---|---|---|
@@ -8,12 +8,13 @@
 | 1 Domains | Done: `tenancy.admin_domains` / `APP_ADMIN_DOMAINS`, apex redirect, Financiero host | earlier commits on this branch |
 | 2 Data layer | Done: central migration, `app/Site/Models`, factories, `site:import-legacy` | `d9557374` |
 | 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
-| 4 Site + SSR | Next | |
+| 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
 | 5-7 | Not started | |
 
 Deviations from the plan as originally written:
 - Phase 2: models are in `app/Site/Models` (log name `site_content`); route/icon-dependent helpers (`publicData`, `publicHref`) were left out and belong in Phase 4. `admin_users` only gained `locale` (no email column). The importer reads the legacy SQLite file via `--source-db`, keeps row ids, rewrites `/storage/componentes/` to `/storage/product-modules/`. Old `audit_logs` are not imported.
 - Phase 3: Inertia was already v3 in AMS (nothing to upgrade). Ziggy is fully removed (only three live `route()` calls existed; dead `pages_`/`components_` folders under `resources/js/{private,public}` still hold old `route()` calls and are unreferenced, delete them in Phase 6 with approval). Tailwind 4 installed (exact pins); `resources/css/site.css` is the Site entry, `resources/css/ideal10/components.css` holds the shared design system and `ideal10/admin-shell.css` the admin shell (to be imported by the Admin entry in Phase 5). Admin-only i18n (`lang/es.json`, `en.json`, `SetUserLocale`) is deferred to Phase 5. Bootstrap entries are unchanged (visual suite still green on desktop).
+- Phase 4: routes in `routes/site/web.php` (names `site.*`, Spanish URLs) under middleware group `site.web`, registered per admin domain; Admin's `/` Welcome route is retired (`WelcomeController`/`Welcome.vue` are dead files, drop in Phase 5) and admin logout now goes to `admin.login`. SSR is scoped by `App\Site\Support\SiteSsrGateway` (a request attribute set by the Site Inertia middleware; it also forgets the scoped `SsrState`), bundle `bootstrap/ssr/ssr.js` from `resources/js/ssr.ts`; Site pages use the default `app` element id (v3 SSR options forbid `id`). Unknown URLs on admin domains render the Site `Error` page (Inertia requests get a 409 location, JSON keeps the default). All Site links use Wayfinder (which bakes the domain in: `//host/path`). The interest-link download now also requires the link to be active. `SiteHealth`, `VisitStats` (dashboard-only) and the product-module image prune command are deferred to Phase 5; `SiteVisit` pruning is scheduled daily. Visual parity spec `tests/Visual/site.spec.ts` + `VisualSiteSeeder` exist but the comparison run against the `ideal10/site/*` baselines has not been executed yet.
 - Phase 0: baselines are committed in `tests/Visual/__screenshots__` (24 MB, plain git; revisit Git LFS if they grow). See `docs/testing-and-verification.md` > Visual Regression.
 
 ## Context

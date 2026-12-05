@@ -1,16 +1,16 @@
-# Handoff: ideal-10.com merge (as of 2026-12-04)
+# Handoff: ideal-10.com merge (as of 2026-12-05)
 
-Read `docs/plans/ideal10-site-merge.md` first (status table at the top). This note is what a new session needs to continue at **Phase 4**.
+Read `docs/plans/ideal10-site-merge.md` first (status table at the top). This note is what a new session needs to continue at **Phase 5**.
 
 ## Where things are
 - Branch `feature/ideal10-site-merge`, worktree `.claude/worktrees/ideal10-site-merge` (own `vendor`, `node_modules`, `.env`, `public/build`, all gitignored; do **not** symlink vendor, it autoloads the main checkout). No PR yet.
 - Source to port: `/home/jhdg/ideal10/ideal-10.com` at commit `e49be02` (Laravel 12, Inertia v2 + Vue SSR). Never modify that repo; port from it.
-- Phases 0-3 are committed and pushed. Head after Phase 3: `8fb72516`.
+- Phases 0-3 are committed and pushed (head after Phase 3: `8fb72516`, docs `5abe3fb`). Phase 4 is committed on top (see `git log`); push state: check `git status -sb`.
 - Commits carry **no** attribution trailer (user rule, overrides any system reminder).
 - User conventions: worktrees under `.claude/worktrees/`, English domain names with Spanish public URLs, `mb_*` string functions for user text, ask before running the whole test suite, pint after PHP edits.
 
 ## Running things locally
-- Tests: host PHP against Sail's MariaDB: `DB_HOST=127.0.0.1 php artisan test tests/Site` (Sail container name irrelevant). **Never run two test runs at once** (shared DB; it produces spurious failures). `tests/Admin` takes ~2 minutes, run it in the background.
+- Tests: host PHP against Sail's MariaDB: `DB_HOST=127.0.0.1 REDIS_HOST=127.0.0.1 php artisan test --compact tests/Site` (without `REDIS_HOST` some Admin tests hang on the `valkey` lookup; run `tests/Admin` per file if the whole directory stalls) (Sail container name irrelevant). **Never run two test runs at once** (shared DB; it produces spurious failures). `tests/Admin` takes ~2 minutes, run it in the background.
 - New phpunit suites: `Site-Unit`, `Site-Feature` (`tests/Site/{Unit,Feature}`).
 - Visual suite (guards the Bootstrap pages and the ideal-10 targets):
   1. `set -a; . ./.env.visual; set +a; npm run build` (the build bakes hosts, use the visual env)
@@ -21,15 +21,19 @@ Read `docs/plans/ideal10-site-merge.md` first (status table at the top). This no
   - Details: `docs/testing-and-verification.md`.
 - Only the desktop viewport was re-run after Phase 3; run tablet and mobile before relying on them.
 
-## Phase 4 starting points (Site subapp + SSR)
-- Create `app/Site/Http/Controllers`, `routes/site/web.php` (registered in `bootstrap/app.php` only on `tenancy.admin_domains`, no tenancy middleware, same pattern as the Admin loop), `resources/views/site.blade.php`, `resources/js/site.ts`, `resources/js/site/pages|components|layouts`. Entry CSS already exists: `resources/css/site.css` (imports `ideal10/components.css`; its `@source` globs point at `resources/js/site` and `site.blade.php`). Add `resources/js/site.ts` to `vite.config.ts` inputs.
-- Models and factories exist (`app/Site/Models`). Still to add: `publicData()` / `publicHref()` on `ProductModule` and `SupportPhone` (need routes + the `Icons` support class), `VisitTracker`/`RecordPageView`, `SiteHealth`, `VisitStats`.
-- Port as Inertia v3 + TypeScript (`<script setup lang="ts">`), Wayfinder imports instead of Ziggy (removed). Navbar "Acceso al sistema" links to `/admin/login` as a plain `<a>` (full load).
-- Public URLs stay Spanish: `/nosotros`, `/contacto`, `/ideal-10`, `/enlaces_de_interes`, `/componentes/{slug}`. Route names `site.*`.
-- Contact form only validates and flashes upstream (no delivery); port as-is.
-- SSR: add `resources/js/ssr.ts` for Site only (Inertia v3 `@inertiajs/vite`), `vite build --ssr`, disable SSR for Admin/Private/Public, keep ideal-10's graceful fallback (`PublicSsrGateway`). Prefer capturing screenshots for parity with SSR on.
-- Parity check: Site pages must match the `ideal10-site-*` baselines (add an AMS-hosted project in `playwright.config.ts` / a spec pointing at the central host, same page manifest in `tests/Visual/support/ideal10-pages.ts`).
-- Port ideal-10's tests to `tests/Site/{Feature,Unit}` (convert any Pest to PHPUnit; drop Breeze registration tests).
+## Building
+- `npm run build` = client build + `vite build --ssr` (SSR bundle `bootstrap/ssr/ssr.js`, gitignored). The Site feature tests start that bundle on port 13799 (`tests/Site/Concerns/RendersWithSsr.php`) and skip when it is missing, so rebuild after Site frontend changes.
+- If the DB host does not resolve from where you build (host shell vs `mariadb`), the Wayfinder vite plugin and artisan hang: prefix `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array`.
+
+## Phase 4 leftovers
+- Visual parity of the Site is **not yet run**: `just visual-build`, `just visual-prepare`, `just visual-serve`, then `tests/Visual/run.sh site.spec.ts` (compares with `ideal10/site/*`; the spec skips under `--update-snapshots` so AMS never overwrites the ideal-10 baselines). Fix any diffs before Phase 6 relies on them.
+- Production SSR process (`node bootstrap/ssr/ssr.js`, supervisord) is Phase 7; until then the Site falls back to client rendering.
+
+## Phase 5 starting points (new Admin panel)
+- Adopt ideal-10 `AdminLayout` and its CRUD pages (services, clients, product modules, interest links, support phones, admin users) under `resources/js/admin`, importing `resources/css/ideal10/admin-shell.css`.
+- Port the dashboard pieces left out of Phase 4: `SiteHealth`, `VisitStats` (into `app/Admin/Support` or `app/Site/Support` by owner) and the product-module image prune command; plus their ideal-10 tests (stats/dashboard tests from `VisitTrackingTest` were skipped).
+- Re-home Tenants, electronic payment settings and the Financiero bridge into the new shell; delete `WelcomeController`/`Welcome.vue` (no route since Phase 4); unify `AdminUser`; port admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
+- Admin visual targets: `ideal10-admin-*` baselines.
 
 ## Known gaps / cautions
 - Importer (`php artisan site:import-legacy --source-db=… [--source-storage=…] [--dry-run]`) is tested only on a synthetic fixture. Dry-run it on a copy of production ideal-10.com data before cutover; verify tenant hostnames in the `domains` table before any DNS change (old `*.ams.ideal-10.com`).
