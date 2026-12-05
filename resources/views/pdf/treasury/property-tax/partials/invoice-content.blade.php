@@ -27,8 +27,6 @@
         'barcode_human' => $invoice->barcode_string,
     ];
 
-    $inBundle = $in_bundle ?? false;
-
     /*
      * As many vigencias per page as fit at the normal row size, measured on
      * Letter renders (row pitch 13.8pt, content ending at 748pt): 37 on the
@@ -78,17 +76,15 @@
     ];
 @endphp
 
-@unless($inBundle)
-    @include('pdf.document.header', $header)
-    @include('pdf.document.footer', [
-        'document_created_at' => $invoice->created_at,
-        'document_ip' => $invoice->ip,
-    ])
+@include('pdf.document.header', $header)
+@include('pdf.document.footer', [
+    'document_created_at' => $invoice->created_at,
+    'document_ip' => $invoice->ip,
+])
 
-    @if($invoice->deleted_at)
-        <div class="doc-state">anulado</div>
-    @endif
-@endunless
+@if($invoice->deleted_at)
+    <div class="doc-state">anulado</div>
+@endif
 
 {{--
     The liquidation starts at the top and fills each page with as many
@@ -97,10 +93,6 @@
     when they do not fit, the last vigencias go with them to the next page.
 --}}
 <main>
-    @if($inBundle)
-        @include('pdf.document.header', $header + ['inline' => true])
-    @endif
-
     <p class="doc-section">Información del predio y del contribuyente</p>
     <table class="doc-fields">
         <tr>
@@ -143,9 +135,6 @@
         {{-- page-break-before on the block that opens the page: a break element
              after a full page would itself spill over and leave a blank page. --}}
         <div @unless($loop->first) style="page-break-before: always;" @endunless>
-            @if($inBundle && ! $loop->first)
-                @include('pdf.document.header', $header + ['inline' => true])
-            @endif
             <p class="doc-section">Liquidación{{ $loop->first ? '' : ' (continuación)' }}</p>
         </div>
         @include('pdf.document.liquidation-table', [

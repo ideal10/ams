@@ -510,7 +510,7 @@ visual oficial v0.1. Los bloques compartidos viven en
   `App\Office\Helpers\Treasury\AssessmentLiquidationTable`.
 
 Plantillas de documento bajo `resources/views/pdf/treasury/property-tax/`:
-`Invoice` (+ `InvoiceBundle` y los talonarios de pago "Copia contribuyente /
+`Invoice` (+ los talonarios de pago "Copia contribuyente /
 Copia banco" con el código de barras GS1-128), `AccountStatement` (secciones
 lettered A–D), `PersuasiveInvoice`, y `OfficialLiquidationNotice` (+ bundle)
 para las notificaciones legales públicas.

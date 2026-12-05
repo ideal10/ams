@@ -542,7 +542,6 @@ introduced by financiero commit `81422ebd` (`App\Pdf\Palette`, `App\Pdf\Issuer`,
 - `header`: a fixed header repeated on every page, with the logo
   (`TreasuryLogoHelper`), the issuer (`App\Services\Pdf\DocumentIssuer` → name,
   NIT, entity), the document title, and a pastel panel of label/value rows.
-  Pass `inline => true` for documents stacked in one PDF (`InvoiceBundle`).
 - `footer`: the issuer's contact lines and the elaboration / print
   timestamps and IP.
 - `liquidation-table`: the wide row-per-vigencia table. Row values are read
@@ -559,7 +558,7 @@ installment's `due_date`) go through `DocumentDate::day()`, which prints them
 unconverted so they do not shift to the day before.
 
 Document templates under `resources/views/pdf/treasury/property-tax/`:
-`Invoice` (+ `InvoiceBundle` and the "Copia contribuyente / Copia banco"
+`Invoice` (+ the "Copia contribuyente / Copia banco"
 payment stubs with the GS1-128 barcode), `AccountStatement` (lettered A–D
 sections), `AuthorizedInvoice`, `Agreement` / `AgreementInstallment`,
 `ClearanceCertificate` (also served to citizens by

@@ -36,10 +36,6 @@
         height: 100px;
     }
 
-    .doc-header-inline {
-        margin-bottom: 12px;
-    }
-
     .doc-header-box {
         border: 1px solid #e2e8f0;
         border-radius: 6px;

@@ -11,7 +11,7 @@
     - \App\Office\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
     - \App\Office\Models\Treasury\PropertyTax\DocumentSetting $documentSettings (its legal texts fill the three legal paragraphs)
     - \App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate|null $template (defaults to the tenant's configured template)
-    - bool $in_bundle (suppresses the fixed page footer, mirrors invoice-content.blade.php)
+    - bool $in_bundle (suppresses the fixed page footer, which the bundle emits once)
 --}}
 @php
     use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
