@@ -23,4 +23,19 @@ class InterestLinkFactory extends Factory
             'active' => true,
         ];
     }
+
+    /** An uploaded file on the public disk instead of an external URL. */
+    public function file(string $path = 'interest-links/matriz.xlsx', string $originalName = 'matriz.xlsx'): static
+    {
+        return $this->state(fn (): array => [
+            'url' => null,
+            'file' => $path,
+            'original_name' => $originalName,
+        ]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (): array => ['active' => false]);
+    }
 }

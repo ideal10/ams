@@ -8,6 +8,10 @@ import path from 'path';
 const env = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Site components: kept apart so their template options don't change how the
+// other subapps compile.
+const siteComponents = /resources\/js\/site\/.*\.vue$/;
+
 export default defineConfig({
     server: {
         // The dev server is called from every tenant host (<tenant>.APP_DOMAIN),
@@ -20,6 +24,9 @@ export default defineConfig({
             ],
         },
     },
+    // The SSR bundle carries its dependencies, so the production image only
+    // needs the node binary to run it, not node_modules.
+    ssr: { noExternal: true },
     plugins: [
         tailwindcss(),
         laravel({
@@ -31,10 +38,26 @@ export default defineConfig({
                 'resources/css/counter.scss',
                 'resources/js/counter.ts',
                 'resources/css/site.css',
+                'resources/js/site.ts',
             ],
+            // Server-side rendering of the Site only (resources/js/ssr.ts).
+            ssr: 'resources/js/ssr.ts',
             refresh: true,
         }),
-        vue(),
+        vue({ exclude: siteComponents }),
+        vue({
+            include: siteComponents,
+            template: {
+                // Keep whitespace between inline elements, as ideal-10.com did,
+                // so the pages render exactly as before the merge.
+                compilerOptions: { whitespace: 'preserve' },
+                transformAssetUrls: {
+                    // Leave /assets/... and other absolute URLs alone (not imported through Vite).
+                    base: null,
+                    includeAbsolute: false,
+                },
+            },
+        }),
         wayfinder(),
     ],
     resolve: {

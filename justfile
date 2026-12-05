@@ -83,6 +83,13 @@ test-all *args:
 test-bridge *args:
     {{test_lock}} {{sail}} test --compact tests/Bridge {{args}}
 
+# The Site's SSR bundle carries the tests' domain, so the dev server gets its
+# own routes back afterwards. Safe with `just dev` up.
+# Build the assets the tests read
+test-build:
+    {{test_lock}} docker compose exec -T -u sail -e APP_URL=http://localhost -e APP_DOMAIN=localhost -e APP_SITE_DOMAINS=localhost laravel.test npm run build
+    {{sail}} artisan wayfinder:generate
+
 # Format PHP with Pint (only dirty files)
 pint:
     {{sail}} pint --dirty --format agent

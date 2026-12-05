@@ -46,7 +46,10 @@ from that environment's runtime variables:
 
 1. `php artisan wayfinder:generate`
 2. `npm run build` (dependencies are already in the image; nothing is
-   installed at boot)
+   installed at boot). This also builds the Site's server-side rendering
+   bundle, `bootstrap/ssr/ssr.js`. No node runs it yet (an
+   `inertia:start-ssr` program is planned for the cutover phase), so the Site
+   is rendered in the browser until then.
 
 The web server starts only after the build, so a node passes its health check
 only once its assets exist. Every replica of a commit builds the same files

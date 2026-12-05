@@ -33,6 +33,25 @@ class AdminDomainsTest extends TestCase
         $this->assertSame(['ideal-10.com'], $domains);
     }
 
+    public function test_site_routes_are_registered_only_on_admin_domains(): void
+    {
+        $domains = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with((string) $route->getName(), 'site.'))
+            ->map(fn ($route) => $route->getDomain())
+            ->unique()
+            ->values()
+            ->all();
+
+        $this->assertSame(['ideal-10.com'], $domains);
+    }
+
+    public function test_the_site_is_not_reachable_on_the_tenant_only_domain(): void
+    {
+        $this->get('http://webams.co/nosotros')
+            ->assertNotFound()
+            ->assertDontSee('Página no encontrada.');
+    }
+
     public function test_admin_is_not_reachable_on_the_tenant_only_domain(): void
     {
         $this->get('http://webams.co/admin/login')->assertNotFound();

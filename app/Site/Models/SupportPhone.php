@@ -40,6 +40,15 @@ class SupportPhone extends Model
         return static::active()->ordered()->where('type', 'whatsapp')->first();
     }
 
+    /**
+     * Link for the Site: WhatsApp numbers go through the click counter
+     * (WhatsappController, which then opens the chat); others dial directly.
+     */
+    public function publicHref(): string
+    {
+        return $this->isWhatsapp() ? route('site.whatsapp.open', $this) : $this->href();
+    }
+
     /** wa.me link with a message already typed in the chat box. */
     public function whatsappHref(string $text = 'Hola, quiero más información sobre IDEAL.10.'): string
     {
@@ -93,5 +102,21 @@ class SupportPhone extends Model
     public function label(): string
     {
         return $this->isWhatsapp() ? 'WhatsApp' : 'Teléfono';
+    }
+
+    /**
+     * What the Site pages (Vue) need to show and link the number.
+     *
+     * @return array{id: int, href: string, number: string, label: string, isWhatsapp: bool}
+     */
+    public function publicData(): array
+    {
+        return [
+            'id' => $this->id,
+            'href' => $this->publicHref(),
+            'number' => $this->formattedNumber(),
+            'label' => $this->label(),
+            'isWhatsapp' => $this->isWhatsapp(),
+        ];
     }
 }

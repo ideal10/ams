@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
-/** One page view or WhatsApp click on the public site (see App\Support\VisitTracker). */
+/** One page view or WhatsApp click on the public site (see App\Site\Support\VisitTracker). */
 class SiteVisit extends Model
 {
     use HasFactory, MassPrunable;

@@ -4,6 +4,7 @@ namespace App\Site\Models;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Site\Models\Concerns\HasManualOrder;
+use App\Site\Support\Icons;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -148,6 +149,23 @@ class ProductModule extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /**
+     * What the Site pages (Vue) need to show and link the product module.
+     *
+     * @return array{slug: string, name: string, shortName: string, body: ?string, wide: bool, iconSvg: string}
+     */
+    public function publicData(): array
+    {
+        return [
+            'slug' => $this->slug,
+            'name' => $this->name,
+            'shortName' => $this->short_name,
+            'body' => $this->body,
+            'wide' => (bool) $this->wide,
+            'iconSvg' => Icons::svg($this->icon),
+        ];
     }
 
     /**

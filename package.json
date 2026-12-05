@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "vite build"
+        "build": "vite build && vite build --ssr",
+        "build:client": "vite build"
     },
     "dependencies": {
         "@ideal10/stylebook": "github:ideal10/stylebook#v0.3.2",

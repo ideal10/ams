@@ -71,11 +71,13 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
 use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
+use App\Site\Support\SiteSsrGateway;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Ssr\Gateway;
 use Laravel\Pennant\Feature;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 
@@ -87,6 +89,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(PiiRedactor::class);
+
+        // Only the Site is rendered on the server (see SiteSsrGateway).
+        $this->app->singleton(SiteSsrGateway::class);
+        $this->app->bind(Gateway::class, SiteSsrGateway::class);
 
         // Resolved here, before tenancy suffixes storage_path(), so every tenant shares one font cache.
         $fontCachePath = storage_path('fonts');
@@ -126,8 +132,9 @@ class AppServiceProvider extends ServiceProvider
             Feature::define($module->featureName(), fn (mixed $scope): bool => true);
         }
 
+        // Unknown tenant hosts land on the Site home (central domain).
         InitializeTenancyByDomain::$onFail = function (\Exception $e) {
-            return to_route('admin.welcome')->with('error', 'No tenant identified for the current domain, '.$e->getMessage());
+            return to_route('site.home');
         };
     }
 

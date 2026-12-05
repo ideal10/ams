@@ -37,7 +37,6 @@ Backend:
 
 Current responsibilities:
 
-- welcome/admin landing;
 - admin authentication;
 - dashboard shell;
 - tenant CRUD;
@@ -168,6 +167,43 @@ full sensitive owner data unless a product decision explicitly requires it.
 Use `App\Counter\Services\SensitiveDataTransformer` or equivalent Counter-layer
 transformers where necessary.
 
+### Site
+
+Site is the IDEAL.10 marketing website, served on the admin domains
+(`tenancy.admin_domains`, `ideal-10.com` in production) next to Admin. It
+replaced the standalone ideal-10.com app (see `docs/plans/ideal10-site-merge.md`).
+
+Backend:
+
+- namespace: `App\Site`;
+- routes: `routes/site/web.php`, names `site.*`; public URLs stay Spanish
+  (`/nosotros`, `/contacto`, `/ideal-10`, `/enlaces_de_interes`,
+  `/componentes/{slug}`) because they predate the merge;
+- middleware group: `site.web` (`web` + Site Inertia middleware, no tenancy, no
+  auth);
+- root Inertia view: `resources/views/site.blade.php`;
+- frontend entry: `resources/js/site.ts` (+ `resources/css/site.css`,
+  Tailwind 4);
+- frontend tree: `resources/js/site`;
+- server-side rendering: `resources/js/ssr.ts`, Site pages only (see below).
+
+Current responsibilities:
+
+- marketing pages whose content is edited in the Admin (services, clients,
+  product modules, interest links, support phones);
+- the contact form (validates only; delivery is a known follow-up);
+- cookieless page-view and WhatsApp-click counting (`App\Site\Support\VisitTracker`,
+  `site_visits`, pruned after 13 months);
+- the 404 page for every unmatched URL on an admin domain (Admin included).
+
+Site pages are rendered on the server so search engines and link previews get
+the content. `App\Site\Support\SiteSsrGateway` replaces Inertia's gateway and
+only dispatches requests the Site middleware marked; Admin, Private and Public
+are always rendered in the browser. Run the renderer with
+`php artisan inertia:start-ssr` after `npm run build` (which builds both the
+client and `bootstrap/ssr/ssr.js`); without it, pages fall back to browser
+rendering.
+
 ### Shared
 
 Shared is for reusable frontend code that is safe across Admin and the portals.
@@ -264,6 +300,7 @@ each `HandleInertiaRequests` middleware:
 - Admin: `admin.` — set flash keys as `admin.error`, `admin.success`, etc.
 - Office: `office.` — set flash keys as `office.error`, `office.success`, etc.
 - Counter: `counter.` — set flash keys as `counter.error`, `counter.success`, etc.
+- Site: `site.` — set flash keys as `site.success`, etc.
 
 This prevents flash messages set in one portal from leaking into another via the
 shared session store. The `raw_error` key has been removed from shared props.
@@ -277,12 +314,17 @@ Admin and portal additions:
   server for that user), `navigationIndex` (every reachable link, sent once, for
   the shortcut search) and `isEmbedded`.
 - Counter shares `auth.user` from the `counter` guard.
+- Site shares `location` and `origin` (canonical and Open Graph URLs) and
+  `supportPhones` (footer and WhatsApp button). Its asset version carries a
+  `-site` suffix, so an Inertia visit between the Site and another subapp
+  becomes a full page load.
 
 Admin and each portal have their own Blade root:
 
 - `admin.blade.php`;
 - `office.blade.php`;
-- `counter.blade.php`.
+- `counter.blade.php`;
+- `site.blade.php`.
 
 Each root loads its own Vite inputs. Do not make a page depend on assets from
 another Admin/portal entry.
@@ -296,7 +338,14 @@ Vite inputs:
 - `resources/css/office-tailwind.css`;
 - `resources/js/office.ts`;
 - `resources/css/counter.scss`;
-- `resources/js/counter.ts`.
+- `resources/js/counter.ts`;
+- `resources/css/site.css`;
+- `resources/js/site.ts`;
+- SSR entry: `resources/js/ssr.ts` (Site only, `vite build --ssr`).
+
+Vue files under `resources/js/site` compile with preserved whitespace and
+untouched absolute asset URLs (`/assets/img/...`), as ideal-10.com did, so the
+ported pages render exactly as before; other subapps keep the default options.
 
 The `@` alias points to `resources/js`.
 

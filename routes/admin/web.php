@@ -7,11 +7,8 @@ use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\TenantController;
-use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use Illuminate\Support\Facades\Route;
-
-Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
 
 Route::prefix('admin')->group(function () {
     require __DIR__.'/auth.php';

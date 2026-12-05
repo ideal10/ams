@@ -12,6 +12,7 @@ use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use App\Office\Services\Financiero\Bridge\Inbound\InboundErrors;
+use App\Site\Http\Middleware\HandleInertiaRequests as SiteHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 use Stancl\Tenancy\Exceptions\NotASubdomainException;
 use Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedOnDomainException;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -81,6 +83,13 @@ return Application::configure(basePath: dirname(__DIR__))
             AdminHandleInertiaRequests::class,
         ]);
 
+        // Site (marketing pages on the admin domains, no tenancy)
+
+        $middleware->appendToGroup('site.web', [
+            'web',
+            SiteHandleInertiaRequests::class,
+        ]);
+
         // Office
 
         $middleware->appendToGroup('office.api', [
@@ -138,6 +147,11 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->domain($domain)
                     ->name('admin.')
                     ->group(__DIR__.'/../routes/admin/web.php');
+
+                Route::middleware('site.web')
+                    ->domain($domain)
+                    ->name('site.')
+                    ->group(__DIR__.'/../routes/site/web.php');
             }
 
             // Central domains that do not serve Admin send their apex to the first admin domain.
@@ -222,6 +236,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $prefix = match (true) {
                     str_starts_with($routeName, 'admin.') => 'admin.',
                     str_starts_with($routeName, 'office.') => 'office.',
+                    str_starts_with($routeName, 'site.') => 'site.',
                     default => 'counter.',
                 };
 
@@ -242,5 +257,22 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(fn (TenantCouldNotBeIdentifiedOnDomainException|NotASubdomainException $e, Request $request) => app(ExceptionHandler::class)
             ->render($request, new NotFoundHttpException(previous: $e)));
+
+        // Pages that don't exist on an admin domain get the Site's 404 page.
+
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            $adminDomains = config('tenancy.admin_domains') ?? config('tenancy.central_domains', []);
+
+            if ($request->expectsJson() || ! in_array($request->getHost(), $adminDomains, true)) {
+                return null;
+            }
+
+            // The page may be open in another subapp's bundle: reload it in full.
+            if ($request->header('X-Inertia')) {
+                return Inertia::location($request->fullUrl());
+            }
+
+            return SiteHandleInertiaRequests::renderError($request, 404);
+        });
     })
     ->create();

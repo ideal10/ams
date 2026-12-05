@@ -23,4 +23,18 @@ class SupportPhoneFactory extends Factory
             'active' => true,
         ];
     }
+
+    /** A landline: dialled directly, never opened in WhatsApp. */
+    public function dial(): static
+    {
+        return $this->state(fn (): array => [
+            'number' => '60'.fake()->numerify('########'),
+            'type' => 'dial',
+        ]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (): array => ['active' => false]);
+    }
 }

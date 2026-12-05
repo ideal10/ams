@@ -75,6 +75,7 @@ return [
             resource_path('js/admin/pages'),
             resource_path('js/office/pages'),
             resource_path('js/counter/pages'),
+            resource_path('js/site/pages'),
 
         ],
 

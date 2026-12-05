@@ -14,7 +14,15 @@ Target test placement:
 - `tests/Office/Feature`;
 - `tests/Office/Unit`;
 - `tests/Counter/Feature`;
-- `tests/Counter/Unit`.
+- `tests/Counter/Unit`;
+- `tests/Site/Feature`;
+- `tests/Site/Unit`.
+
+Site tests that check the HTML search engines receive use
+`Tests\Site\Concerns\RendersWithSsr`: it starts the real SSR bundle
+(`bootstrap/ssr/ssr.js`) on port 13799 and skips the test when the bundle has
+not been built (`npm run build`). Its `siteHref()` gives a path as the pages
+link it (Wayfinder bakes the domain in: `//localhost/nosotros`).
 
 Use `tests/TenantTestCase.php` when a test needs tenant context. This is the
 single tenant-aware base class; the earlier `TestTenantCase` has been removed
@@ -30,8 +38,10 @@ server can stay up while tests run.
 - `just test-all`: the whole suite in parallel.
 - `just test-bridge`: AMS and the real Financiero together, on throwaway databases.
   Not part of `test-all`; run it after changing what crosses the bridge.
+- `just test-build`: rebuild the assets the Site tests read, after changing
+  frontend code or routes.
 
-Runs share the test databases and the storage fakes, so these
+Runs share the test databases, the SSR ports and the storage fakes, so these
 recipes hold a lock and a second run waits for the first. People and agents that
 work on the checkout at the same time should use them instead of calling
 `artisan test`, and should not edit the same files or switch branches.
@@ -195,6 +205,11 @@ the guard for the Bootstrap to Tailwind conversion.
   ported Site and Admin must match) from a scratch clone pinned to commit
   `e49be02`: `just visual-ideal10-prepare`, then `just visual-ideal10-serve`.
   Baselines are named `ideal10-{site,auth,admin}-*`.
+- `site.spec.ts` screenshots the Site as AMS serves it (central host, content
+  from `VisualSiteSeeder`, the same rows as the ideal-10.com seed) and compares
+  it with the `ideal10-site-*` baselines. It skips itself under
+  `--update-snapshots`, so `just visual-update` never overwrites the ideal-10.com
+  targets with AMS's rendering.
 - Re-run the prepare recipes before each comparison: signing in writes audit
   rows, so the audit pages only match on a freshly seeded database.
 - Not covered yet: screens that need Financiero or legacy data (payroll sheet
