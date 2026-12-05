@@ -2,7 +2,8 @@
 # Recreates the visual-regression databases from scratch with deterministic data.
 # Uses .env.visual (APP_ENV=visual); the MariaDB user needs CREATE/DROP rights.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+# Run from the repository root (`just visual-prepare` does): no computed `cd`, so every path below is literal.
+[ -f artisan ] && [ -f .env.visual ] || { echo "Run from the repository root (artisan and .env.visual not found)." >&2; exit 1; }
 
 export APP_ENV=visual
 set -a; source .env.visual; set +a
