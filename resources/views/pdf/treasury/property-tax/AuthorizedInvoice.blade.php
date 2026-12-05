@@ -80,7 +80,7 @@
 
             @if($barcodePng)
                 <div class="doc-center" style="page-break-inside: avoid;">
-                    <img src="{{ $barcodePng }}" style="display: block; margin: 4mm auto 1mm auto;" alt="barcode">
+                    <img src="data:image/png;base64,{{ $barcodePng }}" style="display: block; width: 140mm; height: 14mm; margin: 4mm auto 1mm auto;" alt="barcode">
                     <p class="doc-small">{{ $authorizedInvoice->barcode_string }}</p>
                 </div>
             @endif

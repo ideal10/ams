@@ -147,6 +147,30 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $this->assertPdf('05-factura-autorizada', $this->privateGet('properties.authorized_invoices.download', [$property, $authorized]));
     }
 
+    public function test_authorized_invoice_embeds_its_barcode_as_a_data_uri(): void
+    {
+        [$property, $statement] = $this->propertyWithStatement([2026]);
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'account_statement_id' => $statement->id,
+            'consecutive' => 19,
+            'amount' => $this->assessmentsTotal($statement),
+            'years' => $statement->years,
+            'due_date' => now()->addDays(30),
+            'barcode_string' => '(415)7709998000018(8020)000019',
+            'barcode_bytes' => '41577099980000188020000019',
+        ]);
+
+        $html = view('pdf.treasury.property-tax.AuthorizedInvoice', [
+            'property' => $property,
+            'authorizedInvoice' => $authorized,
+            'latest_record' => null,
+            'main_owner' => null,
+        ])->render();
+
+        $this->assertMatchesRegularExpression('/<img src="data:image\/png;base64,[A-Za-z0-9+\/=]+"[^>]*alt="barcode"/', $html);
+    }
+
     public function test_agreement_and_installment(): void
     {
         [$property, $statement] = $this->propertyWithStatement(range(2018, 2026));
