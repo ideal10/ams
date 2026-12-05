@@ -63,6 +63,35 @@ A data migration rewrites stored FQCNs (`App\Admin\Models\*`, `App\Private\…`,
 - **Shared Inertia props**: the current entity and portal (name, branding, enabled modules).
 - **Tests**: cycle prevention, level ordering, ancestors/descendants, a disabled portal returns 404, the e-collect alias still resolves, the old `/private/*` URLs return 404, and Counter URLs are unchanged.
 
+## Production rollout
+
+Migrations handle schema, table renames, persisted FQCNs and the entity backfill. Everything else is listed here.
+
+**Before deploy**
+
+1. Back up the central and all tenant databases. Table renames and the FQCN rewrite are not trivially reversible.
+2. Schedule the deploy off-hours and tell entity staff to expect a sign-in. Renamed guards invalidate every session and remember-me cookie (`login_private_*`, `remember_private_*`, `*_public_*`), so all Office and Counter users are logged out.
+3. Drain the queue (skip if production uses `sync`). Queued and failed job payloads serialize `App\Admin|Private|Public\…` class names and fail after the rename.
+4. Confirm there are no pending eCollect transactions and no Wompi merchant still sending events to `/private/api/...`. The webhook URLs move to `/office/api/...` and no alias is kept.
+5. Prepare the matching `financiero` client release, which calls `/office/api/*`.
+
+**Deploy**
+
+6. Deploy AMS and `financiero` together.
+7. Run central migrations, then tenant migrations for every tenant, then the entity backfill.
+8. Clear and rebuild caches: `optimize:clear`, then `optimize`, plus `permission:cache-reset`, because the role and permission model types changed.
+
+**After deploy**
+
+9. Rename `PRIVATE_EMBED_DEFAULT_ROLE` → `OFFICE_EMBED_DEFAULT_ROLE` in the production `.env`. The fallback covers the gap; remove the fallback in the next release.
+10. Update the Wompi events URL in each entity's merchant dashboard to `/office/api/v1/electronic-payments/wompi/{electronicPayment}/webhook`.
+11. Ask eCollect to move the ERP agent to the `/office/api/v1/ecollect/*` URLs so the compatibility aliases can be dropped later.
+12. Smoke test: Admin login, Office login and a Treasury screen, Counter home and property-tax lookup, the financiero bridge, and the Site entity directory links.
+
+Old `/private/*` links (bookmarks, already-sent emails) will return 404. That is accepted for now; no redirects or webhook aliases are planned.
+
+No Caddy or container changes are needed: neither has path-specific rules.
+
 ## Sequencing
 
 1. Flatten Admin, then the persisted-FQCN migration and morph map.
