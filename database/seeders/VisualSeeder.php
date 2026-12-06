@@ -2,14 +2,14 @@
 
 namespace Database\Seeders;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Models\Tenant;
-use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\Concept;
-use App\Private\Models\Treasury\PropertyTax\ConceptRate;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Models\Treasury\PropertyType;
+use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concept;
+use App\Office\Models\Treasury\PropertyTax\ConceptRate;
+use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
+use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Models\Treasury\PropertyType;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -66,6 +66,9 @@ class VisualSeeder extends Seeder
 
             $this->writeFixtures($tenant);
         });
+
+        // After the tenant seeders, so its ULID does not shift theirs.
+        $tenant->provisionEntity();
 
         Str::createUlidsNormally();
         Carbon::setTestNow($base);

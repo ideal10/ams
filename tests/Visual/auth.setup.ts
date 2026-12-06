@@ -13,7 +13,7 @@ setup("admin sign-in", async ({ page }) => {
 });
 
 setup("private sign-in", async ({ page }) => {
-    await page.goto(`${hosts.tenant}/private/login`);
+    await page.goto(`${hosts.tenant}/office/login`);
     await page.fill("#inputUsername", "prueba");
     await page.fill("#inputPassword", "password");
     await page.click("button[type=submit]");
