@@ -20,6 +20,8 @@ use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Models\ElectronicPaymentSetting;
+use App\Models\Entity;
+use App\Models\EntityLevel;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
@@ -122,6 +124,8 @@ class AppServiceProvider extends ServiceProvider
             'economic_destination' => EconomicDestination::class,
             'electronic_payment' => ElectronicPayment::class,
             'electronic_payment_setting' => ElectronicPaymentSetting::class,
+            'entity' => Entity::class,
+            'entity_level' => EntityLevel::class,
             'exemption' => Exemption::class,
             'financiero_service_principal' => FinancieroServicePrincipal::class,
             'financiero_service_token' => FinancieroServiceToken::class,

@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
@@ -56,6 +57,16 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'created_at',
             'updated_at',
         ]);
+    }
+
+    /**
+     * The central entity this tenant serves.
+     *
+     * @return HasOne<Entity, $this>
+     */
+    public function entity(): HasOne
+    {
+        return $this->hasOne(Entity::class);
     }
 
     public function electronicPaymentSettings(): HasMany
