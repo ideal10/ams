@@ -151,12 +151,12 @@ return Application::configure(basePath: dirname(__DIR__))
             /*
             Route::middleware('counter.api')
                 ->name('counter.api.')->prefix('api')
-                ->group(__DIR__.'/../routes/public/api.php');
+                ->group(__DIR__.'/../routes/counter/api.php');
             */
 
             Route::middleware('counter.web')
                 ->name('counter.')
-                ->group(__DIR__.'/../routes/public/web.php');
+                ->group(__DIR__.'/../routes/counter/web.php');
         }
     )
     ->withExceptions(function (Exceptions $exceptions) {

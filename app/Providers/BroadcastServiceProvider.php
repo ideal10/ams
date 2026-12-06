@@ -16,6 +16,6 @@ class BroadcastServiceProvider extends ServiceProvider
 
         require base_path('routes/admin/channels.php');
         require base_path('routes/office/channels.php');
-        require base_path('routes/public/channels.php');
+        require base_path('routes/counter/channels.php');
     }
 }
