@@ -7,16 +7,16 @@ import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
 import Copyright from '@/shared/components/Copyright.vue';
 import BrandBar from '@/counter/components/BrandBar.vue';
-import type { TenantPage } from '@/admin/types/TenantPage';
+import type { DirectoryEntry } from '@/admin/types/DirectoryEntry';
 
 const appName = useAppName();
 const flash = useFlashMessages();
 const hasFlash = computed(() => Boolean(flash.error || flash.warning || flash.success || flash.info));
 
-const props = defineProps<{ pages: TenantPage[] }>();
+const props = defineProps<{ entities: DirectoryEntry[] }>();
 
-const sortedPages = computed<TenantPage[]>(() =>
-    [...props.pages].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+const sortedEntities = computed<DirectoryEntry[]>(() =>
+    [...props.entities].sort((a, b) => a.name.localeCompare(b.name, 'es'))
 );
 
 function initialOf(name: string): string {
@@ -51,7 +51,7 @@ function initialOf(name: string): string {
                         <dl class="split__facts">
                             <div>
                                 <dt>Entidades vinculadas</dt>
-                                <dd>{{ pages.length.toString().padStart(2, '0') }}</dd>
+                                <dd>{{ entities.length.toString().padStart(2, '0') }}</dd>
                             </div>
                         </dl>
                     </div>
@@ -68,7 +68,7 @@ function initialOf(name: string): string {
                         </div>
                     </header>
 
-                    <div v-if="pages.length === 0" class="entity-empty">
+                    <div v-if="entities.length === 0" class="entity-empty">
                         <div class="entity-empty__ring">
                             <i class="bi bi-buildings"></i>
                         </div>
@@ -79,26 +79,30 @@ function initialOf(name: string): string {
                     </div>
 
                     <ul v-else class="entity-list">
-                        <li v-for="page in sortedPages" :key="page.name">
-                            <a :href="page.href" class="entity-row">
+                        <li v-for="entity in sortedEntities" :key="entity.slug">
+                            <component :is="entity.counter_href ? 'a' : 'div'" :href="entity.counter_href ?? undefined" class="entity-row">
                                 <span class="entity-row__logo">
                                     <img
-                                        v-if="page.logo"
-                                        :src="page.logo"
-                                        :alt="page.name"
+                                        v-if="entity.logo"
+                                        :src="entity.logo"
+                                        :alt="entity.name"
                                         loading="lazy"
                                     />
-                                    <template v-else>{{ initialOf(page.name) }}</template>
+                                    <template v-else>{{ initialOf(entity.name) }}</template>
                                 </span>
                                 <div class="entity-row__ident">
-                                    <span class="entity-row__name">{{ page.name }}</span>
-                                    <span v-if="page.entity" class="entity-row__entity">
-                                        {{ page.entity }}
+                                    <span class="entity-row__name">{{ entity.name }}</span>
+                                    <span v-if="entity.description" class="entity-row__entity">
+                                        {{ entity.description }}
                                     </span>
                                 </div>
-                                <span class="entity-row__go" aria-hidden="true">
+                                <span v-if="entity.counter_href" class="entity-row__go" aria-hidden="true">
                                     <i class="bi bi-arrow-right-short"></i>
                                 </span>
+                            </component>
+                            <a v-if="entity.office_href" :href="entity.office_href" class="entity-row__office">
+                                <i class="bi bi-briefcase me-1"></i>
+                                Acceso funcionarios
                             </a>
                         </li>
                     </ul>
@@ -569,5 +573,19 @@ function initialOf(name: string): string {
         color: var(--ams-emerald-700);
         text-decoration: none;
     }
+}
+
+.entity-row__office {
+    display: inline-block;
+    margin: 0.25rem 0 0.5rem 4rem;
+    font-size: 0.8125rem;
+    color: inherit;
+    opacity: 0.75;
+    text-decoration: none;
+}
+
+.entity-row__office:hover {
+    opacity: 1;
+    text-decoration: underline;
 }
 </style>
