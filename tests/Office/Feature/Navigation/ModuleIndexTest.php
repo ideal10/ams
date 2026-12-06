@@ -31,7 +31,7 @@ class ModuleIndexTest extends TenantTestCase
     {
         $user = OfficeUser::factory()->withPermissions($permission)->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route($route))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -55,7 +55,7 @@ class ModuleIndexTest extends TenantTestCase
     {
         $user = OfficeUser::factory()->withPermissions(Permission::TreasuryAccess)->create();
 
-        $this->actingAs($user, 'private')->get(route($route))->assertForbidden();
+        $this->actingAs($user, 'office')->get(route($route))->assertForbidden();
     }
 
     public function test_module_index_lists_only_its_own_pending_work(): void
@@ -64,7 +64,7 @@ class ModuleIndexTest extends TenantTestCase
         PropertyMutationFactory::new()->create(['status' => PropertyMutationStatus::APPLIED]);
         $user = OfficeUser::factory()->withPermissions(Permission::PropertyMutationsView, Permission::PayrollSheetsView)->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.treasury.index'))
             ->assertInertia(fn ($page) => $page
                 ->missing('pendingWork')
@@ -76,7 +76,7 @@ class ModuleIndexTest extends TenantTestCase
                 )
             );
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.human_resources.index'))
             ->assertInertia(fn ($page) => $page
                 ->loadDeferredProps(fn ($reload) => $reload->has('pendingWork', 0))

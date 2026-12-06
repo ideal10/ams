@@ -37,7 +37,7 @@ return [
      * public/financiero_service), so a single global driver here would be
      * wrong for at least some of them. Causer resolution instead uses
      * Spatie\Activitylog\Support\CauserResolver::resolveUsing(), registered
-     * in App\Providers\AuthServiceProvider to resolve against the 'private'
+     * in App\Providers\AuthServiceProvider to resolve against the 'office'
      * guard specifically for the PropertyTax document models that use this.
      */
     'default_auth_driver' => null,

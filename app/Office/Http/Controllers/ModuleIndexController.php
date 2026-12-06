@@ -18,7 +18,7 @@ class ModuleIndexController extends Controller
 {
     public function __invoke(Request $request, NavigationBuilder $navigation, PendingWork $pendingWork): Response
     {
-        $user = $request->user('private');
+        $user = $request->user('office');
         $module = $navigation->current($user, $request->route()->getName());
 
         abort_if($module === null, 404);

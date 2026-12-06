@@ -37,7 +37,7 @@ class PropertyControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.show', $this->property));
 
         $response->assertOk();
@@ -57,7 +57,7 @@ class PropertyControllerTest extends TenantTestCase
             ->forceFill(['created_at' => now()->subDays(10)])->saveQuietly();
         $this->property->records()->create(['fiscal_year' => 2020] + $this->recordAttributes());
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.show', $this->property))
             ->assertInertia(fn ($page) => $page
                 ->where('owners.data.0.id', $newerYearOlderRow->id)
@@ -84,7 +84,7 @@ class PropertyControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.download', $this->property));
 
         $response->assertOk();
@@ -98,7 +98,7 @@ class PropertyControllerTest extends TenantTestCase
         $annulled = $this->invoiceOfKind(Invoice::class, 3, now()->subDay());
         $annulled->delete();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.show', $this->property))
             ->assertInertia(fn ($page) => $page
                 ->has('invoices.data', 3)
@@ -117,7 +117,7 @@ class PropertyControllerTest extends TenantTestCase
             $this->invoiceOfKind($consecutive % 2 ? Invoice::class : AuthorizedInvoice::class, $consecutive, now()->subDays(10 - $consecutive));
         }
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.show', [$this->property, 'invoices' => 2]))
             ->assertInertia(fn ($page) => $page
                 ->where('invoices.total', 6)
@@ -131,7 +131,7 @@ class PropertyControllerTest extends TenantTestCase
         $this->invoiceOfKind(Invoice::class, 8, now()->subDay());
         $this->invoiceOfKind(AuthorizedInvoice::class, 9, now());
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.download', $this->property))
             ->assertOk();
 

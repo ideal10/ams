@@ -31,7 +31,7 @@ class OfficeUser extends Authenticatable
 {
     use AuditsChanges, HasApiTokens, HasFactory, HasRoles, HasUlids, Notifiable;
 
-    protected string $guard_name = 'private';
+    protected string $guard_name = 'office';
 
     protected $table = 'office_users';
 

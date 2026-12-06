@@ -26,7 +26,7 @@ class PropertyDataImportControllerTest extends TenantTestCase
     {
         PropertyDataImportResult::create(['type' => 'igac_r1', 'file' => 'x', 'filename' => 'x.txt']);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_data_imports.index'));
 
         $response->assertOk();
@@ -38,7 +38,7 @@ class PropertyDataImportControllerTest extends TenantTestCase
 
     public function test_financiero_igac_update_link_opens_the_imports(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.predial_igac_updates.index'))
             ->assertRedirect(route('office.treasury.property_data_imports.index'));
     }
@@ -48,7 +48,7 @@ class PropertyDataImportControllerTest extends TenantTestCase
         Queue::fake();
         Storage::fake('local');
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_data_imports.store'), [
                 'type' => 'igac_r1',
                 'file' => UploadedFile::fake()->create('igac_r1_2026.txt', 10),
@@ -66,7 +66,7 @@ class PropertyDataImportControllerTest extends TenantTestCase
 
     public function test_store_rejects_invalid_type(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_data_imports.store'), [
                 'type' => 'bogus',
                 'file' => UploadedFile::fake()->create('x.txt', 1),
@@ -80,7 +80,7 @@ class PropertyDataImportControllerTest extends TenantTestCase
         $result = PropertyDataImportResult::create(['type' => 'igac_r1', 'file' => 'x', 'filename' => 'x.txt']);
         $result->details()->create(['line' => 1, 'cadastral_code' => 'ABC']);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_data_imports.show', $result));
 
         $response->assertOk();
@@ -95,7 +95,7 @@ class PropertyDataImportControllerTest extends TenantTestCase
      */
     private function showImport(PropertyDataImportResult $result, array $query = []): TestResponse
     {
-        return $this->actingAs($this->user, 'private')
+        return $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_data_imports.show', ['importResult' => $result, ...$query]))
             ->assertOk();
     }

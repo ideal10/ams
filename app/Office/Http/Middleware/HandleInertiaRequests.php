@@ -24,16 +24,16 @@ class HandleInertiaRequests extends Middleware
             // Add any additional shared data specific to the private subapp here.
             'isEmbedded' => $request->has('embedded'),
             'auth' => [
-                'user' => $request->user('private'),
-                'permissions' => fn (): array => $request->user('private')?->catalogPermissions() ?? [],
+                'user' => $request->user('office'),
+                'permissions' => fn (): array => $request->user('office')?->catalogPermissions() ?? [],
             ],
             'navigation' => fn (): array => app(NavigationBuilder::class)
-                ->build($request->user('private'), $request->route()?->getName()),
+                ->build($request->user('office'), $request->route()?->getName()),
             // Every reachable link, for the shortcut search. Sent once and kept by
             // the client; keyed per user and refreshed every few minutes so role
             // changes still show up without a reload.
-            'navigationIndex' => Inertia::once(fn (): array => app(NavigationBuilder::class)->index($request->user('private')))
-                ->as('navigationIndex.'.($request->user('private')?->getKey() ?? 'guest'))
+            'navigationIndex' => Inertia::once(fn (): array => app(NavigationBuilder::class)->index($request->user('office')))
+                ->as('navigationIndex.'.($request->user('office')?->getKey() ?? 'guest'))
                 ->until(self::NAVIGATION_INDEX_TTL),
         ]);
     }

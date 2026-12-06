@@ -244,7 +244,7 @@ class PropertyMutationApplierTest extends TenantTestCase
 
     public function test_every_change_is_audited_with_the_user_and_mutation(): void
     {
-        $this->actingAs($this->user, 'private');
+        $this->actingAs($this->user, 'office');
         $this->makeProperty();
 
         $applied = $this->validateAndApply($this->makeDraft($this->replacement(['appraisal_value' => '11000.00'])));

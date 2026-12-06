@@ -101,7 +101,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
     public function test_create_renders_with_unpaid_installments(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.payments.create', [$this->property, $this->agreement]));
 
         $response->assertOk();
@@ -112,7 +112,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
     public function test_store_records_payment_and_marks_installment_paid(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [
                     ['id' => $this->installmentOne->id, 'amount' => 500],
@@ -132,7 +132,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
     public function test_store_marks_agreement_paid_when_all_installments_covered(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [
                     ['id' => $this->installmentOne->id, 'amount' => 500],
@@ -146,7 +146,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
     public function test_reverse_unmarks_installment_paid(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [
                     ['id' => $this->installmentOne->id, 'amount' => 500],
@@ -156,7 +156,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
         $payment = AgreementPayment::firstOrFail();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $payment]));
 
         $response->assertRedirect();
@@ -168,7 +168,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
     {
         Queue::fake();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [['id' => $this->installmentOne->id, 'amount' => 500]],
                 'payment_method' => 'bank',
@@ -190,7 +190,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
     public function test_store_requires_a_bank_account_when_paying_by_bank(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [['id' => $this->installmentOne->id, 'amount' => 500]],
                 'payment_method' => 'bank',
@@ -205,13 +205,13 @@ class AgreementPaymentControllerTest extends TenantTestCase
     {
         Queue::fake();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [['id' => $this->installmentOne->id, 'amount' => 500]],
                 ...$this->collection(),
             ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.store', [$this->property, $this->agreement]), [
                 'installments' => [['id' => $this->installmentTwo->id, 'amount' => 500]],
                 ...$this->collection(),
@@ -228,14 +228,14 @@ class AgreementPaymentControllerTest extends TenantTestCase
         $first = AgreementPayment::record($this->agreement, [$this->installmentOne->id => 500]);
         $second = AgreementPayment::record($this->agreement, [$this->installmentTwo->id => 500]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $first]))
             ->assertSessionHasErrors('error');
         $this->assertNull($first->fresh()->reversed_at);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $second]));
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $first]));
 
         $this->assertNotNull($first->fresh()->reversed_at);

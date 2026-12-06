@@ -26,7 +26,7 @@ class ConceptRateControllerTest extends TenantTestCase
         $concept = ConceptFactory::new()->for(StatuteFactory::new()->create(), 'statute')->create();
         $this->assertSame(1, $concept->rates()->count());
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concepts.rates.store', $concept), [
                 'value' => 12,
                 'divisor' => 1000,
@@ -48,7 +48,7 @@ class ConceptRateControllerTest extends TenantTestCase
         $firstRate = $concept->rates()->first();
         $secondRate = ConceptRateFactory::new()->for($concept)->create(['value' => 5, 'applies_from_year' => 2031]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.rates.update', $secondRate), [
                 'value' => 99,
                 'divisor' => 1000,
@@ -68,7 +68,7 @@ class ConceptRateControllerTest extends TenantTestCase
         $firstRate = $concept->rates()->first();
         $secondRate = ConceptRateFactory::new()->for($concept)->create(['applies_from_year' => 2031]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.property_tax_settings.rates.destroy', $secondRate));
 
         $response->assertSessionHasNoErrors();

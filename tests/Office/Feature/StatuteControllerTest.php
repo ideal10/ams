@@ -22,7 +22,7 @@ class StatuteControllerTest extends TenantTestCase
     {
         $statute = StatuteFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.property_tax_settings.statutes.destroy', $statute));
 
         $response->assertRedirect(route('office.treasury.property_tax_settings.statutes.index'));

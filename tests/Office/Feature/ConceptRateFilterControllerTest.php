@@ -23,7 +23,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
     {
         ConceptRateFilterFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_rate_filters.index'));
 
         $response->assertOk();
@@ -36,7 +36,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
 
     public function test_create_renders_with_form_data(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_rate_filters.create'));
 
         $response->assertOk();
@@ -51,7 +51,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
 
     public function test_store_creates_rate_filter(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concept_rate_filters.store'), [
                 'type' => ConceptRateFilterType::STRATUM_MATCHES->value,
                 'values' => [1, 2, 3],
@@ -65,7 +65,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
 
     public function test_store_validates_type(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concept_rate_filters.store'), [
                 'type' => 'invalid_type',
                 'values' => [1],
@@ -78,7 +78,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
     {
         $filter = ConceptRateFilterFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_rate_filters.edit', $filter));
 
         $response->assertOk();
@@ -93,7 +93,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
     {
         $filter = ConceptRateFilterFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.concept_rate_filters.update', $filter), [
                 'type' => ConceptRateFilterType::ECONOMIC_DESTINATION_CODE_MATCHES->value,
                 'values' => ['R', 'S'],
@@ -110,7 +110,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
     {
         $filter = ConceptRateFilterFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.property_tax_settings.concept_rate_filters.destroy', $filter));
 
         $response->assertRedirect(route('office.treasury.property_tax_settings.concept_rate_filters.index'));
@@ -120,7 +120,7 @@ class ConceptRateFilterControllerTest extends TenantTestCase
 
     public function test_index_returns_empty_list_when_no_filters_exist(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_rate_filters.index'));
 
         $response->assertOk();

@@ -15,7 +15,7 @@ class OfficeUserModelTest extends TestCase
         $this->assertSame(['name', 'username', 'identification_type', 'identification_number', 'email', 'password'], $user->getFillable());
         $this->assertContains('password', $user->getHidden());
         $this->assertSame(OfficeUser::class, config('auth.providers.office_users.model'));
-        $this->assertSame('office_users', config('auth.guards.private.provider'));
+        $this->assertSame('office_users', config('auth.guards.office.provider'));
     }
 
     public function test_office_user_factory_makes_current_model(): void

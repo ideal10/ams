@@ -13,13 +13,13 @@ class ActivityLogPageTest extends TenantTestCase
     {
         $user = OfficeUser::factory()->withoutRoles()->create();
 
-        $this->actingAs($user, 'private')->get(route('office.audit.activity_log.index'))->assertForbidden();
+        $this->actingAs($user, 'office')->get(route('office.audit.activity_log.index'))->assertForbidden();
     }
 
     public function test_page_lists_activity_with_labels_instead_of_class_names(): void
     {
         $user = OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create();
-        $this->actingAs($user, 'private');
+        $this->actingAs($user, 'office');
 
         $statute = Statute::create(['name' => 'Estatuto A', 'applies_from_year' => 2026]);
         $statute->update(['name' => 'Estatuto B']);
@@ -41,7 +41,7 @@ class ActivityLogPageTest extends TenantTestCase
     public function test_filters_narrow_the_listing(): void
     {
         $user = OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create();
-        $this->actingAs($user, 'private');
+        $this->actingAs($user, 'office');
 
         Statute::create(['name' => 'Estatuto A', 'applies_from_year' => 2026]);
 
@@ -57,7 +57,7 @@ class ActivityLogPageTest extends TenantTestCase
         Statute::create(['name' => 'Por trabajo', 'applies_from_year' => 2026]);
         $user = OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.audit.activity_log.index'))
             ->assertInertia(fn ($page) => $page->where('activities.data.0.is_system', true));
     }

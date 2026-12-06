@@ -17,17 +17,17 @@ class PermissionCatalogTest extends TenantTestCase
     {
         $this->assertSame(
             count(Permission::cases()),
-            PermissionModel::where('guard_name', 'private')->count(),
+            PermissionModel::where('guard_name', 'office')->count(),
         );
 
         foreach (RoleName::cases() as $roleName) {
-            $this->assertTrue(Role::where('name', $roleName->value)->where('guard_name', 'private')->exists());
+            $this->assertTrue(Role::where('name', $roleName->value)->where('guard_name', 'office')->exists());
         }
     }
 
     public function test_sync_is_idempotent_and_keeps_tenant_edits(): void
     {
-        $role = Role::findByName(RoleName::BillingClerk->value, 'private');
+        $role = Role::findByName(RoleName::BillingClerk->value, 'office');
         $role->revokePermissionTo(Permission::InvoicesCreate->value);
 
         (new PermissionCatalogSynchronizer)->sync();
@@ -35,7 +35,7 @@ class PermissionCatalogTest extends TenantTestCase
 
         $this->assertSame(count(Permission::cases()), PermissionModel::count());
         $this->assertSame(count(RoleName::cases()), Role::count());
-        $this->assertFalse(Role::findByName(RoleName::BillingClerk->value, 'private')
+        $this->assertFalse(Role::findByName(RoleName::BillingClerk->value, 'office')
             ->hasPermissionTo(Permission::InvoicesCreate->value));
     }
 

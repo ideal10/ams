@@ -15,7 +15,7 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class PermissionCatalogSynchronizer
 {
-    public const GUARD = 'private';
+    public const GUARD = 'office';
 
     public function sync(): void
     {

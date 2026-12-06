@@ -56,7 +56,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
 
     public function test_create_renders_with_outstanding_assessments(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.create', $this->property));
 
         $response->assertOk();
@@ -68,7 +68,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
 
     public function test_store_creates_a_manual_invoice_with_no_generation(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
                 'years' => [2026],
                 'notice_date' => '2026-02-01',
@@ -88,7 +88,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
         // Property has debt only in 2026; picking an unrelated year is still
         // "required|array" valid at the HTTP layer, but the service-level
         // years-validation guard rejects it (doesn't match the latest year with debt).
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
                 'years' => [2099],
             ]);
@@ -108,7 +108,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.show', [$this->property, $invoice]));
 
         $response->assertOk();
@@ -128,7 +128,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.download', [$this->property, $invoice]));
 
         $response->assertOk();
@@ -146,7 +146,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.word', [$this->property, $invoice]));
 
         $response->assertOk();
@@ -167,11 +167,11 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.persuasive_invoices.trashed_toggle', [$this->property, $invoice]));
         $this->assertSoftDeleted($invoice);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.persuasive_invoices.trashed_toggle', [$this->property, $invoice]));
         $this->assertNotSoftDeleted($invoice);
     }
@@ -197,7 +197,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.index', $this->property));
 
         $response->assertOk();
@@ -211,7 +211,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->makeExistingInvoice(generation: null);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
                 'years' => [2026],
             ]);
@@ -224,7 +224,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->makeExistingInvoice(generation: PersuasiveInvoiceGeneration::create([]));
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
                 'years' => [2026],
             ]);
@@ -237,7 +237,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->makeExistingInvoice(generation: null)->delete();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
                 'years' => [2026],
             ])
@@ -250,7 +250,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->makeExistingInvoice(generation: null)->forceFill(['paid_at' => now()])->save();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
                 'years' => [2026],
             ])
@@ -263,7 +263,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->makeExistingInvoice(generation: null);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.create', $this->property));
 
         $response->assertInertia(fn ($page) => $page->where('invoiced_years', ['2026' => 7]));
@@ -273,11 +273,11 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->useGenerationMode(PersuasiveInvoiceGenerationMode::MASS);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.create', $this->property))
             ->assertForbidden();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), ['years' => [2026]])
             ->assertForbidden();
 
@@ -288,20 +288,20 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     {
         $this->useGenerationMode(PersuasiveInvoiceGenerationMode::BOTH);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.create', $this->property))
             ->assertOk();
     }
 
     public function test_index_pages_tell_whether_manual_generation_is_enabled(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.persuasive_invoices.index'))
             ->assertInertia(fn ($page) => $page->where('manual_generation_enabled', true));
 
         $this->useGenerationMode(PersuasiveInvoiceGenerationMode::MASS);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.persuasive_invoices.index', $this->property))
             ->assertInertia(fn ($page) => $page->where('manual_generation_enabled', false));
     }

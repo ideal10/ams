@@ -29,7 +29,7 @@ class DocumentSettingControllerTest extends TenantTestCase
     {
         DocumentSettingFactory::new()->create(['treasurer_name' => 'Tesorera', 'treasurer_title' => 'Tesorera Municipal', 'barcode_prefix' => '415']);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.edit'));
 
         $response->assertOk();
@@ -42,7 +42,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_edit_renders_empty_settings_for_a_tenant_without_any(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.edit'));
 
         $response->assertOk();
@@ -52,7 +52,7 @@ class DocumentSettingControllerTest extends TenantTestCase
     public function test_update_creates_the_single_settings_row_and_then_updates_it(): void
     {
         foreach (['Primera', 'Segunda'] as $name) {
-            $this->actingAs($this->user, 'private')
+            $this->actingAs($this->user, 'office')
                 ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                     'treasurer_name' => $name,
                     'treasurer_title' => 'Tesorera Municipal',
@@ -77,7 +77,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_update_stores_the_opening_line_toggle(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'treasurer_title' => 'Tesorera Municipal',
                 'issuer_uses_treasurer_title' => true,
@@ -93,7 +93,7 @@ class DocumentSettingControllerTest extends TenantTestCase
         tenant()->update(['entity' => 'Secretaría de Hacienda']);
         DocumentSettingFactory::new()->create(['treasurer_title' => 'Guardado', 'issuer_uses_treasurer_title' => false]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview', [
                 'treasurer_title' => 'Tesorero Municipal',
                 'issuer_uses_treasurer_title' => '1',
@@ -107,13 +107,13 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_the_treasurer_title_article_must_be_la_or_el(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'treasurer_title_article' => 'Los',
             ])
             ->assertSessionHasErrors('treasurer_title_article');
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'treasurer_title' => 'Tesorera Municipal',
                 'treasurer_title_article' => 'La',
@@ -122,7 +122,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
         $this->assertSame('La', DocumentSetting::current()->treasurer_title_article);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'treasurer_title_article' => null,
             ])
@@ -133,7 +133,7 @@ class DocumentSettingControllerTest extends TenantTestCase
     {
         Pdf::fake();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview', [
                 'treasurer_title' => 'Tesorera Municipal',
                 'treasurer_title_article' => 'La',
@@ -146,7 +146,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_preview_validation_errors_are_json_for_the_modal(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->getJson(route('office.treasury.property_tax_settings.document_settings.preview', [
                 'appeal_text' => str_repeat('a', 1001),
             ]))
@@ -156,7 +156,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_edit_sends_the_legal_text_labels_and_their_preview_context(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.edit'))
             ->assertInertia(fn ($page) => $page
                 ->where('labels.legal_basis_text', 'Fundamento legal')
@@ -174,7 +174,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_legal_texts_are_limited_to_1000_characters(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'appeal_text' => str_repeat('a', 1001),
             ])
@@ -185,7 +185,7 @@ class DocumentSettingControllerTest extends TenantTestCase
     {
         DocumentSettingFactory::new()->create(['legal_basis_text' => 'Guardado']);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview', [
                 'legal_basis_text' => 'Sin guardar',
             ]));
@@ -213,7 +213,7 @@ class DocumentSettingControllerTest extends TenantTestCase
             'due_date' => now(),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview', ['appeal_text' => 'Texto sin guardar']))
             ->assertOk();
 
@@ -224,7 +224,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_preview_works_for_a_tenant_without_settings(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview'))
             ->assertOk();
 
@@ -233,7 +233,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_preview_rejects_texts_longer_than_1000_characters(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview', [
                 'notification_text' => str_repeat('a', 1001),
             ]))
@@ -245,18 +245,18 @@ class DocumentSettingControllerTest extends TenantTestCase
         $user = OfficeUserFactory::new()->withPermissions(Permission::PropertyTaxDocumentSettingsView)->create();
         $userWithout = OfficeUserFactory::new()->withoutRoles()->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview'))
             ->assertOk();
 
-        $this->actingAs($userWithout, 'private')
+        $this->actingAs($userWithout, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview'))
             ->assertForbidden();
     }
 
     public function test_the_barcode_needs_both_its_prefix_and_its_code(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'barcode_prefix' => '415',
             ]);
@@ -267,7 +267,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_barcode_values_must_be_digits(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'barcode_prefix' => '41A',
                 'barcode_code' => '123',
@@ -278,7 +278,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_edit_sends_the_generation_mode_and_its_options(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.document_settings.edit'));
 
         $response->assertInertia(fn ($page) => $page
@@ -289,7 +289,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_update_stores_the_generation_mode(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'persuasive_invoice_generation_mode' => 'both',
             ])
@@ -300,7 +300,7 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_the_generation_mode_must_be_mass_manual_or_both(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.document_settings.update'), [
                 'persuasive_invoice_generation_mode' => 'sometimes',
             ])

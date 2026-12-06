@@ -22,7 +22,7 @@ class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
             'folder' => $folder,
         ]);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->delete(route('office.treasury.persuasive_invoice_generations.destroy', $generation));
 
         $response->assertRedirect(route('office.treasury.persuasive_invoice_generations.index'));
@@ -37,7 +37,7 @@ class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'processing']);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->delete(route('office.treasury.persuasive_invoice_generations.destroy', $generation));
 
         $response->assertSessionHasErrors(['delete']);
@@ -49,7 +49,7 @@ class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'failed']);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->delete(route('office.treasury.persuasive_invoice_generations.destroy', $generation));
 
         $response->assertRedirect(route('office.treasury.persuasive_invoice_generations.index'));

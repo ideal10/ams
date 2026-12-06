@@ -12,7 +12,7 @@ Route::get('/embed/login', EmbedLoginController::class)->name('embed.login');
 
 // Modules
 
-Route::middleware(['auth:private', AuthorizeRoutePermission::class])->group(function () {
+Route::middleware(['auth:office', AuthorizeRoutePermission::class])->group(function () {
     require __DIR__.'/web/treasury.php';
     require __DIR__.'/web/human_resources.php';
     require __DIR__.'/web/authorization.php';

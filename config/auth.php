@@ -46,7 +46,7 @@ return [
             'provider' => 'admin_users',
         ],
 
-        'private' => [
+        'office' => [
             'driver' => 'session',
             'provider' => 'office_users',
         ],

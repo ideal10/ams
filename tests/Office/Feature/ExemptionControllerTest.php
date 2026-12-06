@@ -48,7 +48,7 @@ class ExemptionControllerTest extends TenantTestCase
      */
     private function store(array $overrides = []): TestResponse
     {
-        return $this->actingAs($this->user, 'private')
+        return $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.exemptions.store', $this->property), [
                 'kind' => ExemptionKind::EXONERATION->value,
                 'years' => [2025, 2026],
@@ -70,7 +70,7 @@ class ExemptionControllerTest extends TenantTestCase
     {
         ExemptionFactory::new()->create(['property_id' => $this->property->id]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.exemptions.index', $this->property))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -84,7 +84,7 @@ class ExemptionControllerTest extends TenantTestCase
         ExemptionFactory::new()->create(['property_id' => $this->property->id]);
         ExemptionFactory::new()->exemption()->create();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.exemptions.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -95,7 +95,7 @@ class ExemptionControllerTest extends TenantTestCase
 
     public function test_create_lists_both_kinds_and_the_outstanding_years(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.exemptions.create', $this->property))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -165,7 +165,7 @@ class ExemptionControllerTest extends TenantTestCase
         $this->store();
         $exemption = Exemption::firstOrFail();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.exemptions.trashed_toggle', [$this->property, $exemption]))
             ->assertRedirect();
 
@@ -181,7 +181,7 @@ class ExemptionControllerTest extends TenantTestCase
         $this->store();
         $exemption = Exemption::firstOrFail();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.exemptions.show', [$this->property, $exemption]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -190,7 +190,7 @@ class ExemptionControllerTest extends TenantTestCase
                 ->where('exemption.years', [2025, 2026])
             );
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.exemptions.download', [$this->property, $exemption]))
             ->assertOk();
     }

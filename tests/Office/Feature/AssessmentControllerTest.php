@@ -57,7 +57,7 @@ class AssessmentControllerTest extends TenantTestCase
         );
         $assessment = $invoice->assessments->firstOrFail();
 
-        $response = $this->actingAs($this->user, 'private')->get(route(
+        $response = $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.assessments.show',
             ['assessment' => $assessment->id],
         ));
@@ -93,7 +93,7 @@ class AssessmentControllerTest extends TenantTestCase
             ]);
         }
 
-        $response = $this->actingAs($this->user, 'private')->get(route('office.treasury.properties.assessments.index', $property));
+        $response = $this->actingAs($this->user, 'office')->get(route('office.treasury.properties.assessments.index', $property));
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page

@@ -37,7 +37,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
             'due_date' => now(),
         ]);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.regenerate', $generation));
 
         $response->assertRedirect(route('office.treasury.persuasive_invoice_generations.show', $generation));
@@ -61,7 +61,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'processing']);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.regenerate', $generation));
 
         $response->assertSessionHasErrors(['regenerate']);
@@ -77,7 +77,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'failed', 'exception' => 'boom']);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.regenerate', $generation));
 
         $response->assertRedirect(route('office.treasury.persuasive_invoice_generations.show', $generation));
@@ -95,7 +95,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed_with_errors']);
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.regenerate', $generation));
 
         $response->assertRedirect(route('office.treasury.persuasive_invoice_generations.show', $generation));

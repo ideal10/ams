@@ -87,7 +87,7 @@ return [
     ],
 
     'generic' => [
-        'private' => 'Ocurrió un error inesperado. Intente nuevamente o comuníquese con soporte.',
+        'office' => 'Ocurrió un error inesperado. Intente nuevamente o comuníquese con soporte.',
         'public' => 'No fue posible completar la operación en este momento. Intente más tarde o comuníquese con la oficina de tesorería.',
     ],
 

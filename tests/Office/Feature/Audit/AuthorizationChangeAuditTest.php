@@ -15,7 +15,7 @@ class AuthorizationChangeAuditTest extends TenantTestCase
     {
         $admin = OfficeUser::factory()->create();
         $staff = OfficeUser::factory()->withoutRoles()->create();
-        $this->actingAs($admin, 'private');
+        $this->actingAs($admin, 'office');
 
         $staff->assignRole(RoleName::Auditor->value);
         $staff->removeRole(RoleName::Auditor->value);
@@ -31,8 +31,8 @@ class AuthorizationChangeAuditTest extends TenantTestCase
 
     public function test_granting_and_revoking_role_permissions_is_logged_once_each(): void
     {
-        $this->actingAs(OfficeUser::factory()->create(), 'private');
-        $role = Role::findByName(RoleName::HumanResources->value, 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'office');
+        $role = Role::findByName(RoleName::HumanResources->value, 'office');
 
         $role->givePermissionTo(Permission::InvoicesView->value);
         $role->revokePermissionTo(Permission::InvoicesView->value);
@@ -43,8 +43,8 @@ class AuthorizationChangeAuditTest extends TenantTestCase
 
     public function test_role_rename_is_logged_through_the_model(): void
     {
-        $this->actingAs(OfficeUser::factory()->create(), 'private');
-        $role = Role::findByName(RoleName::BillingClerk->value, 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'office');
+        $role = Role::findByName(RoleName::BillingClerk->value, 'office');
 
         $role->update(['name' => 'billing_assistant']);
 

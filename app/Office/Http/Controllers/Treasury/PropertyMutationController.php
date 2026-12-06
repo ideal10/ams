@@ -76,7 +76,7 @@ class PropertyMutationController extends Controller
         $mutation = $this->draftService->create(
             $request->validated('lines'),
             $request->file('document'),
-            $request->user('private'),
+            $request->user('office'),
             $request->ip(),
         );
 
@@ -194,7 +194,7 @@ class PropertyMutationController extends Controller
         ]);
 
         try {
-            $this->applier->apply($mutation, $request->user('private'), (bool) ($validated['acknowledge_warnings'] ?? false));
+            $this->applier->apply($mutation, $request->user('office'), (bool) ($validated['acknowledge_warnings'] ?? false));
         } catch (PropertyMutationException $e) {
             // Show the user the issues as they are now, not as they were when last validated.
             if ($mutation->refresh()->isDraft()) {
@@ -210,7 +210,7 @@ class PropertyMutationController extends Controller
     public function annul(Request $request, PropertyMutation $mutation): RedirectResponse
     {
         try {
-            $this->annuller->annul($mutation, $request->user('private'));
+            $this->annuller->annul($mutation, $request->user('office'));
         } catch (PropertyMutationException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }

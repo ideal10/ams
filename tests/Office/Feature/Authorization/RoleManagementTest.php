@@ -20,14 +20,14 @@ class RoleManagementTest extends TenantTestCase
     {
         $viewer = OfficeUser::factory()->withPermissions(Permission::RolesView)->create();
 
-        $this->actingAs($viewer, 'private')->get(route('office.authorization.roles.index'))->assertOk();
+        $this->actingAs($viewer, 'office')->get(route('office.authorization.roles.index'))->assertOk();
         $this->get(route('office.authorization.roles.create'))->assertForbidden();
         $this->post(route('office.authorization.roles.store'), ['name' => 'x'])->assertForbidden();
     }
 
     public function test_index_lists_roles_with_counts_and_labels(): void
     {
-        $this->actingAs($this->admin(), 'private')
+        $this->actingAs($this->admin(), 'office')
             ->get(route('office.authorization.roles.index'))
             ->assertInertia(fn ($page) => $page
                 ->component('authorization/roles/Index')
@@ -38,7 +38,7 @@ class RoleManagementTest extends TenantTestCase
 
     public function test_create_page_exposes_the_permission_matrix(): void
     {
-        $this->actingAs($this->admin(), 'private')
+        $this->actingAs($this->admin(), 'office')
             ->get(route('office.authorization.roles.create'))
             ->assertInertia(fn ($page) => $page
                 ->component('authorization/roles/Create')
@@ -49,14 +49,14 @@ class RoleManagementTest extends TenantTestCase
 
     public function test_store_creates_a_role_with_permissions_and_logs_it(): void
     {
-        $this->actingAs($this->admin(), 'private')
+        $this->actingAs($this->admin(), 'office')
             ->post(route('office.authorization.roles.store'), [
                 'name' => 'cashier',
                 'permissions' => [Permission::InvoicesView->value, Permission::InvoicesDownload->value],
             ])
             ->assertRedirect(route('office.authorization.roles.index'));
 
-        $role = Role::findByName('cashier', 'private');
+        $role = Role::findByName('cashier', 'office');
 
         $this->assertEqualsCanonicalizing(
             [Permission::InvoicesView->value, Permission::InvoicesDownload->value],
@@ -67,7 +67,7 @@ class RoleManagementTest extends TenantTestCase
 
     public function test_store_rejects_unknown_permissions_and_duplicate_names(): void
     {
-        $this->actingAs($this->admin(), 'private');
+        $this->actingAs($this->admin(), 'office');
 
         $this->post(route('office.authorization.roles.store'), ['name' => 'x', 'permissions' => ['made.up.permission']])
             ->assertSessionHasErrors('permissions.0');
@@ -77,8 +77,8 @@ class RoleManagementTest extends TenantTestCase
 
     public function test_update_syncs_permissions_and_keeps_built_in_names(): void
     {
-        $this->actingAs($this->admin(), 'private');
-        $role = Role::findByName(RoleName::Auditor->value, 'private');
+        $this->actingAs($this->admin(), 'office');
+        $role = Role::findByName(RoleName::Auditor->value, 'office');
 
         $this->put(route('office.authorization.roles.update', $role), [
             'name' => 'renamed',
@@ -93,8 +93,8 @@ class RoleManagementTest extends TenantTestCase
 
     public function test_super_admin_role_cannot_be_edited_or_deleted(): void
     {
-        $this->actingAs($this->admin(), 'private');
-        $role = Role::findByName(RoleName::SuperAdmin->value, 'private');
+        $this->actingAs($this->admin(), 'office');
+        $role = Role::findByName(RoleName::SuperAdmin->value, 'office');
 
         $this->get(route('office.authorization.roles.edit', $role))->assertForbidden();
         $this->put(route('office.authorization.roles.update', $role), ['name' => 'x'])->assertForbidden();
@@ -103,25 +103,25 @@ class RoleManagementTest extends TenantTestCase
 
     public function test_built_in_and_assigned_roles_cannot_be_deleted_but_unused_custom_ones_can(): void
     {
-        $this->actingAs($this->admin(), 'private');
+        $this->actingAs($this->admin(), 'office');
 
-        $this->delete(route('office.authorization.roles.destroy', Role::findByName(RoleName::Auditor->value, 'private')))
+        $this->delete(route('office.authorization.roles.destroy', Role::findByName(RoleName::Auditor->value, 'office')))
             ->assertSessionHasErrors('role');
 
-        $custom = Role::create(['name' => 'custom', 'guard_name' => 'private']);
+        $custom = Role::create(['name' => 'custom', 'guard_name' => 'office']);
         OfficeUser::factory()->withRole(RoleName::Auditor)->create()->assignRole($custom);
 
         $this->delete(route('office.authorization.roles.destroy', $custom))->assertSessionHasErrors('role');
 
-        $unused = Role::create(['name' => 'unused', 'guard_name' => 'private']);
+        $unused = Role::create(['name' => 'unused', 'guard_name' => 'office']);
         $this->delete(route('office.authorization.roles.destroy', $unused))->assertRedirect();
         $this->assertDatabaseMissing('roles', ['name' => 'unused']);
     }
 
     public function test_edit_page_includes_current_permissions(): void
     {
-        $this->actingAs($this->admin(), 'private');
-        $role = Role::findByName(RoleName::BillingClerk->value, 'private');
+        $this->actingAs($this->admin(), 'office');
+        $role = Role::findByName(RoleName::BillingClerk->value, 'office');
 
         $this->get(route('office.authorization.roles.edit', $role))
             ->assertInertia(fn ($page) => $page

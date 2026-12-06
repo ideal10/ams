@@ -37,7 +37,7 @@ class RouteAuthorizationTest extends TenantTestCase
     {
         $user = OfficeUser::factory()->withoutRoles()->create();
 
-        $this->actingAs($user, 'private')->get(route($routeName))->assertForbidden();
+        $this->actingAs($user, 'office')->get(route($routeName))->assertForbidden();
     }
 
     #[DataProvider('representativeRoutes')]
@@ -45,14 +45,14 @@ class RouteAuthorizationTest extends TenantTestCase
     {
         $user = OfficeUser::factory()->withPermissions($permission)->create();
 
-        $this->assertNotSame(403, $this->actingAs($user, 'private')->get(route($routeName))->getStatusCode());
+        $this->assertNotSame(403, $this->actingAs($user, 'office')->get(route($routeName))->getStatusCode());
     }
 
     public function test_write_routes_need_their_own_permission(): void
     {
         $viewer = OfficeUser::factory()->withPermissions(Permission::FiscalUnitsView)->create();
 
-        $this->actingAs($viewer, 'private')
+        $this->actingAs($viewer, 'office')
             ->post(route('office.treasury.fiscal_units.store'), [])
             ->assertForbidden();
     }
@@ -62,7 +62,7 @@ class RouteAuthorizationTest extends TenantTestCase
         $user = OfficeUser::factory()->create();
 
         foreach (self::representativeRoutes() as [$routeName]) {
-            $this->assertNotSame(403, $this->actingAs($user, 'private')->get(route($routeName))->getStatusCode(), $routeName);
+            $this->assertNotSame(403, $this->actingAs($user, 'office')->get(route($routeName))->getStatusCode(), $routeName);
         }
     }
 
@@ -70,7 +70,7 @@ class RouteAuthorizationTest extends TenantTestCase
     {
         $clerk = OfficeUser::factory()->withRole(RoleName::BillingClerk)->create();
 
-        $this->actingAs($clerk, 'private');
+        $this->actingAs($clerk, 'office');
 
         $this->assertNotSame(403, $this->get(route('office.treasury.invoices.index'))->getStatusCode());
         $this->get(route('office.treasury.property_tax_settings.statutes.index'))->assertForbidden();

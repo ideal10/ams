@@ -73,7 +73,7 @@ class StaffUserController extends Controller
 
     private function ensureSuperAdminCanBeRemoved(Request $request, OfficeUser $target): void
     {
-        if ($request->user('private')?->is($target)) {
+        if ($request->user('office')?->is($target)) {
             throw ValidationException::withMessages(['roles' => 'No puede quitarse a sí mismo el rol de superadministrador.']);
         }
 

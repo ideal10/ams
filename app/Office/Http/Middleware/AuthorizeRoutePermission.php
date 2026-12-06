@@ -26,7 +26,7 @@ class AuthorizeRoutePermission
         }
 
         if (in_array($routeName, RoutePermissionMap::MODULE_INDEX_ROUTES, true)) {
-            $user = $request->user('private');
+            $user = $request->user('office');
             abort_unless($user !== null && app(NavigationBuilder::class)->canOpenModuleIndex($user, $routeName), 403);
 
             return $next($request);
@@ -35,7 +35,7 @@ class AuthorizeRoutePermission
         $permission = RoutePermissionMap::for($routeName);
 
         abort_unless(
-            $permission !== null && $request->user('private')?->can($permission->value),
+            $permission !== null && $request->user('office')?->can($permission->value),
             403,
         );
 

@@ -14,7 +14,7 @@ class DashboardTest extends TenantTestCase
 {
     public function test_dashboard_shows_the_modules_the_user_can_open(): void
     {
-        $this->actingAs(OfficeUser::factory()->withRole(RoleName::BillingClerk)->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->withRole(RoleName::BillingClerk)->create(), 'office')
             ->get(route('office.root'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -25,7 +25,7 @@ class DashboardTest extends TenantTestCase
                 ->where('navigation.items', [])
             );
 
-        $this->actingAs(OfficeUser::factory()->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->create(), 'office')
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page->has('modules', 3));
     }
@@ -36,7 +36,7 @@ class DashboardTest extends TenantTestCase
         ExemptionFactory::new()->create(['financiero_sync_error' => 'Financiero no respondió']);
         ExemptionFactory::new()->create();
 
-        $this->actingAs(OfficeUser::factory()->withPermissions(Permission::ExemptionsView)->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->withPermissions(Permission::ExemptionsView)->create(), 'office')
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page
                 ->missing('pendingWork')
@@ -48,7 +48,7 @@ class DashboardTest extends TenantTestCase
                 )
             );
 
-        $this->actingAs(OfficeUser::factory()->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->create(), 'office')
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page
                 ->loadDeferredProps(fn ($reload) => $reload
@@ -67,7 +67,7 @@ class DashboardTest extends TenantTestCase
         Schema::drop('property_mutation_lines');
         Schema::drop('property_mutations');
 
-        $this->actingAs(OfficeUser::factory()->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->create(), 'office')
             ->get(route('office.root'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -84,12 +84,12 @@ class DashboardTest extends TenantTestCase
         $user = OfficeUser::factory()->create();
         $other = OfficeUser::factory()->create();
 
-        $this->actingAs($user, 'private');
+        $this->actingAs($user, 'office');
         $own = PropertyMutationFactory::new()->create();
-        $this->actingAs($other, 'private');
+        $this->actingAs($other, 'office');
         PropertyMutationFactory::new()->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page
                 ->where('activityLogHref', "/private/audit/activity_log?causer_id={$user->id}")
@@ -103,14 +103,14 @@ class DashboardTest extends TenantTestCase
 
     public function test_activity_log_link_is_hidden_without_access_to_the_log(): void
     {
-        $this->actingAs(OfficeUser::factory()->withPermissions(Permission::InvoicesView)->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->withPermissions(Permission::InvoicesView)->create(), 'office')
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page->where('activityLogHref', null));
     }
 
     public function test_users_without_modules_still_reach_the_dashboard(): void
     {
-        $this->actingAs(OfficeUser::factory()->withoutRoles()->create(), 'private')
+        $this->actingAs(OfficeUser::factory()->withoutRoles()->create(), 'office')
             ->get(route('office.root'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('modules', []));

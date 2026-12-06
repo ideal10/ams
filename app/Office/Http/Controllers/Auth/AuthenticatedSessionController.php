@@ -30,7 +30,7 @@ class AuthenticatedSessionController extends Controller
             'remember' => 'nullable|boolean',
         ]);
 
-        if (! Auth::guard('private')->attempt([
+        if (! Auth::guard('office')->attempt([
             'username' => $validated['username'],
             'password' => $validated['password'],
         ], $validated['remember'] ?? false)) {
@@ -47,7 +47,7 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        Auth::guard('private')->logout();
+        Auth::guard('office')->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

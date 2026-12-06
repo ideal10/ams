@@ -161,7 +161,7 @@ class NavigationBuilderTest extends TenantTestCase
         $user = OfficeUser::factory()->withPermissions(Permission::InvoicesView)->create();
 
         foreach (app(NavigationBuilder::class)->index($user) as $entry) {
-            $this->actingAs($user, 'private')->get($entry['href'])->assertOk();
+            $this->actingAs($user, 'office')->get($entry['href'])->assertOk();
         }
     }
 
@@ -186,7 +186,7 @@ class NavigationBuilderTest extends TenantTestCase
     {
         $user = OfficeUser::factory()->withPermissions(Permission::TreasuryAccess, Permission::InvoicesView)->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.treasury.index'))
             ->assertInertia(fn ($page) => $page
                 ->where('navigation.module.key', 'treasury')

@@ -23,7 +23,7 @@ class EconomicDestinationControllerTest extends TenantTestCase
         EconomicDestinationFactory::new()->create(['name' => 'Residencial']);
         EconomicDestinationFactory::new()->create(['name' => 'Comercial']);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.economic_destinations.index'));
 
         $response->assertOk();
@@ -35,7 +35,7 @@ class EconomicDestinationControllerTest extends TenantTestCase
 
     public function test_create_renders(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.economic_destinations.create'));
 
         $response->assertOk();
@@ -46,7 +46,7 @@ class EconomicDestinationControllerTest extends TenantTestCase
 
     public function test_store_creates_economic_destination(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.economic_destinations.store'), [
                 'name' => 'Industrial',
             ]);
@@ -57,7 +57,7 @@ class EconomicDestinationControllerTest extends TenantTestCase
 
     public function test_store_validates_name_required(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.economic_destinations.store'), []);
 
         $response->assertSessionHasErrors('name');
@@ -67,7 +67,7 @@ class EconomicDestinationControllerTest extends TenantTestCase
     {
         $destination = EconomicDestinationFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.economic_destinations.edit', $destination));
 
         $response->assertOk();
@@ -81,7 +81,7 @@ class EconomicDestinationControllerTest extends TenantTestCase
     {
         $destination = EconomicDestinationFactory::new()->create(['name' => 'Original']);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.economic_destinations.update', $destination), [
                 'name' => 'Updated',
             ]);
@@ -95,13 +95,13 @@ class EconomicDestinationControllerTest extends TenantTestCase
     {
         $destination = EconomicDestinationFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.economic_destinations.trashed_toggle', $destination));
 
         $response->assertRedirect();
         $this->assertSoftDeleted('property_tax_economic_destinations', ['id' => $destination->id]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.economic_destinations.trashed_toggle', $destination));
 
         $response->assertRedirect();

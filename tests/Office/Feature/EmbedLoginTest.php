@@ -27,7 +27,7 @@ class EmbedLoginTest extends TenantTestCase
         $this->get('/private/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/private/treasury')
             ->assertRedirect('/private/treasury');
 
-        $this->assertAuthenticatedAs($this->user, 'private');
+        $this->assertAuthenticatedAs($this->user, 'office');
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
@@ -37,7 +37,7 @@ class EmbedLoginTest extends TenantTestCase
             ->assertForbidden()
             ->assertSee(__('office.embed_login.invalid_token'));
 
-        $this->assertGuest('private');
+        $this->assertGuest('office');
     }
 
     public function test_expired_token_explains_that_the_access_link_is_invalid(): void
@@ -48,7 +48,7 @@ class EmbedLoginTest extends TenantTestCase
             ->assertForbidden()
             ->assertSee(__('office.embed_login.invalid_token'));
 
-        $this->assertGuest('private');
+        $this->assertGuest('office');
     }
 
     public function test_token_without_embed_login_ability_is_rejected(): void
@@ -58,7 +58,7 @@ class EmbedLoginTest extends TenantTestCase
         $this->get('/private/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/private/treasury')
             ->assertForbidden();
 
-        $this->assertGuest('private');
+        $this->assertGuest('office');
     }
 
     public function test_token_is_single_use(): void
@@ -68,7 +68,7 @@ class EmbedLoginTest extends TenantTestCase
 
         $this->get($url)->assertRedirect('/private/treasury');
 
-        auth('private')->logout();
+        auth('office')->logout();
 
         $this->get($url)->assertForbidden();
     }

@@ -43,7 +43,7 @@ class AgreementInstallmentPaymentControllerTest extends TenantTestCase
     {
         $payment = $this->recordPayment(52, 3, '2026-11-17 10:00:00');
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreement_installment_payments.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -65,7 +65,7 @@ class AgreementInstallmentPaymentControllerTest extends TenantTestCase
         $this->recordPayment(53, 1, '2026-11-17 10:00:00', TransactionStatus::ERROR);
         $this->recordPayment(54, 1, '2026-11-17 10:00:00', externalReference: 'something-else:54');
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreement_installment_payments.index'))
             ->assertInertia(fn ($page) => $page->has('payments.data', 1)->where('payments.data.0.agreement', 52));
     }
@@ -76,11 +76,11 @@ class AgreementInstallmentPaymentControllerTest extends TenantTestCase
         $this->recordPayment(52, 1, '2026-10-01 10:00:00');
         $this->recordPayment(52, 2, '2026-11-17 10:00:00');
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreement_installment_payments.index', ['agreement' => '5']))
             ->assertInertia(fn ($page) => $page->has('payments.data', 1)->where('payments.data.0.agreement', 5));
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreement_installment_payments.index', ['from' => '2026-11-01', 'to' => '2026-11-30']))
             ->assertInertia(fn ($page) => $page->has('payments.data', 1)->where('payments.data.0.installment', 2));
     }

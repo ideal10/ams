@@ -61,7 +61,7 @@ class AccountStatementControllerTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $response = $this->actingAs($this->user, 'private')->get(route(
+        $response = $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.properties.account_statements.download',
             ['property' => $property->id, 'account_statement' => $accountStatement->id],
             false,
@@ -99,7 +99,7 @@ class AccountStatementControllerTest extends TenantTestCase
         $this->assertStringContainsString($property->cadastral_code, $html);
         $this->assertStringContainsString('Sin deuda pendiente', $html);
 
-        $this->actingAs($this->user, 'private')->get(route(
+        $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.properties.account_statements.download',
             ['property' => $property->id, 'account_statement' => $accountStatement->id],
             false,
@@ -168,7 +168,7 @@ class AccountStatementControllerTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.account_statements.index', $property));
 
         $response->assertOk();
@@ -212,7 +212,7 @@ class AccountStatementControllerTest extends TenantTestCase
         );
         $expectedTotalString = MoneyFactory::toDecimalString($expectedTotal);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.account_statements.index'));
 
         $response->assertOk();
@@ -256,7 +256,7 @@ class AccountStatementControllerTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $response = $this->actingAs($this->user, 'private')->get(route(
+        $response = $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.properties.account_statements.show',
             ['property' => $property->id, 'account_statement' => $accountStatement->id],
         ));
@@ -282,7 +282,7 @@ class AccountStatementControllerTest extends TenantTestCase
 
         $property = $this->makeBillableProperty2026();
 
-        $response = $this->actingAs($this->user, 'private')->get(route('office.treasury.properties.account_statements.create', $property));
+        $response = $this->actingAs($this->user, 'office')->get(route('office.treasury.properties.account_statements.create', $property));
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page
@@ -317,7 +317,7 @@ class AccountStatementControllerTest extends TenantTestCase
         $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
         InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
 
-        $response = $this->actingAs($this->user, 'private')->get(route('office.treasury.properties.account_statements.create', $property));
+        $response = $this->actingAs($this->user, 'office')->get(route('office.treasury.properties.account_statements.create', $property));
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page

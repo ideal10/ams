@@ -71,7 +71,7 @@ class EmbedTokenController extends Controller
     {
         $role = config('office.embed_default_role');
 
-        if ($role !== null && Role::where('name', $role)->where('guard_name', 'private')->exists()) {
+        if ($role !== null && Role::where('name', $role)->where('guard_name', 'office')->exists()) {
             $user->assignRole($role);
         }
     }

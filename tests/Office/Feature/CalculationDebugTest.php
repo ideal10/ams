@@ -92,7 +92,7 @@ class CalculationDebugTest extends TenantTestCase
     {
         config(['app.debug' => false]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.calculation_debug', $this->makeProperty(), false))
             ->assertNotFound();
     }
@@ -101,7 +101,7 @@ class CalculationDebugTest extends TenantTestCase
     {
         config(['app.debug' => true]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.calculation_debug', $this->makeProperty(), false).'?years[]=2026')
             ->assertOk()
             ->assertInertia(fn ($page) => $page

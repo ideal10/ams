@@ -79,7 +79,7 @@ class AgreementControllerTest extends TenantTestCase
             'agreed_at' => now(),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.index', $this->property));
 
         $response->assertOk();
@@ -107,7 +107,7 @@ class AgreementControllerTest extends TenantTestCase
         AgreementPayment::record($agreement, [$agreement->installments()->where('number', 2)->first()->id => 100], syncToFinanciero: false);
         $payment->reverse();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreements.index'))
             ->assertInertia(fn ($page) => $page
                 ->where('agreements.data.0.installments_count', 2)
@@ -135,13 +135,13 @@ class AgreementControllerTest extends TenantTestCase
             'annulled_at' => now(),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreements.index', ['status' => 'active']))
             ->assertInertia(fn ($page) => $page
                 ->has('agreements.data', 1)
                 ->where('agreements.data.0.id', $active->id));
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreements.index', ['from' => '2026-02-01', 'to' => '2026-04-01']))
             ->assertInertia(fn ($page) => $page
                 ->has('agreements.data', 1)
@@ -159,7 +159,7 @@ class AgreementControllerTest extends TenantTestCase
             'agreed_at' => now(),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreements.export', ['status' => 'active']));
 
         $response->assertOk();
@@ -178,7 +178,7 @@ class AgreementControllerTest extends TenantTestCase
             'agreed_at' => now(),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreements.index'));
 
         $response->assertOk();
@@ -191,7 +191,7 @@ class AgreementControllerTest extends TenantTestCase
 
     public function test_create_renders_with_account_statements(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.create', $this->property));
 
         $response->assertOk();
@@ -203,7 +203,7 @@ class AgreementControllerTest extends TenantTestCase
 
     public function test_store_creates_agreement(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
                 'installments' => [
@@ -223,7 +223,7 @@ class AgreementControllerTest extends TenantTestCase
 
     public function test_store_shows_error_when_installments_do_not_sum_to_total(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
                 'installments' => [
@@ -246,7 +246,7 @@ class AgreementControllerTest extends TenantTestCase
             'agreed_at' => now(),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
                 'installments' => [
@@ -270,7 +270,7 @@ class AgreementControllerTest extends TenantTestCase
             'annulled_at' => now(),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
                 'installments' => [
@@ -294,7 +294,7 @@ class AgreementControllerTest extends TenantTestCase
         ]);
         $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.show', [$this->property, $agreement]));
 
         $response->assertOk();
@@ -316,7 +316,7 @@ class AgreementControllerTest extends TenantTestCase
         ]);
         $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.annul', [$this->property, $agreement]));
 
         $response->assertRedirect();
@@ -335,7 +335,7 @@ class AgreementControllerTest extends TenantTestCase
         ]);
         $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.download', [$this->property, $agreement]));
 
         $response->assertOk();
@@ -364,12 +364,12 @@ class AgreementControllerTest extends TenantTestCase
         ]);
         $foreign = $other->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 500]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.installments.download', [$this->property, $agreement, $installment]))
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.installments.download', [$this->property, $agreement, $foreign]))
             ->assertNotFound();
     }

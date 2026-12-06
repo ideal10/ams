@@ -36,7 +36,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.index', $this->property));
 
         $response->assertOk();
@@ -50,7 +50,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.clearance_certificates.index'));
 
         $response->assertOk();
@@ -68,7 +68,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
             ->create();
         ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.clearance_certificates.index'));
 
         $response->assertOk();
@@ -81,7 +81,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
     public function test_create_renders(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.create', $this->property));
 
         $response->assertOk();
@@ -95,7 +95,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
         $property = $this->makeBillableProperty2026();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.create', $property))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -107,7 +107,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
     public function test_create_reports_no_debt_for_a_property_without_outstanding_assessments(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.create', $this->property))
             ->assertInertia(fn ($page) => $page->where('has_debt', false));
     }
@@ -117,14 +117,14 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $property = PropertyFactory::new()->create();
         PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => now()->year - 1, 'paid_at' => now()]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.create', $property))
             ->assertInertia(fn ($page) => $page->where('has_current_vigencia', false));
     }
 
     public function test_create_reports_the_current_vigencia_when_the_property_has_a_record_for_it(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.create', $this->property))
             ->assertInertia(fn ($page) => $page->where('has_current_vigencia', true));
     }
@@ -134,7 +134,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $property = PropertyFactory::new()->create();
         PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => now()->year - 1, 'paid_at' => now()]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
             ->assertSessionHasErrors('error');
 
@@ -143,7 +143,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
     public function test_store_creates_clearance_certificate(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), [
                 'purpose' => 'Venta del predio',
             ]);
@@ -169,7 +169,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
         $property = $this->makeBillableProperty2026();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
             ->assertSessionHasErrors('error');
 
@@ -182,7 +182,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $property = $this->makeBillableProperty2026();
         $property->records()->update(['paid_at' => now()]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
             ->assertSessionHasNoErrors();
 
@@ -193,7 +193,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         Http::fake(['*/cash-receipt*' => Http::response(['valid' => true])]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['cash_receipt_number' => '4521'])
             ->assertSessionHasNoErrors();
 
@@ -205,7 +205,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         Http::fake(['*/cash-receipt*' => Http::response(['valid' => false])]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['cash_receipt_number' => '4521'])
             ->assertSessionHasErrors('cash_receipt_number');
 
@@ -217,7 +217,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         Http::fake(['*/cash-receipt*' => Http::response(['valid' => true])]);
         ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1, 'cash_receipt_number' => '4521']);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['cash_receipt_number' => '4521'])
             ->assertSessionHasErrors('cash_receipt_number');
 
@@ -230,7 +230,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $annulled = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1, 'cash_receipt_number' => '4521']);
         $annulled->delete();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['cash_receipt_number' => '4521'])
             ->assertSessionHasNoErrors();
 
@@ -241,7 +241,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         Http::fake(['*/cash-receipt*' => Http::response(null, 503)]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['cash_receipt_number' => '4521'])
             ->assertSessionHasErrors('cash_receipt_number');
 
@@ -252,7 +252,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         Http::fake();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['purpose' => 'Venta'])
             ->assertSessionHasNoErrors();
 
@@ -424,7 +424,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         $certificate = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.show', [$this->property, $certificate]));
 
         $response->assertOk();
@@ -442,7 +442,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         ])]);
         $certificate = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.download', [$this->property, $certificate]));
 
         $response->assertOk();
@@ -453,13 +453,13 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         $certificate = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.clearance_certificates.trashed_toggle', [$this->property, $certificate]));
 
         $response->assertRedirect();
         $this->assertSoftDeleted('property_tax_clearance_certificates', ['id' => $certificate->id]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.clearance_certificates.trashed_toggle', [$this->property, $certificate]));
 
         $response->assertRedirect();

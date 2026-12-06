@@ -22,7 +22,7 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
     {
         tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::CODED_HEADER->value]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.persuasive_invoice_template.edit'));
 
         $response->assertOk();
@@ -34,7 +34,7 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
 
     public function test_update_persists_a_valid_value(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.persuasive_invoice_template.update'), [
                 'persuasive_invoice_template' => PersuasiveInvoiceTemplate::CODED_HEADER->value,
             ]);
@@ -45,7 +45,7 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
 
     public function test_update_rejects_an_invalid_value(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.property_tax_settings.persuasive_invoice_template.update'), [
                 'persuasive_invoice_template' => 'not-a-real-template',
             ]);

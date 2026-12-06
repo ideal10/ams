@@ -15,7 +15,7 @@ class StaffUserRoleTest extends TenantTestCase
         $admin = OfficeUser::factory()->create();
         OfficeUser::factory()->withRole(RoleName::Auditor)->create(['name' => 'Ana Auditora']);
 
-        $this->actingAs($admin, 'private')
+        $this->actingAs($admin, 'office')
             ->get(route('office.authorization.users.index'))
             ->assertInertia(fn ($page) => $page
                 ->component('authorization/users/Index')
@@ -28,7 +28,7 @@ class StaffUserRoleTest extends TenantTestCase
     {
         $admin = OfficeUser::factory()->create();
         $staff = OfficeUser::factory()->withoutRoles()->create();
-        $this->actingAs($admin, 'private');
+        $this->actingAs($admin, 'office');
 
         $this->put(route('office.authorization.users.update', $staff), ['roles' => [RoleName::BillingClerk->value]])
             ->assertRedirect();
@@ -42,7 +42,7 @@ class StaffUserRoleTest extends TenantTestCase
         $admin = OfficeUser::factory()->create();
         $staff = OfficeUser::factory()->withoutRoles()->create();
 
-        $this->actingAs($admin, 'private')
+        $this->actingAs($admin, 'office')
             ->put(route('office.authorization.users.update', $staff), ['roles' => ['ghost']])
             ->assertSessionHasErrors('roles.0');
     }
@@ -52,7 +52,7 @@ class StaffUserRoleTest extends TenantTestCase
         $viewer = OfficeUser::factory()->withPermissions(Permission::UsersView)->create();
         $staff = OfficeUser::factory()->withoutRoles()->create();
 
-        $this->actingAs($viewer, 'private');
+        $this->actingAs($viewer, 'office');
 
         $this->get(route('office.authorization.users.index'))->assertOk();
         $this->put(route('office.authorization.users.update', $staff), ['roles' => []])->assertForbidden();
@@ -63,7 +63,7 @@ class StaffUserRoleTest extends TenantTestCase
         $admin = OfficeUser::factory()->create();
         OfficeUser::factory()->create();
 
-        $this->actingAs($admin, 'private')
+        $this->actingAs($admin, 'office')
             ->put(route('office.authorization.users.update', $admin), ['roles' => []])
             ->assertSessionHasErrors('roles');
 
@@ -75,7 +75,7 @@ class StaffUserRoleTest extends TenantTestCase
         $onlySuperAdmin = OfficeUser::factory()->create();
         $manager = OfficeUser::factory()->withPermissions(Permission::UsersAssignRoles)->create();
 
-        $this->actingAs($manager, 'private')
+        $this->actingAs($manager, 'office')
             ->put(route('office.authorization.users.update', $onlySuperAdmin), ['roles' => []])
             ->assertSessionHasErrors('roles');
 
@@ -87,7 +87,7 @@ class StaffUserRoleTest extends TenantTestCase
         $first = OfficeUser::factory()->create();
         $second = OfficeUser::factory()->create();
 
-        $this->actingAs($first, 'private')
+        $this->actingAs($first, 'office')
             ->put(route('office.authorization.users.update', $second), ['roles' => [RoleName::Auditor->value]])
             ->assertRedirect();
 
@@ -98,7 +98,7 @@ class StaffUserRoleTest extends TenantTestCase
     {
         $admin = OfficeUser::factory()->create();
         $staff = OfficeUser::factory()->withRole(RoleName::Auditor)->create();
-        $this->actingAs($admin, 'private');
+        $this->actingAs($admin, 'office');
 
         $this->put(route('office.authorization.users.update', $staff), [
             'roles' => [RoleName::Auditor->value, RoleName::BillingClerk->value],

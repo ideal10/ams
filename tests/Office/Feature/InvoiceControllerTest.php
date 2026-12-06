@@ -66,7 +66,7 @@ class InvoiceControllerTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $response = $this->actingAs($this->user, 'private')->get(route(
+        $response = $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.properties.invoices.download',
             ['property' => $property->id, 'invoice' => $invoice->id],
             false,
@@ -113,7 +113,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         DocumentSettingFactory::new()->create(['barcode_prefix' => '891', 'barcode_code' => '1234567']);
 
-        $response = $this->actingAs($this->user, 'private')->get(route(
+        $response = $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.properties.invoices.download',
             ['property' => $property->id, 'invoice' => $invoice->id],
             false,
@@ -153,7 +153,7 @@ class InvoiceControllerTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.invoices.index'));
 
         $response->assertOk();
@@ -196,7 +196,7 @@ class InvoiceControllerTest extends TenantTestCase
             now: Carbon::parse('2026-02-01'),
         );
 
-        $response = $this->actingAs($this->user, 'private')->get(route(
+        $response = $this->actingAs($this->user, 'office')->get(route(
             'office.treasury.properties.invoices.show',
             ['property' => $property->id, 'invoice' => $invoice->id],
         ));
@@ -230,7 +230,7 @@ class InvoiceControllerTest extends TenantTestCase
             'ip' => '127.0.0.1',
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.invoices.show', ['property' => $property->id, 'invoice' => $invoice->id]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -263,10 +263,10 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = $this->makeBareInvoice($property);
         $url = route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $invoice->id]);
 
-        $this->actingAs($this->user, 'private')->patch($url)->assertSessionHasNoErrors();
+        $this->actingAs($this->user, 'office')->patch($url)->assertSessionHasNoErrors();
         $this->assertSoftDeleted($invoice);
 
-        $this->actingAs($this->user, 'private')->patch($url)->assertSessionHasNoErrors();
+        $this->actingAs($this->user, 'office')->patch($url)->assertSessionHasNoErrors();
         $this->assertNotSoftDeleted($invoice);
     }
 
@@ -276,7 +276,7 @@ class InvoiceControllerTest extends TenantTestCase
         $property = PropertyFactory::new()->create();
         $invoice = $this->makeBareInvoice($property, ['paid_at' => now()]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $invoice->id]))
             ->assertSessionHasErrors('error');
 
@@ -289,7 +289,7 @@ class InvoiceControllerTest extends TenantTestCase
         $property = PropertyFactory::new()->create();
         $invoice = $this->makeBareInvoice($property, ['paid_at' => now()]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.properties.invoices.destroy', [$property->id, $invoice->id]))
             ->assertSessionHasErrors('error');
 
@@ -315,12 +315,12 @@ class InvoiceControllerTest extends TenantTestCase
             $payment->forceFill(['updated_at' => $updatedAt])->save();
         }
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $inProgress->id]))
             ->assertSessionHasErrors('error');
         $this->assertNotSoftDeleted($inProgress);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $abandoned->id]))
             ->assertSessionHasNoErrors();
         $this->assertSoftDeleted($abandoned);
@@ -403,7 +403,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $property = $this->makeBillableProperty2026();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.invoices.store', $property), ['years' => []])
             ->assertSessionHasErrors('years');
 
@@ -416,7 +416,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $property = $this->makeBillableProperty2026();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.invoices.store', $property), ['years' => [2026]])
             ->assertSessionDoesntHaveErrors();
 
@@ -429,7 +429,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $property = $this->makeBillableProperty2026();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.invoices.store', $property), ['years' => [2025]])
             ->assertSessionDoesntHaveErrors();
 
@@ -443,10 +443,10 @@ class InvoiceControllerTest extends TenantTestCase
         $property = $this->makeBillableProperty2026();
         $url = route('office.treasury.properties.invoices.store', $property);
 
-        $this->actingAs($this->user, 'private')->post($url, ['years' => [2026]]);
+        $this->actingAs($this->user, 'office')->post($url, ['years' => [2026]]);
         Invoice::query()->update(['due_date' => now()->addDays(10)]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post($url, ['years' => [2026]])
             ->assertSessionHasErrors('error');
 
@@ -464,7 +464,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $property = $this->makeBillableProperty2026();
 
-        $response = $this->actingAs($this->user, 'private')->get(route('office.treasury.properties.invoices.create', $property));
+        $response = $this->actingAs($this->user, 'office')->get(route('office.treasury.properties.invoices.create', $property));
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page
@@ -499,7 +499,7 @@ class InvoiceControllerTest extends TenantTestCase
         $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
         InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 2, 'late_rate' => 0, 'current_rate' => 0]);
 
-        $response = $this->actingAs($this->user, 'private')->get(route('office.treasury.properties.invoices.create', $property));
+        $response = $this->actingAs($this->user, 'office')->get(route('office.treasury.properties.invoices.create', $property));
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page

@@ -69,7 +69,7 @@ class DocumentListSearchTest extends TenantTestCase
     {
         $listed = [];
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route("office.treasury.{$route}.index", ['search' => $term]))
             ->assertOk()
             ->assertInertia(function ($page) use (&$listed, $prop) {

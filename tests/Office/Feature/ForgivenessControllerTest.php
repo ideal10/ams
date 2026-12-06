@@ -48,7 +48,7 @@ class ForgivenessControllerTest extends TenantTestCase
      */
     private function store(array $overrides = []): TestResponse
     {
-        return $this->actingAs($this->user, 'private')
+        return $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.forgiveness.store', $this->property), [
                 'years' => [2018, 2019],
                 'document' => UploadedFile::fake()->create('resolucion.pdf', 100),
@@ -69,7 +69,7 @@ class ForgivenessControllerTest extends TenantTestCase
     {
         Forgiveness::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.forgiveness.index', $this->property));
 
         $response->assertOk();
@@ -83,7 +83,7 @@ class ForgivenessControllerTest extends TenantTestCase
     {
         Forgiveness::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.forgiveness.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -94,7 +94,7 @@ class ForgivenessControllerTest extends TenantTestCase
 
     public function test_create_lists_outstanding_years_flagging_the_prescribed_ones(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.forgiveness.create', $this->property));
 
         $response->assertOk();
@@ -185,7 +185,7 @@ class ForgivenessControllerTest extends TenantTestCase
     {
         $this->store();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.forgiveness.document.download', [$this->property, Forgiveness::firstOrFail()]))
             ->assertOk();
     }
@@ -194,7 +194,7 @@ class ForgivenessControllerTest extends TenantTestCase
     {
         $this->store();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.forgiveness.download', [$this->property, Forgiveness::firstOrFail()]))
             ->assertOk();
     }
@@ -205,7 +205,7 @@ class ForgivenessControllerTest extends TenantTestCase
         $this->store();
         $forgiveness = Forgiveness::firstOrFail();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.forgiveness.trashed_toggle', [$this->property, $forgiveness]))
             ->assertRedirect();
 
@@ -222,8 +222,8 @@ class ForgivenessControllerTest extends TenantTestCase
         $forgiveness = Forgiveness::firstOrFail();
         $route = route('office.treasury.properties.forgiveness.trashed_toggle', [$this->property, $forgiveness]);
 
-        $this->actingAs($this->user, 'private')->patch($route);
-        $this->actingAs($this->user, 'private')->patch($route)->assertRedirect();
+        $this->actingAs($this->user, 'office')->patch($route);
+        $this->actingAs($this->user, 'office')->patch($route)->assertRedirect();
 
         $this->assertDatabaseHas('property_tax_forgiveness', ['id' => $forgiveness->id, 'deleted_at' => null]);
         $this->assertSame([2026], $this->outstandingYears());
@@ -234,10 +234,10 @@ class ForgivenessControllerTest extends TenantTestCase
         $this->store();
         $forgiveness = Forgiveness::firstOrFail();
         $route = route('office.treasury.properties.forgiveness.trashed_toggle', [$this->property, $forgiveness]);
-        $this->actingAs($this->user, 'private')->patch($route);
+        $this->actingAs($this->user, 'office')->patch($route);
         $this->property->records()->inYear(2019)->first()->update(['paid_at' => now()]);
 
-        $this->actingAs($this->user, 'private')->patch($route)->assertSessionHasErrors('error');
+        $this->actingAs($this->user, 'office')->patch($route)->assertSessionHasErrors('error');
 
         $this->assertSoftDeleted('property_tax_forgiveness', ['id' => $forgiveness->id]);
     }
@@ -246,7 +246,7 @@ class ForgivenessControllerTest extends TenantTestCase
     {
         $this->store();
         $forgiveness = Forgiveness::firstOrFail();
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.forgiveness.trashed_toggle', [$this->property, $forgiveness]));
 
         $events = Activity::query()

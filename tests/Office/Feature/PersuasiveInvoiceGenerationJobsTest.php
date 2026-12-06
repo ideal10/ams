@@ -19,7 +19,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         Queue::fake();
         $user = OfficeUserFactory::new()->create();
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.store'), []);
 
         $response->assertRedirect();
@@ -31,7 +31,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         Queue::fake();
         $user = OfficeUserFactory::new()->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.store'), [
                 'from_consecutive' => 501,
             ]);
@@ -56,7 +56,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         Queue::fake();
         $user = OfficeUserFactory::new()->create();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.store'), []);
 
         Queue::assertNotPushed(GenerateMassPersuasiveInvoiceDocuments::class);
@@ -68,7 +68,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = $this->finishedGenerationWithInvoice();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation))
             ->assertRedirect(route('office.treasury.persuasive_invoice_generations.show', $generation));
 
@@ -85,7 +85,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = $this->finishedGenerationWithInvoice(['state' => 'processing']);
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation))
             ->assertSessionHasErrors('generate_documents');
 
@@ -98,7 +98,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = $this->finishedGenerationWithInvoice(['documents_state' => 'processing']);
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation))
             ->assertSessionHasErrors('generate_documents');
 
@@ -111,7 +111,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed']);
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation))
             ->assertSessionHasErrors('generate_documents');
 
@@ -127,7 +127,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
             'documents_exception' => 'boom',
         ]);
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation));
 
         Queue::assertPushed(GenerateMassPersuasiveInvoiceDocuments::class);
@@ -140,7 +140,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         // Ten candidate properties, of which only one produced an invoice.
         $generation = $this->finishedGenerationWithInvoice(['total_count' => 10]);
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.treasury.persuasive_invoice_generations.show', $generation))
             ->assertInertia(fn ($page) => $page
                 ->where('generation.total_count', 10)
@@ -172,10 +172,10 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = $this->finishedGenerationWithInvoice();
 
-        $this->actingAs($user, 'private')->get(route('office.treasury.persuasive_invoice_generations.create'))->assertForbidden();
-        $this->actingAs($user, 'private')->post(route('office.treasury.persuasive_invoice_generations.store'), [])->assertForbidden();
-        $this->actingAs($user, 'private')->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation))->assertForbidden();
-        $this->actingAs($user, 'private')->post(route('office.treasury.persuasive_invoice_generations.regenerate', $generation))->assertForbidden();
+        $this->actingAs($user, 'office')->get(route('office.treasury.persuasive_invoice_generations.create'))->assertForbidden();
+        $this->actingAs($user, 'office')->post(route('office.treasury.persuasive_invoice_generations.store'), [])->assertForbidden();
+        $this->actingAs($user, 'office')->post(route('office.treasury.persuasive_invoice_generations.generate_documents', $generation))->assertForbidden();
+        $this->actingAs($user, 'office')->post(route('office.treasury.persuasive_invoice_generations.regenerate', $generation))->assertForbidden();
 
         Queue::assertNothingPushed();
     }
@@ -186,11 +186,11 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         $user = OfficeUserFactory::new()->create();
         $generation = $this->finishedGenerationWithInvoice();
 
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.treasury.persuasive_invoice_generations.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('mass_generation_enabled', false));
-        $this->actingAs($user, 'private')
+        $this->actingAs($user, 'office')
             ->get(route('office.treasury.persuasive_invoice_generations.show', $generation))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('mass_generation_enabled', false));
@@ -201,7 +201,7 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         Queue::fake();
         DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::BOTH]);
 
-        $this->actingAs(OfficeUserFactory::new()->create(), 'private')
+        $this->actingAs(OfficeUserFactory::new()->create(), 'office')
             ->post(route('office.treasury.persuasive_invoice_generations.store'), [])
             ->assertRedirect();
 

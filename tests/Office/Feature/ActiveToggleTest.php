@@ -62,10 +62,10 @@ class ActiveToggleTest extends TenantTestCase
         $this->assertEquals(1, $discount->fresh()->is_active);
         $route = route('office.treasury.property_tax_settings.interest_discounts.active_toggle', $discount);
 
-        $this->actingAs($this->user, 'private')->patch($route)->assertRedirect();
+        $this->actingAs($this->user, 'office')->patch($route)->assertRedirect();
         $this->assertEquals(0, $discount->fresh()->is_active);
 
-        $this->actingAs($this->user, 'private')->patch($route)->assertRedirect();
+        $this->actingAs($this->user, 'office')->patch($route)->assertRedirect();
         $this->assertEquals(1, $discount->fresh()->is_active);
     }
 
@@ -80,10 +80,10 @@ class ActiveToggleTest extends TenantTestCase
         $this->assertEquals(1, $discount->fresh()->is_active);
         $route = route('office.treasury.property_tax_settings.incentive_discounts.active_toggle', $discount);
 
-        $this->actingAs($this->user, 'private')->patch($route)->assertRedirect();
+        $this->actingAs($this->user, 'office')->patch($route)->assertRedirect();
         $this->assertEquals(0, $discount->fresh()->is_active);
 
-        $this->actingAs($this->user, 'private')->patch($route)->assertRedirect();
+        $this->actingAs($this->user, 'office')->patch($route)->assertRedirect();
         $this->assertEquals(1, $discount->fresh()->is_active);
     }
 }

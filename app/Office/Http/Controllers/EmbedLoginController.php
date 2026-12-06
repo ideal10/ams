@@ -35,7 +35,7 @@ class EmbedLoginController extends Controller
             __('office.embed_login.invalid_token')
         );
 
-        Auth::guard('private')->login($accessToken->tokenable);
+        Auth::guard('office')->login($accessToken->tokenable);
         $accessToken->delete();
 
         return redirect($validated['redirect']);

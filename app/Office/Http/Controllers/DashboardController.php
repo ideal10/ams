@@ -21,7 +21,7 @@ class DashboardController extends Controller
 
     public function index(Request $request, NavigationBuilder $navigation, PendingWork $pendingWork): Response
     {
-        $user = $request->user('private');
+        $user = $request->user('office');
         $activityLog = 'office.audit.activity_log.index';
 
         return Inertia::render('Dashboard', [

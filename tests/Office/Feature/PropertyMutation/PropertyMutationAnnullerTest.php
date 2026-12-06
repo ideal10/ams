@@ -58,7 +58,7 @@ class PropertyMutationAnnullerTest extends TenantTestCase
 
     public function test_annulling_restores_the_previous_data(): void
     {
-        $this->actingAs($this->user, 'private');
+        $this->actingAs($this->user, 'office');
         $property = $this->makeBillablePropertyForYears([self::YEAR]);
         $property->cadastral_code = self::CODE;
         $property->save();

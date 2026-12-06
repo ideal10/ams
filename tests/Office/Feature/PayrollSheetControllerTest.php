@@ -35,7 +35,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'office_user_id' => $this->user->id,
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.payroll_sheets.index'));
 
         $response->assertOk();
@@ -60,7 +60,7 @@ class PayrollSheetControllerTest extends TenantTestCase
         DB::connection($legacyConnectionName)->table('admbloqueoanio')->insert(['anio' => 2024, 'bloqueado' => 'N']);
         DB::disconnect($legacyConnectionName);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.payroll_sheets.create'));
 
         $response->assertOk();
@@ -72,7 +72,7 @@ class PayrollSheetControllerTest extends TenantTestCase
 
     public function test_store_rejects_invalid_data(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.payroll_sheets.store'), []);
 
         $response->assertSessionHasErrors(['fiscal_year', 'month', 'file']);
@@ -84,7 +84,7 @@ class PayrollSheetControllerTest extends TenantTestCase
 
         $file = UploadedFile::fake()->create('planilla.xlsx', 10);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.payroll_sheets.store'), [
                 'fiscal_year' => (string) now()->subYear()->year,
                 'month' => 1,
@@ -106,7 +106,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'office_user_id' => $this->user->id,
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.payroll_sheets.show', $payrollSheet));
 
         $response->assertOk();
@@ -128,7 +128,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'office_user_id' => $this->user->id,
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.payroll_sheets.destroy', $payrollSheet));
 
         $response->assertRedirect(route('office.payroll_sheets.index'));
@@ -147,7 +147,7 @@ class PayrollSheetControllerTest extends TenantTestCase
         ]);
         $payrollSheet->forceFill(['approved' => true])->save();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.payroll_sheets.destroy', $payrollSheet));
 
         $response->assertSessionHasErrors(['delete']);

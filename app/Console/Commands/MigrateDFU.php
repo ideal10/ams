@@ -1765,7 +1765,7 @@ class MigrateDFU extends Command
     {
         $this->superAdminRoleId ??= DB::table('roles')
             ->where('name', RoleName::SuperAdmin->value)
-            ->where('guard_name', 'private')
+            ->where('guard_name', 'office')
             ->value('id') ?? false;
 
         if ($this->superAdminRoleId === false) {

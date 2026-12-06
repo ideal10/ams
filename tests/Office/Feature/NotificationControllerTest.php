@@ -53,7 +53,7 @@ class NotificationControllerTest extends TenantTestCase
             'due_date' => now()->addMonth(),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.notifications.index'));
 
         $response->assertOk();
@@ -79,7 +79,7 @@ class NotificationControllerTest extends TenantTestCase
             'due_date' => now()->addMonth(),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.notifications.index'));
 
         $response->assertOk();
@@ -95,7 +95,7 @@ class NotificationControllerTest extends TenantTestCase
         $this->makeMassInvoice('JUAN PEREZ', 1);
         $this->makeMassInvoice('ANA GOMEZ', 2);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.notifications.index', ['search' => 'GOMEZ']));
 
         $response->assertInertia(fn ($page) => $page->has('invoices.data', 1));

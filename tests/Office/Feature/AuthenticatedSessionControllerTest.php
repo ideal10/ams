@@ -28,8 +28,8 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $this->assertTrue(Auth::guard('private')->check());
-        $this->assertTrue(Auth::guard('private')->user()->is($user));
+        $this->assertTrue(Auth::guard('office')->check());
+        $this->assertTrue(Auth::guard('office')->user()->is($user));
         $response->assertRedirect(route('office.root'));
     }
 
@@ -45,7 +45,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
             'password' => 'wrong-password',
         ]);
 
-        $this->assertGuest('private');
+        $this->assertGuest('office');
         $response->assertRedirect();
         $response->assertSessionHas('office.error');
     }
@@ -54,10 +54,10 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
     {
         $user = OfficeUserFactory::new()->create();
 
-        $response = $this->actingAs($user, 'private')
+        $response = $this->actingAs($user, 'office')
             ->post(route('office.logout'));
 
-        $this->assertGuest('private');
+        $this->assertGuest('office');
         $response->assertRedirect(route('office.login'));
     }
 }

@@ -27,7 +27,7 @@ class ConceptControllerTest extends TenantTestCase
     {
         $statute = StatuteFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concepts.store'), [
                 'type' => 'property',
                 'value' => 10,
@@ -45,7 +45,7 @@ class ConceptControllerTest extends TenantTestCase
     {
         $statute = StatuteFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concepts.store'), [
                 'type' => 'property',
                 'value' => 10,
@@ -66,7 +66,7 @@ class ConceptControllerTest extends TenantTestCase
         $filter = ConceptRateFilterFactory::new()->create();
         $cap = ConceptCapFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concepts.store'), [
                 'type' => 'property',
                 'value' => 10,
@@ -90,7 +90,7 @@ class ConceptControllerTest extends TenantTestCase
         $rate = $concept->rates()->first();
         $originalValue = $rate->value;
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.concepts.update', $concept), [
                 'type' => $concept->type,
                 'statute_id' => $concept->statute_id,
@@ -108,7 +108,7 @@ class ConceptControllerTest extends TenantTestCase
     {
         $concept = ConceptFactory::new()->for(StatuteFactory::new()->create(), 'statute')->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.property_tax_settings.concepts.destroy', $concept));
 
         $response->assertRedirect(route('office.treasury.property_tax_settings.concepts.index'));

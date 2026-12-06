@@ -81,7 +81,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.authorized_invoices.index', $this->property));
 
         $response->assertOk();
@@ -102,7 +102,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.authorized_invoices.index'));
 
         $response->assertOk();
@@ -115,7 +115,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
 
     public function test_create_renders_with_account_statements(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.authorized_invoices.create', $this->property));
 
         $response->assertOk();
@@ -126,7 +126,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
 
     public function test_store_creates_authorized_invoice(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ]);
@@ -150,7 +150,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.authorized_invoices.show', [$this->property, $invoice]));
 
         $response->assertOk();
@@ -170,12 +170,12 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
             ->assertRedirect();
         $this->assertNotNull($invoice->fresh()->deleted_at);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
             ->assertRedirect();
         $this->assertNull($invoice->fresh()->deleted_at);
@@ -192,7 +192,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(30),
         ]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.authorized_invoices.download', [$this->property, $invoice]));
 
         $response->assertOk();
@@ -203,7 +203,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
     {
         Queue::fake();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ]);
@@ -221,7 +221,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->addDays(10),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ])
@@ -234,7 +234,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
     {
         $this->authorizedInvoice();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ])
@@ -253,7 +253,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'due_date' => now()->subDays(2),
         ]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ])
@@ -267,9 +267,9 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         Queue::fake();
         $invoice = $this->authorizedInvoice();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]));
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]));
 
         Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
@@ -280,7 +280,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         $invoice = $this->authorizedInvoice();
         $invoice->forceFill(['paid_at' => now()])->save();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
             ->assertSessionHasErrors('error');
 

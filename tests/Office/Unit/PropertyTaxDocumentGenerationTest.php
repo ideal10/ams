@@ -460,7 +460,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_agreement_activity_is_logged_with_causer_on_create_and_annul(): void
     {
         $user = OfficeUserFactory::new()->create();
-        $this->actingAs($user, 'private');
+        $this->actingAs($user, 'office');
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => now()->year])

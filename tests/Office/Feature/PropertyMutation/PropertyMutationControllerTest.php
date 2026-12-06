@@ -65,7 +65,7 @@ class PropertyMutationControllerTest extends TenantTestCase
 
     private function store(array $overrides = [], ?OfficeUser $user = null): TestResponse
     {
-        return $this->actingAs($user ?? $this->user, 'private')
+        return $this->actingAs($user ?? $this->user, 'office')
             ->post(route('office.treasury.property_mutations.store'), [
                 'document' => UploadedFile::fake()->create('resolucion-igac.pdf', 100),
                 'lines' => [$this->cancelPayload(), $this->linePayload()],
@@ -93,7 +93,7 @@ class PropertyMutationControllerTest extends TenantTestCase
     {
         $this->makeDraft();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_mutations.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -101,7 +101,7 @@ class PropertyMutationControllerTest extends TenantTestCase
                 ->has('mutations.data', 1)
                 ->where('mutations.data.0.lines_count', 2));
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_mutations.create'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -112,7 +112,7 @@ class PropertyMutationControllerTest extends TenantTestCase
 
     public function test_financiero_update_igac_link_opens_the_mutations(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.update_igac.index'))
             ->assertRedirect(route('office.treasury.property_mutations.index'));
     }
@@ -157,10 +157,10 @@ class PropertyMutationControllerTest extends TenantTestCase
         $this->store();
         $mutation = PropertyMutation::sole();
         $oldDocument = $mutation->document_path;
-        $this->actingAs($this->user, 'private')->post(route('office.treasury.property_mutations.validate', $mutation));
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.property_mutations.validate', $mutation));
         $this->assertNotNull($mutation->refresh()->validated_at);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_mutations.update', $mutation), [
                 'document' => UploadedFile::fake()->create('resolucion-corregida.pdf', 100),
                 'lines' => [$this->cancelPayload(), $this->linePayload(['appraisal_value' => '99000'])],
@@ -179,7 +179,7 @@ class PropertyMutationControllerTest extends TenantTestCase
         $property = $this->makeProperty(['paid_at' => '2026-01-10']);
         $this->store();
         $mutation = PropertyMutation::sole();
-        $as = $this->actingAs($this->user, 'private');
+        $as = $this->actingAs($this->user, 'office');
 
         $as->post(route('office.treasury.property_mutations.validate', $mutation))
             ->assertSessionHas('office.warning');
@@ -216,7 +216,7 @@ class PropertyMutationControllerTest extends TenantTestCase
     public function test_applied_mutations_cannot_be_edited_or_discarded(): void
     {
         $mutation = $this->makeDraft([[]], ['status' => PropertyMutationStatus::APPLIED]);
-        $as = $this->actingAs($this->user, 'private');
+        $as = $this->actingAs($this->user, 'office');
 
         $as->get(route('office.treasury.property_mutations.edit', $mutation))
             ->assertRedirect(route('office.treasury.property_mutations.show', $mutation));
@@ -231,7 +231,7 @@ class PropertyMutationControllerTest extends TenantTestCase
     {
         $mutation = $this->makeDraft();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.property_mutations.destroy', $mutation))
             ->assertRedirect(route('office.treasury.property_mutations.index'));
 
@@ -242,7 +242,7 @@ class PropertyMutationControllerTest extends TenantTestCase
     {
         $this->makeProperty();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->getJson(route('office.treasury.property_mutations.lookup', ['cadastral_code' => self::CODE, 'fiscal_year' => self::YEAR]))
             ->assertOk()
             ->assertJsonPath('exists', true)
@@ -254,7 +254,7 @@ class PropertyMutationControllerTest extends TenantTestCase
     {
         $this->store();
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_mutations.document.download', PropertyMutation::sole()))
             ->assertOk()
             ->assertDownload('resolucion-igac.pdf');
@@ -266,12 +266,12 @@ class PropertyMutationControllerTest extends TenantTestCase
         $editor = OfficeUserFactory::new()->withPermissions(Permission::PropertyMutationsView, Permission::PropertyMutationsCreate)->create();
         $mutation = $this->makeDraft();
 
-        $this->actingAs($viewer, 'private')->get(route('office.treasury.property_mutations.show', $mutation))->assertOk();
+        $this->actingAs($viewer, 'office')->get(route('office.treasury.property_mutations.show', $mutation))->assertOk();
         $this->store(user: $viewer)->assertForbidden();
-        $this->actingAs($viewer, 'private')->get(route('office.treasury.property_mutations.document.download', $mutation))->assertForbidden();
+        $this->actingAs($viewer, 'office')->get(route('office.treasury.property_mutations.document.download', $mutation))->assertForbidden();
 
         $this->store(user: $editor)->assertRedirect();
-        $this->actingAs($editor, 'private')->post(route('office.treasury.property_mutations.apply', $mutation))->assertForbidden();
-        $this->actingAs($editor, 'private')->patch(route('office.treasury.property_mutations.annul', $mutation))->assertForbidden();
+        $this->actingAs($editor, 'office')->post(route('office.treasury.property_mutations.apply', $mutation))->assertForbidden();
+        $this->actingAs($editor, 'office')->patch(route('office.treasury.property_mutations.annul', $mutation))->assertForbidden();
     }
 }

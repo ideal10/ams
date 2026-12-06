@@ -40,7 +40,7 @@ class AuthServiceProvider extends ServiceProvider
         // webhooks, jobs and commands (logged as system activity).
         $this->app->make(CauserResolver::class)->resolveUsing(
             fn () => tenancy()->initialized
-                ? Auth::guard('private')->user()
+                ? Auth::guard('office')->user()
                 : Auth::guard('admin')->user()
         );
 

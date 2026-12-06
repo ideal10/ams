@@ -25,7 +25,7 @@ class ConceptCapControllerTest extends TenantTestCase
         ConceptCapFactory::new()->create(['priority' => 200]);
         ConceptCapFactory::new()->create(['priority' => 50]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_caps.index'));
 
         $response->assertOk();
@@ -40,7 +40,7 @@ class ConceptCapControllerTest extends TenantTestCase
 
     public function test_create_renders_with_type_labels(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_caps.create'));
 
         $response->assertOk();
@@ -52,7 +52,7 @@ class ConceptCapControllerTest extends TenantTestCase
 
     public function test_store_creates_rate_cap_with_correct_values(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concept_caps.store'), [
                 'type' => ConceptCapType::LAW44_OF_1990->value,
                 'percentage' => 80.0,
@@ -69,7 +69,7 @@ class ConceptCapControllerTest extends TenantTestCase
 
     public function test_store_validates_type(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concept_caps.store'), [
                 'type' => 'bogus_type',
                 'percentage' => 80,
@@ -81,7 +81,7 @@ class ConceptCapControllerTest extends TenantTestCase
 
     public function test_store_validates_percentage_required(): void
     {
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concept_caps.store'), [
                 'type' => ConceptCapType::PREV_AMOUNT_PERCENTAGE->value,
                 'priority' => 100,
@@ -94,7 +94,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.concept_caps.edit', $cap));
 
         $response->assertOk();
@@ -109,7 +109,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['priority' => 100]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.concept_caps.update', $cap), [
                 'type' => ConceptCapType::PREV_AMOUNT_PERCENTAGE_INCREASE->value,
                 'percentage' => 50.0,
@@ -125,7 +125,7 @@ class ConceptCapControllerTest extends TenantTestCase
 
     public function test_store_keeps_the_exempt_destination_codes_in_the_cap_values(): void
     {
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.property_tax_settings.concept_caps.store'), [
                 'type' => ConceptCapType::LAW44_OF_1990->value,
                 'percentage' => 100,
@@ -141,7 +141,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [100.0, ['R', 'S']], 'priority' => 100]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.concept_caps.update', $cap), [
                 'type' => ConceptCapType::LAW1995_OF_2019->value,
                 'percentage' => 35,
@@ -156,7 +156,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [100.0, ['R', 'S']], 'priority' => 100]);
 
-        $this->actingAs($this->user, 'private')
+        $this->actingAs($this->user, 'office')
             ->put(route('office.treasury.property_tax_settings.concept_caps.update', $cap), [
                 'type' => ConceptCapType::LAW1995_OF_2019->value,
                 'percentage' => 100,
@@ -172,7 +172,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.property_tax_settings.concept_caps.destroy', $cap));
 
         $response->assertRedirect(route('office.treasury.property_tax_settings.concept_caps.index'));
@@ -197,7 +197,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->law44()->create();
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->postJson(route('office.treasury.property_tax_settings.concept_caps.debug', $cap), [
                 'base_amount' => 2000,
                 'previous_amount' => 1000,
@@ -213,7 +213,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->postJson(route('office.treasury.property_tax_settings.concept_caps.debug', $cap), [
                 'base_amount' => 2000,
                 'previous_amount' => 1000,
@@ -229,7 +229,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->postJson(route('office.treasury.property_tax_settings.concept_caps.debug', $cap), [
                 'base_amount' => 2000,
                 'previous_amount' => 1000,
@@ -246,7 +246,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->postJson(route('office.treasury.property_tax_settings.concept_caps.debug', $cap), [
                 'base_amount' => 2000,
                 'previous_amount' => 1000,
@@ -263,7 +263,7 @@ class ConceptCapControllerTest extends TenantTestCase
     {
         $cap = ConceptCapFactory::new()->create(['type' => ConceptCapType::LAW1995_OF_2019, 'values' => [80.0]]);
 
-        $response = $this->actingAs($this->user, 'private')
+        $response = $this->actingAs($this->user, 'office')
             ->postJson(route('office.treasury.property_tax_settings.concept_caps.debug', $cap), [
                 'base_amount' => 2000,
                 'previous_amount' => 1000,

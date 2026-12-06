@@ -21,7 +21,7 @@ class ConvertMorphTypesToAliasesMigrationTest extends TenantTestCase
     private function seedLegacyRows(): OfficeUser
     {
         $user = OfficeUser::factory()->create();
-        $user->assignRole(Role::create(['name' => 'legacy', 'guard_name' => 'private']));
+        $user->assignRole(Role::create(['name' => 'legacy', 'guard_name' => 'office']));
         $user->createToken('legacy');
 
         DB::table('activity_log')->delete();
