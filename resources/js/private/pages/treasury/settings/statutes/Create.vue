@@ -7,7 +7,7 @@ import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
 
 const form = useForm({
     name: null as string | null,

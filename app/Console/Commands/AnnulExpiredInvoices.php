@@ -3,10 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
-use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
+use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Throwable;

@@ -1,5 +1,5 @@
 @php
-    $resolvedTemplate = $template ?? \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::resolveForTenant();
+    $resolvedTemplate = $template ?? \App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::resolveForTenant();
 @endphp
 <!DOCTYPE html>
 <html lang="es">

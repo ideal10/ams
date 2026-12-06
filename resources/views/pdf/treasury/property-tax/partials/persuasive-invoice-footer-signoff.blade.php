@@ -5,7 +5,7 @@
     blank — AMS has no native reviewer/approver record for this document.
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
+    - \App\Office\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
     - string|null $signature_data_uri
 --}}
 @include('pdf.treasury.property-tax.partials.persuasive-invoice-footer-signature', [

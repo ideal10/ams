@@ -1,0 +1,43 @@
+<?php
+
+namespace Tests\Office\Feature\Api\Financiero;
+
+use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
+use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
+use Tests\TenantTestCase;
+
+class PropertyOwnerControllerTest extends TenantTestCase
+{
+    use MakesFinancieroFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setUpPrincipal();
+    }
+
+    public function test_index_returns_the_owners_of_the_requested_fiscal_year(): void
+    {
+        $this->actAsFinanciero(['property-tax:read']);
+        $property = PropertyFactory::new()->create();
+        PropertyOwnerFactory::new()->for($property)->create(['fiscal_year' => 2024, 'identification_number' => '111']);
+        PropertyOwnerFactory::new()->for($property)->create(['fiscal_year' => 2023, 'identification_number' => '222']);
+
+        $response = $this->getJson(route('office.api.financiero.property-tax.owners.index', $property).'?fiscal_year=2024');
+
+        $response->assertOk()->assertJsonCount(1)->assertJsonPath('0.identification_number', '111');
+    }
+
+    public function test_index_requires_a_fiscal_year_and_the_read_ability(): void
+    {
+        $property = PropertyFactory::new()->create();
+
+        $this->actAsFinanciero(['property-tax:read']);
+        $this->getJson(route('office.api.financiero.property-tax.owners.index', $property))->assertUnprocessable();
+
+        $this->actAsFinanciero(['payroll:read']);
+        $this->getJson(route('office.api.financiero.property-tax.owners.index', $property).'?fiscal_year=2024')->assertForbidden();
+    }
+}

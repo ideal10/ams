@@ -7,7 +7,7 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
-import { update, debug as debugCap } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
+import { update, debug as debugCap } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
 import { formatFloat } from '@/private/formatting';
 import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
 

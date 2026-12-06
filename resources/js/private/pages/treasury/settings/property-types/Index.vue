@@ -6,7 +6,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
-import { create, edit, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTypeController';
+import { create, edit, activeToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTypeController';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 

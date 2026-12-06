@@ -1,5 +1,5 @@
 @php
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Support\Money\MoneyFactory;
 @endphp
 
 <!DOCTYPE html>

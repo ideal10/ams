@@ -6,7 +6,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { create, index, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyMutationController';
+import { create, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyMutationController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import {

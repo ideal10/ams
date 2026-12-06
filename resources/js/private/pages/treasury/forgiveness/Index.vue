@@ -8,14 +8,14 @@ import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxForgiveness } from '@/private/types/treasury/PropertyTaxForgiveness';
-import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 
 defineProps<{
     forgiveness: LengthAwarePaginator<PropertyTaxForgiveness>;
 }>();
 
-const subRoutePrefix = 'private.treasury.properties.forgiveness';
+const subRoutePrefix = 'office.treasury.properties.forgiveness';
 
 const { can } = usePermissions();
 </script>

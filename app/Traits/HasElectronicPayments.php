@@ -2,8 +2,8 @@
 
 namespace App\Traits;
 
-use App\Private\Enums\Treasury\TransactionStatus;
-use App\Private\Models\Treasury\ElectronicPayment;
+use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Models\Treasury\ElectronicPayment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 

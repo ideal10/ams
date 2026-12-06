@@ -6,7 +6,7 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 
 const { property_types } = defineProps<{

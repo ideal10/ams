@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import { usePermissions } from '@/private/composables/usePermissions';
-import { create, edit, destroy } from '@/actions/App/Private/Http/Controllers/Authorization/RoleController';
+import { create, edit, destroy } from '@/actions/App/Office/Http/Controllers/Authorization/RoleController';
 import type { RoleSummary } from '@/private/types/Authorization';
 
 defineProps<{ roles: RoleSummary[] }>();

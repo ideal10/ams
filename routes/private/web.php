@@ -1,9 +1,9 @@
 <?php
 
-use App\Private\Http\Controllers\DashboardController;
-use App\Private\Http\Controllers\EmbedLoginController;
-use App\Private\Http\Controllers\ModuleIndexController;
-use App\Private\Http\Middleware\AuthorizeRoutePermission;
+use App\Office\Http\Controllers\DashboardController;
+use App\Office\Http\Controllers\EmbedLoginController;
+use App\Office\Http\Controllers\ModuleIndexController;
+use App\Office\Http\Middleware\AuthorizeRoutePermission;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/web/auth.php';

@@ -5,7 +5,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
-import { create, edit, destroy } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
+import { create, edit, destroy } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
 import { formatFloat } from '@/private/formatting';
 import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
 

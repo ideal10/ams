@@ -6,7 +6,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { create, show, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import { create, show, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 import { formatCurrency, formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoice } from '@/private/types/treasury/PersuasiveInvoice';

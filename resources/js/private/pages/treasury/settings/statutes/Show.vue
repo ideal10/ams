@@ -7,8 +7,8 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
-import { index, edit as editStatute, debug as debugStatute } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
-import { create as createConcept, edit as editConcept, destroy as destroyConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { index, edit as editStatute, debug as debugStatute } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { create as createConcept, edit as editConcept, destroy as destroyConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatMonth, formatFloat, formatCurrency } from '@/private/formatting';
 import {
     filterTypeShortLabels,

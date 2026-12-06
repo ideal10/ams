@@ -1,6 +1,6 @@
 {{--
     Persuasive invoice page footer — "IPU billing system" variant
-    (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM).
+    (App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM).
 
     A fixed element repeated on every page: the Proyectó/Revisó/Aprobó
     sign-off table plus the municipality's contact lines. The signers are San
@@ -8,7 +8,7 @@
     record of who drafted, reviewed or approved the document.
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
+    - \App\Office\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
 --}}
 <div class="ipu ipu-page-footer">
     <table class="ipu-signoff-table">

@@ -1,8 +1,8 @@
 {{--
-    Persuasive invoice header — "boxed" variant (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::BOXED).
+    Persuasive invoice header — "boxed" variant (App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::BOXED).
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
+    - \App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
     - string|null $tenant_logo_data_uri
 --}}
 <table class="header-table">

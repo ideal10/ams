@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Services\Financiero\MintFinancieroServiceToken;
+use App\Office\Services\Financiero\MintFinancieroServiceToken;
 use Illuminate\Console\Command;
 
 class EnsureFinancieroServiceToken extends Command

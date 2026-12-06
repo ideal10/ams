@@ -2,7 +2,7 @@
 
 namespace App\Events;
 
-use App\Private\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\ElectronicPayment;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;

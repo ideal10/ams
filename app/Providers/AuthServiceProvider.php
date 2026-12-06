@@ -3,9 +3,9 @@
 namespace App\Providers;
 
 use App\Auth\FinancieroServiceGuard;
-use App\Private\Authorization\AuthorizationChangeLogger;
-use App\Private\Enums\Authorization\RoleName;
-use App\Private\Models\PrivateUser;
+use App\Office\Authorization\AuthorizationChangeLogger;
+use App\Office\Enums\Authorization\RoleName;
+use App\Office\Models\PrivateUser;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;

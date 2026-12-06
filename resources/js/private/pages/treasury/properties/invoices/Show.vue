@@ -5,7 +5,7 @@ import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
-import { download, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { download, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { Property } from '@/private/types/treasury/Property';

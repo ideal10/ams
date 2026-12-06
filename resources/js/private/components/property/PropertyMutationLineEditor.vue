@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive } from 'vue';
-import { lookup } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyMutationController';
+import { lookup } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyMutationController';
 import {
     emptyPropertyMutationLine,
     emptyPropertyMutationOwner,

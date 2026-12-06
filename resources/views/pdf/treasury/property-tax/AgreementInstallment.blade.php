@@ -6,7 +6,7 @@
     </head>
     <body>
         @php
-            use App\Private\Support\Money\MoneyFactory;
+            use App\Office\Support\Money\MoneyFactory;
 
             $amount = '$'.number_format(MoneyFactory::toWholeUnitDecimalString($installment->amount), 0, ',', '.');
             $dueDate = $installment->due_date?->copy()->setTimezone('America/Bogota')->format('d/m/Y');

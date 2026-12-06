@@ -2,7 +2,7 @@
 
 namespace App\Traits;
 
-use App\Private\Models\Treasury\Property;
+use App\Office\Models\Treasury\Property;
 use Illuminate\Database\Eloquent\Builder;
 
 /**

@@ -9,7 +9,7 @@ import { useClientTableState } from '@/private/composables/useClientTableState';
 import { formatCurrency } from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
-import { show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AssessmentController';
+import { show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AssessmentController';
 
 const { property, assessments, preview } = defineProps<{
     property: Property;

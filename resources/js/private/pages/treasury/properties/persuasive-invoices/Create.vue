@@ -8,7 +8,7 @@ import FormField from '@/private/components/forms/FormField.vue';
 import DateInput from '@/private/components/forms/inputs/DateInput.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import { formatCurrency } from '@/private/formatting';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 

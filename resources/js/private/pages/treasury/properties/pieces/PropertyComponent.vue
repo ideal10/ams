@@ -7,9 +7,9 @@ import FilterField from '@/private/components/filters/FilterField.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
 import InfoCard from '@/private/components/layout/InfoCard.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show as showInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
-import { show as showAuthorizedInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
+import { mainOwnerToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show as showInvoice } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { show as showAuthorizedInvoice } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
 import {
     formatCurrency,
     formatFloat,

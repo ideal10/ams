@@ -6,7 +6,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
 import type { BackgroundJobState } from '@/private/types/BackgroundJobState';
-import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyDataImportResultController';
+import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyDataImportResultController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 

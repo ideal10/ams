@@ -7,8 +7,8 @@ import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import { usePermissions } from '@/private/composables/usePermissions';
-import { annul, apply, destroy, downloadDocument, edit, validateDraft } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyMutationController';
-import { index as activityLog } from '@/actions/App/Private/Http/Controllers/Audit/ActivityLogController';
+import { annul, apply, destroy, downloadDocument, edit, validateDraft } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyMutationController';
+import { index as activityLog } from '@/actions/App/Office/Http/Controllers/Audit/ActivityLogController';
 import { formatCurrency, formatDatetime } from '@/private/formatting';
 import {
     propertyMutationStatusVariants,

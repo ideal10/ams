@@ -26,7 +26,7 @@ $totalPropietarios = count($propietarios);
 $totalBucle = $totalPropietarios < $limite ? $totalPropietarios : $limite;
 $paginas = ceil($totalPropietarios / $porPagina) > 0 ? ceil($totalPropietarios / $porPagina) : 1;
 
-use App\Private\Helpers\Treasury\TreasuryLogoHelper;
+use App\Office\Helpers\Treasury\TreasuryLogoHelper;
 
 $imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
 @endphp

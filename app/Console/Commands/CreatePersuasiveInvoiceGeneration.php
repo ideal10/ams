@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
+use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;

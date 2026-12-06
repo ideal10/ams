@@ -3,8 +3,8 @@ import { usePermissions } from '@/private/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
@@ -23,7 +23,7 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'private.treasury.properties.account_statements';
+const subRoutePrefix = 'office.treasury.properties.account_statements';
 
 const { can } = usePermissions();
 </script>

@@ -3,15 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Enums\Treasury\PropertyMutationStatus;
-use App\Private\Models\Treasury\PropertyMutation\PropertyMutation;
-use App\Private\Models\Treasury\PropertyMutation\PropertyMutationEffect;
-use App\Private\Models\Treasury\PropertyMutation\PropertyMutationIssue;
-use App\Private\Models\Treasury\PropertyMutation\PropertyMutationLine;
-use App\Private\Services\Treasury\PropertyMutation\PropertyMutationAnnuller;
-use App\Private\Services\Treasury\PropertyMutation\PropertyMutationIssueData;
-use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
-use App\Private\Support\Money\MoneyFactory;
+use App\Office\Enums\Treasury\PropertyMutationStatus;
+use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
+use App\Office\Models\Treasury\PropertyMutation\PropertyMutationEffect;
+use App\Office\Models\Treasury\PropertyMutation\PropertyMutationIssue;
+use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
+use App\Office\Services\Treasury\PropertyMutation\PropertyMutationAnnuller;
+use App\Office\Services\Treasury\PropertyMutation\PropertyMutationIssueData;
+use App\Office\Services\Treasury\PropertyMutation\PropertyMutationValidator;
+use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Relations\Relation;
 

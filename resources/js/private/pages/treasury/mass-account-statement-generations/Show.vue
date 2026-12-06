@@ -7,7 +7,7 @@ import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobSt
 import { formatDate } from '@/private/formatting';
 import type { PropertyTaxMassAccountStatementGeneration } from '@/private/types/treasury/PropertyTaxMassAccountStatementGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
-import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
+import { download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 
 const { generation, property_types } = defineProps<{
     generation: PropertyTaxMassAccountStatementGeneration;

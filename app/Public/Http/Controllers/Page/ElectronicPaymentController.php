@@ -3,11 +3,11 @@
 namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
-use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
-use App\Private\Models\Treasury\ElectronicPayment;
-use App\Private\Models\Treasury\Property;
-use App\Private\Services\Treasury\ElectronicPaymentService;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Property;
+use App\Office\Services\Treasury\ElectronicPaymentService;
+use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

@@ -5,7 +5,7 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import PermissionMatrix from '@/private/components/authorization/PermissionMatrix.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Authorization/RoleController';
+import { update } from '@/actions/App/Office/Http/Controllers/Authorization/RoleController';
 import type { PermissionModuleGroup, RoleDetail } from '@/private/types/Authorization';
 
 const props = defineProps<{ role: RoleDetail, permissionGroups: PermissionModuleGroup[] }>();

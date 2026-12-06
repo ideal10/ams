@@ -8,7 +8,7 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
 import { SEARCH_DEBOUNCE_MS } from '@/private/composables/useTableState';
-import { file as downloadFile } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyDataImportResultController';
+import { file as downloadFile } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyDataImportResultController';
 import { formatDate } from '@/private/formatting';
 import type { BackgroundJobState } from '@/private/types/BackgroundJobState';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';

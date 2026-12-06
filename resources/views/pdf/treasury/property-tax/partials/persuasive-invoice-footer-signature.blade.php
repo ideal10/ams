@@ -2,7 +2,7 @@
     Persuasive invoice footer — "boxed" variant: signature block only.
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
+    - \App\Office\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
     - string|null $signature_data_uri
 --}}
 <table class="sig-table">

@@ -1,9 +1,9 @@
 <?php
 
-use App\Private\Authorization\PermissionCatalogSynchronizer;
-use App\Private\Enums\Authorization\RoleName;
-use App\Private\Models\Authorization\Role;
-use App\Private\Models\PrivateUser;
+use App\Office\Authorization\PermissionCatalogSynchronizer;
+use App\Office\Enums\Authorization\RoleName;
+use App\Office\Models\Authorization\Role;
+use App\Office\Models\PrivateUser;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

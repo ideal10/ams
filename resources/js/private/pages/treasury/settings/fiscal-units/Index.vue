@@ -7,7 +7,7 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { show, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/FiscalUnitController';
+import { show, activeToggle } from '@/actions/App/Office/Http/Controllers/Treasury/FiscalUnitController';
 import { formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { FiscalUnit } from '@/private/types/treasury/settings/FiscalUnit';

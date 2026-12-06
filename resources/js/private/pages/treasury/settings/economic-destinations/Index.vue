@@ -6,7 +6,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import InlineToggle from '@/private/components/status/InlineToggle.vue';
-import { create, edit, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
+import { create, edit, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
 import type { EconomicDestination } from '@/private/types/treasury/settings/EconomicDestination';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 

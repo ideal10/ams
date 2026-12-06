@@ -5,7 +5,7 @@ import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
+import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
 import type { PropertyTaxIncentiveDiscount } from '@/private/types/treasury/settings/PropertyTaxIncentiveDiscount';
 
 const props = defineProps<{ incentiveDiscount: PropertyTaxIncentiveDiscount }>();

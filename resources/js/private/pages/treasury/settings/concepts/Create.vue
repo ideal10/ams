@@ -8,7 +8,7 @@ import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { filterTypeLabels, capTypeLabels, rateSettingTypeLabels, buildFilterDetail, buildCapDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';

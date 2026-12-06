@@ -29,7 +29,7 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  * @property string|null $phone_number
  * @property string|null $bank_account
  * @property string|null $payroll_operator The external payroll operator used by this tenant (e.g. SOI, Asopagos, Aportes en Línea)
- * @property string|null $persuasive_invoice_template The selected App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate case for this tenant's persuasive invoice PDF layout
+ * @property string|null $persuasive_invoice_template The selected App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate case for this tenant's persuasive invoice PDF layout
  * @property string $created_at
  * @property string $updated_at
  */

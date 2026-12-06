@@ -1,0 +1,63 @@
+<?php
+
+namespace Tests\Office\Feature;
+
+use Database\Factories\Office\Models\PrivateUserFactory;
+use Illuminate\Support\Facades\Auth;
+use Tests\TenantTestCase;
+
+class AuthenticatedSessionControllerTest extends TenantTestCase
+{
+    public function test_login_screen_can_be_rendered(): void
+    {
+        $response = $this->get(route('office.login'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page->component('auth/Login'));
+    }
+
+    public function test_users_can_authenticate_using_the_login_screen(): void
+    {
+        $user = PrivateUserFactory::new()->create([
+            'username' => 'jdoe',
+            'password' => bcrypt('password'),
+        ]);
+
+        $response = $this->post(route('office.login.store'), [
+            'username' => 'jdoe',
+            'password' => 'password',
+        ]);
+
+        $this->assertTrue(Auth::guard('private')->check());
+        $this->assertTrue(Auth::guard('private')->user()->is($user));
+        $response->assertRedirect(route('office.root'));
+    }
+
+    public function test_users_can_not_authenticate_with_invalid_password(): void
+    {
+        PrivateUserFactory::new()->create([
+            'username' => 'jdoe',
+            'password' => bcrypt('password'),
+        ]);
+
+        $response = $this->post(route('office.login.store'), [
+            'username' => 'jdoe',
+            'password' => 'wrong-password',
+        ]);
+
+        $this->assertGuest('private');
+        $response->assertRedirect();
+        $response->assertSessionHas('office.error');
+    }
+
+    public function test_users_can_logout(): void
+    {
+        $user = PrivateUserFactory::new()->create();
+
+        $response = $this->actingAs($user, 'private')
+            ->post(route('office.logout'));
+
+        $this->assertGuest('private');
+        $response->assertRedirect(route('office.login'));
+    }
+}

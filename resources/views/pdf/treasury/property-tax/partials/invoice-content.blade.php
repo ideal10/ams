@@ -1,6 +1,6 @@
 @php
-    use App\Private\Helpers\Treasury\AssessmentLiquidationTable;
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
+    use App\Office\Support\Money\MoneyFactory;
     use Milon\Barcode\Facades\DNS1DFacade;
 
     // v0.1 pagination: 27 vigencia rows per page, stubs fit under a table of <= 7 rows.

@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
+use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use Illuminate\Console\Command;
 use Illuminate\Database\ConnectionInterface;
 use Throwable;

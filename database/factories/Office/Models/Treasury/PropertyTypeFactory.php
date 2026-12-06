@@ -1,0 +1,27 @@
+<?php
+
+namespace Database\Factories\Office\Models\Treasury;
+
+use App\Office\Models\Treasury\PropertyType;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends Factory<PropertyType>
+ */
+class PropertyTypeFactory extends Factory
+{
+    protected $model = PropertyType::class;
+
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'name' => $this->faker->unique()->lastName(),
+            'code' => $this->faker->unique()->numberBetween(0, 99),
+        ];
+    }
+}

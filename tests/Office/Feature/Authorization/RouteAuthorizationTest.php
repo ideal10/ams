@@ -1,0 +1,89 @@
+<?php
+
+namespace Tests\Office\Feature\Authorization;
+
+use App\Office\Enums\Authorization\Permission;
+use App\Office\Enums\Authorization\RoleName;
+use App\Office\Models\PrivateUser;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TenantTestCase;
+
+class RouteAuthorizationTest extends TenantTestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: Permission}>
+     */
+    public static function representativeRoutes(): array
+    {
+        return [
+            'treasury index' => ['office.treasury.index', Permission::InvoicesView],
+            'human resources index' => ['office.human_resources.index', Permission::PayrollSheetsView],
+            'administration index' => ['office.administration.index', Permission::ActivityLogView],
+            'fiscal units' => ['office.treasury.fiscal_units.index', Permission::FiscalUnitsView],
+            'interest rates' => ['office.treasury.interest_rates.index', Permission::InterestRatesView],
+            'properties' => ['office.treasury.properties.index', Permission::PropertiesView],
+            'invoices' => ['office.treasury.invoices.index', Permission::InvoicesView],
+            'account statements' => ['office.treasury.account_statements.index', Permission::AccountStatementsView],
+            'agreements' => ['office.treasury.agreements.index', Permission::AgreementsView],
+            'agreement installment payments' => ['office.treasury.agreement_installment_payments.index', Permission::AgreementInstallmentPaymentsView],
+            'persuasive generations' => ['office.treasury.persuasive_invoice_generations.index', Permission::PersuasiveInvoiceGenerationsView],
+            'statutes' => ['office.treasury.property_tax_settings.statutes.index', Permission::StatutesView],
+            'payroll sheets' => ['office.payroll_sheets.index', Permission::PayrollSheetsView],
+        ];
+    }
+
+    #[DataProvider('representativeRoutes')]
+    public function test_user_without_permission_gets_forbidden(string $routeName, Permission $permission): void
+    {
+        $user = PrivateUser::factory()->withoutRoles()->create();
+
+        $this->actingAs($user, 'private')->get(route($routeName))->assertForbidden();
+    }
+
+    #[DataProvider('representativeRoutes')]
+    public function test_user_with_permission_is_not_forbidden(string $routeName, Permission $permission): void
+    {
+        $user = PrivateUser::factory()->withPermissions($permission)->create();
+
+        $this->assertNotSame(403, $this->actingAs($user, 'private')->get(route($routeName))->getStatusCode());
+    }
+
+    public function test_write_routes_need_their_own_permission(): void
+    {
+        $viewer = PrivateUser::factory()->withPermissions(Permission::FiscalUnitsView)->create();
+
+        $this->actingAs($viewer, 'private')
+            ->post(route('office.treasury.fiscal_units.store'), [])
+            ->assertForbidden();
+    }
+
+    public function test_super_admin_can_reach_every_representative_route(): void
+    {
+        $user = PrivateUser::factory()->create();
+
+        foreach (self::representativeRoutes() as [$routeName]) {
+            $this->assertNotSame(403, $this->actingAs($user, 'private')->get(route($routeName))->getStatusCode(), $routeName);
+        }
+    }
+
+    public function test_role_limits_access_to_its_permissions(): void
+    {
+        $clerk = PrivateUser::factory()->withRole(RoleName::BillingClerk)->create();
+
+        $this->actingAs($clerk, 'private');
+
+        $this->assertNotSame(403, $this->get(route('office.treasury.invoices.index'))->getStatusCode());
+        $this->get(route('office.treasury.property_tax_settings.statutes.index'))->assertForbidden();
+    }
+
+    public function test_permission_cache_key_follows_the_active_tenant(): void
+    {
+        $this->assertSame('spatie.permission.cache.'.$this->tenantId, config('permission.cache.key'));
+
+        tenancy()->end();
+
+        $this->assertSame('spatie.permission.cache', config('permission.cache.key'));
+
+        tenancy()->initialize($this->tenant);
+    }
+}

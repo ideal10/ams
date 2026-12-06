@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
-import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
+import { download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { Property } from '@/private/types/treasury/Property';

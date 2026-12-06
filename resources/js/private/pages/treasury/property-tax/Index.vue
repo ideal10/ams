@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
-import { index as propertyTypesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTypeController';
-import { index as interestRatesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/InterestRateController';
-import { index as interestDiscountsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
-import { index as incentiveDiscountsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
-import { index as statutesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
-import { index as conceptsIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { index as propertyTypesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTypeController';
+import { index as interestRatesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/InterestRateController';
+import { index as interestDiscountsIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
+import { index as incentiveDiscountsIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
+import { index as statutesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { index as conceptsIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
 </script>
 
 <template>

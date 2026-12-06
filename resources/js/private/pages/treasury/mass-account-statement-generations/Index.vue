@@ -5,7 +5,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobStateBadge.vue';
-import { create, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
+import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxMassAccountStatementGeneration } from '@/private/types/treasury/PropertyTaxMassAccountStatementGeneration';

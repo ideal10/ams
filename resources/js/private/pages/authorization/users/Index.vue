@@ -4,7 +4,7 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import { usePermissions } from '@/private/composables/usePermissions';
-import { update } from '@/actions/App/Private/Http/Controllers/Authorization/StaffUserController';
+import { update } from '@/actions/App/Office/Http/Controllers/Authorization/StaffUserController';
 import type { StaffUserRow, RoleOption } from '@/private/types/Authorization';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 

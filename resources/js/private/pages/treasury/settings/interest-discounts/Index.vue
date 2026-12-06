@@ -8,7 +8,7 @@ import ResourceFilters from '@/private/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { create, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
+import { create, activeToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInterestDiscount } from '@/private/types/treasury/settings/PropertyTaxInterestDiscount';
 

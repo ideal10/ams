@@ -5,7 +5,7 @@ import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptRateController';
+import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptRateController';
 import { filterTypeLabels, buildFilterDetail } from '@/private/formatting/propertyTaxModifiers';
 import type { PropertyTaxConcept } from '@/private/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxConceptRate } from '@/private/types/treasury/settings/PropertyTaxConceptRate';

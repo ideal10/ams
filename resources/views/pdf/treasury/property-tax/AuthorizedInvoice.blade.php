@@ -1,6 +1,6 @@
 @php
-    use App\Private\Helpers\Treasury\AssessmentLiquidationTable;
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
+    use App\Office\Support\Money\MoneyFactory;
     use Milon\Barcode\Facades\DNS1DFacade;
 
     $assessments = $authorizedInvoice->assessments->sortByDesc('fiscal_year')->values();

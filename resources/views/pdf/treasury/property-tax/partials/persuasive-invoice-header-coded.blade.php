@@ -1,6 +1,6 @@
 {{--
     Persuasive invoice header — "coded header" variant
-    (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::CODED_HEADER).
+    (App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::CODED_HEADER).
 
     Structurally ported from v0.1's tenant-specific "factura_persuasiva-1"
     layout: a 2-row document-control header box next to the logo/entity
@@ -8,7 +8,7 @@
     AMS has no native document-control-code concept to fill them with.
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
+    - \App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
     - string|null $tenant_logo_data_uri
 --}}
 <table class="header-table header-table-coded">

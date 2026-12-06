@@ -9,7 +9,7 @@ import DateInput from '@/private/components/forms/inputs/DateInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
 import { formatDate } from '@/private/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { Property } from '@/private/types/treasury/Property';

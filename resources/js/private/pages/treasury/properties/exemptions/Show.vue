@@ -6,7 +6,7 @@ import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import SettlementAssessmentsTable from '@/private/pages/treasury/properties/pieces/SettlementAssessmentsTable.vue';
-import { download, downloadDocument, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ExemptionController';
+import { download, downloadDocument, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import { exemptionKindLabels, type PropertyTaxExemption } from '@/private/types/treasury/PropertyTaxExemption';

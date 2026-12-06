@@ -10,7 +10,7 @@ import BackgroundJobStateBadge from '@/private/components/status/BackgroundJobSt
 import { formatDate } from '@/private/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
-import { downloadBundle, downloadXlsx, destroy, generateDocuments, index, regenerate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import { downloadBundle, downloadXlsx, destroy, generateDocuments, index, regenerate } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 
 const { generation, property_types, mass_generation_enabled } = defineProps<{
     generation: PersuasiveInvoiceGeneration;

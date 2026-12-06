@@ -4,7 +4,7 @@ namespace Tests\Public\Unit;
 
 use App\Contracts\HasPiiFields;
 use App\Enums\PiiMaskType;
-use App\Private\Models\Treasury\PropertyOwner;
+use App\Office\Models\Treasury\PropertyOwner;
 use App\Services\PiiRedactor;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\TestCase;

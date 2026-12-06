@@ -1,8 +1,8 @@
 <?php
 
-use App\Private\Enums\HumanResources\PayrollSheetFormat;
-use App\Private\Http\Controllers\HumanResources\PayrollSheetController;
-use App\Private\Http\Controllers\ModuleIndexController;
+use App\Office\Enums\HumanResources\PayrollSheetFormat;
+use App\Office\Http\Controllers\HumanResources\PayrollSheetController;
+use App\Office\Http\Controllers\ModuleIndexController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('human_resources')->group(function () {

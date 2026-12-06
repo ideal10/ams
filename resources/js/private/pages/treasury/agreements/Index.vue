@@ -13,8 +13,8 @@ import { formatDate } from '@/private/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/private/types/treasury/PropertyTaxAgreement';
-import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { exportMethod as exportAgreements, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { exportMethod as exportAgreements, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
 
 defineProps<{
     agreements: LengthAwarePaginator<PropertyTaxAgreement>;
@@ -26,7 +26,7 @@ const exportUrl = computed(() => exportAgreements({
     query: { search: state.value.search, status: state.value.status, from: state.value.from, to: state.value.to },
 }).url);
 
-const subRoutePrefix = 'private.treasury.properties.agreements';
+const subRoutePrefix = 'office.treasury.properties.agreements';
 
 const { can } = usePermissions();
 </script>

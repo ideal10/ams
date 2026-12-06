@@ -5,7 +5,7 @@ import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceTemplateSettingController';
+import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceTemplateSettingController';
 
 type TemplateOption = { value: string; label: string };
 

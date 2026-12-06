@@ -6,7 +6,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import RowActions from '@/private/components/tables/RowActions.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
-import { create, edit, destroy } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptRateFilterController';
+import { create, edit, destroy } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptRateFilterController';
 import { PropertyTaxConceptRateFilterType } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilterType';
 import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';
 

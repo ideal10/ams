@@ -5,7 +5,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PropertyComponent from '@/private/pages/treasury/properties/pieces/PropertyComponent.vue';
 import AssessmentLiquidationTable from '@/private/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate } from '@/private/formatting';
 import type { PropertyTaxModifierLookups } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';

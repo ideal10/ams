@@ -25,11 +25,11 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\Agreement;
-use App\Private\Models\Treasury\PropertyTax\AgreementPayment;
-use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Private\Support\Money\MoneyFactory;
+use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Agreement;
+use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;

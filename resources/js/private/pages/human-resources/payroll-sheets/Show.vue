@@ -4,7 +4,7 @@ import Layout from '@/private/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
-import { index, destroy } from '@/actions/App/Private/Http/Controllers/HumanResources/PayrollSheetController';
+import { index, destroy } from '@/actions/App/Office/Http/Controllers/HumanResources/PayrollSheetController';
 import { formatDatetime, formatMonth, formatFloat } from '@/private/formatting';
 import type { PayrollSheet } from '@/private/types/human-resources/PayrollSheet';
 

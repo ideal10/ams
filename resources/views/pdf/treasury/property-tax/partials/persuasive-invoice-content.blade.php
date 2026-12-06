@@ -5,20 +5,20 @@
     lives, instead of three divergent copies.
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
-    - \App\Private\Models\Treasury\Property $property
-    - \App\Private\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
-    - \App\Private\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings (its legal texts fill the three legal paragraphs)
-    - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate|null $template (defaults to the tenant's configured template)
+    - \App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
+    - \App\Office\Models\Treasury\Property $property
+    - \App\Office\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
+    - \App\Office\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
+    - \App\Office\Models\Treasury\PropertyTax\DocumentSetting $documentSettings (its legal texts fill the three legal paragraphs)
+    - \App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate|null $template (defaults to the tenant's configured template)
     - bool $in_bundle (suppresses the fixed page footer, mirrors invoice-content.blade.php)
 --}}
 @php
-    use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
-    use App\Private\Helpers\Treasury\TreasuryLogoHelper;
-    use App\Private\Helpers\Treasury\TreasurySignatureHelper;
-    use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
+    use App\Office\Helpers\Treasury\TreasuryLogoHelper;
+    use App\Office\Helpers\Treasury\TreasurySignatureHelper;
+    use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
+    use App\Office\Support\Money\MoneyFactory;
     use Illuminate\Support\Number;
 
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;

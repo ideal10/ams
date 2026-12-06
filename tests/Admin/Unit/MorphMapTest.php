@@ -3,7 +3,7 @@
 namespace Tests\Admin\Unit;
 
 use App\Models\AdminUser;
-use App\Private\Models\PrivateUser;
+use App\Office\Models\PrivateUser;
 use App\Providers\AppServiceProvider;
 use App\Public\Models\PublicUser;
 use Illuminate\Database\ClassMorphViolationException;

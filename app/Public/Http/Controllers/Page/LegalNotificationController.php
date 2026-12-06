@@ -3,9 +3,9 @@
 namespace App\Public\Http\Controllers\Page;
 
 use App\Http\Controllers\Controller;
-use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
-use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
+use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
+use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;

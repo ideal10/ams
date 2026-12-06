@@ -7,7 +7,7 @@ import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
 import type { PropertyTaxStatute } from '@/private/types/treasury/settings/PropertyTaxStatute';
 
 const props = defineProps<{ statute: PropertyTaxStatute }>();

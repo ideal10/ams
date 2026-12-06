@@ -7,7 +7,7 @@ use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
-use App\Private\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
+use App\Office\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
 use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Application;
@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('admin.login');
             }
             if (str_starts_with($request->path(), 'private')) {
-                return route('private.login');
+                return route('office.login');
             }
 
             return route('public.login');
@@ -73,13 +73,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Private
 
-        $middleware->appendToGroup('private.api', [
+        $middleware->appendToGroup('office.api', [
             'api',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
         ]);
 
-        $middleware->appendToGroup('private.web', [
+        $middleware->appendToGroup('office.web', [
             'web',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
@@ -129,12 +129,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Private
 
-            Route::middleware('private.api')
-                ->name('private.api.')->prefix('private/api')
+            Route::middleware('office.api')
+                ->name('office.api.')->prefix('private/api')
                 ->group(__DIR__.'/../routes/private/api.php');
 
-            Route::middleware('private.web')
-                ->name('private.')->prefix('private')
+            Route::middleware('office.web')
+                ->name('office.')->prefix('private')
                 ->group(__DIR__.'/../routes/private/web.php');
 
             // Public
@@ -171,7 +171,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->header('X-Inertia')) {
                 $prefix = match (true) {
                     str_starts_with($routeName, 'admin.') => 'admin.',
-                    str_starts_with($routeName, 'private.') => 'private.',
+                    str_starts_with($routeName, 'office.') => 'office.',
                     default => 'public.',
                 };
 

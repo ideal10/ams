@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import PropertyResultCard from '@/private/components/property/PropertyResultCard.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { index, show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
+import { index, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/private/types/treasury/Property';
 import Alert from '@/shared/components/Alert.vue';

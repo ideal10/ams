@@ -575,7 +575,7 @@ bridge_check_ams_to_financiero() { # slug
     out=$(dc exec -T -u sail -e T_DOMAIN="$1" laravel.test php artisan tinker --execute '
         try {
             tenancy()->initialize(App\Models\Tenant::whereRelation("domains", "domain", getenv("T_DOMAIN"))->firstOrFail());
-            echo "RESULT:" . json_encode((new App\Private\Services\Financiero\FinancieroApiClient)->get("/health"));
+            echo "RESULT:" . json_encode((new App\Office\Services\Financiero\FinancieroApiClient)->get("/health"));
         } catch (Throwable $e) { echo "RESULT:error " . $e->getMessage(); }' 2>&1) || true
     if [[ "$out" == *'RESULT:{'* && "$out" == *'"ok"'* ]]; then ui_ok "AMS -> Financiero   200 (FinancieroApiClient /health)"; return 0; fi
     ui_err "AMS -> Financiero   $(printf '%s' "$out" | sed -n 's/.*RESULT:\(.*\)/\1/p' | head -c 300)"

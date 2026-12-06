@@ -12,8 +12,8 @@ import { formatDate } from '@/private/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAuthorizedInvoice } from '@/private/types/treasury/PropertyTaxAuthorizedInvoice';
-import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
 
 defineProps<{
     authorizedInvoices: LengthAwarePaginator<PropertyTaxAuthorizedInvoice>;
@@ -21,7 +21,7 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'private.treasury.properties.authorized_invoices';
+const subRoutePrefix = 'office.treasury.properties.authorized_invoices';
 
 const { can } = usePermissions();
 </script>

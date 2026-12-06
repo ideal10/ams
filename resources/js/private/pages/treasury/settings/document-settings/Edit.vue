@@ -11,7 +11,7 @@ import TextareaInput from '@/private/components/forms/inputs/TextareaInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import type { SelectOption } from '@/private/components/forms/inputs/SelectInput.vue';
-import { preview, update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/DocumentSettingController';
+import { preview, update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/DocumentSettingController';
 
 type LegalTextField = 'legal_basis_text' | 'appeal_text' | 'notification_text';
 

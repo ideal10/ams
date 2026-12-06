@@ -2,7 +2,7 @@
 
 return [
 
-    'private' => [
+    'office' => [
         'treasury' => [
             'no_applicable_interest_rate' => 'No se encontró una tasa de interés aplicable para el mes :month del año :year.',
             'no_applicable_statute' => 'No se encontró un estatuto aplicable para la vigencia fiscal :fiscal_year.',

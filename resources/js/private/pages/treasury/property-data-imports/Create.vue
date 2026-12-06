@@ -5,7 +5,7 @@ import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyDataImportResultController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyDataImportResultController';
 
 const { types } = defineProps<{
     types: { value: string; label: string }[];

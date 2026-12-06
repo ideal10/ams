@@ -2,18 +2,18 @@
 
 namespace Tests\Public\Feature;
 
-use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
-use App\Private\Models\Treasury\InterestRate;
-use App\Private\Models\Treasury\Property;
-use App\Private\Models\Treasury\PropertyTax\Concept;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
-use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
+use App\Office\Models\Treasury\InterestRate;
+use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concept;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
+use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
-use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
+use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Tests\TenantTestCase;
 
 class LegalNotificationTest extends TenantTestCase

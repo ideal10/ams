@@ -7,8 +7,8 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import { formatCurrency } from '@/private/formatting';
-import { create as createInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
+import { create as createInvoice } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import type { Property } from '@/private/types/treasury/Property';
 
 const { property } = defineProps<{

@@ -6,7 +6,7 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
 import OutstandingYearsSelector from '@/private/components/property/OutstandingYearsSelector.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ExemptionController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
 import type { Property } from '@/private/types/treasury/Property';
 import type { OutstandingYear } from '@/private/types/treasury/OutstandingYear';
 import type { PropertyTaxExemptionKind } from '@/private/types/treasury/PropertyTaxExemption';

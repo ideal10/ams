@@ -6,7 +6,7 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import NumberInput from '@/private/components/forms/inputs/NumberInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
 
 const props = defineProps<{
     typeLabels: Record<string, string>;

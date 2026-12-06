@@ -12,8 +12,8 @@ import { formatDate, formatCurrency, formatMainOwner } from '@/private/formattin
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
 import type { Property } from '@/private/types/treasury/Property';
-import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 
 type InvoiceWithProperty = PropertyTaxInvoice & { property?: Property };
 
@@ -23,7 +23,7 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'private.treasury.properties.invoices';
+const subRoutePrefix = 'office.treasury.properties.invoices';
 
 const { can } = usePermissions();
 </script>

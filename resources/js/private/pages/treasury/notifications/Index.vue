@@ -7,7 +7,7 @@ import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { useTableState } from '@/private/composables/useTableState';
 import { formatDate, formatCurrency } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import { download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import { download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 
 interface NotificationInvoice {
     id: string;

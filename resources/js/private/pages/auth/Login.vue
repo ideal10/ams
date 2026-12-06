@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { store as loginStore } from '@/actions/App/Private/Http/Controllers/Auth/AuthenticatedSessionController';
+import { store as loginStore } from '@/actions/App/Office/Http/Controllers/Auth/AuthenticatedSessionController';
 import Copyright from '@/shared/components/Copyright.vue';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
 import type { LoginForm } from '@/private/types/models/PrivateUser';

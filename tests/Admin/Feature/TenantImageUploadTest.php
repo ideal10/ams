@@ -4,8 +4,8 @@ namespace Tests\Admin\Feature;
 
 use App\Models\AdminUser;
 use App\Models\Tenant;
-use App\Private\Helpers\Treasury\TreasuryLogoHelper;
-use App\Private\Helpers\Treasury\TreasurySignatureHelper;
+use App\Office\Helpers\Treasury\TreasuryLogoHelper;
+use App\Office\Helpers\Treasury\TreasurySignatureHelper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;

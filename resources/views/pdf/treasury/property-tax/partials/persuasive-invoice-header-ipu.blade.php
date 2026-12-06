@@ -1,6 +1,6 @@
 {{--
     Persuasive invoice page header — "IPU billing system" variant
-    (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM).
+    (App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM).
 
     A fixed element repeated on every page. The emblem artwork and the
     document-control codes are part of the municipality's approved format

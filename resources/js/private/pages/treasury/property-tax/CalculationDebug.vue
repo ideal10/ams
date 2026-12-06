@@ -2,7 +2,7 @@
 import { reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
-import { show } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/CalculationDebugController';
+import { show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/CalculationDebugController';
 
 type Json = Record<string, any>;
 

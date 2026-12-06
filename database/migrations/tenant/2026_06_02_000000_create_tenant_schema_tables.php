@@ -1,8 +1,8 @@
 <?php
 
-use App\Private\Models\Treasury\FiscalUnit;
-use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Private\Models\Treasury\PropertyType;
+use App\Office\Models\Treasury\FiscalUnit;
+use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
+use App\Office\Models\Treasury\PropertyType;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

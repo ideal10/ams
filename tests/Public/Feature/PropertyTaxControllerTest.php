@@ -2,17 +2,17 @@
 
 namespace Tests\Public\Feature;
 
-use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
-use App\Private\Models\Treasury\InterestRate;
-use App\Private\Models\Treasury\PropertyTax\AccountStatement;
-use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Private\Models\Treasury\PropertyTax\Concept;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\PropertyTaxCalculationService;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Models\Treasury\InterestRate;
+use App\Office\Models\Treasury\PropertyTax\AccountStatement;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\Concept;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\PropertyTaxCalculationService;
+use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
-use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Tests\TenantTestCase;
 
 class PropertyTaxControllerTest extends TenantTestCase
@@ -235,7 +235,7 @@ class PropertyTaxControllerTest extends TenantTestCase
 
         $this->mock(PropertyTaxCalculationService::class)
             ->shouldReceive('calculate')
-            ->andThrow(new PropertyTaxCalculationException('exceptions.private.treasury.no_applicable_interest_rate'));
+            ->andThrow(new PropertyTaxCalculationException('exceptions.office.treasury.no_applicable_interest_rate'));
 
         $response = $this->get(route('public.property-tax.show', ['property' => $property->id], false));
 

@@ -4,7 +4,7 @@ import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ConfirmAction from '@/private/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
-import { download, trashedToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
+import { download, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import { formatDate } from '@/private/formatting';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxClearanceCertificate } from '@/private/types/treasury/PropertyTaxClearanceCertificate';

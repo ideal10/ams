@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/Default.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
-import { index } from '@/actions/App/Private/Http/Controllers/Audit/ActivityLogController';
+import { index } from '@/actions/App/Office/Http/Controllers/Audit/ActivityLogController';
 import type { ActivityLogFilters, ActivityLogOptions, ActivityRow } from '@/private/types/AuditLog';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 

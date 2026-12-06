@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Private\Models\PrivateUser;
+use App\Office\Models\PrivateUser;
 use App\Public\Models\PublicUser;
 use Illuminate\Database\Seeder;
 

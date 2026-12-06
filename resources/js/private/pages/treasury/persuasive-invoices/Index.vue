@@ -11,8 +11,8 @@ import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { formatCurrency, formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoice } from '@/private/types/treasury/PersuasiveInvoice';
-import { index as propertiesIndex } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
-import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 
 defineProps<{
     persuasiveInvoices: LengthAwarePaginator<PersuasiveInvoice>;
@@ -22,7 +22,7 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'private.treasury.properties.persuasive_invoices';
+const subRoutePrefix = 'office.treasury.properties.persuasive_invoices';
 
 const { can } = usePermissions();
 </script>

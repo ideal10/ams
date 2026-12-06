@@ -1,6 +1,6 @@
 {{--
     Page geometry and styles for the "IPU billing system" persuasive invoice
-    variant (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM),
+    variant (App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM),
     ported from the municipality's "MODELO FACTURA IPU" Word format.
 
     Letter paper; the document-control header and the sign-off/address footer

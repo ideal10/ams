@@ -5,8 +5,8 @@
     inside a per-invoice wrapper) and exactly once per document.
 
     Parameters:
-    - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting|null $documentSettings
+    - \App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
+    - \App\Office\Models\Treasury\PropertyTax\DocumentSetting|null $documentSettings
 --}}
 @php
     $imageDataUri = static function (string $file): ?string {
@@ -20,5 +20,5 @@
     'header_right_data_uri' => $imageDataUri('header-right.jpg'),
 ])
 @include($template->footerPartial(), [
-    'documentSettings' => $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting,
+    'documentSettings' => $documentSettings ?? new \App\Office\Models\Treasury\PropertyTax\DocumentSetting,
 ])

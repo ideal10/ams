@@ -5,7 +5,7 @@ import PropertyTax from '@/private/layouts/PropertyTax.vue';
 import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
-import { update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
+import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
 import type { EconomicDestination } from '@/private/types/treasury/settings/EconomicDestination';
 
 const props = defineProps<{ economicDestination: EconomicDestination }>();

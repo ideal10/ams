@@ -1,9 +1,9 @@
 <?php
 
-use App\Private\Http\Controllers\ModuleIndexController;
-use App\Private\Http\Controllers\Treasury;
-use App\Private\Http\Controllers\Treasury\PropertyTax;
-use App\Private\Http\Middleware\EnsurePersuasiveInvoiceGenerationMode;
+use App\Office\Http\Controllers\ModuleIndexController;
+use App\Office\Http\Controllers\Treasury;
+use App\Office\Http\Controllers\Treasury\PropertyTax;
+use App\Office\Http\Middleware\EnsurePersuasiveInvoiceGenerationMode;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -15,7 +15,7 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('/', ModuleIndexController::class)->name('index');
 
         // Financiero's "Importar Información IGAC" and "Actualizar Resol. IGAC" menu entries embed this path.
-        Route::get('predial_igac_updates', fn () => to_route('private.treasury.property_data_imports.index'))
+        Route::get('predial_igac_updates', fn () => to_route('office.treasury.property_data_imports.index'))
             ->name('predial_igac_updates.index');
 
         Route::resource('fiscal_units', Treasury\FiscalUnitController::class)
@@ -52,7 +52,7 @@ Route::name('treasury.')->prefix('treasury')
             ->name('properties.owners.main_toggle');
 
         // Financiero's "Actualización IGAC" menu embeds this URL.
-        Route::get('update_igac', fn () => to_route('private.treasury.property_mutations.index'))
+        Route::get('update_igac', fn () => to_route('office.treasury.property_mutations.index'))
             ->name('update_igac.index');
         Route::get('property_mutations/lookup', [Treasury\PropertyMutationController::class, 'lookup'])
             ->name('property_mutations.lookup');

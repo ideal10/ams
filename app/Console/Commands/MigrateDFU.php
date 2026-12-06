@@ -32,16 +32,16 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Callables\Treasury\PropertyTax\ConceptCapCallables;
-use App\Private\Enums\Authorization\RoleName;
-use App\Private\Enums\Treasury\PropertyTax\ExemptionKind;
-use App\Private\Models\PrivateUser;
-use App\Private\Models\Treasury\PropertyTax\Assessment;
-use App\Private\Models\Treasury\PropertyTax\Exemption;
-use App\Private\Models\Treasury\PropertyTax\Forgiveness;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\PropertyTaxDueDateResolver;
-use App\Private\Support\Treasury\LegacyTimestamps;
+use App\Office\Callables\Treasury\PropertyTax\ConceptCapCallables;
+use App\Office\Enums\Authorization\RoleName;
+use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
+use App\Office\Models\PrivateUser;
+use App\Office\Models\Treasury\PropertyTax\Assessment;
+use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\PropertyTaxDueDateResolver;
+use App\Office\Support\Treasury\LegacyTimestamps;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;

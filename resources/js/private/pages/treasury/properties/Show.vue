@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PropertyComponent from '@/private/pages/treasury/properties/pieces/PropertyComponent.vue';
-import { index, download } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
+import { index, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/private/types/treasury/PropertyOwner';

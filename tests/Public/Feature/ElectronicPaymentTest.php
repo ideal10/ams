@@ -4,19 +4,19 @@ namespace Tests\Public\Feature;
 
 use App\Models\ElectronicPaymentSetting;
 use App\Events\ElectronicPaymentStatusUpdated;
-use App\Private\Enums\Treasury\TransactionStatus;
-use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
-use App\Private\Http\Controllers\Api\EcollectWebhookController;
-use App\Private\Http\Controllers\Api\WompiWebhookController;
-use App\Private\Models\Treasury\ElectronicPayment;
-use App\Private\Models\Treasury\InterestRate;
-use App\Private\Models\Treasury\PropertyTax\Concept;
-use App\Private\Models\Treasury\PropertyTax\Invoice;
-use App\Private\Models\Treasury\PropertyTax\Statute;
-use App\Private\Services\Treasury\EcollectElectronicPaymentService;
-use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Http\Controllers\Api\EcollectWebhookController;
+use App\Office\Http\Controllers\Api\WompiWebhookController;
+use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\InterestRate;
+use App\Office\Models\Treasury\PropertyTax\Concept;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\EcollectElectronicPaymentService;
+use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Public\Http\Controllers\Page\ElectronicPaymentController;
-use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -336,7 +336,7 @@ class ElectronicPaymentTest extends TenantTestCase
             ->shouldReceive('findPendingInvoiceOverlappingYears')
             ->andReturn(null)
             ->shouldReceive('generateAndPersistInvoiceForProperty')
-            ->andThrow(new PropertyTaxCalculationException('exceptions.private.treasury.no_applicable_interest_rate'));
+            ->andThrow(new PropertyTaxCalculationException('exceptions.office.treasury.no_applicable_interest_rate'));
 
         $controller = app(ElectronicPaymentController::class);
         $response = $controller->initiate($request, $property);

@@ -3,7 +3,7 @@ import { useForm, usePage } from '@inertiajs/vue3';
 import Layout from '@/private/layouts/PropertyTax.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
 import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';

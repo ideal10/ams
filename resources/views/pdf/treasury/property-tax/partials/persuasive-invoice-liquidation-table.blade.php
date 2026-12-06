@@ -15,11 +15,11 @@
 
     Parameters:
     - \Illuminate\Support\Collection $assessments
-    - \App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
+    - \App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
     - int $grand_total
 --}}
 @php
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Support\Money\MoneyFactory;
 @endphp
 <table class="body-table">
     <tr>
@@ -54,7 +54,7 @@
                 <td class="fs-s-1 text-center">{{ $assessment->fiscal_year }}</td>
                 <td class="fs-s-1 text-center">PREDIAL</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? MoneyFactory::zero()), 0, thousands_separator: '.') }}</td>
-                <td class="fs-s-1 text-center">{{ \App\Private\Support\Treasury\PropertyTax\PropertyRateDisplay::forDetail($propertyDetail, $assessment->record) }}</td>
+                <td class="fs-s-1 text-center">{{ \App\Office\Support\Treasury\PropertyTax\PropertyRateDisplay::forDetail($propertyDetail, $assessment->record) }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($grossPredial), 0, thousands_separator: '.') }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($propertyDetail?->interest ?? MoneyFactory::zero()), 0, thousands_separator: '.') }}</td>
                 <td class="fs-s-1" style="white-space: nowrap;">${{ number_format(MoneyFactory::toWholeUnitDecimalString($sobretasa), 0, thousands_separator: '.') }}</td>

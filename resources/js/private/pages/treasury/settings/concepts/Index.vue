@@ -9,7 +9,7 @@ import RowActions from '@/private/components/tables/RowActions.vue';
 import ActiveToggle from '@/private/components/status/ActiveToggle.vue';
 import FilterField from '@/private/components/filters/FilterField.vue';
 import { useTableState } from '@/private/composables/useTableState';
-import { create, edit, destroy, activeToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptController';
+import { create, edit, destroy, activeToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatFloat } from '@/private/formatting';
 import { buildRatePeriodDetail, rateSettingTypeLabels } from '@/private/formatting/propertyTaxModifiers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';

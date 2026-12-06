@@ -7,7 +7,7 @@ import FormSection from '@/private/components/forms/FormSection.vue';
 import FormField from '@/private/components/forms/FormField.vue';
 import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/ConceptRateFilterController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptRateFilterController';
 import { PropertyTaxConceptRateFilterType } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilterType';
 
 const props = defineProps<{

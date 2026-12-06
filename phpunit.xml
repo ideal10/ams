@@ -12,11 +12,11 @@
             <directory>tests/Admin/Feature</directory>
         </testsuite>
 
-        <testsuite name="Private-Unit">
-            <directory>tests/Private/Unit</directory>
+        <testsuite name="Office-Unit">
+            <directory>tests/Office/Unit</directory>
         </testsuite>
-        <testsuite name="Private-Feature">
-            <directory>tests/Private/Feature</directory>
+        <testsuite name="Office-Feature">
+            <directory>tests/Office/Feature</directory>
         </testsuite>
 
         <testsuite name="Public-Unit">

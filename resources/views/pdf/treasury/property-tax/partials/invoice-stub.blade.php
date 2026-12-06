@@ -4,8 +4,8 @@
 
     Parameters:
     - string $copy_label       "Copia contribuyente" or "Copia banco".
-    - \App\Private\Models\Treasury\PropertyTax\Invoice $invoice
-    - \App\Private\Models\Treasury\Property $property
+    - \App\Office\Models\Treasury\PropertyTax\Invoice $invoice
+    - \App\Office\Models\Treasury\Property $property
     - string $billed_period    e.g. "2020 - 2026".
     - string|null $barcode_png Base64 PNG of the barcode, when available.
     - string|null $barcode_human

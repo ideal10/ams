@@ -1,5 +1,5 @@
 @php
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Support\Money\MoneyFactory;
 
     $money = fn ($value) => '$'.number_format((float) MoneyFactory::toWholeUnitDecimalString($value ?? MoneyFactory::zero()), 0, ',', '.');
     $processed_by_name = $document->creator?->name;

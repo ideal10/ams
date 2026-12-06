@@ -1,6 +1,6 @@
 <?php
 
-use App\Private\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Office\Http\Controllers\Auth\AuthenticatedSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');

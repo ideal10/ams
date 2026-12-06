@@ -1,6 +1,6 @@
 {{--
     Persuasive invoice body — "IPU billing system" variant
-    (App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM),
+    (App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM),
     ported from the municipality's "MODELO FACTURA IPU" Word format. Unlike
     the header-only variants it has its own legal text and its own
     liquidation table (surcharges and their interest in separate columns,
@@ -11,12 +11,12 @@
     the approved wording of this format and stay literal.
 
     Parameters:
-    - \App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
-    - \App\Private\Models\Treasury\Property $property
-    - \App\Private\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
-    - \App\Private\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
-    - \App\Private\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
-    - \App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
+    - \App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice $invoice
+    - \App\Office\Models\Treasury\Property $property
+    - \App\Office\Models\Treasury\PropertyRecord|null $latest_record (optional — falls back to $property->latest_record)
+    - \App\Office\Models\Treasury\PropertyOwner|null $main_owner (optional — falls back to $property->latest_main_owner)
+    - \App\Office\Models\Treasury\PropertyTax\DocumentSetting $documentSettings
+    - \App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate $template
     - bool $in_bundle (suppresses the annulled watermark and the fixed page header/footer, which the bundle emits once at body level)
 
     Every owner of the main owner's fiscal year is listed in the "SUJETO
@@ -25,8 +25,8 @@
     property has co-owners.
 --}}
 @php
-    use App\Private\Helpers\Treasury\TreasurySignatureHelper;
-    use App\Private\Support\Money\MoneyFactory;
+    use App\Office\Helpers\Treasury\TreasurySignatureHelper;
+    use App\Office\Support\Money\MoneyFactory;
 
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;
     $resolvedMainOwner = $main_owner ?? $property->latest_main_owner;
@@ -39,7 +39,7 @@
         ->unique('identification_number')
         ->values();
     $inBundle = $in_bundle ?? false;
-    $documentSettings = $documentSettings ?? new \App\Private\Models\Treasury\PropertyTax\DocumentSetting;
+    $documentSettings = $documentSettings ?? new \App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 
     $signatureDataUri = TreasurySignatureHelper::base64ForTenant();
 

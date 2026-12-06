@@ -3,10 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
-use App\Private\Enums\Treasury\TransactionStatus;
-use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
-use App\Private\Models\Treasury\ElectronicPayment;
-use App\Private\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use Illuminate\Console\Command;
 
 class ListUnpostedVouchers extends Command

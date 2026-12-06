@@ -8,7 +8,7 @@ import DateInput from '@/private/components/forms/inputs/DateInput.vue';
 import MoneyInput from '@/private/components/forms/inputs/MoneyInput.vue';
 import ResourceTable from '@/private/components/tables/ResourceTable.vue';
 import ErrorAlert from '@/private/components/state/ErrorAlert.vue';
-import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
 import { formatDate } from '@/private/formatting';
 import { installmentsMatchTotal, splitInstallments } from '@/private/formatting/agreementInstallments';
 import { formatCurrency } from '@/shared/formatting/numbers';

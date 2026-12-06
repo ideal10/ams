@@ -56,7 +56,7 @@ return [
         ],
 
         // Dedicated, isolated store for PhpSpreadsheet's cell collection cache
-        // (see App\Private\Support\SpreadsheetCellCache) — kept separate from
+        // (see App\Office\Support\SpreadsheetCellCache) — kept separate from
         // the general-purpose 'file' store since PhpSpreadsheet may call
         // clear() when disposing of a workbook, which would otherwise wipe
         // unrelated cached data.

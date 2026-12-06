@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Private\Authorization\PermissionCatalogSynchronizer;
+use App\Office\Authorization\PermissionCatalogSynchronizer;
 use Illuminate\Console\Command;
 use Stancl\Tenancy\Concerns\HasATenantsOption;
 use Stancl\Tenancy\Concerns\TenantAwareCommand;
