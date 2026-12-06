@@ -2,7 +2,8 @@
 
 namespace Database\Factories\Site\Models;
 
-use App\Site\Models\Entity;
+use App\Enums\EntityLinkKind;
+use App\Models\Entity;
 use App\Site\Models\EntityLink;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,6 +21,7 @@ class EntityLinkFactory extends Factory
     {
         return [
             'entity_id' => Entity::factory(),
+            'kind' => EntityLinkKind::Website,
             'name' => fake()->company(),
             'href' => fake()->url(),
         ];

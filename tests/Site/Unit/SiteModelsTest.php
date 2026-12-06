@@ -2,9 +2,10 @@
 
 namespace Tests\Site\Unit;
 
-use App\Admin\Models\AdminUser;
+use App\Enums\EntityLinkKind;
+use App\Models\AdminUser;
+use App\Models\Entity;
 use App\Site\Models\Client;
-use App\Site\Models\Entity;
 use App\Site\Models\EntityLink;
 use App\Site\Models\InterestLink;
 use App\Site\Models\ProductModule;
@@ -22,9 +23,11 @@ class SiteModelsTest extends TestCase
 
     public function test_central_schema_has_the_site_tables_and_admin_locale(): void
     {
-        foreach (['services', 'clients', 'entities', 'entity_links', 'product_modules', 'interest_links', 'support_phones', 'site_visits'] as $table) {
+        foreach (['services', 'clients', 'entity_links', 'product_modules', 'interest_links', 'support_phones', 'site_visits'] as $table) {
             $this->assertTrue(Schema::hasTable($table), $table);
         }
+
+        $this->assertTrue(Schema::hasColumn('entities', 'client_id'));
 
         $this->assertTrue(Schema::hasColumn('admin_users', 'locale'));
         $this->assertSame('es', AdminUser::factory()->create()->fresh()->locale);
@@ -32,7 +35,7 @@ class SiteModelsTest extends TestCase
 
     public function test_factories_create_every_model(): void
     {
-        foreach ([Service::class, Client::class, Entity::class, EntityLink::class, ProductModule::class, InterestLink::class, SupportPhone::class, SiteVisit::class] as $model) {
+        foreach ([Service::class, Client::class, EntityLink::class, ProductModule::class, InterestLink::class, SupportPhone::class, SiteVisit::class] as $model) {
             $this->assertTrue($model::factory()->create()->exists, $model);
         }
     }
@@ -46,14 +49,25 @@ class SiteModelsTest extends TestCase
         $this->assertSame([$first->id, $second->id], Service::ordered()->pluck('id')->all());
     }
 
-    public function test_slugs_are_generated_once_and_made_unique(): void
+    public function test_entity_product_links_are_ordered_and_typed(): void
     {
-        $a = Entity::factory()->create(['name' => 'Alcaldía de Ibagué']);
-        $b = Entity::factory()->create(['name' => 'Alcaldía de Ibagué']);
-        $a->update(['name' => 'Renombrada']);
+        $entity = Entity::factory()->create();
+        EntityLink::factory()->for($entity)->create(['name' => 'Segundo', 'order' => 2]);
+        EntityLink::factory()->for($entity)->create(['name' => 'Primero', 'order' => 1, 'kind' => EntityLinkKind::Financiero, 'href' => 'https://demo.ideal-10.com/x']);
 
-        $this->assertSame('alcaldia-de-ibague', $a->fresh()->slug);
-        $this->assertSame('alcaldia-de-ibague-2', $b->slug);
+        $this->assertSame(['Primero', 'Segundo'], $entity->links->pluck('name')->all());
+        $this->assertSame(EntityLinkKind::Financiero, $entity->links->first()->kind);
+        $this->assertSame('demo.ideal-10.com', $entity->links->first()->host());
+        $this->assertSame("Primero ({$entity->name})", $entity->links->first()->auditLabel());
+    }
+
+    public function test_entity_logo_prefers_its_own_branding_logo(): void
+    {
+        $client = Client::factory()->create(['img' => 'clients/a.svg']);
+
+        $this->assertStringEndsWith('entities/own.svg', Entity::factory()->create(['branding' => ['logo' => 'entities/own.svg'], 'client_id' => $client->id])->logo_url);
+        $this->assertSame('https://cdn.test/logo.png', Entity::factory()->create(['branding' => ['logo' => 'https://cdn.test/logo.png']])->logo_url);
+        $this->assertNull(Entity::factory()->create()->logo_url);
     }
 
     public function test_product_module_short_name_and_markdown(): void
@@ -78,9 +92,20 @@ class SiteModelsTest extends TestCase
         $client = Client::factory()->create();
         $entity = Entity::factory()->create(['client_id' => $client->id]);
 
+        $this->assertSame([$entity->name], $client->logoUsers());
+
         $client->delete();
 
         $this->assertNull($entity->fresh()->client_id);
+    }
+
+    public function test_deleting_an_entity_deletes_its_product_links(): void
+    {
+        $link = EntityLink::factory()->create();
+
+        $link->entity->delete();
+
+        $this->assertModelMissing($link);
     }
 
     public function test_support_phone_normalises_numbers_and_builds_links(): void

@@ -2,7 +2,7 @@
 
 namespace Tests\Site\Feature;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Site\Models\SiteVisit;
 use App\Site\Models\SupportPhone;
 use App\Site\Support\VisitTracker;

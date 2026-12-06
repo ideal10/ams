@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Central tables behind the marketing site and its admin (formerly the
- * standalone ideal-10.com app), plus the admin locale preference.
+ * standalone ideal-10.com app), plus the admin locale preference. Runs after
+ * entity-portals' `entities` table, which it extends with product links.
  */
 return new class extends Migration
 {
@@ -31,22 +32,20 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('entities', function (Blueprint $table) {
-            $table->id();
-            $table->string('slug')->unique();
-            $table->string('name');
-            $table->foreignId('client_id')->nullable()->constrained('clients')->nullOnDelete();
-            $table->string('logo')->nullable();
-            $table->timestamps();
+        // Directory entities are the ecosystem-wide `entities` table created by
+        // entity-portals; the site only adds the client logo they may reuse and
+        // the product links (Financiero, website, ...) shown in the directories.
+        Schema::table('entities', function (Blueprint $table) {
+            $table->foreignId('client_id')->nullable()->after('branding')->constrained('clients')->nullOnDelete();
         });
 
         Schema::create('entity_links', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('entity_id')->constrained('entities')->cascadeOnDelete();
+            $table->foreignUlid('entity_id')->constrained('entities')->cascadeOnDelete();
+            $table->string('kind', 20)->default('other');
             $table->string('name');
             $table->string('href');
             $table->foreignId('client_id')->nullable()->constrained('clients')->nullOnDelete();
-            $table->string('logo')->nullable();
             $table->unsignedInteger('order')->default(0);
             $table->timestamps();
         });
@@ -107,7 +106,13 @@ return new class extends Migration
             $table->dropColumn('locale');
         });
 
-        foreach (['site_visits', 'support_phones', 'interest_links', 'product_modules', 'entity_links', 'entities', 'clients', 'services'] as $name) {
+        Schema::dropIfExists('entity_links');
+
+        Schema::table('entities', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('client_id');
+        });
+
+        foreach (['site_visits', 'support_phones', 'interest_links', 'product_modules', 'clients', 'services'] as $name) {
             Schema::dropIfExists($name);
         }
     }

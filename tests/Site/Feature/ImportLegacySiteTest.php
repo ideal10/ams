@@ -2,7 +2,9 @@
 
 namespace Tests\Site\Feature;
 
-use App\Admin\Models\AdminUser;
+use App\Enums\EntityLinkKind;
+use App\Models\AdminUser;
+use App\Models\Entity;
 use App\Site\Models\ProductModule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -46,8 +48,7 @@ class ImportLegacySiteTest extends TestCase
             '--source-storage' => $this->workDir.'/storage',
         ])->expectsOutputToContain('already present, not overwritten: taken')->assertSuccessful();
 
-        $this->assertSame(7, DB::table('entities')->where('id', 7)->value('id'));
-        $this->assertSame(7, DB::table('entity_links')->value('entity_id'));
+        $this->assertSame(3, DB::table('clients')->value('id'));
         $this->assertSame(
             'See ![x](/storage/product-modules/a.png)',
             ProductModule::first()->content,
@@ -56,6 +57,55 @@ class ImportLegacySiteTest extends TestCase
         $this->assertSame('en', AdminUser::where('username', 'legacy')->value('locale'));
         Storage::disk('public')->assertExists('product-modules/a.png');
         Storage::disk('public')->assertExists('clients/logo.svg');
+    }
+
+    public function test_merges_entities_by_slug_and_turns_sub_entities_into_child_entities(): void
+    {
+        $existing = Entity::factory()->create(['name' => 'Municipio de Demostración', 'slug' => 'demo']);
+        Entity::factory()->create(['slug' => 'tomado']);
+        Entity::factory()->create(['slug' => 'nuevo-tomado']);
+
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])
+            ->expectsOutputToContain('"Huérfana" (legacy entity #99 does not exist)')
+            ->expectsOutputToContain('"Tomado" under nuevo (its slug is already used by another entity)')
+            ->assertSuccessful();
+
+        $existing->refresh();
+        $this->assertSame('Municipio de Demostración', $existing->name);
+        $this->assertSame(['logo' => 'entities/demo.svg'], $existing->branding);
+        $this->assertSame(3, $existing->client_id);
+
+        $new = Entity::where('slug', 'nuevo')->sole();
+        $this->assertNull($new->tenant_id);
+        $this->assertNull($new->parent_id);
+        $this->assertFalse($new->is_office_enabled);
+
+        $demoChild = Entity::where('slug', 'empresa-de-servicios')->sole();
+        $this->assertSame($existing->id, $demoChild->parent_id);
+        $this->assertSame(EntityLinkKind::Financiero, $demoChild->links->sole()->kind);
+        $this->assertSame('https://espd.ideal-10.com', $demoChild->links->sole()->href);
+
+        $newChild = Entity::where('slug', 'nuevo-empresa-de-servicios')->sole();
+        $this->assertSame($new->id, $newChild->parent_id);
+        $this->assertSame(EntityLinkKind::Website, $newChild->links->sole()->kind);
+
+        $this->assertSame(2, DB::table('entity_links')->count());
+    }
+
+    public function test_a_second_run_reuses_child_entities_of_the_same_parent(): void
+    {
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])->assertSuccessful();
+        $entities = Entity::count();
+
+        foreach (['services', 'clients', 'product_modules', 'interest_links', 'support_phones', 'entity_links'] as $table) {
+            DB::table($table)->delete();
+        }
+
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])
+            ->expectsOutputToContain('0 new, 2 matched by slug')
+            ->assertSuccessful();
+
+        $this->assertSame($entities, Entity::count());
     }
 
     public function test_dry_run_writes_nothing(): void
@@ -67,6 +117,7 @@ class ImportLegacySiteTest extends TestCase
         ])->expectsOutputToContain('Dry run')->assertSuccessful();
 
         $this->assertSame(0, DB::table('product_modules')->count());
+        $this->assertSame(0, DB::table('entities')->count());
         $this->assertSame(0, DB::table('admin_users')->count());
         Storage::disk('public')->assertMissing('clients/logo.svg');
     }
@@ -97,8 +148,12 @@ class ImportLegacySiteTest extends TestCase
 
         $pdo->exec("insert into services values (1, 'S', 'd', 'settings', 1, null, null)");
         $pdo->exec("insert into clients values (3, 'C', 'clients/logo.svg', null, 0, 1, null, null)");
-        $pdo->exec("insert into entities values (7, 'e', 'E', 3, null, null, null)");
-        $pdo->exec("insert into entity_links values (1, 7, 'L', 'https://x.test', null, null, 1, null, null)");
+        $pdo->exec("insert into entities values (7, 'demo', 'Demo', 3, 'entities/demo.svg', null, null)");
+        $pdo->exec("insert into entities values (8, 'nuevo', 'Nuevo', null, null, null, null)");
+        $pdo->exec("insert into entity_links values (1, 7, 'Empresa de Servicios', 'https://espd.ideal-10.com', null, null, 1, null, null)");
+        $pdo->exec("insert into entity_links values (2, 8, 'Empresa de Servicios', 'https://esp.example.org', null, null, 1, null, null)");
+        $pdo->exec("insert into entity_links values (3, 99, 'Huérfana', 'https://x.test', null, null, 1, null, null)");
+        $pdo->exec("insert into entity_links values (4, 8, 'Tomado', 'https://x.test', null, null, 2, null, null)");
         $pdo->exec("insert into componentes values (1, 'm', 'M', 'b', 0, 'See ![x](/storage/componentes/a.png)', 1, 'settings', null, null)");
         $pdo->exec("insert into interest_links values (1, 'T', 'https://x.test', null, null, 1, 1, null, null)");
         $pdo->exec("insert into support_phones values (1, '3125863064', 'whatsapp', 1, 1, null, null)");

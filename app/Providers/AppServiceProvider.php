@@ -71,6 +71,13 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
 use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
+use App\Site\Models\Client;
+use App\Site\Models\EntityLink;
+use App\Site\Models\InterestLink;
+use App\Site\Models\ProductModule;
+use App\Site\Models\Service;
+use App\Site\Models\SiteVisit;
+use App\Site\Models\SupportPhone;
 use App\Site\Support\SiteSsrGateway;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -158,6 +165,7 @@ class AppServiceProvider extends ServiceProvider
             'assessment_detail' => AssessmentDetail::class,
             'authorized_invoice' => AuthorizedInvoice::class,
             'clearance_certificate' => ClearanceCertificate::class,
+            'client' => Client::class,
             'concept' => Concept::class,
             'concept_cap' => ConceptCap::class,
             'concept_rate' => ConceptRate::class,
@@ -170,6 +178,7 @@ class AppServiceProvider extends ServiceProvider
             'entity_electronic_payment_setting' => EntityElectronicPaymentSetting::class,
             'entity' => Entity::class,
             'entity_level' => EntityLevel::class,
+            'entity_link' => EntityLink::class,
             'entity_setting' => EntitySetting::class,
             'exemption' => Exemption::class,
             'financiero_bridge_state' => FinancieroBridgeState::class,
@@ -186,6 +195,7 @@ class AppServiceProvider extends ServiceProvider
             'incentive_discount' => IncentiveDiscount::class,
             'interest_discount' => InterestDiscount::class,
             'interest_rate' => InterestRate::class,
+            'interest_link' => InterestLink::class,
             'invoice' => Invoice::class,
             'ledger_event' => LedgerEvent::class,
             'mass_account_statement_generation' => MassAccountStatementGeneration::class,
@@ -196,6 +206,7 @@ class AppServiceProvider extends ServiceProvider
             'permission' => Permission::class,
             'persuasive_invoice' => PersuasiveInvoice::class,
             'persuasive_invoice_generation' => PersuasiveInvoiceGeneration::class,
+            'product_module' => ProductModule::class,
             'property' => Property::class,
             'property_data_import_result' => PropertyDataImportResult::class,
             'property_data_import_result_detail' => PropertyDataImportResultDetail::class,
@@ -208,7 +219,10 @@ class AppServiceProvider extends ServiceProvider
             'property_record' => PropertyRecord::class,
             'property_type' => PropertyType::class,
             'role' => Role::class,
+            'service' => Service::class,
+            'site_visit' => SiteVisit::class,
             'statute' => Statute::class,
+            'support_phone' => SupportPhone::class,
             'taxpayer_account' => TaxpayerAccount::class,
             'tenant' => Tenant::class,
             'transaction' => Transaction::class,

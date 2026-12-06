@@ -4,14 +4,18 @@ namespace App\Models;
 
 use App\Enums\Portal;
 use App\Models\Concerns\AuditsChanges;
+use App\Site\Models\Client;
+use App\Site\Models\EntityLink;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Stancl\Tenancy\Database\Concerns\CentralConnection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
+use Stancl\Tenancy\Database\Concerns\CentralConnection;
 
 /**
  * An organization served by the IDEAL.10 ecosystem: a township or one of its
@@ -29,6 +33,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_office_enabled
  * @property bool $is_counter_enabled
  * @property array{logo?: string|null, primary_color?: string|null, secondary_color?: string|null}|null $branding
+ * @property int|null $client_id Site client whose logo is shown when `branding.logo` is empty.
+ * @property-read string|null $logo_url
+ * @property-read string $initials
  */
 class Entity extends Model
 {
@@ -45,6 +52,7 @@ class Entity extends Model
         'is_office_enabled',
         'is_counter_enabled',
         'branding',
+        'client_id',
     ];
 
     protected function casts(): array
@@ -87,6 +95,55 @@ class Entity extends Model
     public function level(): BelongsTo
     {
         return $this->belongsTo(EntityLevel::class, 'entity_level_id');
+    }
+
+    /**
+     * @return BelongsTo<Client, $this>
+     */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
+    /**
+     * Products the entity uses outside AMS (Financiero, website, ...).
+     *
+     * @return HasMany<EntityLink, $this>
+     */
+    public function links(): HasMany
+    {
+        return $this->hasMany(EntityLink::class)->orderBy('order');
+    }
+
+    /**
+     * Public URL of the entity's logo: `branding.logo` (an absolute URL, or a
+     * path on the "public" disk) or else its Site client's logo.
+     */
+    protected function logoUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            $logo = $this->branding['logo'] ?? null;
+
+            if (blank($logo)) {
+                return $this->client?->img_url;
+            }
+
+            return preg_match('#^(https?:)?//|^/#', $logo) ? $logo : Storage::disk('public')->url($logo);
+        });
+    }
+
+    /**
+     * Up to two uppercase initials, shown when the entity has no logo.
+     */
+    protected function initials(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $words = collect(preg_split('/\s+/u', trim($this->name)))
+                ->reject(fn (string $word): bool => $word === '' || in_array(mb_strtolower($word), ['de', 'del', 'la', 'el', 'los', 'las', 'y'], true))
+                ->values();
+
+            return mb_strtoupper(mb_substr($words->get(0, ''), 0, 1).mb_substr($words->get(1, ''), 0, 1)) ?: '?';
+        });
     }
 
     /**

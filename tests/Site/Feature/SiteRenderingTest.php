@@ -2,7 +2,7 @@
 
 namespace Tests\Site\Feature;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Site\Support\SiteSsrGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Ssr\Gateway;

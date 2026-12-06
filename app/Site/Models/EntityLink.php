@@ -2,32 +2,60 @@
 
 namespace App\Site\Models;
 
+use App\Enums\EntityLinkKind;
 use App\Models\Concerns\AuditsChanges;
-use App\Site\Models\Concerns\HasLogo;
+use App\Models\Entity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * A product an entity uses outside AMS (its Financiero instance, website, ...),
+ * listed in the Site and Admin directories.
+ *
+ * @property int $id
+ * @property string $entity_id
+ * @property EntityLinkKind $kind
+ * @property string $name
+ * @property string $href
+ * @property int|null $client_id
+ * @property int $order
+ */
 class EntityLink extends Model
 {
-    use AuditsChanges, HasFactory, HasLogo;
+    use AuditsChanges, HasFactory;
 
     protected $fillable = [
         'entity_id',
+        'kind',
         'name',
         'href',
         'client_id',
-        'logo',
         'order',
     ];
 
-    protected $casts = [
-        'order' => 'integer',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'kind' => EntityLinkKind::class,
+            'order' => 'integer',
+        ];
+    }
 
+    /**
+     * @return BelongsTo<Entity, $this>
+     */
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    /**
+     * @return BelongsTo<Client, $this>
+     */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
     }
 
     public function auditLabel(): string

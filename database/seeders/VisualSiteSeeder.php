@@ -52,23 +52,28 @@ class VisualSiteSeeder extends Seeder
             ] + $this->stamp($i));
         }
 
+        // Directory-only entities (no tenant) in the unified `entities` table,
+        // with fixed ids so they do not consume VisualSeeder's ULID sequence.
         $entities = [['alcaldia-de-ejemplo', 'Alcaldía de Ejemplo'], ['gobernacion-de-ejemplo', 'Gobernación de Ejemplo'], ['empresa-de-servicios', 'Empresa de Servicios Públicos']];
         foreach ($entities as $i => [$slug, $name]) {
-            $entityId = DB::table('entities')->insertGetId([
+            $entityId = sprintf('01SITEENTITY%014d', $i + 1);
+            DB::table('entities')->insert([
+                'id' => $entityId,
                 'slug' => $slug,
                 'name' => $name,
+                'is_active' => 1,
                 'client_id' => null,
-                'logo' => $logo('entities/'.$slug.'.svg', 'Entidad '.($i + 1), $palette[$i]),
+                'branding' => json_encode(['logo' => $logo('entities/'.$slug.'.svg', 'Entidad '.($i + 1), $palette[$i])]),
             ] + $this->stamp($i));
 
             foreach (['Portal de pagos', 'Consulta de estados de cuenta', 'Sede electrónica'] as $j => $linkName) {
                 DB::table('entity_links')->insert([
                     'entity_id' => $entityId,
+                    'kind' => 'website',
                     'name' => $linkName,
                     'href' => 'https://ejemplo.gov.co/'.$slug.'/'.($j + 1),
                     'order' => $j + 1,
                     'client_id' => null,
-                    'logo' => null,
                 ] + $this->stamp($i));
             }
         }

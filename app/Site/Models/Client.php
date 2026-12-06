@@ -3,6 +3,7 @@
 namespace App\Site\Models;
 
 use App\Models\Concerns\AuditsChanges;
+use App\Models\Entity;
 use App\Site\Models\Concerns\HasManualOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -41,20 +42,28 @@ class Client extends Model
         }
     }
 
-    /** Entities showing this client's logo (see HasLogo). */
+    /**
+     * Entities showing this client's logo when they have none of their own.
+     *
+     * @return HasMany<Entity, $this>
+     */
     public function entities(): HasMany
     {
         return $this->hasMany(Entity::class);
     }
 
-    /** Sub-entities showing this client's logo (see HasLogo). */
+    /**
+     * Product links showing this client's logo.
+     *
+     * @return HasMany<EntityLink, $this>
+     */
     public function entityLinks(): HasMany
     {
         return $this->hasMany(EntityLink::class);
     }
 
     /**
-     * Names of the entities and sub-entities that show this client's logo
+     * Names of the entities and product links that show this client's logo
      * and lose it if the client is deleted (client_id is nulled on delete).
      *
      * @return list<string>
