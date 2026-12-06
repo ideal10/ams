@@ -6,8 +6,8 @@ import PageContainer from '@/public/components/PageContainer.vue';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { RouteDefinition } from '@/wayfinder';
-import { index as propertyTaxIndex } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
-import { index as legalNotificationsIndex } from '@/actions/App/Public/Http/Controllers/Page/LegalNotificationController';
+import { index as propertyTaxIndex } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
+import { index as legalNotificationsIndex } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
 
 const tenant = useTenant() as Tenant;
 const title = 'Inicio';

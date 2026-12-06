@@ -60,11 +60,11 @@ function hideAlert(text) {
 }
 
 function search(evt) {
-    router.get(route('public.impuesto_predial_unificado'), { search: evt.target.value }, { preserveState: true });
+    router.get(route('counter.impuesto_predial_unificado'), { search: evt.target.value }, { preserveState: true });
 }
 
 function show(predio_id) {
-    router.get(route('public.impuesto_predial_unificado'), { predio_id });
+    router.get(route('counter.impuesto_predial_unificado'), { predio_id });
 }
 
 function showRecibo(id) {
@@ -86,16 +86,16 @@ function showRecibo(id) {
         return false;
     }
 
-    window.open(route('public.factura_predials.show', { factura_predial: id }), '_blank');
+    window.open(route('counter.factura_predials.show', { factura_predial: id }), '_blank');
 }
 
 function createEstadoCuenta() {
     props.predio.totales = getTotal(true);
     let { factura_predials: _, ...clean_predio } = props.predio;
 
-    return axios.post(route('public.estado_cuentas.store'), { data: clean_predio })
+    return axios.post(route('counter.estado_cuentas.store'), { data: clean_predio })
     .then(res => {
-        window.open(route('public.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank');
+        window.open(route('counter.estado_cuentas.show', { estado_cuenta: res.data.id }), '_blank');
     });
 }
 
@@ -114,13 +114,13 @@ function createPazSalvo() {
         tesorecibocaja_id: 0,
     };
 
-    return axios.post(route('public.paz_y_salvos.store'), { data })
+    return axios.post(route('counter.paz_y_salvos.store'), { data })
     .then(res => {
         if (res.data.error) {
             // errorText.value = res.data.error
             // isShowModal.value = true
         } else {
-            window.open(route('public.paz_y_salvos.show', res.data.id), '_blank');
+            window.open(route('counter.paz_y_salvos.show', res.data.id), '_blank');
         }
     });
 }
@@ -134,12 +134,12 @@ function createRecibo(pagoPse = false) {
     props.predio.facturado_hasta = Math.max(...periodosFacturados.map(x => x.vigencia));
     let { factura_predials: _, ...clean_predio } = props.predio;
 
-    return axios.post(route('public.factura_predials.store'), { data: clean_predio })
+    return axios.post(route('counter.factura_predials.store'), { data: clean_predio })
     .then(res => {
         if (pagoPse) {
             factura_id.value = res.data.id;
         } else {
-            window.open(route('public.factura_predials.show', { factura_predial: res.data.id }), '_blank');
+            window.open(route('counter.factura_predials.show', { factura_predial: res.data.id }), '_blank');
         }
 
         return res.data;
@@ -198,7 +198,7 @@ async function showWompi() {
 
     let factura_predial_id = factura_id.value;
 
-    return axios.post(route('public.wompi.transaction'), { factura_predial_id })
+    return axios.post(route('counter.wompi.transaction'), { factura_predial_id })
     .then(res => {
         loading.value = false;
 
@@ -216,7 +216,7 @@ async function showEcollet() {
 
     let factura_predial_id = factura_id.value;
 
-    return axios.post(route('public.ecollect.transaction'), { factura_predial_id })
+    return axios.post(route('counter.ecollect.transaction'), { factura_predial_id })
     .then(res => {
         loading.value = false;
 
@@ -253,7 +253,7 @@ async function showNuvei() {
         }
     };
 
-    return axios.post(route('public.nuvei.transaction'), { factura_predial_id })
+    return axios.post(route('counter.nuvei.transaction'), { factura_predial_id })
     .then(res => {
         loading.value = false;
 

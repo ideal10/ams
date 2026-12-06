@@ -5,33 +5,33 @@ import NavbarItems from '@/public/components/NavbarItems.vue';
 import { usePublicUser } from '@/public/composables/usePublicUser';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
-import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
-import { index as propertyTaxIndex } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
-import { index as legalNotificationsIndex } from '@/actions/App/Public/Http/Controllers/Page/LegalNotificationController';
-import { index as helpIndex } from '@/actions/App/Public/Http/Controllers/Page/HelpController';
-import { create as loginCreate, destroy as logout } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
-import { create as registerCreate } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
+import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
+import { index as propertyTaxIndex } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
+import { index as legalNotificationsIndex } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
+import { index as helpIndex } from '@/actions/App/Counter/Http/Controllers/Page/HelpController';
+import { create as loginCreate, destroy as logout } from '@/actions/App/Counter/Http/Controllers/Auth/AuthenticatedSessionController';
+import { create as registerCreate } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
 
 const user = usePublicUser();
 const tenant = useTenant() as Tenant;
 
 const navbarItems = [
-    { href: homeIndex(), label: 'Inicio', icon: 'house-door', routeName: 'public.home' },
+    { href: homeIndex(), label: 'Inicio', icon: 'house-door', routeName: 'counter.home' },
     {
         href: propertyTaxIndex(),
         label: 'Impuesto Predial',
         icon: 'journals',
-        routeName: 'public.property-tax.index',
+        routeName: 'counter.property-tax.index',
         children: [
             {
                 href: legalNotificationsIndex(),
                 label: 'Notificaciones Jurídicas',
                 icon: 'envelope-paper',
-                routeName: 'public.legal-notifications.index',
+                routeName: 'counter.legal-notifications.index',
             },
         ],
     },
-    { href: helpIndex(), label: 'Ayuda', icon: 'life-preserver', routeName: 'public.help.index' },
+    { href: helpIndex(), label: 'Ayuda', icon: 'life-preserver', routeName: 'counter.help.index' },
 ];
 
 const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();

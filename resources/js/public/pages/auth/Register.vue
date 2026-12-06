@@ -3,9 +3,9 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
-import { store } from '@/actions/App/Public/Http/Controllers/Auth/RegisteredUserController';
-import { create as loginCreate } from '@/actions/App/Public/Http/Controllers/Auth/AuthenticatedSessionController';
-import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
+import { store } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
+import { create as loginCreate } from '@/actions/App/Counter/Http/Controllers/Auth/AuthenticatedSessionController';
+import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
 import type { RegisterForm } from '@/public/types/models/PublicUser';
 
 const tenant = useTenant() as Tenant;

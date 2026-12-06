@@ -8,7 +8,7 @@ use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
-use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
+use App\Counter\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -31,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('office.login');
             }
 
-            return route('public.login');
+            return route('counter.login');
         });
 
         $middleware->trustProxies(at: '*');
@@ -88,13 +88,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Public
 
-        $middleware->appendToGroup('public.api', [
+        $middleware->appendToGroup('counter.api', [
             'api',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
         ]);
 
-        $middleware->appendToGroup('public.web', [
+        $middleware->appendToGroup('counter.web', [
             'web',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
@@ -146,13 +146,13 @@ return Application::configure(basePath: dirname(__DIR__))
             // Public
 
             /*
-            Route::middleware('public.api')
-                ->name('public.api.')->prefix('api')
+            Route::middleware('counter.api')
+                ->name('counter.api.')->prefix('api')
                 ->group(__DIR__.'/../routes/public/api.php');
             */
 
-            Route::middleware('public.web')
-                ->name('public.')
+            Route::middleware('counter.web')
+                ->name('counter.')
                 ->group(__DIR__.'/../routes/public/web.php');
         }
     )
@@ -178,7 +178,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $prefix = match (true) {
                     str_starts_with($routeName, 'admin.') => 'admin.',
                     str_starts_with($routeName, 'office.') => 'office.',
-                    default => 'public.',
+                    default => 'counter.',
                 };
 
                 $request->session()->flash("{$prefix}error", $e->getMessage());

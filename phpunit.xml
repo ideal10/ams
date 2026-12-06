@@ -19,11 +19,11 @@
             <directory>tests/Office/Feature</directory>
         </testsuite>
 
-        <testsuite name="Public-Unit">
-            <directory>tests/Public/Unit</directory>
+        <testsuite name="Counter-Unit">
+            <directory>tests/Counter/Unit</directory>
         </testsuite>
-        <testsuite name="Public-Feature">
-            <directory>tests/Public/Feature</directory>
+        <testsuite name="Counter-Feature">
+            <directory>tests/Counter/Feature</directory>
         </testsuite>
     </testsuites>
     <source>

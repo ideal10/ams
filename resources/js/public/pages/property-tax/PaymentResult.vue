@@ -8,7 +8,7 @@ import StatusBadge from '@/public/components/StatusBadge.vue';
 import LoadingSpinner from '@/public/components/LoadingSpinner.vue';
 import DetailList from '@/public/components/DetailList.vue';
 import DetailItem from '@/public/components/DetailItem.vue';
-import { show } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
+import { show } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { formatCurrency, formatTimestamp } from '@/public/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 

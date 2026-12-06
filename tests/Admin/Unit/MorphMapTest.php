@@ -5,7 +5,7 @@ namespace Tests\Admin\Unit;
 use App\Models\AdminUser;
 use App\Office\Models\OfficeUser;
 use App\Providers\AppServiceProvider;
-use App\Public\Models\PublicUser;
+use App\Counter\Models\PublicUser;
 use Illuminate\Database\ClassMorphViolationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;

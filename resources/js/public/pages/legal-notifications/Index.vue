@@ -6,7 +6,7 @@ import PageContainer from '@/public/components/PageContainer.vue';
 import ResourceCards from '@/public/components/ResourceCards.vue';
 import SearchInput from '@/public/components/SearchInput.vue';
 import PublicPaginator from '@/public/components/PublicPaginator.vue';
-import { download, downloadBatch } from '@/actions/App/Public/Http/Controllers/Page/LegalNotificationController';
+import { download, downloadBatch } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
 interface LegalNotification {

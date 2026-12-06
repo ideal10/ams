@@ -13,7 +13,7 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutationIssue;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
-use App\Public\Models\PublicUser;
+use App\Counter\Models\PublicUser;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionClass;
 use Symfony\Component\Finder\Finder;

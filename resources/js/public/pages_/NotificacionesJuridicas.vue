@@ -99,7 +99,7 @@ for (let i = 0; i < lotes.value; i++) {
 
 // Debounce fuera de la función
 const debouncedSearch = debounce((value) => {
-    axios.get(route('public.notifiaciones.buscar'), {
+    axios.get(route('counter.notifiaciones.buscar'), {
         params: { search: value }
     }).then(response => {
         resoluciones.value = response.data.resoluciones // Reasigna el valor correctamente
@@ -123,7 +123,7 @@ const imprimirPdfMasivo = () => {
         return
     }
 
-    window.open(route('public.notificaciones.downloadMasiva', { loteSeleccionado: loteSeleccionado.value }), '_blank')
+    window.open(route('counter.notificaciones.downloadMasiva', { loteSeleccionado: loteSeleccionado.value }), '_blank')
 }
 
 function search(evt) {

@@ -51,7 +51,7 @@
 
 
     const imprimirPdf = (res) => {
-        window.open(route('public.notificaciones.download', { resolucion: res}), '_blank');
+        window.open(route('counter.notificaciones.download', { resolucion: res}), '_blank');
     }
 </script>
 

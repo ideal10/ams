@@ -1,10 +1,10 @@
 <?php
 
-use App\Public\Http\Controllers\Page\ElectronicPaymentController;
-use App\Public\Http\Controllers\Page\HelpController;
-use App\Public\Http\Controllers\Page\HomeController;
-use App\Public\Http\Controllers\Page\LegalNotificationController;
-use App\Public\Http\Controllers\Page\PropertyTaxController;
+use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
+use App\Counter\Http\Controllers\Page\HelpController;
+use App\Counter\Http\Controllers\Page\HomeController;
+use App\Counter\Http\Controllers\Page\LegalNotificationController;
+use App\Counter\Http\Controllers\Page\PropertyTaxController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');

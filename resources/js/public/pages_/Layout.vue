@@ -53,7 +53,7 @@ window.document.onscroll = () => {
         <ModalRegistro :login="login" @showModal="showModal" @hideModal="hideModal" :tenant="tenant"/>
         <nav id="main-nav"  class="bg-white text-black dark:text-white fixed top-0 w-full transition-all bg-transparent border-gray-200 dark:bg-gray-900 md:top-0 md:z-40">
             <div class="flex flex-wrap justify-between items-center w-full p-3">
-                <Link :href="route('public.index')" class="flex items-center space-x-3 rtl:space-x-reverse">
+                <Link :href="route('counter.index')" class="flex items-center space-x-3 rtl:space-x-reverse">
                     <img :src="img" class="xl:h-20 lg:h-24 md:h-36" alt="Logo Entidad" />
                     <div class="flex flex-col">
                         <span  class="self-center 2xl:text-xl xl:text-sm lg:text-2xl font-semibold whitespace-nowrap md:text-2xl ">{{ tenant.nombre.toUpperCase() }}</span>
@@ -64,7 +64,7 @@ window.document.onscroll = () => {
                     <div class="flex items-center justify-center">
                         <ul class="flex flex-row font-medium mt-0 lg:space-x-8 xl:space-x-2  2xl:space-x-6 rtl:space-x-reverse text-sm">
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
-                                <Link :href="route('public.index')" aria-current="page">Inicio</Link>
+                                <Link :href="route('counter.index')" aria-current="page">Inicio</Link>
                             </li>
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
                                 <button id="dropdownNavbarLink" data-dropdown-toggle="dropdownNavbar" class="flex items-center justify-between w-full py-2 px-3 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:p-0 md:w-auto dark:text-white md:dark:hover:text-white dark:focus:text-white dark:border-gray-700 dark:hover:bg-gray-700 md:dark:hover:bg-transparent">Selección de impuesto <svg class="w-2.5 h-2.5 ms-2.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
@@ -75,10 +75,10 @@ window.document.onscroll = () => {
                                 <div id="dropdownNavbar" class="z-50 hidden font-normal bg-white divide-y divide-gray-100 rounded-lg shadow w-44 dark:bg-gray-700 dark:divide-gray-600">
                                     <ul class="py-2 text-sm text-gray-700 dark:text-gray-400" aria-labelledby="dropdownLargeButton">
                                         <li>
-                                            <Link :href="route('public.impuesto_predial_unificado')" class="block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto Predial Unificado</Link>
+                                            <Link :href="route('counter.impuesto_predial_unificado')" class="block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto Predial Unificado</Link>
                                         </li>
                                         <!-- <li>
-                                            <Link v-if="login" :href="route('public.impuesto_industria_comercio')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto de industria y comercio</Link>
+                                            <Link v-if="login" :href="route('counter.impuesto_industria_comercio')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto de industria y comercio</Link>
                                             <button v-else type="button" @click="showModal('modalRegistro')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Impuesto de industria y comercio</button>
                                         </li> -->
                                         <!-- <li>
@@ -86,22 +86,22 @@ window.document.onscroll = () => {
                                             <button v-else type="button" @click="showModal('modalRegistro')" class="text-start block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Retención de industria y comercio</button>
                                         </li> -->
                                         <li>
-                                            <Link :href="route('public.servicios_publicos')" class="block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Servicios publicos triple A</Link>
+                                            <Link :href="route('counter.servicios_publicos')" class="block px-4 py-2 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white">Servicios publicos triple A</Link>
                                         </li>
                                     </ul>
                                 </div>
                             </li>
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
-                                <Link :href="route('public.normatividad')" >Normatividad</Link>
+                                <Link :href="route('counter.normatividad')" >Normatividad</Link>
                             </li>
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
-                                <Link :href="route('public.notificaciones')" >Notificaciones jurídicas</Link>
+                                <Link :href="route('counter.notificaciones')" >Notificaciones jurídicas</Link>
                             </li>
                             <!-- <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
-                                <Link :href="route('public.presentacion')" >Presentación electrónica</Link>
+                                <Link :href="route('counter.presentacion')" >Presentación electrónica</Link>
                             </li> -->
                             <li class="px-2.5 py-2.5  rounded-lg hover:bg-blue-600 hover:text-white">
-                                <Link :href="route('public.contacto')">Contacto</Link>
+                                <Link :href="route('counter.contacto')">Contacto</Link>
                             </li>
                             <li class="flex items-center">
                                 <button  type="button" @click="showModal('modalRegistro')" class="border border-blue-600 text-blue-600 dark:text-white hover:text-white hover:border-blue-600 hover:bg-blue-600 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center  dark:border-white dark:text-600 dark:hover:text-white dark:hover:bg-blue-600 dark:focus:ring-blue-600">Iniciar sesión</button>
@@ -138,10 +138,10 @@ window.document.onscroll = () => {
                 </div>
                 <ul class="mt-20 mb-20 p-0 flex flex-col text-3xl space-y-20 font-medium">
                     <li class="p-5  w-full hover:bg-blue-600 transition-all ">
-                        <Link :href="route('public.index')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white" aria-current="page">Inicio</Link>
+                        <Link :href="route('counter.index')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white" aria-current="page">Inicio</Link>
                     </li>
                     <li class="p-5 hover:bg-blue-600 transition-all">
-                        <Link :href="route('public.impuesto_predial_unificado')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Impuesto predial unificado</Link>
+                        <Link :href="route('counter.impuesto_predial_unificado')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Impuesto predial unificado</Link>
                     </li>
                     <li class="p-5 hover:bg-blue-600 transition-all">
                         <Link v-if="login" href="#" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Impuesto industria y comercio</Link>
@@ -152,19 +152,19 @@ window.document.onscroll = () => {
                         <button type="button" v-else @click="showModal('modalRegistro')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Retención de industria y comercio</button>
                     </li>
                     <li class="p-5 hover:bg-blue-600 transition-all">
-                        <Link :href="route('public.servicios_publicos')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Servicios públicos triple A</Link>
+                        <Link :href="route('counter.servicios_publicos')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Servicios públicos triple A</Link>
                     </li>
                     <li class="p-5 hover:bg-blue-600 transition-all">
-                        <Link :href="route('public.normatividad')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Normatividad</Link>
+                        <Link :href="route('counter.normatividad')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Normatividad</Link>
                     </li>
                     <li class="p-5  w-full hover:bg-blue-600 transition-all ">
-                        <Link :href="route('public.notificaciones')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Notificaciones jurídicas</Link>
+                        <Link :href="route('counter.notificaciones')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Notificaciones jurídicas</Link>
                     </li>
                     <li class="p-5  w-full hover:bg-blue-600 transition-all ">
-                        <Link :href="route('public.presentacion')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Presentación electrónica</Link>
+                        <Link :href="route('counter.presentacion')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Presentación electrónica</Link>
                     </li>
                     <li class="p-5  w-full hover:bg-blue-600 transition-all ">
-                        <Link :href="route('public.contacto')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Contacto</Link>
+                        <Link :href="route('counter.contacto')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Contacto</Link>
                     </li>
                     <li class="p-5  w-full hover:bg-blue-600 transition-all ">
                         <button type="button" @click="showModal('modalRegistro')" class="block text-gray-900 hover:text-white hover:no-underline dark:text-white">Iniciar sesión</button>
@@ -190,19 +190,19 @@ window.document.onscroll = () => {
             <nav>
                 <ul class="flex justify-center items-center lg:flex-row md:flex-col lg:space-x-10 md:space-x-0 lg:space-y-0 md:space-y-6 lg:text-base md:text-3xl dark:text-gray-400">
                     <li>
-                        <Link :href="route('public.normatividad')" class="hover:underline">Inicio</Link>
+                        <Link :href="route('counter.normatividad')" class="hover:underline">Inicio</Link>
                     </li>
                     <li>
-                        <Link :href="route('public.normatividad')" class="hover:underline">Normatividad</Link>
+                        <Link :href="route('counter.normatividad')" class="hover:underline">Normatividad</Link>
                     </li>
                     <li>
-                        <Link :href="route('public.notificaciones')" class="hover:underline">Notificaciones jurídicas</Link>
+                        <Link :href="route('counter.notificaciones')" class="hover:underline">Notificaciones jurídicas</Link>
                     </li>
                     <!-- <li>
-                        <Link :href="route('public.presentacion')" class="hover:underline">Presentación electrónica</Link>
+                        <Link :href="route('counter.presentacion')" class="hover:underline">Presentación electrónica</Link>
                     </li> -->
                     <li>
-                        <Link :href="route('public.contacto')" class="hover:underline">Contacto</Link>
+                        <Link :href="route('counter.contacto')" class="hover:underline">Contacto</Link>
                     </li>
                 </ul>
             </nav>
@@ -256,10 +256,10 @@ window.document.onscroll = () => {
                     <h2 class="mb-6 lg:text-sm md:text-2xl font-semibold text-gray-900 uppercase dark:text-white">Centro de ayuda</h2>
                     <ul class="lg:text-base md:text-2xl text-gray-500 dark:text-gray-400 font-medium">
                         <li class="mb-4">
-                            <Link :href="route('public.preguntas')" class="hover:underline">Preguntas frecuentes</Link>
+                            <Link :href="route('counter.preguntas')" class="hover:underline">Preguntas frecuentes</Link>
                         </li>
                         <li class="mb-4">
-                            <Link :href="route('public.manuales')" class="hover:underline">Manuales de sistema</Link>
+                            <Link :href="route('counter.manuales')" class="hover:underline">Manuales de sistema</Link>
                         </li>
                     </ul>
                 </div>
@@ -306,16 +306,16 @@ window.document.onscroll = () => {
             <span class="lg:text-sm md:text-2xl text-gray-500 sm:text-center dark:text-gray-400 ">© 2023 <a href="#" class="hover:underline lg:text-sm md:text-2xl">Ideal 10 sas</a>. Todos los derechos reservados.</span>
             <ul class="flex flex-wrap items-center mt-3 lg:text-sm md:text-xl font-medium text-gray-500 dark:text-gray-400 sm:mt-0">
                 <li>
-                    <Link :href="route('public.normatividad')" class="hover:underline me-4 md:me-6">Normatividad</Link>
+                    <Link :href="route('counter.normatividad')" class="hover:underline me-4 md:me-6">Normatividad</Link>
                 </li>
                 <li>
-                    <Link :href="route('public.notificaciones')" class="hover:underline me-4 md:me-6">Notificaciones jurídicas</Link>
+                    <Link :href="route('counter.notificaciones')" class="hover:underline me-4 md:me-6">Notificaciones jurídicas</Link>
                 </li>
                 <li>
-                    <Link :href="route('public.presentacion')" class="hover:underline me-4 md:me-6">Presentación electrónica</Link>
+                    <Link :href="route('counter.presentacion')" class="hover:underline me-4 md:me-6">Presentación electrónica</Link>
                 </li>
                 <li>
-                    <Link :href="route('public.contacto')" class="hover:underline">Contacto</Link>
+                    <Link :href="route('counter.contacto')" class="hover:underline">Contacto</Link>
                 </li>
             </ul>
         </div>-->

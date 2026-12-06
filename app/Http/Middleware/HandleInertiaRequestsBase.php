@@ -10,7 +10,7 @@ class HandleInertiaRequestsBase extends Middleware
 {
     /**
      * Session key prefix for flash messages, scoped to each subapp to prevent
-     * flash leakage across the shared session store (e.g. 'office.', 'public.').
+     * flash leakage across the shared session store (e.g. 'office.', 'counter.').
      */
     protected string $flashPrefix = '';
 

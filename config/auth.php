@@ -3,7 +3,7 @@
 use App\Models\AdminUser;
 use App\Models\FinancieroServicePrincipal;
 use App\Office\Models\OfficeUser;
-use App\Public\Models\PublicUser;
+use App\Counter\Models\PublicUser;
 
 return [
 

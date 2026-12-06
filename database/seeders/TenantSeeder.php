@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Office\Models\OfficeUser;
-use App\Public\Models\PublicUser;
+use App\Counter\Models\PublicUser;
 use Illuminate\Database\Seeder;
 
 class TenantSeeder extends Seeder

@@ -24,7 +24,7 @@
                     <button type="button" @click="active = !active" class="inline-flex items-center lg:px-3 lg:py-2.5 md:px-3 md:py-5 lg:text-sm md:text-4xl font-medium text-center border border-blue-600 bg-white text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white  dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
                         Consultar
                     </button>
-                    <a :href="route('public.index')" class="group inline-flex items-center space-x-2 lg:px-3 lg:py-2.5 md:px-3 md:py-5 lg:text-sm md:text-4xl font-medium text-center text-red-600 bg-white border border-red-600 rounded-lg hover:bg-red-600 hover:text-white  dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+                    <a :href="route('counter.index')" class="group inline-flex items-center space-x-2 lg:px-3 lg:py-2.5 md:px-3 md:py-5 lg:text-sm md:text-4xl font-medium text-center text-red-600 bg-white border border-red-600 rounded-lg hover:bg-red-600 hover:text-white  dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
                         Cancelar
                     </a>
                 </div>
@@ -153,7 +153,7 @@
                     checkout.open(function ( result:any ) {
                         let transaction:any = result.transaction
                         if(transaction.status == "APPROVED"){
-                            window.location.href= route('public.pago_confirmado');
+                            window.location.href= route('counter.pago_confirmado');
                         }
                     })
                 },1000);

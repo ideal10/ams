@@ -110,7 +110,7 @@ defineProps({ data: Object });
                 <!-- Botón para redirigir -->
                 <div class="flex justify-center mt-6">
                     <Link
-                        :href="route('public.index')"
+                        :href="route('counter.index')"
                         class="block bg-blue-500 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 focus:outline-none focus:shadow-outline"
                     >
                         Volver al Inicio

@@ -1,7 +1,7 @@
 <?php
 
-use App\Public\Http\Controllers\Auth\RegisteredUserController;
-use App\Public\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Counter\Http\Controllers\Auth\RegisteredUserController;
+use App\Counter\Http\Controllers\Auth\AuthenticatedSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');

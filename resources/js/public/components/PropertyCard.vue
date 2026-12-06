@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { show } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
+import { show } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import type { PublicProperty } from '@/public/types/PublicProperty';
 
 defineProps<{ property: PublicProperty }>();

@@ -14,7 +14,7 @@ class WelcomeController extends Controller
     {
         $tenantPages = Tenant::all()->map(fn ($tenant) => array_merge(
             $tenant->only(['name', 'entity', 'department', 'slogan', 'website']), [
-            'href' => ($domain = $tenant->domains()?->first()?->domain) ? tenant_route($domain . '.' . $request->getHost(), 'public.home') : '#',
+            'href' => ($domain = $tenant->domains()?->first()?->domain) ? tenant_route($domain . '.' . $request->getHost(), 'counter.home') : '#',
         ]));
 
         return Inertia::render('Welcome', ['pages' => $tenantPages]);

@@ -15,7 +15,7 @@ use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\ConceptCap;
 use App\Office\Models\Treasury\PropertyTax\ConceptRate;
 use App\Office\Models\Treasury\PropertyTax\ConceptRateFilter;
-use App\Public\Models\PublicUser;
+use App\Counter\Models\PublicUser;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\ElectronicPayment;
