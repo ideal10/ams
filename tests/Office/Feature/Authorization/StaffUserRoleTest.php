@@ -4,7 +4,7 @@ namespace Tests\Office\Feature\Authorization;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
@@ -12,8 +12,8 @@ class StaffUserRoleTest extends TenantTestCase
 {
     public function test_index_lists_staff_with_their_roles(): void
     {
-        $admin = PrivateUser::factory()->create();
-        PrivateUser::factory()->withRole(RoleName::Auditor)->create(['name' => 'Ana Auditora']);
+        $admin = OfficeUser::factory()->create();
+        OfficeUser::factory()->withRole(RoleName::Auditor)->create(['name' => 'Ana Auditora']);
 
         $this->actingAs($admin, 'private')
             ->get(route('office.authorization.users.index'))
@@ -26,8 +26,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_roles_can_be_assigned_and_the_change_is_audited(): void
     {
-        $admin = PrivateUser::factory()->create();
-        $staff = PrivateUser::factory()->withoutRoles()->create();
+        $admin = OfficeUser::factory()->create();
+        $staff = OfficeUser::factory()->withoutRoles()->create();
         $this->actingAs($admin, 'private');
 
         $this->put(route('office.authorization.users.update', $staff), ['roles' => [RoleName::BillingClerk->value]])
@@ -39,8 +39,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_unknown_roles_are_rejected(): void
     {
-        $admin = PrivateUser::factory()->create();
-        $staff = PrivateUser::factory()->withoutRoles()->create();
+        $admin = OfficeUser::factory()->create();
+        $staff = OfficeUser::factory()->withoutRoles()->create();
 
         $this->actingAs($admin, 'private')
             ->put(route('office.authorization.users.update', $staff), ['roles' => ['ghost']])
@@ -49,8 +49,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_assigning_roles_requires_its_own_permission(): void
     {
-        $viewer = PrivateUser::factory()->withPermissions(Permission::UsersView)->create();
-        $staff = PrivateUser::factory()->withoutRoles()->create();
+        $viewer = OfficeUser::factory()->withPermissions(Permission::UsersView)->create();
+        $staff = OfficeUser::factory()->withoutRoles()->create();
 
         $this->actingAs($viewer, 'private');
 
@@ -60,8 +60,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_a_super_admin_cannot_remove_their_own_role(): void
     {
-        $admin = PrivateUser::factory()->create();
-        PrivateUser::factory()->create();
+        $admin = OfficeUser::factory()->create();
+        OfficeUser::factory()->create();
 
         $this->actingAs($admin, 'private')
             ->put(route('office.authorization.users.update', $admin), ['roles' => []])
@@ -72,8 +72,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_the_last_super_admin_cannot_be_demoted(): void
     {
-        $onlySuperAdmin = PrivateUser::factory()->create();
-        $manager = PrivateUser::factory()->withPermissions(Permission::UsersAssignRoles)->create();
+        $onlySuperAdmin = OfficeUser::factory()->create();
+        $manager = OfficeUser::factory()->withPermissions(Permission::UsersAssignRoles)->create();
 
         $this->actingAs($manager, 'private')
             ->put(route('office.authorization.users.update', $onlySuperAdmin), ['roles' => []])
@@ -84,8 +84,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_another_super_admin_can_be_demoted_when_one_remains(): void
     {
-        $first = PrivateUser::factory()->create();
-        $second = PrivateUser::factory()->create();
+        $first = OfficeUser::factory()->create();
+        $second = OfficeUser::factory()->create();
 
         $this->actingAs($first, 'private')
             ->put(route('office.authorization.users.update', $second), ['roles' => [RoleName::Auditor->value]])
@@ -96,8 +96,8 @@ class StaffUserRoleTest extends TenantTestCase
 
     public function test_only_the_roles_that_changed_reach_the_audit_trail(): void
     {
-        $admin = PrivateUser::factory()->create();
-        $staff = PrivateUser::factory()->withRole(RoleName::Auditor)->create();
+        $admin = OfficeUser::factory()->create();
+        $staff = OfficeUser::factory()->withRole(RoleName::Auditor)->create();
         $this->actingAs($admin, 'private');
 
         $this->put(route('office.authorization.users.update', $staff), [

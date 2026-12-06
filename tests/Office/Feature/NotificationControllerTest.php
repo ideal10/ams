@@ -2,22 +2,22 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Tests\TenantTestCase;
 
 class NotificationControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     private function makeMassInvoice(string $ownerName, int $consecutive): PersuasiveInvoice

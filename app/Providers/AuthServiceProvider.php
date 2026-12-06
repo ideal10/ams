@@ -5,7 +5,7 @@ namespace App\Providers;
 use App\Auth\FinancieroServiceGuard;
 use App\Office\Authorization\AuthorizationChangeLogger;
 use App\Office\Enums\Authorization\RoleName;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;
@@ -31,7 +31,7 @@ class AuthServiceProvider extends ServiceProvider
 
         // Super admins pass every ability check. Returning null (not false)
         // lets every other user fall through to the regular permission check.
-        Gate::before(fn ($user) => $user instanceof PrivateUser && $user->hasRole(RoleName::SuperAdmin->value) ? true : null);
+        Gate::before(fn ($user) => $user instanceof OfficeUser && $user->hasRole(RoleName::SuperAdmin->value) ? true : null);
 
         // The app has 4 guards (admin/private/public/financiero_service, default
         // is 'admin'), so activitylog's causer must be resolved explicitly

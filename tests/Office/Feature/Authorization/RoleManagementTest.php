@@ -5,20 +5,20 @@ namespace Tests\Office\Feature\Authorization;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
 class RoleManagementTest extends TenantTestCase
 {
-    private function admin(): PrivateUser
+    private function admin(): OfficeUser
     {
-        return PrivateUser::factory()->create();
+        return OfficeUser::factory()->create();
     }
 
     public function test_role_screens_require_the_roles_permissions(): void
     {
-        $viewer = PrivateUser::factory()->withPermissions(Permission::RolesView)->create();
+        $viewer = OfficeUser::factory()->withPermissions(Permission::RolesView)->create();
 
         $this->actingAs($viewer, 'private')->get(route('office.authorization.roles.index'))->assertOk();
         $this->get(route('office.authorization.roles.create'))->assertForbidden();
@@ -109,7 +109,7 @@ class RoleManagementTest extends TenantTestCase
             ->assertSessionHasErrors('role');
 
         $custom = Role::create(['name' => 'custom', 'guard_name' => 'private']);
-        PrivateUser::factory()->withRole(RoleName::Auditor)->create()->assignRole($custom);
+        OfficeUser::factory()->withRole(RoleName::Auditor)->create()->assignRole($custom);
 
         $this->delete(route('office.authorization.roles.destroy', $custom))->assertSessionHasErrors('role');
 

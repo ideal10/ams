@@ -14,7 +14,7 @@ use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Services\Treasury\PropertyTaxDueDateResolver;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
@@ -459,7 +459,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
     public function test_agreement_activity_is_logged_with_causer_on_create_and_annul(): void
     {
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $this->actingAs($user, 'private');
 
         $property = PropertyFactory::new()

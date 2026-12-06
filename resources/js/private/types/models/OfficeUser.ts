@@ -1,6 +1,6 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 
-export type PrivateUser = {
+export type OfficeUser = {
     id: number;
     name: string;
     username: string;

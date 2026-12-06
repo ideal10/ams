@@ -5,7 +5,7 @@ namespace App\Office\Http\Controllers\Api\Financiero;
 use App\Enums\IdType;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +22,7 @@ class EmbedTokenController extends Controller
      * them. Those permissions are what AMS enforces inside the session.
      *
      * financiero's `usuarios` table is authoritative for this identity and
-     * for authentication itself; `private_users` is only a mirror kept for
+     * for authentication itself; `office_users` is only a mirror kept for
      * AMS's own logs and its roles and permissions. financiero is already
      * an authenticated server-to-server caller here (the `financiero_service`
      * guard), so its assertion of who just logged in is trusted directly —
@@ -39,10 +39,10 @@ class EmbedTokenController extends Controller
             'email' => 'nullable|string',
         ]);
 
-        $user = PrivateUser::where('username', $validated['username'])->first();
+        $user = OfficeUser::where('username', $validated['username'])->first();
 
         if ($user === null) {
-            $user = PrivateUser::create([
+            $user = OfficeUser::create([
                 'name' => $validated['name'],
                 'username' => $validated['username'],
                 'identification_type' => IdType::BLANK,
@@ -67,7 +67,7 @@ class EmbedTokenController extends Controller
      * Roles are managed in AMS, so a user created from an embed starts with
      * the configured default role (see `config/office.php`).
      */
-    private function assignDefaultRole(PrivateUser $user): void
+    private function assignDefaultRole(OfficeUser $user): void
     {
         $role = config('office.embed_default_role');
 

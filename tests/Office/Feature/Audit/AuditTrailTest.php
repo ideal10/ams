@@ -5,7 +5,7 @@ namespace Tests\Office\Feature\Audit;
 use App\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -19,7 +19,7 @@ class AuditTrailTest extends TenantTestCase
 {
     public function test_config_changes_are_logged_with_old_and_new_values_and_the_staff_causer(): void
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
         $this->actingAs($user, 'private');
 
         $statute = Statute::create(['name' => 'Estatuto 2026', 'applies_from_year' => 2026]);
@@ -35,7 +35,7 @@ class AuditTrailTest extends TenantTestCase
 
     public function test_creation_and_deletion_are_logged(): void
     {
-        $this->actingAs(PrivateUser::factory()->create(), 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'private');
 
         $rate = InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 3, 'late_rate' => 1, 'current_rate' => 1]);
         $rate->delete();
@@ -58,7 +58,7 @@ class AuditTrailTest extends TenantTestCase
 
     public function test_unchanged_saves_do_not_create_activity(): void
     {
-        $this->actingAs(PrivateUser::factory()->create(), 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'private');
         $statute = Statute::create(['name' => 'Estatuto', 'applies_from_year' => 2026]);
         $before = Activity::count();
 
@@ -69,13 +69,13 @@ class AuditTrailTest extends TenantTestCase
 
     public function test_user_audit_never_contains_password(): void
     {
-        $actor = PrivateUser::factory()->create();
+        $actor = OfficeUser::factory()->create();
         $this->actingAs($actor, 'private');
 
-        $target = PrivateUser::factory()->create();
+        $target = OfficeUser::factory()->create();
         $target->update(['name' => 'Nuevo Nombre', 'password' => 'another-secret']);
 
-        $activity = Activity::where('subject_type', (new PrivateUser)->getMorphClass())
+        $activity = Activity::where('subject_type', (new OfficeUser)->getMorphClass())
             ->where('subject_id', $target->id)
             ->where('event', 'updated')
             ->firstOrFail();
@@ -89,7 +89,7 @@ class AuditTrailTest extends TenantTestCase
 
     public function test_property_changes_are_logged(): void
     {
-        $this->actingAs(PrivateUser::factory()->create(), 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'private');
         $property = PropertyFactory::new()->create();
 
         $property->forceFill(['cadastral_code' => 'NEW-CODE'])->save();

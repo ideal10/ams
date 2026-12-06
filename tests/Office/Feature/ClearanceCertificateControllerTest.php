@@ -2,12 +2,12 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Support\Facades\Http;
@@ -19,7 +19,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 {
     use MakesBillableProperty;
 
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     private Property $property;
 
@@ -27,7 +27,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
         PropertyRecordFactory::new()->for($this->property)->create(['fiscal_year' => now()->year, 'paid_at' => now()]);
     }

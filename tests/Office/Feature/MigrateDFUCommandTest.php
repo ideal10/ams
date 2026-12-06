@@ -4,7 +4,7 @@ namespace Tests\Office\Feature;
 
 use App\Console\Commands\MigrateDFU;
 use App\Models\Tenant;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use Illuminate\Console\OutputStyle;
@@ -144,11 +144,11 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame(1, DB::table('property_tax_interest_discounts')->count());
 
         // Users
-        $this->assertSame(1, DB::table('private_users')->count());
-        $this->assertSame('admin', DB::table('private_users')->first()->username);
-        $this->assertNull(DB::table('private_users')->first()->password, 'v0.1 password hashes must not be carried over');
+        $this->assertSame(1, DB::table('office_users')->count());
+        $this->assertSame('admin', DB::table('office_users')->first()->username);
+        $this->assertNull(DB::table('office_users')->first()->password, 'v0.1 password hashes must not be carried over');
         $this->assertTrue(
-            PrivateUser::where('username', 'admin')->firstOrFail()->hasRole('super_admin'),
+            OfficeUser::where('username', 'admin')->firstOrFail()->hasRole('super_admin'),
             'v0.1 staff could do everything, so imported users become super admins',
         );
 
@@ -190,8 +190,8 @@ class MigrateDFUCommandTest extends TenantTestCase
         $this->assertSame('2026', (string) $payrollSheet->fiscal_year);
         $this->assertSame(1, $payrollSheet->month);
         $this->assertSame('SOI', $payrollSheet->operator);
-        $adminUserId = DB::table('private_users')->where('username', 'admin')->value('id');
-        $this->assertSame($adminUserId, $payrollSheet->private_user_id);
+        $adminUserId = DB::table('office_users')->where('username', 'admin')->value('id');
+        $this->assertSame($adminUserId, $payrollSheet->office_user_id);
 
         $payrollSheetEntry = DB::table('payroll_sheet_entries')->first();
         $this->assertSame($payrollSheet->id, $payrollSheetEntry->payroll_sheet_id);
@@ -2369,7 +2369,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $this->artisan('migrate:dfu', $this->commandOptions())->assertExitCode(0);
 
-        $created = fn (int $id) => DB::table('private_users')->where('username', "user{$id}")->value('created_at');
+        $created = fn (int $id) => DB::table('office_users')->where('username', "user{$id}")->value('created_at');
         $this->assertSame('2024-06-01 17:00:00', $created(10));
         $this->assertSame('2025-03-05 04:59:59', $created(11));
         $this->assertSame('2025-03-05 00:00:00', $created(12));

@@ -5,7 +5,7 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concerns\SettlesPropertyRecords;
 use Carbon\CarbonInterface;
@@ -34,7 +34,7 @@ use Money\Money;
  * @property string|null $document_filename Original filename of the proof document
  * @property string|null $ip
  * @property string|null $created_by
- * @property PrivateUser|null $creator
+ * @property OfficeUser|null $creator
  * @property int|null $financiero_voucher_number
  * @property CarbonInterface|null $financiero_synced_at
  * @property string|null $financiero_sync_error

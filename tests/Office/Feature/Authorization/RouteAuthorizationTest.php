@@ -4,7 +4,7 @@ namespace Tests\Office\Feature\Authorization;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
@@ -35,7 +35,7 @@ class RouteAuthorizationTest extends TenantTestCase
     #[DataProvider('representativeRoutes')]
     public function test_user_without_permission_gets_forbidden(string $routeName, Permission $permission): void
     {
-        $user = PrivateUser::factory()->withoutRoles()->create();
+        $user = OfficeUser::factory()->withoutRoles()->create();
 
         $this->actingAs($user, 'private')->get(route($routeName))->assertForbidden();
     }
@@ -43,14 +43,14 @@ class RouteAuthorizationTest extends TenantTestCase
     #[DataProvider('representativeRoutes')]
     public function test_user_with_permission_is_not_forbidden(string $routeName, Permission $permission): void
     {
-        $user = PrivateUser::factory()->withPermissions($permission)->create();
+        $user = OfficeUser::factory()->withPermissions($permission)->create();
 
         $this->assertNotSame(403, $this->actingAs($user, 'private')->get(route($routeName))->getStatusCode());
     }
 
     public function test_write_routes_need_their_own_permission(): void
     {
-        $viewer = PrivateUser::factory()->withPermissions(Permission::FiscalUnitsView)->create();
+        $viewer = OfficeUser::factory()->withPermissions(Permission::FiscalUnitsView)->create();
 
         $this->actingAs($viewer, 'private')
             ->post(route('office.treasury.fiscal_units.store'), [])
@@ -59,7 +59,7 @@ class RouteAuthorizationTest extends TenantTestCase
 
     public function test_super_admin_can_reach_every_representative_route(): void
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
 
         foreach (self::representativeRoutes() as [$routeName]) {
             $this->assertNotSame(403, $this->actingAs($user, 'private')->get(route($routeName))->getStatusCode(), $routeName);
@@ -68,7 +68,7 @@ class RouteAuthorizationTest extends TenantTestCase
 
     public function test_role_limits_access_to_its_permissions(): void
     {
-        $clerk = PrivateUser::factory()->withRole(RoleName::BillingClerk)->create();
+        $clerk = OfficeUser::factory()->withRole(RoleName::BillingClerk)->create();
 
         $this->actingAs($clerk, 'private');
 

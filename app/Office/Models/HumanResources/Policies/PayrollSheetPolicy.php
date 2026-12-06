@@ -4,7 +4,7 @@ namespace App\Office\Models\HumanResources\Policies;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Models\HumanResources\PayrollSheet;
-use App\Office\Models\PrivateUser as User;
+use App\Office\Models\OfficeUser as User;
 
 class PayrollSheetPolicy
 {

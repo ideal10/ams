@@ -3,7 +3,7 @@
 namespace App\Office\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,7 +28,7 @@ class EmbedLoginController extends Controller
 
         abort_unless(
             $accessToken
-                && $accessToken->tokenable instanceof PrivateUser
+                && $accessToken->tokenable instanceof OfficeUser
                 && $accessToken->can('embed-login')
                 && ! $accessToken->expires_at?->isPast(),
             403,

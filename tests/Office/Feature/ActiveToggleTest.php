@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\FiscalUnit;
 use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\FiscalUnitValue;
@@ -12,19 +12,19 @@ use App\Office\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Office\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
 class ActiveToggleTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     /**

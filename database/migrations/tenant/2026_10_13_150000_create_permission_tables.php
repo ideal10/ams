@@ -3,7 +3,7 @@
 use App\Office\Authorization\PermissionCatalogSynchronizer;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +108,7 @@ return new class extends Migration
 
         $rows = DB::table('private_users')->pluck('id')->map(fn (string $userId): array => [
             'role_id' => $superAdminId,
-            'model_type' => (new PrivateUser)->getMorphClass(),
+            'model_type' => (new OfficeUser)->getMorphClass(),
             'model_id' => $userId,
         ])->all();
 

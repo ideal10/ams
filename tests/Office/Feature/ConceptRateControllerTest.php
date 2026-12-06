@@ -2,9 +2,9 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\ConceptRate;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\ConceptFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\ConceptRateFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\StatuteFactory;
@@ -12,13 +12,13 @@ use Tests\TenantTestCase;
 
 class ConceptRateControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     public function test_store_adds_a_second_rate_to_an_existing_concept(): void

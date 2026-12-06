@@ -4,7 +4,7 @@ namespace Tests\Office\Feature\Navigation;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Database\Factories\Office\Models\Treasury\PropertyMutation\PropertyMutationFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
@@ -29,7 +29,7 @@ class ModuleIndexTest extends TenantTestCase
     #[DataProvider('modules')]
     public function test_module_index_renders_for_a_user_with_one_of_its_links(string $route, string $module, Permission $permission, array $sections): void
     {
-        $user = PrivateUser::factory()->withPermissions($permission)->create();
+        $user = OfficeUser::factory()->withPermissions($permission)->create();
 
         $this->actingAs($user, 'private')
             ->get(route($route))
@@ -53,7 +53,7 @@ class ModuleIndexTest extends TenantTestCase
     #[DataProvider('moduleRoutes')]
     public function test_module_index_is_forbidden_when_no_link_is_reachable(string $route): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::TreasuryAccess)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::TreasuryAccess)->create();
 
         $this->actingAs($user, 'private')->get(route($route))->assertForbidden();
     }
@@ -62,7 +62,7 @@ class ModuleIndexTest extends TenantTestCase
     {
         PropertyMutationFactory::new()->count(2)->create();
         PropertyMutationFactory::new()->create(['status' => PropertyMutationStatus::APPLIED]);
-        $user = PrivateUser::factory()->withPermissions(Permission::PropertyMutationsView, Permission::PayrollSheetsView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::PropertyMutationsView, Permission::PayrollSheetsView)->create();
 
         $this->actingAs($user, 'private')
             ->get(route('office.treasury.index'))

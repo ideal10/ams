@@ -5,7 +5,7 @@ namespace Tests\Office\Feature\Navigation;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Navigation\NavigationBuilder;
 use App\Office\Navigation\NavigationItem;
 use App\Office\Navigation\NavigationModule;
@@ -34,7 +34,7 @@ class NavigationBuilderTest extends TenantTestCase
     /**
      * @return list<array<string, mixed>>
      */
-    private function treasuryItemsFor(PrivateUser $user): array
+    private function treasuryItemsFor(OfficeUser $user): array
     {
         return app(NavigationBuilder::class)->build($user, 'office.treasury.invoices.index')['items'];
     }
@@ -42,7 +42,7 @@ class NavigationBuilderTest extends TenantTestCase
     /**
      * @return list<string>
      */
-    private function moduleKeysFor(PrivateUser $user): array
+    private function moduleKeysFor(OfficeUser $user): array
     {
         return array_column(app(NavigationBuilder::class)->build($user, null)['modules'], 'key');
     }
@@ -60,7 +60,7 @@ class NavigationBuilderTest extends TenantTestCase
     {
         config(['app.debug' => false]);
 
-        $items = $this->treasuryItemsFor(PrivateUser::factory()->create());
+        $items = $this->treasuryItemsFor(OfficeUser::factory()->create());
 
         $this->assertSame(
             ['home', 'properties', 'documents', 'administrative_acts', 'processes', 'settings'],
@@ -82,7 +82,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_the_current_module_follows_the_route(): void
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
         $builder = app(NavigationBuilder::class);
 
         $this->assertSame('treasury', $builder->build($user, 'office.treasury.properties.show')['module']['key']);
@@ -99,7 +99,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_user_without_permissions_has_no_modules(): void
     {
-        $user = PrivateUser::factory()->withoutRoles()->create();
+        $user = OfficeUser::factory()->withoutRoles()->create();
 
         $this->assertSame([], $this->moduleKeysFor($user));
         $this->assertSame([], $this->treasuryItemsFor($user));
@@ -108,14 +108,14 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_modules_only_appear_when_one_of_their_links_is_reachable(): void
     {
-        $this->assertSame(['treasury'], $this->moduleKeysFor(PrivateUser::factory()->withRole(RoleName::BillingClerk)->create()));
-        $this->assertSame(['human_resources'], $this->moduleKeysFor(PrivateUser::factory()->withRole(RoleName::HumanResources)->create()));
-        $this->assertSame(['administration'], $this->moduleKeysFor(PrivateUser::factory()->withPermissions(Permission::ActivityLogView)->create()));
+        $this->assertSame(['treasury'], $this->moduleKeysFor(OfficeUser::factory()->withRole(RoleName::BillingClerk)->create()));
+        $this->assertSame(['human_resources'], $this->moduleKeysFor(OfficeUser::factory()->withRole(RoleName::HumanResources)->create()));
+        $this->assertSame(['administration'], $this->moduleKeysFor(OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create()));
     }
 
     public function test_billing_clerk_does_not_see_settings(): void
     {
-        $keys = $this->keys($this->treasuryItemsFor(PrivateUser::factory()->withRole(RoleName::BillingClerk)->create()));
+        $keys = $this->keys($this->treasuryItemsFor(OfficeUser::factory()->withRole(RoleName::BillingClerk)->create()));
 
         $this->assertContains('invoices', $keys);
         $this->assertNotContains('settings', $keys);
@@ -124,7 +124,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_group_is_pruned_when_no_child_is_reachable_and_dividers_are_trimmed(): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::StatutesView, Permission::PropertyTypesView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::StatutesView, Permission::PropertyTypesView)->create();
 
         $nodes = $this->treasuryItemsFor($user);
         $settings = collect($nodes)->firstWhere('key', 'settings');
@@ -137,7 +137,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_links_to_unknown_routes_are_dropped(): void
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
         $module = new NavigationModule('treasury', 'office.treasury.index', ['office.treasury.'], 'bank', [
             NavigationItem::link('ghost', 'office.does_not_exist'),
             NavigationItem::link('invoices', 'office.treasury.invoices.index'),
@@ -148,7 +148,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_a_module_index_alone_does_not_make_the_module_reachable(): void
     {
-        $user = PrivateUser::factory()->withoutRoles()->create();
+        $user = OfficeUser::factory()->withoutRoles()->create();
         $module = new NavigationModule('treasury', 'office.treasury.index', ['office.treasury.'], 'bank', [
             NavigationItem::link('home', 'office.treasury.index'),
         ]);
@@ -158,7 +158,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_navigation_matches_what_the_user_can_actually_open(): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::InvoicesView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::InvoicesView)->create();
 
         foreach (app(NavigationBuilder::class)->index($user) as $entry) {
             $this->actingAs($user, 'private')->get($entry['href'])->assertOk();
@@ -167,7 +167,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_index_flattens_every_reachable_link_with_its_module_and_group(): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::InvoicesView, Permission::RolesView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::InvoicesView, Permission::RolesView)->create();
 
         $entries = collect(app(NavigationBuilder::class)->index($user))->keyBy('key');
 
@@ -184,7 +184,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_shared_props_include_navigation_and_permissions(): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::TreasuryAccess, Permission::InvoicesView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::TreasuryAccess, Permission::InvoicesView)->create();
 
         $this->actingAs($user, 'private')
             ->get(route('office.treasury.index'))
@@ -203,7 +203,7 @@ class NavigationBuilderTest extends TenantTestCase
     {
         config(['app.debug' => true]);
 
-        $nodes = $this->treasuryItemsFor(PrivateUser::factory()->create());
+        $nodes = $this->treasuryItemsFor(OfficeUser::factory()->create());
         $debugging = collect($nodes)->firstWhere('key', 'debugging');
 
         $this->assertNotNull($debugging);
@@ -220,16 +220,16 @@ class NavigationBuilderTest extends TenantTestCase
     {
         config(['app.debug' => false]);
 
-        $this->assertNotContains('debugging', $this->keys($this->treasuryItemsFor(PrivateUser::factory()->create())));
+        $this->assertNotContains('debugging', $this->keys($this->treasuryItemsFor(OfficeUser::factory()->create())));
     }
 
     public function test_debugging_link_needs_both_the_property_list_and_the_calculation_permission(): void
     {
         config(['app.debug' => true]);
 
-        $onlyList = PrivateUser::factory()->withPermissions(Permission::PropertiesView)->create();
-        $onlyCalculation = PrivateUser::factory()->withPermissions(Permission::AssessmentsCreate)->create();
-        $both = PrivateUser::factory()->withPermissions(Permission::PropertiesView, Permission::AssessmentsCreate)->create();
+        $onlyList = OfficeUser::factory()->withPermissions(Permission::PropertiesView)->create();
+        $onlyCalculation = OfficeUser::factory()->withPermissions(Permission::AssessmentsCreate)->create();
+        $both = OfficeUser::factory()->withPermissions(Permission::PropertiesView, Permission::AssessmentsCreate)->create();
 
         $this->assertNotContains('debugging', $this->keys($this->treasuryItemsFor($onlyList)));
         $this->assertNotContains('debugging', $this->keys($this->treasuryItemsFor($onlyCalculation)));
@@ -238,7 +238,7 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_the_mass_generation_link_is_hidden_when_the_tenant_only_generates_manually(): void
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
         $this->assertContains('persuasive_invoice_generations', $this->keys($this->treasuryItemsFor($user)));
 
         Once::flush();

@@ -2,20 +2,20 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use App\Office\Models\OfficeUser;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\EconomicDestinationFactory;
 use Tests\TenantTestCase;
 
 class EconomicDestinationControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     public function test_index_renders_with_economic_destinations(): void

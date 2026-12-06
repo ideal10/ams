@@ -14,7 +14,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  * override, so a bare lookup during that request would silently miss tokens
  * created on the central connection. Forcing the connection on the shared
  * model would fix this but break every tenant-scoped token flow that
- * correctly relies on the ambient tenant connection (e.g. PrivateUser
+ * correctly relies on the ambient tenant connection (e.g. OfficeUser
  * embed-login tokens) — so this dedicated subclass exists to isolate the fix
  * to FinancieroServicePrincipal alone. See FinancieroServiceGuard.
  */

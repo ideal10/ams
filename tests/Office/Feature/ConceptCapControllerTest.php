@@ -3,21 +3,21 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\PropertyTax\ConceptCapType;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\ConceptCap;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\ConceptCapFactory;
 use Tests\TenantTestCase;
 
 class ConceptCapControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     public function test_index_renders_with_rate_caps_ordered_by_priority(): void

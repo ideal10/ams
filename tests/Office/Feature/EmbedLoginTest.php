@@ -2,18 +2,18 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Tests\TenantTestCase;
 
 class EmbedLoginTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUser::create([
+        $this->user = OfficeUser::create([
             'name' => 'Embed User',
             'username' => 'embed-user',
             'password' => 'irrelevant',

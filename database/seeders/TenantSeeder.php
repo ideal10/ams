@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Public\Models\PublicUser;
 use Illuminate\Database\Seeder;
 
@@ -13,7 +13,7 @@ class TenantSeeder extends Seeder
      */
     public function run(): void
     {
-        PrivateUser::factory()->create([
+        OfficeUser::factory()->create([
             'username' => 'prueba',
             'name' => 'Funcionario de Prueba',
             'email' => 'funcionario@ams.com',

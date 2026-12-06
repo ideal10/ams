@@ -5,7 +5,7 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
@@ -40,7 +40,7 @@ use Money\Money;
  * @property CarbonInterface|null $financiero_synced_at
  * @property string|null $financiero_sync_error
  * @property string|null $ip
- * @property string|null $private_user_id
+ * @property string|null $office_user_id
  * @property CarbonInterface|null $reversed_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -70,9 +70,9 @@ class AgreementPayment extends Model
         return $this->belongsTo(Agreement::class);
     }
 
-    public function privateUser(): BelongsTo
+    public function officeUser(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class);
+        return $this->belongsTo(OfficeUser::class);
     }
 
     public function installments(): BelongsToMany
@@ -94,11 +94,11 @@ class AgreementPayment extends Model
         Agreement $agreement,
         array $installmentAmounts,
         ?string $ip = null,
-        ?string $privateUserId = null,
+        ?string $officeUserId = null,
         array $details = [],
         bool $syncToFinanciero = true,
     ): self {
-        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $privateUserId, $details, $syncToFinanciero) {
+        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $officeUserId, $details, $syncToFinanciero) {
             $amount = array_sum($installmentAmounts);
 
             $paidBefore = $agreement->activePaidAmount();
@@ -109,7 +109,7 @@ class AgreementPayment extends Model
                 'consecutive' => static::nextConsecutive(),
                 'amount' => $amount,
                 'ip' => $ip,
-                'private_user_id' => $privateUserId,
+                'office_user_id' => $officeUserId,
                 'payment_method' => $details['payment_method'] ?? null,
                 'bank_account' => $details['bank_account'] ?? null,
                 'paid_on' => $details['paid_on'] ?? null,

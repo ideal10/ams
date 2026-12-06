@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Feature;
 
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Facades\Auth;
 use Tests\TenantTestCase;
 
@@ -18,7 +18,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = PrivateUserFactory::new()->create([
+        $user = OfficeUserFactory::new()->create([
             'username' => 'jdoe',
             'password' => bcrypt('password'),
         ]);
@@ -35,7 +35,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
-        PrivateUserFactory::new()->create([
+        OfficeUserFactory::new()->create([
             'username' => 'jdoe',
             'password' => bcrypt('password'),
         ]);
@@ -52,7 +52,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
     public function test_users_can_logout(): void
     {
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
 
         $response = $this->actingAs($user, 'private')
             ->post(route('office.logout'));

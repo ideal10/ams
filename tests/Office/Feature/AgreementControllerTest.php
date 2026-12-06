@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -11,14 +11,14 @@ use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Statute;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Tests\TenantTestCase;
 
 class AgreementControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     private Property $property;
 
@@ -28,7 +28,7 @@ class AgreementControllerTest extends TenantTestCase
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
 
         $record = PropertyRecordFactory::new()->for($this->property)->create(['fiscal_year' => 2024]);

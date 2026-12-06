@@ -2,10 +2,10 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\ConceptRate;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\ConceptCapFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\ConceptFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\ConceptRateFilterFactory;
@@ -14,13 +14,13 @@ use Tests\TenantTestCase;
 
 class ConceptControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     public function test_store_rejects_zero_divisor(): void

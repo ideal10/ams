@@ -2,14 +2,14 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Support\Money\MoneyFactory;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -23,7 +23,7 @@ class ForgivenessControllerTest extends TenantTestCase
 {
     use MakesBillableProperty;
 
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     private bool $financieroUnreachable = false;
 
@@ -39,7 +39,7 @@ class ForgivenessControllerTest extends TenantTestCase
             ? Http::response(null, 500)
             : Http::response(['ok' => true, 'numerotipo' => 77]));
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
         $this->property = $this->makeBillablePropertyForYears([2018, 2019, 2026]);
     }
 

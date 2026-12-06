@@ -2,11 +2,11 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -15,7 +15,7 @@ use Tests\TenantTestCase;
 
 class PropertyControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     private Property $property;
 
@@ -23,7 +23,7 @@ class PropertyControllerTest extends TenantTestCase
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
     }
 

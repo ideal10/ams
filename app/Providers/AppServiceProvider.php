@@ -33,7 +33,7 @@ use App\Office\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
@@ -135,7 +135,7 @@ class AppServiceProvider extends ServiceProvider
             'interest_rate' => InterestRate::class,
             'invoice' => Invoice::class,
             'mass_account_statement_generation' => MassAccountStatementGeneration::class,
-            'office_user' => PrivateUser::class,
+            'office_user' => OfficeUser::class,
             'payment_receipt' => PaymentReceipt::class,
             'payroll_sheet' => PayrollSheet::class,
             'payroll_sheet_entry' => PayrollSheetEntry::class,

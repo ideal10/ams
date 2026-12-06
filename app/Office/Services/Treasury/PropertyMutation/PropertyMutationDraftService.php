@@ -5,7 +5,7 @@ namespace App\Office\Services\Treasury\PropertyMutation;
 use App\Office\Enums\Treasury\PropertyMutationOperation;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
 use App\Office\Exceptions\Treasury\PropertyMutationException;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
@@ -31,7 +31,7 @@ class PropertyMutationDraftService
     /**
      * @param  list<LineInput>  $lines
      */
-    public function create(array $lines, UploadedFile $document, PrivateUser $user, ?string $ip): PropertyMutation
+    public function create(array $lines, UploadedFile $document, OfficeUser $user, ?string $ip): PropertyMutation
     {
         $documentPath = $document->store(self::DOCUMENT_DIRECTORY);
 

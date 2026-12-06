@@ -4,7 +4,7 @@ namespace Tests\Office\Feature;
 
 use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\Property;
@@ -13,7 +13,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -24,13 +24,13 @@ class InvoiceControllerTest extends TenantTestCase
 {
     use MakesBillableProperty;
 
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     /**

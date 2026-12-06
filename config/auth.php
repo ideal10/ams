@@ -2,7 +2,7 @@
 
 use App\Models\AdminUser;
 use App\Models\FinancieroServicePrincipal;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Public\Models\PublicUser;
 
 return [
@@ -48,7 +48,7 @@ return [
 
         'private' => [
             'driver' => 'session',
-            'provider' => 'private_users',
+            'provider' => 'office_users',
         ],
 
         'public' => [
@@ -85,9 +85,9 @@ return [
             'model' => AdminUser::class,
         ],
 
-        'private_users' => [
+        'office_users' => [
             'driver' => 'eloquent',
-            'model' => PrivateUser::class,
+            'model' => OfficeUser::class,
         ],
 
         'public_users' => [
@@ -128,8 +128,8 @@ return [
             'throttle' => 60,
         ],
 
-        'private_users' => [
-            'provider' => 'private_users',
+        'office_users' => [
+            'provider' => 'office_users',
             'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,

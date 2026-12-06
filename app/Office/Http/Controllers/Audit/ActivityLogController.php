@@ -3,7 +3,7 @@
 namespace App\Office\Http\Controllers\Audit;
 
 use App\Http\Controllers\Controller;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Support\Audit\ActivitySubjectLabel;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -59,7 +59,7 @@ class ActivityLogController extends Controller
                 'subject_types' => Activity::query()->distinct()->pluck('subject_type')->filter()
                     ->map(fn (string $type): array => ['value' => $type, 'label' => ActivitySubjectLabel::for($type)])
                     ->sortBy('label')->values(),
-                'causers' => PrivateUser::query()->orderBy('name')->get(['id', 'name']),
+                'causers' => OfficeUser::query()->orderBy('name')->get(['id', 'name']),
             ],
         ]);
     }

@@ -5,7 +5,7 @@ namespace Tests\Office\Feature\Audit;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
@@ -13,8 +13,8 @@ class AuthorizationChangeAuditTest extends TenantTestCase
 {
     public function test_assigning_and_removing_a_role_is_logged_with_the_acting_user(): void
     {
-        $admin = PrivateUser::factory()->create();
-        $staff = PrivateUser::factory()->withoutRoles()->create();
+        $admin = OfficeUser::factory()->create();
+        $staff = OfficeUser::factory()->withoutRoles()->create();
         $this->actingAs($admin, 'private');
 
         $staff->assignRole(RoleName::Auditor->value);
@@ -31,7 +31,7 @@ class AuthorizationChangeAuditTest extends TenantTestCase
 
     public function test_granting_and_revoking_role_permissions_is_logged_once_each(): void
     {
-        $this->actingAs(PrivateUser::factory()->create(), 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'private');
         $role = Role::findByName(RoleName::HumanResources->value, 'private');
 
         $role->givePermissionTo(Permission::InvoicesView->value);
@@ -43,7 +43,7 @@ class AuthorizationChangeAuditTest extends TenantTestCase
 
     public function test_role_rename_is_logged_through_the_model(): void
     {
-        $this->actingAs(PrivateUser::factory()->create(), 'private');
+        $this->actingAs(OfficeUser::factory()->create(), 'private');
         $role = Role::findByName(RoleName::BillingClerk->value, 'private');
 
         $role->update(['name' => 'billing_assistant']);

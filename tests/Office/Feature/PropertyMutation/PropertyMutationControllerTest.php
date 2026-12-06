@@ -4,10 +4,10 @@ namespace Tests\Office\Feature\PropertyMutation;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Support\Money\MoneyFactory;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +20,7 @@ class PropertyMutationControllerTest extends TenantTestCase
 {
     use BuildsPropertyMutations;
 
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
@@ -28,7 +28,7 @@ class PropertyMutationControllerTest extends TenantTestCase
 
         Carbon::setTestNow(Carbon::parse('2026-02-01 10:00:00'));
         Storage::fake('local');
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     /**
@@ -63,7 +63,7 @@ class PropertyMutationControllerTest extends TenantTestCase
         ];
     }
 
-    private function store(array $overrides = [], ?PrivateUser $user = null): TestResponse
+    private function store(array $overrides = [], ?OfficeUser $user = null): TestResponse
     {
         return $this->actingAs($user ?? $this->user, 'private')
             ->post(route('office.treasury.property_mutations.store'), [
@@ -262,8 +262,8 @@ class PropertyMutationControllerTest extends TenantTestCase
 
     public function test_each_step_requires_its_own_permission(): void
     {
-        $viewer = PrivateUserFactory::new()->withPermissions(Permission::PropertyMutationsView)->create();
-        $editor = PrivateUserFactory::new()->withPermissions(Permission::PropertyMutationsView, Permission::PropertyMutationsCreate)->create();
+        $viewer = OfficeUserFactory::new()->withPermissions(Permission::PropertyMutationsView)->create();
+        $editor = OfficeUserFactory::new()->withPermissions(Permission::PropertyMutationsView, Permission::PropertyMutationsCreate)->create();
         $mutation = $this->makeDraft();
 
         $this->actingAs($viewer, 'private')->get(route('office.treasury.property_mutations.show', $mutation))->assertOk();

@@ -9,5 +9,5 @@ Route::name('authorization.')->prefix('authorization')->group(function () {
 
     Route::resource('users', StaffUserController::class)
         ->only(['index', 'update'])
-        ->parameters(['users' => 'privateUser']);
+        ->parameters(['users' => 'officeUser']);
 });

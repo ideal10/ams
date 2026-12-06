@@ -43,7 +43,7 @@ return [
             'ica_payment' => 'Pago de ICA',
             'persuasive_invoice_generation' => 'Generación de facturas persuasivas',
             'mass_account_statement_generation' => 'Generación masiva de estados de cuenta',
-            'private_user' => 'Usuario',
+            'office_user' => 'Usuario',
             'role' => 'Rol',
         ],
     ],

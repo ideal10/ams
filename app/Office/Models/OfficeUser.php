@@ -14,7 +14,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
- * PrivateUser
+ * OfficeUser
  *
  * @property string $id
  * @property string $name
@@ -27,13 +27,13 @@ use Spatie\Permission\Traits\HasRoles;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class PrivateUser extends Authenticatable
+class OfficeUser extends Authenticatable
 {
     use AuditsChanges, HasApiTokens, HasFactory, HasRoles, HasUlids, Notifiable;
 
     protected string $guard_name = 'private';
 
-    protected $table = 'private_users';
+    protected $table = 'office_users';
 
     protected $fillable = [
         'name',

@@ -3,7 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\PermissionRegistrar;
@@ -18,9 +18,9 @@ class ConvertMorphTypesToAliasesMigrationTest extends TenantTestCase
         return require database_path('migrations/tenant/2026_12_06_052031_convert_morph_types_to_aliases.php');
     }
 
-    private function seedLegacyRows(): PrivateUser
+    private function seedLegacyRows(): OfficeUser
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
         $user->assignRole(Role::create(['name' => 'legacy', 'guard_name' => 'private']));
         $user->createToken('legacy');
 

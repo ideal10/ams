@@ -2,7 +2,7 @@
 
 namespace App\Office\Models\Treasury\PropertyTax\Concerns;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +36,6 @@ trait SettlesPropertyRecords
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class, 'created_by');
+        return $this->belongsTo(OfficeUser::class, 'created_by');
     }
 }

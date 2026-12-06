@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { store as loginStore } from '@/actions/App/Office/Http/Controllers/Auth/AuthenticatedSessionController';
 import Copyright from '@/shared/components/Copyright.vue';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
-import type { LoginForm } from '@/private/types/models/PrivateUser';
+import type { LoginForm } from '@/private/types/models/OfficeUser';
 import { useAppName } from '@/shared/composables/useAppName';
 
 const appName = useAppName();

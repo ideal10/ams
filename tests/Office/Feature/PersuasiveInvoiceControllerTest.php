@@ -3,7 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
@@ -11,14 +11,14 @@ use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use Carbon\Carbon;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     private Property $property;
 
@@ -28,7 +28,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
 
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
         $this->property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
             ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])

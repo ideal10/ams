@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Authorization\PermissionCatalogSynchronizer;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,11 +18,11 @@ class StaffUserController extends Controller
 {
     public function index(): Response
     {
-        $users = PrivateUser::query()
+        $users = OfficeUser::query()
             ->with('roles:id,name')
             ->orderBy('name')
             ->paginate(15)
-            ->through(fn (PrivateUser $user): array => [
+            ->through(fn (OfficeUser $user): array => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'username' => $user->username,
@@ -42,7 +42,7 @@ class StaffUserController extends Controller
         return Inertia::render('authorization/users/Index', ['users' => $users, 'roles' => $roles]);
     }
 
-    public function update(Request $request, PrivateUser $privateUser): RedirectResponse
+    public function update(Request $request, OfficeUser $officeUser): RedirectResponse
     {
         $validated = $request->validate([
             'roles' => ['array'],
@@ -52,32 +52,32 @@ class StaffUserController extends Controller
         $roles = $validated['roles'] ?? [];
         $superAdmin = RoleName::SuperAdmin->value;
 
-        if ($privateUser->hasRole($superAdmin) && ! in_array($superAdmin, $roles, true)) {
-            $this->ensureSuperAdminCanBeRemoved($request, $privateUser);
+        if ($officeUser->hasRole($superAdmin) && ! in_array($superAdmin, $roles, true)) {
+            $this->ensureSuperAdminCanBeRemoved($request, $officeUser);
         }
 
         // Add and remove only what changed: `syncRoles` detaches everything and
         // re-attaches, which would put roles that did not change into the audit trail.
-        $current = $privateUser->getRoleNames()->all();
+        $current = $officeUser->getRoleNames()->all();
 
         foreach (array_diff($current, $roles) as $removed) {
-            $privateUser->removeRole($removed);
+            $officeUser->removeRole($removed);
         }
 
         foreach (array_diff($roles, $current) as $added) {
-            $privateUser->assignRole($added);
+            $officeUser->assignRole($added);
         }
 
         return back()->with('office.success', 'Roles actualizados correctamente.');
     }
 
-    private function ensureSuperAdminCanBeRemoved(Request $request, PrivateUser $target): void
+    private function ensureSuperAdminCanBeRemoved(Request $request, OfficeUser $target): void
     {
         if ($request->user('private')?->is($target)) {
             throw ValidationException::withMessages(['roles' => 'No puede quitarse a sí mismo el rol de superadministrador.']);
         }
 
-        $otherSuperAdmins = PrivateUser::role(RoleName::SuperAdmin->value)->whereKeyNot($target->getKey())->exists();
+        $otherSuperAdmins = OfficeUser::role(RoleName::SuperAdmin->value)->whereKeyNot($target->getKey())->exists();
 
         if (! $otherSuperAdmins) {
             throw ValidationException::withMessages(['roles' => 'Debe quedar al menos un superadministrador.']);

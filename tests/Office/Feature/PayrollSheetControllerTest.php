@@ -3,8 +3,8 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Models\HumanResources\PayrollSheet;
-use App\Office\Models\PrivateUser;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use App\Office\Models\OfficeUser;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -13,13 +13,13 @@ use Tests\TenantTestCase;
 
 class PayrollSheetControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
 
         Http::fake(['*' => Http::response(['ok' => true])]);
     }
@@ -32,7 +32,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'fiscal_year' => 2024,
             'month' => 1,
             'operator' => 'SOI',
-            'private_user_id' => $this->user->id,
+            'office_user_id' => $this->user->id,
         ]);
 
         $response = $this->actingAs($this->user, 'private')
@@ -103,7 +103,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'fiscal_year' => 2024,
             'month' => 1,
             'operator' => 'SOI',
-            'private_user_id' => $this->user->id,
+            'office_user_id' => $this->user->id,
         ]);
 
         $response = $this->actingAs($this->user, 'private')
@@ -125,7 +125,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'fiscal_year' => 2024,
             'month' => 1,
             'operator' => 'SOI',
-            'private_user_id' => $this->user->id,
+            'office_user_id' => $this->user->id,
         ]);
 
         $response = $this->actingAs($this->user, 'private')
@@ -143,7 +143,7 @@ class PayrollSheetControllerTest extends TenantTestCase
             'fiscal_year' => 2024,
             'month' => 1,
             'operator' => 'SOI',
-            'private_user_id' => $this->user->id,
+            'office_user_id' => $this->user->id,
         ]);
         $payrollSheet->forceFill(['approved' => true])->save();
 

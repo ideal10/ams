@@ -3,7 +3,7 @@
 namespace Tests\Office\Feature\Audit;
 
 use App\Office\Enums\Authorization\Permission;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use Tests\TenantTestCase;
 
@@ -11,14 +11,14 @@ class ActivityLogPageTest extends TenantTestCase
 {
     public function test_page_requires_the_audit_permission(): void
     {
-        $user = PrivateUser::factory()->withoutRoles()->create();
+        $user = OfficeUser::factory()->withoutRoles()->create();
 
         $this->actingAs($user, 'private')->get(route('office.audit.activity_log.index'))->assertForbidden();
     }
 
     public function test_page_lists_activity_with_labels_instead_of_class_names(): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::ActivityLogView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create();
         $this->actingAs($user, 'private');
 
         $statute = Statute::create(['name' => 'Estatuto A', 'applies_from_year' => 2026]);
@@ -40,7 +40,7 @@ class ActivityLogPageTest extends TenantTestCase
 
     public function test_filters_narrow_the_listing(): void
     {
-        $user = PrivateUser::factory()->withPermissions(Permission::ActivityLogView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create();
         $this->actingAs($user, 'private');
 
         Statute::create(['name' => 'Estatuto A', 'applies_from_year' => 2026]);
@@ -55,7 +55,7 @@ class ActivityLogPageTest extends TenantTestCase
     public function test_system_activity_is_marked(): void
     {
         Statute::create(['name' => 'Por trabajo', 'applies_from_year' => 2026]);
-        $user = PrivateUser::factory()->withPermissions(Permission::ActivityLogView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::ActivityLogView)->create();
 
         $this->actingAs($user, 'private')
             ->get(route('office.audit.activity_log.index'))

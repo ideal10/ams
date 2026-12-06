@@ -35,7 +35,7 @@ use App\Models\Tenant;
 use App\Office\Callables\Treasury\PropertyTax\ConceptCapCallables;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -122,7 +122,7 @@ class MigrateDFU extends Command
     /** @var array<string,string> v0.1 bigint predio_id → v0.2 ULID property_id */
     private array $predioIdMap = [];
 
-    /** @var array<string,string> v0.1 bigint user_id → v0.2 ULID private_user_id */
+    /** @var array<string,string> v0.1 bigint user_id → v0.2 ULID office_user_id */
     private array $userIdMap = [];
 
     /** Tenant's super_admin role id (false when missing), resolved lazily per tenant. */
@@ -1721,16 +1721,16 @@ class MigrateDFU extends Command
 
     private function migrateUsers(): void
     {
-        $this->info('  → Migrating users → private_users...');
+        $this->info('  → Migrating users → office_users...');
         $users = DB::connection($this->src)->table('users')->get();
         $count = 0;
 
         foreach ($users as $user) {
-            $ulid = $this->stableId('private_users', ['username' => $user->username]);
+            $ulid = $this->stableId('office_users', ['username' => $user->username]);
             $this->userIdMap[(string) $user->id] = $ulid;
 
             if (! $this->dryRun) {
-                DB::table('private_users')->updateOrInsert(
+                DB::table('office_users')->updateOrInsert(
                     ['username' => $user->username],
                     [
                         'id' => $ulid,
@@ -1752,7 +1752,7 @@ class MigrateDFU extends Command
             $count++;
         }
 
-        $this->recordStat('private_users', $count);
+        $this->recordStat('office_users', $count);
         $this->info("    ✓ {$count} users migrated");
     }
 
@@ -1776,7 +1776,7 @@ class MigrateDFU extends Command
 
         DB::table('model_has_roles')->insertOrIgnore([
             'role_id' => $this->superAdminRoleId,
-            'model_type' => (new PrivateUser)->getMorphClass(),
+            'model_type' => (new OfficeUser)->getMorphClass(),
             'model_id' => $userId,
         ]);
     }
@@ -3327,7 +3327,7 @@ class MigrateDFU extends Command
                         'month' => $row->mes,
                         'operator' => $row->operador,
                         'approved' => $row->aprobada ?? false,
-                        'private_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
+                        'office_user_id' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
                         'created_at' => LegacyTimestamps::event($row->created_at),
                         'updated_at' => LegacyTimestamps::event($row->updated_at),
                         'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),

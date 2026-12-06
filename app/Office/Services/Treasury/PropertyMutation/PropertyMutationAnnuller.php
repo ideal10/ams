@@ -6,7 +6,7 @@ use App\Models\Concerns\AuditContext;
 use App\Office\Enums\Treasury\PropertyMutationEffectAction;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
 use App\Office\Exceptions\Treasury\PropertyMutationException;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationEffect;
@@ -33,7 +33,7 @@ class PropertyMutationAnnuller
     /**
      * @throws PropertyMutationException
      */
-    public function annul(PropertyMutation $mutation, PrivateUser $user, ?CarbonInterface $now = null): PropertyMutation
+    public function annul(PropertyMutation $mutation, OfficeUser $user, ?CarbonInterface $now = null): PropertyMutation
     {
         $now ??= Carbon::now();
 
@@ -70,7 +70,7 @@ class PropertyMutationAnnuller
         return $this->blockersFor($mutation, $this->effects($mutation));
     }
 
-    protected function annulLocked(PropertyMutation $mutation, PrivateUser $user, CarbonInterface $now): PropertyMutation
+    protected function annulLocked(PropertyMutation $mutation, OfficeUser $user, CarbonInterface $now): PropertyMutation
     {
         $mutation = PropertyMutation::query()->whereKey($mutation->id)->lockForUpdate()->firstOrFail();
 

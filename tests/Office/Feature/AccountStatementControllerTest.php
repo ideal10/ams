@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Concept;
@@ -10,7 +10,7 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
@@ -19,13 +19,13 @@ class AccountStatementControllerTest extends TenantTestCase
 {
     use MakesBillableProperty;
 
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     /**

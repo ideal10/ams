@@ -5,7 +5,7 @@ namespace App\Office\Models\Treasury\PropertyMutation;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\Treasury\PropertyMutationIssueSeverity;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -36,9 +36,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $validated_at When the issues were last computed
  * @property Collection<int, PropertyMutationLine> $lines
  * @property Collection<int, PropertyMutationIssue> $issues
- * @property PrivateUser|null $creator
- * @property PrivateUser|null $applier
- * @property PrivateUser|null $annuller
+ * @property OfficeUser|null $creator
+ * @property OfficeUser|null $applier
+ * @property OfficeUser|null $annuller
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -95,17 +95,17 @@ class PropertyMutation extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class, 'created_by');
+        return $this->belongsTo(OfficeUser::class, 'created_by');
     }
 
     public function applier(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class, 'applied_by');
+        return $this->belongsTo(OfficeUser::class, 'applied_by');
     }
 
     public function annuller(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class, 'annulled_by');
+        return $this->belongsTo(OfficeUser::class, 'annulled_by');
     }
 
     /**

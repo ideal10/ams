@@ -3,7 +3,7 @@
 namespace App\Office\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -54,7 +54,7 @@ class ClearanceCertificate extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class, 'created_by');
+        return $this->belongsTo(OfficeUser::class, 'created_by');
     }
 
     public function auditedAttributes(): array

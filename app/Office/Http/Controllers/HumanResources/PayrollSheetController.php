@@ -62,7 +62,7 @@ class PayrollSheetController extends Controller
             'fiscal_year' => $data['fiscal_year'],
             'month' => $data['month'],
             'operator' => $format,
-            'private_user_id' => $request->user()?->id,
+            'office_user_id' => $request->user()?->id,
         ]);
 
         try {

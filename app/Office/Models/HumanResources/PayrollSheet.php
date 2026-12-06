@@ -4,7 +4,7 @@ namespace App\Office\Models\HumanResources;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\HumanResources\PayrollSheetFormat;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasTimestamps;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +22,7 @@ class PayrollSheet extends Model
         'fiscal_year',
         'month',
         'operator',
-        'private_user_id',
+        'office_user_id',
     ];
 
     protected $appends = ['is_trashed', 'is_approved'];
@@ -53,7 +53,7 @@ class PayrollSheet extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(PrivateUser::class, 'private_user_id');
+        return $this->belongsTo(OfficeUser::class, 'office_user_id');
     }
 
     protected function auditExcludedAttributes(): array

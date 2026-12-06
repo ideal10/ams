@@ -4,10 +4,10 @@ namespace Tests\Office\Feature;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -16,13 +16,13 @@ use Tests\TenantTestCase;
 
 class DocumentSettingControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     public function test_edit_renders_the_current_settings(): void
@@ -242,8 +242,8 @@ class DocumentSettingControllerTest extends TenantTestCase
 
     public function test_preview_needs_the_document_settings_view_permission(): void
     {
-        $user = PrivateUserFactory::new()->withPermissions(Permission::PropertyTaxDocumentSettingsView)->create();
-        $userWithout = PrivateUserFactory::new()->withoutRoles()->create();
+        $user = OfficeUserFactory::new()->withPermissions(Permission::PropertyTaxDocumentSettingsView)->create();
+        $userWithout = OfficeUserFactory::new()->withoutRoles()->create();
 
         $this->actingAs($user, 'private')
             ->get(route('office.treasury.property_tax_settings.document_settings.preview'))

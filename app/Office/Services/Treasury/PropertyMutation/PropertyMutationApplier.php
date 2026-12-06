@@ -8,7 +8,7 @@ use App\Office\Enums\Treasury\PropertyMutationIssueSeverity;
 use App\Office\Enums\Treasury\PropertyMutationOperation;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
 use App\Office\Exceptions\Treasury\PropertyMutationException;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationIssue;
@@ -48,7 +48,7 @@ class PropertyMutationApplier
      */
     public function apply(
         PropertyMutation $mutation,
-        PrivateUser $user,
+        OfficeUser $user,
         bool $warningsAcknowledged,
         ?CarbonInterface $now = null,
     ): PropertyMutation {
@@ -78,7 +78,7 @@ class PropertyMutationApplier
 
     protected function applyLocked(
         PropertyMutation $mutation,
-        PrivateUser $user,
+        OfficeUser $user,
         bool $warningsAcknowledged,
         CarbonInterface $now,
     ): PropertyMutation {

@@ -3,7 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Facades\Storage;
 use Tests\TenantTestCase;
 
@@ -13,7 +13,7 @@ class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
     {
         Storage::fake('local');
 
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $folder = 'private/persuasive-invoices/test-generation';
         Storage::disk('local')->put($folder.'/bundle.pdf', 'pdf-contents');
 
@@ -34,7 +34,7 @@ class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
     {
         Storage::fake('local');
 
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'processing']);
 
         $response = $this->actingAs($user, 'private')
@@ -46,7 +46,7 @@ class PersuasiveInvoiceGenerationDestroyTest extends TenantTestCase
 
     public function test_destroy_deletes_a_generation_without_a_folder(): void
     {
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'failed']);
 
         $response = $this->actingAs($user, 'private')

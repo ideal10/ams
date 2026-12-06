@@ -7,7 +7,7 @@ use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Authorization\Permission as PermissionModel;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Support\Facades\Gate;
 use Tests\TenantTestCase;
 
@@ -52,7 +52,7 @@ class PermissionCatalogTest extends TenantTestCase
 
     public function test_super_admin_passes_every_check_without_attached_permissions(): void
     {
-        $user = PrivateUser::factory()->create();
+        $user = OfficeUser::factory()->create();
 
         $this->assertTrue($user->hasRole(RoleName::SuperAdmin->value));
         $this->assertTrue(Gate::forUser($user)->allows(Permission::RolesManage->value));
@@ -60,14 +60,14 @@ class PermissionCatalogTest extends TenantTestCase
 
     public function test_user_without_roles_has_no_permissions(): void
     {
-        $user = PrivateUser::factory()->withoutRoles()->create();
+        $user = OfficeUser::factory()->withoutRoles()->create();
 
         $this->assertFalse($user->can(Permission::InvoicesView->value));
     }
 
     public function test_user_with_role_gets_only_that_roles_permissions(): void
     {
-        $user = PrivateUser::factory()->withRole(RoleName::BillingClerk)->create();
+        $user = OfficeUser::factory()->withRole(RoleName::BillingClerk)->create();
 
         $this->assertTrue($user->can(Permission::InvoicesCreate->value));
         $this->assertFalse($user->can(Permission::InvoicesDelete->value));

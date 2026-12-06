@@ -6,17 +6,17 @@ use App\Office\Authorization\PermissionCatalogSynchronizer;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Authorization\Role;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends Factory<PrivateUser>
+ * @extends Factory<OfficeUser>
  */
-class PrivateUserFactory extends Factory
+class OfficeUserFactory extends Factory
 {
-    protected $model = PrivateUser::class;
+    protected $model = OfficeUser::class;
 
     /**
      * Define the model's default state.
@@ -41,7 +41,7 @@ class PrivateUserFactory extends Factory
      */
     public function configure(): static
     {
-        return $this->afterCreating(function (PrivateUser $user): void {
+        return $this->afterCreating(function (OfficeUser $user): void {
             $this->withoutAudit(function () use ($user): void {
                 $this->ensureCatalog();
                 $user->assignRole(RoleName::SuperAdmin->value);
@@ -54,12 +54,12 @@ class PrivateUserFactory extends Factory
      */
     public function withoutRoles(): static
     {
-        return $this->afterCreating(fn (PrivateUser $user) => $this->withoutAudit(fn () => $user->syncRoles([])));
+        return $this->afterCreating(fn (OfficeUser $user) => $this->withoutAudit(fn () => $user->syncRoles([])));
     }
 
     public function withRole(RoleName $role): static
     {
-        return $this->withoutRoles()->afterCreating(function (PrivateUser $user) use ($role): void {
+        return $this->withoutRoles()->afterCreating(function (OfficeUser $user) use ($role): void {
             $this->withoutAudit(function () use ($user, $role): void {
                 $this->ensureCatalog();
                 $user->assignRole($role->value);
@@ -69,7 +69,7 @@ class PrivateUserFactory extends Factory
 
     public function withPermissions(Permission ...$permissions): static
     {
-        return $this->withoutRoles()->afterCreating(function (PrivateUser $user) use ($permissions): void {
+        return $this->withoutRoles()->afterCreating(function (OfficeUser $user) use ($permissions): void {
             $this->withoutAudit(function () use ($user, $permissions): void {
                 $this->ensureCatalog();
                 $user->givePermissionTo(array_map(fn (Permission $permission): string => $permission->value, $permissions));

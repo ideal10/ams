@@ -3,20 +3,20 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Tests\TenantTestCase;
 
 class AgreementInstallmentPaymentControllerTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     private function recordPayment(int $agreement, int $installment, string $paidAt, TransactionStatus $status = TransactionStatus::SUCCEEDED, ?string $externalReference = null): ElectronicPayment

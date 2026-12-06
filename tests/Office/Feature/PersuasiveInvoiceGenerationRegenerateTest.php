@@ -5,7 +5,7 @@ namespace Tests\Office\Feature;
 use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TenantTestCase;
@@ -17,7 +17,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
         Queue::fake();
         Storage::fake('local');
 
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $folder = 'private/persuasive-invoices/test-generation';
         Storage::disk('local')->put($folder.'/bundle.pdf', 'pdf-contents');
 
@@ -58,7 +58,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
     {
         Queue::fake();
 
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'processing']);
 
         $response = $this->actingAs($user, 'private')
@@ -74,7 +74,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
     {
         Queue::fake();
 
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'failed', 'exception' => 'boom']);
 
         $response = $this->actingAs($user, 'private')
@@ -92,7 +92,7 @@ class PersuasiveInvoiceGenerationRegenerateTest extends TenantTestCase
     {
         Queue::fake();
 
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $generation = PersuasiveInvoiceGeneration::create(['state' => 'completed_with_errors']);
 
         $response = $this->actingAs($user, 'private')

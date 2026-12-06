@@ -8,7 +8,7 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationAnnuller;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationApplier;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationValidator;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Office\Feature\PropertyMutation\Concerns\BuildsPropertyMutations;
@@ -64,7 +64,7 @@ class SplitCombinedPropertyMutationLinesMigrationTest extends TenantTestCase
     {
         $property = $this->makeProperty();
         $oldRecord = $property->records()->first();
-        $user = PrivateUserFactory::new()->create();
+        $user = OfficeUserFactory::new()->create();
         $mutation = $this->makeDraft($this->replacement(['appraisal_value' => '20000.00']));
         app(PropertyMutationValidator::class)->validateAndStore($mutation);
         $applied = app(PropertyMutationApplier::class)->apply($mutation->refresh(), $user, true);

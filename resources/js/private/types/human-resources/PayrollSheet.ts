@@ -1,6 +1,6 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 import type { SoftDeletes } from '@/shared/types/SoftDeletes';
-import type { PrivateUser } from '@/private/types/models/PrivateUser';
+import type { OfficeUser } from '@/private/types/models/OfficeUser';
 import type { PayrollSheetEntry } from '@/private/types/human-resources/PayrollSheetEntry';
 
 export type PayrollSheet = {
@@ -12,7 +12,7 @@ export type PayrollSheet = {
     operator?: string;
     approved?: boolean;
     is_approved?: boolean;
-    private_user_id?: string | null;
-    user?: PrivateUser | null;
+    office_user_id?: string | null;
+    user?: OfficeUser | null;
     entries?: Array<PayrollSheetEntry>;
 } & Timestamps & SoftDeletes;

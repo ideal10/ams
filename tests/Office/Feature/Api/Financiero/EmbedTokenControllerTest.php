@@ -6,7 +6,7 @@ use App\Enums\IdType;
 use App\Models\FinancieroServicePrincipal;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
@@ -24,11 +24,11 @@ class EmbedTokenControllerTest extends TenantTestCase
         ]);
     }
 
-    public function test_mints_token_for_existing_private_user(): void
+    public function test_mints_token_for_existing_office_user(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        PrivateUser::create([
+        OfficeUser::create([
             'name' => 'Existing User',
             'username' => 'existing',
             'password' => 'irrelevant',
@@ -45,10 +45,10 @@ class EmbedTokenControllerTest extends TenantTestCase
     public function test_forbids_token_without_embed_login_ability(): void
     {
         // Regression test: any financiero_service token used to be able to mint an embed
-        // login for arbitrary/new PrivateUsers regardless of its granted abilities.
+        // login for arbitrary/new OfficeUsers regardless of its granted abilities.
         Sanctum::actingAs($this->principal, ['property-tax:read'], 'financiero_service');
 
-        PrivateUser::create([
+        OfficeUser::create([
             'name' => 'Existing User',
             'username' => 'existing',
             'password' => 'irrelevant',
@@ -66,7 +66,7 @@ class EmbedTokenControllerTest extends TenantTestCase
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        PrivateUser::create([
+        OfficeUser::create([
             'name' => 'Existing User',
             'username' => 'existing',
             'password' => 'irrelevant',
@@ -92,7 +92,7 @@ class EmbedTokenControllerTest extends TenantTestCase
         $response->assertUnprocessable()->assertJsonValidationErrors('name');
     }
 
-    public function test_syncs_private_user_from_financiero_identity_fields(): void
+    public function test_syncs_office_user_from_financiero_identity_fields(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
@@ -105,7 +105,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $response->assertOk()->assertJsonStructure(['token']);
 
-        $this->assertDatabaseHas('private_users', [
+        $this->assertDatabaseHas('office_users', [
             'username' => 'unmirrored',
             'name' => 'Unmirrored User',
             'identification_type' => IdType::BLANK->value,
@@ -114,7 +114,7 @@ class EmbedTokenControllerTest extends TenantTestCase
         ]);
     }
 
-    public function test_syncs_private_user_without_optional_identity_fields(): void
+    public function test_syncs_office_user_without_optional_identity_fields(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
@@ -125,7 +125,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $response->assertOk()->assertJsonStructure(['token']);
 
-        $this->assertDatabaseHas('private_users', [
+        $this->assertDatabaseHas('office_users', [
             'username' => 'unmirrored',
             'name' => 'Unmirrored User',
             'identification_number' => null,
@@ -144,7 +144,7 @@ class EmbedTokenControllerTest extends TenantTestCase
             'name' => 'Brand New',
         ])->assertOk();
 
-        $user = PrivateUser::where('username', 'brand-new')->firstOrFail();
+        $user = OfficeUser::where('username', 'brand-new')->firstOrFail();
 
         $this->assertSame([RoleName::Auditor->value], $user->getRoleNames()->all());
     }
@@ -155,7 +155,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         config(['office.embed_default_role' => RoleName::SuperAdmin->value]);
 
-        $user = PrivateUser::factory()->withRole(RoleName::HumanResources)->create(['username' => 'veteran']);
+        $user = OfficeUser::factory()->withRole(RoleName::HumanResources)->create(['username' => 'veteran']);
 
         $this->postJson('/private/api/financiero/embed-tokens', [
             'username' => 'veteran',
@@ -174,14 +174,14 @@ class EmbedTokenControllerTest extends TenantTestCase
             'name' => 'No Password',
         ])->assertOk();
 
-        $this->assertNull(PrivateUser::where('username', 'no-password')->firstOrFail()->password);
+        $this->assertNull(OfficeUser::where('username', 'no-password')->firstOrFail()->password);
     }
 
     public function test_response_tells_financiero_the_roles_and_permissions_of_the_user(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        $user = PrivateUser::factory()->withRole(RoleName::BillingClerk)->create(['username' => 'clerk']);
+        $user = OfficeUser::factory()->withRole(RoleName::BillingClerk)->create(['username' => 'clerk']);
 
         $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'clerk', 'name' => $user->name])
             ->assertOk()

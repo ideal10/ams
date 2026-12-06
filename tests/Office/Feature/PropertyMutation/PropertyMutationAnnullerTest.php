@@ -5,7 +5,7 @@ namespace Tests\Office\Feature\PropertyMutation;
 use App\Office\Enums\Treasury\PropertyMutationOperation;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
 use App\Office\Exceptions\Treasury\PropertyMutationException;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationAnnuller;
@@ -13,7 +13,7 @@ use App\Office\Services\Treasury\PropertyMutation\PropertyMutationApplier;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Support\Money\MoneyFactory;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;
@@ -25,7 +25,7 @@ class PropertyMutationAnnullerTest extends TenantTestCase
 {
     use BuildsPropertyMutations, MakesBillableProperty;
 
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
@@ -33,7 +33,7 @@ class PropertyMutationAnnullerTest extends TenantTestCase
 
         Carbon::setTestNow(Carbon::parse('2026-02-01 10:00:00'));
         Queue::fake();
-        $this->user = PrivateUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create();
     }
 
     private function apply(PropertyMutation $mutation): PropertyMutation

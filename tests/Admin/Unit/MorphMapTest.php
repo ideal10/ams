@@ -3,7 +3,7 @@
 namespace Tests\Admin\Unit;
 
 use App\Models\AdminUser;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Providers\AppServiceProvider;
 use App\Public\Models\PublicUser;
 use Illuminate\Database\ClassMorphViolationException;
@@ -34,9 +34,9 @@ class MorphMapTest extends TestCase
     public function test_user_models_use_their_portal_aliases(): void
     {
         $this->assertSame('admin_user', (new AdminUser)->getMorphClass());
-        $this->assertSame('office_user', (new PrivateUser)->getMorphClass());
+        $this->assertSame('office_user', (new OfficeUser)->getMorphClass());
         $this->assertSame('counter_user', (new PublicUser)->getMorphClass());
-        $this->assertSame(PrivateUser::class, Relation::getMorphedModel('office_user'));
+        $this->assertSame(OfficeUser::class, Relation::getMorphedModel('office_user'));
     }
 
     public function test_unmapped_models_cannot_be_stored_polymorphically(): void

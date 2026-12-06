@@ -4,7 +4,7 @@ namespace Tests\Office\Feature\PropertyMutation;
 
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationApplier;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationValidator;
-use Database\Factories\Office\Models\PrivateUserFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Carbon;
 use Tests\Office\Feature\PropertyMutation\Concerns\BuildsPropertyMutations;
 use Tests\TenantTestCase;
@@ -19,7 +19,7 @@ class InspectPropertyMutationCommandTest extends TenantTestCase
         $this->makeProperty();
         $mutation = $this->makeDraft($this->replacement(['appraisal_value' => '12000.00']));
         app(PropertyMutationValidator::class)->validateAndStore($mutation);
-        app(PropertyMutationApplier::class)->apply($mutation->refresh(), PrivateUserFactory::new()->create(), true);
+        app(PropertyMutationApplier::class)->apply($mutation->refresh(), OfficeUserFactory::new()->create(), true);
         $updatedAt = $mutation->refresh()->updated_at;
 
         $this->artisan('treasury:inspect-property-mutation', ['consecutive' => $mutation->consecutive, '--tenant' => $this->tenant->id])
