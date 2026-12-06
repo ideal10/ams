@@ -2,6 +2,8 @@
 import { useAppName } from '@/shared/composables/useAppName';
 import { Head, Link } from '@inertiajs/vue3';
 import { useAdminUser } from '../composables/useAdminUser';
+import { index as entitiesIndex } from '@/actions/App/Http/Controllers/EntityController';
+import { index as entityLevelsIndex } from '@/actions/App/Http/Controllers/EntityLevelController';
 import { index as tenantsIndex } from '@/actions/App/Http/Controllers/TenantController';
 import { index as epsIndex } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
 import { index as bridgeIndex } from '@/actions/App/Http/Controllers/FinancieroBridgeController';
@@ -26,6 +28,18 @@ defineProps<{ title?: string }>();
             <hr>
 
             <ul class="nav nav-pills flex-column mb-auto">
+                <li>
+                    <Link :href="entitiesIndex()" class="nav-link link-body-emphasis">
+                        Entidades
+                    </Link>
+                </li>
+
+                <li>
+                    <Link :href="entityLevelsIndex()" class="nav-link link-body-emphasis">
+                        Niveles de entidad
+                    </Link>
+                </li>
+
                 <li>
                     <Link :href="tenantsIndex()" class="nav-link link-body-emphasis">
                         Tenants

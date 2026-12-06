@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ElectronicPaymentSettingController;
+use App\Http\Controllers\EntityController;
+use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
@@ -15,6 +17,8 @@ Route::prefix('admin')->group(function () {
     Route::middleware('auth:admin')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
+        Route::resource('entities', EntityController::class)->except('show');
+        Route::resource('entity-levels', EntityLevelController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('tenants', TenantController::class);
         Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show');
 

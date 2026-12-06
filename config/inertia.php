@@ -72,6 +72,7 @@ return [
         'paths' => [
 
             resource_path('js/pages'),
+            resource_path('js/admin/pages'),
             resource_path('js/office/pages'),
             resource_path('js/counter/pages'),
 
