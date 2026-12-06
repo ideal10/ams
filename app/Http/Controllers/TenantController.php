@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTenantRequest;
 use App\Http\Requests\UpdateTenantRequest;
-use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Office\Helpers\Treasury\TreasuryLogoHelper;
 use App\Office\Helpers\Treasury\TreasurySignatureHelper;

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
 use App\Office\Services\Financiero\FinancieroApiClient;

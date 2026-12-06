@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreElectronicPaymentSettingRequest;
 use App\Http\Requests\UpdateElectronicPaymentSettingRequest;
 use App\Models\ElectronicPaymentSetting;
-use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;

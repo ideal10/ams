@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

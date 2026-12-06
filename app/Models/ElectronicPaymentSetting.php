@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditsChanges;
-use App\Models\Tenant;
 use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
