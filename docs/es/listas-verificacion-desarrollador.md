@@ -11,17 +11,18 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 5. Inspecciona `bootstrap/app.php`.
 6. Inspecciona `app/Models/Tenant.php`.
 7. Inspecciona `routes/admin/web.php`.
-8. Inspecciona `routes/private/web.php` y `routes/private/web/treasury.php`.
-9. Inspecciona `routes/public/web.php`.
+8. Inspecciona `routes/office/web.php` y `routes/office/web/treasury.php`.
+9. Inspecciona `routes/counter/web.php`.
 10. Inspecciona `vite.config.ts`.
-11. Inspecciona `resources/js/admin.ts`, `private.ts`, y `public.ts`.
-12. Inspecciona `app/Private/Services/Treasury/PropertyTaxCalculationService.php`.
-13. Inspecciona `app/Private/Calculators/Treasury/PropertyTax`.
+11. Inspecciona `resources/js/admin.ts`, `office.ts`, y `counter.ts`.
+12. Inspecciona `app/Office/Services/Treasury/PropertyTaxCalculationService.php`.
+13. Inspecciona `app/Office/Calculators/Treasury/PropertyTax`.
 14. Compara con `main` solo después de entender la dirección de 0.2.
 
 ## Antes de Comenzar una Tarea
 
-1. Identifica el subapp propietario: Admin, Private, Public, o Shared.
+1. Identifica el dueño: Admin, portal Office (funcionarios), portal Counter
+   (ciudadanía), o Shared.
 2. Identifica si la tarea es trabajo nuevo de 0.2, mantenimiento legacy, migración, o
    compatibilidad.
 3. Verifica si el área objetivo ya está migrada o todavía está bajo `pages_`.
@@ -31,34 +32,36 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 7. Verifica si los nombres antiguos necesitan mapearse a los nuevos nombres de dominio.
 8. Decide dónde pertenecen las pruebas.
 
-## Agregar una Página de Treasury en Private
+## Agregar una Página de Treasury en Office
 
-1. Agrega o confirma la ruta en `routes/private/web/treasury.php`.
-2. Usa un controlador bajo `App\Private\Http\Controllers\Treasury`.
+1. Agrega o confirma la ruta en `routes/office/web/treasury.php`.
+2. Usa un controlador bajo `App\Office\Http\Controllers\Treasury`.
 3. Usa `Inertia::render()` con una ruta bajo `treasury/...`.
-4. Agrega la página Vue bajo `resources/js/private/pages/treasury`.
-5. Importa `@/private/layouts/Default.vue`.
+4. Agrega la página Vue bajo `resources/js/office/pages/treasury`.
+5. Importa `@/office/layouts/Default.vue`.
 6. Importa componentes compartidos únicamente desde `@/shared`.
-7. Agrega/actualiza los tipos de TypeScript bajo `resources/js/private/types/treasury`.
+7. Agrega/actualiza los tipos de TypeScript bajo `resources/js/office/types/treasury`.
 8. Usa una constante local `routePrefix`.
 9. Agrega verificaciones de autorización/policy para las escrituras.
 10. Agrega pruebas o documenta la verificación manual.
 
-## Agregar una Página Public
+## Agregar una Página de Counter
 
-1. Agrega o confirma la ruta en `routes/public/web.php`.
-2. Usa un controlador bajo `App\Public\Http\Controllers`.
-3. Usa `resources/js/public/pages`.
-4. Importa `@/public/layouts/Default.vue`.
+1. Agrega o confirma la ruta en `routes/counter/web.php`.
+2. Usa un controlador bajo `App\Counter\Http\Controllers`.
+3. Usa `resources/js/counter/pages`.
+4. Importa `@/counter/layouts/Default.vue`.
 5. Da forma explícita a los datos para uso público.
 6. No pases credenciales del tenant, notas privadas, ni datos sensibles completos del propietario.
-7. Agrega un tipo Public si el payload difiere del de Private.
-8. Verifica la página bajo un dominio/subdominio de tenant.
+7. Agrega un tipo de Counter si el payload difiere del de Office.
+8. Verifica la página bajo un dominio/subdominio de tenant (la entidad debe
+   estar activa y con Counter habilitado; si no, `EnsurePortalIsEnabled`
+   responde 404).
 
 ## Agregar una Página Admin
 
 1. Agrega o confirma la ruta en `routes/admin/web.php`.
-2. Usa un controlador bajo `App\Admin\Http\Controllers`.
+2. Usa un controlador bajo `App\Http\Controllers` (ya no existe `App\Admin`).
 3. Mantén la ruta en un dominio central.
 4. Usa `auth:admin` para las rutas protegidas.
 5. Usa `resources/js/admin/pages`.
@@ -68,16 +71,16 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 
 ## Agregar una Configuración de Treasury
 
-1. Crea el modelo bajo `app/Private/Models/Treasury/PropertyTax` (nombre de clase
+1. Crea el modelo bajo `app/Office/Models/Treasury/PropertyTax` (nombre de clase
    sin prefijo — ver `./nomenclatura.md`).
 2. Agrega traits de rango de fechas si la configuración está limitada en el tiempo.
 3. Agrega relaciones a las configuraciones dependientes.
 4. Agrega un controlador bajo
-   `app/Private/Http/Controllers/Treasury/Settings`.
+   `app/Office/Http/Controllers/Treasury/PropertyTax`.
 5. Agrega páginas bajo
-   `resources/js/private/pages/treasury/settings/<setting>`.
+   `resources/js/office/pages/treasury/settings/<setting>`.
 6. Agrega un tipo de TypeScript bajo
-   `resources/js/private/types/treasury/settings`.
+   `resources/js/office/types/treasury/settings`.
 7. Agrega datos de factory/seeder si es necesario.
 8. Agrega pruebas de cálculo si la configuración afecta el assessment.
 
@@ -97,8 +100,8 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 2. Anota el comportamiento que se está preservando.
 3. Mapea los nombres antiguos en español a los nuevos nombres de 0.2.
 4. Decide si el comportamiento antiguo debe preservarse exactamente o mejorarse.
-5. Coloca el código backend en Admin, Private, o Public.
-6. Coloca el código frontend en el subapp correspondiente.
+5. Coloca el código backend en Admin, Office, o Counter.
+6. Coloca el código frontend en el portal correspondiente (o en Admin).
 7. Crea adaptadores de compatibilidad únicamente en el límite.
 8. Elimina o pon en cuarentena las páginas/rutas antiguas cuando la nueva ruta funcione.
 9. Agrega pruebas en torno al comportamiento, no solo a la existencia de la clase.
@@ -106,14 +109,14 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 
 ## Lista de Verificación de Code Review
 
-1. ¿El código vive en el subapp correcto?
+1. ¿El código vive en el portal correcto (o en Admin)?
 2. ¿Usa nombres de 0.2?
 3. ¿Evita copiar la estructura de 0.1?
 4. ¿Las rutas están en el archivo de rutas correcto?
 5. ¿Los nombres de ruta son consistentes?
 6. ¿Los datos de tenant se ejecutan bajo tenancy?
 7. ¿Admin evita dependencias accidentales de tenant?
-8. ¿Public evita fugas de datos sensibles?
+8. ¿Counter evita fugas de datos sensibles?
 9. ¿Los cálculos están en servicios?
 10. ¿Las pruebas se enfocan en el comportamiento riesgoso?
 11. ¿Se evitan los `pages_` antiguos o las rutas legacy comentadas?
@@ -122,18 +125,18 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 ## Scopes de Commit
 
 Al usar scopes de Conventional Commit, prefiere scopes que comuniquen el
-subapp y la capa que se está modificando:
+portal (o Admin) y la capa que se está modificando:
 
 | Scope | Uso |
 | --- | --- |
 | `app/backend` | código backend de Laravel compartido |
 | `admin/backend` | código backend de Admin |
 | `admin/frontend` | código Vue/Inertia de Admin |
-| `private/backend` | código backend de Private fuera de un módulo específico |
-| `private/treasury` | dominio Treasury de Private: rutas, servicios, modelos y páginas |
-| `private/frontend` | código Vue/Inertia de Private fuera de un módulo específico |
-| `public/backend` | código backend de Public |
-| `public/frontend` | código Vue/Inertia de Public |
+| `office/backend` | código backend de Office fuera de un módulo específico |
+| `office/treasury` | dominio Treasury de Office: rutas, servicios, modelos y páginas |
+| `office/frontend` | código Vue/Inertia de Office fuera de un módulo específico |
+| `counter/backend` | código backend de Counter |
+| `counter/frontend` | código Vue/Inertia de Counter |
 
 No uses scope cuando un mensaje corto sin scope sea más claro. No inventes un
 scope demasiado específico a menos que ayude a los futuros lectores a entender
@@ -146,7 +149,7 @@ Investiga esto de inmediato:
 - código nuevo bajo `app/Http/Controllers/Tesoreria`;
 - código nuevo bajo `app/Models/Tesoreria`;
 - páginas Vue nuevas bajo `resources/js/Pages`;
-- páginas Public que importan componentes o tipos de Private;
+- páginas de Counter que importan componentes o tipos de Office;
 - rutas Admin que usan modelos de tenant sin inicialización explícita del tenant;
 - fórmulas de cálculo en controladores o páginas Vue;
 - credenciales directas de proveedor en código frontend;
@@ -159,10 +162,10 @@ Investiga esto de inmediato:
 
 Antes de comenzar cualquier tarea de migración 0.1 → 0.2, clasifica el trabajo:
 
-**Migración Directa** — el comportamiento antiguo se traslada a un nuevo subapp
+**Migración Directa** — el comportamiento antiguo se traslada a un nuevo portal
 propietario con un cambio mínimo de lógica. Ejemplo: un CRUD de configuraciones
 de Tesorería se convierte en un controlador + página de configuraciones de
-Treasury en Private. Trabajo esperado: renombrar clases, mover archivos,
+Treasury en Office. Trabajo esperado: renombrar clases, mover archivos,
 actualizar rutas e imports, agregar pruebas.
 
 **Reescritura de Comportamiento** — el comportamiento antiguo depende de
@@ -180,8 +183,8 @@ lenguaje legacy en un adaptador o importador, convertir a los nuevos modelos
 lo antes posible, documentar los mapeos de campos.
 
 **Cuarentena** — una página o proceso legacy se mantiene intencionalmente
-mientras el destino no está listo. Ejemplos: `resources/js/private/pages_`,
-`resources/js/public/pages_`, rutas legacy comentadas en el archivo de rutas
+mientras el destino no está listo. Ejemplos: `resources/js/office/pages_`,
+`resources/js/counter/pages_`, rutas legacy comentadas en el archivo de rutas
 de treasury. Trabajo esperado: no expandir el código en cuarentena, mantener
 explícita la exposición de rutas, registrar un TODO.
 
@@ -191,9 +194,9 @@ Un área migrada está completa cuando:
 
 - [ ] usa el namespace y la ubicación de frontend de 0.2;
 - [ ] usa el nuevo lenguaje de dominio en inglés;
-- [ ] es accesible a través del grupo de rutas del subapp correcto;
+- [ ] es accesible a través del grupo de rutas del portal correcto;
 - [ ] no depende de `pages_`;
 - [ ] no depende de rutas legacy comentadas;
 - [ ] usa servicios para flujos de trabajo no triviales;
 - [ ] tiene pruebas significativas o un camino de verificación manual documentado;
-- [ ] no filtra datos entre los límites de Public/Private/Admin.
+- [ ] no filtra datos entre los límites de Counter/Office/Admin.

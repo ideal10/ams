@@ -10,14 +10,15 @@
 
 AMS is a proprietary Accounting Management System for municipal and
 organizational financial administration. The active branch is the 0.2 refactor,
-which separates the application into Admin, Private, and Public subapps and
-moves new code toward explicit English domain names.
+which separates the application into the Admin central console and the Office
+(tenant staff) and Counter (citizen) portals, and moves new code toward
+explicit English domain names.
 
 The most mature domain is Treasury, especially property tax management:
 
-- tenant provisioning and domain assignment;
-- tenant-isolated staff dashboards;
-- public property-tax search and payment-related flows;
+- tenant provisioning, domain assignment, and entity management;
+- tenant-isolated staff dashboards (Office);
+- citizen property-tax search and payment-related flows (Counter);
 - property records, owners, fiscal-year assessment, account statements,
   invoices, certificates, discounts, interest, and rate settings;
 - migration support from legacy Financiero/DFU data where required.
@@ -33,11 +34,15 @@ Sail-compatible local services.
 
 The 0.2 codebase is organized by user surface:
 
-- `app/Admin` and `resources/js/admin` — central platform operations.
-- `app/Private` and `resources/js/private` — tenant staff workflows.
-- `app/Public` and `resources/js/public` — citizen-facing tenant pages.
-- `resources/js/shared` — frontend code that is genuinely safe across subapps.
-- `routes/admin`, `routes/private`, and `routes/public` — subapp route files.
+- top-level `app/Http`, `app/Models` and `resources/js/admin` — Admin, the
+  central platform console.
+- `app/Office` and `resources/js/office` — Office portal, tenant staff workflows.
+- `app/Counter` and `resources/js/counter` — Counter portal, citizen-facing
+  tenant pages.
+- `resources/js/shared` — frontend code that is genuinely safe across Admin and
+  the portals.
+- `routes/admin`, `routes/office`, and `routes/counter` — route files per
+  surface.
 
 Do not use the legacy `ams-dfu/` or Financiero trees as application source
 unless a task explicitly says to work on migration context.

@@ -25,8 +25,11 @@ Capacidades actuales en el código:
 - aprovisionamiento de tenants y asignación de dominios;
 - aislamiento de base de datos por tenant;
 - inicio de sesión de Admin y gestión de tenants;
-- inicio de sesión de funcionarios y puntos de entrada al panel Private;
-- portal ciudadano y búsqueda pública de predios;
+- inicio de sesión de funcionarios y puntos de entrada al portal Office;
+- portal Counter (ciudadanía) y búsqueda pública de predios;
+- directorio central de entidades (`entities`, gestionado en `/admin/entities`),
+  con interruptores por entidad para habilitar Office y Counter y módulos de
+  Office (`OfficeModule`) activables como features de Pennant;
 - registros de predios, propietarios y vigencias anuales;
 - configuración tributaria: estatutos, tarifas, filtros, topes, tipos de predio,
   destinos económicos, incentivos, descuentos de interés, tasas de interés y
@@ -66,14 +69,15 @@ terminado. Algunos directorios representan la arquitectura objetivo; otros son
 
 Señales clave del estado actual:
 
-- `app/Admin`, `app/Private` y `app/Public` son los límites de backend
-  previstos.
-- `resources/js/admin`, `resources/js/private`, `resources/js/public` y
+- `app/Office` y `app/Counter` son los límites de backend previstos para los
+  portales; el backend de Admin vive en el nivel superior (`app/Http`,
+  `app/Models`), ya no existe `app/Admin`.
+- `resources/js/admin`, `resources/js/office`, `resources/js/counter` y
   `resources/js/shared` son los límites de frontend previstos.
-- `resources/js/private/pages_` y `resources/js/public/pages_` contienen
+- `resources/js/office/pages_` y `resources/js/counter/pages_` contienen
   páginas legacy no migradas. El guión bajo al final es una etiqueta de
   advertencia.
-- `routes/private/web/treasury.php` contiene rutas activas 0.2 y un bloque
+- `routes/office/web/treasury.php` contiene rutas activas 0.2 y un bloque
   comentado de rutas 0.1. No reactivar rutas viejas tal como están.
 - Algunos métodos tienen `TODO` para brechas deliberadas, no omisiones
   accidentales.
@@ -87,24 +91,24 @@ Rutas de alto valor:
 
 | Ruta | Propósito |
 |---|---|
-| `app/Admin` | Backend de la plataforma central / Admin |
-| `app/Private` | Backend del funcionario municipal y lógica de negocio |
-| `app/Public` | Backend ciudadano / público |
-| `app/Http` | Middleware compartido y controladores base |
+| `app/Office` | Backend del portal Office (funcionario municipal) y lógica de negocio |
+| `app/Counter` | Backend del portal Counter (ciudadanía) |
+| `app/Http` | Controladores, requests y middleware de Admin, más middleware compartido y controladores base |
+| `app/Models` | Modelos centrales (Admin, `Tenant`, `Entity`, `EntityLevel`, ...) |
 | `app/Models/Tenant.php` | Modelo central de tenant y helper de conexión legacy |
 | `app/Providers/TenancyServiceProvider.php` | Ciclo de vida del tenant |
 | `bootstrap/app.php` | Registro de rutas, grupos de middleware y wiring de la app |
 | `routes/admin` | Rutas web de Admin central |
-| `routes/private` | Rutas web y API del funcionario |
-| `routes/public` | Rutas web públicas del tenant |
+| `routes/office` | Rutas web y API de Office (funcionario) |
+| `routes/counter` | Rutas web de Counter (ciudadanía) del tenant |
 | `resources/js/admin` | Entry Vue de Admin, layouts, páginas, tipos |
-| `resources/js/private` | Entry Vue de Private, layouts, páginas, tipos |
-| `resources/js/public` | Entry Vue de Public, layouts, páginas, tipos |
+| `resources/js/office` | Entry Vue de Office, layouts, páginas, tipos |
+| `resources/js/counter` | Entry Vue de Counter, layouts, páginas, tipos |
 | `resources/js/shared` | Componentes, composables, plugins y tipos compartidos |
-| `resources/views/*.blade.php` | Vistas raíz de Inertia por subapp |
+| `resources/views/*.blade.php` | Vistas raíz de Inertia por portal (`admin`, `office`, `counter`) |
 | `database/migrations/2026_06_02_*` | Migración del esquema central |
 | `database/migrations/tenant/2026_06_02_*` | Migración del esquema tenant |
-| `tests/Admin`, `tests/Private`, `tests/Public` | Separación de pruebas por subapp |
+| `tests/Admin`, `tests/Office`, `tests/Counter` | Separación de pruebas por Admin y portal |
 | `docker/deploy/` | Dockerfile de producción, Caddyfile, entrypoints |
 | `.ai/guidelines/ams-internal-docs.md` | Contexto AMS para agentes de IA |
 
@@ -120,14 +124,15 @@ Usar `main` solo como contexto histórico. La versión 0.1 usaba:
 - nombres en español: `Predio`, `Avaluo`, `Estatuto`, `Descuento`, `Interes`,
   `PazYSalvo`, `FacturaPredial`.
 
-El 0.2 reemplaza esto con subapps separadas y modelado de dominio en inglés.
+El 0.2 reemplaza esto con Admin y portales separados (Office, Counter) y
+modelado de dominio en inglés.
 La rama vieja sigue siendo útil para revisar comportamiento aún no portado.
 
 ## Preguntas que Todo Desarrollador Nuevo Debe Responder
 
 Antes de cambiar código, responder estas preguntas:
 
-1. ¿Cuál subapp es dueña de este comportamiento: Admin, Private, Public, o Shared?
+1. ¿Quién es dueño de este comportamiento: Admin, Office, Counter, o Shared?
 2. ¿Es trabajo nuevo 0.2, parche de compatibilidad legacy, o migración de 0.1?
 3. ¿El dato es del esquema central o del esquema tenant?
 4. ¿El código trabaja con datos públicos/ciudadanos, datos del funcionario, o del administrador de plataforma?

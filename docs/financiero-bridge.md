@@ -2,8 +2,8 @@
 
 This is the feature guide for the AMS↔financiero HTTP bridge: what it is, how
 each side is built, and how to extend it. For point-in-time status (what's
-done, what's missing) see `current-state.md` ("Financiero Bridge" under
-Private) and `gaps.md` §6/§7 — this file documents the pattern, those files
+done, what's missing) see `current-state.md` ("Financiero Bridge"
+section) and `gaps.md` §6/§7 — this file documents the pattern, those files
 track progress against it.
 
 ## What It Replaces
@@ -20,7 +20,7 @@ original design rationale.
 Two independent directions exist, each with its own auth:
 
 1. **financiero → AMS** (the main direction so far): financiero calls AMS's
-   `/private/api/financiero/*` JSON API for property-tax and payroll data
+   `/office/api/financiero/*` JSON API for property-tax and payroll data
    that now lives in AMS.
 2. **AMS → financiero**: AMS calls a small set of endpoints financiero still
    exposes, for data that hasn't migrated yet (`FinancieroPayrollSheetAudit`,
@@ -46,13 +46,13 @@ iframe so staff don't need two separate UIs during the migration.
 
 ### Routes and controllers
 
-- All routes live in `routes/private/api.php`, under
+- All routes live in `routes/office/api.php`, under
   `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])`.
 - Controllers live under
-  `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
   one class per resource (`PropertySearchController`,
   `AccountStatementController`, `AgreementController`, etc. — see
-  `routes/private/api.php` for the full current list).
+  `routes/office/api.php` for the full current list).
 - Pattern for a typical read endpoint (`PropertyOwnerController::index()`):
   1. check the token ability;
   2. `$request->validate([...])`;
@@ -66,16 +66,16 @@ iframe so staff don't need two separate UIs during the migration.
 ### Adding a new financiero-facing endpoint
 
 1. Add the route under the existing `financiero.` group in
-   `routes/private/api.php`, inside the right `property-tax`/`payroll`
+   `routes/office/api.php`, inside the right `property-tax`/`payroll`
    prefix.
 2. Add a controller under
-   `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+   `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
    Check `tokenCan()` for the right ability first (add a new ability string
    only if none of the existing three fit — that's a config change in
    `config/auth.php` provider tokens, coordinate with whoever mints
    financiero's token).
-3. Write a feature test under `tests/Private/Feature/Api/Financiero/` — see
-   `tests/Private/Feature/PropertySearchControllerTest.php` for the pattern of
+3. Write a feature test under `tests/Office/Feature/Api/Financiero/` — see
+   `tests/Office/Feature/PropertySearchControllerTest.php` for the pattern of
    authenticating as a real `FinancieroServicePrincipal` bearer token (not
    `Sanctum::actingAs()`), which is what caught a real auth bug during the
    2026-07-27 audit (`gaps.md` §9).
@@ -223,7 +223,7 @@ mirror by having those readers fetch the invoice from AMS (see `gaps.md` §6,
 financiero's pages read property tax data from these routes (all under
 `financiero/property-tax`, `property-tax:read`) instead of the mirror and its
 gen-1 tables. Money is sent as whole-peso strings and years use the names of
-`App\Private\Services\Financiero\PropertyTax\YearAmounts` (`property`,
+`App\Office\Services\Financiero\PropertyTax\YearAmounts` (`property`,
 `fire_department`, `environmental`, each with `_interest` gross and
 `_interest_discount`, plus `incentive_discount`, `street_lighting`,
 `administrative_charge`, `total`), the same numbers the mirror writes.
@@ -249,7 +249,7 @@ payments are not supported yet.
 ### Health checks and admin overview
 
 Each direction has a cheap authenticated `/health` endpoint:
-`GET /private/api/financiero/health` on AMS (financiero service token,
+`GET /office/api/financiero/health` on AMS (financiero service token,
 tenant-bound, no DB access) and `api/health.php` on financiero
 (`ams_require_inbound_token()`, no DB access). AMS Admin → *Financiero Bridge*
 (`/admin/financiero-bridge`) shows per-tenant config presence (never the
@@ -266,13 +266,13 @@ Both pages also edit their side's config, write-only: AMS stores each tenant's
 ### Embed login
 
 - financiero mints a short-TTL (2-minute) Sanctum token via
-  `EmbedTokenController::store()` (`POST /private/api/financiero/embed-tokens`,
+  `EmbedTokenController::store()` (`POST /office/api/financiero/embed-tokens`,
   ability `embed-login`).
-- `GET /private/embed/login` (`EmbedLoginController`, outside `auth:private`
-  by design) redeems that token, logs the mapped `PrivateUser` in, and
+- `GET /office/embed/login` (`EmbedLoginController`, outside `auth:office`
+  by design) redeems that token, logs the mapped `OfficeUser` in, and
   redirects to `{redirect}?embedded=1`.
 - financiero's `usuarios` table is still the identity source of truth;
-  `PrivateUser` is a mirror. If AMS hasn't seen the user before,
+  `OfficeUser` is a mirror. If AMS hasn't seen the user before,
   `EmbedTokenController` creates the mirror row directly from the identity
   fields financiero asserts in the request body (`identification_number`,
   `email`, `name`) — no credential challenge, since financiero is already an

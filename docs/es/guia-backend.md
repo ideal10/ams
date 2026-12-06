@@ -1,8 +1,9 @@
 # Guía de Backend
 
 El código de backend de AMS es Laravel 13 sobre PHP 8.2. La estructura 0.2 usa
-namespaces de subapp para mantener separados el comportamiento de la
-plataforma, el de los funcionarios tenant y el público.
+namespaces por portal para mantener separados el comportamiento de la
+plataforma (Admin), el de los funcionarios tenant (portal Office) y el de la
+ciudadanía (portal Counter).
 
 ## Reglas de Directorios de Backend
 
@@ -10,26 +11,30 @@ Usar estas rutas para código de backend nuevo:
 
 | Área | Ruta |
 | --- | --- |
-| Controladores Admin | `app/Admin/Http/Controllers` |
-| Middleware Admin | `app/Admin/Http/Middleware` |
-| Requests Admin | `app/Admin/Http/Requests` |
-| Modelos Admin | `app/Admin/Models` |
-| Controladores Private | `app/Private/Http/Controllers` |
-| Middleware Private | `app/Private/Http/Middleware` |
-| Modelos Private | `app/Private/Models` |
-| Jobs Private | `app/Private/Jobs` |
-| Servicios Private | `app/Private/Services` |
-| Controladores Public | `app/Public/Http/Controllers` |
-| Middleware Public | `app/Public/Http/Middleware` |
-| Modelos Public | `app/Public/Models` |
-| Servicios Public | `app/Public/Services` |
+| Controladores Admin | `app/Http/Controllers` |
+| Middleware Admin | `app/Http/Middleware` |
+| Requests Admin | `app/Http/Requests` |
+| Modelos Admin / centrales | `app/Models` |
+| Controladores Office | `app/Office/Http/Controllers` |
+| Middleware Office | `app/Office/Http/Middleware` |
+| Requests Office | `app/Office/Http/Requests` |
+| Modelos Office | `app/Office/Models` |
+| Jobs Office | `app/Office/Jobs` |
+| Servicios Office | `app/Office/Services` |
+| Controladores Counter | `app/Counter/Http/Controllers` |
+| Middleware Counter | `app/Counter/Http/Middleware` |
+| Modelos Counter | `app/Counter/Models` |
+| Servicios Counter | `app/Counter/Services` |
 | Middleware Laravel compartido | `app/Http/Middleware` |
 | Providers compartidos | `app/Providers` |
 | Traits transversales | `app/Traits` |
 | Enums transversales | `app/Enums` |
 
-No agregar código nuevo de subapp a `app/Http/Controllers` de nivel superior
-a menos que sea un controlador base realmente compartido.
+El código de Admin vive en el nivel superior (`App\Models`,
+`App\Http\Controllers`, `App\Http\Requests`, `App\Http\Middleware`); ya no
+existe `app/Admin`. No agregar código nuevo de Office o Counter a
+`app/Http/Controllers` de nivel superior: ese espacio es de Admin y de los
+controladores base realmente compartidos.
 
 ## Controladores
 
@@ -51,7 +56,7 @@ No deben:
 - contener detalles del protocolo de proveedores de pago externos más allá de
   la orquestación;
 - ejecutar importaciones grandes directamente;
-- exponer payloads de modelos private a páginas públicas sin transformación;
+- exponer payloads de modelos de Office a páginas de Counter sin transformación;
 - duplicar cálculos que ya proveen los servicios.
 
 Usar constantes para los prefijos repetidos de Inertia y de rutas donde el
@@ -59,7 +64,7 @@ código local existente ya lo hace:
 
 ```php
 protected const INERTIA_PREFIX = 'treasury/properties';
-protected const ROUTE_PREFIX = 'private.treasury.properties';
+protected const ROUTE_PREFIX = 'office.treasury.properties';
 ```
 
 Algunos controladores actuales todavía usan prefijos de ruta `org.*`. Tratar
@@ -78,7 +83,8 @@ La validación inline es aceptable para:
 - endpoints temporales simples.
 
 Para escrituras de funcionarios tenant, ubicar los requests bajo el namespace
-Private una vez que esa área tenga carpetas de requests. Si falta una
+de Office (`app/Office/Http/Requests`) una vez que esa área tenga carpetas de
+requests. Si falta una
 carpeta, crearla en lugar de ubicar requests nuevos en rutas 0.1 antiguas de
 nivel superior.
 
@@ -193,7 +199,7 @@ $assessments = $propertyTaxCalculationService->calculateAndPersist($property);
 
 Los objetos exclusivamente de cálculo pertenecen fuera de `Services`. Los
 calculadores del impuesto predial viven bajo
-`app/Private/Calculators/Treasury/PropertyTax` y reciben objetos de contexto
+`app/Office/Calculators/Treasury/PropertyTax` y reciben objetos de contexto
 explícitos en lugar de cargar modelos o almacenar estado de flujo de
 trabajo.
 
@@ -207,7 +213,7 @@ Usar jobs para trabajo tenant de larga duración:
 - transferencias desde sistemas legacy;
 - jobs de recálculo.
 
-Ubicar los jobs tenant nuevos bajo `app/Private/Jobs/<Module>`.
+Ubicar los jobs tenant nuevos bajo `app/Office/Jobs/<Module>`.
 
 Los jobs deben ser tenant-safe. Verificar si el job se despacha desde una
 ruta tenant, una ruta central, el scheduler o un comando. Si puede
@@ -238,9 +244,9 @@ lado del servidor.
 - evitar lanzar `RuntimeException` genéricas para fallas de validación
   visibles al usuario;
 - mantener los detalles crudos de las excepciones fuera de las respuestas
-  Public.
+  de Counter.
 
-Props flash de Inertia compartidas (con namespace por subapp — ver
+Props flash de Inertia compartidas (con namespace por portal — ver
 `./arquitectura.md`):
 
 - `flash.error`;
@@ -248,8 +254,8 @@ Props flash de Inertia compartidas (con namespace por subapp — ver
 - `flash.success`;
 - `flash.info`.
 
-Establecer el flash usando el prefijo de subapp:
-`session()->flash('private.success', '...')`.
+Establecer el flash usando el prefijo del portal:
+`session()->flash('office.success', '...')`.
 
 ## Procesamiento de Pagos
 
@@ -260,9 +266,9 @@ integración.
 Puntos de entrada de dominio:
 
 - `ElectronicPayment` (transacción persistida del lado tenant);
-- `App\Admin\Models\ElectronicPaymentSetting` (configuración central por
+- `App\Models\ElectronicPaymentSetting` (configuración central por
   proveedor);
-- `App\Private\Services\Treasury\ElectronicPaymentService` (flujo de
+- `App\Office\Services\Treasury\ElectronicPaymentService` (flujo de
   trabajo compartido);
 - `WompiElectronicPaymentService` y `EcollectElectronicPaymentService`
   (implementaciones específicas de proveedor).
@@ -312,7 +318,7 @@ compartida a servicios/jobs e invocarlos desde el comando.
 
 ## Agregar una Nueva Feature de Backend
 
-1. Elegir la subapp propietaria.
+1. Elegir el dueño: Admin, Office o Counter.
 2. Agregar la ruta en el archivo de rutas correcto.
 3. Agregar el controlador en el namespace correcto.
 4. Agregar clases request si hay escrituras.

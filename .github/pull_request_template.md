@@ -7,8 +7,8 @@
 <!-- Check every surface touched. -->
 
 - [ ] Admin
-- [ ] Private
-- [ ] Public
+- [ ] Office
+- [ ] Counter
 - [ ] Shared frontend
 - [ ] Infrastructure
 - [ ] Import or legacy compatibility

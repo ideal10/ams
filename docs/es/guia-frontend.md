@@ -3,25 +3,25 @@
 El código frontend de AMS es Vue 3 con Inertia, Vite, Bootstrap 5, Bootstrap
 Icons, TypeScript y plugins auxiliares compartidos.
 
-La refactorización de frontend 0.2 separa el código de Admin, Private, Public
-y Shared. No agregar páginas nuevas al árbol antiguo 0.1 `resources/js/Pages`.
+La refactorización de frontend 0.2 separa el código de Admin, del portal Office
+(funcionarios), del portal Counter (ciudadanía) y de Shared. No agregar páginas nuevas al árbol antiguo 0.1 `resources/js/Pages`.
 
 ## Entrypoints
 
 Vite construye bundles separados:
 
 - Admin: `resources/js/admin.ts` y `resources/css/admin.scss`;
-- Private: `resources/js/private.ts` y `resources/css/private.scss`;
-- Public: `resources/js/public.ts` y `resources/css/public.scss`.
+- Office: `resources/js/office.ts` y `resources/css/office.scss`;
+- Counter: `resources/js/counter.ts` y `resources/css/counter.scss`.
 
 Cada entry se monta a través de una raíz Blade separada:
 
 - `resources/views/admin.blade.php`;
-- `resources/views/private.blade.php`;
-- `resources/views/public.blade.php`.
+- `resources/views/office.blade.php`;
+- `resources/views/counter.blade.php`.
 
-Esta separación es intencional. No hacer que una página Public dependa del
-entrypoint o del estado global de Private.
+Esta separación es intencional. No hacer que una página Counter dependa del
+entrypoint o del estado global de Office.
 
 ## Reglas de Carpetas
 
@@ -33,16 +33,16 @@ Usar estas rutas:
 | Layout Admin | `resources/js/admin/layouts` |
 | Composables Admin | `resources/js/admin/composables` |
 | Tipos Admin | `resources/js/admin/types` |
-| Páginas Private | `resources/js/private/pages` |
-| Layout Private | `resources/js/private/layouts` |
-| Componentes Private | `resources/js/private/components` |
-| Composables Private | `resources/js/private/composables` |
-| Tipos Private | `resources/js/private/types` |
-| Páginas Public | `resources/js/public/pages` |
-| Layout Public | `resources/js/public/layouts` |
-| Componentes Public | `resources/js/public/components` |
-| Composables Public | `resources/js/public/composables` |
-| Tipos Public | `resources/js/public/types` |
+| Páginas Office | `resources/js/office/pages` |
+| Layout Office | `resources/js/office/layouts` |
+| Componentes Office | `resources/js/office/components` |
+| Composables Office | `resources/js/office/composables` |
+| Tipos Office | `resources/js/office/types` |
+| Páginas Counter | `resources/js/counter/pages` |
+| Layout Counter | `resources/js/counter/layouts` |
+| Componentes Counter | `resources/js/counter/components` |
+| Composables Counter | `resources/js/counter/composables` |
+| Tipos Counter | `resources/js/counter/types` |
 | Componentes Shared | `resources/js/shared/components` |
 | Composables Shared | `resources/js/shared/composables` |
 | Tipos Shared | `resources/js/shared/types` |
@@ -58,20 +58,20 @@ El alias `@` apunta a `resources/js`.
 Patrones de importación permitidos:
 
 ```ts
-import Layout from '@/private/layouts/Default.vue';
+import Layout from '@/office/layouts/Default.vue';
 import Table from '@/shared/components/Table.vue';
-import type { Property } from '@/private/types/treasury/Property';
+import type { Property } from '@/office/types/treasury/Property';
 ```
 
 Evitar:
 
 ```ts
-import Something from '@/private/...'; // inside Public or Admin
-import Something from '@/public/...';  // inside Private or Admin
+import Something from '@/office/...';  // inside Counter or Admin
+import Something from '@/counter/...'; // inside Office or Admin
 ```
 
 Mover el código realmente reutilizable a `shared`. Mantener el código
-específico de cada subapp dentro de la subapp propietaria.
+específico de cada portal dentro del portal propietario.
 
 ## Páginas
 
@@ -89,41 +89,43 @@ Mantener las carpetas de páginas alineadas con la estructura de rutas/recursos.
 
 Ejemplos:
 
-- `resources/js/private/pages/treasury/properties/Index.vue`;
-- `resources/js/private/pages/treasury/assessments/Show.vue`;
-- `resources/js/private/pages/treasury/settings/interest-rates/Create.vue`;
-- `resources/js/public/pages/property-tax/Index.vue`.
+- `resources/js/office/pages/treasury/properties/Index.vue`;
+- `resources/js/office/pages/treasury/assessments/Show.vue`;
+- `resources/js/office/pages/treasury/settings/interest-rates/Create.vue`;
+- `resources/js/counter/pages/property-tax/Index.vue`.
 
 Las páginas pueden componer formularios, tablas, filtros y acciones. No deben
 contener cálculos de negocio que también deban ser correctos en el servidor.
 
 ## Layouts
 
-Cada subapp tiene un layout por defecto propio:
+Admin y cada portal tienen un layout por defecto propio:
 
 - Admin: `resources/js/admin/layouts/Default.vue`;
-- Private: `resources/js/private/layouts/Default.vue`;
-- Public: `resources/js/public/layouts/Default.vue`.
+- Office: `resources/js/office/layouts/Default.vue`;
+- Counter: `resources/js/counter/layouts/Default.vue`.
 
-Usar el layout correcto para cada subapp. No importar el layout de Private
-dentro de Public o Admin.
+Usar el layout correcto para cada portal. No importar el layout de Office
+dentro de Counter o Admin.
 
-El layout de Private tiene soporte de modo embebido a través de
+El layout de Office tiene soporte de modo embebido a través de
 `useIsEmbedded()`. Preservar esto al construir pantallas que puedan cargarse
 dentro de otro frame o sistema anfitrión.
 
-La navegación de Private se construye en el servidor, una barra por módulo
-(`App\Private\Navigation\PrivateNavigation::modules()`: Tesorería, Recursos
+La navegación de Office se construye en el servidor, una barra por módulo
+(`App\Office\Navigation\OfficeNavigation::modules()`: Tesorería, Recursos
 humanos, Administración). Cada `NavigationModule` tiene una ruta de inicio, los
 prefijos de nombres de ruta que le pertenecen y sus ítems. `NavigationBuilder` la
 filtra para el usuario y comparte `navigation` como `{module, modules, items}`: el
 módulo de la ruta actual (`null` en el tablero), los módulos que el usuario puede
-abrir y la barra del módulo actual. También comparte `navigationIndex` (prop
+abrir y la barra del módulo actual. Los módulos de `App\Enums\OfficeModule`
+(Tesorería, Recursos humanos) son features de Pennant por entidad: si la entidad
+los tiene apagados, se ocultan de la navegación. También comparte `navigationIndex` (prop
 *once* con todos los enlaces alcanzables) para la búsqueda de atajos. Nunca
 escribir ítems de menú a mano en Vue.
 
 - **Agregar un enlace:** agregar un `NavigationItem` a su módulo, una etiqueta en
-  `navigation.*` de `lang/es_CO/private.php` y mapear su ruta en
+  `navigation.*` de `lang/es_CO/office.php` y mapear su ruta en
   `RoutePermissionMap`. Las pantallas que generan documentos van en un grupo
   (`Documentos`, `Actos administrativos`, `Procesos`, `Parametrización`), no en el
   primer nivel.
@@ -134,7 +136,7 @@ escribir ítems de menú a mano en Vue.
   propio: abre para quien alcance alguno de sus enlaces, y un módulo sin enlaces
   alcanzables se oculta en todas partes.
 - **Pendientes:** los contadores del tablero y de los inicios de módulo están en
-  `App\Private\Navigation\PendingWork`; un contador solo se calcula si el
+  `App\Office\Navigation\PendingWork`; un contador solo se calcula si el
   usuario puede abrir la página a la que enlaza, y si falla muestra "—" sin romper
   la página.
 - **Desbordamiento:** la barra nunca se parte ni ensancha la página.
@@ -146,7 +148,7 @@ escribir ítems de menú a mano en Vue.
   sin marca, área de usuario ni selector de módulo; "Inicio" envía
   `goToModuleIndex` a Financiero y los resultados de búsqueda de otro módulo se
   abren en una pestaña nueva.
-- `private.root` es el tablero (módulos, pendientes, actividad reciente y búsqueda
+- `office.root` es el tablero (módulos, pendientes, actividad reciente y búsqueda
   de atajos) y la página de llegada tras iniciar sesión.
 
 ## Componentes Shared
@@ -169,14 +171,14 @@ Los componentes shared actualmente útiles incluyen:
 
 Al agregar algo a shared, preguntar:
 
-1. ¿Pueden Admin, Private y Public usar esto sin importar tipos de una
-   subapp?
+1. ¿Pueden Admin, Office y Counter usar esto sin importar tipos de un
+   portal?
 2. ¿Es el componente lo suficientemente genérico como para mantenerse
    estable?
 3. ¿Evita dependencias ocultas de un prefijo de ruta o modelo de dominio
    específico?
 
-Si no, mantenerlo en la subapp.
+Si no, mantenerlo en el portal.
 
 ## Tipos
 
@@ -189,7 +191,7 @@ Tipos de modelo Shared:
 - paginación, timestamps, soft deletes, credenciales de base de datos,
   procesadores de pago.
 
-Tipos de Treasury en Private:
+Tipos de Treasury en Office:
 
 - `Property.ts`;
 - `PropertyRecord.ts`;
@@ -197,14 +199,14 @@ Tipos de Treasury en Private:
 - `PropertyTaxAssessment.ts`;
 - tipos de configuración.
 
-Tipos Public:
+Tipos Counter:
 
-- `PublicPageProps.ts`;
-- `PublicProperty.ts`;
-- tipos de usuario público.
+- `CounterPageProps.ts`;
+- `CounterProperty.ts`;
+- `models/CounterUser.ts` (usuario ciudadano).
 
-No importar tipos de Private en páginas Public si el payload público está
-censurado o es estructuralmente distinto. Crear un tipo Public.
+No importar tipos de Office en páginas Counter si el payload de Counter está
+censurado o es estructuralmente distinto. Crear un tipo Counter.
 
 ## Rutas Desde Vue
 
@@ -274,7 +276,7 @@ diálogo de confirmación debe renderizarse a través de
 estilo de modal de la aplicación.
 
 Para una acción destructiva sobre una fila o recurso individual, reutilizar
-`resources/js/private/components/actions/ConfirmAction.vue` — ya combina
+`resources/js/office/components/actions/ConfirmAction.vue` — ya combina
 `ActionButton` + `Modal`. No escribir un nuevo componente de confirmación
 inline para una página nueva; extender `ConfirmAction` si le falta alguna
 opción.
@@ -297,11 +299,11 @@ de slot.
 
 Bootstrap 5 es la base actual. Bootstrap Icons está disponible.
 
-Usar archivos de entrada SCSS por subapp:
+Usar archivos de entrada SCSS por portal:
 
 - `admin.scss`;
-- `private.scss`;
-- `public.scss`;
+- `office.scss`;
+- `counter.scss`;
 - estilos compartidos importados donde corresponda.
 
 No reintroducir Tailwind en código 0.2 nuevo a menos que el proyecto decida
@@ -309,10 +311,10 @@ explícitamente cambiar de sistema de diseño.
 
 ## Disciplina de Datos Públicos
 
-Las páginas Public deben diseñarse en torno a payloads seguros.
+Las páginas Counter deben diseñarse en torno a payloads seguros.
 
-No asumir que un modelo Private serializado a JSON es seguro para Public. Los
-tipos y páginas Public deben recibir solo los campos que los usuarios tienen
+No asumir que un modelo de Office serializado a JSON es seguro para Counter. Los
+tipos y páginas Counter deben recibir solo los campos que los usuarios tienen
 permitido ver.
 
 Ejemplos de áreas sensibles:
@@ -327,11 +329,11 @@ Ejemplos de áreas sensibles:
 ## Migrando una Página de Frontend
 
 1. Localizar la página antigua en `main` o en `pages_`.
-2. Identificar la subapp propietaria.
+2. Identificar el portal propietario (o Admin).
 3. Crear la página bajo el árbol `pages` correcto.
 4. Reemplazar los imports de layout antiguos.
 5. Reemplazar los imports de componentes antiguos con imports de
-   subapp/shared.
+   portal/shared.
 6. Crear o actualizar los tipos TypeScript.
 7. Actualizar la ruta `Inertia::render()` del controlador.
 8. Actualizar los nombres de ruta usados en Vue.

@@ -69,14 +69,14 @@ prevista si el build al arrancar se vuelve un problema.
 
 | Valor en build hoy | Dónde se incrusta | Reemplazo en runtime |
 |---|---|---|
-| `VITE_PUSHER_*` | `resources/js/public.ts` | `App\Services\BroadcastConfig::forClient()` renderiza `window.BroadcastConfig` en los layouts Blade, leído de `config('broadcasting.connections.pusher.*')` (las mismas variables `PUSHER_*` de runtime) |
+| `VITE_PUSHER_*` | `resources/js/counter.ts` | `App\Services\BroadcastConfig::forClient()` renderiza `window.BroadcastConfig` en los layouts Blade, leído de `config('broadcasting.connections.pusher.*')` (las mismas variables `PUSHER_*` de runtime) |
 | `VITE_APP_NAME` | `resources/js/shared/composables/useAppName.ts` | `App\Services\AppConfig::forClient()` renderiza `window.AppConfig`, igual que `@routes` de Ziggy renderiza `window.Ziggy` |
 | Dominio central en las rutas admin de Wayfinder | `resources/js/{actions,routes}/**` generados | ver abajo |
 
 Wayfinder escribe el dominio de toda ruta registrada con `->domain()` en su URL
 generada (`//<dominio>/admin/...`). Solo las rutas admin están ligadas a un
 dominio (`bootstrap/app.php` recorre `tenancy.central_domains`); las rutas
-private y public generan URLs sin host. Diez archivos Vue de admin importan
+de Office y Counter generan URLs sin host. Catorce archivos Vue de admin importan
 esas acciones y las páginas admin solo se sirven desde el host central, así que
 una URL `/admin/...` sin host se comporta igual. La forma preferida es
 registrar las rutas admin **sin** `->domain()` mientras corre
@@ -293,7 +293,9 @@ de la request entrante contra `config('tenancy.central_domains')`, que se
 deriva de `APP_DOMAIN`.
 
 - Requests a `APP_DOMAIN` → rutas Admin y centrales.
-- Requests a subdominios de `APP_DOMAIN` → rutas Private y Public del tenant.
+- Requests a subdominios de `APP_DOMAIN` → rutas del portal Office
+  (funcionarios, bajo `/office/...`) y del portal Counter (ciudadanía, sin
+  prefijo) del tenant.
 
 En Coolify, todos los subdominios tenant deben enrutarse a la misma aplicación.
 El enfoque típico es un registro DNS wildcard (`*.ams.ejemplo.com → IP del servidor`)
@@ -383,9 +385,11 @@ Después de cada despliegue a producción:
 4. Iniciar las réplicas **app** y esperar a `/up`.
 5. Crear el usuario admin desde un nodo app:
    `php artisan app:create-admin-user {name} {username} {password}`.
-6. Iniciar sesión en Admin, crear el primer tenant y dominio.
+6. Iniciar sesión en Admin, crear el primer tenant y dominio, y luego su
+   entidad en `/admin/entities` con Office y Counter habilitados (sin entidad
+   activa, `EnsurePortalIsEnabled` responde 404 en las rutas web del tenant).
 7. Verificar que el aprovisionamiento del tenant creó la base de datos tenant.
-8. Verificar que las rutas Private y Public son accesibles bajo el subdominio tenant.
+8. Verificar que las rutas de Office y Counter son accesibles bajo el subdominio tenant.
 
 ---
 

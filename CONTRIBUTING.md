@@ -22,8 +22,8 @@ schema, imports, legacy data, or DFU-related work, read
 ## Architecture Rules
 
 - Use Admin for central platform behavior.
-- Use Private for tenant staff behavior.
-- Use Public for citizen-facing tenant behavior.
+- Use Office for tenant staff behavior.
+- Use Counter for citizen-facing tenant behavior.
 - Use Shared only for stable cross-subapp frontend utilities.
 - Keep new 0.2 code in English domain language.
 - Keep legacy Spanish names only in explicit compatibility adapters, imports,
@@ -44,8 +44,8 @@ schema, imports, legacy data, or DFU-related work, read
 ## Frontend Expectations
 
 - Keep pages in the owning subapp tree:
-  `resources/js/admin`, `resources/js/private`, or `resources/js/public`.
-- Do not import Private code into Public or Admin, or Public code into Private
+  `resources/js/admin`, `resources/js/office`, or `resources/js/counter`.
+- Do not import Office code into Counter or Admin, or Counter code into Office
   or Admin.
 - Use `resources/js/shared` only for domain-neutral components, composables,
   plugins, and types.
@@ -81,7 +81,7 @@ state why.
 Pull requests should include:
 
 - a concise summary of what changed;
-- the owning surface: Admin, Private, Public, Shared, or Infrastructure;
+- the owning surface: Admin, Office, Counter, Shared, or Infrastructure;
 - related issue or task links;
 - screenshots for UI changes;
 - migration notes for schema, tenant, import, or deployment behavior;

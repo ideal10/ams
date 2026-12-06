@@ -41,6 +41,27 @@ Cada subapp tiene su propio entry de Vite, middleware de Inertia y árbol de
 frontend. Las rutas Admin se registran solo en los dominios centrales. Las
 rutas Private y Public son tenant-aware.
 
+### Portales y entidades (feature/entity-portals)
+
+La división en subapps se renombró y amplió después:
+
+- `Private` pasó a ser el portal **Office** y `Public` el portal **Counter**:
+  `App\Office` / `App\Counter`, `routes/office` / `routes/counter`,
+  `resources/js/office` / `resources/js/counter`, guards `office` / `counter`,
+  nombres de ruta `office.*` / `counter.*`, tablas `office_users` /
+  `counter_users`. Las URLs de Office pasaron de `/private` a `/office`; Counter
+  sigue sin prefijo. Solo queda el alias de webhooks ecollect `/private/api/v1`.
+- `App\Admin` se aplanó en `app/Models` y `app/Http`, porque el código de Admin
+  (tenants, usuarios admin, puente financiero) lo usan todas las partes de la app.
+- Las columnas polimórficas `*_type` guardan alias del morph map en lugar de
+  nombres de clase, así que los renombres futuros no requieren reescribir datos.
+- Una tabla central `entities` (con `entity_levels`) registra cada organización
+  atendida. Una entidad puede tener un tenant y enciende o apaga los portales
+  Office y Counter; los módulos de Office son features de Pennant por entidad.
+  Admin gestiona las entidades y la página central de bienvenida las lista.
+
+Ver `docs/plans/entity-portals.md` para el despliegue.
+
 ---
 
 ## Autenticación

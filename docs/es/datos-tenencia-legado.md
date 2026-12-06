@@ -42,6 +42,9 @@ Ejemplos de datos centrales:
 
 - tenants;
 - dominios de tenants;
+- entidades (`entities`, modelo `App\Models\Entity`) y sus niveles
+  (`entity_levels`); cada entidad puede apuntar a un tenant (`tenant_id`
+  opcional) y define si sus portales Office y Counter están habilitados;
 - usuarios admin;
 - tablas centrales de auth/sesión/soporte según configuración.
 
@@ -57,8 +60,8 @@ Los datos tenant pertenecen a un municipio/organización específico.
 
 Ejemplos de datos tenant:
 
-- usuarios private;
-- usuarios public;
+- usuarios de Office (`office_users`);
+- usuarios de Counter (`counter_users`);
 - predios (properties);
 - registros de predios (property records);
 - propietarios de predios (property owners);
@@ -78,8 +81,11 @@ Migración del esquema tenant:
 
 - `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
 
-Las rutas Private y Public son tenant-aware a través del grupo de middleware
-`tenancy`.
+Las rutas del portal Office (funcionarios) y del portal Counter (ciudadanía)
+son tenant-aware a través del grupo de middleware `tenancy`. Sus rutas web
+además pasan por `EnsurePortalIsEnabled`, que responde 404 si la entidad del
+tenant está inactiva, no tiene tenant o tiene ese portal apagado (las APIs no
+pasan por este control).
 
 ## Inicialización de Tenancy
 
@@ -137,6 +143,11 @@ registros de predios, propietarios de predios, statutes y otros modelos del
 dominio de impuesto predial. No asumir que todos los IDs son enteros —
 revisar la migración antes de agregar una foreign key o condición de join.
 
+Las columnas polimórficas `*_type` guardan alias del morph map (`office_user`,
+`counter_user`, `admin_user`, `entity`, ...) y no nombres de clase. El mapa se
+aplica con `Relation::enforceMorphMap` en `AppServiceProvider::morphMap()`;
+todo modelo Eloquent nuevo debe registrarse ahí.
+
 ## Acceso a Base de Datos Legacy
 
 `Tenant::legacyDatabase()` crea una conexión usando:
@@ -192,28 +203,31 @@ Seeders actuales:
 - `AdminSeeder`;
 - `TenantSeeder`;
 - `DatabaseSeeder`;
-- `Private/Treasury/PropertySeeder`;
-- `Private/Treasury/PropertyTaxSeeder`.
+- `Office/Treasury/PropertySeeder`;
+- `Office/Treasury/PropertyTaxSeeder`;
+- `Office/Treasury/InterestRateSeeder`.
 
 Dirección actual de factories:
 
-- factories de Admin bajo `database/factories/Admin/Models`;
-- factories de Private bajo `database/factories/Private/Models`
-  (incluyendo `PrivateUserFactory` y el subárbol de Treasury);
-- factories de Public bajo `database/factories/Public/Models`
-  (incluyendo `PublicUserFactory`);
-- factories de Tenant y Domain en la raíz de `database/factories`;
-- factories de Private Treasury para modelos de predios y configuración,
+- factories de Office bajo `database/factories/Office/Models`
+  (incluyendo `OfficeUserFactory` y el subárbol de Treasury);
+- factories de Counter bajo `database/factories/Counter/Models`
+  (incluyendo `CounterUserFactory`);
+- factories centrales (`AdminUserFactory`, `TenantFactory`, `DomainFactory`,
+  `EntityFactory`, `EntityLevelFactory`, ...) en la raíz de
+  `database/factories`;
+- factories de Treasury de Office para modelos de predios y configuración,
   incluyendo `StatuteFactory` (se eliminaron los legacy `EstatutoFactory` y
   `EconomicDestinationCodeFactory`).
 
 Usar factories en los tests en lugar de construir arrays a mano en cada test.
 Al agregar una nueva factory, replicar el namespace del modelo bajo
-`database/factories/<Subapp>/Models/...`.
+`database/factories/<Portal>/Models/...` (o en la raíz para modelos centrales
+de `App\Models`).
 
 ## Exposición de Datos Públicos
 
-Las rutas Public corren bajo tenancy, pero no son rutas de staff. Deben
+Las rutas de Counter corren bajo tenancy, pero no son rutas de staff. Deben
 exponer únicamente campos seguros para el público.
 
 Tener cuidado con:
@@ -229,15 +243,16 @@ Tener cuidado con:
 Para números de identificación y nombres de propietarios específicamente,
 usar `App\Services\PiiRedactor` — etiquetar el campo del modelo con
 `HasPiiFields::piiFields()` (ver `PropertyOwner` como precedente) y llamar a
-`$this->redactor->redact($data)` en el controlador Public antes de enviar la
-respuesta. La redacción está activa automáticamente en las rutas Public a
-través del middleware `RedactPiiOnPublicRoutes` y es un no-op en cualquier
-otro lugar, por lo que el código Private/Admin nunca necesita optar por
+`$this->redactor->redact($data)` en el controlador de Counter antes de enviar la
+respuesta. La redacción está activa automáticamente en las rutas de Counter a
+través del middleware `RedactPiiOnCounterRoutes`
+(`app/Http/Middleware/RedactPiiOnCounterRoutes.php`) y es un no-op en
+cualquier otro lugar, por lo que el código de Office/Admin nunca necesita optar por
 excluirse. Ver `./brechas.md` §5 para el mecanismo completo y su única
 limitación conocida (no es automático — un controlador nuevo debe recordar
 llamar a `redact()`).
 
-Si una página Public necesita datos de predios, preferir un
+Si una página de Counter necesita datos de predios, preferir un
 DTO/resource/transformer público en lugar de la serialización directa del
 modelo.
 
@@ -324,6 +339,6 @@ Antes de cambiar la forma de la base de datos:
 5. ¿Las factories necesitan actualizarse?
 6. ¿Los seeders necesitan actualizarse?
 7. ¿Los tipos de TypeScript necesitan actualizarse?
-8. ¿Public recibe este modelo en algún lugar?
+8. ¿Counter recibe este modelo en algún lugar?
 9. ¿El mapeo de importación legacy necesita actualizarse?
 10. ¿Existe una ruta de migración para las bases de datos tenant existentes?

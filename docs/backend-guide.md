@@ -1,7 +1,8 @@
 # Backend Guide
 
-AMS backend code is Laravel 13 on PHP 8.2. The 0.2 structure uses subapp
-namespaces to keep platform, tenant staff, and public behavior separate.
+AMS backend code is Laravel 13 on PHP 8.2. The 0.2 structure uses portal
+namespaces (`App\Office`, `App\Counter`) and the top-level Admin (central)
+namespaces to keep platform, tenant staff, and citizen behavior separate.
 
 ## Backend Directory Rules
 
@@ -9,26 +10,28 @@ Use these paths for new backend code:
 
 | Concern | Path |
 | --- | --- |
-| Admin controllers | `app/Admin/Http/Controllers` |
-| Admin middleware | `app/Admin/Http/Middleware` |
-| Admin requests | `app/Admin/Http/Requests` |
-| Admin models | `app/Admin/Models` |
-| Private controllers | `app/Private/Http/Controllers` |
-| Private middleware | `app/Private/Http/Middleware` |
-| Private models | `app/Private/Models` |
-| Private jobs | `app/Private/Jobs` |
-| Private services | `app/Private/Services` |
-| Public controllers | `app/Public/Http/Controllers` |
-| Public middleware | `app/Public/Http/Middleware` |
-| Public models | `app/Public/Models` |
-| Public services | `app/Public/Services` |
+| Admin (central) controllers | `app/Http/Controllers` |
+| Admin (central) middleware | `app/Http/Middleware` |
+| Admin (central) requests | `app/Http/Requests` |
+| Admin (central) models | `app/Models` |
+| Office controllers | `app/Office/Http/Controllers` |
+| Office middleware | `app/Office/Http/Middleware` |
+| Office requests | `app/Office/Http/Requests` |
+| Office models | `app/Office/Models` |
+| Office jobs | `app/Office/Jobs` |
+| Office services | `app/Office/Services` |
+| Counter controllers | `app/Counter/Http/Controllers` |
+| Counter middleware | `app/Counter/Http/Middleware` |
+| Counter models | `app/Counter/Models` |
+| Counter services | `app/Counter/Services` |
 | Shared Laravel middleware | `app/Http/Middleware` |
 | Shared providers | `app/Providers` |
 | Cross-cutting traits | `app/Traits` |
 | Cross-cutting enums | `app/Enums` |
 
-Do not add new subapp code to top-level `app/Http/Controllers` unless it is a
-truly shared base controller.
+Do not add new Office or Counter code to top-level `app/Http/Controllers`;
+that folder holds Admin (central) controllers and truly shared base
+controllers.
 
 ## Controllers
 
@@ -49,7 +52,7 @@ They should not:
 - contain property tax formula logic;
 - contain external payment-provider protocol details beyond orchestration;
 - perform large imports directly;
-- expose private model payloads to public pages without transformation;
+- expose Office model payloads to Counter pages without transformation;
 - duplicate calculations already provided by services.
 
 Use constants for repeated Inertia and route prefixes where existing local code
@@ -57,7 +60,7 @@ does so:
 
 ```php
 protected const INERTIA_PREFIX = 'treasury/properties';
-protected const ROUTE_PREFIX = 'private.treasury.properties';
+protected const ROUTE_PREFIX = 'office.treasury.properties';
 ```
 
 Some current controllers still use `org.*` route prefixes. Treat this as
@@ -74,8 +77,7 @@ Inline validation is acceptable for:
 - prototype-only reads;
 - simple temporary endpoints.
 
-For tenant staff writes, place requests under the Private namespace once that
-area has request folders. If a folder is missing, create it rather than placing
+For tenant staff writes, place requests under `App\Office\Http\Requests`. If a folder is missing, create it rather than placing
 new requests in old top-level 0.1 paths.
 
 Validation should use business names, not raw legacy names, unless the request
@@ -100,7 +102,7 @@ Avoid placing these in models:
 - provider integrations;
 - import parsing;
 - route-specific response shaping;
-- public redaction logic.
+- Counter redaction logic.
 
 Use services for those.
 
@@ -183,7 +185,7 @@ $assessments = $propertyTaxCalculationService->calculateAndPersist($property);
 ```
 
 Calculation-only objects belong outside `Services`. Property tax calculators
-live under `app/Private/Calculators/Treasury/PropertyTax` and receive explicit
+live under `app/Office/Calculators/Treasury/PropertyTax` and receive explicit
 context objects instead of loading models or storing workflow state.
 
 ## Jobs
@@ -196,7 +198,7 @@ Use jobs for long-running tenant work:
 - transfers from legacy systems;
 - recalculation jobs.
 
-Place new tenant jobs under `app/Private/Jobs/<Module>`.
+Place new tenant jobs under `app/Office/Jobs/<Module>`.
 
 Jobs must be tenant-safe. Check whether the job is dispatched from a tenant
 route, central route, scheduler, or command. If it may run outside initialized
@@ -216,13 +218,13 @@ control is reintroduced.
 Do not rely only on frontend visibility for permissions. Staff routes should
 authorize write actions server-side.
 
-### Private roles and permissions
+### Office roles and permissions
 
-Private staff authorization uses spatie/laravel-permission on the `private`
-guard (`PrivateUser` has `HasRoles` and `$guard_name = 'private'`).
+Office staff authorization uses spatie/laravel-permission on the `office`
+guard (`OfficeUser` has `HasRoles` and `$guard_name = 'office'`).
 
-- The permission catalog is code: `App\Private\Enums\Authorization\Permission`
-  (`{module}.{resource}.{action}`, labels in `lang/es_CO/private.php` under
+- The permission catalog is code: `App\Office\Enums\Authorization\Permission`
+  (`{module}.{resource}.{action}`, labels in `lang/es_CO/office.php` under
   `authorization.*`). `RoleName` holds the built-in roles and their default
   permissions. `super_admin` passes every check through `Gate::before`, holds
   no explicit permissions and cannot be edited or deleted.
@@ -231,18 +233,18 @@ guard (`PrivateUser` has `HasRoles` and `$guard_name = 'private'`).
   already edited on an existing role. The tenant migration runs it for new
   tenants; run `php artisan private:sync-permissions` (or
   `tenants:run private:sync-permissions`) after adding a permission or role.
-- Routes are protected by `AuthorizeRoutePermission` (on the `auth:private`
+- Routes are protected by `AuthorizeRoutePermission` (on the `auth:office`
   group), which looks the route name up in `RoutePermissionMap` and denies any
-  named route that is not mapped. **A new Private staff route must be added to
+  named route that is not mapped. **A new Office staff route must be added to
   `RoutePermissionMap`**; `RoutePermissionCoverageTest` fails otherwise. Use
   policies in addition when a rule depends on the record
   (`PayrollSheetPolicy` shows the permission-based pattern).
 - Existing and `migrate:dfu`-imported staff become `super_admin`, because v0.1
   had no roles and everyone could do everything. Users created on the fly by an
   embed login (Financiero tells AMS who is logging in) are created without a
-  password and get `config('private.embed_default_role')`; the `embed-tokens`
+  password and get `config('office.embed_default_role')` (env `OFFICE_EMBED_DEFAULT_ROLE`); the `embed-tokens`
   response also returns that user's `roles` and `permissions`.
-- Test users: `PrivateUser::factory()` is a super admin by default; use
+- Test users: `OfficeUser::factory()` is a super admin by default; use
   `withoutRoles()`, `withRole(RoleName::X)` or `withPermissions(...)` to test
   restricted access.
 - The permission cache key follows the active tenant
@@ -260,10 +262,15 @@ ignore progress-only updates.
 
 - Every Eloquent model must either use the trait or be listed with a reason in
   `AuditCoverageTest::EXCLUDED`; adding a model forces that decision.
-- Causer: the `private` guard user inside a tenant, the `admin` guard user on
+- Causer: the `office` guard user inside a tenant, the `admin` guard user on
   the central side, and none for webhooks, jobs and commands, which are marked
   `properties.source = system`.
-- Central models (`Tenant`, `AdminUser`, `ElectronicPaymentSetting`) log to the
+- Polymorphic `subject_type`/`causer_type` columns store morph-map aliases
+  (`office_user`, `admin_user`, `entity`, ...) from
+  `AppServiceProvider::morphMap()` (`Relation::enforceMorphMap`), not class
+  names; register an alias when a new model is audited or used polymorphically.
+- Central models (`Tenant`, `AdminUser`, `Entity`, `EntityLevel`,
+  `ElectronicPaymentSetting`) log to the
   central `activity_log` table. `ElectronicPaymentSetting` credentials are never
   logged: only the names of the changed keys.
 - Writes that bypass model events are not audited. Prefer model operations when
@@ -273,7 +280,7 @@ ignore progress-only updates.
   one per document.
 - Role and permission assignments are logged by `AuthorizationChangeLogger`
   (`roles_attached`, `permissions_detached`, ...). The audit page is
-  `private.audit.activity_log.index`.
+  `office.audit.activity_log.index`.
 
 ## Exceptions and Flash Messages
 
@@ -281,16 +288,16 @@ ignore progress-only updates.
   user-actionable;
 - use specific domain exceptions for new service logic where possible;
 - avoid throwing generic `RuntimeException` for user-facing validation failures;
-- keep raw exception details out of Public responses.
+- keep raw exception details out of Counter responses.
 
-Shared Inertia flash props (namespaced per subapp — see `architecture.md`):
+Shared Inertia flash props (namespaced per portal — see `architecture.md`):
 
 - `flash.error`;
 - `flash.warning`;
 - `flash.success`;
 - `flash.info`.
 
-Set flash using the subapp prefix: `session()->flash('private.success', '...')`.
+Set flash using the portal prefix: `session()->flash('office.success', '...')`.
 
 ## Payment Processing
 
@@ -300,8 +307,8 @@ services. Treat provider code as integration-boundary code.
 Domain entry points:
 
 - `ElectronicPayment` (tenant-side persisted transaction);
-- `App\Admin\Models\ElectronicPaymentSetting` (central per-provider config);
-- `App\Private\Services\Treasury\ElectronicPaymentService` (shared workflow);
+- `App\Models\ElectronicPaymentSetting` (central per-provider config);
+- `App\Office\Services\Treasury\ElectronicPaymentService` (shared workflow);
 - `WompiElectronicPaymentService` and `EcollectElectronicPaymentService`
   (provider-specific implementations).
 
@@ -353,7 +360,7 @@ call those from the command.
 
 ## Adding a New Backend Feature
 
-1. Pick the subapp owner.
+1. Pick the owner: Admin, Office, or Counter.
 2. Add the route in the correct route file.
 3. Add the controller in the correct namespace.
 4. Add request classes if there are writes.

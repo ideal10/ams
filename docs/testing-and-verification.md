@@ -1,6 +1,6 @@
 # Testing and Verification
 
-The 0.2 branch currently has test directories for Admin, Private, and Public,
+The 0.2 branch currently has test directories for Admin and the Office and Counter portals,
 but test coverage is incomplete because the refactor is in progress. New work
 should improve coverage around the changed behavior instead of waiting for a
 full testing overhaul.
@@ -11,14 +11,14 @@ Target test placement:
 
 - `tests/Admin/Feature`;
 - `tests/Admin/Unit`;
-- `tests/Private/Feature`;
-- `tests/Private/Unit`;
-- `tests/Public/Feature`;
-- `tests/Public/Unit`.
+- `tests/Office/Feature`;
+- `tests/Office/Unit`;
+- `tests/Counter/Feature`;
+- `tests/Counter/Unit`.
 
 Use `tests/TenantTestCase.php` when a test needs tenant context. This is the
 single tenant-aware base class; the earlier `TestTenantCase` has been removed
-and all Private unit tests now extend `TenantTestCase` instead of the plain
+and all Office unit tests now extend `TenantTestCase` instead of the plain
 `TestCase`.
 
 ## What to Test First
@@ -97,9 +97,9 @@ For Admin tests:
 - assert central routes do not require tenant initialization;
 - assert tenant management changes central data and domains correctly.
 
-## Public Data Tests
+## Counter Data Tests
 
-Public tests should check both behavior and absence of sensitive data.
+Counter tests should check both behavior and absence of sensitive data.
 
 Examples:
 
@@ -125,14 +125,14 @@ Provider tests should not require live network calls. Use fake payloads and
 mock provider clients when needed.
 
 The current entry point for electronic-payment tests is
-`tests/Private/Unit/ElectronicPaymentServiceTest.php`. Add new provider
-behaviors there or in a sibling file under `tests/Private/Unit` rather than
+`tests/Office/Unit/ElectronicPaymentServiceTest.php`. Add new provider
+behaviors there or in a sibling file under `tests/Office/Unit` rather than
 in a controller test.
 
 ## Document Generation Tests
 
 Property tax document generation has dedicated coverage at
-`tests/Private/Unit/PropertyTaxDocumentGenerationTest.php`. Update or extend it
+`tests/Office/Unit/PropertyTaxDocumentGenerationTest.php`. Update or extend it
 when changing `PropertyTaxDocumentGenerationService` or adding a new tax
 document type.
 
@@ -152,10 +152,10 @@ Import tests should cover:
 For frontend changes:
 
 - run `npm run build` before merging when assets or types change;
-- manually check the relevant Inertia page in the correct subapp;
+- manually check the relevant Inertia page in the correct portal (or Admin);
 - verify route names resolve through Ziggy;
 - verify text and table columns fit expected Spanish UI;
-- verify Public pages do not show staff/admin controls.
+- verify Counter pages do not show staff/admin controls.
 
 ## Backend Verification Commands
 
@@ -169,7 +169,7 @@ The full suite runs in a few minutes in parallel; a serial run takes hours
 because most tests need a tenant. Run a single file or filter serially.
 
 ```bash
-php artisan test --compact tests/Private/Unit/ElectronicPaymentServiceTest.php
+php artisan test --compact tests/Office/Unit/ElectronicPaymentServiceTest.php
 ```
 
 ```bash
@@ -195,13 +195,13 @@ local environment lacks a service, document that in the PR or final handoff.
 
 For a migrated feature:
 
-1. Visit the correct subapp URL.
+1. Visit the correct portal (or Admin) URL.
 2. Confirm the route uses the correct middleware group.
 3. Confirm the page uses the correct layout.
 4. Confirm route helpers resolve.
 5. Confirm data comes from the correct database connection.
 6. Confirm create/update/delete flows flash messages correctly.
-7. Confirm Public pages do not expose private-only fields.
+7. Confirm Counter pages do not expose Office-only fields.
 8. Confirm soft-deleted state behaves as expected.
 9. Confirm no old `pages_` page is still referenced accidentally.
 10. Confirm tests or manual notes cover the risky behavior.

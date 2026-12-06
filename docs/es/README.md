@@ -58,13 +58,14 @@ la gestión del impuesto predial unificado.
 Grupos de usuarios principales:
 
 - **Administradores de plataforma:** gestionan municipios (tenants) y el acceso central.
-- **Funcionarios del municipio:** trabajan dentro del panel de cada municipio (Private).
-- **Ciudadanos:** consultan información pública de predios y realizan pagos (Public).
+- **Funcionarios del municipio:** trabajan dentro del panel de cada municipio (portal Office).
+- **Ciudadanos:** consultan información pública de predios y realizan pagos (portal Counter).
 - **Procesos de fondo:** importaciones e integraciones con sistemas legacy.
 
 Capacidades actuales:
 
 - aprovisionamiento de municipios (tenants) y asignación de dominios;
+- directorio de entidades (`entities`) con portales Office y Counter activables por entidad;
 - inicio de sesión de administrador y gestión de municipios;
 - panel de funcionarios y flujos de tesorería;
 - portal ciudadano con búsqueda de predios e impuesto predial;
@@ -80,11 +81,11 @@ Capacidades actuales:
 
 No agregar código 0.2 nuevo a la estructura mixta 0.1.
 
-Usar los límites de subapp:
+Usar los límites de Admin y de cada portal:
 
-- operaciones centrales de plataforma → `app/Admin` y `resources/js/admin`;
-- operaciones del funcionario municipal → `app/Private` y `resources/js/private`;
-- operaciones ciudadanas → `app/Public` y `resources/js/public`;
+- operaciones centrales de plataforma (Admin) → `app/Http`, `app/Models` y `resources/js/admin`;
+- operaciones del funcionario municipal (portal Office) → `app/Office` y `resources/js/office`;
+- operaciones ciudadanas (portal Counter) → `app/Counter` y `resources/js/counter`;
 - utilidades compartidas de frontend → `resources/js/shared`.
 
 Usar el lenguaje de dominio en inglés para código nuevo:

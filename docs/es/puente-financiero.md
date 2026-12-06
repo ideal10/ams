@@ -2,7 +2,7 @@
 
 Esta es la guía de la feature para el puente HTTP AMS↔financiero: qué es, cómo
 está construido cada lado, y cómo extenderlo. Para el estado puntual (qué está
-hecho, qué falta) ver `estado-actual.md` ("Financiero Bridge" bajo Private) y
+hecho, qué falta) ver `estado-actual.md` ("Financiero Bridge" bajo Office) y
 `brechas.md` §6/§7 — este archivo documenta el patrón, esos archivos rastrean
 el progreso respecto a él.
 
@@ -20,7 +20,7 @@ razonamiento de diseño original.
 Existen dos direcciones independientes, cada una con su propia autenticación:
 
 1. **financiero → AMS** (la dirección principal hasta ahora): financiero llama
-   a la API JSON `/private/api/financiero/*` de AMS para datos de impuesto
+   a la API JSON `/office/api/financiero/*` de AMS para datos de impuesto
    predial y nómina que ahora viven en AMS.
 2. **AMS → financiero**: AMS llama a un pequeño conjunto de endpoints que
    financiero todavía expone, para datos que aún no se han migrado
@@ -50,13 +50,14 @@ durante la migración.
 
 ### Rutas y controladores
 
-- Todas las rutas viven en `routes/private/api.php`, bajo
-  `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])`.
+- Todas las rutas viven en `routes/office/api.php`, bajo
+  `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])`
+  (nombres de ruta `office.api.financiero.*`).
 - Los controladores viven bajo
-  `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
   una clase por recurso (`PropertySearchController`,
   `AccountStatementController`, `AgreementController`, etc. — ver
-  `routes/private/api.php` para la lista completa actual).
+  `routes/office/api.php` para la lista completa actual).
 - Patrón para un endpoint de lectura típico (`PropertyOwnerController::index()`):
   1. verificar la ability del token;
   2. `$request->validate([...])`;
@@ -72,16 +73,16 @@ durante la migración.
 ### Agregar un nuevo endpoint orientado a financiero
 
 1. Agregar la ruta bajo el grupo `financiero.` existente en
-   `routes/private/api.php`, dentro del prefijo `property-tax`/`payroll`
+   `routes/office/api.php`, dentro del prefijo `property-tax`/`payroll`
    correcto.
 2. Agregar un controlador bajo
-   `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+   `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
    Verificar primero `tokenCan()` con la ability correcta (agregar una nueva
    cadena de ability solo si ninguna de las tres existentes encaja — eso es
    un cambio de configuración en los provider tokens de `config/auth.php`,
    coordinar con quien emite el token de financiero).
-3. Escribir un feature test bajo `tests/Private/Feature/Api/Financiero/` — ver
-   `tests/Private/Feature/PropertySearchControllerTest.php` para el patrón de
+3. Escribir un feature test bajo `tests/Office/Feature/Api/Financiero/` — ver
+   `tests/Office/Feature/PropertySearchControllerTest.php` para el patrón de
    autenticarse con un bearer token real de `FinancieroServicePrincipal` (no
    `Sanctum::actingAs()`), que fue lo que detectó un bug de autenticación
    real durante la auditoría del 2026-07-27 (`brechas.md` §9).
@@ -218,7 +219,7 @@ el job.
 Las páginas de financiero leen los datos prediales de estas rutas (todas bajo
 `financiero/property-tax`, con `property-tax:read`) en lugar del espejo y sus
 tablas gen-1. Los valores van en pesos enteros como texto y las vigencias usan
-los nombres de `App\Private\Services\Financiero\PropertyTax\YearAmounts`
+los nombres de `App\Office\Services\Financiero\PropertyTax\YearAmounts`
 (`property`, `fire_department`, `environmental`, cada uno con `_interest`
 bruto y `_interest_discount`, más `incentive_discount`, `street_lighting`,
 `administrative_charge`, `total`), las mismas cifras que escribe el espejo.
@@ -244,7 +245,7 @@ los pagos parciales aún no se admiten.
 ### Chequeos de salud y vista general en Admin
 
 Cada dirección tiene un endpoint `/health` autenticado y barato:
-`GET /private/api/financiero/health` en AMS (token de servicio de financiero,
+`GET /office/api/financiero/health` en AMS (token de servicio de financiero,
 atado al tenant, sin acceso a BD) y `api/health.php` en financiero
 (`ams_require_inbound_token()`, sin acceso a BD). En AMS Admin → *Financiero
 Bridge* (`/admin/financiero-bridge`) se ve por tenant qué configuración existe
@@ -263,13 +264,14 @@ página de AMS.
 ### Inicio de sesión embed
 
 - financiero emite un token de Sanctum de TTL corto (2 minutos) mediante
-  `EmbedTokenController::store()` (`POST /private/api/financiero/embed-tokens`,
+  `EmbedTokenController::store()` (`POST /office/api/financiero/embed-tokens`,
   ability `embed-login`).
-- `GET /private/embed/login` (`EmbedLoginController`, deliberadamente fuera de
-  `auth:private`) canjea ese token, inicia sesión con el `PrivateUser`
-  mapeado, y redirige a `{redirect}?embedded=1`.
+- `GET /office/embed/login` (`EmbedLoginController`, deliberadamente fuera de
+  `auth:office`) canjea ese token, inicia sesión con el `OfficeUser`
+  mapeado, y redirige a `{redirect}?embedded=1` (el `redirect` que envía financiero
+  apunta a rutas `office/...`).
 - La tabla `usuarios` de financiero sigue siendo la fuente de verdad de
-  identidad; `PrivateUser` es un espejo. Si AMS no ha visto al usuario antes,
+  identidad; `OfficeUser` es un espejo. Si AMS no ha visto al usuario antes,
   `EmbedTokenController` crea la fila espejo directamente a partir de los
   campos de identidad que financiero afirma en el cuerpo del request
   (`identification_number`, `email`, `name`) — sin desafío de credenciales,

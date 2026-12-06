@@ -101,6 +101,18 @@ No Caddy or container changes are needed: neither has path-specific rules.
 - **Entity backfill is a migration**, idempotent, so the rollout's "migrations handle everything" holds.
 - **financiero** is changed on its own `feature/entity-portals` branch (from `origin/master`) in the submodule: `ams/Helpers.php` (`AMS_API_PATH`), `ams/Embed.php` (embed login URL), `.env.example` and the client tests. The AMS commit bumps the submodule pointer; both deploy together.
 
+## Implementation notes (2026-12-06)
+
+Where the implementation narrows or adjusts §5:
+
+- **The portal guard covers web routes only.** `EnsurePortalIsEnabled` runs on the `office.web` and `counter.web` groups. The `office.api` routes keep serving the eCollect and Wompi webhooks and the financiero bridge whatever the switches say.
+- **Disabled Office modules are hidden, not blocked.** A module whose Pennant flag is off disappears from Office navigation; its routes still answer to users whose permissions allow them. Flags default to on and live in the central `features` table, scoped to the `entity` morph alias.
+- **Admin attaches existing tenants only.** Creating a tenant from the entity form is deferred; the Tenants pages stay, with Entidades and Niveles de entidad listed first in the Admin nav.
+- **Hierarchy helpers walk the tree in PHP** (`ancestors()`, `descendants()`, `wouldCreateCycleWith()`), which is enough at the current number of entities.
+- **`Tenant::entityRecord()`, not `entity()`.** `tenants` still has an `entity` text column (the legal name), which shadows a relation of that name. `feature/tenant-settings` moves that column into the tenant database; after that the relation can be renamed to `entity()`.
+- **`Entity` and `EntityLevel` use stancl's `CentralConnection`**, because tenant requests (portal guard, shared props, navigation) read them while the tenant connection is the default.
+- `routes/public` was also moved to `routes/counter`.
+
 ## Sequencing
 
 Each item is one commit; every phase ends with Pint and the affected suites.

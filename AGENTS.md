@@ -14,7 +14,7 @@ Before making code changes, read the most relevant internal documentation:
 
 - Start with `docs/README.md` and `docs/project-orientation.md` for product
   scope, repository boundaries, and current branch state.
-- Use `docs/architecture.md` for Admin, Private, Public, tenancy, and frontend
+- Use `docs/architecture.md` for Admin, Office, Counter, tenancy, and frontend
   ownership boundaries.
 - Use `docs/naming-and-language.md` before renaming, moving, or translating
   legacy concepts. See `docs/refactor-changelog.md` for historical v0.1→v0.2
@@ -38,9 +38,9 @@ pattern becomes authoritative.
 - New 0.2 code should use English domain names.
 - Keep legacy Spanish terms only in explicit compatibility adapters, importers,
   or unmigrated legacy areas.
-- Respect subapp boundaries: Admin for central platform behavior, Private for
-  tenant staff behavior, Public for citizen-facing behavior, and Shared for
-  cross-subapp frontend utilities.
+- Respect portal boundaries: Admin for central platform behavior, Office for
+  entity staff behavior, Counter for citizen-facing behavior, and Shared for
+  cross-portal frontend utilities.
 - Do not use `ams-dfu/` as an application source tree; treat it as migration
   context unless the task explicitly says to work there.
 - Prefer focused, atomic commits when asked to commit changes.

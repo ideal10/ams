@@ -26,7 +26,7 @@ De forma resumida:
 
 ### Property
 
-Ruta: `app/Private/Models/Treasury/Property.php`
+Ruta: `app/Office/Models/Treasury/Property.php`
 
 - identifica el predio a través de los años;
 - almacena `registration_number` y `cadastral_code`;
@@ -37,7 +37,7 @@ Relaciones importantes: `records()`, `owners()`, `assessments()` (a través de r
 
 ### PropertyRecord
 
-Ruta: `app/Private/Models/Treasury/PropertyRecord.php`
+Ruta: `app/Office/Models/Treasury/PropertyRecord.php`
 
 - representa el estado del predio para una vigencia fiscal;
 - contiene los inputs de liquidación: `appraisal_value`, estrato, dirección,
@@ -62,17 +62,17 @@ modelos relacionados 0.1.
 
 ### PropertyOwner
 
-Ruta: `app/Private/Models/Treasury/PropertyOwner.php`
+Ruta: `app/Office/Models/Treasury/PropertyOwner.php`
 
 - almacena información del propietario;
 - soporta búsqueda del propietario principal/más reciente.
 
-Las páginas públicas deben ser cuidadosas con los campos del propietario
+Las páginas de Counter deben ser cuidadosas con los campos del propietario
 (número de documento, nombre completo).
 
 ### Assessment
 
-Clase: `App\Private\Models\Treasury\PropertyTax\Assessment`. Los modelos bajo
+Clase: `App\Office\Models\Treasury\PropertyTax\Assessment`. Los modelos bajo
 el namespace `Treasury\PropertyTax` usan nombres de clase cortos, sin prefijo
 — el namespace mismo aporta el contexto `PropertyTax` (`Invoice`,
 `AccountStatement`, `Assessment`, `Statute`, `Concept`,
@@ -82,7 +82,7 @@ de "nombres preferidos de impuesto predial" de `nomenclatura.md`, que muestra
 la forma con prefijo completo; tratar la forma sin prefijo, calificada por
 namespace, de abajo como la convención real en el código.
 
-Ruta: `app/Private/Models/Treasury/PropertyTax/Assessment.php`
+Ruta: `app/Office/Models/Treasury/PropertyTax/Assessment.php`
 
 - almacena el resultado de la liquidación anual como monto a cobrar;
 - registra qué estatuto y descuentos se usaron;
@@ -98,7 +98,7 @@ persistidos.
 
 ### AssessmentDetail
 
-Clase: `App\Private\Models\Treasury\PropertyTax\AssessmentDetail`.
+Clase: `App\Office\Models\Treasury\PropertyTax\AssessmentDetail`.
 
 - almacena el monto generado por un concepto aplicado (`concept()`/`concept_id`);
 - rastrea valor, descuento, interés y total de línea.
@@ -107,7 +107,7 @@ Cada detalle es producido por `AssessmentDetailCalculator`.
 
 ### Estados de Cuenta, Facturas y Documentos Relacionados
 
-Modelos actuales, todos bajo `App\Private\Models\Treasury\PropertyTax\` (ver
+Modelos actuales, todos bajo `App\Office\Models\Treasury\PropertyTax\` (ver
 la nota de nomenclatura sobre `Assessment` arriba — ninguno de estos lleva
 prefijo `PropertyTax` en el nombre de clase mismo):
 
@@ -123,7 +123,7 @@ prefijo `PropertyTax` en el nombre de clase mismo):
 - `PaymentReceipt` (conciliación de recibos de caja — solo vía Financiero bridge);
 - `Agreement`/`AgreementInstallment`/`AgreementPayment` (dominio de acuerdos
   de pago, ver `gaps.md` §7);
-- `App\Private\Models\Treasury\ElectronicPayment` (no bajo `PropertyTax` —
+- `App\Office\Models\Treasury\ElectronicPayment` (no bajo `PropertyTax` —
   reemplaza al antiguo `PropertyTaxPaymentTransaction` desde el refactor de
   pagos electrónicos).
 
@@ -142,11 +142,11 @@ forma de relación distinta.
 
 ## Modelos de Configuración
 
-Viven bajo `app/Private/Models/Treasury/PropertyTax/` (el subdirectorio
+Viven bajo `app/Office/Models/Treasury/PropertyTax/` (el subdirectorio
 `Settings` que esta sección describía antes no existe — estos modelos están
 directamente en el namespace `PropertyTax`, junto a
 `Invoice`/`AccountStatement`/etc.), con algunas configuraciones tenant-wide
-que no son de `PropertyTax` en `app/Private/Models/Treasury/`:
+que no son de `PropertyTax` en `app/Office/Models/Treasury/`:
 
 - `Statute`: período legal/de la regla y comportamiento de inicio de interés.
   El factory es `database/factories/.../PropertyTax/StatuteFactory.php`; el
@@ -180,11 +180,11 @@ que no son de `PropertyTax` en `app/Private/Models/Treasury/`:
 
 Tenant-wide (no bajo `PropertyTax`):
 
-- `App\Private\Models\Treasury\InterestRate`;
-- `App\Private\Models\Treasury\FiscalUnit`;
-- `App\Private\Models\Treasury\FiscalUnitRange`;
-- `App\Private\Models\Treasury\FiscalUnitValue`;
-- `App\Private\Models\Treasury\PropertyType`.
+- `App\Office\Models\Treasury\InterestRate`;
+- `App\Office\Models\Treasury\FiscalUnit`;
+- `App\Office\Models\Treasury\FiscalUnitRange`;
+- `App\Office\Models\Treasury\FiscalUnitValue`;
+- `App\Office\Models\Treasury\PropertyType`.
 
 Nota: el antiguo modelo `EconomicDestinationCode` y su factory fueron
 eliminados durante el refactor de impuesto predial. Los códigos de destino
@@ -208,7 +208,7 @@ Los modelos de impuesto predial viven bajo el namespace `PropertyTax` mientras
 que sus tablas tenant usan el prefijo `property_tax_`. La inferencia de nombre
 de tabla por defecto de Laravel no incluye namespaces, así que estos modelos
 deben declarar su nombre de tabla explícitamente. Mantener
-`tests/Private/Unit/PropertyModelContractTest.php` actualizado al agregar o
+`tests/Office/Unit/PropertyModelContractTest.php` actualizado al agregar o
 renombrar un modelo de Impuesto Predial, para detectar regresiones de nombre
 de tabla antes de runtime.
 
@@ -216,15 +216,15 @@ de tabla antes de runtime.
 
 Servicios de orquestación principales:
 
-- `App\Private\Services\Treasury\PropertyTaxCalculationService`;
-- `App\Private\Services\Treasury\PropertyTaxCalculationContextResolver`.
+- `App\Office\Services\Treasury\PropertyTaxCalculationService`;
+- `App\Office\Services\Treasury\PropertyTaxCalculationContextResolver`.
 
 Calculadores de dominio principales:
 
-- `App\Private\Calculators\Treasury\PropertyTax\PropertyTaxCalculator`;
-- `App\Private\Calculators\Treasury\PropertyTax\FiscalYearAssessmentCalculator`;
-- `App\Private\Calculators\Treasury\PropertyTax\AssessmentDetailCalculator`;
-- `App\Private\Calculators\Treasury\PropertyTax\LateInterestCalculator`.
+- `App\Office\Calculators\Treasury\PropertyTax\PropertyTaxCalculator`;
+- `App\Office\Calculators\Treasury\PropertyTax\FiscalYearAssessmentCalculator`;
+- `App\Office\Calculators\Treasury\PropertyTax\AssessmentDetailCalculator`;
+- `App\Office\Calculators\Treasury\PropertyTax\LateInterestCalculator`.
 
 DTOs de cálculo y objetos de resultado:
 
@@ -390,7 +390,7 @@ Topes:
     aplicando su tope incondicionalmente (sujeto a las demás protecciones) para
     poder ponerse al día en años de rezago que nunca fueron limitados.
   - los topes corren en orden ascendente de `priority` (Ley 44 antes que Ley 1995).
-  - ver `gaps.md` §1 para el detalle de paridad v0.1 y `tests/Private/Unit`
+  - ver `gaps.md` §1 para el detalle de paridad v0.1 y `tests/Office/Unit`
     para la cobertura de
     `prevAmountPercentage`/`prevAmountPercentageIncrease`/sin-avalúo-previo.
 
@@ -471,12 +471,12 @@ existen; extenderlos en lugar de duplicar lógica inline.
 
 La generación de estados de cuenta, facturas y certificados de paz y salvo
 está centralizada en
-`App\Private\Services\Treasury\PropertyTaxDocumentGenerationService`. Usar
+`App\Office\Services\Treasury\PropertyTaxDocumentGenerationService`. Usar
 este servicio desde controladores y jobs en lugar de componer PDFs/arrays de
 payload inline.
 
 La cobertura de pruebas vive en
-`tests/Private/Unit/PropertyTaxDocumentGenerationTest.php`. Agregar casos ahí
+`tests/Office/Unit/PropertyTaxDocumentGenerationTest.php`. Agregar casos ahí
 al introducir un nuevo tipo de documento tributario o cambiar la forma del
 payload.
 
@@ -507,7 +507,7 @@ visual oficial v0.1. Los bloques compartidos viven en
   `environmental_detail`, `street_lighting_detail`, `net_amount`,
   `surcharge_interest`); las banderas de columna condicional y los totales
   de columna vienen de
-  `App\Private\Helpers\Treasury\AssessmentLiquidationTable`.
+  `App\Office\Helpers\Treasury\AssessmentLiquidationTable`.
 
 Plantillas de documento bajo `resources/views/pdf/treasury/property-tax/`:
 `Invoice` (+ `InvoiceBundle` y los talonarios de pago "Copia contribuyente /
@@ -516,7 +516,7 @@ lettered A–D), `PersuasiveInvoice`, y `OfficialLiquidationNotice` (+ bundle)
 para las notificaciones legales públicas.
 
 `PersuasiveInvoice` tiene variantes de diseño por tenant, seleccionadas con
-`App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
+`App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
 (`tenants.persuasive_invoice_template`, editable en la configuración de
 predial). Cada caso apunta a un parcial de contenido, encabezado y pie, más un
 parcial opcional de estilos. `BOXED` y `CODED_HEADER` comparten el cuerpo y
@@ -542,7 +542,7 @@ interlineado se ajusta contra un render y no con aritmética de CSS.
 
 Las plantillas que renderizan referencias a artículos legales o la firma del
 tesorero, y el firmante del paz y salvo, leen los parámetros de documentos
-prediales del tenant (`App\Private\Models\Treasury\PropertyTax\DocumentSetting`,
+prediales del tenant (`App\Office\Models\Treasury\PropertyTax\DocumentSetting`,
 tabla `property_tax_document_settings`, una fila). El personal los edita en
 Parámetros → Parámetros de Documentos (`property_tax_settings.document_settings`);
 `php artisan treasury:import-document-settings [--tenant=…] [--force]` los copia
@@ -576,7 +576,7 @@ un selector antes del cargo en el formulario; por defecto es "El".
 
 ### Reglas de Negocio de la Factura
 
-- **Código de barras**: `App\Private\Services\Treasury\PropertyTaxBarcodeService`
+- **Código de barras**: `App\Office\Services\Treasury\PropertyTaxBarcodeService`
   construye el código de barras de pago GS1-128 (`barcode_bytes` crudo,
   `barcode_string` legible) al crear la factura con el prefijo y el código de
   entidad de los parámetros de documentos (importados de `codigosbarras` de
@@ -589,7 +589,7 @@ un selector antes del cargo en el formulario; por defecto es "El".
 - **Traslape de facturas pendientes**: no se puede generar una factura normal
   cuando alguna de sus vigencias aparece en una factura pendiente (sin pagar,
   no vencida, no anulada) del mismo predio. El job de generación masiva
-  omite esta verificación. El flujo de pago público reutiliza una factura
+  omite esta verificación. El flujo de pago de Counter reutiliza una factura
   pendiente que cubra las vigencias solicitadas en lugar de fallar.
 - **Anulación automática**: `treasury:annul-expired-invoices` (programado
   diariamente en `routes/console.php`) hace soft-delete de facturas sin
@@ -642,7 +642,7 @@ Financiero (`update_igac.index`) redirige allí.
   borradores (las líneas pueden estar incompletas; toda edición descarta la
   validación anterior). `PropertyMutationValidator` reporta errores (bloquean la
   aplicación) y advertencias (deben aceptarse) como claves de traducción bajo
-  `exceptions.private.treasury.property_mutation.issues`, guardadas en
+  `exceptions.office.treasury.property_mutation.issues`, guardadas en
   `property_mutation_issues`, más una huella por línea del registro que
   cancelaría. `PropertyMutationApplier` revalida con bloqueo de filas, se niega
   si algo difiere de lo que el usuario revisó y aplica todas las líneas en una
@@ -682,7 +682,7 @@ directamente; falta llevarla a borradores de este flujo.
 
 ### Notificaciones Legales Públicas
 
-`App\Public\Http\Controllers\Page\LegalNotificationController` publica las
+`App\Counter\Http\Controllers\Page\LegalNotificationController` publica las
 facturas generadas masivamente como actos de liquidación oficial bajo
 `/notificaciones` (búsqueda + descarga de PDF individual/masiva),
 reemplazando al `NotificacionesController` v0.1 que leía la tabla
@@ -691,7 +691,7 @@ reemplazando al `NotificacionesController` v0.1 que leía la tabla
 ## Servicios de Pago Electrónico
 
 El código de integración de proveedores vive bajo
-`app/Private/Services/Treasury`:
+`app/Office/Services/Treasury`:
 
 - `ElectronicPaymentService` (abstracción compartida);
 - `WompiElectronicPaymentService`;
@@ -703,11 +703,11 @@ la persistencia a través de la abstracción compartida. El estado persistido
 vive en el modelo `ElectronicPayment`.
 
 Las pruebas unitarias viven en
-`tests/Private/Unit/ElectronicPaymentServiceTest.php`.
+`tests/Office/Unit/ElectronicPaymentServiceTest.php`.
 
 ### Flujo de pago saliente (checkout)
 
-`ElectronicPaymentController::initiate()` (Public) redirige al ciudadano a
+`ElectronicPaymentController::initiate()` (Counter) redirige al ciudadano a
 la página de checkout alojada del proveedor. Cada servicio de proveedor
 construye su propia URL de callback de webhook al crear la transacción,
 identificada por el ULID propio del `ElectronicPayment` (parámetro de ruta
@@ -715,11 +715,11 @@ identificada por el ULID propio del `ElectronicPayment` (parámetro de ruta
 únicamente de que el proveedor devuelva el ticket/referencia correcto. Los
 controladores de webhook son específicos por proveedor
 (`EcollectWebhookController`, `WompiWebhookController` bajo
-`App\Private\Http\Controllers\Api`), cada uno resolviendo su
+`App\Office\Http\Controllers\Api`), cada uno resolviendo su
 `ElectronicPayment` vía route-model binding en lugar de buscar por
 `service_transaction_id`. Las rutas viven bajo
-`private/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`
-en `routes/private/api.php`.
+`office/api/v1/electronic-payments/{ecollect,wompi}/{electronicPayment}/webhook`
+en `routes/office/api.php`.
 
 ### Agente ERP de eCollect (entrante)
 
@@ -734,21 +734,26 @@ son salientes, llamados *por* AMS. El equipo de integración de eCollect
 confirmó que por ahora solo se requieren estos dos endpoints entrantes para
 la integración.
 
-- `App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController@store`
-  (`POST private/api/v1/ecollect/invoices/query`) — "Consulta de Factura",
+- `App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController@store`
+  (`POST office/api/v1/ecollect/invoices/query`) — "Consulta de Factura",
   el `GetRecordsForPayment` de eCollect. Resuelve filas de `Invoice`
   pendientes por `Reference1` (número de identificación del propietario)
   y/o `Reference2` (`consecutive` de la factura).
-- `App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController@store`
-  (`POST private/api/v1/ecollect/payments`) — "Pago de Factura", el
+- `App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController@store`
+  (`POST office/api/v1/ecollect/payments`) — "Pago de Factura", el
   `NotifyPayments` de eCollect. Idempotente sobre `TicketId` (una repetición
   retorna directamente `SUCCESS` sin reprocesar, según el requisito de
   reintento del manual), crea un `ElectronicPayment` y lo concilia a través
   del mismo camino `updateStatus()`/`PaymentReconciliationService` que usa
   el webhook saliente.
 
+Los agentes de eCollect configurados con las URLs anteriores siguen llegando
+por el alias legacy `/private/api/v1/ecollect/...` (nombres de ruta
+`office.api.legacy.v1.ecollect.*`); es el único alias `/private` que se
+conserva.
+
 Ambos endpoints comparten la lógica de resolución de referencia vía
-`App\Private\Services\Treasury\EcollectAgentInvoiceLookupService`, ya que el
+`App\Office\Services\Treasury\EcollectAgentInvoiceLookupService`, ya que el
 manual especifica que el mismo `ReferenceArray` identifica un documento
 tanto en la consulta como en la notificación de pago.
 
@@ -869,7 +874,7 @@ Financiero y no se crea un `AgreementPayment` de AMS.
   la consulta ni se acepta de nuevo con otro ticket (se verifica con bloqueo).
 - El personal registra cada una como abono en Financiero desde **Tesorería →
   Documentos → Cuotas de Acuerdo Pagadas en Línea**
-  (`private.treasury.agreement_installment_payments.index`, permiso
+  (`office.treasury.agreement_installment_payments.index`, permiso
   `treasury.agreement_installment_payments.view`).
 
 #### Rastro de auditoría
@@ -915,11 +920,11 @@ lo tienen), las referencias y el valor coinciden con un documento abierto.
 una factura de predial. El rastro de auditoría de abajo es
 lo que mantiene visibles las llamadas falsificadas.
 
-Las pruebas viven en `tests/Private/Feature/Api/Ecollect/`.
+Las pruebas viven en `tests/Office/Feature/Api/Ecollect/`.
 
-## Flujo Público del Impuesto Predial
+## Flujo del Impuesto Predial en Counter
 
-Rutas públicas activas:
+Rutas activas del portal Counter (ciudadanía):
 
 ```
 GET  /predial                                           → búsqueda de predios
@@ -931,34 +936,34 @@ GET  /predial/{property}/facturas/{invoice}/descargar   → descarga de factura
 GET  /predial/{property}/estados/{account}/descargar    → descarga de estado de cuenta
 ```
 
-Controladores públicos:
+Controladores de Counter:
 
-- `App\Public\Http\Controllers\Page\PropertyTaxController`;
-- `App\Public\Http\Controllers\Page\ElectronicPaymentController` (actualmente
+- `App\Counter\Http\Controllers\Page\PropertyTaxController`;
+- `App\Counter\Http\Controllers\Page\ElectronicPaymentController` (actualmente
   un placeholder que se está conectando junto con los servicios de pago
   electrónico).
 
-Comportamiento público actual:
+Comportamiento actual en Counter:
 
 - busca por ID de predio, número de registro, código catastral o dirección;
 - muestra registros y propietarios con paginación;
-- usa las páginas públicas bajo `resources/js/public/pages/property-tax`.
+- usa las páginas de Counter bajo `resources/js/counter/pages/property-tax`.
 
-**Riesgo:** el controlador público actualmente consulta modelos Private de
-Tesorería directamente. Eso solo es aceptable si los campos retornados son
-seguros. Antes de expandir los payloads públicos, agregar transformación
-explícita o un resource de Public para evitar exponer campos sensibles.
+**Riesgo:** el controlador de Counter actualmente consulta modelos de Tesorería
+de Office directamente. Eso solo es aceptable si los campos retornados son
+seguros. Antes de expandir los payloads de Counter, agregar transformación
+explícita o un resource de Counter para evitar exponer campos sensibles.
 
-## Flujo Private del Impuesto Predial
+## Flujo del Impuesto Predial en Office
 
-Páginas Private:
+Páginas del portal Office (funcionarios):
 
-- `resources/js/private/pages/treasury/properties`;
-- `resources/js/private/pages/treasury/assessments`;
-- `resources/js/private/pages/treasury/account-statements`;
-- `resources/js/private/pages/treasury/settings`.
+- `resources/js/office/pages/treasury/properties`;
+- `resources/js/office/pages/treasury/assessments`;
+- `resources/js/office/pages/treasury/account-statements`;
+- `resources/js/office/pages/treasury/settings`.
 
-Rutas Private activas (bajo `private.treasury.*`):
+Rutas de Office activas (bajo `office.treasury.*`):
 
 - `properties.*` — índice y detalle del predio;
 - `properties.invoices.*` — facturas anidadas por predio (create, store,
@@ -972,8 +977,8 @@ Rutas Private activas (bajo `private.treasury.*`):
   cuenta;
 - `property_tax_settings.*` — configuración tributaria.
 
-El archivo de rutas Private actual contiene rutas activas y rutas legacy
-comentadas. Al habilitar una funcionalidad Private, conectarla a través de
+El archivo de rutas de Office actual contiene rutas activas y rutas legacy
+comentadas. Al habilitar una funcionalidad de Office, conectarla a través de
 controladores y páginas 0.2 activos en lugar de descomentar grupos de rutas
 viejos.
 
@@ -981,24 +986,24 @@ viejos.
 
 Al agregar una configuración:
 
-1. Crear un modelo bajo `app/Private/Models/Treasury/PropertyTax/` (nombre
+1. Crear un modelo bajo `app/Office/Models/Treasury/PropertyTax/` (nombre
    de clase sin prefijo — no existe un subdirectorio `Settings` separado).
 2. Agregar scopes/traits de aplicabilidad por año/mes cuando corresponda.
 3. Crear un controlador bajo
-   `App\Private\Http\Controllers\Treasury\PropertyTax` (p. ej.
+   `App\Office\Http\Controllers\Treasury\PropertyTax` (p. ej.
    `StatuteController`, `ConceptController` — mismo namespace que el
    modelo, no un namespace `Settings` separado).
 4. Crear páginas bajo
-   `resources/js/private/pages/treasury/settings/<resource>`.
+   `resources/js/office/pages/treasury/settings/<resource>`.
 5. Agregar tipos TypeScript bajo
-   `resources/js/private/types/treasury/settings`.
+   `resources/js/office/types/treasury/settings`.
 6. Agregar datos de seed solo cuando se necesiten para comportamiento
    local/de pruebas.
 7. Agregar pruebas para cualquier regla que afecte el cálculo del avalúo.
 
 ## Notas sobre el Módulo Legacy `Liquidacion`
 
-`Liquidacion` sigue existiendo bajo los helpers de Private porque la migración
+`Liquidacion` sigue existiendo bajo los helpers de Office porque la migración
 no está completa. No usarlo como modelo para nuevo comportamiento de cálculo.
 
 Usarlo solo cuando:
@@ -1009,7 +1014,7 @@ Usarlo solo cuando:
 - se construye un adaptador temporal.
 
 El código nuevo debe usar `PropertyTaxCalculationService` para flujos de trabajo
-y las clases bajo `app/Private/Calculators/Treasury/PropertyTax` para pruebas
+y las clases bajo `app/Office/Calculators/Treasury/PropertyTax` para pruebas
 de cálculo aisladas.
 
 ## Refactors Planeados
@@ -1023,14 +1028,14 @@ actualizarlos y acopla activos binarios al código de las plantillas.
 Dirección prevista:
 
 - **UI de Admin para logos de tenant**: un flujo de carga de archivos en la
-  subapp Admin donde un operador central puede subir y gestionar el logo de
+  consola Admin donde un operador central puede subir y gestionar el logo de
   cada tenant. Los logos se almacenan vía la Storage API (disco local por
   ahora, compatible con S3 después). La plantilla Blade referencia el logo
   vía `Storage::path()` para que dompdf pueda leerlo directamente del
   sistema de archivos sin codificación base64.
 
-- **UI de Private para firmas**: un flujo de carga similar en la subapp
-  Private donde el personal del tenant puede gestionar la imagen de firma
+- **UI de Office para firmas**: un flujo de carga similar en el portal
+  Office donde el personal del tenant puede gestionar la imagen de firma
   del firmante autorizado usada en facturas y otros documentos oficiales.
 
 - **Limpieza de plantillas**: una vez existan ambos flujos de carga,

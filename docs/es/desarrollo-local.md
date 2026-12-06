@@ -188,9 +188,12 @@ php artisan tenants:create test1            # tenant + dominio test1, base cread
 php artisan tenants:seed --tenants=test1    # usuarios de prueba y datos de predial
 ```
 
-El usuario Private sembrado es `prueba` (funcionario@ams.com). Admin también
+El usuario de Office sembrado es `prueba` (funcionario@ams.com). Admin también
 crea tenants bajo sus rutas, con los mismos eventos de tenancy (creación y
-migración de la base).
+migración de la base). Cada tenant necesita una entidad activa con Office y
+Counter habilitados (`/admin/entities`); sin ella las rutas web de los portales
+responden 404. Office (funcionarios) vive en `/office/...` y Counter
+(ciudadanía) en `/`.
 
 **No probar rutas tenant solo en el dominio central.** El middleware de tenancy
 es parte del comportamiento y no se inicializará en el dominio central. Los
@@ -238,18 +241,20 @@ configuración MCP o archivos `.ai/guidelines`.
 - verificar que el host/subdominio coincida con un dominio de tenant registrado;
 - verificar que el host no esté listado como dominio central;
 - verificar que la base de datos del tenant exista;
-- verificar que las migraciones del tenant hayan corrido.
+- verificar que las migraciones del tenant hayan corrido;
+- si responden 404, verificar que el tenant tenga una entidad activa con el
+  portal (Office o Counter) habilitado (`EnsurePortalIsEnabled`).
 
 **Rutas Admin inicializan tenancy inesperadamente:**
 - revisar el registro de rutas en `bootstrap/app.php`;
 - revisar grupos de middleware;
-- confirmar que la ruta esté registrada bajo `admin.web`, no `private.web`.
+- confirmar que la ruta esté registrada bajo `admin.web`, no `office.web`.
 
-**Páginas públicas muestran demasiados datos:**
+**Páginas de Counter muestran demasiados datos:**
 - revisar props del controlador;
 - revisar relaciones eager-loaded en `$with` del modelo;
 - revisar atributos appended;
-- agregar un transformer/resource de Public.
+- agregar un transformer/resource de Counter.
 
 **Comportamiento del calculador cambia inesperadamente:**
 - confirmar el estatuto seleccionado;

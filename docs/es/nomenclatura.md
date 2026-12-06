@@ -3,7 +3,7 @@
 AMS 0.2 usa los nombres como herramienta arquitectural. El codebase 0.1 mezclaba
 términos de negocio en español, convenciones del framework en inglés y ubicaciones
 genéricas de Laravel. El refactor mueve intencionalmente el código nuevo hacia
-nombres de dominio en inglés y namespaces específicos por subapp.
+nombres de dominio en inglés y namespaces específicos por portal.
 
 ## Nombre del Producto
 
@@ -15,24 +15,45 @@ Nombre histórico: Financiero AMS. Usar el nombre histórico solo al referirse a
 código viejo, configuración legacy, nombres de servicios viejos o artefactos de
 despliegue/base de datos que aún contengan esa palabra.
 
-## Nombres de Subapp
+## Nombres de Portal
 
-Usar exactamente:
+AMS se divide en la consola central Admin y dos portales que cada entidad con
+tenant AMS puede ofrecer. Usar exactamente:
 
-- `Admin`
-- `Private`
-- `Public`
-- `Shared` (solo para código frontend compartido)
+| Nombre | Quién lo usa | Código | URLs |
+|--------|--------------|--------|------|
+| `Admin` | operadores de la plataforma IDEAL.10 | `app/Models`, `app/Http` (no existe `app/Admin`) | `/admin` en el dominio central |
+| `Office` | funcionarios de la entidad, con roles definidos por su administrador | `App\Office`, `routes/office`, `resources/js/office` | `/office` en el dominio del tenant |
+| `Counter` | ciudadanía que consulta sus facturas y cuentas | `App\Counter`, `routes/counter`, `resources/js/counter` | sin prefijo en el dominio del tenant |
+| `Shared` | código frontend usado por más de uno de los anteriores | `resources/js/shared` | — |
+
+Una **entidad** (`App\Models\Entity`) es la organización atendida: un
+municipio o una de sus dependencias. Un **tenant** es la base de datos AMS que
+respalda a una entidad; los portales solo existen para una entidad activa, con
+tenant y con el interruptor del portal encendido (`App\Enums\Portal`).
+
+Llamar a Office y Counter "portales", no "subapps". Mantener los nombres en
+inglés dentro de la prosa en español y describirlos la primera vez ("el portal
+Office, de los funcionarios").
 
 No usar:
 
+- `Private` ni `Public` en código nuevo: son los nombres v0.1 de Office y
+  Counter (ver `historial-refactorizacion.md`). Solo sobreviven en el alias
+  legacy de webhooks ecollect `/private/api/v1` y en las migraciones que
+  renombran tablas, guards y tipos morph viejos;
 - `Central` como namespace de código nuevo en Admin;
-- `Organization` como nombre primario en Private;
+- `Organization` como nombre primario en Office;
 - `Financiero` como namespace del funcionario;
-- `Tenant` como nombre de subapp visible al usuario.
+- `Tenant` como nombre de portal visible al usuario.
 
-`Tenant` sigue siendo un concepto de infraestructura/dominio para organizaciones
-gestionadas por el sistema central.
+`Tenant` sigue siendo un concepto de infraestructura/dominio para la base de
+datos AMS detrás de una entidad.
+
+Las columnas polimórficas `*_type` guardan alias del morph map (`office_user`,
+`counter_user`, `admin_user`, `entity`, ...) registrados en
+`AppServiceProvider::morphMap()`, nunca nombres de clase. Todo modelo nuevo que
+pueda ser destino de una relación morph necesita su alias ahí.
 
 ## Nombres de Módulo
 
@@ -47,10 +68,10 @@ nombre `GestionHumana` puede permanecer en código no migrado.
 Los nombres de dominio 0.2 deben ser explícitos y directos.
 
 Nombres preferidos de impuesto predial. Los modelos bajo el namespace
-`App\Private\Models\Treasury\PropertyTax` usan nombres de clase cortos, **sin
+`App\Office\Models\Treasury\PropertyTax` usan nombres de clase cortos, **sin
 prefijo** — el namespace mismo aporta el contexto `PropertyTax`, así que la
 clase es `Invoice`, no `PropertyTaxInvoice`. Los modelos que viven
-directamente bajo `App\Private\Models\Treasury` (sin sub-namespace
+directamente bajo `App\Office\Models\Treasury` (sin sub-namespace
 `PropertyTax`) mantienen un prefijo explícito donde sea necesario para no ser
 ambiguos:
 
@@ -88,7 +109,7 @@ ambiguos:
 
 Los tipos TypeScript del frontend son una excepción parcial — mantienen el
 prefijo `PropertyTax` incluso para estos modelos backend calificados por
-namespace (ej. `resources/js/private/types/treasury/PropertyTaxAssessment.ts`
+namespace (ej. `resources/js/office/types/treasury/PropertyTaxAssessment.ts`
 refleja el modelo backend `Assessment`), ya que la carpeta de tipos del
 frontend no está namespaced de la misma forma. No inferir el nombre de la
 clase backend a partir del nombre del tipo frontend, ni viceversa.
@@ -141,7 +162,7 @@ Para código nuevo, mantener el namespace alineado con la ruta:
 
 ```php
 // Correcto
-namespace App\Private\Services\Treasury;
+namespace App\Office\Services\Treasury;
 
 // Incorrecto
 namespace App\Http\Controllers\Tesoreria;
@@ -149,17 +170,17 @@ namespace App\Http\Controllers\Tesoreria;
 
 ## Nombres de Ruta
 
-Los nombres de ruta deben indicar subapp, módulo y recurso.
+Los nombres de ruta deben indicar portal, módulo y recurso.
 
 Patrones preferidos:
 
 ```
 admin.tenants.index
-private.treasury.properties.index
-private.treasury.properties.show
-private.treasury.property_tax_settings.interest_rates.index
-public.property-tax.index
-public.property-tax.show
+office.treasury.properties.index
+office.treasury.properties.show
+office.treasury.property_tax_settings.interest_rates.index
+counter.property-tax.index
+counter.property-tax.show
 ```
 
 Usar nombres de recurso en plural donde el routing de recursos de Laravel los
@@ -215,11 +236,11 @@ Tipos TypeScript deben reflejar los nombres de dominio del backend:
 Property.ts  PropertyRecord.ts  PropertyTaxAssessment.ts  Tenant.ts
 ```
 
-No importar desde otra subapp:
+No importar desde otro portal:
 
-- Public no importa de Private;
-- Private no importa de Public;
-- Admin no importa de Public ni de Private;
+- Counter no importa de Office;
+- Office no importa de Counter;
+- Admin no importa de Counter ni de Office;
 - las tres pueden importar de Shared cuando el código es neutral.
 
 ## Regla de Nombres Legacy

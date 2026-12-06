@@ -16,7 +16,7 @@ The current codebase is most mature around property tax.
 
 Main user groups:
 
-- platform maintainers, who manage tenants and central system access;
+- platform maintainers, who manage tenants, entities, and central system access;
 - tenant staff, who work inside a municipality or organization dashboard;
 - public users or citizens, who search public property-tax information and use
   payment-related flows;
@@ -27,9 +27,9 @@ Primary product capabilities currently visible in the codebase:
 
 - tenant provisioning and domain assignment;
 - per-tenant database isolation;
-- Admin login and tenant management;
-- Private login and tenant staff dashboard entry points;
-- Public home and property-tax search;
+- Admin login, tenant management, and entity/entity-level management;
+- Office portal login and tenant staff dashboard entry points;
+- Counter portal home and property-tax search;
 - property records, owners, and yearly records;
 - property tax settings: statutes, rate settings, rate filters, rate caps,
   property types, economic destinations, incentives, interest discounts,
@@ -66,14 +66,15 @@ for legacy code until migration is complete.
 
 Important signs of current state:
 
-- `app/Admin`, `app/Private`, and `app/Public` are the intended backend
-  boundaries.
-- `resources/js/admin`, `resources/js/private`, `resources/js/public`, and
+- `app/Office` and `app/Counter` are the intended portal backend boundaries;
+  Admin (central) code lives in the top-level `app/Http`, `app/Models`, and
+  related folders (there is no `app/Admin`).
+- `resources/js/admin`, `resources/js/office`, `resources/js/counter`, and
   `resources/js/shared` are the intended frontend boundaries.
-- `resources/js/private/pages_` and `resources/js/public/pages_` contain
+- `resources/js/office/pages_` and `resources/js/counter/pages_` contain
   unmigrated or partially migrated legacy pages. Treat the trailing underscore
   as a warning label.
-- `routes/private/web/treasury.php` contains both active 0.2 routes and a large
+- `routes/office/web/treasury.php` contains both active 0.2 routes and a large
   commented block of 0.1-era routes. Do not reactivate old routes as-is.
 - Some classes contain TODOs for deliberate gaps, not accidental omissions.
   Respect those TODOs and document any behavior that depends on them.
@@ -86,32 +87,36 @@ Important signs of current state:
 
 High-value paths:
 
-- `app/Admin`: central platform/admin backend.
-- `app/Private`: tenant staff backend and tenant business logic.
-- `app/Public`: public/citizen-facing backend.
-- `app/Http`: shared Laravel middleware and base controllers.
+- `app/Office`: Office portal (tenant staff) backend and tenant business logic.
+- `app/Counter`: Counter portal (citizen-facing) backend.
+- `app/Http`: Admin (central) controllers, requests, and middleware, plus shared
+  Laravel middleware and base controllers.
+- `app/Models`: central models (`AdminUser`, `Tenant`, `Entity`,
+  `EntityLevel`, ...).
 - `app/Models/Tenant.php`: central tenant model and legacy database connection
   helper.
+- `app/Enums/Portal.php`, `app/Enums/OfficeModule.php`: the Office/Counter
+  portals and the per-entity Office modules (Pennant features).
 - `app/Providers/TenancyServiceProvider.php`: tenant lifecycle and tenancy
   bootstrapping.
 - `bootstrap/app.php`: route registration, middleware groups, and app-level
   wiring.
 - `routes/admin`: central admin web routes.
-- `routes/private`: tenant staff web and API routes.
-- `routes/public`: tenant public web routes.
+- `routes/office`: Office (tenant staff) web and API routes.
+- `routes/counter`: Counter (citizen) web routes.
 - `resources/js/admin`: Admin Vue entry, layouts, pages, composables, types.
-- `resources/js/private`: Private Vue entry, layouts, pages, composables, types.
-- `resources/js/public`: Public Vue entry, layouts, pages, composables, types.
+- `resources/js/office`: Office Vue entry, layouts, pages, composables, types.
+- `resources/js/counter`: Counter Vue entry, layouts, pages, composables, types.
 - `resources/js/shared`: reusable frontend components, composables, plugins,
   and shared types.
-- `resources/views/admin.blade.php`, `private.blade.php`, `public.blade.php`:
+- `resources/views/admin.blade.php`, `office.blade.php`, `counter.blade.php`:
   separate Inertia root views.
 - `database/migrations/2026_06_02_000000_create_central_schema_tables.php`:
   central database schema migration.
 - `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`:
   tenant database schema migration.
 - `database/seeders`: central and tenant seed data.
-- `tests/Admin`, `tests/Private`, `tests/Public`: target test separation.
+- `tests/Admin`, `tests/Office`, `tests/Counter`: target test separation.
 - `.ai/guidelines/ams-internal-docs.md`: AMS-specific Laravel Boost context
   that is injected into generated agent guidance.
 - `AGENTS.md`, `CLAUDE.md`, `.codex/config.toml`: generated Laravel Boost
@@ -130,7 +135,7 @@ Use `main` for historical context only. The old 0.1 version used:
 - Spanish model and page names such as `Predio`, `Avaluo`, `Estatuto`,
   `Descuento`, `Interes`, `PazYSalvo`, and `FacturaPredial`.
 
-The 0.2 branch replaces this with separated subapps and clearer English domain
+The 0.2 branch replaces this with separated portals and clearer English domain
 modeling. The old branch remains useful when checking behavior that has not yet
 been ported. It is not a reason to introduce new 0.1 names or placement.
 
@@ -138,11 +143,12 @@ been ported. It is not a reason to introduce new 0.1 names or placement.
 
 Before changing code, answer these questions:
 
-1. Which subapp owns this behavior: Admin, Private, Public, or Shared?
+1. Which part owns this behavior: Admin, the Office or Counter portal, or
+   Shared?
 2. Is this new 0.2 work, a legacy compatibility patch, or a migration of 0.1
    behavior?
 3. Is the feature central-database behavior or tenant-database behavior?
-4. Is the code working with public/citizen data, private tenant staff data, or
+4. Is the code working with Counter/citizen data, Office tenant staff data, or
    platform admin data?
 5. Does the implementation use the new English domain model, or is it
    accidentally copying old 0.1 names?

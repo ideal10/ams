@@ -1,7 +1,7 @@
-# Private UI Audit
+# Office UI Audit
 
-Generated during Phase 1 of the Private UI refactor. Covers all active pages
-under `resources/js/private/pages/` and all Private models.
+Generated during Phase 1 of the Office (then Private) UI refactor. Covers all active pages
+under `resources/js/office/pages/` (then `resources/js/private/pages/`) and all Office models.
 
 ---
 
@@ -83,7 +83,7 @@ global properties system makes migration to composables harder.
 All 38 active pages use Ziggy `route()`. Every page declares a `routePrefix` constant:
 
 ```ts
-const routePrefix = 'private.treasury.property_tax_settings.statutes';
+const routePrefix = 'office.treasury.property_tax_settings.statutes';
 ```
 
 Then uses it as: `route(routePrefix + '.store')`, `route(routePrefix + '.edit', id)`, etc.

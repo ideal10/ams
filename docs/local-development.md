@@ -109,10 +109,10 @@ and Financiero prefixes it onto `AMS_HOST=ams.localtest.me`
 For Financiero's production image (baked source, no bind mount) use
 `docker compose -f compose.yaml -f compose.financiero-deploy.yaml --profile financiero up -d --build`.
 
-Financiero's `main` branch calls AMS under `/office/api/financiero`, which AMS
-serves from the stack's entity-portals branch on; on AMS `main` (which serves
-`/private/api/financiero`) the bridge check reports that mismatch instead of
-failing silently. Financiero's `master` matches AMS `main`.
+Financiero's `main` branch, which the pinned submodule follows, calls
+`/office/api/financiero` as AMS serves it. Its `master` branch still calls
+`/private/api/financiero`; the bridge check reports that mismatch instead of
+failing silently.
 
 ## Dev Hosts and Network
 
@@ -242,8 +242,11 @@ The seeded Private user is `prueba` (funcionario@ams.com). Admin also creates
 tenants under its routes; creating one there runs the same tenancy events
 (database creation and migration).
 
-Reach tenant routes on the tenant's subdomain (`http://test1.ams.localtest.me`),
-not on the central domain: the tenancy middleware is part of the behavior.
+Each tenant needs an active entity with the Office and Counter portals
+switched on (`/admin/entities`); portal web routes answer 404 otherwise. Reach
+Counter (`/`) and Office (`/office/...`) on the tenant's subdomain
+(`http://test1.ams.localtest.me`), not on the central domain: the tenancy
+middleware is part of the behavior.
 
 ## Database Notes
 
@@ -266,11 +269,11 @@ tables and rows are not represented as application migrations.
 
 ## Testing Notes
 
-Test folders are split by subapp:
+Test folders are split by Admin and portal:
 
 - `tests/Admin`;
-- `tests/Private`;
-- `tests/Public`.
+- `tests/Office`;
+- `tests/Counter`.
 
 `tests/TenantTestCase.php` can initialize tenancy for tests by setting:
 
@@ -287,7 +290,8 @@ If Vite assets do not load:
 
 - verify `npm run dev` is running;
 - verify `VITE_PORT`;
-- verify the correct subapp entry is included in the root Blade view.
+- verify the correct entry (`admin.ts`, `office.ts`, `counter.ts`) is included
+  in the root Blade view.
 
 If tenant routes fail:
 
@@ -300,15 +304,15 @@ If Admin routes unexpectedly initialize tenancy:
 
 - check route registration in `bootstrap/app.php`;
 - check middleware groups;
-- confirm the route is registered under `admin.web`, not `private.web` or
-  `public.web`.
+- confirm the route is registered under `admin.web`, not `office.web` or
+  `counter.web`.
 
-If Public pages show too much data:
+If Counter pages show too much data:
 
 - check controller props;
 - check model `$with` eager-loaded relations;
 - check appended attributes;
-- add a Public transformer/resource.
+- add a Counter transformer/resource.
 
 If calculator behavior changes unexpectedly:
 

@@ -54,9 +54,9 @@ AMS is a Laravel and Vue application for municipal or organizational financial
 administration. The strongest current domain is treasury, specifically property
 tax management:
 
-- tenant administration;
-- public citizen-facing property-tax search;
-- internal tenant dashboards;
+- tenant and entity administration;
+- citizen-facing property-tax search (Counter portal);
+- internal tenant dashboards (Office portal);
 - property records and owners;
 - fiscal-year property tax assessment;
 - rate settings, statutes, incentives, discounts, and interest;
@@ -66,7 +66,8 @@ tax management:
 The 0.2 refactor is not only a framework upgrade. It is also a product and code
 architecture reset:
 
-- split the application into Admin, Private, and Public subapps;
+- split the application into Admin (central console) and the Office and
+  Counter portals;
 - move from mixed Spanish and 0.1 names to deliberate English domain names;
 - isolate tenant-facing behavior from central/admin behavior;
 - replace large legacy helpers with explicit models, settings, calculators,
@@ -78,11 +79,13 @@ architecture reset:
 
 Do not add new 0.2 code to the old mixed 0.1 structure.
 
-Use the subapp boundaries:
+Use the Admin and portal boundaries:
 
-- central platform operations go in `app/Admin` and `resources/js/admin`;
-- tenant staff operations go in `app/Private` and `resources/js/private`;
-- citizen-facing operations go in `app/Public` and `resources/js/public`;
+- central platform operations (Admin) go in the top-level `app/Http`,
+  `app/Models`, and `resources/js/admin`;
+- tenant staff operations (Office) go in `app/Office` and `resources/js/office`;
+- citizen-facing operations (Counter) go in `app/Counter` and
+  `resources/js/counter`;
 - shared frontend utilities go in `resources/js/shared`;
 - cross-cutting Laravel infrastructure stays under `app/Http`, `app/Providers`,
   `config`, and top-level app support files.
@@ -93,7 +96,7 @@ Use the new domain language:
 - `Property`, not `Predio`;
 - `PropertyRecord`, not `PredioInformacion` or `Avaluo`;
 - `PropertyOwner`, not `PredioPropietario`;
-- `Assessment` (`App\Private\Models\Treasury\PropertyTax\Assessment`), not ad
+- `Assessment` (`App\Office\Models\Treasury\PropertyTax\Assessment`), not ad
   hoc `Liquidacion` arrays for new work;
 - `Invoice`, `AccountStatement`, and `ClearanceCertificate` (all namespaced
   under `Treasury\PropertyTax`, hence unprefixed — see

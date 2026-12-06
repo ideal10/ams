@@ -1,8 +1,9 @@
 # Architecture
 
-AMS 0.2 is organized around subapps and tenancy. The architectural goal is to
-avoid the 0.1 pattern where central admin, tenant staff, public pages, treasury
-logic, and shared UI all lived in broad top-level folders.
+AMS 0.2 is organized around the Admin console, the tenant portals (Office and
+Counter), and tenancy. The architectural goal is to avoid the 0.1 pattern where
+central admin, tenant staff, public pages, treasury logic, and shared UI all
+lived in broad top-level folders.
 
 ## Architectural Principles
 
@@ -15,15 +16,18 @@ logic, and shared UI all lived in broad top-level folders.
 6. Use shared code intentionally, not as a dumping ground.
 7. Leave unmigrated code visibly quarantined.
 
-## Subapp Boundaries
+## Admin, Portal, and Shared Boundaries
 
 ### Admin
 
-Admin is for platform maintainers and internal central operations.
+Admin is the central console for platform maintainers and internal central
+operations.
 
 Backend:
 
-- namespace: `App\Admin`;
+- namespace: the top-level app namespaces (`App\Http\Controllers`,
+  `App\Http\Requests`, `App\Http\Middleware`, `App\Models`); there is no
+  `App\Admin` namespace;
 - routes: `routes/admin`;
 - middleware group: `admin.web`;
 - auth guard: `admin`;
@@ -38,26 +42,28 @@ Current responsibilities:
 - dashboard shell;
 - tenant CRUD;
 - tenant domains;
+- entities (`/admin/entities`) and entity levels (`/admin/entity-levels`),
+  including each entity's portal switches;
 - central admin users.
 
 Admin must not depend on tenant database state unless a feature explicitly
 performs cross-tenant diagnostics or maintenance. Normal tenant business logic
-belongs in Private or Public.
+belongs in Office or Counter.
 
-### Private
+### Office
 
-Private is for tenant staff dashboards and tenant operational workflows.
+Office is the tenant staff portal: dashboards and tenant operational workflows.
 
 Backend:
 
-- namespace: `App\Private`;
-- routes: `routes/private`;
-- middleware group: `private.web` or `private.api`;
-- auth guard: `private`;
+- namespace: `App\Office`;
+- routes: `routes/office`;
+- middleware group: `office.web` or `office.api`;
+- auth guard: `office`;
 - tenancy middleware: enabled;
-- root Inertia view: `resources/views/private.blade.php`;
-- frontend entry: `resources/js/private.ts`;
-- frontend tree: `resources/js/private`.
+- root Inertia view: `resources/views/office.blade.php`;
+- frontend entry: `resources/js/office.ts`;
+- frontend tree: `resources/js/office`.
 
 Current responsibilities:
 
@@ -66,9 +72,12 @@ Current responsibilities:
 - property tax assessment, invoice, and account statement flows;
 - treasury settings;
 - background jobs under tenant context;
-- human resources/payroll import code, while that module remains active;
+- human resources/payroll import code, while that module remains active
+  (Office modules such as treasury and human resources are Pennant features
+  scoped to the entity, `App\Enums\OfficeModule`; disabled modules are hidden
+  from Office navigation);
 - a JSON API subtree for the Financiero bridge (see below) — this is the one
-  place Private intentionally serves a non-Inertia, server-to-server API
+  place Office intentionally serves a non-Inertia, server-to-server API
   rather than staff-facing pages.
 
 #### Financiero Bridge
@@ -76,37 +85,37 @@ Current responsibilities:
 financiero (this app's legacy predecessor, still running in parallel under
 `financiero` for domains not yet migrated into AMS 0.2)
 integrates with AMS over authenticated HTTP, not direct database access. This
-lives entirely inside Private:
+lives entirely inside Office:
 
 - guard `financiero_service` (`config/auth.php`), backed by the central-schema
   `App\Models\FinancieroServicePrincipal` (Sanctum tokens, scoped abilities);
-- controllers under `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
-  routed under `/private/api/financiero/*` in `routes/private/api.php`;
-- an embed-login exception: `GET /private/embed/login` sits outside
-  `auth:private` (it establishes the session) but still inside the `private`
+- controllers under `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  routed under `/office/api/financiero/*` in `routes/office/api.php`;
+- an embed-login exception: `GET /office/embed/login` sits outside
+  `auth:office` (it establishes the session) but still inside the `office`
   route group and `tenancy` middleware.
 
 See `docs/current-state.md` and `docs/gaps.md` §6 for the full route/controller
 inventory and remaining migration work (several legacy call sites still use
 raw `Tenant::legacyDatabase()` instead of the bridge).
 
-Private code may assume a tenant has been initialized when running under
-private routes. It should not assume a central admin user exists.
+Office code may assume a tenant has been initialized when running under
+Office routes. It should not assume a central admin user exists.
 
-### Public
+### Counter
 
-Public is for citizen-facing tenant pages.
+Counter is the citizen-facing tenant portal.
 
 Backend:
 
-- namespace: `App\Public`;
-- routes: `routes/public`;
-- middleware group: `public.web`;
-- auth guard: `public`;
+- namespace: `App\Counter`;
+- routes: `routes/counter`;
+- middleware group: `counter.web`;
+- auth guard: `counter`;
 - tenancy middleware: enabled;
-- root Inertia view: `resources/views/public.blade.php`;
-- frontend entry: `resources/js/public.ts`;
-- frontend tree: `resources/js/public`.
+- root Inertia view: `resources/views/counter.blade.php`;
+- frontend entry: `resources/js/counter.ts`;
+- frontend tree: `resources/js/counter`.
 
 Current responsibilities:
 
@@ -116,15 +125,15 @@ Current responsibilities:
 - public property detail;
 - payment review pages.
 
-Public code must be stricter about data exposure than Private code. Public
+Counter code must be stricter about data exposure than Office code. Counter
 responses should not expose internal IDs, staff-only state, credentials, or
 full sensitive owner data unless a product decision explicitly requires it.
-Use `App\Public\Services\SensitiveDataTransformer` or equivalent public-layer
+Use `App\Counter\Services\SensitiveDataTransformer` or equivalent Counter-layer
 transformers where necessary.
 
 ### Shared
 
-Shared is for reusable frontend code that is safe across subapps.
+Shared is for reusable frontend code that is safe across Admin and the portals.
 
 Frontend path:
 
@@ -136,9 +145,9 @@ Appropriate shared code:
 - alert and flash message rendering;
 - formatting utilities;
 - common types such as timestamps, pagination, soft deletes, tenants/domains;
-- route/action helper plugins that are subapp-agnostic.
+- route/action helper plugins that are portal-agnostic.
 
-Do not put subapp-specific business components in shared. A component is not
+Do not put Admin- or portal-specific business components in shared. A component is not
 shared just because two pages currently use similar markup. It should have a
 stable, domain-neutral contract before moving to `shared`.
 
@@ -154,21 +163,29 @@ Admin routes:
 - use route name prefix `admin.`;
 - live under `routes/admin`.
 
-Private routes:
+Office routes:
 
-- use `private.web` for web pages and `private.api` for APIs;
+- use `office.web` for web pages and `office.api` for APIs;
 - are tenant-aware through the `tenancy` middleware group;
-- use URL prefix `private`;
-- use route name prefix `private.`;
-- live under `routes/private`.
+- use URL prefix `office` (`office/api` for APIs);
+- use route name prefix `office.` (`office.api.` for APIs);
+- live under `routes/office`.
 
-Public routes:
+The only pre-rename alias kept is `/private/api/v1/...` for eCollect webhooks
+(`routes/office/ecollect.php`, route names `office.api.legacy.v1.*`).
 
-- use `public.web`;
+Counter routes:
+
+- use `counter.web`;
 - are tenant-aware through the `tenancy` middleware group;
-- have no `public` URL prefix by default;
-- use route name prefix `public.`;
-- live under `routes/public`.
+- have no URL prefix (they live at `/`);
+- use route name prefix `counter.`;
+- live under `routes/counter`.
+
+Office and Counter web routes are gated by the tenant's entity (central
+`entities` table, `Tenant::entityRecord()`): `EnsurePortalIsEnabled` answers 404
+when the entity is inactive, the tenant has no entity, or the portal's switch
+(`is_office_enabled` / `is_counter_enabled`) is off. API routes are not gated.
 
 Do not add new routes to removed 0.1 route files (`routes/web.php`,
 `routes/tenant.php`, `routes/public.php`, `routes/financiero/*`). Those are
@@ -183,51 +200,53 @@ Important groups:
 - `tenancy`: prevents access from central domains and initializes tenancy by
   subdomain.
 - `admin.web`: web middleware plus Admin Inertia handling.
-- `private.web`: web middleware, tenancy, maintenance protection, and Private
+- `office.web`: web middleware, tenancy, maintenance protection,
+  `EnsurePortalIsEnabled:office`, and Office Inertia handling.
+- `counter.web`: web middleware, tenancy, maintenance protection,
+  `EnsurePortalIsEnabled:counter`, `RedactPiiOnCounterRoutes`, and Counter
   Inertia handling.
-- `public.web`: web middleware, tenancy, maintenance protection, and Public
-  Inertia handling.
-- `private.api` and `public.api`: API middleware plus tenancy.
+- `office.api` and `counter.api`: API middleware, tenancy, and maintenance
+  protection (no portal gate).
 
 Admin intentionally does not use the tenant middleware group by default.
 
 ## Inertia Root Views and Shared Props
 
-All subapps extend `App\Http\Middleware\HandleInertiaRequestsBase`.
+Admin and both portals extend `App\Http\Middleware\HandleInertiaRequestsBase`.
 
 Base shared props (after flash key namespacing — see below):
 
 - `flash.error`, `flash.warning`, `flash.success`, `flash.info`;
 - `tenant`: tenant data if a tenant is initialized.
 
-Flash keys are namespaced per subapp using a `$flashPrefix` property on each
-subapp's `HandleInertiaRequests` middleware:
+Flash keys are namespaced per Admin/portal using a `$flashPrefix` property on
+each `HandleInertiaRequests` middleware:
 
 - Admin: `admin.` — set flash keys as `admin.error`, `admin.success`, etc.
-- Private: `private.` — set flash keys as `private.error`, `private.success`, etc.
-- Public: `public.` — set flash keys as `public.error`, `public.success`, etc.
+- Office: `office.` — set flash keys as `office.error`, `office.success`, etc.
+- Counter: `counter.` — set flash keys as `counter.error`, `counter.success`, etc.
 
-This prevents flash messages set in one subapp from leaking into another via the
+This prevents flash messages set in one portal from leaking into another via the
 shared session store. The `raw_error` key has been removed from shared props.
 
-Subapp additions:
+Admin and portal additions:
 
 - Admin shares `auth.user` from the `admin` guard.
-- Private shares `auth.user` from the `private` guard, `auth.permissions` (the
+- Office shares `auth.user` from the `office` guard, `auth.permissions` (the
   catalog permissions the user holds, for hiding controls only), `navigation`
   (the modules the user can open and the current module's navbar, built on the
   server for that user), `navigationIndex` (every reachable link, sent once, for
   the shortcut search) and `isEmbedded`.
-- Public shares `auth.user` from the `public` guard.
+- Counter shares `auth.user` from the `counter` guard.
 
-Each subapp has its own Blade root:
+Admin and each portal have their own Blade root:
 
 - `admin.blade.php`;
-- `private.blade.php`;
-- `public.blade.php`.
+- `office.blade.php`;
+- `counter.blade.php`.
 
 Each root loads its own Vite inputs. Do not make a page depend on assets from
-another subapp entry.
+another Admin/portal entry.
 
 ## Frontend Entrypoints
 
@@ -235,10 +254,10 @@ Vite inputs:
 
 - `resources/css/admin.scss`;
 - `resources/js/admin.ts`;
-- `resources/css/private.scss`;
-- `resources/js/private.ts`;
-- `resources/css/public.scss`;
-- `resources/js/public.ts`.
+- `resources/css/office.scss`;
+- `resources/js/office.ts`;
+- `resources/css/counter.scss`;
+- `resources/js/counter.ts`.
 
 The `@` alias points to `resources/js`.
 
@@ -246,13 +265,13 @@ Import examples:
 
 - Admin page importing a layout:
   `@/admin/layouts/Default.vue`
-- Private page importing shared table:
+- Office page importing shared table:
   `@/shared/components/Table.vue`
-- Public page importing public layout:
-  `@/public/layouts/Default.vue`
+- Counter page importing Counter layout:
+  `@/counter/layouts/Default.vue`
 
-Do not import `@/private/*` from Public or Admin, or `@/public/*` from Private
-or Admin. Use `@/shared/*` for stable cross-subapp code.
+Do not import `@/office/*` from Counter or Admin, or `@/counter/*` from Office
+or Admin. Use `@/shared/*` for stable cross-portal code.
 
 ## Frontend Navigation
 
@@ -292,7 +311,7 @@ These exist because the refactor is incomplete. Do not copy them into new code:
 - old Spanish class names for new behavior;
 - references to removed 0.1 controllers or helpers;
 - business logic hidden inside Vue pages;
-- public pages receiving full private model payloads without transformation.
+- Counter pages receiving full Office model payloads without transformation.
 
 When migrating, remove the smell in the target area instead of normalizing it.
 

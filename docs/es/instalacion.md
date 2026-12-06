@@ -451,9 +451,14 @@ Con Sail, `docker/dev/bin/dev tenant municipio` hace lo mismo y además crea el
 tenant en Financiero y conecta su puente. Admin también puede crear tenants
 (**Tenants → Create**).
 
-Accede al tenant en **http://municipio.ams.localtest.me** (Sail) o en el
-subdominio de tu `APP_DOMAIN`, e inicia sesión en `/private/login` con un
-usuario Private (el `prueba` del seeder, o uno creado en el panel admin).
+Luego, en **Entidades** (`/admin/entities`), crea la entidad del tenant,
+actívala y habilita Office y Counter; sin eso las rutas web del tenant
+responden 404.
+
+Accede al portal Counter (ciudadanía) en **http://municipio.ams.localtest.me**
+(Sail) o en el subdominio de tu `APP_DOMAIN`, e inicia sesión en el portal
+Office (funcionarios) en `/office/login` con un usuario de Office (el `prueba`
+del seeder, o uno creado en el panel admin).
 
 No pruebes el comportamiento de tenant en el dominio central — el middleware
 de tenancy no se inicializará ahí.
@@ -466,7 +471,7 @@ de tenancy no se inicializará ahí.
 |---|---|
 | Los assets de Vite no cargan | Asegúrate de que `npm run dev` esté corriendo en una terminal separada. Verifica `VITE_PORT` en `.env`. |
 | Los comandos `php artisan` fallan | Asegúrate de que los valores `DB_*` de `.env` coincidan con las credenciales de tu base de datos local. |
-| Las rutas de tenant devuelven 404 | Verifica que exista un tenant con ese dominio (panel Admin, o `php artisan tenants:list`). Las instalaciones manuales (B, C) también necesitan el subdominio en `/etc/hosts` o `C:\Windows\System32\drivers\etc\hosts`. |
+| Las rutas de tenant devuelven 404 | Verifica que exista un tenant con ese dominio (panel Admin, o `php artisan tenants:list`) y que su entidad esté activa con el portal habilitado (`/admin/entities`). Las instalaciones manuales (B, C) también necesitan el subdominio en `/etc/hosts` o `C:\Windows\System32\drivers\etc\hosts`. |
 | Las rutas Admin inicializan tenancy inesperadamente | Revisa el registro de rutas en `bootstrap/app.php`. Las rutas Admin no deben estar dentro del grupo de middleware `tenancy`. |
 | Errores de conexión `SQLSTATE` en Sail | Corre `./vendor/bin/sail down && ./vendor/bin/sail up -d` para reiniciar los servicios. |
 | El puerto 80 ya está en uso (Sail) | Define `APP_PORT=8080` en `.env` y reinicia Sail. |

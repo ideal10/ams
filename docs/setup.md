@@ -442,9 +442,14 @@ With Sail, `docker/dev/bin/dev tenant municipio` does the same and also creates
 the tenant in Financiero and wires their bridge. Admin can create tenants too
 (**Tenants → Create**).
 
-Access the tenant at **http://municipio.ams.localtest.me** (Sail) or on your
-`APP_DOMAIN`'s subdomain, and sign in at `/private/login` with a Private user
-(the seeder's `prueba`, or one created in the admin panel).
+Then go to **Entidades → Create** (`/admin/entities`), link the entity to the
+tenant, keep it active, and switch on the Office and Counter portals (without an
+enabled entity the portal pages answer 404).
+
+Access the Counter portal at **http://municipio.ams.localtest.me** (Sail) or on
+your `APP_DOMAIN`'s subdomain, and sign in to the Office portal at
+`/office/login` with an Office user (the seeder's `prueba`, or one created in
+the admin panel).
 
 Do not test tenant behavior on the central domain — the tenancy middleware
 will not initialize there.
@@ -457,7 +462,7 @@ will not initialize there.
 |---|---|
 | Vite assets not loading | Make sure `npm run dev` is running in a separate terminal. Check `VITE_PORT` in `.env`. |
 | `php artisan` commands fail | Ensure the `.env` `DB_*` values match your local database credentials. |
-| Tenant routes return 404 | Verify a tenant with that domain exists (Admin panel, or `php artisan tenants:list`). Manual setups (B, C) also need the subdomain in `/etc/hosts` or `C:\Windows\System32\drivers\etc\hosts`. |
+| Tenant routes return 404 | Verify a tenant with that domain exists (Admin panel, or `php artisan tenants:list`) and that its entity is active with the portal enabled (`/admin/entities`). Manual setups (B, C) also need the subdomain in `/etc/hosts` or `C:\Windows\System32\drivers\etc\hosts`. |
 | Admin routes initialize tenancy unexpectedly | Check `bootstrap/app.php` route registration. Admin routes must not be inside the `tenancy` middleware group. |
 | `SQLSTATE` connection errors on Sail | Run `./vendor/bin/sail down && ./vendor/bin/sail up -d` to restart services. |
 | Port 80 already in use (Sail) | Set `APP_PORT=8080` in `.env` and restart Sail. |

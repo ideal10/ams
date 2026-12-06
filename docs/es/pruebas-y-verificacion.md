@@ -1,7 +1,7 @@
 # Pruebas y Verificación
 
-La rama 0.2 actualmente tiene directorios de pruebas para Admin, Private y
-Public, pero la cobertura de pruebas está incompleta porque el refactor sigue
+La rama 0.2 actualmente tiene directorios de pruebas para Admin, Office y
+Counter, pero la cobertura de pruebas está incompleta porque el refactor sigue
 en progreso. El trabajo nuevo debe mejorar la cobertura alrededor del
 comportamiento modificado en lugar de esperar a una revisión completa de
 pruebas.
@@ -12,14 +12,14 @@ Ubicación objetivo de las pruebas:
 
 - `tests/Admin/Feature`;
 - `tests/Admin/Unit`;
-- `tests/Private/Feature`;
-- `tests/Private/Unit`;
-- `tests/Public/Feature`;
-- `tests/Public/Unit`.
+- `tests/Office/Feature`;
+- `tests/Office/Unit`;
+- `tests/Counter/Feature`;
+- `tests/Counter/Unit`.
 
 Usar `tests/TenantTestCase.php` cuando una prueba necesite contexto tenant.
 Esta es la única clase base tenant-aware; la antigua `TestTenantCase` fue
-eliminada y todas las pruebas unitarias de Private ahora extienden
+eliminada y todas las pruebas unitarias de Office ahora extienden
 `TenantTestCase` en lugar de la `TestCase` plana.
 
 ## Qué Probar Primero
@@ -30,7 +30,8 @@ Priorizar pruebas alrededor de:
 - reglas de aplicabilidad de fecha y mes;
 - interacciones entre intereses y descuentos;
 - exposición de datos públicos;
-- acceso a rutas tenant;
+- acceso a rutas tenant (incluido el 404 de `EnsurePortalIsEnabled` cuando
+  la entidad está inactiva o el portal está apagado);
 - idempotencia y validación de firma del webhook de pagos;
 - mapeo de importación/migración;
 - aprovisionamiento de tenants y comportamiento de dominios.
@@ -103,7 +104,7 @@ Para pruebas de Admin:
 
 ## Pruebas de Datos Públicos
 
-Las pruebas Public deben verificar tanto el comportamiento como la ausencia de
+Las pruebas de Counter deben verificar tanto el comportamiento como la ausencia de
 datos sensibles.
 
 Ejemplos:
@@ -131,14 +132,14 @@ Las pruebas de proveedor no deben requerir llamadas de red en vivo. Usar
 payloads falsos y clientes de proveedor mockeados cuando sea necesario.
 
 El punto de entrada actual para las pruebas de electronic-payment es
-`tests/Private/Unit/ElectronicPaymentServiceTest.php`. Agregar nuevos
+`tests/Office/Unit/ElectronicPaymentServiceTest.php`. Agregar nuevos
 comportamientos de proveedor ahí o en un archivo hermano bajo
-`tests/Private/Unit` en lugar de en una prueba de controlador.
+`tests/Office/Unit` en lugar de en una prueba de controlador.
 
 ## Pruebas de Generación de Documentos
 
 La generación de documentos del impuesto predial tiene cobertura dedicada en
-`tests/Private/Unit/PropertyTaxDocumentGenerationTest.php`. Actualizarla o
+`tests/Office/Unit/PropertyTaxDocumentGenerationTest.php`. Actualizarla o
 extenderla al cambiar `PropertyTaxDocumentGenerationService` o al agregar un
 nuevo tipo de documento tributario.
 
@@ -158,11 +159,11 @@ Las pruebas de importación deben cubrir:
 Para cambios de frontend:
 
 - ejecutar `npm run build` antes de mergear cuando cambien assets o tipos;
-- revisar manualmente la página Inertia relevante en la subapp correcta;
+- revisar manualmente la página Inertia relevante en el portal correcto;
 - verificar que los nombres de ruta resuelvan a través de Ziggy;
 - verificar que el texto y las columnas de tabla encajen con la UI en español
   esperada;
-- verificar que las páginas Public no muestren controles de staff/admin.
+- verificar que las páginas de Counter no muestren controles de staff/admin.
 
 ## Comandos de Verificación de Backend
 
@@ -177,7 +178,7 @@ porque la mayoría de las pruebas necesitan un tenant. Ejecutar un archivo o
 filtro individual en serie.
 
 ```bash
-php artisan test --compact tests/Private/Unit/ElectronicPaymentServiceTest.php
+php artisan test --compact tests/Office/Unit/ElectronicPaymentServiceTest.php
 ```
 
 ```bash
@@ -204,14 +205,14 @@ eso en el PR o en la entrega final.
 
 Para una feature migrada:
 
-1. Visitar la URL correcta de la subapp.
+1. Visitar la URL correcta del portal.
 2. Confirmar que la ruta usa el grupo de middleware correcto.
 3. Confirmar que la página usa el layout correcto.
 4. Confirmar que los route helpers resuelven.
 5. Confirmar que los datos provienen de la conexión de base de datos correcta.
 6. Confirmar que los flujos de crear/actualizar/eliminar muestran flash
    messages correctamente.
-7. Confirmar que las páginas Public no exponen campos exclusivos de private.
+7. Confirmar que las páginas de Counter no exponen campos exclusivos de Office.
 8. Confirmar que el estado soft-deleted se comporta según lo esperado.
 9. Confirmar que ninguna página `pages_` antigua siga siendo referenciada
    accidentalmente.

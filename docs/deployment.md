@@ -65,14 +65,14 @@ boot build becomes a problem.
 
 | Build-time value today | Where it is baked | Runtime replacement |
 |---|---|---|
-| `VITE_PUSHER_*` | `resources/js/public.ts` | `App\Services\BroadcastConfig::forClient()` renders `window.BroadcastConfig` in the Blade layouts, read from `config('broadcasting.connections.pusher.*')` (the same `PUSHER_*` runtime variables) |
+| `VITE_PUSHER_*` | `resources/js/counter.ts` | `App\Services\BroadcastConfig::forClient()` renders `window.BroadcastConfig` in the Blade layouts, read from `config('broadcasting.connections.pusher.*')` (the same `PUSHER_*` runtime variables) |
 | `VITE_APP_NAME` | `resources/js/shared/composables/useAppName.ts` | `App\Services\AppConfig::forClient()` renders `window.AppConfig`, the same way Ziggy's `@routes` renders `window.Ziggy` |
 | Central domain in Wayfinder admin routes | generated `resources/js/{actions,routes}/**` | see below |
 
 Wayfinder writes the domain of any route registered with `->domain()` into its
 generated URL (`//<domain>/admin/...`). Only the admin routes are
 domain-bound (`bootstrap/app.php` loops over `tenancy.central_domains`); the
-private and public routes generate host-less URLs. Ten admin Vue files import
+Office and Counter routes generate host-less URLs. Ten admin Vue files import
 those actions, and the admin pages are only ever served from the central host,
 so a host-less `/admin/...` URL behaves the same. The preferred way to get
 there is to register the admin routes **without** `->domain()` while
@@ -301,7 +301,8 @@ incoming request host against `config('tenancy.central_domains')`, which is
 derived from `APP_DOMAIN`.
 
 - Requests to `APP_DOMAIN` → Admin and central routes.
-- Requests to `*.APP_DOMAIN` subdomains → tenant Private and Public routes.
+- Requests to `*.APP_DOMAIN` subdomains → tenant Office (`/office/...`) and
+  Counter (`/`) routes.
 
 In Coolify, all tenant subdomains must route to the same application. The
 typical approach is a wildcard DNS record (`*.ams.example.com → <server IP>`)
@@ -417,9 +418,11 @@ After every production deploy:
 4. Start the **app** replicas and wait for `/up`.
 5. Create the admin user from an app node:
    `php artisan app:create-admin-user {name} {username} {password}`.
-6. Log in to Admin, create the first tenant and domain.
+6. Log in to Admin, create the first tenant and domain, then create its entity
+   at `/admin/entities` (linked to the tenant, active, with the Office and
+   Counter portals switched on; portal web routes answer 404 without it).
 7. Verify tenant provisioning created the tenant database.
-8. Verify Private and Public routes are accessible under the tenant subdomain.
+8. Verify Office and Counter routes are accessible under the tenant subdomain.
 
 ---
 

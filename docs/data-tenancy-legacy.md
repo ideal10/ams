@@ -55,8 +55,8 @@ Tenant data belongs to a specific municipality/organization.
 
 Tenant examples:
 
-- private users;
-- public users;
+- Office users (`office_users`);
+- Counter users (`counter_users`);
 - properties;
 - property records;
 - property owners;
@@ -81,8 +81,10 @@ Tenant schema migration:
 
 - `database/migrations/tenant/2026_06_02_000000_create_tenant_schema_tables.php`.
 
-Private and Public routes are tenant-aware through the `tenancy` middleware
-group.
+Office and Counter routes are tenant-aware through the `tenancy` middleware
+group. Their web groups also run `EnsurePortalIsEnabled`, which answers 404
+when the tenant has no central `entities` row, the entity is inactive, or
+that portal is switched off (APIs are not gated).
 
 ## Tenant Initialization
 
@@ -194,28 +196,28 @@ Current seeders:
 - `AdminSeeder`;
 - `TenantSeeder`;
 - `DatabaseSeeder`;
-- `Private/Treasury/PropertySeeder`;
-- `Private/Treasury/PropertyTaxSeeder`.
+- `Office/Treasury/PropertySeeder`;
+- `Office/Treasury/PropertyTaxSeeder`.
 
 Current factory direction:
 
-- Admin factories under `database/factories/Admin/Models`;
-- Private factories under `database/factories/Private/Models`
-  (including `PrivateUserFactory` and the Treasury subtree);
-- Public factories under `database/factories/Public/Models`
-  (including `PublicUserFactory`);
-- Tenant and Domain factories at the root of `database/factories`;
-- Private Treasury factories for property and settings models, including
+- Office factories under `database/factories/Office/Models`
+  (including `OfficeUserFactory` and the Treasury subtree);
+- Counter factories under `database/factories/Counter/Models`
+  (including `CounterUserFactory`);
+- central factories (`AdminUserFactory`, `TenantFactory`, `DomainFactory`,
+  `EntityFactory`, `EntityLevelFactory`) at the root of `database/factories`;
+- Office Treasury factories for property and settings models, including
   `StatuteFactory` (the legacy `EstatutoFactory` and
   `EconomicDestinationCodeFactory` were removed).
 
 Use factories in tests instead of hand-building arrays in every test. When
 adding a new factory, mirror the model's namespace under
-`database/factories/<Subapp>/Models/...`.
+`database/factories/<Portal>/Models/...` (central models stay at the root).
 
-## Public Data Exposure
+## Counter Data Exposure
 
-Public routes run under tenancy, but they are not staff routes. They should
+Counter routes run under tenancy, but they are not staff routes. They should
 expose only public-safe fields.
 
 Be careful with:
@@ -231,14 +233,14 @@ Be careful with:
 For owner identification numbers and names specifically, use
 `App\Services\PiiRedactor` — tag the model field with
 `HasPiiFields::piiFields()` (see `PropertyOwner` for the precedent) and call
-`$this->redactor->redact($data)` in the Public controller before sending the
-response. Redaction is automatically active on Public routes via the
-`RedactPiiOnPublicRoutes` middleware and a no-op elsewhere, so Private/Admin
+`$this->redactor->redact($data)` in the Counter controller before sending the
+response. Redaction is automatically active on Counter routes via the
+`RedactPiiOnCounterRoutes` middleware and a no-op elsewhere, so Office/Admin
 code never needs to opt out. See `gaps.md` §5 for the full mechanism and its
 one known limitation (it isn't automatic — a new controller must remember to
 call `redact()`).
 
-If a Public page needs property data, prefer a public DTO/resource/transformer
+If a Counter page needs property data, prefer a public DTO/resource/transformer
 over direct model serialization.
 
 ## Imports and DFU Migration
@@ -269,8 +271,8 @@ Current target models:
 - settings models as needed.
 
 v0.1 roles are not imported (v0.1 users could do everything): imported
-`private_users` receive the `super_admin` role, so tenants restrict them from the
-Private UI afterwards.
+`office_users` receive the `super_admin` role, so tenants restrict them from the
+Office UI afterwards.
 
 ### Running `migrate:dfu`
 
@@ -326,6 +328,6 @@ Before changing database shape:
 5. Do factories need updates?
 6. Do seeders need updates?
 7. Do TypeScript types need updates?
-8. Does Public receive this model anywhere?
+8. Does Counter receive this model anywhere?
 9. Does legacy import mapping need updates?
 10. Is there a migration path for existing tenant databases?

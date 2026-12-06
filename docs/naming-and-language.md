@@ -3,7 +3,7 @@
 AMS 0.2 uses naming as an architectural tool. The 0.1 codebase mixed Spanish
 business terms, English framework conventions, and generic Laravel placement.
 The refactor intentionally moves new code toward English domain names and
-subapp-specific namespaces.
+portal-specific namespaces.
 
 ## Project Name
 
@@ -22,24 +22,45 @@ service names, or old deployment/database artifacts that still contain that
 word. New product documentation and new code should use AMS unless a file is
 explicitly preserving compatibility.
 
-## Subapp Names
+## Portal Names
 
-Use these names exactly:
+AMS is split into the central Admin console and two portals that every
+entity with an AMS tenant can serve. Use these names exactly:
 
-- `Admin`;
-- `Private`;
-- `Public`;
-- `Shared` for frontend shared code only.
+| Name | Who uses it | Code | URLs |
+|------|-------------|------|------|
+| `Admin` | IDEAL.10 platform operators | `app/Models`, `app/Http` (no `app/Admin`) | `/admin` on the central domain |
+| `Office` | an entity's staff, with roles set by the entity admin | `App\Office`, `routes/office`, `resources/js/office` | `/office` on the tenant domain |
+| `Counter` | citizens looking up their invoices and accounts | `App\Counter`, `routes/counter`, `resources/js/counter` | prefix-less on the tenant domain |
+| `Shared` | frontend code used by more than one of the above | `resources/js/shared` | — |
+
+An **entity** (`App\Models\Entity`) is the organization served: a township
+or one of its dependencies. A **tenant** is the AMS database that backs an
+entity; the portals exist only for an active entity with a tenant and the
+portal's switch on (`App\Enums\Portal`).
+
+Call Office and Counter "portals", not "subapps". Keep the English names in
+Spanish prose; describe them on first use ("el portal Office, de los
+funcionarios").
 
 Do not use:
 
+- `Private` or `Public` for new code; they are the v0.1 names of Office and
+  Counter (see `docs/refactor-changelog.md`). The only surviving uses are the
+  legacy `/private/api/v1` ecollect webhook alias and the migrations that
+  rename old tables, guards and morph types;
 - Central as the code namespace for new Admin work;
-- Organization as the primary name for new Private work;
+- Organization as the primary name for new Office work;
 - Financiero as the tenant staff namespace;
-- Tenant as a user-facing subapp name.
+- Tenant as a user-facing portal name.
 
-`Tenant` remains a domain/infrastructure concept for organizations managed by
-the central system.
+`Tenant` remains a domain/infrastructure concept for the AMS database behind
+an entity.
+
+Polymorphic `*_type` columns store morph-map aliases (`office_user`,
+`counter_user`, `admin_user`, `entity`, ...) registered in
+`AppServiceProvider::morphMap()`, never class names. Add an alias there for
+every new model that can be a morph target.
 
 ## Module Names
 
@@ -57,10 +78,10 @@ Use `HumanResources` for the refactored human resources module. The old
 New domain names should be explicit and boring.
 
 Preferred property-tax names. Models namespaced under
-`App\Private\Models\Treasury\PropertyTax` use short, unprefixed class names —
+`App\Office\Models\Treasury\PropertyTax` use short, unprefixed class names —
 the namespace itself carries the `PropertyTax` context, so the class is
 `Invoice`, not `PropertyTaxInvoice`. Models directly under
-`App\Private\Models\Treasury` (no `PropertyTax` sub-namespace) keep an
+`App\Office\Models\Treasury` (no `PropertyTax` sub-namespace) keep an
 explicit prefix where needed to stay unambiguous:
 
 - `Property`;
@@ -97,7 +118,7 @@ explicit prefix where needed to stay unambiguous:
 
 Frontend TypeScript types are a partial exception — they keep the
 `PropertyTax` prefix even for these namespace-qualified backend models (e.g.
-`resources/js/private/types/treasury/PropertyTaxAssessment.ts` mirrors backend
+`resources/js/office/types/treasury/PropertyTaxAssessment.ts` mirrors backend
 `Assessment`), since the frontend types folder isn't namespaced the same way.
 Don't infer the backend class name from the frontend type name or vice versa.
 
@@ -146,7 +167,7 @@ For new code, keep namespaces aligned with the path.
 Good:
 
 ```php
-namespace App\Private\Services\Treasury;
+namespace App\Office\Services\Treasury;
 ```
 
 Bad:
@@ -157,16 +178,16 @@ namespace App\Http\Controllers\Tesoreria;
 
 ## Route Naming
 
-Route names should indicate subapp, module, and resource.
+Route names should indicate portal, module, and resource.
 
 Preferred patterns:
 
 - `admin.tenants.index`;
-- `private.treasury.properties.index`;
-- `private.treasury.properties.show`;
-- `private.treasury.property_tax_settings.interest_rates.index`;
-- `public.property-tax.index`;
-- `public.property-tax.show`.
+- `office.treasury.properties.index`;
+- `office.treasury.properties.show`;
+- `office.treasury.property_tax_settings.interest_rates.index`;
+- `counter.property-tax.index`;
+- `counter.property-tax.show`.
 
 Use plural resource names where Laravel resource routing expects them.
 
@@ -213,8 +234,8 @@ Use `_id` suffixes for foreign keys and keep the referenced concept visible.
 For identity-document data, use the `identification_type`/`identification_number`
 column pair, with `identification_type` cast to `App\Enums\IdType`. This is the
 standard replacement for legacy `documento`-style columns. Precedents:
-`PropertyOwner` (`app/Private/Models/Treasury/PropertyOwner.php`) and
-`PrivateUser` (`app/Private/Models/PrivateUser.php`, mirroring financiero's
+`PropertyOwner` (`app/Office/Models/Treasury/PropertyOwner.php`) and
+`OfficeUser` (`app/Office/Models/OfficeUser.php`, mirroring financiero's
 `usuarios.cc_usu`). Use `IdType::BLANK` when only a bare number is known with
 no real document type (e.g. syncing from a legacy source that doesn't track
 one).
@@ -253,11 +274,11 @@ Types should mirror backend domain names:
 - `PropertyTaxAssessment.ts`;
 - `Tenant.ts`.
 
-Avoid importing from another subapp:
+Avoid importing from another portal:
 
-- Public should not import from Private;
-- Private should not import from Public;
-- Admin should not import from Public or Private;
+- Counter should not import from Office;
+- Office should not import from Counter;
+- Admin should not import from Counter or Office;
 - all three can import from Shared when the shared code is neutral.
 
 ## Legacy Naming Rule

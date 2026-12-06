@@ -23,7 +23,9 @@ Historical baseline:
 The 0.2 branch is significantly different from `main`. It introduces:
 
 - Laravel 13 style app bootstrap;
-- Admin, Private, and Public backend namespaces;
+- Admin, Private, and Public backend namespaces (since renamed: Admin was
+  flattened into the top-level `App\Http`/`App\Models` namespaces, Private is
+  now the `App\Office` portal and Public the `App\Counter` portal);
 - separate Inertia roots and Vite entries;
 - new property-tax domain models;
 - new Treasury calculation services and calculators;
@@ -40,18 +42,18 @@ The 0.2 branch is significantly different from `main`. It introduces:
 - test directory separation, with `tests/TenantTestCase.php` as the
   tenant-context base class;
 - consolidated authentication (`FinancieroUser` has been removed; tenant staff
-  use `PrivateUser`);
+  use `OfficeUser`);
 - default app locale set to `es_CO` (Colombian Spanish), with `lang/es_CO/`
   as the active translation directory;
 - Laravel Wayfinder used for frontend navigation instead of `route()`;
-- flash message keys namespaced per subapp (`admin.`, `private.`, `public.`)
-  to prevent cross-subapp session leakage; `raw_error` removed from shared
+- flash message keys namespaced per Admin/portal (`admin.`, `office.`,
+  `counter.`) to prevent cross-portal session leakage; `raw_error` removed from shared
   Inertia flash props;
 - mass account statement and persuasive/collection invoice generation
   pipelines (controllers, routes, frontend pages, Excel exports, event
   logging) — no separate "mass regular invoice" pipeline exists;
-- public portal redesigned with an emerald design system and atomic component
-  library (`resources/js/public/components/`);
+- Counter portal redesigned with an emerald design system and atomic component
+  library (`resources/js/counter/components/`);
 - a **Financiero HTTP bridge**: financiero (this app's legacy predecessor,
   still running in parallel under `financiero` for domains not
   yet migrated) and AMS now integrate over authenticated HTTP APIs instead of
@@ -76,10 +78,12 @@ been removed after its useful notes were migrated into this documentation set.
 These are safe to treat as 0.2 direction:
 
 - product name: AMS, Accounting Management System;
-- subapp split: Admin, Private, Public;
-- frontend split: `admin`, `private`, `public`, `shared`;
-- backend split: `App\Admin`, `App\Private`, `App\Public`;
-- tenant-aware Private/Public route groups;
+- split into the Admin console and the Office and Counter portals;
+- frontend split: `admin`, `office`, `counter`, `shared`;
+- backend split: top-level `App\Http`/`App\Models` (Admin), `App\Office`,
+  `App\Counter`;
+- tenant-aware Office/Counter route groups, with Office/Counter web routes
+  gated by the tenant's entity portal switches (`EnsurePortalIsEnabled`);
 - central-domain Admin route group;
 - English Treasury and Property Tax domain naming;
 - property tax assessment calculation through services;
@@ -99,38 +103,43 @@ Active routes:
 - `/` welcome route;
 - `/admin/login` auth routes from `routes/admin/auth.php`;
 - `/admin` dashboard behind `auth:admin`;
-- `/admin/tenants` resource routes behind `auth:admin`.
+- `/admin/tenants`, `/admin/entities`, `/admin/entity-levels`,
+  `/admin/electronic-payment-settings` and `/admin/financiero-bridge` behind
+  `auth:admin`.
 
-Admin routes are registered per central domain.
+Admin routes are registered per central domain. The central welcome page
+lists the active entities.
 
-### Private
+### Office
 
 Current files:
 
-- `routes/private/web.php`;
-- `routes/private/web/auth.php`;
-- `routes/private/web/treasury.php`;
-- `routes/private/web/gestion_humana.php` exists but is commented from the
-  main private web route;
-- `routes/private/api.php`.
+- `routes/office/web.php`;
+- `routes/office/web/{auth,treasury,human_resources,authorization,audit}.php`;
+- `routes/office/api.php`;
+- `routes/office/ecollect.php` (loaded under `/office/api/v1` and, for
+  eCollect agents still on the pre-rename URL, under `/private/api/v1` with
+  route names `office.api.legacy.v1.*`).
 
-Active private web route inclusion:
+Active Office web route inclusion:
 
 - auth routes;
-- Treasury routes;
-- `GET /private/embed/login` (`EmbedLoginController`) — outside `auth:private`
+- Treasury, human resources, authorization and audit routes (behind
+  `auth:office`);
+- `GET /office/embed/login` (`EmbedLoginController`) — outside `auth:office`
   by design, since it establishes the session (see "Financiero Bridge" below).
 
-Private API currently exposes:
+Office API currently exposes:
 
-- `private.api.v1.ziggy`;
-- an empty `auth:private:api` group;
-- `private.api.financiero.*` — see "Financiero Bridge" below.
+- `office.api.v1.ziggy`;
+- `office.api.v1.electronic-payments.*` and `office.api.v1.ecollect.*`
+  gateway endpoints;
+- `office.api.financiero.*` — see "Financiero Bridge" below.
 
-Active private Treasury routes (under prefix `private.treasury.`):
+Active Office Treasury routes (under prefix `office.treasury.`):
 
-- `GET /private/treasury` — treasury index;
-- `GET /private/treasury/property_tax` — property tax index;
+- `GET /office/treasury` — treasury index;
+- `GET /office/treasury/property_tax` — property tax index;
 - FiscalUnit CRUD + activeToggle;
 - FiscalUnitValue store/update/destroy/activeToggle;
 - InterestRate CRUD (no show) + activeToggle;
@@ -143,11 +152,11 @@ Active private Treasury routes (under prefix `private.treasury.`):
 - MassAccountStatementGeneration index/create/store/show/download;
 - PersuasiveInvoiceGeneration index/create/store/show + downloadXlsx +
   downloadBundle;
-- Notification index (staff counterpart to the public legal-notification
+- Notification index (staff counterpart to the Counter legal-notification
   flow);
 - Assessment: `properties.assessments.index`, `properties.assessments.create`
   (calculation preview), `assessments.show` — real Inertia pages, not removed
-  (see "Private Frontend" below);
+  (see "Office Frontend" below);
 - Settings group (`property_tax_settings.*`): PropertyType, InterestDiscount,
   Statute, RateSetting, RateFilter, RateCap, IncentiveDiscount — all except
   show + activeToggle; Statute/RateFilter/RateCap/RateSetting additionally
@@ -177,10 +186,10 @@ directly into each other's databases:
 - Guard `financiero_service` (`config/auth.php`), backed by
   `App\Models\FinancieroServicePrincipal` (central schema, Sanctum tokens with
   scoped abilities).
-- `routes/private/api.php`, prefix `/private/api/financiero`: property-tax and
-  payroll endpoints under `app/Private/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+- `routes/office/api.php`, prefix `/office/api/financiero`: property-tax and
+  payroll endpoints under `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
 - Embed-login flow: financiero mints a short-TTL token via
-  `EmbedTokenController`, then `GET /private/embed/login` establishes the AMS
+  `EmbedTokenController`, then `GET /office/embed/login` establishes the AMS
   session and redirects with `?embedded=1`.
 - AMS-to-financiero direction (`FinancieroApiClient`, HTTP) backs
   `FinancieroPayrollSheetAudit` and the forgiveness / electronic-payment voucher services; several other legacy
@@ -189,7 +198,7 @@ directly into each other's databases:
 - financiero-side client (in the `ams/financiero` repo, not this one): a
   `\AMS` namespace (`ams/Client.php`, `ams/Auth.php`, `ams/Embed.php`,
   `ams/PropertyTax.php`, `ams/Payroll.php`, `ams/ApiException.php`,
-  `ams/Helpers.php`) wraps Guzzle calls to `/private/api/financiero/*` with a
+  `ams/Helpers.php`) wraps Guzzle calls to `/office/api/financiero/*` with a
   bearer token (`ams_service_token()`/`AMS_TOKEN`) and raises `ApiException`
   on any transport failure, non-2xx response, or non-JSON body. financiero
   also exposes a small inbound surface back to AMS
@@ -200,16 +209,16 @@ directly into each other's databases:
   checking a shared `AMS_INBOUND_TOKEN` bearer token. See `gaps.md` §6 for
   current hardening progress and the call sites still missing error handling.
 
-### Public
+### Counter
 
 Current file:
 
-- `routes/public/web.php`.
+- `routes/counter/web.php`.
 
-Active routes (all under route name prefix `public.`):
+Active routes (all under route name prefix `counter.`, no URL prefix):
 
 - `GET /` — home;
-- public auth routes from `routes/public/auth.php`;
+- Counter auth routes from `routes/counter/auth.php`;
 - `GET /predial` — property tax index;
 - `GET /predial/buscar` — property search;
 - `GET /predial/{property}` — property show;
@@ -219,7 +228,7 @@ Active routes (all under route name prefix `public.`):
 - `GET /predial/{property}/estados/{account_statement}/descargar` — account
   statement download.
 
-Public routes are tenant-aware.
+Counter routes are tenant-aware.
 
 ## Current Frontend Inventory
 
@@ -236,13 +245,14 @@ Current tree includes:
 - dashboard page;
 - auth login page;
 - tenant create/edit/index/form pages;
+- entity and entity-level pages;
 - admin user and tenant types.
 
-### Private Frontend
+### Office Frontend
 
 Current entry:
 
-- `resources/js/private.ts`.
+- `resources/js/office.ts`.
 
 Current migrated pages include:
 
@@ -255,7 +265,7 @@ Current migrated pages include:
 - Persuasive invoice generation (index, create, show) — note: this page tree
   was renamed from "mass invoice generation" on 2026-07-08; there is no
   separate mass-regular-invoice feature (see `gaps.md` §2);
-- Assessment pages (`resources/js/private/pages/treasury/assessments/{Index,Show}.vue`);
+- Assessment pages (`resources/js/office/pages/treasury/assessments/{Index,Show}.vue`);
 - Treasury settings pages: fiscal units, interest rates, interest discounts,
   property types, statutes, rate settings, rate filters, rate caps, incentive
   discounts.
@@ -264,24 +274,24 @@ Note: assessment pages were reintroduced as real staff-facing pages (commit
 `6fee31ab`, 2026-07-15) — an earlier version of this document said they had
 been removed and folded into invoice/account-statement flows; that is no
 longer accurate. `AssessmentController` under
-`app/Private/Http/Controllers/Treasury/PropertyTax/` renders `Index.vue`
+`app/Office/Http/Controllers/Treasury/PropertyTax/` renders `Index.vue`
 (list + calculation preview) and `Show.vue` (detail breakdown). A second,
 separate `AssessmentController` exists under
-`app/Private/Http/Controllers/Api/Financiero/PropertyTax/` — a JSON endpoint
+`app/Office/Http/Controllers/Api/Financiero/PropertyTax/` — a JSON endpoint
 for the Financiero bridge, not a page controller. Do not confuse the two.
 
 Current transitional pages:
 
-- `resources/js/private/pages_`.
+- `resources/js/office/pages_`.
 
-Private layout supports embedded mode. All navigation uses Wayfinder action
+The Office layout supports embedded mode. All navigation uses Wayfinder action
 objects imported from `@/actions/`.
 
-### Public Frontend
+### Counter Frontend
 
 Current entry:
 
-- `resources/js/public.ts`.
+- `resources/js/counter.ts`.
 
 Current migrated pages include:
 
@@ -292,34 +302,37 @@ Current migrated pages include:
 
 Current transitional pages:
 
-- `resources/js/public/pages_`.
+- `resources/js/counter/pages_`.
 
-An atomic component library lives at `resources/js/public/components/`. These
-are public-specific design system components (emerald color theme): `Navbar`,
-`Footer`, `PageContainer`, `PropertyCard`, `StatusBadge`, `PublicPaginator`,
+An atomic component library lives at `resources/js/counter/components/`. These
+are Counter-specific design system components (emerald color theme): `Navbar`,
+`Footer`, `PageContainer`, `PropertyCard`, `StatusBadge`, `CounterPaginator`,
 `SearchInput`, `TabNav`, `FieldGroup`, `FloatingInput`, `SubmitButton`,
 `PayButton`, `BackLink`, `Badge`, `DetailItem`, `DetailList`, `InlineAlert`,
 `LoadingSpinner`, `BrandBar`, `ResourceCards`, `FeatureGrid`, `AppCard`.
 
-The portal uses `formatRateType()` from `resources/js/public/` for Spanish
+The portal uses `formatRateType()` from `resources/js/counter/` for Spanish
 labels on known rate type slugs.
 
 ## Current Backend Inventory
 
 ### Admin Backend
 
-Current Admin backend is mostly tenant management:
+Current Admin backend lives in the top-level namespaces (`App\Models`,
+`App\Http\Controllers`, `App\Http\Requests`, `App\Http\Middleware`; there is
+no `app/Admin`) and is mostly tenant and entity management:
 
 - `AdminUser`;
 - admin auth controller;
 - dashboard controller;
-- tenant controller;
+- tenant, entity and entity-level controllers (`Entity`, `EntityLevel`
+  models);
 - admin Inertia middleware;
-- tenant create/update requests.
+- tenant and entity create/update requests.
 
-### Private Backend
+### Office Backend
 
-Current Private backend contains:
+Current Office backend contains:
 
 - tenant users;
 - Treasury models, controllers, jobs, helpers, services, policies;
@@ -329,27 +342,27 @@ Current Private backend contains:
 - Treasury calculation services;
 - Agreement/payment-plan models (`Agreement`, `AgreementInstallment`,
   `AgreementPayment`) — see `gaps.md` §7;
-- a Financiero API bridge subtree (`app/Private/Http/Controllers/Api/Financiero/`)
+- a Financiero API bridge subtree (`app/Office/Http/Controllers/Api/Financiero/`)
   — JSON controllers consumed by financiero, not by AMS's own Vue pages; see
   "Financiero Bridge" above.
 
-Private Treasury is the most important WIP surface.
+Office Treasury is the most important WIP surface.
 
-### Public Backend
+### Counter Backend
 
-Current Public backend contains:
+Current Counter backend contains:
 
-- public user model;
-- public auth controllers;
+- Counter user model (`CounterUser`);
+- Counter auth controllers;
 - home controller;
 - property tax page controller;
 - electronic payment page controller (placeholder, being wired alongside the
   new electronic payment services);
-- public Inertia middleware;
+- Counter Inertia middleware;
 - sensitive data transformer.
 
-Public property-tax pages currently query Private Treasury models. This should
-be revisited as public payloads mature.
+Counter property-tax pages currently query Office Treasury models. This should
+be revisited as Counter payloads mature.
 
 ## Known Inconsistencies
 
@@ -368,9 +381,9 @@ These inconsistencies are known and should not be copied into new work:
   as a shortcut, build the v0.2-native replacement instead (`NotificacionesController`
   has already been fully replaced this way — see `gaps.md` §2 — treat it as
   the model to follow, not a still-open example);
-- webhook handling has been consolidated into a single
-  `App\Private\Http\Controllers\Api\ElectronicPaymentWebhookController`,
-  correctly namespaced and wired to `private.api.v1.electronic-payments.webhook`
+- webhook handling lives in `App\Office\Http\Controllers\Api\EcollectWebhookController`
+  and `WompiWebhookController`, wired to
+  `office.api.v1.electronic-payments.{ecollect,wompi}.webhook`
   — the earlier wrong-namespace/unwired state is resolved, but
   `WompiElectronicPaymentService::updateElectronicPayment()` is still an
   empty stub (see `gaps.md` §3);
@@ -382,17 +395,17 @@ These inconsistencies are known and should not be copied into new work:
 
 ## Current High-Risk Areas
 
-### Public Data Exposure
+### Counter Data Exposure
 
-Public property routes work with Private Treasury models. Systematic PII
+Counter property routes work with Office Treasury models. Systematic PII
 redaction does exist (`App\Services\PiiRedactor`, `HasPiiFields`,
-`PiiMaskType`, auto-activated on Public routes via
-`RedactPiiOnPublicRoutes` middleware — see `gaps.md` §5 for the full
+`PiiMaskType`, auto-activated on Counter routes via
+`RedactPiiOnCounterRoutes` middleware — see `gaps.md` §5 for the full
 mechanism), and `PropertyOwner` is tagged and redacted on the property
 search/detail and legal-notification listing pages. But it is **not
 automatic for every field on every model** — it requires each controller to
 explicitly call `$this->redactor->redact(...)` on what it returns. Any change
-that adds a new public code path serializing `Property`/`PropertyOwner` (or
+that adds a new Counter code path serializing `Property`/`PropertyOwner` (or
 adds new sensitive fields to `PropertyOwner::piiFields()`) must remember to
 do the same redact step; there is no compile-time or automatic guarantee.
 See `gaps.md` §5.
@@ -402,13 +415,13 @@ See `gaps.md` §5.
 Property tax calculation is split between orchestration services and pure
 calculators. Controllers should call `PropertyTaxCalculationService`; they
 should not instantiate calculators directly or persist assessment details by
-hand. Calculators under `app/Private/Calculators/Treasury/PropertyTax` should
+hand. Calculators under `app/Office/Calculators/Treasury/PropertyTax` should
 receive explicit context/result objects and must not load models or keep
 per-calculation mutable state.
 
 ### Tenant Context
 
-Private and Public routes are tenant-aware. Commands, jobs, Admin routes, and
+Office and Counter routes are tenant-aware. Commands, jobs, Admin routes, and
 tests may not be. Confirm tenant initialization before querying tenant models.
 
 ### Legacy Helper Dependence
@@ -419,9 +432,9 @@ bridging old behavior.
 
 ### Flash Key Namespacing
 
-Flash messages must be set with the subapp prefix to reach the frontend (e.g.,
-`session()->flash('private.success', ...)` for Private routes). Setting a flash
-key without a prefix will not appear in any subapp's Inertia props. The base
+Flash messages must be set with the Admin/portal prefix to reach the frontend
+(e.g., `session()->flash('office.success', ...)` for Office routes). Setting a
+flash key without a prefix will not appear in any Inertia props. The base
 `HandleInertiaRequestsBase` reads `{$this->flashPrefix}error`,
 `{$this->flashPrefix}warning`, `{$this->flashPrefix}success`,
 `{$this->flashPrefix}info`.
