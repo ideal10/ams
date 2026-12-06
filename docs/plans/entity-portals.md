@@ -94,12 +94,30 @@ Old `/private/*` links (bookmarks, already-sent emails) will return 404. That is
 
 No Caddy or container changes are needed: neither has path-specific rules.
 
+## Implementation decisions (2026-12-05)
+
+- **Morph map first, with final aliases.** `Relation::enforceMorphMap()` is registered before any rename, using the post-rename aliases (`admin_user`, `office_user`, `counter_user`, …). One central and one tenant migration rewrite every stored FQCN to its alias, so later renames are code-only. Covered columns: central `activity_log` (subject/causer) and `personal_access_tokens.tokenable_type`; tenant `activity_log`, `model_has_roles` / `model_has_permissions.model_type`, `personal_access_tokens.tokenable_type`, `electronic_payments.payable_type`, and the `document_type`, `assessable_type` and `parent_concept_type` morph columns.
+- **Import-only edits to existing migrations**, the baseline included, are allowed for the renamed classes (`use App\Private\…` → `use App\Office\…`, `new PrivateUser` → `new OfficeUser`), so fresh databases still migrate. No schema changes go into existing migrations.
+- **Entity backfill is a migration**, idempotent, so the rollout's "migrations handle everything" holds.
+- **financiero** is changed on its own `feature/entity-portals` branch (from `origin/master`) in the submodule: `ams/Helpers.php` (`AMS_API_PATH`), `ams/Embed.php` (embed login URL), `.env.example` and the client tests. The AMS commit bumps the submodule pointer; both deploy together.
+
 ## Sequencing
 
-1. Flatten Admin, then the persisted-FQCN migration and morph map.
-2. Rename Private → Office (code, then tables and guards, then URLs, with the financiero client update).
-3. Rename Public → Counter (code, tables, guards; no URL change).
-4. Entities schema, the portal guard, Admin CRUD and the central directory.
-5. Docs and naming rules.
+Each item is one commit; every phase ends with Pint and the affected suites.
+
+0. Worktree environment and a baseline full-suite run.
+1. Morph map with final aliases, FQCN → alias data migrations (central, tenant), tests.
+2. Flatten Admin (13 files, external references, routes, tests, factories).
+3. Private → Office:
+   1. code (`app`, tests, factories, seeders, phpunit suites, migration imports, config and lang);
+   2. tenant migration `private_users` → `office_users`;
+   3. guards, providers, brokers, middleware groups, route names, redirect and flash keys;
+   4. URLs `/office`, `/office/api`, e-collect agent aliases;
+   5. frontend (entry, SCSS, root view, Vite, `config/inertia.php`, import alias, Wayfinder);
+   6. financiero client and submodule bump.
+4. Public → Counter: code; tenant migration `public_users` → `counter_users`; guards, route names and frontend (URLs unchanged).
+5. Entities: schema and models; backfill migration; portal guard, Pennant scope and shared props; Admin entity CRUD; central directory on `entities`; tests.
+6. Docs, naming rules and regenerated agent guidelines.
+7. Pint, suites, build, PR; then restack `tenant-settings`, `ideal10-site-merge` and `ideal10-oauth-sso`.
 
 Will be re-planned in detail against the merged state of `main`. `feature/ideal10-site-merge` (Site, domain-routed Admin, Tailwind) lands after this branch and tenant-settings, so nothing here depends on it; it adapts to the names and tables introduced here.
