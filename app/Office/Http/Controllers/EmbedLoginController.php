@@ -13,7 +13,7 @@ class EmbedLoginController extends Controller
 {
     /**
      * Exchange a short-lived embed token (minted by EmbedTokenController for
-     * the financiero bridge) for a `private` guard session, then redirect
+     * the financiero bridge) for an `office` guard session, then redirect
      * into the actual page. Keeps token-exchange logic in one place instead
      * of every embeddable page having to check for a `token` param itself.
      */

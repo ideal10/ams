@@ -68,7 +68,7 @@ class NavigationBuilderTest extends TenantTestCase
         );
         $this->assertSame('Inicio', $items[0]['label']);
         $this->assertSame('goToModuleIndex', $items[0]['action']);
-        $this->assertSame('/private/treasury', $items[0]['href']);
+        $this->assertSame('/office/treasury', $items[0]['href']);
         $this->assertSame('Actos administrativos', $items[3]['label']);
         $this->assertSame(
             ['invoices', 'account_statements', 'clearance_certificates', 'authorized_invoices', 'divider', 'persuasive_invoices', 'agreements', 'agreement_installment_payments'],
@@ -179,7 +179,7 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame('Documentos', $entries['treasury.invoices']['group']);
         $this->assertSame('Tesorería', $entries['treasury.invoices']['module']);
         $this->assertNull($entries['administration.roles']['group']);
-        $this->assertSame('/private/authorization/roles', $entries['administration.roles']['href']);
+        $this->assertSame('/office/authorization/roles', $entries['administration.roles']['href']);
     }
 
     public function test_shared_props_include_navigation_and_permissions(): void
@@ -210,10 +210,10 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame('Debugging', $debugging['label']);
         $this->assertSame('calculation_debug', $debugging['children'][0]['key']);
         $this->assertSame(
-            '/private/treasury/properties?to_route=office.treasury.properties.calculation_debug',
+            '/office/treasury/properties?to_route=office.treasury.properties.calculation_debug',
             $debugging['children'][0]['href'],
         );
-        $this->assertSame(['/private/treasury/properties/*/calculation_debug'], $debugging['children'][0]['active_paths']);
+        $this->assertSame(['/office/treasury/properties/*/calculation_debug'], $debugging['children'][0]['active_paths']);
     }
 
     public function test_debugging_menu_is_absent_when_debug_is_off(): void

@@ -10,7 +10,7 @@ use Tests\TenantTestCase;
 
 class HealthControllerTest extends TenantTestCase
 {
-    private const ENDPOINT = '/private/api/financiero/health';
+    private const ENDPOINT = '/office/api/financiero/health';
 
     public function test_requires_a_service_token(): void
     {

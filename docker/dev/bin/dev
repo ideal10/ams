@@ -294,7 +294,7 @@ cmd_setup() {
     local domain; domain=$(app_domain)
     ui_ok "admin:  http://$domain/admin/login   (user: admin)"
     for slug in $slugs; do
-        ui_ok "$slug:  http://$slug.$domain/private/login$(service_running financiero && fin_tenancy && printf '   Financiero: http://%s.%s/' "$slug" "$(fin_host)")"
+        ui_ok "$slug:  http://$slug.$domain/office/login$(service_running financiero && fin_tenancy && printf '   Financiero: http://%s.%s/' "$slug" "$(fin_host)")"
     done
     ui_info "more tenants: docker/dev/bin/dev tenant <slug> · menu: docker/dev/bin/dev"
 }
@@ -559,13 +559,13 @@ fin_service_token() { # slug
 
 bridge_check_financiero_to_ams() { # slug
     local url code
-    url="http://$1.$(app_domain)/private/api/financiero/health"
+    url="http://$1.$(app_domain)/office/api/financiero/health"
     code=$(fin_exec curl -s -o /dev/null -m 10 -w '%{http_code}' -H "Authorization: Bearer $(fin_service_token "$1")" \
         -H 'Accept: application/json' "$url" || true)
-    if [ "$code" = 200 ]; then ui_ok "Financiero -> AMS   200 (/private/api/financiero/health)"; return 0; fi
+    if [ "$code" = 200 ]; then ui_ok "Financiero -> AMS   200 (/office/api/financiero/health)"; return 0; fi
     ui_err "Financiero -> AMS   got '${code:-none}' from $url"
-    if grep -q "office/api" financiero/ams/Helpers.php 2>/dev/null; then
-        ui_warn "this Financiero calls AMS under /office/api, which AMS serves from the entity-portals branch on."
+    if grep -q "private/api" financiero/ams/Helpers.php 2>/dev/null; then
+        ui_warn "this Financiero (master) calls AMS under /private/api, while AMS serves /office/api: use Financiero's main line."
     fi
     return 1
 }

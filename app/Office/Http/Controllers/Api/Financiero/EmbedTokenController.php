@@ -13,7 +13,7 @@ class EmbedTokenController extends Controller
 {
     /**
      * Mint a short-lived token financiero can hand to the browser (via the
-     * embed-login-bridge route) to establish an embedded `private` guard
+     * embed-login-bridge route) to establish an embedded `office` guard
      * session for the given legacy username.
      *
      * financiero tells AMS who is logging in; AMS finds that user (creating

@@ -72,7 +72,7 @@ class ModuleIndexTest extends TenantTestCase
                     ->has('pendingWork', 1)
                     ->where('pendingWork.0.key', 'property_mutation_drafts')
                     ->where('pendingWork.0.count', 2)
-                    ->where('pendingWork.0.href', '/private/treasury/property_mutations?status=draft')
+                    ->where('pendingWork.0.href', '/office/treasury/property_mutations?status=draft')
                 )
             );
 

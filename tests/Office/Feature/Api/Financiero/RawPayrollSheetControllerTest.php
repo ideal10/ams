@@ -57,7 +57,7 @@ class RawPayrollSheetControllerTest extends TenantTestCase
             'esap' => 0,
         ]);
 
-        $response = $this->getJson('/private/api/financiero/payroll/raw-sheets?'.http_build_query([
+        $response = $this->getJson('/office/api/financiero/payroll/raw-sheets?'.http_build_query([
             'fiscal_year' => 2024,
             'month' => 3,
         ]));
@@ -71,7 +71,7 @@ class RawPayrollSheetControllerTest extends TenantTestCase
     {
         Sanctum::actingAs($this->principal, ['payroll:read'], 'financiero_service');
 
-        $response = $this->getJson('/private/api/financiero/payroll/raw-sheets?'.http_build_query([
+        $response = $this->getJson('/office/api/financiero/payroll/raw-sheets?'.http_build_query([
             'fiscal_year' => 2024,
             'month' => 3,
         ]));

@@ -48,6 +48,25 @@ class InvoiceQueryTest extends TenantTestCase
         $this->assertSame('00', $data['RecordsArray'][0]['ItemArray'][0]['ItemCode']);
     }
 
+    public function test_the_office_url_and_the_pre_rename_url_both_answer_queries(): void
+    {
+        $this->makeInvoice('900123456', 1001);
+        $payload = ['ReferenceArray' => [['Reference2' => '1001', 'ServiceCode' => '01']]];
+
+        $this->postJson(url('/office/api/v1/ecollect/invoices/query'), $payload)
+            ->assertOk()
+            ->assertJsonPath('ReturnCode', 'SUCCESS');
+        $this->postJson(url('/private/api/v1/ecollect/invoices/query'), $payload)
+            ->assertOk()
+            ->assertJsonPath('ReturnCode', 'SUCCESS');
+    }
+
+    public function test_other_pre_rename_office_urls_are_gone(): void
+    {
+        $this->get(url('/private/login'))->assertNotFound();
+        $this->postJson(url('/private/api/v1/electronic-payments/wompi/01ARZ3NDEKTSV4RRFFQ69G5FAV/webhook'))->assertNotFound();
+    }
+
     public function test_query_by_reference1_returns_owner_invoices(): void
     {
         $this->makeInvoice('900123456', 1002);

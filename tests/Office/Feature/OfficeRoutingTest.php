@@ -8,18 +8,18 @@ use Illuminate\Http\Request;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use Tests\TestCase;
 
-class PrivateRoutingTest extends TestCase
+class OfficeRoutingTest extends TestCase
 {
-    public function test_private_routes_are_registered_under_private_prefix(): void
+    public function test_office_routes_are_registered_under_office_prefix(): void
     {
-        $this->assertSame('private/login', $this->routeByName('office.login')->uri());
-        $this->assertSame('private/logout', $this->routeByName('office.logout')->uri());
-        $this->assertSame('private/treasury', $this->routeByName('office.treasury.index')->uri());
-        $this->assertSame('private/treasury/property_tax', $this->routeByName('office.treasury.property_tax.index')->uri());
-        $this->assertSame('private/api/v1/ziggy', $this->routeByName('office.api.v1.ziggy')->uri());
+        $this->assertSame('office/login', $this->routeByName('office.login')->uri());
+        $this->assertSame('office/logout', $this->routeByName('office.logout')->uri());
+        $this->assertSame('office/treasury', $this->routeByName('office.treasury.index')->uri());
+        $this->assertSame('office/treasury/property_tax', $this->routeByName('office.treasury.property_tax.index')->uri());
+        $this->assertSame('office/api/v1/ziggy', $this->routeByName('office.api.v1.ziggy')->uri());
     }
 
-    public function test_private_treasury_ui_route_names_are_registered(): void
+    public function test_office_treasury_ui_route_names_are_registered(): void
     {
         $routeNames = [
             'office.treasury.account_statements.index',
@@ -93,7 +93,7 @@ class PrivateRoutingTest extends TestCase
         }
     }
 
-    public function test_private_treasury_inertia_pages_exist(): void
+    public function test_office_treasury_inertia_pages_exist(): void
     {
         $pages = [
             'treasury/property-tax/Index',
@@ -131,21 +131,21 @@ class PrivateRoutingTest extends TestCase
         }
     }
 
-    public function test_private_web_routes_are_tenant_aware(): void
+    public function test_office_web_routes_are_tenant_aware(): void
     {
         $treasuryMiddleware = $this->routeByName('office.treasury.index')->gatherMiddleware();
         $loginMiddleware = $this->routeByName('office.login')->gatherMiddleware();
-        $privateWebGroup = app('router')->getMiddlewareGroups()['office.web'];
+        $officeWebGroup = app('router')->getMiddlewareGroups()['office.web'];
         $tenancyGroup = app('router')->getMiddlewareGroups()['tenancy'];
 
         $this->assertContains('office.web', $treasuryMiddleware);
         $this->assertContains('office.web', $loginMiddleware);
-        $this->assertContains('tenancy', $privateWebGroup);
+        $this->assertContains('tenancy', $officeWebGroup);
         $this->assertContains(PreventAccessFromCentralDomains::class, $tenancyGroup);
         $this->assertContains(InitializeTenancyByAllowedSubdomain::class, $tenancyGroup);
     }
 
-    public function test_private_auth_middleware_redirects_to_private_login(): void
+    public function test_office_auth_middleware_redirects_to_office_login(): void
     {
         $middleware = new class(app('auth')) extends Authenticate
         {
@@ -155,6 +155,36 @@ class PrivateRoutingTest extends TestCase
             }
         };
 
-        $this->assertSame(route('office.login'), $middleware->redirectFor(Request::create('/private/treasury')));
+        $this->assertSame(route('office.login'), $middleware->redirectFor(Request::create('/office/treasury')));
+    }
+
+    public function test_ecollect_agent_routes_keep_their_pre_rename_urls(): void
+    {
+        $aliases = [
+            'invoices.query' => 'private/api/v1/ecollect/invoices/query',
+            'payments.store' => 'private/api/v1/ecollect/payments',
+        ];
+
+        foreach ($aliases as $name => $uri) {
+            $alias = $this->routeByName("office.api.legacy.v1.ecollect.{$name}");
+            $route = $this->routeByName("office.api.v1.ecollect.{$name}");
+
+            $this->assertSame($uri, $alias->uri());
+            $this->assertSame(str_replace('private/', 'office/', $uri), $route->uri());
+            $this->assertSame($route->getActionName(), $alias->getActionName());
+            $this->assertSame($route->gatherMiddleware(), $alias->gatherMiddleware());
+        }
+    }
+
+    public function test_only_the_ecollect_agent_aliases_remain_under_private(): void
+    {
+        $privateUris = collect(app('router')->getRoutes()->getRoutes())
+            ->map(fn ($route): string => $route->uri())
+            ->filter(fn (string $uri): bool => str_starts_with($uri, 'private'))
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame(['private/api/v1/ecollect/invoices/query', 'private/api/v1/ecollect/payments'], $privateUris);
     }
 }

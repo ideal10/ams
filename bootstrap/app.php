@@ -7,7 +7,7 @@ use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnPublicRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
-use App\Office\Http\Middleware\HandleInertiaRequests as PrivateHandleInertiaRequests;
+use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use App\Public\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Application;
@@ -27,7 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (str_starts_with($request->path(), 'admin')) {
                 return route('admin.login');
             }
-            if (str_starts_with($request->path(), 'private')) {
+            if (str_starts_with($request->path(), 'office')) {
                 return route('office.login');
             }
 
@@ -71,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AdminHandleInertiaRequests::class,
         ]);
 
-        // Private
+        // Office
 
         $middleware->appendToGroup('office.api', [
             'api',
@@ -83,7 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'web',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
-            PrivateHandleInertiaRequests::class,
+            OfficeHandleInertiaRequests::class,
         ]);
 
         // Public
@@ -127,15 +127,21 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->group(__DIR__.'/../routes/admin/web.php');
             }
 
-            // Private
+            // Office
 
             Route::middleware('office.api')
-                ->name('office.api.')->prefix('private/api')
-                ->group(__DIR__.'/../routes/private/api.php');
+                ->name('office.api.')->prefix('office/api')
+                ->group(__DIR__.'/../routes/office/api.php');
 
             Route::middleware('office.web')
-                ->name('office.')->prefix('private')
-                ->group(__DIR__.'/../routes/private/web.php');
+                ->name('office.')->prefix('office')
+                ->group(__DIR__.'/../routes/office/web.php');
+
+            // eCollect ERP agents still configured with the pre-rename URLs.
+
+            Route::middleware('office.api')
+                ->name('office.api.legacy.v1.')->prefix('private/api/v1')
+                ->group(__DIR__.'/../routes/office/ecollect.php');
 
             // Public
 

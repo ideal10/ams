@@ -34,7 +34,7 @@ class EmbedTokenControllerTest extends TenantTestCase
             'password' => 'irrelevant',
         ]);
 
-        $response = $this->postJson('/private/api/financiero/embed-tokens', [
+        $response = $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'existing',
             'name' => 'Existing User',
         ]);
@@ -54,7 +54,7 @@ class EmbedTokenControllerTest extends TenantTestCase
             'password' => 'irrelevant',
         ]);
 
-        $response = $this->postJson('/private/api/financiero/embed-tokens', [
+        $response = $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'existing',
             'name' => 'Existing User',
         ]);
@@ -75,17 +75,17 @@ class EmbedTokenControllerTest extends TenantTestCase
         $payload = ['username' => 'existing', 'name' => 'Existing User'];
 
         for ($i = 0; $i < 60; $i++) {
-            $this->postJson('/private/api/financiero/embed-tokens', $payload)->assertOk();
+            $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
         }
 
-        $this->postJson('/private/api/financiero/embed-tokens', $payload)->assertTooManyRequests();
+        $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertTooManyRequests();
     }
 
     public function test_requires_username_and_name(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        $response = $this->postJson('/private/api/financiero/embed-tokens', [
+        $response = $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
         ]);
 
@@ -96,7 +96,7 @@ class EmbedTokenControllerTest extends TenantTestCase
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        $response = $this->postJson('/private/api/financiero/embed-tokens', [
+        $response = $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
             'name' => 'Unmirrored User',
             'identification_number' => '123456789',
@@ -118,7 +118,7 @@ class EmbedTokenControllerTest extends TenantTestCase
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        $response = $this->postJson('/private/api/financiero/embed-tokens', [
+        $response = $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'unmirrored',
             'name' => 'Unmirrored User',
         ]);
@@ -139,7 +139,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         config(['office.embed_default_role' => RoleName::Auditor->value]);
 
-        $this->postJson('/private/api/financiero/embed-tokens', [
+        $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'brand-new',
             'name' => 'Brand New',
         ])->assertOk();
@@ -157,7 +157,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $user = OfficeUser::factory()->withRole(RoleName::HumanResources)->create(['username' => 'veteran']);
 
-        $this->postJson('/private/api/financiero/embed-tokens', [
+        $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'veteran',
             'name' => $user->name,
         ])->assertOk();
@@ -169,7 +169,7 @@ class EmbedTokenControllerTest extends TenantTestCase
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
 
-        $this->postJson('/private/api/financiero/embed-tokens', [
+        $this->postJson('/office/api/financiero/embed-tokens', [
             'username' => 'no-password',
             'name' => 'No Password',
         ])->assertOk();
@@ -183,7 +183,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $user = OfficeUser::factory()->withRole(RoleName::BillingClerk)->create(['username' => 'clerk']);
 
-        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'clerk', 'name' => $user->name])
+        $this->postJson('/office/api/financiero/embed-tokens', ['username' => 'clerk', 'name' => $user->name])
             ->assertOk()
             ->assertJsonPath('user.username', 'clerk')
             ->assertJsonPath('roles', [RoleName::BillingClerk->value])
@@ -197,7 +197,7 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         config(['office.embed_default_role' => null]);
 
-        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'bare', 'name' => 'Bare'])
+        $this->postJson('/office/api/financiero/embed-tokens', ['username' => 'bare', 'name' => 'Bare'])
             ->assertOk()
             ->assertJsonStructure(['token'])
             ->assertJsonPath('roles', [])

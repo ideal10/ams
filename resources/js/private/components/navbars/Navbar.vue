@@ -14,8 +14,8 @@ const user = page.props.auth.user;
 const currentModule = computed(() => page.props.navigation?.module ?? null);
 const modules = computed(() => page.props.navigation?.modules ?? []);
 
-const dashboardUrl = '/private';
-const logoutUrl = '/private/logout';
+const dashboardUrl = '/office';
+const logoutUrl = '/office/logout';
 </script>
 
 <template>

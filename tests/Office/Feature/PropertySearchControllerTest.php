@@ -38,7 +38,7 @@ class PropertySearchControllerTest extends TenantTestCase
         $token = $principal->createToken('test', ['property-tax:read'])->plainTextToken;
 
         $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->getJson('/private/api/financiero/property-tax/properties?search='.$property->cadastral_code);
+            ->getJson('/office/api/financiero/property-tax/properties?search='.$property->cadastral_code);
 
         $response->assertOk();
 

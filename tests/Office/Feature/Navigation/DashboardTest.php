@@ -20,7 +20,7 @@ class DashboardTest extends TenantTestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Dashboard')
                 ->where('modules', fn ($modules): bool => collect($modules)->pluck('key')->all() === ['treasury'])
-                ->where('modules.0.href', '/private/treasury')
+                ->where('modules.0.href', '/office/treasury')
                 ->where('navigation.module', null)
                 ->where('navigation.items', [])
             );
@@ -92,7 +92,7 @@ class DashboardTest extends TenantTestCase
         $this->actingAs($user, 'office')
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page
-                ->where('activityLogHref', "/private/audit/activity_log?causer_id={$user->id}")
+                ->where('activityLogHref', "/office/audit/activity_log?causer_id={$user->id}")
                 ->loadDeferredProps(fn ($reload) => $reload
                     ->has('recentActivity', 1)
                     ->where('recentActivity.0.subject_id', $own->id)

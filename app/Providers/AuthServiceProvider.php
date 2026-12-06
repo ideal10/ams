@@ -33,7 +33,7 @@ class AuthServiceProvider extends ServiceProvider
         // lets every other user fall through to the regular permission check.
         Gate::before(fn ($user) => $user instanceof OfficeUser && $user->hasRole(RoleName::SuperAdmin->value) ? true : null);
 
-        // The app has 4 guards (admin/private/public/financiero_service, default
+        // The app has 4 guards (admin/office/public/financiero_service, default
         // is 'admin'), so activitylog's causer must be resolved explicitly
         // instead of through `activitylog.default_auth_driver`: Private staff
         // inside a tenant, Admin users on the central side, nobody for

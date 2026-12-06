@@ -1,8 +1,6 @@
 <?php
 
 use App\Http\Middleware\EnsureFinancieroPrincipalBelongsToTenant;
-use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
-use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Http\Controllers\Api\EcollectWebhookController;
 use App\Office\Http\Controllers\Api\Financiero\EmbedTokenController;
 use App\Office\Http\Controllers\Api\Financiero\HealthController;
@@ -37,14 +35,7 @@ Route::name('v1.')->prefix('v1')->group(function () {
         Route::post('wompi/{electronicPayment}/webhook', WompiWebhookController::class)->name('wompi.webhook');
     });
 
-    // eCollect ERP Agent (inbound): unauthenticated by design — eCollect
-    // confirmed directly that auth on these endpoints is optional and
-    // typically left unimplemented by integrators. See
-    // docs/treasury-property-tax.md "eCollect ERP Agent (inbound)".
-    Route::prefix('ecollect')->name('ecollect.')->middleware('throttle:payment-gateways')->group(function () {
-        Route::post('invoices/query', [InvoiceQueryController::class, 'store'])->name('invoices.query');
-        Route::post('payments', [PaymentNotificationController::class, 'store'])->name('payments.store');
-    });
+    require __DIR__.'/ecollect.php';
 });
 
 // financiero bridge: server-to-server API consumed by the legacy financiero

@@ -37,7 +37,7 @@ class EnsureFinancieroServiceTokenTest extends TenantTestCase
         preg_match('/--token="([^"]+)"/', Artisan::output(), $matches);
 
         $this->withToken($matches[1])
-            ->putJson('/private/api/financiero/payroll/operator-setting', ['payroll_operator' => 'siigo'])
+            ->putJson('/office/api/financiero/payroll/operator-setting', ['payroll_operator' => 'siigo'])
             ->assertOk()
             ->assertJson(['payroll_operator' => 'siigo']);
     }

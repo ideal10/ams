@@ -12,7 +12,7 @@ use Tests\TenantTestCase;
 
 class TenantBindingTest extends TenantTestCase
 {
-    private const ENDPOINT = '/private/api/financiero/property-tax/properties';
+    private const ENDPOINT = '/office/api/financiero/property-tax/properties';
 
     private function principalForAnotherTenant(): FinancieroServicePrincipal
     {
@@ -48,7 +48,7 @@ class TenantBindingTest extends TenantTestCase
     {
         Sanctum::actingAs($this->principalForAnotherTenant(), ['embed-login:write'], 'financiero_service');
 
-        $this->postJson('/private/api/financiero/embed-tokens', ['username' => 'x', 'name' => 'X'])
+        $this->postJson('/office/api/financiero/embed-tokens', ['username' => 'x', 'name' => 'X'])
             ->assertForbidden();
     }
 }

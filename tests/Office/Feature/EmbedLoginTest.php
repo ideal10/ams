@@ -24,8 +24,8 @@ class EmbedLoginTest extends TenantTestCase
     {
         $token = $this->user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));
 
-        $this->get('/private/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/private/treasury')
-            ->assertRedirect('/private/treasury');
+        $this->get('/office/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/office/treasury')
+            ->assertRedirect('/office/treasury');
 
         $this->assertAuthenticatedAs($this->user, 'office');
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -33,7 +33,7 @@ class EmbedLoginTest extends TenantTestCase
 
     public function test_unknown_token_explains_that_the_access_link_is_invalid(): void
     {
-        $this->get('/private/embed/login?token=bogus&redirect=/private/treasury')
+        $this->get('/office/embed/login?token=bogus&redirect=/office/treasury')
             ->assertForbidden()
             ->assertSee(__('office.embed_login.invalid_token'));
 
@@ -44,7 +44,7 @@ class EmbedLoginTest extends TenantTestCase
     {
         $token = $this->user->createToken('financiero-embed', ['embed-login'], now()->subMinute());
 
-        $this->get('/private/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/private/treasury')
+        $this->get('/office/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/office/treasury')
             ->assertForbidden()
             ->assertSee(__('office.embed_login.invalid_token'));
 
@@ -55,7 +55,7 @@ class EmbedLoginTest extends TenantTestCase
     {
         $token = $this->user->createToken('other', ['property-tax:read'], now()->addMinutes(2));
 
-        $this->get('/private/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/private/treasury')
+        $this->get('/office/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/office/treasury')
             ->assertForbidden();
 
         $this->assertGuest('office');
@@ -64,9 +64,9 @@ class EmbedLoginTest extends TenantTestCase
     public function test_token_is_single_use(): void
     {
         $token = $this->user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));
-        $url = '/private/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/private/treasury';
+        $url = '/office/embed/login?token='.urlencode($token->plainTextToken).'&redirect=/office/treasury';
 
-        $this->get($url)->assertRedirect('/private/treasury');
+        $this->get($url)->assertRedirect('/office/treasury');
 
         auth('office')->logout();
 

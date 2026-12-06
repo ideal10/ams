@@ -21,7 +21,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
-            // Add any additional shared data specific to the private subapp here.
+            // Add any additional shared data specific to the Office portal here.
             'isEmbedded' => $request->has('embedded'),
             'auth' => [
                 'user' => $request->user('office'),
