@@ -59,6 +59,10 @@ La división en subapps se renombró y amplió después:
   atendida. Una entidad puede tener un tenant y enciende o apaga los portales
   Office y Counter; los módulos de Office son features de Pennant por entidad.
   Admin gestiona las entidades y la página central de bienvenida las lista.
+- `migrate:dfu` queda retirado: todos los tenants v0.1 ya se migraron. El
+  espacio de nombres `dfu:` reúne ahora las herramientas que llevan datos de
+  Financiero a AMS (`migrate:dfu-property-tax-agreements` pasó a ser
+  `dfu:property-tax-agreements`, con el nombre anterior como alias).
 
 Ver `docs/plans/entity-portals.md` para el despliegue.
 
@@ -396,5 +400,6 @@ términos legacy en español se conservan solo en:
 - bloques de rutas legacy comentados;
 - archivos de traducción `lang/es_CO/` (las cadenas de UI permanecen en
   español);
-- el comando `MigrateDFU` (conecta los datos de la BD legacy de `financiero`
-  con el esquema v0.2).
+- el comando `MigrateDFU` (migró los datos de los tenants v0.1 al esquema
+  v0.2; retirado el 2026-12-06);
+- los comandos `dfu:`, que llevan datos de Financiero a AMS.

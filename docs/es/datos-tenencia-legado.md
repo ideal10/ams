@@ -283,7 +283,28 @@ Modelos destino actuales:
 - `PropertyOwner`;
 - modelos de configuración según se necesite.
 
-### Ejecutar `migrate:dfu`
+### El espacio de nombres `dfu:`
+
+El espacio de nombres `dfu:` de Artisan reúne los comandos, herramientas y
+utilidades que llevan datos de **Financiero** a AMS. Ya no trata con datos de
+v0.1. Las nuevas herramientas de este tipo van aquí (`dfu:<dominio>`): leen la
+base de Financiero en solo lectura, escriben con los modelos de AMS de forma
+idempotente (por los ids o consecutivos propios de Financiero) y admiten
+`--dry-run` y `--tenant`.
+
+| Comando | Lleva |
+|---|---|
+| `dfu:property-tax-agreements` | Acuerdos de pago, cuotas, abonos y facturas autorizadas de Financiero. El nombre anterior `migrate:dfu-property-tax-agreements` sigue funcionando. |
+
+Una vez existe el tenant de una entidad, sus datos de Financiero se traen con
+los comandos `dfu:`.
+
+### `migrate:dfu` (retirado)
+
+**Retirado el 2026-12-06.** Todos los tenants v0.1 ya se migraron y no quedan
+más por migrar. El comando está oculto en `artisan list` y avisa al ejecutarse;
+se conserva solo como referencia y para re-ejecuciones de emergencia de un
+tenant ya migrado. Las notas siguientes describen cómo funcionaba.
 
 ```bash
 vendor/bin/sail artisan migrate:dfu \

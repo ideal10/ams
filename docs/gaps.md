@@ -689,7 +689,7 @@ biggest remaining chunk of work." It has since been built (commit `6fee31ab`,
   mirroring `ClearanceCertificateController`). `AuthorizedInvoice.account_statement_id`
   was made nullable (previously `NOT NULL`) to match `Agreement`'s own
   column and support the Gen-1 backfill command
-  (`migrate:dfu-property-tax-agreements`, `app/Console/Commands/MigrateDfuPropertyTaxAgreements.php`),
+  (`dfu:property-tax-agreements`, formerly `migrate:dfu-property-tax-agreements`, `app/Console/Commands/MigrateDfuPropertyTaxAgreements.php`),
   which backfills pre-bridge Gen-1 `tesoacuerdopredial`/`tesoautorizapredial`/`tesoabono`
   rows idempotently (keyed by consecutive, not date — the bridge has never
   been deployed to production, so there is no cutover point to migrate

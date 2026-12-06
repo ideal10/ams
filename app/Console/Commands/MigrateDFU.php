@@ -3,7 +3,11 @@
 /**
  * AMS Data Fixer Upper (DFU) - Laravel Migration
  *
- * PRIMARY IMPLEMENTATION
+ * RETIRED (2026-12-06): every v0.1 tenant has been migrated and no more need
+ * migrating. The command is hidden from `artisan list` and kept only for
+ * reference and emergency re-runs. New migration tooling belongs in the `dfu:`
+ * namespace, which moves Financiero data into AMS (see
+ * docs/data-tenancy-legacy.md, "The dfu: namespace").
  *
  * Migrates production tenant data from the v0.1 schema to the v0.2 schema.
  * See docs/data-tenancy-legacy.md ("Running migrate:dfu") for the operator guide.
@@ -80,7 +84,14 @@ class MigrateDFU extends Command
         {--copy-legacy-credentials : Copy each v0.1 tenant\'s Financiero DB credentials onto the new tenant (default: do not)}
     ';
 
-    protected $description = 'Migrate v0.1 tenant database to v0.2 schema (DFU)';
+    protected $description = '[Retired] Migrate v0.1 tenant database to v0.2 schema (DFU)';
+
+    /**
+     * Retired: every v0.1 tenant has been migrated.
+     *
+     * @var bool
+     */
+    protected $hidden = true;
 
     /**
      * Caps run in ascending priority; Law 1995 builds on Law 44, which must therefore run first.
@@ -166,6 +177,8 @@ class MigrateDFU extends Command
 
     public function handle(): int
     {
+        $this->warn('migrate:dfu is retired: every v0.1 tenant has been migrated. Financiero data moves with the dfu: commands.');
+
         $this->runId = $this->ulid();
         $this->dryRun = (bool) $this->option('dry-run');
         $this->batchSize = (int) $this->option('batch-size');

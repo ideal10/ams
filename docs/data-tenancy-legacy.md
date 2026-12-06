@@ -274,7 +274,27 @@ v0.1 roles are not imported (v0.1 users could do everything): imported
 `office_users` receive the `super_admin` role, so tenants restrict them from the
 Office UI afterwards.
 
-### Running `migrate:dfu`
+### The `dfu:` namespace
+
+The `dfu:` Artisan namespace collects the commands, tools and utilities that move
+**Financiero** data into AMS. It no longer deals with v0.1 data. New tooling of
+this kind goes here (`dfu:<domain>`), reads the Financiero database read-only,
+writes through AMS models idempotently (keyed by Financiero's own ids or
+consecutives), and supports `--dry-run` and `--tenant`.
+
+| Command | Moves |
+|---|---|
+| `dfu:property-tax-agreements` | Financiero payment agreements, installments, payments (abonos) and authorized invoices. The old name `migrate:dfu-property-tax-agreements` still works. |
+
+Once an entity's tenant exists, its Financiero data is brought over with the
+`dfu:` commands.
+
+### `migrate:dfu` (retired)
+
+**Retired on 2026-12-06.** Every v0.1 tenant has been migrated, and no more need
+migrating. The command is hidden from `artisan list` and warns when run; it is
+kept only for reference and emergency re-runs of an already-migrated tenant. The
+notes below describe how it worked.
 
 ```bash
 vendor/bin/sail artisan migrate:dfu \

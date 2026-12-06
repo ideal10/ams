@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TenantTestCase;
 
 /**
- * Integration test for the migrate:dfu-property-tax-agreements Artisan command.
+ * Integration test for the dfu:property-tax-agreements Artisan command.
  *
  * Source DB: SQLite in-memory under the 'dfu_source' connection key, following the
  * same pre-caching approach as MigrateDFUCommandTest.
@@ -172,7 +172,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
     {
         $this->seedAgreementWithInstallments();
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $agreement = Agreement::firstOrFail();
         $this->assertSame($this->property->id, $agreement->property_id);
@@ -192,7 +192,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
         $this->seedAgreementWithInstallments();
         $this->src()->table('tesoacuerdopredial')->where('idacuerdo', 1)->update(['estado' => 'N']);
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $this->assertNotNull(Agreement::firstOrFail()->annulled_at);
     }
@@ -201,8 +201,8 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
     {
         $this->seedAgreementWithInstallments();
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $this->assertSame(1, Agreement::count());
         $this->assertSame(2, AgreementInstallment::count());
@@ -212,7 +212,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
     {
         $this->seedAgreementWithInstallments();
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions(['--dry-run' => true]))
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions(['--dry-run' => true]))
             ->assertExitCode(0);
 
         $this->assertSame(0, Agreement::count());
@@ -229,7 +229,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
             'estado' => 'S',
         ]);
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $this->assertSame(0, Agreement::count());
     }
@@ -248,7 +248,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
             'estado' => 'S',
         ]);
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $invoice = AuthorizedInvoice::firstOrFail();
         $this->assertSame($this->property->id, $invoice->property_id);
@@ -272,7 +272,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
             'tipomovimiento' => '201',
         ]);
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $payment = AgreementPayment::firstOrFail();
         $agreement = Agreement::firstOrFail();
@@ -298,7 +298,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
             'tipomovimiento' => '401',
         ]);
 
-        $this->artisan('migrate:dfu-property-tax-agreements', $this->commandOptions())->assertExitCode(0);
+        $this->artisan('dfu:property-tax-agreements', $this->commandOptions())->assertExitCode(0);
 
         $this->assertSame(0, AgreementPayment::count());
     }

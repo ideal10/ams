@@ -57,6 +57,10 @@ The subapp split was later renamed and extended:
   served. An entity optionally owns one tenant and switches the Office and
   Counter portals on or off; Office modules are Pennant features scoped to the
   entity. Admin manages entities and the central welcome page lists them.
+- `migrate:dfu` is retired: every v0.1 tenant has been migrated. The `dfu:`
+  namespace now holds the tools that move Financiero data into AMS
+  (`migrate:dfu-property-tax-agreements` became `dfu:property-tax-agreements`,
+  keeping the old name as an alias).
 
 See `docs/plans/entity-portals.md` for the rollout.
 
@@ -356,5 +360,6 @@ retained only in:
 - `app/Private/Helpers/Treasury/Liquidacion.php` (transitional, do not extend);
 - commented-out legacy route blocks;
 - `lang/es_CO/` translation files (UI strings remain in Spanish);
-- `MigrateDFU` command (bridges legacy `financiero` DB data into the v0.2
-  schema).
+- `MigrateDFU` command (migrated v0.1 tenant data into the v0.2 schema;
+  retired on 2026-12-06).
+- `dfu:` commands, which move Financiero data into AMS.

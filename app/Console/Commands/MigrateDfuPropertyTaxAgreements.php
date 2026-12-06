@@ -1,12 +1,14 @@
 <?php
 
 /**
- * Backfills v0.1 (Gen-1 financiero) payment-agreement, authorized-invoice,
+ * Part of the `dfu:` namespace: commands that move Financiero data into AMS.
+ *
+ * Backfills Financiero (Gen-1) payment-agreement, authorized-invoice,
  * and agreement-payment ("abono") data into AMS's own tables
  * (property_tax_agreements/_installments/_payments, property_tax_authorized_invoices).
  *
- * This is separate from `migrate:dfu` (which migrates the general v0.1→v0.2
- * property/assessment schema) — it exists because the financiero↔AMS bridge
+ * This is separate from the retired `migrate:dfu` (which migrated the general
+ * v0.1→v0.2 property/assessment schema) — it exists because the financiero↔AMS bridge
  * for these three domains was only wired up on 2026-07-15
  * (commit 6fee31ab), and financiero still creates some of these records
  * directly against its own Gen-1 tables without ever calling the bridge
@@ -16,7 +18,8 @@
  * (not by date — there is no reliable cutover point to migrate from).
  *
  * USAGE:
- *   php artisan migrate:dfu-property-tax-agreements
+ *   php artisan dfu:property-tax-agreements
+ *   (the old name, migrate:dfu-property-tax-agreements, still works)
  *     --source-db=<financiero database name>
  *     --tenant=<v0.2 tenant id>
  *     --dry-run
@@ -38,7 +41,7 @@ use Throwable;
 
 class MigrateDfuPropertyTaxAgreements extends Command
 {
-    protected $signature = 'migrate:dfu-property-tax-agreements
+    protected $signature = 'dfu:property-tax-agreements
         {--source-db= : Source financiero database name}
         {--source-host=127.0.0.1 : Source database host}
         {--source-port=3306 : Source database port}
@@ -50,7 +53,12 @@ class MigrateDfuPropertyTaxAgreements extends Command
         {--tenant= : Tenant ID — initializes tenancy so writes go to that tenant\'s v0.2 database}
     ';
 
-    protected $description = 'Backfill v0.1 (Gen-1) payment-agreement/authorized-invoice/abono data into AMS';
+    protected $description = 'Backfill Financiero (Gen-1) payment-agreement/authorized-invoice/abono data into AMS';
+
+    /**
+     * @var list<string>
+     */
+    protected $aliases = ['migrate:dfu-property-tax-agreements'];
 
     /** @var string Source DB connection name */
     private string $src = 'dfu_source';
