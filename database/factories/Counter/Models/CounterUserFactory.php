@@ -2,17 +2,17 @@
 
 namespace Database\Factories\Counter\Models;
 
-use App\Counter\Models\PublicUser;
+use App\Counter\Models\CounterUser;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends Factory<PublicUser>
+ * @extends Factory<CounterUser>
  */
-class PublicUserFactory extends Factory
+class CounterUserFactory extends Factory
 {
-    protected $model = PublicUser::class;
+    protected $model = CounterUser::class;
 
     /**
      * Define the model's default state.

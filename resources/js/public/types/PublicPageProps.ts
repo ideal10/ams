@@ -1,8 +1,8 @@
 import type { SharedPageProps } from '@/shared/types/SharedPageProps';
-import type { PublicUser } from '@/public/types/models/PublicUser';
+import type { CounterUser } from '@/public/types/models/CounterUser';
 
 export interface PublicPageProps extends SharedPageProps {
     auth: {
-        user: PublicUser | null
+        user: CounterUser | null
     }
 };

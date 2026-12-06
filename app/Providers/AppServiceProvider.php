@@ -15,7 +15,7 @@ use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\ConceptCap;
 use App\Office\Models\Treasury\PropertyTax\ConceptRate;
 use App\Office\Models\Treasury\PropertyTax\ConceptRateFilter;
-use App\Counter\Models\PublicUser;
+use App\Counter\Models\CounterUser;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\ElectronicPayment;
@@ -117,7 +117,7 @@ class AppServiceProvider extends ServiceProvider
             'concept_cap' => ConceptCap::class,
             'concept_rate' => ConceptRate::class,
             'concept_rate_filter' => ConceptRateFilter::class,
-            'counter_user' => PublicUser::class,
+            'counter_user' => CounterUser::class,
             'document_setting' => DocumentSetting::class,
             'economic_destination' => EconomicDestination::class,
             'electronic_payment' => ElectronicPayment::class,

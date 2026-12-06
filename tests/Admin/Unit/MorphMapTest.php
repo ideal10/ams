@@ -5,7 +5,7 @@ namespace Tests\Admin\Unit;
 use App\Models\AdminUser;
 use App\Office\Models\OfficeUser;
 use App\Providers\AppServiceProvider;
-use App\Counter\Models\PublicUser;
+use App\Counter\Models\CounterUser;
 use Illuminate\Database\ClassMorphViolationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -35,7 +35,7 @@ class MorphMapTest extends TestCase
     {
         $this->assertSame('admin_user', (new AdminUser)->getMorphClass());
         $this->assertSame('office_user', (new OfficeUser)->getMorphClass());
-        $this->assertSame('counter_user', (new PublicUser)->getMorphClass());
+        $this->assertSame('counter_user', (new CounterUser)->getMorphClass());
         $this->assertSame(OfficeUser::class, Relation::getMorphedModel('office_user'));
     }
 

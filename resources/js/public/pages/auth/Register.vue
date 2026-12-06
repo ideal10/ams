@@ -6,7 +6,7 @@ import type { Tenant } from '@/shared/types/models/Tenant';
 import { store } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
 import { create as loginCreate } from '@/actions/App/Counter/Http/Controllers/Auth/AuthenticatedSessionController';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
-import type { RegisterForm } from '@/public/types/models/PublicUser';
+import type { RegisterForm } from '@/public/types/models/CounterUser';
 
 const tenant = useTenant() as Tenant;
 

@@ -8,7 +8,7 @@ import { create as registerCreate } from '@/actions/App/Counter/Http/Controllers
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
 import InlineAlert from '@/public/components/InlineAlert.vue';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
-import type { LoginForm } from '@/public/types/models/PublicUser';
+import type { LoginForm } from '@/public/types/models/CounterUser';
 
 const tenant = useTenant() as Tenant;
 const flash = useFlashMessages();

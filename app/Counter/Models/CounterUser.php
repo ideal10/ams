@@ -28,7 +28,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class PublicUser extends Authenticatable implements MustVerifyEmail
+class CounterUser extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, HasUlids, Notifiable;
 

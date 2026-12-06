@@ -2,7 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import BrandBar from '@/public/components/BrandBar.vue';
 import NavbarItems from '@/public/components/NavbarItems.vue';
-import { usePublicUser } from '@/public/composables/usePublicUser';
+import { useCounterUser } from '@/public/composables/useCounterUser';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
@@ -12,7 +12,7 @@ import { index as helpIndex } from '@/actions/App/Counter/Http/Controllers/Page/
 import { create as loginCreate, destroy as logout } from '@/actions/App/Counter/Http/Controllers/Auth/AuthenticatedSessionController';
 import { create as registerCreate } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
 
-const user = usePublicUser();
+const user = useCounterUser();
 const tenant = useTenant() as Tenant;
 
 const navbarItems = [

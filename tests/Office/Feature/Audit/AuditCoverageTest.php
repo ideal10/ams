@@ -13,7 +13,7 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutationIssue;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
-use App\Counter\Models\PublicUser;
+use App\Counter\Models\CounterUser;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionClass;
 use Symfony\Component\Finder\Finder;
@@ -39,7 +39,7 @@ class AuditCoverageTest extends TestCase
         PropertyMutationIssue::class => 'Derived diagnostics, recomputed by every validation of the audited mutation.',
         PropertyMutationEffect::class => 'Insert-only ledger of an apply; each subject change it records is audited on the subject itself.',
         PayrollSheetEntry::class => 'One row per payroll line; the payroll sheet is audited.',
-        PublicUser::class => 'Citizen self-registration; high volume and not staff-managed.',
+        CounterUser::class => 'Citizen self-registration; high volume and not staff-managed.',
         FinancieroServiceToken::class => 'Secret token; never logged.',
         FinancieroServicePrincipal::class => 'Service identity minted by an artisan command and written with tenancy initialized, so its activity would land in a tenant database.',
     ];

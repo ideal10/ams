@@ -3,7 +3,7 @@
 use App\Models\AdminUser;
 use App\Models\FinancieroServicePrincipal;
 use App\Office\Models\OfficeUser;
-use App\Counter\Models\PublicUser;
+use App\Counter\Models\CounterUser;
 
 return [
 
@@ -53,7 +53,7 @@ return [
 
         'public' => [
             'driver' => 'session',
-            'provider' => 'public_users',
+            'provider' => 'counter_users',
         ],
 
         'financiero_service' => [
@@ -90,9 +90,9 @@ return [
             'model' => OfficeUser::class,
         ],
 
-        'public_users' => [
+        'counter_users' => [
             'driver' => 'eloquent',
-            'model' => PublicUser::class,
+            'model' => CounterUser::class,
         ],
 
         'financiero_service_principals' => [
@@ -135,8 +135,8 @@ return [
             'throttle' => 60,
         ],
 
-        'public_users' => [
-            'provider' => 'public_users',
+        'counter_users' => [
+            'provider' => 'counter_users',
             'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,

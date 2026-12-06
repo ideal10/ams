@@ -1,6 +1,6 @@
 import type { Timestamps } from "@/shared/types/Timestamps";
 
-export type PublicUser = {
+export type CounterUser = {
     id?: string;
     name: string;
     email: string;

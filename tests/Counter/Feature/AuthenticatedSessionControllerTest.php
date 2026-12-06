@@ -2,7 +2,7 @@
 
 namespace Tests\Counter\Feature;
 
-use Database\Factories\Counter\Models\PublicUserFactory;
+use Database\Factories\Counter\Models\CounterUserFactory;
 use Illuminate\Support\Facades\Auth;
 use Tests\TenantTestCase;
 
@@ -18,7 +18,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = PublicUserFactory::new()->create([
+        $user = CounterUserFactory::new()->create([
             'email' => 'jdoe@example.com',
             'password' => bcrypt('password'),
         ]);
@@ -35,7 +35,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
-        PublicUserFactory::new()->create([
+        CounterUserFactory::new()->create([
             'email' => 'jdoe@example.com',
             'password' => bcrypt('password'),
         ]);
@@ -52,7 +52,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
 
     public function test_users_can_logout(): void
     {
-        $user = PublicUserFactory::new()->create();
+        $user = CounterUserFactory::new()->create();
 
         $response = $this->actingAs($user, 'public')
             ->post(route('counter.logout'));

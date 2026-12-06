@@ -3,7 +3,7 @@
 namespace App\Counter\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Counter\Models\PublicUser;
+use App\Counter\Models\CounterUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -28,7 +28,7 @@ class RegisteredUserController extends Controller
         $validated = $request->validate([
             'username' => 'nullable|string',
             'name' => 'required|string',
-            'email' => 'required|string|email|unique:public_users,email',
+            'email' => 'required|string|email|unique:counter_users,email',
             'phone_number' => 'nullable|string',
             'address' => 'nullable|string',
             'identification_type' => 'nullable|string',
@@ -36,7 +36,7 @@ class RegisteredUserController extends Controller
             'password' => 'required|string|confirmed',
         ]);
 
-        PublicUser::create([
+        CounterUser::create([
             'username' => $validated['username'] ?? null,
             'name' => $validated['name'],
             'email' => $validated['email'],

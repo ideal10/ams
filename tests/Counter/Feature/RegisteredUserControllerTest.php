@@ -2,8 +2,8 @@
 
 namespace Tests\Counter\Feature;
 
-use App\Counter\Models\PublicUser;
-use Database\Factories\Counter\Models\PublicUserFactory;
+use App\Counter\Models\CounterUser;
+use Database\Factories\Counter\Models\CounterUserFactory;
 use Tests\TenantTestCase;
 
 class RegisteredUserControllerTest extends TenantTestCase
@@ -29,7 +29,7 @@ class RegisteredUserControllerTest extends TenantTestCase
 
         $response->assertRedirect(route('counter.login'));
 
-        $this->assertDatabaseHas('public_users', [
+        $this->assertDatabaseHas('counter_users', [
             'email' => 'jane@example.com',
             'identification_type' => 'cc',
             'identification_number' => '12345678',
@@ -50,7 +50,7 @@ class RegisteredUserControllerTest extends TenantTestCase
 
     public function test_registration_requires_a_unique_email(): void
     {
-        PublicUserFactory::new()->create(['email' => 'jane@example.com']);
+        CounterUserFactory::new()->create(['email' => 'jane@example.com']);
 
         $response = $this->post(route('counter.register.store'), [
             'name' => 'Jane Doe',
@@ -60,7 +60,7 @@ class RegisteredUserControllerTest extends TenantTestCase
         ]);
 
         $response->assertSessionHasErrors('email');
-        $this->assertSame(1, PublicUser::where('email', 'jane@example.com')->count());
+        $this->assertSame(1, CounterUser::where('email', 'jane@example.com')->count());
     }
 
     public function test_registration_requires_matching_password_confirmation(): void
