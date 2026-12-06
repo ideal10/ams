@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import Layout from '@/public/layouts/Default.vue';
-import PageContainer from '@/public/components/PageContainer.vue';
+import Layout from '@/counter/layouts/Default.vue';
+import PageContainer from '@/counter/components/PageContainer.vue';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { RouteDefinition } from '@/wayfinder';

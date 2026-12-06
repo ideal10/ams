@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { show } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
-import type { PublicProperty } from '@/public/types/PublicProperty';
+import type { CounterProperty } from '@/counter/types/CounterProperty';
 
-defineProps<{ property: PublicProperty }>();
+defineProps<{ property: CounterProperty }>();
 </script>
 
 <template>

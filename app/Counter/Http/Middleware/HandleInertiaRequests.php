@@ -7,15 +7,15 @@ use Illuminate\Http\Request;
 
 class HandleInertiaRequests extends Middleware
 {
-    protected $rootView = 'public';
+    protected $rootView = 'counter';
 
     protected string $flashPrefix = 'counter.';
 
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
-            // Add any additional shared data specific to the public subapp here.
-            'auth' => ['user' => $request->user('public')],
+            // Add any additional shared data specific to the Counter portal here.
+            'auth' => ['user' => $request->user('counter')],
         ]);
     }
 }

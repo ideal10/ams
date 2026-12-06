@@ -77,8 +77,8 @@ class PropertyTaxController extends Controller
                 ->sortByDesc('fiscal_year')
                 ->values();
         } catch (PropertyTaxCalculationException) {
-            // Public never shows raw exception detail; always a generic message.
-            session()->flash('counter.error', __('exceptions.generic.public'));
+            // Counter never shows raw exception detail; always a generic message.
+            session()->flash('counter.error', __('exceptions.generic.counter'));
             $assessmentsCollection = collect();
         }
         $assessments = $assessmentsCollection->values();

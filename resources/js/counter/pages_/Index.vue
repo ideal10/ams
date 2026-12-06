@@ -36,8 +36,8 @@
 
 <script setup>
 import Layout from './Layout.vue'
-import FormContacto from '@/public/Components/FormContacto.vue';
-import Carousel from '@/public/Components/Carousel.vue';
+import FormContacto from '@/counter/Components/FormContacto.vue';
+import Carousel from '@/counter/Components/Carousel.vue';
 
 defineProps({ tenant: Object,showModal:Function,hideModal:Function, login:Boolean })
 

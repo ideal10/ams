@@ -49,8 +49,8 @@ class ElectronicPaymentController extends Controller
                     filter_years: $validated['years'],
                 );
             } catch (PropertyTaxCalculationException) {
-                // Public never shows raw exception detail; always a generic message.
-                return response()->json(['error' => __('exceptions.generic.public')], 422);
+                // Counter never shows raw exception detail; always a generic message.
+                return response()->json(['error' => __('exceptions.generic.counter')], 422);
             }
         }
 

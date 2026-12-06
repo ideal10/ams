@@ -240,7 +240,7 @@ class PropertyTaxControllerTest extends TenantTestCase
         $response = $this->get(route('counter.property-tax.show', ['property' => $property->id], false));
 
         $response->assertStatus(200);
-        $response->assertSessionHas('counter.error', __('exceptions.generic.public'));
+        $response->assertSessionHas('counter.error', __('exceptions.generic.counter'));
 
         $flash = session('counter.error');
         $this->assertStringNotContainsString('Exception', $flash);

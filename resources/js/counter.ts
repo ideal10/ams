@@ -22,10 +22,10 @@ window.Echo = new Echo({
 });
 
 createInertiaApp({
-    id: 'public-app',
+    id: 'counter-app',
     resolve: name => {
-        const pages = import.meta.glob<DefineComponent>('./public/pages/**/*.vue', { eager: true });
-        return pages[`./public/pages/${name}.vue`];
+        const pages = import.meta.glob<DefineComponent>('./counter/pages/**/*.vue', { eager: true });
+        return pages[`./counter/pages/${name}.vue`];
     },
     setup({ el, App, props, plugin }) {
         createApp({ render: () => h(App, props) })

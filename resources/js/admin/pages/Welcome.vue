@@ -6,7 +6,7 @@ import { useAppName } from '@/shared/composables/useAppName';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import FlashMessages from '@/shared/components/FlashMessages.vue';
 import Copyright from '@/shared/components/Copyright.vue';
-import BrandBar from '@/public/components/BrandBar.vue';
+import BrandBar from '@/counter/components/BrandBar.vue';
 import type { TenantPage } from '@/admin/types/TenantPage';
 
 const appName = useAppName();

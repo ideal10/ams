@@ -1,7 +1,7 @@
 import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
 
-export type PublicProperty = {
+export type CounterProperty = {
     id?: string;
     registration_number: string | null;
     cadastral_code: string;

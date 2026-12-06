@@ -10,9 +10,9 @@ use App\Counter\Http\Controllers\Page\PropertyTaxController;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use Tests\TestCase;
 
-class PublicRoutingTest extends TestCase
+class CounterRoutingTest extends TestCase
 {
-    public function test_public_routes_are_registered_for_current_public_surface(): void
+    public function test_counter_routes_are_registered_for_current_public_surface(): void
     {
         $this->assertRouteUses('counter.home', HomeController::class.'@index');
         $this->assertRouteUses('counter.login', AuthenticatedSessionController::class.'@create');
@@ -27,7 +27,7 @@ class PublicRoutingTest extends TestCase
         $this->assertRouteUses('counter.property-tax.account-statement.download', PropertyTaxController::class.'@downloadAccountStatement');
     }
 
-    public function test_public_routes_are_tenant_aware(): void
+    public function test_counter_routes_are_tenant_aware(): void
     {
         $homeMiddleware = $this->routeByName('counter.home')->gatherMiddleware();
         $propertyTaxMiddleware = $this->routeByName('counter.property-tax.index')->gatherMiddleware();

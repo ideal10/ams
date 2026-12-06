@@ -2,19 +2,19 @@
 import { computed, ref, watch } from 'vue';
 import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { Link, router, useHttp } from '@inertiajs/vue3';
-import Layout from '@/public/layouts/Default.vue';
-import PageContainer from '@/public/components/PageContainer.vue';
-import AppCard from '@/public/components/AppCard.vue';
-import TabNav from '@/public/components/TabNav.vue';
-import SearchInput from '@/public/components/SearchInput.vue';
-import PayButton from '@/public/components/PayButton.vue';
-import Badge from '@/public/components/Badge.vue';
-import InlineAlert from '@/public/components/InlineAlert.vue';
-import PublicPaginator from '@/public/components/PublicPaginator.vue';
+import Layout from '@/counter/layouts/Default.vue';
+import PageContainer from '@/counter/components/PageContainer.vue';
+import AppCard from '@/counter/components/AppCard.vue';
+import TabNav from '@/counter/components/TabNav.vue';
+import SearchInput from '@/counter/components/SearchInput.vue';
+import PayButton from '@/counter/components/PayButton.vue';
+import Badge from '@/counter/components/Badge.vue';
+import InlineAlert from '@/counter/components/InlineAlert.vue';
+import CounterPaginator from '@/counter/components/CounterPaginator.vue';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
 import { index as propertyTaxIndex, downloadInvoice, downloadAuthorizedInvoice, downloadAccountStatement } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { initiate } from '@/actions/App/Counter/Http/Controllers/Page/ElectronicPaymentController';
-import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
+import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/counter/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/shared/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/shared/formatting/propertyTaxModifiers';
 import type { Property } from '@/office/types/treasury/Property';
@@ -330,7 +330,7 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                             </div>
                         </div>
 
-                        <PublicPaginator :paginator="records" class="mt-3" />
+                        <CounterPaginator :paginator="records" class="mt-3" />
                     </AppCard>
                 </section>
             </div>

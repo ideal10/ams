@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Layout from '@/public/layouts/Default.vue';
-import PageContainer from '@/public/components/PageContainer.vue';
-import ResourceCards from '@/public/components/ResourceCards.vue';
-import SearchInput from '@/public/components/SearchInput.vue';
-import PublicPaginator from '@/public/components/PublicPaginator.vue';
+import Layout from '@/counter/layouts/Default.vue';
+import PageContainer from '@/counter/components/PageContainer.vue';
+import ResourceCards from '@/counter/components/ResourceCards.vue';
+import SearchInput from '@/counter/components/SearchInput.vue';
+import CounterPaginator from '@/counter/components/CounterPaginator.vue';
 import { download, downloadBatch } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
@@ -138,7 +138,7 @@ const batchUrl = computed(() => {
                 </template>
             </ResourceCards>
 
-            <PublicPaginator :paginator="notifications" class="mt-4" />
+            <CounterPaginator :paginator="notifications" class="mt-4" />
         </PageContainer>
     </Layout>
 </template>

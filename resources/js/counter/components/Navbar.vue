@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import BrandBar from '@/public/components/BrandBar.vue';
-import NavbarItems from '@/public/components/NavbarItems.vue';
-import { useCounterUser } from '@/public/composables/useCounterUser';
+import BrandBar from '@/counter/components/BrandBar.vue';
+import NavbarItems from '@/counter/components/NavbarItems.vue';
+import { useCounterUser } from '@/counter/composables/useCounterUser';
 import { useTenant } from '@/shared/composables/useTenant';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';

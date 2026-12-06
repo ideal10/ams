@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * `pub` renders the `table-pub` design (the same wrapper/table markup Public
+ * `pub` renders the `table-pub` design (the same wrapper/table markup Counter
  * and the newer Office pages use). Without it the legacy `table-blue` look is
  * kept, which Admin and the older Office pages still rely on. Drop the prop and
  * the `table-blue` branch once those pages move to `table-pub`.

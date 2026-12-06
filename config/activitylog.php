@@ -34,7 +34,7 @@ return [
      * If this is null we'll use the current Laravel auth driver.
      *
      * Left null intentionally: this app has 4 auth guards (admin/office/
-     * public/financiero_service), so a single global driver here would be
+     * counter/financiero_service), so a single global driver here would be
      * wrong for at least some of them. Causer resolution instead uses
      * Spatie\Activitylog\Support\CauserResolver::resolveUsing(), registered
      * in App\Providers\AuthServiceProvider to resolve against the 'office'

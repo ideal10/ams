@@ -7,7 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-class RedactPiiOnPublicRoutes
+class RedactPiiOnCounterRoutes
 {
     public function __construct(protected PiiRedactor $redactor) {}
 

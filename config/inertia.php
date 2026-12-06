@@ -73,7 +73,7 @@ return [
 
             resource_path('js/pages'),
             resource_path('js/office/pages'),
-            resource_path('js/public/pages'),
+            resource_path('js/counter/pages'),
 
         ],
 

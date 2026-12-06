@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Public User
+ * Counter User
  *
  * @property string $id
  * @property string|null $username

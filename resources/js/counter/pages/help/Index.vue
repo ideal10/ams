@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import Layout from '@/public/layouts/Default.vue';
+import Layout from '@/counter/layouts/Default.vue';
 
 const title = 'Ayuda';
 

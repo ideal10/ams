@@ -17,7 +17,7 @@ class CounterUserModelTest extends TestCase
         $this->assertContains('password', $user->getHidden());
         $this->assertContains('remember_token', $user->getHidden());
         $this->assertSame(CounterUser::class, config('auth.providers.counter_users.model'));
-        $this->assertSame('counter_users', config('auth.guards.public.provider'));
+        $this->assertSame('counter_users', config('auth.guards.counter.provider'));
     }
 
     public function test_counter_user_factory_makes_current_model(): void

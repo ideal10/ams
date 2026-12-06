@@ -343,7 +343,7 @@ class ElectronicPaymentTest extends TenantTestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $body = $response->getData(true);
-        $this->assertSame(__('exceptions.generic.public'), $body['error']);
+        $this->assertSame(__('exceptions.generic.counter'), $body['error']);
         $this->assertStringNotContainsString('Exception', $body['error']);
         $this->assertStringNotContainsString('interés', $body['error']);
     }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import Navbar from '@/public/components/Navbar.vue';
-import Footer from '@/public/components/Footer.vue';
-import InlineAlert from '@/public/components/InlineAlert.vue';
+import Navbar from '@/counter/components/Navbar.vue';
+import Footer from '@/counter/components/Footer.vue';
+import InlineAlert from '@/counter/components/InlineAlert.vue';
 import { useTenant } from '@/shared/composables/useTenant';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import type { Tenant } from '@/shared/types/models/Tenant';

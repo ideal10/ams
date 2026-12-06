@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import Layout from '@/public/layouts/Default.vue';
-import PageContainer from '@/public/components/PageContainer.vue';
-import AppCard from '@/public/components/AppCard.vue';
-import BackLink from '@/public/components/BackLink.vue';
-import StatusBadge from '@/public/components/StatusBadge.vue';
-import LoadingSpinner from '@/public/components/LoadingSpinner.vue';
-import DetailList from '@/public/components/DetailList.vue';
-import DetailItem from '@/public/components/DetailItem.vue';
+import Layout from '@/counter/layouts/Default.vue';
+import PageContainer from '@/counter/components/PageContainer.vue';
+import AppCard from '@/counter/components/AppCard.vue';
+import BackLink from '@/counter/components/BackLink.vue';
+import StatusBadge from '@/counter/components/StatusBadge.vue';
+import LoadingSpinner from '@/counter/components/LoadingSpinner.vue';
+import DetailList from '@/counter/components/DetailList.vue';
+import DetailItem from '@/counter/components/DetailItem.vue';
 import { show } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
-import { formatCurrency, formatTimestamp } from '@/public/formatting';
+import { formatCurrency, formatTimestamp } from '@/counter/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 
 type PaymentStatus = 'processing' | 'succeeded' | 'declined' | 'error';

@@ -28,8 +28,8 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $this->assertTrue(Auth::guard('public')->check());
-        $this->assertTrue(Auth::guard('public')->user()->is($user));
+        $this->assertTrue(Auth::guard('counter')->check());
+        $this->assertTrue(Auth::guard('counter')->user()->is($user));
         $response->assertRedirect(route('counter.home'));
     }
 
@@ -45,7 +45,7 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
             'password' => 'wrong-password',
         ]);
 
-        $this->assertGuest('public');
+        $this->assertGuest('counter');
         $response->assertRedirect();
         $response->assertSessionHas('counter.error');
     }
@@ -54,10 +54,10 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
     {
         $user = CounterUserFactory::new()->create();
 
-        $response = $this->actingAs($user, 'public')
+        $response = $this->actingAs($user, 'counter')
             ->post(route('counter.logout'));
 
-        $this->assertGuest('public');
+        $this->assertGuest('counter');
         $response->assertRedirect(route('counter.home'));
     }
 }

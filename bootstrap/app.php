@@ -5,7 +5,7 @@ use App\Exceptions\TranslatableException;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
-use App\Http\Middleware\RedactPiiOnPublicRoutes;
+use App\Http\Middleware\RedactPiiOnCounterRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use App\Counter\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
@@ -86,7 +86,7 @@ return Application::configure(basePath: dirname(__DIR__))
             OfficeHandleInertiaRequests::class,
         ]);
 
-        // Public
+        // Counter
 
         $middleware->appendToGroup('counter.api', [
             'api',
@@ -98,7 +98,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'web',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
-            RedactPiiOnPublicRoutes::class,
+            RedactPiiOnCounterRoutes::class,
             PublicHandleInertiaRequests::class,
         ]);
     })
@@ -143,7 +143,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->name('office.api.legacy.v1.')->prefix('private/api/v1')
                 ->group(__DIR__.'/../routes/office/ecollect.php');
 
-            // Public
+            // Counter
 
             /*
             Route::middleware('counter.api')

@@ -51,7 +51,7 @@ return [
             'provider' => 'office_users',
         ],
 
-        'public' => [
+        'counter' => [
             'driver' => 'session',
             'provider' => 'counter_users',
         ],

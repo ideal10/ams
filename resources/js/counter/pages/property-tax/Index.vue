@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Layout from '@/public/layouts/Default.vue';
-import PageContainer from '@/public/components/PageContainer.vue';
-import ResourceCards from '@/public/components/ResourceCards.vue';
-import PropertyCard from '@/public/components/PropertyCard.vue';
-import SearchInput from '@/public/components/SearchInput.vue';
-import PublicPaginator from '@/public/components/PublicPaginator.vue';
+import Layout from '@/counter/layouts/Default.vue';
+import PageContainer from '@/counter/components/PageContainer.vue';
+import ResourceCards from '@/counter/components/ResourceCards.vue';
+import PropertyCard from '@/counter/components/PropertyCard.vue';
+import SearchInput from '@/counter/components/SearchInput.vue';
+import CounterPaginator from '@/counter/components/CounterPaginator.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import type { PublicProperty } from '@/public/types/PublicProperty';
+import type { CounterProperty } from '@/counter/types/CounterProperty';
 
 const title = 'Búsqueda Predial';
 
 defineProps<{
-    properties: LengthAwarePaginator<PublicProperty> | null,
+    properties: LengthAwarePaginator<CounterProperty> | null,
 }>();
 
 const params = new URLSearchParams(window.location.search);
@@ -141,7 +141,7 @@ watch(filters, (filters) => {
                         </template>
                     </ResourceCards>
 
-                    <PublicPaginator :paginator="properties" class="mt-4" />
+                    <CounterPaginator :paginator="properties" class="mt-4" />
                 </div>
             </Transition>
 

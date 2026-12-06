@@ -6,9 +6,9 @@ import type { Tenant } from '@/shared/types/models/Tenant';
 import { store } from '@/actions/App/Counter/Http/Controllers/Auth/AuthenticatedSessionController';
 import { create as registerCreate } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
-import InlineAlert from '@/public/components/InlineAlert.vue';
+import InlineAlert from '@/counter/components/InlineAlert.vue';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
-import type { LoginForm } from '@/public/types/models/CounterUser';
+import type { LoginForm } from '@/counter/types/models/CounterUser';
 
 const tenant = useTenant() as Tenant;
 const flash = useFlashMessages();
