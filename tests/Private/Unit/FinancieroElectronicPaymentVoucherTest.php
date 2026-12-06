@@ -58,7 +58,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         app(FinancieroElectronicPaymentVoucher::class)->post($payment);
@@ -91,7 +91,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
     }
 
@@ -152,7 +152,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'amount' => '1048.99',
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
@@ -224,7 +224,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'amount' => 400000,
             'currency' => 'COP',
             'payable_id' => $ica->id,
-            'payable_type' => IcaPayment::class,
+            'payable_type' => (new IcaPayment)->getMorphClass(),
         ]);
 
         $this->assertTrue(app(FinancieroElectronicPaymentVoucher::class)->post($payment));
@@ -248,7 +248,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'amount' => 1000000,
             'currency' => 'COP',
             'payable_id' => $ica->id,
-            'payable_type' => IcaPayment::class,
+            'payable_type' => (new IcaPayment)->getMorphClass(),
         ]);
 
         $this->expectException(RequestException::class);

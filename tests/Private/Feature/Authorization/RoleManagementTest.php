@@ -62,7 +62,7 @@ class RoleManagementTest extends TenantTestCase
             [Permission::InvoicesView->value, Permission::InvoicesDownload->value],
             $role->permissions->pluck('name')->all(),
         );
-        $this->assertTrue(Activity::where('subject_type', Role::class)->where('event', 'permissions_attached')->exists());
+        $this->assertTrue(Activity::where('subject_type', (new Role)->getMorphClass())->where('event', 'permissions_attached')->exists());
     }
 
     public function test_store_rejects_unknown_permissions_and_duplicate_names(): void

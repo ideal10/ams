@@ -178,7 +178,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $eventsSecret = 'test_events_secret';
@@ -208,7 +208,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', 'correct-secret');
@@ -236,7 +236,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $eventsSecret = 'test_events_secret';
@@ -371,7 +371,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
@@ -403,7 +403,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $payment->updateStatus(TransactionStatus::PROCESSING);
@@ -425,7 +425,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'amount' => $amount,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
     }
 

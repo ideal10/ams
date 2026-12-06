@@ -288,7 +288,7 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertNotNull($ica->paid_at);
         $this->assertDatabaseHas('electronic_payments', [
             'service_transaction_id' => 'TICKET-ICA-001',
-            'payable_type' => IcaPayment::class,
+            'payable_type' => (new IcaPayment)->getMorphClass(),
             'payable_id' => $ica->id,
             'status' => TransactionStatus::SUCCEEDED->value,
         ]);

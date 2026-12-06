@@ -2,6 +2,7 @@
 
 namespace App\Private\Support\Audit;
 
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 
 /**
@@ -17,9 +18,10 @@ class ActivitySubjectLabel
             return null;
         }
 
-        $key = 'private.audit.subjects.'.Str::snake(class_basename($type));
+        $basename = class_basename(Relation::getMorphedModel($type) ?? $type);
+        $key = 'private.audit.subjects.'.Str::snake($basename);
         $label = __($key);
 
-        return $label === $key ? class_basename($type) : $label;
+        return $label === $key ? $basename : $label;
     }
 }

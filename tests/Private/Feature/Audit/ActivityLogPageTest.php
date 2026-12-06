@@ -45,7 +45,7 @@ class ActivityLogPageTest extends TenantTestCase
 
         Statute::create(['name' => 'Estatuto A', 'applies_from_year' => 2026]);
 
-        $this->get(route('private.audit.activity_log.index', ['event' => 'created', 'subject_type' => Statute::class]))
+        $this->get(route('private.audit.activity_log.index', ['event' => 'created', 'subject_type' => (new Statute)->getMorphClass()]))
             ->assertInertia(fn ($page) => $page->has('activities.data', 1));
 
         $this->get(route('private.audit.activity_log.index', ['event' => 'deleted']))

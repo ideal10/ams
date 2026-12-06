@@ -2327,7 +2327,7 @@ class MigrateDFU extends Command
                         $created = $this->createAssessmentsFromVigencias(
                             vigencias: $vigencias,
                             predioId: (int) ($liquidacion['predio_id'] ?? 0),
-                            assessableType: 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice',
+                            assessableType: 'invoice',
                             assessableId: $invoiceId,
                             createdAt: LegacyTimestamps::event($row->created_at, offsetHours: $offsetHours),
                         );
@@ -2342,7 +2342,7 @@ class MigrateDFU extends Command
                             // Load assessments as Eloquent models for the resolver
                             $eloquentAssessments = Assessment::query()
                                 ->whereIn('id', DB::table('property_tax_assessments_documents')
-                                    ->where('document_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice')
+                                    ->where('document_type', 'invoice')
                                     ->where('document_id', $invoiceId)
                                     ->select('assessment_id'))
                                 ->with('incentive_discount')
@@ -2751,7 +2751,7 @@ class MigrateDFU extends Command
         $unnumbered = [];
         $incomplete = [];
         $nextConsecutive = (int) DB::connection($this->src)->table('facturas_persuasivas')->max('consecutivo');
-        $persuasiveType = 'App\\Private\\Models\\Treasury\\PropertyTax\\PersuasiveInvoice';
+        $persuasiveType = 'persuasive_invoice';
 
         DB::connection($this->src)->table('facturas_persuasivas')->orderBy('id')->chunk($this->batchSize, function ($rows) use (&$count, &$noProperty, &$unnumbered, &$incomplete, &$nextConsecutive, $persuasiveType) {
             foreach ($rows as $row) {
@@ -2839,7 +2839,7 @@ class MigrateDFU extends Command
         $this->info('  → Migrating predial_transactions → electronic_payments...');
         $count = 0;
         $skipped = 0;
-        $invoiceType = 'App\\Private\\Models\\Treasury\\PropertyTax\\Invoice';
+        $invoiceType = 'invoice';
 
         DB::connection($this->src)
             ->table('predial_transactions')
@@ -2953,7 +2953,7 @@ class MigrateDFU extends Command
                         $created = $this->createAssessmentsFromVigencias(
                             vigencias: $stmtVigencias,
                             predioId: $stmtPredioId,
-                            assessableType: 'App\\Private\\Models\\Treasury\\PropertyTax\\AccountStatement',
+                            assessableType: 'account_statement',
                             assessableId: $stmtId,
                             createdAt: LegacyTimestamps::event($row->created_at),
                         );

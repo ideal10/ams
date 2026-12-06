@@ -14,6 +14,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Support\Collection;
 use Money\Money;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Shapes AMS property tax records into the JSON the Financiero bridge's read
@@ -150,7 +151,7 @@ class BridgePresenter
             'state' => $record->paid_at !== null ? 'paid' : ($record->settled_at !== null ? 'settled' : 'outstanding'),
             'paid_at' => $record->paid_at?->toDateTimeString(),
             'settled_at' => $record->settled_at?->toDateTimeString(),
-            'settled_by' => $record->settled_by_type === null ? null : class_basename($record->settled_by_type),
+            'settled_by' => $record->settled_by_type === null ? null : class_basename(Relation::getMorphedModel($record->settled_by_type) ?? $record->settled_by_type),
         ];
     }
 

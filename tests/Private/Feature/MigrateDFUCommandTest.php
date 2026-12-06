@@ -205,7 +205,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         // Each assessment is linked via the pivot
         $stmtId = DB::table('property_tax_account_statements')->value('id');
         $stmtAssessmentId = DB::table('property_tax_assessments_documents')
-            ->where('document_type', 'App\\Private\\Models\\Treasury\\PropertyTax\\AccountStatement')
+            ->where('document_type', 'account_statement')
             ->where('document_id', $stmtId)
             ->value('assessment_id');
         $this->assertNotNull($stmtAssessmentId, 'Account statement has no linked assessment');
@@ -2044,7 +2044,7 @@ class MigrateDFUCommandTest extends TenantTestCase
         $forgiveness = DB::table('property_tax_forgiveness')->first();
         $record = DB::table('property_records')->where('fiscal_year', 2026)->first();
         $this->assertNull($record->paid_at, 'v0.1 recorded the prescribed year as paid; it was settled, not paid');
-        $this->assertSame(Forgiveness::class, $record->settled_by_type);
+        $this->assertSame((new Forgiveness)->getMorphClass(), $record->settled_by_type);
         $this->assertSame($forgiveness->id, $record->settled_by_id);
         $this->assertNotNull($record->settled_at);
     }
@@ -2092,7 +2092,7 @@ class MigrateDFUCommandTest extends TenantTestCase
 
         $record = DB::table('property_records')->where('fiscal_year', 2026)->first();
         $this->assertNull($record->paid_at, 'legacy recorded the exonerated year as paid; it was settled, not paid');
-        $this->assertSame(Exemption::class, $record->settled_by_type);
+        $this->assertSame((new Exemption)->getMorphClass(), $record->settled_by_type);
         $this->assertSame($exemption->id, $record->settled_by_id);
         $this->assertSame([2026], Exemption::findOrFail($exemption->id)->years, 'imported rows have no assessments, so years come from the settled records');
         $this->assertSame(1, DB::table('dfu_migration_log')->where('entity', 'tesoexentos')->count(), 'the exento without a matching property is reported');

@@ -29,6 +29,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class PropertyMutationController extends Controller
 {
@@ -119,7 +120,7 @@ class PropertyMutationController extends Controller
                     'id' => $effect->id,
                     'action' => $effect->action->value,
                     'action_label' => $effect->action->label(),
-                    'subject' => __('private.audit.subjects.'.str(class_basename($effect->subject_type))->snake()),
+                    'subject' => __('private.audit.subjects.'.str(class_basename(Relation::getMorphedModel($effect->subject_type) ?? $effect->subject_type))->snake()),
                     'subject_id' => $effect->subject_id,
                     'from_record_id' => $effect->from_record_id,
                 ])->all(),

@@ -198,7 +198,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $request = Request::create('/webhook', 'POST', [
@@ -244,7 +244,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $request = Request::create('/webhook', 'POST', [
@@ -377,7 +377,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'amount' => 5000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
         $payment->setServiceTransactionId('TICKET-HOOK-001');
 
@@ -414,7 +414,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'amount' => 5000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $tenantId = tenant()->id;
@@ -451,7 +451,7 @@ class ElectronicPaymentTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $tenantId = tenant()->id;

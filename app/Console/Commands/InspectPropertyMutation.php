@@ -13,6 +13,7 @@ use App\Private\Services\Treasury\PropertyMutation\PropertyMutationIssueData;
 use App\Private\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use App\Private\Support\Money\MoneyFactory;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Read-only diagnostics for a property mutation: its lines, the stored
@@ -82,7 +83,7 @@ class InspectPropertyMutation extends Command
                     ['Id', 'Line', 'Action', 'Subject', 'From record'],
                     $effects->sortBy('id')->map(fn (PropertyMutationEffect $effect): array => [
                         $effect->id, $this->position($mutation, $effect->line_id), $effect->action->value,
-                        class_basename($effect->subject_type).' '.$effect->subject_id, $effect->from_record_id ?? '—',
+                        class_basename(Relation::getMorphedModel($effect->subject_type) ?? $effect->subject_type).' '.$effect->subject_id, $effect->from_record_id ?? '—',
                     ])->values()->all(),
                 );
             }

@@ -26,7 +26,7 @@ class ListUnpostedVouchersTest extends TenantTestCase
             'amount' => 1000,
             'currency' => 'COP',
             'payable_id' => $invoice->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
     }
 

@@ -130,7 +130,7 @@ class InvoicePendingOverlapTest extends TenantTestCase
             'amount' => 100,
             'currency' => 'COP',
             'payable_id' => $first->id,
-            'payable_type' => Invoice::class,
+            'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
         $this->expectException(PropertyTaxPendingInvoiceOverlapException::class);

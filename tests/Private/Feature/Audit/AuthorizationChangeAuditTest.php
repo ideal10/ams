@@ -37,8 +37,8 @@ class AuthorizationChangeAuditTest extends TenantTestCase
         $role->givePermissionTo(Permission::InvoicesView->value);
         $role->revokePermissionTo(Permission::InvoicesView->value);
 
-        $this->assertSame(1, Activity::where('subject_type', Role::class)->where('event', 'permissions_attached')->count());
-        $this->assertSame(1, Activity::where('subject_type', Role::class)->where('event', 'permissions_detached')->count());
+        $this->assertSame(1, Activity::where('subject_type', (new Role)->getMorphClass())->where('event', 'permissions_attached')->count());
+        $this->assertSame(1, Activity::where('subject_type', (new Role)->getMorphClass())->where('event', 'permissions_detached')->count());
     }
 
     public function test_role_rename_is_logged_through_the_model(): void
@@ -48,7 +48,7 @@ class AuthorizationChangeAuditTest extends TenantTestCase
 
         $role->update(['name' => 'billing_assistant']);
 
-        $activity = Activity::where('subject_type', Role::class)->where('event', 'updated')->firstOrFail();
+        $activity = Activity::where('subject_type', (new Role)->getMorphClass())->where('event', 'updated')->firstOrFail();
 
         $this->assertSame('billing_assistant', $activity->attribute_changes['attributes']['name']);
     }

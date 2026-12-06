@@ -25,7 +25,7 @@ class AuditTrailTest extends TenantTestCase
         $statute = Statute::create(['name' => 'Estatuto 2026', 'applies_from_year' => 2026]);
         $statute->update(['name' => 'Estatuto 2026 v2']);
 
-        $activity = Activity::where('subject_type', Statute::class)->where('event', 'updated')->firstOrFail();
+        $activity = Activity::where('subject_type', (new Statute)->getMorphClass())->where('event', 'updated')->firstOrFail();
 
         $this->assertSame($user->id, $activity->causer_id);
         $this->assertSame('treasury', $activity->log_name);
@@ -40,7 +40,7 @@ class AuditTrailTest extends TenantTestCase
         $rate = InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 3, 'late_rate' => 1, 'current_rate' => 1]);
         $rate->delete();
 
-        $events = Activity::where('subject_type', InterestRate::class)->pluck('event')->all();
+        $events = Activity::where('subject_type', (new InterestRate)->getMorphClass())->pluck('event')->all();
 
         $this->assertContains('created', $events);
         $this->assertContains('deleted', $events);
@@ -50,7 +50,7 @@ class AuditTrailTest extends TenantTestCase
     {
         $statute = Statute::create(['name' => 'Estatuto jobs', 'applies_from_year' => 2026]);
 
-        $activity = Activity::where('subject_type', Statute::class)->where('subject_id', $statute->id)->firstOrFail();
+        $activity = Activity::where('subject_type', (new Statute)->getMorphClass())->where('subject_id', $statute->id)->firstOrFail();
 
         $this->assertNull($activity->causer_id);
         $this->assertSame('system', $activity->properties['source']);
@@ -75,7 +75,7 @@ class AuditTrailTest extends TenantTestCase
         $target = PrivateUser::factory()->create();
         $target->update(['name' => 'Nuevo Nombre', 'password' => 'another-secret']);
 
-        $activity = Activity::where('subject_type', PrivateUser::class)
+        $activity = Activity::where('subject_type', (new PrivateUser)->getMorphClass())
             ->where('subject_id', $target->id)
             ->where('event', 'updated')
             ->firstOrFail();
@@ -94,7 +94,7 @@ class AuditTrailTest extends TenantTestCase
 
         $property->forceFill(['cadastral_code' => 'NEW-CODE'])->save();
 
-        $this->assertTrue(Activity::where('subject_type', $property::class)
+        $this->assertTrue(Activity::where('subject_type', $property->getMorphClass())
             ->where('event', 'updated')
             ->exists());
     }
@@ -123,7 +123,7 @@ class AuditTrailTest extends TenantTestCase
         $setting->update(['settings' => ['api_key' => 'rotated-secret', 'entity_code' => '1']]);
 
         $activity = DB::connection('mysql')->table('activity_log')
-            ->where('subject_type', ElectronicPaymentSetting::class)
+            ->where('subject_type', (new ElectronicPaymentSetting)->getMorphClass())
             ->where('event', 'updated')
             ->first();
 
@@ -153,7 +153,7 @@ class AuditTrailTest extends TenantTestCase
         // The command ends tenancy when it is done.
         tenancy()->initialize($this->tenant);
 
-        $activity = Activity::where('subject_type', Invoice::class)
+        $activity = Activity::where('subject_type', (new Invoice)->getMorphClass())
             ->where('subject_id', $invoice->id)
             ->where('event', 'deleted')
             ->firstOrFail();
@@ -168,7 +168,7 @@ class AuditTrailTest extends TenantTestCase
 
         app()->call([new GenerateMassPersuasiveInvoices($generation), 'handle']);
 
-        $summaries = Activity::where('subject_type', PersuasiveInvoiceGeneration::class)
+        $summaries = Activity::where('subject_type', (new PersuasiveInvoiceGeneration)->getMorphClass())
             ->where('subject_id', $generation->id)
             ->where('event', 'generated')
             ->get();

@@ -157,7 +157,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $this->assertNotNull($certificate->valid_until);
         $this->assertSame($this->user->id, $certificate->created_by);
 
-        $activity = Activity::where('subject_type', ClearanceCertificate::class)
+        $activity = Activity::where('subject_type', (new ClearanceCertificate)->getMorphClass())
             ->where('subject_id', $certificate->id)
             ->where('event', 'created')
             ->firstOrFail();

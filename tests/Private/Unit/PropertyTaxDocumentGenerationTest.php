@@ -496,7 +496,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
             [['due_date' => '2026-03-01', 'amount' => MoneyFactory::toDecimalString($total)]],
         );
 
-        $createdActivity = Activity::where('subject_type', Agreement::class)
+        $createdActivity = Activity::where('subject_type', (new Agreement)->getMorphClass())
             ->where('subject_id', $agreement->id)
             ->where('event', 'created')
             ->firstOrFail();
@@ -504,7 +504,7 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
 
         $agreement->annul();
 
-        $annulledActivity = Activity::where('subject_type', Agreement::class)
+        $annulledActivity = Activity::where('subject_type', (new Agreement)->getMorphClass())
             ->where('subject_id', $agreement->id)
             ->where('event', 'updated')
             ->firstOrFail();
