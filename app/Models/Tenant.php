@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDomains;
@@ -69,6 +70,37 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function entityRecord(): HasOne
     {
         return $this->hasOne(Entity::class);
+    }
+
+    /**
+     * Give the tenant its central entity, with both portals enabled, unless it
+     * already has one. Same rules as the backfill migration: the name comes
+     * from the tenant and the slug from its first subdomain (or its name).
+     */
+    public function provisionEntity(): Entity
+    {
+        if ($existing = $this->entityRecord()->first()) {
+            return $existing;
+        }
+
+        $domain = $this->domains()->orderBy('id')->value('domain');
+        $slug = Str::slug(Str::before((string) ($domain ?: $this->name), '.')) ?: 'entidad';
+        $candidate = $slug;
+
+        for ($suffix = 2; Entity::where('slug', $candidate)->exists(); $suffix++) {
+            $candidate = "{$slug}-{$suffix}";
+        }
+
+        $entity = $this->entityRecord()->create([
+            'name' => (string) $this->name,
+            'slug' => $candidate,
+            'is_active' => (bool) ($this->is_active ?? true),
+            'is_office_enabled' => true,
+            'is_counter_enabled' => true,
+        ]);
+        $this->setRelation('entityRecord', $entity);
+
+        return $entity;
     }
 
     public function electronicPaymentSettings(): HasMany

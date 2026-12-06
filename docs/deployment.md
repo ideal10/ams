@@ -418,9 +418,9 @@ After every production deploy:
 4. Start the **app** replicas and wait for `/up`.
 5. Create the admin user from an app node:
    `php artisan app:create-admin-user {name} {username} {password}`.
-6. Log in to Admin, create the first tenant and domain, then create its entity
-   at `/admin/entities` (linked to the tenant, active, with the Office and
-   Counter portals switched on; portal web routes answer 404 without it).
+6. Log in to Admin and create the first tenant and domain. Its entity is
+   created with it, active and with both portals on; adjust it at
+   `/admin/entities` (portal web routes answer 404 without an active entity).
 7. Verify tenant provisioning created the tenant database.
 8. Verify Office and Counter routes are accessible under the tenant subdomain.
 

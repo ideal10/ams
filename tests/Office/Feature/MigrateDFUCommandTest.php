@@ -670,6 +670,9 @@ class MigrateDFUCommandTest extends TenantTestCase
             $this->assertTrue(
                 $created->firstWhere('v0_1_id', $v1Ids['third'])->domains()->where('domain', 'third.dfu-central.test')->exists()
             );
+            $entity = $created->firstWhere('v0_1_id', $v1Ids['third'])->entityRecord;
+            $this->assertSame('third', $entity?->slug);
+            $this->assertTrue($entity->is_office_enabled && $entity->is_counter_enabled);
         } finally {
             tenancy()->end();
             foreach (Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get() as $tenant) {

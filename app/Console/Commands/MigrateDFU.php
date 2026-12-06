@@ -507,6 +507,8 @@ class MigrateDFU extends Command
                     foreach ($domains[$v1Tenant->id] ?? [] as $domain) {
                         $v2Tenant->domains()->firstOrCreate(['domain' => $domain->domain]);
                     }
+
+                    $v2Tenant->provisionEntity();
                 }
 
                 $this->migrateIntoTenant($v2Tenant, $v1Tenant->id, $tenantName);

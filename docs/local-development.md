@@ -242,8 +242,9 @@ The seeded Private user is `prueba` (funcionario@ams.com). Admin also creates
 tenants under its routes; creating one there runs the same tenancy events
 (database creation and migration).
 
-Each tenant needs an active entity with the Office and Counter portals
-switched on (`/admin/entities`); portal web routes answer 404 otherwise. Reach
+Each tenant gets its entity when it is created, active and with the Office
+and Counter portals on; check it at `/admin/entities` if portal routes answer
+404. Reach
 Counter (`/`) and Office (`/office/...`) on the tenant's subdomain
 (`http://test1.ams.localtest.me`), not on the central domain: the tenancy
 middleware is part of the behavior.

@@ -451,9 +451,8 @@ Con Sail, `docker/dev/bin/dev tenant municipio` hace lo mismo y además crea el
 tenant en Financiero y conecta su puente. Admin también puede crear tenants
 (**Tenants → Create**).
 
-Luego, en **Entidades** (`/admin/entities`), crea la entidad del tenant,
-actívala y habilita Office y Counter; sin eso las rutas web del tenant
-responden 404.
+Su entidad se crea automáticamente, activa y con Office y Counter
+habilitados; puedes ajustarla en **Entidades** (`/admin/entities`).
 
 Accede al portal Counter (ciudadanía) en **http://municipio.ams.localtest.me**
 (Sail) o en el subdominio de tu `APP_DOMAIN`, e inicia sesión en el portal

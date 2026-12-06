@@ -56,6 +56,8 @@ class TenantController extends Controller
             $tenant->createDomain($domain);
         }
 
+        $tenant->provisionEntity();
+
         $this->storeUploadedImages($request, $tenant);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant creado exitosamente']);

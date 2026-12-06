@@ -442,9 +442,8 @@ With Sail, `docker/dev/bin/dev tenant municipio` does the same and also creates
 the tenant in Financiero and wires their bridge. Admin can create tenants too
 (**Tenants → Create**).
 
-Then go to **Entidades → Create** (`/admin/entities`), link the entity to the
-tenant, keep it active, and switch on the Office and Counter portals (without an
-enabled entity the portal pages answer 404).
+The tenant's entity is created with it, active and with the Office and
+Counter portals on; adjust it under **Entidades** (`/admin/entities`).
 
 Access the Counter portal at **http://municipio.ams.localtest.me** (Sail) or on
 your `APP_DOMAIN`'s subdomain, and sign in to the Office portal at

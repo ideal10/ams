@@ -190,9 +190,9 @@ php artisan tenants:seed --tenants=test1    # usuarios de prueba y datos de pred
 
 El usuario de Office sembrado es `prueba` (funcionario@ams.com). Admin también
 crea tenants bajo sus rutas, con los mismos eventos de tenancy (creación y
-migración de la base). Cada tenant necesita una entidad activa con Office y
-Counter habilitados (`/admin/entities`); sin ella las rutas web de los portales
-responden 404. Office (funcionarios) vive en `/office/...` y Counter
+migración de la base). Cada tenant recibe su entidad al crearse, activa y con
+Office y Counter habilitados; si las rutas de los portales responden 404,
+revísala en `/admin/entities`. Office (funcionarios) vive en `/office/...` y Counter
 (ciudadanía) en `/`.
 
 **No probar rutas tenant solo en el dominio central.** El middleware de tenancy

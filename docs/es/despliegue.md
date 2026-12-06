@@ -385,9 +385,10 @@ Después de cada despliegue a producción:
 4. Iniciar las réplicas **app** y esperar a `/up`.
 5. Crear el usuario admin desde un nodo app:
    `php artisan app:create-admin-user {name} {username} {password}`.
-6. Iniciar sesión en Admin, crear el primer tenant y dominio, y luego su
-   entidad en `/admin/entities` con Office y Counter habilitados (sin entidad
-   activa, `EnsurePortalIsEnabled` responde 404 en las rutas web del tenant).
+6. Iniciar sesión en Admin y crear el primer tenant y dominio. Su entidad se
+   crea sola, activa y con Office y Counter habilitados; se ajusta en
+   `/admin/entities` (sin entidad activa, `EnsurePortalIsEnabled` responde 404
+   en las rutas web del tenant).
 7. Verificar que el aprovisionamiento del tenant creó la base de datos tenant.
 8. Verificar que las rutas de Office y Counter son accesibles bajo el subdominio tenant.
 
