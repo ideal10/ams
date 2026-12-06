@@ -1769,7 +1769,7 @@ class MigrateDFU extends Command
             ->value('id') ?? false;
 
         if ($this->superAdminRoleId === false) {
-            $this->addWarning('users', $userId, 'super_admin role not found in the tenant database; run private:sync-permissions');
+            $this->addWarning('users', $userId, 'super_admin role not found in the tenant database; run office:sync-permissions');
 
             return;
         }

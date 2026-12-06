@@ -231,8 +231,8 @@ guard (`OfficeUser` has `HasRoles` and `$guard_name = 'office'`).
 - `PermissionCatalogSynchronizer` mirrors the catalog into the tenant database.
   It is idempotent, never deletes and never overwrites permissions a tenant
   already edited on an existing role. The tenant migration runs it for new
-  tenants; run `php artisan private:sync-permissions` (or
-  `tenants:run private:sync-permissions`) after adding a permission or role.
+  tenants; run `php artisan office:sync-permissions` (or
+  `tenants:run office:sync-permissions`) after adding a permission or role.
 - Routes are protected by `AuthorizeRoutePermission` (on the `auth:office`
   group), which looks the route name up in `RoutePermissionMap` and denies any
   named route that is not mapped. **A new Office staff route must be added to
