@@ -19,6 +19,7 @@ use App\Counter\Models\CounterUser;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Enums\OfficeModule;
 use App\Models\ElectronicPaymentSetting;
 use App\Models\Entity;
 use App\Models\EntityLevel;
@@ -61,6 +62,7 @@ use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Pennant\Feature;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 
 class AppServiceProvider extends ServiceProvider
@@ -90,6 +92,10 @@ class AppServiceProvider extends ServiceProvider
         Model::preventSilentlyDiscardingAttributes(app()->isLocal() || app()->runningUnitTests());
 
         Relation::enforceMorphMap(self::morphMap());
+
+        foreach (OfficeModule::cases() as $module) {
+            Feature::define($module->featureName(), fn (mixed $scope): bool => true);
+        }
 
         InitializeTenancyByDomain::$onFail = function (\Exception $e) {
             return to_route('admin.welcome')->with('error', 'No tenant identified for the current domain, '.$e->getMessage());

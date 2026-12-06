@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Jobs\DeleteTenantStorage;
 use App\Models\Tenant;
+use Database\Factories\EntityFactory;
 use Database\Factories\TenantFactory;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +94,9 @@ class TenantTestCase extends TestCase
         $this->tenant->domains()->create([
             'domain' => 'testing',
         ]);
+
+        // Office and Counter only answer for an entity that enables them.
+        EntityFactory::new()->forTenant($this->tenant)->create(['slug' => 'testing']);
 
         tenancy()->initialize($this->tenant);
 

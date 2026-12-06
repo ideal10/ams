@@ -2,7 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\OfficeModule;
+use App\Enums\Portal;
+use App\Models\Entity;
 use App\Models\Tenant;
+use Laravel\Pennant\Feature;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -50,6 +54,36 @@ class HandleInertiaRequestsBase extends Middleware
 
                 return null;
             },
+
+            'entity' => fn (): ?array => $this->entityProps(),
         ]);
+    }
+
+    /**
+     * The current tenant's entity: identity, branding, the portals it serves
+     * and the Office modules it has active. Null outside a tenant.
+     *
+     * @return array{id: string, name: string, slug: string, branding: array<string, mixed>|null, portals: list<string>, modules: list<string>}|null
+     */
+    private function entityProps(): ?array
+    {
+        $entity = tenant() instanceof Tenant ? tenant()->entityRecord : null;
+
+        if (! $entity instanceof Entity) {
+            return null;
+        }
+
+        return [
+            'id' => $entity->id,
+            'name' => $entity->name,
+            'slug' => $entity->slug,
+            'branding' => $entity->branding,
+            'portals' => array_map(fn (Portal $portal): string => $portal->value, $entity->enabledPortals()),
+            'modules' => collect(OfficeModule::cases())
+                ->filter(fn (OfficeModule $module): bool => Feature::for($entity)->active($module->featureName()))
+                ->map(fn (OfficeModule $module): string => $module->value)
+                ->values()
+                ->all(),
+        ];
     }
 }

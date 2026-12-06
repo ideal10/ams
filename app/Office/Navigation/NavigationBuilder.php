@@ -5,6 +5,8 @@ namespace App\Office\Navigation;
 use App\Office\Authorization\RoutePermissionMap;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\Route;
+use App\Enums\OfficeModule;
+use Laravel\Pennant\Feature;
 
 /**
  * Builds the navigation the given user may see, ready to share with
@@ -159,7 +161,21 @@ class NavigationBuilder
 
     private function canOpen(Authorizable $user, NavigationModule $module): bool
     {
-        return Route::has($module->indexRoute) && $this->hasReachableLink($user, $module->items, $module->indexRoute);
+        return $this->isEnabledForEntity($module)
+            && Route::has($module->indexRoute)
+            && $this->hasReachableLink($user, $module->items, $module->indexRoute);
+    }
+
+    /**
+     * Modules listed in {@see OfficeModule} follow the current entity's
+     * Pennant flag; the rest (administration) are always enabled.
+     */
+    private function isEnabledForEntity(NavigationModule $module): bool
+    {
+        $officeModule = OfficeModule::tryFrom($module->key);
+        $entity = tenant()?->entityRecord;
+
+        return $officeModule === null || $entity === null || Feature::for($entity)->active($officeModule->featureName());
     }
 
     /**

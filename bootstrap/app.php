@@ -5,6 +5,7 @@ use App\Exceptions\TranslatableException;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
+use App\Http\Middleware\EnsurePortalIsEnabled;
 use App\Http\Middleware\RedactPiiOnCounterRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
@@ -83,6 +84,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'web',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
+            EnsurePortalIsEnabled::class.':office',
             OfficeHandleInertiaRequests::class,
         ]);
 
@@ -98,6 +100,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'web',
             'tenancy',
             PreventRequestsDuringMaintenance::class,
+            EnsurePortalIsEnabled::class.':counter',
             RedactPiiOnCounterRoutes::class,
             PublicHandleInertiaRequests::class,
         ]);

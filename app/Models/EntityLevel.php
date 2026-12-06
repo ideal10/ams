@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Stancl\Tenancy\Database\Concerns\CentralConnection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class EntityLevel extends Model
 {
-    use AuditsChanges, HasFactory;
+    use AuditsChanges, CentralConnection, HasFactory;
 
     protected $fillable = ['name', 'sort_order'];
 

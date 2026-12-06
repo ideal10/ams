@@ -7,7 +7,7 @@ use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 /**
  * The full staff navigation, one navbar per module, before it is filtered by
  * what the current user may reach. Item labels live in
- * `lang/es_CO/private.php` under `navigation.{key}`.
+ * `lang/es_CO/office.php` under `navigation.{key}`.
  */
 class OfficeNavigation
 {

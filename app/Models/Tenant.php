@@ -60,11 +60,13 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     }
 
     /**
-     * The central entity this tenant serves.
+     * The central entity this tenant serves. Not named `entity` because the
+     * tenant still has an `entity` column (its legal name), which would shadow
+     * the relation until feature/tenant-settings moves that column out.
      *
      * @return HasOne<Entity, $this>
      */
-    public function entity(): HasOne
+    public function entityRecord(): HasOne
     {
         return $this->hasOne(Entity::class);
     }
