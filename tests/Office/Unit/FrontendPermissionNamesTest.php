@@ -17,7 +17,7 @@ class FrontendPermissionNamesTest extends TestCase
     {
         $unknown = [];
 
-        foreach (Finder::create()->files()->in(base_path('resources/js/private'))->name('*.vue')->name('*.ts') as $file) {
+        foreach (Finder::create()->files()->in(base_path('resources/js/office'))->name('*.vue')->name('*.ts') as $file) {
             preg_match_all('/(?:\bpermission="|\bcan\(\'|\bcanAny\(\[\')([a-z_]+\.[a-z_]+\.[a-z_]+)[\'"]/', $file->getContents(), $matches);
 
             foreach ($matches[1] as $name) {
@@ -34,7 +34,7 @@ class FrontendPermissionNamesTest extends TestCase
     {
         $found = 0;
 
-        foreach (Finder::create()->files()->in(base_path('resources/js/private/pages'))->name('*.vue') as $file) {
+        foreach (Finder::create()->files()->in(base_path('resources/js/office/pages'))->name('*.vue') as $file) {
             $found += preg_match_all('/\bpermission="[a-z_]+\.[a-z_]+\.[a-z_]+"|\bcan\(\'[a-z_]+\.[a-z_]+\.[a-z_]+\'\)/', $file->getContents());
         }
 

@@ -9,7 +9,7 @@ use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
  * what the current user may reach. Item labels live in
  * `lang/es_CO/private.php` under `navigation.{key}`.
  */
-class PrivateNavigation
+class OfficeNavigation
 {
     /**
      * @return list<NavigationModule>

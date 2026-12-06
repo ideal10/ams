@@ -26,7 +26,7 @@ class NavigationBuilder
      */
     public function build(?Authorizable $user, ?string $routeName, ?array $modules = null): array
     {
-        $modules ??= PrivateNavigation::modules();
+        $modules ??= OfficeNavigation::modules();
 
         if ($user === null) {
             return ['module' => null, 'modules' => [], 'items' => []];
@@ -49,7 +49,7 @@ class NavigationBuilder
      */
     public function modules(Authorizable $user, ?array $modules = null): array
     {
-        return collect($modules ?? PrivateNavigation::modules())
+        return collect($modules ?? OfficeNavigation::modules())
             ->filter(fn (NavigationModule $module): bool => $this->canOpen($user, $module))
             ->map(fn (NavigationModule $module): array => $this->summary($module))
             ->values()
@@ -63,7 +63,7 @@ class NavigationBuilder
      */
     public function current(Authorizable $user, string $routeName, ?array $modules = null): ?NavigationModule
     {
-        foreach ($modules ?? PrivateNavigation::modules() as $module) {
+        foreach ($modules ?? OfficeNavigation::modules() as $module) {
             if ($module->owns($routeName)) {
                 return $this->canOpen($user, $module) ? $module : null;
             }
@@ -96,7 +96,7 @@ class NavigationBuilder
 
         $entries = [];
 
-        foreach (PrivateNavigation::modules() as $module) {
+        foreach (OfficeNavigation::modules() as $module) {
             if (! $this->canOpen($user, $module)) {
                 continue;
             }
@@ -129,7 +129,7 @@ class NavigationBuilder
      */
     public function canOpenModuleIndex(Authorizable $user, string $routeName): bool
     {
-        foreach (PrivateNavigation::modules() as $module) {
+        foreach (OfficeNavigation::modules() as $module) {
             if ($module->indexRoute === $routeName) {
                 return $this->canOpen($user, $module);
             }

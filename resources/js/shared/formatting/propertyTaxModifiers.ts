@@ -1,8 +1,8 @@
 import { formatCurrency } from '@/shared/formatting/numbers';
-import type { PropertyTaxConceptRateFilter } from '@/private/types/treasury/settings/PropertyTaxConceptRateFilter';
-import type { PropertyTaxConceptCap } from '@/private/types/treasury/settings/PropertyTaxConceptCap';
-import type { PropertyTaxConceptRate } from '@/private/types/treasury/settings/PropertyTaxConceptRate';
-import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
+import type { PropertyTaxConceptRateFilter } from '@/office/types/treasury/settings/PropertyTaxConceptRateFilter';
+import type { PropertyTaxConceptCap } from '@/office/types/treasury/settings/PropertyTaxConceptCap';
+import type { PropertyTaxConceptRate } from '@/office/types/treasury/settings/PropertyTaxConceptRate';
+import type { PropertyTaxAssessmentDetail } from '@/office/types/treasury/PropertyTaxAssessmentDetail';
 
 export const filterTypeLabels: Record<string, string> = {
     stratum_matches: 'Estrato coincide',

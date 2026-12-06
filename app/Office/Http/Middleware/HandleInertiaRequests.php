@@ -9,7 +9,7 @@ use Inertia\Inertia;
 
 class HandleInertiaRequests extends Middleware
 {
-    protected $rootView = 'private';
+    protected $rootView = 'office';
 
     protected string $flashPrefix = 'office.';
 

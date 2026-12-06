@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { usePermissions } from '@/office/composables/usePermissions';
+import { router } from '@inertiajs/vue3';
+import Layout from '@/office/layouts/PropertyTax.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
+import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import RowActions from '@/office/components/tables/RowActions.vue';
+import InlineToggle from '@/office/components/status/InlineToggle.vue';
+import { create, edit, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
+import type { EconomicDestination } from '@/office/types/treasury/settings/EconomicDestination';
+import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+
+defineProps<{ economicDestinations: LengthAwarePaginator<EconomicDestination> }>();
+
+const { can } = usePermissions();
+</script>
+
+<template>
+    <Layout title="Destinos Económicos">
+        <template #actions>
+            <ActionButtons :enable-create="can('treasury.economic_destinations.manage')" @create="router.get(create())"></ActionButtons>
+        </template>
+
+        <ResourceTable
+            :paginator="economicDestinations"
+            empty-title="No hay destinos económicos registrados."
+            empty-message="Crea un destino económico para clasificar los registros prediales."
+        >
+            <template #headers>
+                <th>Id</th>
+                <th>Nombre</th>
+                <th>Acciones</th>
+                <th>Estado</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="economicDestination in items" :key="economicDestination.id">
+                    <td class="text-center">{{ economicDestination.id }}</td>
+                    <td>{{ economicDestination.name }}</td>
+                    <RowActions permission="treasury.economic_destinations.manage" @edit="router.get(edit(economicDestination))"></RowActions>
+                    <InlineToggle
+                        permission="treasury.economic_destinations.manage"
+                        invert
+                        readonly
+                        v-model="economicDestination.is_trashed"
+                        @update:model-value="router.patch(trashedToggle(economicDestination))"
+                    ></InlineToggle>
+                </tr>
+            </template>
+        </ResourceTable>
+    </Layout>
+</template>

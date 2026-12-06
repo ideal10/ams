@@ -1,6 +1,6 @@
 import { formatFloat, formatUnit } from './numbers';
 import { rateSettingTypeLabels } from '@/shared/formatting/propertyTaxModifiers';
-import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
+import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 
 export function formatRateType(type: string): string {
     return rateSettingTypeLabels[type.toLowerCase()] ?? (type.charAt(0).toUpperCase() + type.slice(1));

@@ -1,0 +1,37 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import Layout from '@/office/layouts/PropertyTax.vue';
+import { index as propertyTypesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTypeController';
+import { index as interestRatesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/InterestRateController';
+import { index as interestDiscountsIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InterestDiscountController';
+import { index as incentiveDiscountsIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
+import { index as statutesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { index as conceptsIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
+</script>
+
+<template>
+    <Layout title="Impuesto Predial">
+        <div class="px-3">
+            <div class="list-group">
+                <Link class="list-group-item list-group-item-action" :href="propertyTypesIndex()">
+                    Tipos de predio
+                </Link>
+                <Link class="list-group-item list-group-item-action" :href="interestRatesIndex()">
+                    Tasas de interés
+                </Link>
+                <Link class="list-group-item list-group-item-action" :href="interestDiscountsIndex()">
+                    Descuentos de intereses
+                </Link>
+                <Link class="list-group-item list-group-item-action" :href="incentiveDiscountsIndex()">
+                    Descuentos incentivo
+                </Link>
+                <Link class="list-group-item list-group-item-action" :href="statutesIndex()">
+                    Estatutos prediales
+                </Link>
+                <Link class="list-group-item list-group-item-action" :href="conceptsIndex()">
+                    Tarifas prediales
+                </Link>
+            </div>
+        </div>
+    </Layout>
+</template>

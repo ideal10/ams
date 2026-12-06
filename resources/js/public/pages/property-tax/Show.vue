@@ -17,13 +17,13 @@ import { initiate } from '@/actions/App/Public/Http/Controllers/Page/ElectronicP
 import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/shared/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/shared/formatting/propertyTaxModifiers';
-import type { Property } from '@/private/types/treasury/Property';
-import type { PropertyRecord } from '@/private/types/treasury/PropertyRecord';
+import type { Property } from '@/office/types/treasury/Property';
+import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
-import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
-import type { PropertyTaxAssessmentDetail } from '@/private/types/treasury/PropertyTaxAssessmentDetail';
-import type { PropertyTaxInvoice } from '@/private/types/treasury/PropertyTaxInvoice';
-import type { PropertyTaxAccountStatement } from '@/private/types/treasury/PropertyTaxAccountStatement';
+import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
+import type { PropertyTaxAssessmentDetail } from '@/office/types/treasury/PropertyTaxAssessmentDetail';
+import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
+import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 
 type PaymentService = { type: string };
 type PaymentInitiateResponse = { payment_url: string };

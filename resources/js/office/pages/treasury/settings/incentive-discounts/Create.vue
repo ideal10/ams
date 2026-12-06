@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3';
+import FormPage from '@/office/components/forms/FormPage.vue';
+import PropertyTax from '@/office/layouts/PropertyTax.vue';
+import FormSection from '@/office/components/forms/FormSection.vue';
+import FormField from '@/office/components/forms/FormField.vue';
+import NumberInput from '@/office/components/forms/inputs/NumberInput.vue';
+import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
+
+const form = useForm({
+    value: null as number | null,
+    applies_from_year: null as number | null,
+    applies_to_year: null as number | null,
+    applies_from_month: null as number | null,
+    applies_to_month: null as number | null,
+});
+</script>
+
+<template>
+    <FormPage :layout="PropertyTax" title="Crear Descuento Incentivo" :form="form" @submit="form.post(store())">
+        <FormSection>
+            <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
+                <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>
+            </FormField>
+            <FormField id="applies-from-year" label="Vigencia inicial (año)" :error="form.errors.applies_from_year" required>
+                <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-year" label="Vigencia final (año)" :error="form.errors.applies_to_year">
+                <NumberInput id="applies-to-year" v-model="form.applies_to_year" :min="2000" :max="2100"></NumberInput>
+            </FormField>
+            <FormField id="applies-from-month" label="Mes desde" :error="form.errors.applies_from_month" required>
+                <NumberInput id="applies-from-month" v-model="form.applies_from_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+            <FormField id="applies-to-month" label="Mes hasta" :error="form.errors.applies_to_month" required>
+                <NumberInput id="applies-to-month" v-model="form.applies_to_month" :min="1" :max="12"></NumberInput>
+            </FormField>
+        </FormSection>
+    </FormPage>
+</template>

@@ -72,7 +72,7 @@ return [
         'paths' => [
 
             resource_path('js/pages'),
-            resource_path('js/private/pages'),
+            resource_path('js/office/pages'),
             resource_path('js/public/pages'),
 
         ],

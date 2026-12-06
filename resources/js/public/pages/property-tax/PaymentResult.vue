@@ -10,7 +10,7 @@ import DetailList from '@/public/components/DetailList.vue';
 import DetailItem from '@/public/components/DetailItem.vue';
 import { show } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { formatCurrency, formatTimestamp } from '@/public/formatting';
-import type { Property } from '@/private/types/treasury/Property';
+import type { Property } from '@/office/types/treasury/Property';
 
 type PaymentStatus = 'processing' | 'succeeded' | 'declined' | 'error';
 

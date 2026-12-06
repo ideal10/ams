@@ -24,8 +24,8 @@ export default defineConfig({
             input: [
                 'resources/css/admin.scss',
                 'resources/js/admin.ts',
-                'resources/css/private.scss',
-                'resources/js/private.ts',
+                'resources/css/office.scss',
+                'resources/js/office.ts',
                 'resources/css/public.scss',
                 'resources/js/public.ts',
             ],

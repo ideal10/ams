@@ -1,0 +1,935 @@
+@import './shared.scss';
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+#office-app {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+
+    --priv-emerald-50:  #ecfdf5;
+    --priv-emerald-100: #d1fae5;
+    --priv-emerald-200: #a7f3d0;
+    --priv-emerald-300: #6ee7b7;
+    --priv-emerald-500: #10b981;
+    --priv-emerald-600: #059669;
+    --priv-emerald-700: #047857;
+    --priv-emerald-800: #065f46;
+
+    --priv-slate-50:  #f8fafc;
+    --priv-slate-100: #f1f5f9;
+    --priv-slate-200: #e2e8f0;
+    --priv-slate-300: #cbd5e1;
+    --priv-slate-400: #94a3b8;
+    --priv-slate-500: #64748b;
+    --priv-slate-600: #475569;
+    --priv-slate-700: #334155;
+    --priv-slate-800: #1e293b;
+    --priv-slate-900: #0f172a;
+
+    --priv-surface: #ffffff;
+    --priv-canvas: #f1f5f9;
+    --priv-border: #dde2ea;
+
+    --priv-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --priv-shadow-md: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    --priv-shadow-emerald: 0 4px 10px -4px rgba(5, 150, 105, 0.4);
+
+    background-color: var(--priv-canvas);
+
+    h1, h2, h3, h4, h5, h6 {
+        color: var(--priv-slate-900);
+    }
+
+    // Cards
+    .card-pub {
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        border-radius: 12px;
+        padding: 1.1rem 1.25rem;
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    .card-pub-header {
+        margin: -1.1rem -1.25rem 1rem;
+        padding: 0.75rem 1.25rem;
+        border-bottom: 1px solid var(--priv-border);
+        background: linear-gradient(180deg, var(--priv-slate-50) 0%, var(--priv-surface) 100%);
+        border-radius: 12px 12px 0 0;
+    }
+
+    .card-pub-interactive {
+        cursor: pointer;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .card-pub-interactive:hover {
+        border-color: var(--priv-emerald-200);
+        box-shadow: var(--priv-shadow-md);
+    }
+
+    // Typography
+    .heading-page {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .heading-section {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .heading-card {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        margin: 0;
+    }
+
+    .lead-priv {
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--priv-slate-600);
+        margin: 0;
+    }
+
+    .page-eyebrow {
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--priv-emerald-700);
+        margin-bottom: 0.2rem;
+    }
+
+    .field-label {
+        display: block;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--priv-slate-700);
+        margin-bottom: 0.3rem;
+    }
+
+    .text-muted-priv {
+        color: var(--priv-slate-500) !important;
+    }
+
+    .text-accent-priv {
+        color: var(--priv-emerald-700) !important;
+    }
+
+    // Forms — reuse public's focus ring, tighter padding
+    .form-control,
+    .form-select {
+        border-color: var(--priv-border);
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: var(--priv-emerald-500);
+        box-shadow: 0 0 0 0.15rem rgba(5, 150, 105, 0.16);
+    }
+
+    // Badges
+    .badge-emerald {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background-color: var(--priv-emerald-50);
+        color: var(--priv-emerald-800);
+        border: 1px solid var(--priv-emerald-200);
+        border-radius: 999px;
+        padding: 0.15rem 0.55rem;
+        font-size: 0.74rem;
+        font-weight: 600;
+    }
+
+    .badge-emerald .dot {
+        width: 0.4rem;
+        height: 0.4rem;
+        border-radius: 999px;
+        background-color: var(--priv-emerald-500);
+    }
+
+    .badge-neutral {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background-color: var(--priv-slate-100);
+        color: var(--priv-slate-700);
+        border: 1px solid var(--priv-border);
+        border-radius: 999px;
+        padding: 0.15rem 0.55rem;
+        font-size: 0.74rem;
+        font-weight: 500;
+    }
+
+    // Tables — same wrapper/header treatment as public, tighter row padding
+    .table-pub-wrapper {
+        border: 1px solid var(--priv-border);
+        border-radius: 12px;
+        overflow: hidden;
+        background-color: var(--priv-surface);
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    // The wrapper already draws the border; don't stack the legacy .table-responsive frame on it
+    .table-pub-wrapper .table-responsive {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .table-pub {
+        margin-bottom: 0;
+        font-size: 0.85rem;
+    }
+
+    .table-pub thead th {
+        background-color: var(--priv-slate-50);
+        color: var(--priv-slate-600);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.045em;
+        border-bottom: 1px solid var(--priv-border);
+        padding: 0.5rem 0.7rem;
+        white-space: nowrap;
+    }
+
+    .table-pub tbody td {
+        border-top: 1px solid var(--priv-slate-100);
+        padding: 0.5rem 0.7rem;
+        vertical-align: middle;
+        color: var(--priv-slate-900);
+    }
+
+    .table-pub.table-hover tbody tr:hover td {
+        background-color: var(--priv-emerald-50);
+    }
+
+    .table-pub tbody tr.table-pub-row-detail td {
+        color: var(--priv-slate-500);
+        font-size: 0.8em;
+        padding-top: 0.3rem;
+        padding-bottom: 0.3rem;
+    }
+
+    .table-pub .total-cell {
+        color: var(--priv-emerald-700);
+        font-weight: 700;
+    }
+
+    // Pagination
+    .pagination-priv .page-link {
+        color: var(--priv-slate-700);
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        margin: 0 0.15rem;
+        border-radius: 7px !important;
+        font-weight: 500;
+        font-size: 0.8rem;
+        padding: 0.3rem 0.7rem;
+    }
+
+    .pagination-priv .page-item.active .page-link {
+        background-color: var(--priv-emerald-600);
+        border-color: var(--priv-emerald-600);
+        color: #ffffff;
+    }
+
+    .pagination-priv .page-item.disabled .page-link {
+        color: var(--priv-slate-400);
+    }
+
+    // Inline tabs — underlined, mirrors public's .nav-pills-pub
+    .nav-tabs-priv {
+        border-bottom: 1px solid var(--priv-border);
+        gap: 0;
+    }
+
+    .nav-tabs-priv .nav-link {
+        color: var(--priv-slate-600);
+        border: none;
+        border-radius: 0;
+        padding: 0.45rem 0.9rem;
+        font-weight: 500;
+        font-size: 0.85rem;
+        background-color: transparent;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+    }
+
+    .nav-tabs-priv .nav-link:hover {
+        color: var(--priv-emerald-700);
+    }
+
+    .nav-tabs-priv .nav-link.active {
+        background-color: transparent;
+        color: var(--priv-emerald-700);
+        border-bottom-color: var(--priv-emerald-600);
+        font-weight: 600;
+    }
+
+    // ---------------------------------------------------------------------
+    // Global cascade: reskin the raw Bootstrap primitives every Office page
+    // already uses (card, table, badge, alert, buttons other than the
+    // .btn-action toolbar, pagination, nav-tabs, dropdowns, list-group,
+    // form controls) so the design applies app-wide without rewriting every
+    // page's markup. Anything using the explicit `-pub`-derived classes
+    // above (.card-pub, .table-pub, .nav-tabs-priv…) still takes priority
+    // where a page has been fully ported.
+    // ---------------------------------------------------------------------
+
+    .card {
+        border-color: var(--priv-border);
+        border-radius: 12px;
+        box-shadow: var(--priv-shadow-sm);
+        background-color: var(--priv-surface);
+    }
+
+    .card-header {
+        background: linear-gradient(180deg, var(--priv-slate-50) 0%, var(--priv-surface) 100%);
+        border-bottom-color: var(--priv-border);
+        border-radius: 12px 12px 0 0 !important;
+    }
+
+    // Legacy shared <Table> component (class table-blue) + any raw `.table`
+    .table-responsive {
+        border: 1px solid var(--priv-border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--priv-shadow-sm);
+    }
+
+    table.table-blue,
+    table.table:not(.table-pub) {
+        --bs-table-bg: transparent;
+        font-size: 0.85rem;
+        margin-bottom: 0;
+    }
+
+    table.table-blue thead,
+    table.table:not(.table-pub) thead {
+        --bs-table-bg: var(--priv-slate-50) !important;
+    }
+
+    table.table-blue thead th,
+    table.table:not(.table-pub) thead th {
+        color: var(--priv-slate-600);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid var(--priv-border);
+        padding: 0.5rem 0.7rem;
+    }
+
+    table.table-blue td,
+    table.table:not(.table-pub) td {
+        padding: 0.5rem 0.7rem;
+        vertical-align: middle;
+    }
+
+    table.table-blue.table-hover tbody tr:hover td,
+    table.table:not(.table-pub).table-hover tbody tr:hover td {
+        --bs-table-hover-bg: var(--priv-emerald-50);
+    }
+
+    // Badges — soften bootstrap's solid variants into pill tints
+    .badge {
+        border-radius: 999px;
+        font-weight: 600;
+        padding: 0.25em 0.65em;
+    }
+
+    .badge.text-bg-success, .badge.bg-success {
+        background-color: var(--priv-emerald-50) !important;
+        color: var(--priv-emerald-800) !important;
+        border: 1px solid var(--priv-emerald-200);
+    }
+
+    .badge.text-bg-secondary, .badge.bg-secondary {
+        background-color: var(--priv-slate-100) !important;
+        color: var(--priv-slate-700) !important;
+        border: 1px solid var(--priv-border);
+    }
+
+    .badge.text-bg-danger, .badge.bg-danger {
+        background-color: #fef2f2 !important;
+        color: #b91c1c !important;
+        border: 1px solid #fecaca;
+    }
+
+    .badge.text-bg-warning, .badge.bg-warning {
+        background-color: #fffbeb !important;
+        color: #b45309 !important;
+        border: 1px solid #fde68a;
+    }
+
+    .badge.text-bg-primary, .badge.bg-primary {
+        background-color: #eff6ff !important;
+        color: #1d4ed8 !important;
+        border: 1px solid #bfdbfe;
+    }
+
+    // Buttons — every variant except the toolbar's .btn-action, which is
+    // explicitly left untouched (ActionButtons.vue and FormPage.vue both
+    // use it).
+    .btn:not(.btn-action) {
+        border-radius: 8px;
+        font-weight: 500;
+        font-size: 0.875rem;
+    }
+
+    .btn-outline-secondary:not(.btn-action) {
+        --bs-btn-color: var(--priv-slate-700);
+        --bs-btn-border-color: var(--priv-border);
+        --bs-btn-hover-color: var(--priv-slate-900);
+        --bs-btn-hover-bg: var(--priv-slate-50);
+        --bs-btn-hover-border-color: var(--priv-slate-400);
+    }
+
+    .btn-primary:not(.btn-action) {
+        --bs-btn-color: #fff;
+        --bs-btn-bg: var(--priv-emerald-600);
+        --bs-btn-border-color: var(--priv-emerald-600);
+        --bs-btn-hover-bg: var(--priv-emerald-700);
+        --bs-btn-hover-border-color: var(--priv-emerald-700);
+        --bs-btn-active-bg: var(--priv-emerald-800);
+        --bs-btn-active-border-color: var(--priv-emerald-800);
+    }
+
+    .btn-outline-primary:not(.btn-action) {
+        --bs-btn-color: var(--priv-emerald-700);
+        --bs-btn-border-color: var(--priv-emerald-200);
+        --bs-btn-hover-color: #fff;
+        --bs-btn-hover-bg: var(--priv-emerald-600);
+        --bs-btn-hover-border-color: var(--priv-emerald-600);
+    }
+
+    .btn-outline-danger:not(.btn-action),
+    .btn-danger:not(.btn-action) {
+        border-radius: 7px;
+    }
+
+    // Dropdowns
+    .dropdown-menu {
+        border-color: var(--priv-border);
+        border-radius: 10px;
+        box-shadow: var(--priv-shadow-md);
+        padding: 0.4rem;
+    }
+
+    .dropdown-item {
+        border-radius: 6px;
+        font-size: 0.875rem;
+        padding: 0.4rem 0.6rem;
+    }
+
+    .dropdown-item:hover, .dropdown-item:focus {
+        background-color: var(--priv-emerald-50);
+        color: var(--priv-emerald-800);
+    }
+
+    // Pagination (applies globally, no wrapper class required)
+    .pagination .page-link {
+        color: var(--priv-slate-700);
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        margin: 0 0.15rem;
+        border-radius: 7px !important;
+        font-weight: 500;
+        font-size: 0.8rem;
+        padding: 0.3rem 0.7rem;
+    }
+
+    .pagination .page-item.active .page-link {
+        background-color: var(--priv-emerald-600);
+        border-color: var(--priv-emerald-600);
+        color: #ffffff;
+    }
+
+    .pagination .page-item.disabled .page-link {
+        color: var(--priv-slate-400);
+    }
+
+    // Nav tabs (raw bootstrap `.nav-tabs`, not the explicit `-priv` variant)
+    .nav-tabs {
+        border-bottom-color: var(--priv-border);
+    }
+
+    .nav-tabs .nav-link {
+        color: var(--priv-slate-600);
+        border: none;
+        border-bottom: 2px solid transparent;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+
+    .nav-tabs .nav-link:hover {
+        color: var(--priv-emerald-700);
+        border-color: transparent;
+    }
+
+    .nav-tabs .nav-link.active {
+        background-color: transparent;
+        color: var(--priv-emerald-700);
+        border-color: transparent transparent var(--priv-emerald-600);
+        font-weight: 600;
+    }
+
+    // List groups (e.g. treasury module nav)
+    .list-group-item {
+        border-color: var(--priv-border);
+    }
+
+    .list-group-item-action:hover {
+        background-color: var(--priv-emerald-50);
+        color: var(--priv-emerald-800);
+    }
+
+    // Form checks (toggles, checkboxes) — emerald accent
+    .form-check-input:checked {
+        background-color: var(--priv-emerald-600);
+        border-color: var(--priv-emerald-600);
+    }
+
+    .form-check-input:focus {
+        border-color: var(--priv-emerald-500);
+        box-shadow: 0 0 0 0.15rem rgba(5, 150, 105, 0.16);
+    }
+
+    .input-group-text {
+        background-color: var(--priv-slate-50);
+        border-color: var(--priv-border);
+        color: var(--priv-slate-600);
+    }
+
+    // Action buttons ribbon (layout section above content)
+    #actions {
+        background-color: var(--priv-surface);
+        border-bottom: 1px solid var(--priv-border);
+    }
+
+    // Filter/toolbar bar
+    .page-toolbar {
+        background-color: var(--priv-surface);
+        border: 1px solid var(--priv-border);
+        border-radius: 12px;
+        box-shadow: var(--priv-shadow-sm);
+        margin-bottom: 0.9rem;
+    }
+
+    // Empty/loading state panels
+    .border.rounded.bg-light-subtle {
+        border-color: var(--priv-border) !important;
+        border-radius: 12px !important;
+        background-color: var(--priv-slate-50) !important;
+    }
+
+    // Alert styling
+    .alert {
+        border-radius: 10px;
+        font-size: 0.875rem;
+    }
+
+    // Navbar — light/emerald bar replacing Bootstrap dark navbar
+    .priv-navbar {
+        background-color: rgba(255, 255, 255, 0.92);
+        backdrop-filter: saturate(140%) blur(8px);
+        -webkit-backdrop-filter: saturate(140%) blur(8px);
+        border-bottom: 1px solid var(--priv-slate-200);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0 1.25rem;
+        min-height: 3.25rem;
+    }
+
+    .priv-navbar__left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .priv-navbar__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        flex-shrink: 0;
+        text-decoration: none;
+    }
+
+    .priv-navbar__mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--priv-emerald-500), var(--priv-emerald-700));
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.875rem;
+        letter-spacing: 0.02em;
+        flex-shrink: 0;
+    }
+
+    .priv-navbar__name {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--priv-slate-900);
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+    }
+
+    // The bar never wraps nor pushes the page wider: items that do not fit go
+    // into "Más" (useNavOverflow), and until that is measured the area clips.
+    .priv-navbar__nav-area {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+    }
+
+    .priv-navbar__nav {
+        display: flex;
+        align-items: center;
+        gap: 0.15rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .priv-navbar__nav--measure {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: max-content;
+        overflow: visible;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .priv-nav-overflow {
+        max-height: min(70vh, 32rem);
+        overflow-y: auto;
+    }
+
+    .priv-navbar__modules {
+        flex-shrink: 0;
+    }
+
+    .priv-navbar__module-toggle {
+        font-weight: 600;
+        color: var(--priv-slate-800);
+        max-width: 14rem;
+
+        .priv-navbar__module-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .priv-navbar__search-kbd {
+        font-size: 0.7rem;
+        padding: 0.1rem 0.35rem;
+        color: var(--priv-slate-500);
+        background-color: var(--priv-slate-100);
+        border: 1px solid var(--priv-slate-200);
+    }
+
+    @media (max-width: 991.98px) {
+        .priv-navbar__search-kbd,
+        .priv-navbar__user {
+            display: none;
+        }
+    }
+
+    .priv-navbar__logout-icon {
+        display: none;
+    }
+
+    @media (max-width: 767.98px) {
+        .priv-navbar {
+            padding: 0 0.75rem;
+            gap: 0.5rem;
+        }
+
+        .priv-navbar__left {
+            gap: 0.5rem;
+        }
+
+        .priv-navbar__name,
+        .priv-navbar__search-label,
+        .priv-navbar__module-label,
+        .priv-navbar__logout-label {
+            display: none;
+        }
+
+        .priv-navbar__logout-icon {
+            display: inline;
+        }
+    }
+
+    // Inside the Financiero iframe: no brand, user area or module switcher,
+    // and a shorter bar.
+    .priv-navbar--compact {
+        min-height: 2.5rem;
+        padding: 0 0.6rem;
+        gap: 0.5rem;
+
+        .priv-nav-btn,
+        .priv-nav-link {
+            font-size: 0.8125rem;
+            padding: 0.3rem 0.5rem;
+        }
+    }
+
+    .priv-nav-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: none;
+        border: none;
+        color: var(--priv-slate-600);
+        font-size: 0.875rem;
+        font-weight: 500;
+        padding: 0.4rem 0.65rem;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: color 0.12s ease, background-color 0.12s ease;
+        white-space: nowrap;
+
+        &:hover, &.show, &.active {
+            color: var(--priv-emerald-700);
+            background-color: var(--priv-emerald-50);
+        }
+
+        &::after {
+            content: '';
+            display: inline-block;
+            width: 0;
+            height: 0;
+            border-left: 0.27em solid transparent;
+            border-right: 0.27em solid transparent;
+            border-top: 0.3em solid currentColor;
+            margin-left: 0.15rem;
+        }
+    }
+
+    .priv-nav-link {
+        display: inline-flex;
+        align-items: center;
+        background: none;
+        border: none;
+        color: var(--priv-slate-600);
+        font-size: 0.875rem;
+        font-weight: 500;
+        padding: 0.4rem 0.65rem;
+        border-radius: 6px;
+        cursor: pointer;
+        text-decoration: none;
+        transition: color 0.12s ease, background-color 0.12s ease;
+        white-space: nowrap;
+
+        &:hover, &.active {
+            color: var(--priv-emerald-700);
+            background-color: var(--priv-emerald-50);
+        }
+    }
+
+    .priv-navbar__right {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-shrink: 0;
+    }
+
+    .priv-navbar__user {
+        font-size: 0.8125rem;
+        color: var(--priv-slate-500);
+        white-space: nowrap;
+    }
+
+    .priv-nav-section-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--priv-slate-500);
+        margin-bottom: 0.35rem;
+        display: block;
+    }
+
+    // Utility: status dot indicators
+    .status-dot {
+        display: inline-block;
+        width: 1rem;
+        height: 1rem;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    .status-dot--sm {
+        display: inline-block;
+        width: 0.75rem;
+        height: 0.75rem;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    .status-dot--xs {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    // Utility: extra-small badge
+    .badge-xs {
+        font-size: 0.7rem;
+        padding: 0.1rem 0.45rem;
+        line-height: 1.4;
+    }
+
+    // Utility: search input with icon
+    .priv-search-wrap {
+        position: relative;
+
+        .priv-search-icon {
+            position: absolute;
+            left: 0.7rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--priv-slate-400);
+            pointer-events: none;
+            font-size: 0.875rem;
+        }
+
+        .form-control {
+            padding-left: 2.1rem;
+        }
+    }
+
+    // Component: InfoCard internal classes
+    .info-card__head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.75rem;
+        border-bottom: 1px solid var(--priv-slate-100);
+    }
+
+    .info-card__icon {
+        font-size: 1rem;
+        color: var(--priv-emerald-700);
+        flex-shrink: 0;
+    }
+
+    // Component: PropertyResultCard internal classes
+    .priv-card-meta {
+        font-size: 0.8125rem;
+        color: var(--priv-slate-500);
+    }
+
+    .priv-card-footer {
+        font-size: 0.8125rem;
+        color: var(--priv-slate-500);
+        padding-top: 0.6rem;
+        margin-top: 0.5rem;
+        border-top: 1px solid var(--priv-slate-100);
+    }
+
+    // Clickable card header toggle
+    .card-header-toggle {
+        cursor: pointer;
+        user-select: none;
+    }
+}
+
+// Utility: cap/rate tooltip popover panel. Unscoped (not nested inside
+// #office-app) because <Teleport to="body"> moves it OUT of #office-app —
+// a scoped selector or var(--priv-*) custom properties (only defined on
+// #office-app) would silently fail to apply to the teleported element,
+// leaving it unpositioned (renders in normal flow at the bottom of the page).
+.priv-cap-tooltip {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    max-width: 260px;
+    font-size: 0.875rem;
+    background-color: #ffffff;
+    border: 1px solid #dde2ea;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    padding: 0.7rem 0.85rem;
+    color: #1e293b;
+
+    // .text-muted-priv is itself scoped to #office-app, so it wouldn't
+    // apply here either — same fix as above, kept local to this component.
+    .text-muted-priv {
+        color: #64748b !important;
+    }
+}
+
+#office-app {
+    .org-title {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100% !important;
+        margin: 0 0 1rem !important;
+        padding: 0.55rem 1rem !important;
+        background-color: transparent !important;
+        border-bottom: 1px solid var(--priv-border);
+        color: var(--priv-slate-900) !important;
+        font-size: 1.25rem !important;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+
+    .org-title::before {
+        content: '';
+        width: 0.32rem;
+        height: 1.15rem;
+        border-radius: 999px;
+        background: linear-gradient(180deg, var(--priv-emerald-500), var(--priv-emerald-700));
+        flex-shrink: 0;
+    }
+
+    .org-title-sm {
+        display: block;
+        width: 100% !important;
+        margin: 0 0 0.6rem !important;
+        padding: 0 !important;
+        background-color: transparent !important;
+        color: var(--priv-slate-500) !important;
+        font-size: 0.72rem !important;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+}

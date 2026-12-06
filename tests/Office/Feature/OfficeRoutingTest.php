@@ -127,7 +127,7 @@ class OfficeRoutingTest extends TestCase
         ];
 
         foreach ($pages as $page) {
-            $this->assertFileExists(resource_path("js/private/pages/{$page}.vue"));
+            $this->assertFileExists(resource_path("js/office/pages/{$page}.vue"));
         }
     }
 
