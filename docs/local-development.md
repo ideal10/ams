@@ -239,9 +239,11 @@ php artisan tenants:seed --tenants=test1    # test users and property tax data
 ```
 
 `tenants:create` also gives the tenant its entity, like Admin does. The seeded
-Office user is `prueba` (funcionario@ams.com). Admin also creates
-tenants under its routes; creating one there runs the same tenancy events
-(database creation and migration).
+Office user is `prueba` (funcionario@ams.com). In Admin, the entity wizard
+(**Entidades → Crear entidad**, `/admin/entities/create`) creates an entity
+together with a new tenant and its subdomain, and **Tenants → Create** still
+creates a bare tenant; both run the same tenancy events (database creation and
+migration).
 
 Each tenant gets its entity when it is created, active and with the Office
 and Counter portals on; check it at `/admin/entities` if portal routes answer

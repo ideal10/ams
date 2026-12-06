@@ -439,8 +439,9 @@ php artisan tenants:seed --tenants=municipio   # optional test data
 ```
 
 With Sail, `docker/dev/bin/dev tenant municipio` does the same and also creates
-the tenant in Financiero and wires their bridge. Admin can create tenants too
-(**Tenants → Create**).
+the tenant in Financiero and wires their bridge. In Admin, the entity wizard
+(**Entidades → Crear entidad**) creates an entity with a new tenant step by
+step, and **Tenants → Create** still creates a bare tenant.
 
 The tenant's entity is created with it, active and with the Office and
 Counter portals on; adjust it under **Entidades** (`/admin/entities`).

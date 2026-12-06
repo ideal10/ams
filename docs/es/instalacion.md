@@ -448,8 +448,9 @@ php artisan tenants:seed --tenants=municipio   # datos de prueba, opcional
 ```
 
 Con Sail, `docker/dev/bin/dev tenant municipio` hace lo mismo y además crea el
-tenant en Financiero y conecta su puente. Admin también puede crear tenants
-(**Tenants → Create**).
+tenant en Financiero y conecta su puente. En Admin, el asistente de entidades
+(**Entidades → Crear entidad**) crea una entidad con un tenant nuevo paso a
+paso, y **Tenants → Create** sigue creando un tenant solo.
 
 Su entidad se crea automáticamente, activa y con Office y Counter
 habilitados; puedes ajustarla en **Entidades** (`/admin/entities`).

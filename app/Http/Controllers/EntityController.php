@@ -10,6 +10,7 @@ use App\Models\EntityLevel;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,19 +39,37 @@ class EntityController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Index', ['entities' => $entities]);
     }
 
-    public function create(): Response
+    /**
+     * The creation wizard. `domainSuffix` is the host tenant subdomains hang from.
+     */
+    public function create(Request $request): Response
     {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create', $this->formOptions(null));
+        return Inertia::render(static::INERTIA_PREFIX.'/Create', [
+            'domainSuffix' => $request->getHost(),
+            ...$this->formOptions(null),
+        ]);
     }
 
+    /**
+     * Creates the entity and, when the wizard asks for it, its tenant first. The
+     * tenant is created outside the transaction because creating it also creates
+     * and migrates its database (queued in production).
+     */
     public function store(StoreEntityRequest $request): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
-            $entity = Entity::create($request->safe()->except('modules'));
+        $tenant = $request->createsTenant() ? $this->createTenant($request) : null;
+
+        DB::transaction(function () use ($request, $tenant): void {
+            $entity = Entity::create([
+                ...$request->safe()->except(['modules', 'tenant_mode', 'new_tenant']),
+                'tenant_id' => $tenant?->id ?? $request->validated('tenant_id'),
+            ]);
             $this->syncModules($entity, $request->validated('modules', $this->allModules()));
         });
 
-        return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Entidad creada exitosamente']);
+        $message = $tenant === null ? 'Entidad creada exitosamente' : 'Entidad y tenant creados exitosamente';
+
+        return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => $message]);
     }
 
     public function edit(Entity $entity): Response
@@ -81,6 +100,22 @@ class EntityController extends Controller
         $entity->delete();
 
         return back()->with(['admin.success' => 'Entidad eliminada exitosamente']);
+    }
+
+    /**
+     * Create the wizard's new tenant with its subdomain, named after the entity.
+     */
+    private function createTenant(StoreEntityRequest $request): Tenant
+    {
+        $data = $request->validated('new_tenant');
+
+        $tenant = Tenant::create([
+            'name' => $request->validated('name'),
+            ...Arr::except($data, ['domain']),
+        ]);
+        $tenant->createDomain(['domain' => $data['domain']]);
+
+        return $tenant;
     }
 
     /**
