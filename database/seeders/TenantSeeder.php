@@ -25,7 +25,7 @@ class TenantSeeder extends Seeder
         ]);
 
         $this->call([
-            Private\Treasury\PropertyTaxSeeder::class,
+            Office\Treasury\PropertyTaxSeeder::class,
         ]);
     }
 }
