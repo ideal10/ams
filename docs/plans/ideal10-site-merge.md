@@ -9,7 +9,7 @@
 | 2 Data layer | Done: central migration, `app/Site/Models`, factories, `site:import-legacy` | `d9557374` |
 | 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
 | 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
-| R Restack | Waiting: rebase onto the implemented entity-portals and tenant-settings, then reconcile (section below) | |
+| R Restack | Done 2026-12-06 except the visual run: rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `2cd715c`, `3cbf23f`, `a6322cf` |
 | 5-7 | Not started; replanned 2026-12-05 for the unified entity model | |
 
 Deviations from the plan as originally written:
@@ -29,7 +29,13 @@ What that means here:
 - **Lands after tenant-settings** as its own release. oauth-sso stacks on this branch.
 
 ### Restack reconciliation (when entity-portals and tenant-settings are implemented)
-Do this before Phase 5, as its own commits:
+Done on 2026-12-06 (see the status table). How it landed:
+- The content migration moved to `2026_12_06_080000_create_site_content_tables` so it runs after entity-portals' `entities`; `entity_links` dropped its `logo` column (sub-entities are child entities now, with their own `branding.logo`). `App\Enums\EntityLinkKind` holds the kinds.
+- `App\Models\Entity` gained `client()`, `links()`, `logo_url` and `initials`. Its slug comes from the entity forms; the Site model's slug auto-generation was dropped with it.
+- The importer marks `*.ideal-10.com` links as `financiero` and other links as `website`. A sub-entity whose slug is taken by an entity under another parent gets the parent slug as a prefix; if that is taken too, it is reported and skipped.
+- `VisualSeeder` now provisions the visual tenant's entity. The visual surfaces keep their `private`/`public` names so baselines did not move. **Still to do:** run the full visual suite and confirm the Office/Counter baselines still match.
+
+Original steps:
 1. **Rebase.** `git rebase --onto <new tenant-settings tip> <old tenant-settings tip>`. Expect conflicts in:
    - `bootstrap/app.php` (renamed route groups next to the `admin_domains` / `site.web` registration);
    - `app/Admin/**` edits (`AuthenticatedSessionController`, `FinancieroBridgeController`, `AdminUser`), which move to the flattened paths;

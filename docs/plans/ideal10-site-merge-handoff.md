@@ -1,6 +1,6 @@
-# Handoff: ideal-10.com merge (as of 2026-12-05)
+# Handoff: ideal-10.com merge (as of 2026-12-06)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The next step is the **restack reconciliation**, once `feature/entity-portals` and `feature/tenant-settings` are implemented; Phase 5 starts after it.
+Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The **restack reconciliation** is done except for the visual-suite run (see the plan's status table); Phase 5 is next.
 
 ## Where things are
 - Branch `feature/ideal10-site-merge`, worktree `.claude/worktrees/ideal10-site-merge` (own `vendor`, `node_modules`, `.env`, `public/build`, all gitignored; do **not** symlink vendor, it autoloads the main checkout). No PR yet.
@@ -33,7 +33,7 @@ Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) an
 ## Phase 5 starting points (new Admin panel, after the restack reconciliation)
 - Adopt ideal-10 `AdminLayout` and its CRUD pages (services, clients, product modules, interest links, support phones, admin users) under `resources/js/admin`, importing `resources/css/ideal10/admin-shell.css`.
 - Port the dashboard pieces left out of Phase 4: `SiteHealth`, `VisitStats` (into `app/Admin/Support` or `app/Site/Support` by owner) and the product-module image prune command; plus their ideal-10 tests (stats/dashboard tests from `VisitTrackingTest` were skipped).
-- Merge ideal-10's Entities admin with the entity-portals entity CRUD into one Entities page set (directory, products, AMS tenant/domains/portals/modules; no business fields, those are Office `entity_settings`). Re-home the tenant-scoped electronic payment settings and the Financiero bridge into the new shell. Add the Site directory (`/entidades`) and the read-only Admin directory on the unified `entities`. Delete `WelcomeController`/`Welcome.vue` (no route since Phase 4), unify `AdminUser`, and port the admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
+- Merge ideal-10's Entities admin with the entity-portals entity CRUD into one Entities page set (directory, products, AMS tenant/domains/portals/modules; no business fields, those are Office `entity_settings`). Re-home the tenant-scoped electronic payment settings and the Financiero bridge into the new shell. Add the Site directory (`/entidades`) and the read-only Admin directory on the unified `entities`. Fold in the entity creation wizard (`resources/js/admin/pages/entities/Create.vue`, `EntityController::create/store`, `StoreEntityRequest`, moved here from entity-portals): restyle it in the ideal-10 Admin style, keep its explanations and review step, and once tenant-settings lands keep only the subdomain and AMS-level fields in its new-tenant step. Unify `AdminUser`, and port the admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
 - Design mockup of the re-homed Admin on the unified entity model: https://claude.ai/artifact/JL7PP6TsQg14hNrtzBfp1H (dashboard, Entities list and form, Admin directory, payments, Financiero bridge, and the Site `/entidades` page).
 - Admin visual targets: `ideal10-admin-*` baselines.
 
@@ -46,4 +46,4 @@ Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) an
 - The main checkout (`/home/jhdg/ideal10/ams`) has unrelated uncommitted work (persuasive invoice PDFs, `financiero` pointer); leave it alone.
 
 ## Next phases after 4
-R restack reconciliation (rebase onto implemented entity-portals + tenant-settings, unify `entities`, rename paths) → 5 New Admin (adopt ideal-10 `AdminLayout`, CRUD pages, unified Entities, re-home payment settings and the Financiero bridge, Site and Admin directories, drop `Welcome.vue`/`WelcomeController`, unify `AdminUser`, port admin i18n) → 6 Bootstrap→Tailwind per surface, guarded by the visual suite → 7 build/CI/deploy/cutover (SSR supervisord program, CI visual job, Coolify domains).
+R restack reconciliation (done 2026-12-06; visual run pending) → 5 New Admin (adopt ideal-10 `AdminLayout`, CRUD pages, unified Entities with the creation wizard, re-home payment settings and the Financiero bridge, Site and Admin directories, unify `AdminUser`, port admin i18n) → 6 Bootstrap→Tailwind per surface, guarded by the visual suite → 7 build/CI/deploy/cutover (SSR supervisord program, CI visual job, Coolify domains).
