@@ -2,10 +2,10 @@
 import { useAppName } from '@/shared/composables/useAppName';
 import { Head, Link } from '@inertiajs/vue3';
 import { useAdminUser } from '../composables/useAdminUser';
-import { index as tenantsIndex } from '@/actions/App/Admin/Http/Controllers/TenantController';
-import { index as epsIndex } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
-import { index as bridgeIndex } from '@/actions/App/Admin/Http/Controllers/FinancieroBridgeController';
-import { destroy as logout } from '@/actions/App/Admin/Http/Controllers/Auth/AuthenticatedSessionController';
+import { index as tenantsIndex } from '@/actions/App/Http/Controllers/TenantController';
+import { index as epsIndex } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
+import { index as bridgeIndex } from '@/actions/App/Http/Controllers/FinancieroBridgeController';
+import { destroy as logout } from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
 
 const appName = useAppName();
 const user = useAdminUser();

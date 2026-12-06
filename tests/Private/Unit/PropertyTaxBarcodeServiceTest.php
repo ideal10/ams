@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Unit;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Services\Treasury\PropertyTaxBarcodeService;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\Carbon;

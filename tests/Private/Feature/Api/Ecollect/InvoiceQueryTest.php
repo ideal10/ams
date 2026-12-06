@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Feature\Api\Ecollect;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;

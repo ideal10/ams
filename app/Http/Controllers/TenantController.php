@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Admin\Http\Controllers;
+namespace App\Http\Controllers;
 
-use App\Admin\Http\Requests\StoreTenantRequest;
-use App\Admin\Http\Requests\UpdateTenantRequest;
+use App\Http\Requests\StoreTenantRequest;
+use App\Http\Requests\UpdateTenantRequest;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Private\Helpers\Treasury\TreasuryLogoHelper;

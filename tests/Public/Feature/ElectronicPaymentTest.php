@@ -2,7 +2,7 @@
 
 namespace Tests\Public\Feature;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;

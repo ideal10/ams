@@ -2,7 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use Illuminate\Support\Collection;
 
 /**

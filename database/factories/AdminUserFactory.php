@@ -1,8 +1,8 @@
 <?php
 
-namespace Database\Factories\Admin\Models;
+namespace Database\Factories;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 

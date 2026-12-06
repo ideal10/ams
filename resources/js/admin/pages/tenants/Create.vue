@@ -4,7 +4,7 @@ import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './TenantForm.vue';
 import type { Tenant } from '@/shared/types/models/Tenant';
-import { store } from '@/actions/App/Admin/Http/Controllers/TenantController';
+import { store } from '@/actions/App/Http/Controllers/TenantController';
 
 const form = useForm<Tenant>({
     name: '',

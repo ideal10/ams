@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Admin\Models;
+namespace App\Models;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Models\Tenant;

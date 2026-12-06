@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\PromptsForMissingInput;

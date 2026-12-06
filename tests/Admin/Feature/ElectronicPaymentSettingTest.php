@@ -2,10 +2,10 @@
 
 namespace Tests\Admin\Feature;
 
-use App\Admin\Http\Controllers\ElectronicPaymentSettingController;
-use App\Admin\Http\Requests\StoreElectronicPaymentSettingRequest;
-use App\Admin\Http\Requests\UpdateElectronicPaymentSettingRequest;
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Http\Controllers\ElectronicPaymentSettingController;
+use App\Http\Requests\StoreElectronicPaymentSettingRequest;
+use App\Http\Requests\UpdateElectronicPaymentSettingRequest;
+use App\Models\ElectronicPaymentSetting;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;

@@ -2,8 +2,8 @@
 
 namespace Tests\Admin\Unit;
 
-use App\Admin\Models\AdminUser;
-use Database\Factories\Admin\Models\AdminUserFactory;
+use App\Models\AdminUser;
+use Database\Factories\AdminUserFactory;
 use Tests\TestCase;
 
 class AdminUserModelTest extends TestCase

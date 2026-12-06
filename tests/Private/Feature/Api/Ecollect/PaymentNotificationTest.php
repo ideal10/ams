@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Feature\Api\Ecollect;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;

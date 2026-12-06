@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Unit;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\InterestRate;

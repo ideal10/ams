@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Admin\Http\Controllers;
+namespace App\Http\Controllers;
 
-use App\Admin\Http\Requests\StoreElectronicPaymentSettingRequest;
-use App\Admin\Http\Requests\UpdateElectronicPaymentSettingRequest;
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Http\Requests\StoreElectronicPaymentSettingRequest;
+use App\Http\Requests\UpdateElectronicPaymentSettingRequest;
+use App\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;

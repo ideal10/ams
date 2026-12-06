@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { index as dashboard } from '@/actions/App/Admin/Http/Controllers/DashboardController';
+import { index as dashboard } from '@/actions/App/Http/Controllers/DashboardController';
 import { useAppName } from '@/shared/composables/useAppName';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import FlashMessages from '@/shared/components/FlashMessages.vue';

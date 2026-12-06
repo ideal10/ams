@@ -7,7 +7,7 @@ import Table from '@/shared/components/Table.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Tenant } from '@/shared/types/models/Tenant';
-import { create, edit } from '@/actions/App/Admin/Http/Controllers/TenantController';
+import { create, edit } from '@/actions/App/Http/Controllers/TenantController';
 
 defineProps<{ tenants: LengthAwarePaginator<Tenant> }>();
 

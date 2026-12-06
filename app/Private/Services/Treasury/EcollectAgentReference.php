@@ -2,7 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 
 /**
  * Reads which kind of document an eCollect ERP Agent reference points at.

@@ -2,8 +2,8 @@
 
 namespace Tests\Admin\Feature;
 
-use App\Admin\Models\AdminUser;
-use Database\Factories\Admin\Models\AdminUserFactory;
+use App\Models\AdminUser;
+use Database\Factories\AdminUserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;

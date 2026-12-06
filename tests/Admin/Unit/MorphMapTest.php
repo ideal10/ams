@@ -2,7 +2,7 @@
 
 namespace Tests\Admin\Unit;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Private\Models\PrivateUser;
 use App\Providers\AppServiceProvider;
 use App\Public\Models\PublicUser;

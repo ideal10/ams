@@ -1,6 +1,6 @@
 <?php
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Models\FinancieroServicePrincipal;
 use App\Private\Models\PrivateUser;
 use App\Public\Models\PublicUser;

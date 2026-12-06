@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Admin\Http\Middleware;
+namespace App\Http\Middleware;
 
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
 use Illuminate\Http\Request;

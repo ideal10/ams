@@ -2,7 +2,7 @@
 
 namespace Tests\Admin\Feature;
 
-use Database\Factories\Admin\Models\AdminUserFactory;
+use Database\Factories\AdminUserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;

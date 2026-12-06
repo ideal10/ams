@@ -2,7 +2,7 @@
 
 namespace Tests\Admin\Feature;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;

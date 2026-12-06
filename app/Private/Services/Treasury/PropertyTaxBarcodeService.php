@@ -2,7 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;

@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { useHttp } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
 import Table from '@/shared/components/Table.vue';
-import { checkConnectivity, mintToken, updateApiToken } from '@/actions/App/Admin/Http/Controllers/FinancieroBridgeController';
+import { checkConnectivity, mintToken, updateApiToken } from '@/actions/App/Http/Controllers/FinancieroBridgeController';
 
 interface BridgeTenant {
     id: string;

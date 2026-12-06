@@ -4,7 +4,7 @@ import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './ElectronicPaymentSettingForm.vue';
 import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
-import { store } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
+import { store } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
 
 defineProps<{ tenants: { id: string; name: string }[] }>();
 

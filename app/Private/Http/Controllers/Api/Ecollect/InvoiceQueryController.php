@@ -2,7 +2,7 @@
 
 namespace App\Private\Http\Controllers\Api\Ecollect;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\IcaPayment;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;

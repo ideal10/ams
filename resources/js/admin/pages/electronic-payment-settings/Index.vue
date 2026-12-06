@@ -4,7 +4,7 @@ import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
 import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
-import { create, edit, destroy as destroyEps } from '@/actions/App/Admin/Http/Controllers/ElectronicPaymentSettingController';
+import { create, edit, destroy as destroyEps } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
 
 defineProps<{ settings: ElectronicPaymentSetting[] }>();
 

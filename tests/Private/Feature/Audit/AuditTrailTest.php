@@ -2,7 +2,7 @@
 
 namespace Tests\Private\Feature\Audit;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\PrivateUser;

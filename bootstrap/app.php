@@ -1,6 +1,6 @@
 <?php
 
-use App\Admin\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
+use App\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Exceptions\TranslatableException;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;

@@ -2,10 +2,10 @@
 
 namespace Tests\Admin\Feature;
 
-use App\Admin\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Admin\Http\Controllers\DashboardController;
-use App\Admin\Http\Controllers\TenantController;
-use App\Admin\Http\Controllers\WelcomeController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\TenantController;
+use App\Http\Controllers\WelcomeController;
 use Tests\TestCase;
 
 class AdminRoutingTest extends TestCase

@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Private\Models\Treasury\PropertyTax\AgreementPayment;
@@ -19,7 +19,7 @@ use App\Public\Models\PublicUser;
 use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\ElectronicPayment;
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Models\Treasury\PropertyTax\Exemption;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;

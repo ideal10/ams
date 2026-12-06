@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './TenantForm.vue';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
-import { update } from '@/actions/App/Admin/Http/Controllers/TenantController';
+import { update } from '@/actions/App/Http/Controllers/TenantController';
 
 const { tenant, databaseCredentials, logo, signature } = defineProps<{
     tenant: Tenant,

@@ -2,7 +2,7 @@
 
 namespace App\Private\Services\Treasury;
 
-use App\Admin\Models\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Support\Money\MoneyFactory;

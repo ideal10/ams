@@ -2,7 +2,7 @@
 
 namespace Tests\Admin\Feature;
 
-use App\Admin\Models\AdminUser;
+use App\Models\AdminUser;
 use App\Models\Tenant;
 use App\Private\Helpers\Treasury\TreasuryLogoHelper;
 use App\Private\Helpers\Treasury\TreasurySignatureHelper;
