@@ -9,9 +9,13 @@ import FormField from '@/private/components/forms/FormField.vue';
 import TextInput from '@/private/components/forms/inputs/TextInput.vue';
 import TextareaInput from '@/private/components/forms/inputs/TextareaInput.vue';
 import BooleanInput from '@/private/components/forms/inputs/BooleanInput.vue';
+import SelectInput from '@/private/components/forms/inputs/SelectInput.vue';
+import type { SelectOption } from '@/private/components/forms/inputs/SelectInput.vue';
 import { preview, update } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/DocumentSettingController';
 
 type LegalTextField = 'legal_basis_text' | 'appeal_text' | 'notification_text';
+
+type PersuasiveInvoiceGenerationMode = 'mass' | 'manual' | 'both';
 
 type DocumentSettings = {
     treasurer_name: string | null;
@@ -25,10 +29,13 @@ type DocumentSettings = {
     notification_text: string | null;
     barcode_prefix: string | null;
     barcode_code: string | null;
+    persuasive_invoice_generation_mode: PersuasiveInvoiceGenerationMode;
 };
 
 const props = defineProps<{
     settings: DocumentSettings;
+    /** How the tenant can issue persuasive invoices: mass generation, one property at a time, or both. */
+    generation_modes: SelectOption[];
     /** Label of each persuasive invoice legal text, also printed (uppercase) in the PDF while it is empty. */
     labels: Record<LegalTextField, string>;
     /** The fixed invoice wording before and after each legal text. */
@@ -156,6 +163,25 @@ const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.tr
             </FormField>
             <FormField id="clearance-signer-title" label="Cargo del firmante del paz y salvo" :error="form.errors.clearance_signer_title">
                 <TextInput id="clearance-signer-title" v-model="form.clearance_signer_title" :error="form.errors.clearance_signer_title"></TextInput>
+            </FormField>
+        </FormSection>
+
+        <FormSection title="Generación de facturas persuasivas">
+            <FormField
+                id="persuasive-invoice-generation-mode"
+                label="Forma de generación"
+                :error="form.errors.persuasive_invoice_generation_mode"
+            >
+                <SelectInput
+                    id="persuasive-invoice-generation-mode"
+                    v-model="form.persuasive_invoice_generation_mode"
+                    :options="generation_modes"
+                    :error="form.errors.persuasive_invoice_generation_mode"
+                ></SelectInput>
+                <div class="form-text">
+                    Define si las facturas persuasivas se generan de forma masiva, una a una por predio (PDF individual) o de ambas
+                    formas. Las facturas generadas de la forma elegida se publican en Notificaciones jurídicas.
+                </div>
             </FormField>
         </FormSection>
 

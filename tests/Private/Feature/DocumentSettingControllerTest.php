@@ -3,6 +3,7 @@
 namespace Tests\Private\Feature;
 
 use App\Private\Enums\Authorization\Permission;
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
@@ -273,5 +274,36 @@ class DocumentSettingControllerTest extends TenantTestCase
             ]);
 
         $response->assertSessionHasErrors('barcode_prefix');
+    }
+
+    public function test_edit_sends_the_generation_mode_and_its_options(): void
+    {
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.property_tax_settings.document_settings.edit'));
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('settings.persuasive_invoice_generation_mode', 'mass')
+            ->has('generation_modes', 3)
+            ->where('generation_modes.0', ['value' => 'mass', 'label' => 'Generación masiva']));
+    }
+
+    public function test_update_stores_the_generation_mode(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'persuasive_invoice_generation_mode' => 'both',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(PersuasiveInvoiceGenerationMode::BOTH, DocumentSetting::current()->persuasive_invoice_generation_mode);
+    }
+
+    public function test_the_generation_mode_must_be_mass_manual_or_both(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.property_tax_settings.document_settings.update'), [
+                'persuasive_invoice_generation_mode' => 'sometimes',
+            ])
+            ->assertSessionHasErrors('persuasive_invoice_generation_mode');
     }
 }

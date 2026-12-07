@@ -3,6 +3,7 @@
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyOwner;
 use App\Private\Models\Treasury\PropertyRecord;
@@ -19,26 +20,33 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 /**
  * The tenant's property tax document settings: signers, the legal texts
- * persuasive invoices cite and the invoice barcode prefix and entity code.
+ * persuasive invoices cite, how persuasive invoices are issued and the invoice
+ * barcode prefix and entity code.
  */
 class DocumentSettingController extends Controller
 {
     public function edit(): Response
     {
+        $settings = DocumentSetting::current();
+
         return Inertia::render('treasury/settings/document-settings/Edit', [
-            'settings' => DocumentSetting::current()->only([
-                'treasurer_name',
-                'treasurer_title',
-                'treasurer_title_article',
-                'issuer_uses_treasurer_title',
-                'clearance_signer_name',
-                'clearance_signer_title',
-                'legal_basis_text',
-                'appeal_text',
-                'notification_text',
-                'barcode_prefix',
-                'barcode_code',
-            ]),
+            'settings' => [
+                ...$settings->only([
+                    'treasurer_name',
+                    'treasurer_title',
+                    'treasurer_title_article',
+                    'issuer_uses_treasurer_title',
+                    'clearance_signer_name',
+                    'clearance_signer_title',
+                    'legal_basis_text',
+                    'appeal_text',
+                    'notification_text',
+                    'barcode_prefix',
+                    'barcode_code',
+                ]),
+                'persuasive_invoice_generation_mode' => $settings->persuasiveInvoiceGenerationMode()->value,
+            ],
+            'generation_modes' => PersuasiveInvoiceGenerationMode::options(),
             'labels' => DocumentSetting::PERSUASIVE_INVOICE_TEXT_LABELS,
             'preview_context' => DocumentSetting::PERSUASIVE_INVOICE_TEXT_CONTEXT,
             'treasurer_title_label' => DocumentSetting::TREASURER_TITLE_LABEL,
@@ -56,6 +64,7 @@ class DocumentSettingController extends Controller
             'clearance_signer_title' => ['nullable', 'string', 'max:255'],
             'barcode_prefix' => ['nullable', 'required_with:barcode_code', 'digits_between:1,20'],
             'barcode_code' => ['nullable', 'required_with:barcode_prefix', 'digits_between:1,30'],
+            'persuasive_invoice_generation_mode' => ['sometimes', 'required', Rule::enum(PersuasiveInvoiceGenerationMode::class)],
         ]);
 
         DocumentSetting::current()->fill($validated)->save();

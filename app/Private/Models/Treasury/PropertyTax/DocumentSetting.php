@@ -3,6 +3,7 @@
 namespace App\Private\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,8 @@ use Illuminate\Database\Eloquent\Model;
  * The tenant's property tax document settings, kept as a single row: the
  * treasurer (name and title) who signs persuasive invoices and legal notifications, the
  * clearance certificate signer, the legal texts persuasive invoices cite,
- * and the bank barcode prefix (`codini`) and entity code (`codigo`) printed
+ * how the tenant issues persuasive invoices (mass, manual or both), and the
+ * bank barcode prefix (`codini`) and entity code (`codigo`) printed
  * on invoices. Every column is optional: documents leave out what is not set,
  * and invoices carry no barcode until both barcode values are.
  *
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $legal_basis_text
  * @property string|null $appeal_text
  * @property string|null $notification_text
+ * @property PersuasiveInvoiceGenerationMode $persuasive_invoice_generation_mode
  * @property string|null $barcode_prefix
  * @property string|null $barcode_code
  * @property CarbonInterface|null $created_at
@@ -47,6 +50,7 @@ class DocumentSetting extends Model
     {
         return [
             'issuer_uses_treasurer_title' => 'boolean',
+            'persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::class,
         ];
     }
 
@@ -122,6 +126,15 @@ class DocumentSetting extends Model
     public function treasurerTitleArticle(): string
     {
         return $this->treasurer_title_article ?? 'El';
+    }
+
+    /**
+     * How the tenant issues persuasive invoices; mass generation until the
+     * tenant chooses otherwise.
+     */
+    public function persuasiveInvoiceGenerationMode(): PersuasiveInvoiceGenerationMode
+    {
+        return $this->persuasive_invoice_generation_mode ?? PersuasiveInvoiceGenerationMode::MASS;
     }
 
     /**
