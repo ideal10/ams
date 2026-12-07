@@ -4,10 +4,13 @@ namespace Tests\Private\Feature;
 
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyOwnerFactory;
+use Spatie\LaravelPdf\Facades\Pdf;
+use Spatie\LaravelPdf\PdfBuilder;
 use Tests\TenantTestCase;
 
 class PropertyControllerTest extends TenantTestCase
@@ -86,5 +89,69 @@ class PropertyControllerTest extends TenantTestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_show_lists_regular_and_authorized_invoices_together_newest_first(): void
+    {
+        $older = $this->invoiceOfKind(Invoice::class, 1, now()->subDays(3));
+        $authorized = $this->invoiceOfKind(AuthorizedInvoice::class, 2, now()->subDays(2));
+        $annulled = $this->invoiceOfKind(Invoice::class, 3, now()->subDay());
+        $annulled->delete();
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.show', $this->property))
+            ->assertInertia(fn ($page) => $page
+                ->has('invoices.data', 3)
+                ->where('invoices.total', 3)
+                ->where('invoices.data.0.id', $annulled->id)
+                ->where('invoices.data.0.kind', 'invoice')
+                ->where('invoices.data.1.id', $authorized->id)
+                ->where('invoices.data.1.kind', 'authorized_invoice')
+                ->where('invoices.data.1.consecutive', 2)
+                ->where('invoices.data.2.id', $older->id));
+    }
+
+    public function test_show_pages_through_both_kinds_of_invoices(): void
+    {
+        foreach (range(1, 6) as $consecutive) {
+            $this->invoiceOfKind($consecutive % 2 ? Invoice::class : AuthorizedInvoice::class, $consecutive, now()->subDays(10 - $consecutive));
+        }
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.show', [$this->property, 'invoices' => 2]))
+            ->assertInertia(fn ($page) => $page
+                ->where('invoices.total', 6)
+                ->has('invoices.data', 1)
+                ->where('invoices.data.0.consecutive', 1));
+    }
+
+    public function test_download_lists_authorized_invoices_in_the_history(): void
+    {
+        Pdf::fake();
+        $this->invoiceOfKind(Invoice::class, 8, now()->subDay());
+        $this->invoiceOfKind(AuthorizedInvoice::class, 9, now());
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.download', $this->property))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf) => $pdf->viewData['invoices']->pluck('consecutive')->all() === [9, 8]);
+    }
+
+    /**
+     * @param  class-string<Invoice|AuthorizedInvoice>  $model
+     */
+    private function invoiceOfKind(string $model, int $consecutive, \DateTimeInterface $createdAt): Invoice|AuthorizedInvoice
+    {
+        $invoice = $model::create([
+            'property_id' => $this->property->id,
+            'consecutive' => $consecutive,
+            'amount' => 1000,
+            'years' => [2024],
+            'due_date' => now()->addDays(30),
+        ]);
+        $invoice->forceFill(['created_at' => $createdAt])->saveQuietly();
+
+        return $invoice;
     }
 }

@@ -12,7 +12,7 @@ import Badge from '@/public/components/Badge.vue';
 import InlineAlert from '@/public/components/InlineAlert.vue';
 import PublicPaginator from '@/public/components/PublicPaginator.vue';
 import { index as homeIndex } from '@/actions/App/Public/Http/Controllers/Page/HomeController';
-import { index as propertyTaxIndex, downloadInvoice, downloadAccountStatement } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
+import { index as propertyTaxIndex, downloadInvoice, downloadAuthorizedInvoice, downloadAccountStatement } from '@/actions/App/Public/Http/Controllers/Page/PropertyTaxController';
 import { initiate } from '@/actions/App/Public/Http/Controllers/Page/ElectronicPaymentController';
 import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/public/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/shared/formatting/propertyTaxModifiers';
@@ -167,7 +167,10 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
         years: inv.years ?? [],
         date: inv.due_date ?? '',
         amount: inv.amount,
-        downloadUrl: downloadInvoice({ property: props.property.id!, invoice: inv.id! }).url,
+        // Authorized invoices are invoices too; they only download from their own route.
+        downloadUrl: inv.kind === 'authorized_invoice'
+            ? downloadAuthorizedInvoice({ property: props.property.id!, authorized_invoice: inv.id! }).url
+            : downloadInvoice({ property: props.property.id!, invoice: inv.id! }).url,
         createdAt: inv.created_at ?? '',
     }));
 

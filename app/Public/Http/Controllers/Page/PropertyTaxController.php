@@ -7,12 +7,14 @@ use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\FiscalUnitRange;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\ElectronicPaymentService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
 use App\Services\PiiRedactor;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -85,9 +87,11 @@ class PropertyTaxController extends Controller
             ->map(fn ($s) => ['type' => $s->type])
             ->values();
 
-        $invoices = $property->invoices()
-            ->orderByDesc('created_at')
-            ->get(['id', 'consecutive', 'years', 'due_date', 'amount', 'created_at']);
+        // Regular and authorized invoices alike; `kind` picks the download route.
+        $invoices = InvoiceSeries::allForProperty($property)
+            ->map(fn (Invoice|AuthorizedInvoice $invoice) => $invoice
+                ->setVisible(['id', 'consecutive', 'years', 'due_date', 'amount', 'created_at', 'kind'])
+                ->toArray());
 
         $accountStatements = $property->accountStatements()
             ->orderByDesc('created_at')
@@ -125,6 +129,23 @@ class PropertyTaxController extends Controller
         ])
             ->driver('dompdf')
             ->name("factura-predial-{$invoice->consecutive}.pdf")
+            ->toResponse($request);
+    }
+
+    public function downloadAuthorizedInvoice(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse
+    {
+        abort_if($authorizedInvoice->property_id !== $property->id, 404);
+
+        $authorizedInvoice->load('assessments.details.conceptRate.concept');
+
+        return Pdf::view('pdf.treasury.property-tax.AuthorizedInvoice', [
+            'property' => $property,
+            'authorizedInvoice' => $authorizedInvoice,
+            'latest_record' => $property->latest_record,
+            'main_owner' => $property->owners()->mainAsOf(max($authorizedInvoice->years))->first(),
+        ])
+            ->driver('dompdf')
+            ->name("factura-predial-{$authorizedInvoice->consecutive}.pdf")
             ->toResponse($request);
     }
 

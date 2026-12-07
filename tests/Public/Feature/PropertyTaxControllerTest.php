@@ -5,6 +5,7 @@ namespace Tests\Public\Feature;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -261,5 +262,66 @@ class PropertyTaxControllerTest extends TenantTestCase
             ->has('assessments', 10)
             ->where('assessments.0.fiscal_year', 2019)
         );
+    }
+
+    public function test_show_includes_active_authorized_invoices_with_their_kind(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 2,
+            'amount' => 50000,
+            'years' => [2024],
+            'due_date' => now()->addMonth(),
+        ]);
+        AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 3,
+            'amount' => 50000,
+            'years' => [2023],
+            'due_date' => now()->addMonth(),
+        ])->delete();
+
+        $this->get(route('public.property-tax.show', ['property' => $property->id], false))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('invoices', 1)
+                ->where('invoices.0.id', $authorized->id)
+                ->where('invoices.0.kind', 'authorized_invoice')
+                ->missing('invoices.0.barcode_string')
+                ->missing('invoices.0.ip'));
+    }
+
+    public function test_download_authorized_invoice_returns_a_pdf(): void
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2024, 'is_main' => true])
+            ->create();
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 2,
+            'amount' => 50000,
+            'years' => [2024],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $this->get(route('public.property-tax.authorized-invoice.download', ['property' => $property->id, 'authorized_invoice' => $authorized->id], false))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_download_authorized_invoice_returns_404_for_wrong_property(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => PropertyFactory::new()->create()->id,
+            'consecutive' => 2,
+            'amount' => 50000,
+            'years' => [2024],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $this->get(route('public.property-tax.authorized-invoice.download', ['property' => $property->id, 'authorized_invoice' => $authorized->id], false))
+            ->assertNotFound();
     }
 }

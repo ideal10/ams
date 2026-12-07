@@ -9,6 +9,7 @@ import InfoCard from '@/private/components/layout/InfoCard.vue';
 import StatusBadge from '@/private/components/status/StatusBadge.vue';
 import { mainOwnerToggle } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyController';
 import { show as showInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { show as showAuthorizedInvoice } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
 import {
     formatCurrency,
     formatFloat,
@@ -30,6 +31,13 @@ const { property } = defineProps<{
 }>();
 
 const tab = ref<'general' | 'records' | 'owners' | 'invoices'>('general');
+
+/** Regular and authorized invoices are listed together; each opens its own page. */
+function invoiceUrl(invoice: PropertyTaxInvoice): string {
+    return invoice.kind === 'authorized_invoice'
+        ? showAuthorizedInvoice({ property: property.id!, authorized_invoice: invoice.id! }).url
+        : showInvoice({ property: property.id!, invoice: invoice.id! }).url;
+}
 
 const params = new URLSearchParams(window.location.search);
 const recordYear = ref<string | undefined>(params.get('record_year') ?? undefined);
@@ -216,7 +224,10 @@ function reloadOwners() {
             </template>
             <template #rows="{ items }">
                 <tr v-for="invoice in items" :key="invoice.id" :class="{ 'table-secondary': invoice.deleted_at }">
-                    <td class="text-center">{{ invoice.consecutive }}</td>
+                    <td class="text-center">
+                        {{ invoice.consecutive }}
+                        <StatusBadge v-if="invoice.kind === 'authorized_invoice'" label="Autorizada" variant="info" class="ms-1"></StatusBadge>
+                    </td>
                     <td class="text-center">{{ invoice.years?.join(', ') }}</td>
                     <td class="text-end">{{ formatCurrency(invoice.amount) }}</td>
                     <td class="text-center">{{ formatDate(invoice.due_date) }}</td>
@@ -227,7 +238,7 @@ function reloadOwners() {
                         ></StatusBadge>
                     </td>
                     <td class="text-end">
-                        <Link :href="showInvoice({ property, invoice }).url" class="btn btn-sm btn-outline-secondary">
+                        <Link :href="invoiceUrl(invoice)" class="btn btn-sm btn-outline-secondary">
                             Ver
                         </Link>
                     </td>

@@ -13,4 +13,6 @@ export type PropertyTaxInvoice = {
     barcode_string?: string | null;
     paid_at?: string | null;
     assessments?: Array<PropertyTaxAssessment>;
+    /** Set where regular and authorized invoices are listed together. */
+    kind?: 'invoice' | 'authorized_invoice';
 } & Timestamps & SoftDeletes;

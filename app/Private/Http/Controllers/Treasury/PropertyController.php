@@ -5,6 +5,7 @@ namespace App\Private\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyOwner;
+use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
 use App\Traits\HandlesSoftDeletes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,10 +66,8 @@ class PropertyController extends Controller
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 
-        $invoices = $property->invoices()
-            ->withTrashed()
-            ->orderByDesc('created_at')
-            ->paginate(5, pageName: 'invoices')
+        // Regular and authorized invoices, as one list.
+        $invoices = InvoiceSeries::paginateForProperty($property, 5, pageName: 'invoices', withTrashed: true)
             ->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
@@ -96,7 +95,7 @@ class PropertyController extends Controller
 
     public function download(Property $property, Request $request): HttpResponse
     {
-        $invoices = $property->invoices()->withTrashed()->orderByDesc('created_at')->get();
+        $invoices = InvoiceSeries::allForProperty($property, withTrashed: true);
         $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->mainAsOf(now()->year)->first();
 
