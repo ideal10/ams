@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
@@ -11,6 +12,7 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceControllerTest extends TenantTestCase
@@ -40,6 +42,8 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'statute_id' => $statute->id,
         ]);
         $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
+
+        DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::MANUAL]);
     }
 
     protected function tearDown(): void
@@ -200,5 +204,79 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             ->component('treasury/properties/persuasive-invoices/Index')
             ->has('persuasiveInvoices.data', 1)
             ->where('persuasiveInvoices.data.0.id', $manual->id));
+    }
+
+    public function test_store_rejects_years_already_in_an_active_manual_invoice(): void
+    {
+        $this->makeExistingInvoice(generation: null);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), [
+                'years' => [2026],
+            ]);
+
+        $response->assertSessionHasErrors(['error' => __('exceptions.private.treasury.property_tax.notice_years_already_invoiced', ['years' => '2026', 'consecutive' => '7'])]);
+        $this->assertSame(1, PersuasiveInvoice::count());
+    }
+
+    public function test_store_rejects_years_already_in_an_active_mass_generated_invoice(): void
+    {
+        $this->makeExistingInvoice(generation: PersuasiveInvoiceGeneration::create([]));
+
+        $response = $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), [
+                'years' => [2026],
+            ]);
+
+        $response->assertSessionHasErrors('error');
+        $this->assertSame(1, PersuasiveInvoice::count());
+    }
+
+    public function test_store_allows_years_of_an_annulled_invoice(): void
+    {
+        $this->makeExistingInvoice(generation: null)->delete();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), [
+                'years' => [2026],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, PersuasiveInvoice::count());
+    }
+
+    public function test_store_allows_years_of_a_paid_invoice(): void
+    {
+        $this->makeExistingInvoice(generation: null)->forceFill(['paid_at' => now()])->save();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), [
+                'years' => [2026],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, PersuasiveInvoice::count());
+    }
+
+    public function test_create_sends_the_years_active_invoices_already_carry(): void
+    {
+        $this->makeExistingInvoice(generation: null);
+
+        $response = $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.create', $this->property));
+
+        $response->assertInertia(fn ($page) => $page->where('invoiced_years', ['2026' => 7]));
+    }
+
+    private function makeExistingInvoice(?PersuasiveInvoiceGeneration $generation): PersuasiveInvoice
+    {
+        return PersuasiveInvoice::create([
+            'property_id' => $this->property->id,
+            'persuasive_invoice_generation_id' => $generation?->id,
+            'consecutive' => 7,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
     }
 }

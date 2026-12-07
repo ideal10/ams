@@ -12,15 +12,21 @@ import { store } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyT
 import type { Property } from '@/private/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/private/types/treasury/PropertyTaxAssessment';
 
-const { property, assessments } = defineProps<{
+const { property, assessments, invoiced_years } = defineProps<{
     property: Property;
     assessments: PropertyTaxAssessment[];
+    /** Fiscal years already carried by an active persuasive invoice, mapped to that invoice's consecutive. */
+    invoiced_years: Record<number, number>;
 }>();
+
+function invoicedIn(year: number): number | undefined {
+    return invoiced_years[year];
+}
 
 const page = usePage<{ errors: Record<string, string> }>();
 
 const form = useForm({
-    years: assessments.map((a) => a.fiscal_year),
+    years: assessments.map((a) => a.fiscal_year).filter((year) => invoicedIn(year) === undefined),
     notice_date: new Date().toISOString().substring(0, 10),
 });
 
@@ -29,6 +35,10 @@ const total = computed(() =>
 );
 
 function toggleYear(year: number) {
+    if (invoicedIn(year) !== undefined) {
+        return;
+    }
+
     const index = form.years.indexOf(year);
 
     if (index === -1) {
@@ -96,10 +106,16 @@ function formatSelectedTotal(value: number): string {
                                 type="checkbox"
                                 class="form-check-input"
                                 :checked="form.years.includes(a.fiscal_year)"
+                                :disabled="invoicedIn(a.fiscal_year) !== undefined"
                                 @change="toggleYear(a.fiscal_year)"
                             >
                         </td>
-                        <td>{{ a.fiscal_year }}</td>
+                        <td>
+                            {{ a.fiscal_year }}
+                            <span v-if="invoicedIn(a.fiscal_year) !== undefined" class="text-muted small ms-2">
+                                Incluida en la factura No. {{ invoicedIn(a.fiscal_year) }}
+                            </span>
+                        </td>
                         <td>{{ formatCurrency(a.total) }}</td>
                     </tr>
                 </tbody>

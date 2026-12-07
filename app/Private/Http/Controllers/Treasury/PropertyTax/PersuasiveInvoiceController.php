@@ -67,6 +67,7 @@ class PersuasiveInvoiceController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'property' => $property,
             'assessments' => $assessments,
+            'invoiced_years' => (object) $this->documentService->activePersuasiveInvoiceYears($property),
         ]);
     }
 

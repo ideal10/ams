@@ -356,6 +356,61 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * The fiscal years already carried by the property's active persuasive
+     * invoices (not annulled and unpaid, manual or mass-generated), each
+     * mapped to the consecutive of the newest invoice that carries it.
+     *
+     * @return array<int, int>
+     */
+    public function activePersuasiveInvoiceYears(Property $property): array
+    {
+        $years = [];
+
+        $property->persuasiveInvoices()
+            ->whereNull('paid_at')
+            ->oldest()
+            ->get(['id', 'consecutive', 'years', 'created_at'])
+            ->each(function (PersuasiveInvoice $invoice) use (&$years): void {
+                foreach ($invoice->years ?? [] as $year) {
+                    $years[(int) $year] = $invoice->consecutive;
+                }
+            });
+
+        ksort($years);
+
+        return $years;
+    }
+
+    /**
+     * A manually-created persuasive invoice may not repeat a fiscal year that
+     * an active persuasive invoice already carries: that invoice must be
+     * annulled (or paid) first.
+     *
+     * @param  array<int>  $filter_years
+     *
+     * @throws PropertyTaxInvalidNoticeYearsException
+     */
+    protected function assertPersuasiveInvoiceYearsNotAlreadyInvoiced(Property $property, array $filter_years): void
+    {
+        $invoiced = array_intersect_key(
+            $this->activePersuasiveInvoiceYears($property),
+            array_flip(array_map('intval', $filter_years)),
+        );
+
+        if ($invoiced === []) {
+            return;
+        }
+
+        throw new PropertyTaxInvalidNoticeYearsException(
+            'exceptions.private.treasury.property_tax.notice_years_already_invoiced',
+            [
+                'years' => implode(', ', array_keys($invoiced)),
+                'consecutive' => implode(', ', array_unique(array_values($invoiced))),
+            ],
+        );
+    }
+
+    /**
      * Generate and persist a persuasive invoice for a property.
      *
      * Unlike generateInvoiceForProperty(), this:
@@ -422,6 +477,7 @@ class PropertyTaxDocumentGenerationService
         if ($batch === null && $filter_years !== null) {
             $available_years = array_map(fn (Assessment $a) => $a->fiscal_year, $allAssessments);
             $this->assertPersuasiveInvoiceYearsAreConsecutiveFromLatest($filter_years, $available_years, $template);
+            $this->assertPersuasiveInvoiceYearsNotAlreadyInvoiced($property, $filter_years);
         }
 
         $assessments = $filter_years !== null
