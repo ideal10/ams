@@ -12,6 +12,8 @@ class EntitySettingTest extends TenantTestCase
 {
     public function test_current_is_an_unsaved_empty_row_when_the_tenant_has_none(): void
     {
+        EntitySetting::query()->delete();
+
         $settings = EntitySetting::current();
 
         $this->assertFalse($settings->exists);
@@ -20,6 +22,7 @@ class EntitySettingTest extends TenantTestCase
 
     public function test_current_returns_the_oldest_row(): void
     {
+        EntitySetting::query()->delete();
         $first = EntitySettingFactory::new()->create(['entity' => 'Municipio de Prueba']);
         EntitySettingFactory::new()->create(['entity' => 'Otra']);
 
