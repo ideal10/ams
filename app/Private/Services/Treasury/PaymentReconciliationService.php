@@ -4,6 +4,7 @@ namespace App\Private\Services\Treasury;
 
 use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\PropertyRecord;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -59,7 +60,7 @@ class PaymentReconciliationService
      */
     private function syncFinancieroLiquidation(Model $payable): void
     {
-        if ($payable instanceof Invoice) {
+        if ($payable instanceof Invoice || $payable instanceof AuthorizedInvoice) {
             SyncPropertyTaxLiquidation::dispatch($payable->consecutive)->afterCommit();
         }
     }

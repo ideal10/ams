@@ -2,7 +2,9 @@
 
 namespace Tests\Private\Feature\Api\Financiero;
 
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\PaymentReceipt;
+use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Tests\Private\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
@@ -142,5 +144,27 @@ class PaymentReceiptControllerTest extends TenantTestCase
         $this->assertNull($invoice->fresh()->paid_at);
 
         $this->deleteJson(route('private.api.financiero.property-tax.payment-receipts.destroy_for_invoice', 7))->assertNotFound();
+    }
+
+    public function test_destroy_for_invoice_reverses_an_authorized_invoices_latest_active_receipt(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => PropertyFactory::new()->create()->id,
+            'consecutive' => 8,
+            'amount' => 1000,
+            'years' => [2024],
+            'due_date' => now()->addMonth(),
+        ]);
+        $this->postJson(route('private.api.financiero.property-tax.payment-receipts.store'), [
+            'authorized_invoice_consecutive' => 8,
+            'amount' => 1000,
+        ])->assertCreated();
+        $this->assertNotNull($authorized->fresh()->paid_at);
+
+        $this->deleteJson(route('private.api.financiero.property-tax.payment-receipts.destroy_for_invoice', 8))->assertOk();
+
+        $this->assertNotNull(PaymentReceipt::first()->reversed_at);
+        $this->assertNull($authorized->fresh()->paid_at);
     }
 }

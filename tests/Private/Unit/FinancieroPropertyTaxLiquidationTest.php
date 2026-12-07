@@ -164,20 +164,41 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
     }
 
-    public function test_other_payables_are_not_mirrored(): void
+    public function test_marking_an_authorized_invoice_paid_or_unpaid_syncs_its_liquidation(): void
     {
         Queue::fake();
-        $authorized = AuthorizedInvoice::create([
-            'property_id' => PropertyFactory::new()->create()->id,
-            'consecutive' => 7,
-            'amount' => 1000,
-            'years' => [2024],
-            'due_date' => now()->addMonth(),
-        ]);
+        $authorized = $this->authorizedInvoiceWithTwoYears();
 
         app(PaymentReconciliationService::class)->markPaid($authorized);
+        app(PaymentReconciliationService::class)->markUnpaid($authorized);
 
-        Queue::assertNothingPushed();
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
+    }
+
+    public function test_the_job_mirrors_an_authorized_invoice_like_a_regular_one(): void
+    {
+        Http::fake();
+        $authorized = $this->authorizedInvoiceWithTwoYears();
+
+        SyncPropertyTaxLiquidation::dispatchSync($authorized->consecutive);
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidations')
+            && $request['consecutive'] === 7
+            && $request['total'] === '1310'
+            && count($request['years']) === 2);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'S');
+    }
+
+    public function test_the_job_annuls_a_soft_deleted_authorized_invoice(): void
+    {
+        Http::fake();
+        $authorized = $this->authorizedInvoiceWithTwoYears();
+        $authorized->delete();
+
+        SyncPropertyTaxLiquidation::dispatchSync($authorized->consecutive);
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'N');
     }
 
     public function test_amounts_are_rounded_up_to_whole_pesos_and_the_latest_year_absorbs_the_drift(): void
@@ -191,6 +212,29 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         $this->assertSame('1311', number_format(array_sum(array_column($payload['years'], 'total')), 0, '.', ''));
         $this->assertSame('800', $payload['years'][0]['total']);
         $this->assertSame('511', $payload['years'][1]['total']);
+    }
+
+    /**
+     * The same invoice as invoiceWithTwoYears(), authorized: its assessments
+     * moved onto an AuthorizedInvoice holding the same consecutive.
+     */
+    private function authorizedInvoiceWithTwoYears(): AuthorizedInvoice
+    {
+        $invoice = $this->invoiceWithTwoYears();
+        $assessments = $invoice->assessments;
+        $invoice->assessments()->detach();
+        $invoice->forceDelete();
+
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => $invoice->property_id,
+            'consecutive' => 7,
+            'amount' => 1310,
+            'years' => [2023, 2024],
+            'due_date' => now()->addMonth(),
+        ]);
+        $authorized->assessments()->attach($assessments);
+
+        return $authorized->refresh();
     }
 
     private function invoiceWithTwoYears(int $administrativeCharge = 0): Invoice

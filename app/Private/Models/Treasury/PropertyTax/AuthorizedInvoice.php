@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use App\Private\Casts\Treasury\MoneyCast;
 use App\Private\Models\Treasury\Property;
 use App\Traits\HasConsecutive;
+use App\Traits\HasElectronicPayments;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,8 +28,11 @@ use Money\Money;
  * the two never collide on financiero's `idpredial` mirror — references the
  * `AccountStatement` it was authorized from for informational purposes.
  *
- * Acts as an invoice: settled the same way an `Invoice` is (currently by
- * `PaymentReceipt`; `ElectronicPayment` could settle one too in the future).
+ * Only its origin and construction differ from an `Invoice`: everywhere else
+ * it behaves as one (Financiero's liquidation mirror, the pending-invoice
+ * overlap rule, nightly expiry, payment by `PaymentReceipt`, eCollect or
+ * `ElectronicPayment`, and the property invoice listings). `InvoiceSeries`
+ * looks up both kinds together.
  *
  * @property string $id
  * @property string|null $property_id
@@ -49,7 +53,7 @@ use Money\Money;
  */
 class AuthorizedInvoice extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasElectronicPayments, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_authorized_invoices';
 

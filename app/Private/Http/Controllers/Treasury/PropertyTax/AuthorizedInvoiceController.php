@@ -4,6 +4,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -109,10 +110,33 @@ class AuthorizedInvoiceController extends Controller
         if ($authorizedInvoice->trashed()) {
             $authorizedInvoice->restore();
         } else {
+            if ($error = $this->annulmentBlockedReason($authorizedInvoice)) {
+                return back()->withErrors(['error' => $error]);
+            }
+
             $authorizedInvoice->delete();
         }
 
+        SyncPropertyTaxLiquidation::dispatch($authorizedInvoice->consecutive)->afterCommit();
+
         return back();
+    }
+
+    /**
+     * Same rule as regular invoices: paid invoices and invoices with a
+     * payment in progress cannot be annulled.
+     */
+    private function annulmentBlockedReason(AuthorizedInvoice $authorizedInvoice): ?string
+    {
+        if ($authorizedInvoice->paid_at !== null) {
+            return __('exceptions.private.treasury.property_tax.cannot_annul_paid_invoice');
+        }
+
+        if ($authorizedInvoice->hasOpenElectronicPayment()) {
+            return __('exceptions.private.treasury.property_tax.cannot_annul_invoice_with_open_payment');
+        }
+
+        return null;
     }
 
     public function download(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse

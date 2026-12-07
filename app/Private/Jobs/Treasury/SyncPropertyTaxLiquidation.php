@@ -2,8 +2,8 @@
 
 namespace App\Private\Jobs\Treasury;
 
-use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Financiero\Treasury\FinancieroPropertyTaxLiquidation;
+use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Brings Financiero's mirror of an invoice (`tesoliquidapredial*`) in line with
- * the invoice as it is when the job runs.
+ * Brings Financiero's mirror of an invoice (`tesoliquidapredial*`), regular or
+ * authorized, in line with the invoice as it is when the job runs.
  *
  * TRANSITIONAL, see `FinancieroPropertyTaxLiquidation`. It reads the invoice's
  * current state instead of carrying the event that queued it, so the jobs of a
@@ -43,7 +43,7 @@ class SyncPropertyTaxLiquidation implements ShouldQueue
 
     public function handle(FinancieroPropertyTaxLiquidation $liquidation): void
     {
-        $invoice = Invoice::withTrashed()->where('consecutive', $this->invoiceConsecutive)->first();
+        $invoice = InvoiceSeries::findByConsecutive($this->invoiceConsecutive, withTrashed: true);
 
         try {
             if ($invoice === null) {

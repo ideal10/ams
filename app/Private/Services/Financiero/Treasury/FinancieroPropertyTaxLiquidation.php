@@ -2,13 +2,15 @@
 
 namespace App\Private\Services\Financiero\Treasury;
 
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Financiero\FinancieroApiClient;
 use App\Private\Services\Financiero\PropertyTax\YearAmounts;
 use App\Private\Support\Money\MoneyFactory;
 
 /**
- * Mirrors an invoice into Financiero's legacy `tesoliquidapredial*` tables.
+ * Mirrors an invoice, regular or authorized (they share the consecutive
+ * series), into Financiero's legacy `tesoliquidapredial*` tables.
  *
  * TRANSITIONAL: AMS is the system of record for invoices. The mirror exists
  * only because Financiero's cash desk (`teso-recibocaja.php`), its recibo de
@@ -32,7 +34,7 @@ class FinancieroPropertyTaxLiquidation
     /**
      * Writes (or rewrites, while still open) the mirror of an invoice.
      */
-    public function upsert(Invoice $invoice): void
+    public function upsert(Invoice|AuthorizedInvoice $invoice): void
     {
         app(FinancieroApiClient::class)->post('/property-tax-liquidations', $this->buildPayload($invoice));
     }
@@ -40,7 +42,7 @@ class FinancieroPropertyTaxLiquidation
     /**
      * @param  self::STATE_*  $state
      */
-    public function setState(Invoice $invoice, string $state): void
+    public function setState(Invoice|AuthorizedInvoice $invoice, string $state): void
     {
         $this->setStateByConsecutive($invoice->consecutive, $state);
     }
@@ -61,7 +63,7 @@ class FinancieroPropertyTaxLiquidation
      *
      * @return self::STATE_*
      */
-    public function stateFor(Invoice $invoice): string
+    public function stateFor(Invoice|AuthorizedInvoice $invoice): string
     {
         if ($invoice->trashed()) {
             return self::STATE_ANNULLED;
@@ -73,7 +75,7 @@ class FinancieroPropertyTaxLiquidation
     /**
      * @return array<string, mixed>
      */
-    public function buildPayload(Invoice $invoice): array
+    public function buildPayload(Invoice|AuthorizedInvoice $invoice): array
     {
         $property = $invoice->property;
         $assessments = $invoice->assessments->sortBy('fiscal_year')->values();

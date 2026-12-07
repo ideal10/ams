@@ -618,6 +618,8 @@ class PropertyTaxDocumentGenerationService
             return $authorizedInvoice;
         });
 
+        SyncPropertyTaxLiquidation::dispatch($authorizedInvoice->consecutive)->afterCommit();
+
         return $authorizedInvoice;
     }
 

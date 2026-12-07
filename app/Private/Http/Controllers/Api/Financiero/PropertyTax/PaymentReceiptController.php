@@ -8,6 +8,7 @@ use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Private\Services\Financiero\PropertyTax\YearAmounts;
 use App\Private\Support\Money\MoneyFactory;
+use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -106,7 +107,8 @@ class PaymentReceiptController extends Controller
     {
         $request->user()->tokenCan('property-tax:write') || abort(403);
 
-        $invoice = Invoice::where('consecutive', $invoiceConsecutive)->firstOrFail();
+        // Regular and authorized invoices share the consecutive series.
+        $invoice = InvoiceSeries::findByConsecutive($invoiceConsecutive) ?? abort(404);
 
         $paymentReceipt = PaymentReceipt::where('payable_type', $invoice->getMorphClass())
             ->where('payable_id', $invoice->id)

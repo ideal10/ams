@@ -2,6 +2,10 @@
 
 namespace Tests\Private\Feature\Api\Financiero;
 
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Illuminate\Support\Facades\Queue;
 use Tests\Private\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
@@ -55,5 +59,23 @@ class InvoiceControllerTest extends TenantTestCase
         $this->actAsFinanciero(['property-tax:write']);
 
         $this->deleteJson(route('private.api.financiero.property-tax.invoices.destroy', 999))->assertNotFound();
+    }
+
+    public function test_destroy_annuls_an_authorized_invoice_identified_by_its_consecutive(): void
+    {
+        Queue::fake();
+        $this->actAsFinanciero(['property-tax:write']);
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => PropertyFactory::new()->create()->id,
+            'consecutive' => 42,
+            'amount' => 1000,
+            'years' => [2024],
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $this->deleteJson(route('private.api.financiero.property-tax.invoices.destroy', 42))->assertOk();
+
+        $this->assertSoftDeleted('property_tax_authorized_invoices', ['id' => $authorized->id]);
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === 42);
     }
 }
