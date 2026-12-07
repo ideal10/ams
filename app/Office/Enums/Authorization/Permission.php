@@ -117,6 +117,8 @@ enum Permission: string
     case RolesManage = 'authorization.roles.manage';
     case UsersView = 'authorization.users.view';
     case UsersAssignRoles = 'authorization.users.assign_roles';
+    case EntitySettingsView = 'authorization.entity_settings.view';
+    case EntitySettingsManage = 'authorization.entity_settings.manage';
 
     case ActivityLogView = 'audit.activity_log.view';
 

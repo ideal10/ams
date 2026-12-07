@@ -108,6 +108,7 @@ return [
         'calculation_debug' => 'Cálculo del impuesto predial',
         'roles' => 'Roles',
         'users' => 'Usuarios',
+        'entity_settings' => 'Datos de la entidad',
         'activity_log' => 'Auditoría',
     ],
 
@@ -161,6 +162,7 @@ return [
             'payroll_sheets' => 'Planillas de nómina',
             'roles' => 'Roles',
             'users' => 'Usuarios',
+            'entity_settings' => 'Datos de la entidad',
             'activity_log' => 'Registro de auditoría',
         ],
 

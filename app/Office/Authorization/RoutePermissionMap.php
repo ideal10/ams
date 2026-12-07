@@ -134,6 +134,10 @@ class RoutePermissionMap
 
             self::resource('office.authorization.roles', Permission::RolesView, Permission::RolesManage, ['index'], ['create', 'store', 'edit', 'update', 'destroy']),
             self::resource('office.authorization.users', Permission::UsersView, Permission::UsersAssignRoles, ['index'], ['update']),
+            [
+                'office.authorization.entity_settings.edit' => Permission::EntitySettingsView,
+                'office.authorization.entity_settings.update' => Permission::EntitySettingsManage,
+            ],
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 

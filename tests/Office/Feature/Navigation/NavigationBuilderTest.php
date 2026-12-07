@@ -89,7 +89,7 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame('human_resources', $builder->build($user, 'office.payroll_sheets.index')['module']['key']);
         $this->assertSame(['home', 'payroll_sheets'], array_column($builder->build($user, 'office.payroll_sheets.index')['items'], 'key'));
         $this->assertSame('administration', $builder->build($user, 'office.audit.activity_log.index')['module']['key']);
-        $this->assertSame(['home', 'roles', 'users', 'activity_log'], array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
+        $this->assertSame(['home', 'roles', 'users', 'entity_settings', 'activity_log'], array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
 
         $dashboard = $builder->build($user, 'office.root');
         $this->assertNull($dashboard['module']);
