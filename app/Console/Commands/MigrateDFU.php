@@ -39,6 +39,7 @@ use App\Models\Tenant;
 use App\Office\Callables\Treasury\PropertyTax\ConceptCapCallables;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
@@ -730,8 +731,10 @@ class MigrateDFU extends Command
             return $existing;
         }
 
-        $attrs = [
-            'name' => $data['nombre'] ?? 'Sin nombre',
+        $attrs = ['name' => $data['nombre'] ?? 'Sin nombre'];
+
+        // The entity's own data lives in its tenant database (`entity_settings`).
+        $settings = [
             'department' => $data['departamento'] ?? 'Sin departamento',
             'entity' => $data['entidad'] ?? null,
             'identification_number' => $data['nit'] ?? null,
@@ -762,6 +765,7 @@ class MigrateDFU extends Command
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ]));
+            $tenant->run(fn () => EntitySetting::current()->fill($settings)->save());
             $this->info("  ✓ Created v0.2 tenant: {$tenant->id} ({$tenant->name})");
 
             return $tenant;

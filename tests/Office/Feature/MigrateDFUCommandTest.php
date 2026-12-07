@@ -4,6 +4,7 @@ namespace Tests\Office\Feature;
 
 use App\Console\Commands\MigrateDFU;
 use App\Models\Tenant;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -673,6 +674,8 @@ class MigrateDFUCommandTest extends TenantTestCase
             $entity = $created->firstWhere('v0_1_id', $v1Ids['third'])->entityRecord;
             $this->assertSame('third', $entity?->slug);
             $this->assertTrue($entity->is_office_enabled && $entity->is_counter_enabled);
+            $settings = $created->firstWhere('v0_1_id', $v1Ids['third'])->run(fn () => EntitySetting::sole());
+            $this->assertSame('Antioquia', $settings->department);
         } finally {
             tenancy()->end();
             foreach (Tenant::query()->whereIn('data->v0_1_id', array_values($v1Ids))->get() as $tenant) {
