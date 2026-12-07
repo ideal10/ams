@@ -6,6 +6,7 @@ use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -268,6 +269,43 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
         $response->assertInertia(fn ($page) => $page->where('invoiced_years', ['2026' => 7]));
     }
 
+    public function test_manual_generation_is_forbidden_when_the_tenant_only_mass_generates(): void
+    {
+        $this->useGenerationMode(PersuasiveInvoiceGenerationMode::MASS);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.create', $this->property))
+            ->assertForbidden();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.persuasive_invoices.store', $this->property), ['years' => [2026]])
+            ->assertForbidden();
+
+        $this->assertSame(0, PersuasiveInvoice::count());
+    }
+
+    public function test_manual_generation_is_allowed_when_the_tenant_uses_both_ways(): void
+    {
+        $this->useGenerationMode(PersuasiveInvoiceGenerationMode::BOTH);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.create', $this->property))
+            ->assertOk();
+    }
+
+    public function test_index_pages_tell_whether_manual_generation_is_enabled(): void
+    {
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.persuasive_invoices.index'))
+            ->assertInertia(fn ($page) => $page->where('manual_generation_enabled', true));
+
+        $this->useGenerationMode(PersuasiveInvoiceGenerationMode::MASS);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.persuasive_invoices.index', $this->property))
+            ->assertInertia(fn ($page) => $page->where('manual_generation_enabled', false));
+    }
+
     private function makeExistingInvoice(?PersuasiveInvoiceGeneration $generation): PersuasiveInvoice
     {
         return PersuasiveInvoice::create([
@@ -278,5 +316,10 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             'years' => [2026],
             'due_date' => now()->addDays(30),
         ]);
+    }
+
+    private function useGenerationMode(PersuasiveInvoiceGenerationMode $mode): void
+    {
+        DocumentSetting::query()->update(['persuasive_invoice_generation_mode' => $mode]);
     }
 }

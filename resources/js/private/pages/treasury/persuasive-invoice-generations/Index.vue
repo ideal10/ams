@@ -11,8 +11,10 @@ import { formatDate } from '@/private/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/PersuasiveInvoiceGeneration';
 
-const { generations } = defineProps<{
+const { generations, mass_generation_enabled } = defineProps<{
     generations: LengthAwarePaginator<PersuasiveInvoiceGeneration>;
+    /** Whether the tenant generates persuasive invoices in mass generation runs. */
+    mass_generation_enabled: boolean;
 }>();
 
 const { can } = usePermissions();
@@ -21,7 +23,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Generación Masiva de Facturas">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.persuasive_invoice_generations.create')" @create="router.get(create().url)"></ActionButtons>
+            <ActionButtons :enable-create="mass_generation_enabled && can('treasury.persuasive_invoice_generations.create')" @create="router.get(create().url)"></ActionButtons>
         </template>
 
         <ResourceTable

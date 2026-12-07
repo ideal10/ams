@@ -2,6 +2,8 @@
 
 namespace App\Private\Navigation;
 
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
+
 /**
  * The full staff navigation, one navbar per module, before it is filtered by
  * what the current user may reach. Item labels live in
@@ -49,7 +51,9 @@ class PrivateNavigation
             ]),
 
             NavigationItem::group('processes', [
-                NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),
+                ...(self::massPersuasiveInvoiceGenerationEnabled() ? [
+                    NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),
+                ] : []),
                 NavigationItem::link('mass_account_statement_generations', $treasury.'mass_account_statement_generations.index'),
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
@@ -88,6 +92,20 @@ class PrivateNavigation
                 ]),
             ] : []),
         ]);
+    }
+
+    /**
+     * Whether the tenant generates persuasive invoices in mass generation
+     * runs, read once per request since the navigation is built several times.
+     * Outside a tenant there is nothing to read, so the link stays.
+     */
+    private static function massPersuasiveInvoiceGenerationEnabled(): bool
+    {
+        if (! tenancy()->initialized) {
+            return true;
+        }
+
+        return once(fn (): bool => DocumentSetting::current()->persuasiveInvoiceGenerationMode()->allowsMass());
     }
 
     private static function humanResources(): NavigationModule

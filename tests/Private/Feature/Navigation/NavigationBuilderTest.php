@@ -4,10 +4,13 @@ namespace Tests\Private\Feature\Navigation;
 
 use App\Private\Enums\Authorization\Permission;
 use App\Private\Enums\Authorization\RoleName;
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Models\PrivateUser;
 use App\Private\Navigation\NavigationBuilder;
 use App\Private\Navigation\NavigationItem;
 use App\Private\Navigation\NavigationModule;
+use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
+use Illuminate\Support\Once;
 use Tests\TenantTestCase;
 
 class NavigationBuilderTest extends TenantTestCase
@@ -231,5 +234,16 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertNotContains('debugging', $this->keys($this->treasuryItemsFor($onlyList)));
         $this->assertNotContains('debugging', $this->keys($this->treasuryItemsFor($onlyCalculation)));
         $this->assertContains('debugging', $this->keys($this->treasuryItemsFor($both)));
+    }
+
+    public function test_the_mass_generation_link_is_hidden_when_the_tenant_only_generates_manually(): void
+    {
+        $user = PrivateUser::factory()->create();
+        $this->assertContains('persuasive_invoice_generations', $this->keys($this->treasuryItemsFor($user)));
+
+        Once::flush();
+        DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::MANUAL]);
+
+        $this->assertNotContains('persuasive_invoice_generations', $this->keys($this->treasuryItemsFor($user)));
     }
 }

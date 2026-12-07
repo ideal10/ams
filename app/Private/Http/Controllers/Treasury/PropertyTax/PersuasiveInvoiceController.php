@@ -2,10 +2,10 @@
 
 namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 
-use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Services\Treasury\PdfViewToWordExportService;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
@@ -42,6 +42,7 @@ class PersuasiveInvoiceController extends Controller
             return Inertia::render(static::INERTIA_PREFIX.'/Index', [
                 'property' => $property,
                 'persuasiveInvoices' => $persuasiveInvoices,
+                'manual_generation_enabled' => $this->manualGenerationEnabled(),
             ]);
         }
 
@@ -57,6 +58,7 @@ class PersuasiveInvoiceController extends Controller
         return Inertia::render('treasury/persuasive-invoices/Index', [
             'persuasiveInvoices' => $persuasiveInvoices,
             'search' => $request->string('search')->toString(),
+            'manual_generation_enabled' => $this->manualGenerationEnabled(),
         ]);
     }
 
@@ -128,6 +130,15 @@ class PersuasiveInvoiceController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * Whether the tenant's document settings let staff generate persuasive
+     * invoices one property at a time.
+     */
+    protected function manualGenerationEnabled(): bool
+    {
+        return DocumentSetting::current()->persuasiveInvoiceGenerationMode()->allowsManual();
     }
 
     /**

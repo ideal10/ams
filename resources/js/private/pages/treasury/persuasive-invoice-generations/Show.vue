@@ -12,9 +12,11 @@ import type { PersuasiveInvoiceGeneration } from '@/private/types/treasury/Persu
 import type { PropertyType } from '@/private/types/treasury/settings/PropertyType';
 import { downloadBundle, downloadXlsx, destroy, generateDocuments, index, regenerate } from '@/actions/App/Private/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
 
-const { generation, property_types } = defineProps<{
+const { generation, property_types, mass_generation_enabled } = defineProps<{
     generation: PersuasiveInvoiceGeneration;
     property_types: PropertyType[];
+    /** Whether the tenant generates persuasive invoices in mass generation runs. */
+    mass_generation_enabled: boolean;
 }>();
 
 const progressPercent = computed(() => {
@@ -78,7 +80,7 @@ const { can } = usePermissions();
                 :enable-delete="generation.state !== 'processing' && generation.documents_state !== 'processing' && can('treasury.persuasive_invoice_generations.delete')"
                 @delete="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
             >
-                <button v-if="canRegenerate && can('treasury.persuasive_invoice_generations.regenerate')" class="btn btn-action" @click="confirmingRegenerate = true">
+                <button v-if="mass_generation_enabled && canRegenerate && can('treasury.persuasive_invoice_generations.regenerate')" class="btn btn-action" @click="confirmingRegenerate = true">
                     <span>{{ regenerateLabel }}</span>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"></path></svg>
                 </button>
@@ -191,7 +193,7 @@ const { can } = usePermissions();
 
         <div v-if="generation.folder || canGenerateDocuments" class="d-flex gap-2 mb-3">
             <button
-                v-if="canGenerateDocuments && can('treasury.persuasive_invoice_generations.create')"
+                v-if="mass_generation_enabled && canGenerateDocuments && can('treasury.persuasive_invoice_generations.create')"
                 type="button"
                 class="btn btn-sm btn-primary"
                 @click="startDocuments"

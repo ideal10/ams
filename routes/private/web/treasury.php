@@ -3,6 +3,7 @@
 use App\Private\Http\Controllers\ModuleIndexController;
 use App\Private\Http\Controllers\Treasury;
 use App\Private\Http\Controllers\Treasury\PropertyTax;
+use App\Private\Http\Middleware\EnsurePersuasiveInvoiceGenerationMode;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -183,9 +184,13 @@ Route::name('treasury.')->prefix('treasury')
 
         Route::get('persuasive_invoices', [PropertyTax\PersuasiveInvoiceController::class, 'index'])
             ->name('persuasive_invoices.index');
+        // Registered before `show` so its `{persuasive_invoice}` segment does not swallow `create`.
+        Route::resource('properties.persuasive_invoices', PropertyTax\PersuasiveInvoiceController::class)
+            ->only(['create', 'store'])
+            ->middleware(EnsurePersuasiveInvoiceGenerationMode::class.':manual');
         Route::resource('properties.persuasive_invoices', PropertyTax\PersuasiveInvoiceController::class)
             ->withTrashed()
-            ->only(['index', 'create', 'store', 'show']);
+            ->only(['index', 'show']);
         Route::patch('properties/{property}/persuasive_invoices/{persuasive_invoice}/trashed_toggle', [PropertyTax\PersuasiveInvoiceController::class, 'trashedToggle'])
             ->withTrashed()
             ->name('properties.persuasive_invoices.trashed_toggle');
@@ -196,16 +201,22 @@ Route::name('treasury.')->prefix('treasury')
             ->withTrashed()
             ->name('properties.persuasive_invoices.word');
 
+        // Registered before `show` so its `{persuasive_invoice_generation}` segment does not swallow `create`.
         Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
-            ->only(['index', 'create', 'store', 'show', 'destroy']);
+            ->only(['create', 'store'])
+            ->middleware(EnsurePersuasiveInvoiceGenerationMode::class.':mass');
+        Route::resource('persuasive_invoice_generations', PropertyTax\PersuasiveInvoiceGenerationController::class)
+            ->only(['index', 'show', 'destroy']);
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-xlsx', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadXlsx'])
             ->name('persuasive_invoice_generations.download_xlsx');
         Route::get('persuasive_invoice_generations/{persuasive_invoice_generation}/download-bundle/{type}', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'downloadBundle'])
             ->whereIn('type', ['pdf', 'zip'])
             ->name('persuasive_invoice_generations.download_bundle');
         Route::post('persuasive_invoice_generations/{persuasive_invoice_generation}/generate-documents', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'generateDocuments'])
+            ->middleware(EnsurePersuasiveInvoiceGenerationMode::class.':mass')
             ->name('persuasive_invoice_generations.generate_documents');
         Route::post('persuasive_invoice_generations/{persuasive_invoice_generation}/regenerate', [PropertyTax\PersuasiveInvoiceGenerationController::class, 'regenerate'])
+            ->middleware(EnsurePersuasiveInvoiceGenerationMode::class.':mass')
             ->name('persuasive_invoice_generations.regenerate');
 
         Route::resource('mass_account_statement_generations', PropertyTax\MassAccountStatementGenerationController::class)

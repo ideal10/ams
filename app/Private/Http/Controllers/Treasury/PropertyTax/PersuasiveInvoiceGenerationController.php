@@ -5,6 +5,7 @@ namespace App\Private\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyType;
@@ -30,6 +31,7 @@ class PersuasiveInvoiceGenerationController extends Controller
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', [
             'generations' => $generations,
+            'mass_generation_enabled' => DocumentSetting::current()->persuasiveInvoiceGenerationMode()->allowsMass(),
         ]);
     }
 
@@ -68,6 +70,7 @@ class PersuasiveInvoiceGenerationController extends Controller
             // candidate property, including skipped ones).
             'generation' => $persuasiveInvoiceGeneration->loadCount('persuasiveInvoices'),
             'property_types' => $persuasiveInvoiceGeneration->propertyTypes(),
+            'mass_generation_enabled' => DocumentSetting::current()->persuasiveInvoiceGenerationMode()->allowsMass(),
         ]);
     }
 

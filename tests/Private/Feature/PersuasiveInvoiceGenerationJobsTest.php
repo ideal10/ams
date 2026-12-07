@@ -2,11 +2,13 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoiceDocuments;
 use App\Private\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use Database\Factories\Private\Models\PrivateUserFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
@@ -161,5 +163,48 @@ class PersuasiveInvoiceGenerationJobsTest extends TenantTestCase
         ]);
 
         return $generation;
+    }
+
+    public function test_mass_generation_is_forbidden_when_the_tenant_only_generates_manually(): void
+    {
+        Queue::fake();
+        DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::MANUAL]);
+        $user = PrivateUserFactory::new()->create();
+        $generation = $this->finishedGenerationWithInvoice();
+
+        $this->actingAs($user, 'private')->get(route('private.treasury.persuasive_invoice_generations.create'))->assertForbidden();
+        $this->actingAs($user, 'private')->post(route('private.treasury.persuasive_invoice_generations.store'), [])->assertForbidden();
+        $this->actingAs($user, 'private')->post(route('private.treasury.persuasive_invoice_generations.generate_documents', $generation))->assertForbidden();
+        $this->actingAs($user, 'private')->post(route('private.treasury.persuasive_invoice_generations.regenerate', $generation))->assertForbidden();
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_past_generations_stay_viewable_when_the_tenant_only_generates_manually(): void
+    {
+        DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::MANUAL]);
+        $user = PrivateUserFactory::new()->create();
+        $generation = $this->finishedGenerationWithInvoice();
+
+        $this->actingAs($user, 'private')
+            ->get(route('private.treasury.persuasive_invoice_generations.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('mass_generation_enabled', false));
+        $this->actingAs($user, 'private')
+            ->get(route('private.treasury.persuasive_invoice_generations.show', $generation))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('mass_generation_enabled', false));
+    }
+
+    public function test_mass_generation_is_allowed_when_the_tenant_uses_both_ways(): void
+    {
+        Queue::fake();
+        DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::BOTH]);
+
+        $this->actingAs(PrivateUserFactory::new()->create(), 'private')
+            ->post(route('private.treasury.persuasive_invoice_generations.store'), [])
+            ->assertRedirect();
+
+        Queue::assertPushed(GenerateMassPersuasiveInvoices::class);
     }
 }

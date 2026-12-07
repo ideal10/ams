@@ -12,9 +12,11 @@ import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoice } from '@/private/types/treasury/PersuasiveInvoice';
 import type { Property } from '@/private/types/treasury/Property';
 
-const { property, persuasiveInvoices } = defineProps<{
+const { property, persuasiveInvoices, manual_generation_enabled } = defineProps<{
     property: Property;
     persuasiveInvoices: LengthAwarePaginator<PersuasiveInvoice>;
+    /** Whether the tenant generates persuasive invoices one property at a time. */
+    manual_generation_enabled: boolean;
 }>();
 
 const { can } = usePermissions();
@@ -23,7 +25,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Persuasivas">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :enable-create="manual_generation_enabled && can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

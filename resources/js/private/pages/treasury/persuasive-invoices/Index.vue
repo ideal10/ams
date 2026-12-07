@@ -16,6 +16,8 @@ import { show, download } from '@/actions/App/Private/Http/Controllers/Treasury/
 
 defineProps<{
     persuasiveInvoices: LengthAwarePaginator<PersuasiveInvoice>;
+    /** Whether the tenant generates persuasive invoices one property at a time. */
+    manual_generation_enabled: boolean;
 }>();
 
 const { state } = useTableState();
@@ -29,7 +31,7 @@ const { can } = usePermissions();
     <Layout title="Facturas Persuasivas">
         <template #actions>
             <ActionButtons
-                :enable-create="can('treasury.persuasive_invoices.create')"
+                :enable-create="manual_generation_enabled && can('treasury.persuasive_invoices.create')"
                 disable-go-back
                 @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
             ></ActionButtons>
