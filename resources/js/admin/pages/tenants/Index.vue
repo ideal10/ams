@@ -34,13 +34,11 @@ watch(filters, (filters) => {
             </div>
         </div>
 
-        <Table :headers="['ULID', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
+        <Table :headers="['ULID', 'Name', 'First Domain', 'Created At', 'Updated At']">
             <template #rows>
                 <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(edit(tenant))">
                     <td class="text-center">{{ tenant.id }}</td>
                     <td class="text-center">{{ tenant.name }}</td>
-                    <td class="text-center">{{ tenant.entity }}</td>
-                    <td class="text-center">{{ tenant.department }}</td>
                     <td class="text-center">{{ tenant.domains[0]?.domain || 'No domains' }}</td>
                     <td class="text-center">{{ $print.dates.timestamp(tenant.created_at) }}</td>
                     <td class="text-center">{{ $print.dates.timestamp(tenant.updated_at) }}</td>

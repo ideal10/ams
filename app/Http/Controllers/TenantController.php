@@ -26,8 +26,6 @@ class TenantController extends Controller
         $tenants = Tenant::query()
             ->with('domains')
             ->when($filterSearch, fn ($q) => $q->where('name', 'like', '%'.$filterSearch.'%')
-                ->orWhere('entity', 'like', '%'.$filterSearch.'%')
-                ->orWhere('department', 'like', '%'.$filterSearch.'%')
                 ->orWhereHas('domains', fn ($q) => $q->where('domain', 'like', '%'.$filterSearch.'%'))
             )
             ->paginate(15)->withQueryString();

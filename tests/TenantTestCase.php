@@ -123,7 +123,7 @@ class TenantTestCase extends TestCase
         $tenantHost = 'testing.'.config('tenancy.central_domains')[0];
         // The entity's business settings live in the tenant database. Tests
         // start with a filled-in row, as every provisioned entity has one.
-        activity()->withoutLogging(fn () => EntitySettingFactory::new()->create());
+        activity()->withoutLogging(fn () => EntitySetting::current()->fill(EntitySettingFactory::new()->definition())->save());
 
         $this->baseUrl = "http://{$tenantHost}";
         $this->app['url']->forceRootUrl("http://{$tenantHost}");

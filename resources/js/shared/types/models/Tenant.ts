@@ -1,19 +1,15 @@
 import type { Domain } from "@/shared/types/models/Domain";
 import type { Timestamps } from "@/shared/types/Timestamps";
 
+/**
+ * The central tenant record. The entity's own business data (legal name,
+ * identification, contact, bank account) lives in its tenant `entity_settings`
+ * and reaches pages through the shared `entity.settings` prop.
+ */
 export type Tenant = {
     id?: string;
     name: string;
-    entity: string;
-    department: string;
-    identification_number: string;
-    slogan: string;
     image_file?: File | null
     signature_file?: File | null;
-    address: string;
-    email: string;
-    website: string;
-    phone_number: string;
-    bank_account: string | null;
     domains: Domain[];
 } & Timestamps;

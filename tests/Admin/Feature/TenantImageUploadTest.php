@@ -50,13 +50,6 @@ class TenantImageUploadTest extends TestCase
     {
         return $overrides + [
             'name' => 'Signature Tenant',
-            'entity' => 'Municipio',
-            'department' => 'Meta',
-            'identification_number' => '800000000-1',
-            'slogan' => 'Slogan',
-            'address' => 'Calle 1',
-            'email' => 'tenant@example.test',
-            'website' => 'https://example.test',
             'domains' => [],
         ];
     }

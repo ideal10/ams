@@ -117,68 +117,6 @@ function removeImage() {
                     <input type="text" id="name" class="form-control" :class="{ 'is-invalid': form.errors.name }" required v-model="form.name">
                     <p class="invalid-feedback">{{ form.errors.name }}</p>
                 </div>
-
-                <div class="col">
-                    <label for="department" class="form-label">Department</label>
-                    <input type="text" id="department" class="form-control" :class="{ 'is-invalid': form.errors.department }" required v-model="form.department">
-                    <p class="invalid-feedback">{{ form.errors.department }}</p>
-                </div>
-
-                <div class="col">
-                    <label for="entity" class="form-label">Entity</label>
-                    <input type="text" id="entity" class="form-control" :class="{ 'is-invalid': form.errors.entity }" required v-model="form.entity">
-                    <p class="invalid-feedback">{{ form.errors.entity }}</p>
-                </div>
-            </div>
-
-            <div class="mb-3 row">
-                <div class="col">
-                    <label for="slogan" class="form-label">Slogan</label>
-                    <input type="text" id="slogan" class="form-control" :class="{ 'is-invalid': form.errors.slogan }" required v-model="form.slogan">
-                    <p class="invalid-feedback">{{ form.errors.slogan }}</p>
-                </div>
-            </div>
-
-            <div class="mb-3 row">
-                <div class="col">
-                    <label for="address" class="form-label">Address</label>
-                    <input type="text" id="address" class="form-control" :class="{ 'is-invalid': form.errors.address }" required v-model="form.address">
-                    <p class="invalid-feedback">{{ form.errors.address }}</p>
-                </div>
-            </div>
-
-            <div class="mb-3 row">
-                <div class="col">
-                    <label for="identification_number" class="form-label">Identification Number</label>
-                    <input type="text" id="identification_number" class="form-control" :class="{ 'is-invalid': form.errors.identification_number }" required v-model="form.identification_number">
-                    <p class="invalid-feedback">{{ form.errors.identification_number }}</p>
-                </div>
-
-                <div class="col">
-                    <label for="bank_account" class="form-label">Bank Account</label>
-                    <input type="text" id="bank_account" class="form-control" :class="{ 'is-invalid': form.errors.bank_account }" required v-model="form.bank_account">
-                    <p class="invalid-feedback">{{ form.errors.bank_account }}</p>
-                </div>
-            </div>
-
-            <div class="mb-3 row">
-                <div class="col">
-                    <label for="email" class="form-label">Email</label>
-                    <input type="email" id="email" class="form-control" :class="{ 'is-invalid': form.errors.email }" required v-model="form.email">
-                    <p class="invalid-feedback">{{ form.errors.email }}</p>
-                </div>
-
-                <div class="col">
-                    <label for="website" class="form-label">Website</label>
-                    <input type="text" id="website" class="form-control" :class="{ 'is-invalid': form.errors.website }" required v-model="form.website">
-                    <p class="invalid-feedback">{{ form.errors.website }}</p>
-                </div>
-
-                <div class="col">
-                    <label for="phone_number" class="form-label">Phone Number</label>
-                    <input type="text" id="phone_number" class="form-control" :class="{ 'is-invalid': form.errors.phone_number }" required v-model="form.phone_number">
-                    <p class="invalid-feedback">{{ form.errors.phone_number }}</p>
-                </div>
             </div>
 
             <div class="mb-3">
