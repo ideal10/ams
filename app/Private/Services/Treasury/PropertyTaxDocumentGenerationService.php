@@ -21,6 +21,7 @@ use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Support\Money\MoneyFactory;
+use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -157,26 +158,17 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
-     * The most recent pending (unpaid, not annulled) invoice whose fiscal years
-     * overlap the given ones. An invoice stays pending through its whole due
-     * date, when it has no due date, or while a recent electronic payment on it
-     * is still open (same rule as treasury:annul-expired-invoices).
+     * The most recent pending (unpaid, not annulled) invoice, regular or
+     * authorized, whose fiscal years overlap the given ones. An invoice stays
+     * pending through its whole due date, when it has no due date, or while a
+     * recent electronic payment on it is still open (same rule as
+     * treasury:annul-expired-invoices).
      *
      * @param  array<int>  $years
      */
-    public function findPendingInvoiceOverlappingYears(Property $property, array $years, ?CarbonInterface $now = null): ?Invoice
+    public function findPendingInvoiceOverlappingYears(Property $property, array $years, ?CarbonInterface $now = null): Invoice|AuthorizedInvoice|null
     {
-        $now ??= Carbon::now();
-
-        return $property->invoices()
-            ->whereNull('paid_at')
-            ->where(fn ($query) => $query
-                ->whereNull('due_date')
-                ->orWhere('due_date', '>=', $now->copy()->startOfDay())
-                ->orWhere(fn ($open) => $open->withOpenElectronicPayment()))
-            ->latest()
-            ->get()
-            ->first(fn (Invoice $invoice) => array_intersect($years, $invoice->years ?? []) !== []);
+        return InvoiceSeries::pendingOverlapping($property, $years, $now ?? Carbon::now());
     }
 
     /**
@@ -563,7 +555,13 @@ class PropertyTaxDocumentGenerationService
      * this does not recalculate assessments; it takes the ones already
      * attached to the account statement (optionally a subset of them).
      *
+     * Otherwise it is an invoice like any other: the same pending-invoice
+     * overlap rule applies and it is mirrored to Financiero.
+     *
      * @param  array<string>|null  $assessmentIds  Subset of the statement's assessment IDs to invoice; null invoices all of them.
+     *
+     * @throws PropertyTaxCalculationException
+     * @throws PropertyTaxPendingInvoiceOverlapException
      */
     public function generateAuthorizedInvoiceFromAccountStatement(
         AccountStatement $accountStatement,
@@ -595,7 +593,12 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
-        $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments) {
+        $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments, $now) {
+            // Same pending-invoice rule as regular invoices: serialize generations
+            // for the property so the overlap check and the insert cannot interleave.
+            $property = Property::query()->whereKey($accountStatement->property_id)->lockForUpdate()->firstOrFail();
+            $this->assertNoPendingInvoiceOverlap($property, $years, $now);
+
             $consecutive = AuthorizedInvoice::nextConsecutive(siblings: [Invoice::class]);
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);

@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\ElectronicPayment;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\TenantFactory;
 use Illuminate\Support\Carbon;
@@ -95,5 +96,43 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
         tenancy()->initialize($this->tenant);
 
         $this->assertSoftDeleted('property_tax_invoices', ['id' => $expired->id]);
+    }
+
+    public function test_expired_authorized_invoices_are_annulled_and_synced_like_invoices(): void
+    {
+        Queue::fake();
+
+        $expired = $this->authorizedInvoice(now()->subDays(3));
+        $current = $this->authorizedInvoice(now()->addDays(3));
+        $paid = $this->authorizedInvoice(now()->subDays(3), ['paid_at' => now()->subDays(4)]);
+
+        $this->annul();
+
+        $this->assertSoftDeleted('property_tax_authorized_invoices', ['id' => $expired->id]);
+        $this->assertNull($current->fresh()->deleted_at);
+        $this->assertNull($paid->fresh()->deleted_at);
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 1);
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === $expired->consecutive);
+    }
+
+    public function test_authorized_invoice_with_a_recent_open_electronic_payment_is_kept(): void
+    {
+        $expired = $this->authorizedInvoice(now()->subDays(3));
+        ElectronicPayment::fromPayable($expired, ['currency' => 'COP', 'status' => TransactionStatus::PROCESSING])->save();
+
+        $this->annul();
+
+        $this->assertNull($expired->fresh()->deleted_at);
+    }
+
+    private function authorizedInvoice(Carbon $dueDate, array $overrides = []): AuthorizedInvoice
+    {
+        return AuthorizedInvoice::create([
+            'consecutive' => ++$this->consecutive,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => $dueDate,
+            ...$overrides,
+        ]);
     }
 }

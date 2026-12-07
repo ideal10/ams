@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\PrivateUser;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\AccountStatement;
@@ -9,10 +10,12 @@ use App\Private\Models\Treasury\PropertyTax\Assessment;
 use App\Private\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Concept;
+use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
 use Database\Factories\Private\Models\PrivateUserFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
+use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
 class AuthorizedInvoiceControllerTest extends TenantTestCase
@@ -194,5 +197,105 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_store_queues_the_financiero_liquidation_mirror(): void
+    {
+        Queue::fake();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.authorized_invoices.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+            ]);
+
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === AuthorizedInvoice::firstOrFail()->consecutive);
+    }
+
+    public function test_store_is_refused_while_a_pending_invoice_carries_the_years(): void
+    {
+        Invoice::create([
+            'property_id' => $this->property->id,
+            'consecutive' => 5,
+            'amount' => 1000,
+            'years' => [2024],
+            'due_date' => now()->addDays(10),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.authorized_invoices.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+            ])
+            ->assertSessionHasErrors(['error' => __('exceptions.private.treasury.property_tax.pending_invoice_overlap', ['consecutive' => 5])]);
+
+        $this->assertSame(0, AuthorizedInvoice::count());
+    }
+
+    public function test_store_is_refused_while_a_pending_authorized_invoice_carries_the_years(): void
+    {
+        $this->authorizedInvoice();
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.authorized_invoices.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+            ])
+            ->assertSessionHasErrors('error');
+
+        $this->assertSame(1, AuthorizedInvoice::count());
+    }
+
+    public function test_store_is_allowed_once_the_overlapping_invoice_expired(): void
+    {
+        Invoice::create([
+            'property_id' => $this->property->id,
+            'consecutive' => 5,
+            'amount' => 1000,
+            'years' => [2024],
+            'due_date' => now()->subDays(2),
+        ]);
+
+        $this->actingAs($this->user, 'private')
+            ->post(route('private.treasury.properties.authorized_invoices.store', $this->property), [
+                'account_statement_id' => $this->accountStatement->id,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(6, AuthorizedInvoice::firstOrFail()->consecutive);
+    }
+
+    public function test_annulling_and_restoring_queue_the_financiero_liquidation_mirror(): void
+    {
+        Queue::fake();
+        $invoice = $this->authorizedInvoice();
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]));
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]));
+
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
+    }
+
+    public function test_a_paid_authorized_invoice_cannot_be_annulled(): void
+    {
+        $invoice = $this->authorizedInvoice();
+        $invoice->forceFill(['paid_at' => now()])->save();
+
+        $this->actingAs($this->user, 'private')
+            ->patch(route('private.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
+            ->assertSessionHasErrors('error');
+
+        $this->assertNull($invoice->fresh()->deleted_at);
+    }
+
+    private function authorizedInvoice(): AuthorizedInvoice
+    {
+        return AuthorizedInvoice::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'amount' => 1000,
+            'years' => [2024],
+            'due_date' => now()->addDays(30),
+        ]);
     }
 }

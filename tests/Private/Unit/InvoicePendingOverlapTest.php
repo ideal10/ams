@@ -6,6 +6,7 @@ use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Models\Treasury\PropertyTax\Statute;
@@ -167,5 +168,38 @@ class InvoicePendingOverlapTest extends TenantTestCase
         $this->assertSoftDeleted('property_tax_invoices', ['id' => $expired->id]);
         $this->assertNull($paidExpired->fresh()->deleted_at);
         $this->assertNull($pending->fresh()->deleted_at);
+    }
+
+    public function test_rejects_invoice_when_years_overlap_a_pending_authorized_invoice(): void
+    {
+        $property = $this->makeBillableProperty();
+        $authorized = AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 40,
+            'amount' => 1000,
+            'years' => [now()->year],
+            'due_date' => now()->addDays(10),
+        ]);
+
+        try {
+            $this->generateInvoice($property);
+            $this->fail('The pending authorized invoice should have blocked the new invoice.');
+        } catch (PropertyTaxPendingInvoiceOverlapException $e) {
+            $this->assertSame(['consecutive' => $authorized->consecutive], $e->params());
+        }
+    }
+
+    public function test_allows_invoice_when_the_overlapping_authorized_invoice_expired(): void
+    {
+        $property = $this->makeBillableProperty();
+        AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 40,
+            'amount' => 1000,
+            'years' => [now()->year],
+            'due_date' => now()->subDays(2),
+        ]);
+
+        $this->assertSame(41, $this->generateInvoice($property)->consecutive);
     }
 }

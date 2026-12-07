@@ -4,6 +4,7 @@ namespace Tests\Private\Feature\Api\Financiero;
 
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Concept;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Private\Models\Treasury\InterestRateFactory;
@@ -102,5 +103,17 @@ class PropertyDebtControllerTest extends TenantTestCase
         }
 
         return $property;
+    }
+
+    public function test_show_names_a_pending_authorized_invoice_that_covers_a_year(): void
+    {
+        $this->actAsFinanciero(['property-tax:read']);
+        $property = $this->propertyOwing('01-02-03', unpaidYears: [2025, 2026]);
+        AuthorizedInvoice::create(['property_id' => $property->id, 'consecutive' => 71, 'amount' => 1000, 'years' => [2026], 'due_date' => '2026-12-31']);
+
+        $this->getJson(route('private.api.financiero.property-tax.property-debt.show', ['cadastral_code' => '01-02-03', 'as_of' => '2026-06-01']))
+            ->assertOk()
+            ->assertJsonPath('years.0.pending_invoice_consecutive', null)
+            ->assertJsonPath('years.1.pending_invoice_consecutive', 71);
     }
 }

@@ -7,10 +7,12 @@ use App\Private\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Agreement;
 use App\Private\Models\Treasury\PropertyTax\Assessment;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Financiero\PropertyTax\BridgePresenter;
 use App\Private\Services\Treasury\PropertyTaxCalculationService;
 use App\Private\Support\Money\MoneyFactory;
+use App\Private\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -113,11 +115,7 @@ class PropertyDebtController extends Controller
             ->whereNull('annulled_at')
             ->whereNull('paid_at')
             ->get(['consecutive', 'years']);
-        $pendingInvoices = Invoice::query()
-            ->where('property_id', $property->id)
-            ->whereNull('paid_at')
-            ->where(fn ($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $asOf->copy()->startOfDay()))
-            ->get(['consecutive', 'years']);
+        $pendingInvoices = InvoiceSeries::pending($property, $asOf);
 
         // Each year goes out rounded up, so the total is the sum of those, not a separately rounded sum.
         $total = array_reduce($assessments, fn (Money $sum, Assessment $assessment) => $sum->add(MoneyFactory::ceilToMajorUnit($assessment->total)), MoneyFactory::zero());
@@ -126,7 +124,7 @@ class PropertyDebtController extends Controller
             'total' => MoneyFactory::toWholeUnitDecimalString($total),
             'years' => array_map(fn (Assessment $assessment) => $this->presenter->debtYear($assessment) + [
                 'agreement_consecutive' => $agreementYears->first(fn (Agreement $agreement) => in_array($assessment->fiscal_year, $agreement->years ?? []))?->consecutive,
-                'pending_invoice_consecutive' => $pendingInvoices->first(fn (Invoice $invoice) => in_array($assessment->fiscal_year, $invoice->years ?? []))?->consecutive,
+                'pending_invoice_consecutive' => $pendingInvoices->first(fn (Invoice|AuthorizedInvoice $invoice) => in_array($assessment->fiscal_year, $invoice->years ?? []))?->consecutive,
             ], $assessments),
             'oldest_year' => $years === [] ? null : min($years),
             'latest_year' => $years === [] ? null : max($years),
