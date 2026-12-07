@@ -4,13 +4,13 @@ Read `docs/plans/tenant-settings.md` first, then `docs/plans/ideal10-ecosystem.m
 
 ## Where things are
 - Branch `feature/tenant-settings`, worktree `.claude/worktrees/tenant-settings`. It has no `vendor`, `node_modules`, `.env` or `public/build` yet; set them up before running Sail, tests or builds. Do **not** symlink `vendor` (it autoloads the main checkout). No PR yet.
-- **Plan only, no code yet.** The branch is three `docs(plans)` commits on top of `feature/entity-portals`:
-  - `c3b0253` plan moving non-tenancy settings to tenant databases after entity portals
-  - `745a1f0` read portal flags and branding from entities
-  - `68fd802` stack site-merge on tenant settings and keep business fields out of Admin
-  - plus this handoff note.
-- **Stack** (each branch on the previous one): `main` → `feature/entity-portals` → `feature/tenant-settings` → `feature/ideal10-site-merge` → `feature/ideal10-oauth-sso`. Each has a worktree under `.claude/worktrees/`. `ideal10-site-merge` is already stacked on this branch's local tip.
-- **Base**: `feature/entity-portals` is now **implemented** (25 commits, tip `654e41c`: morph aliases, flattened Admin, Private→Office, Public→Counter, `/office` URLs, central `entities` / `entity_levels`, portal switches, entity directory, `migrate:dfu` retired). When this note was written, those commits were only on the local `entity-portals` branch, not on `origin/feature/entity-portals` (`49e6341`). Pushing this branch publishes them under `feature/tenant-settings` too. `entity-portals` itself is not merged into `main`, and it does not include `main`'s latest commit (`3062076`, IPU persuasive invoice owners).
+- **Plan only, no code yet.** The branch is three `docs(plans)` commits on top of `feature/entity-portals` (SHAs change on every restack, so they are named by subject):
+  - "plan moving non-tenancy settings to tenant databases after entity portals"
+  - "read portal flags and branding from entities in tenant settings"
+  - "stack site merge on tenant settings and keep business fields out of Admin"
+  - plus this handoff note and a correction to it.
+- **Stack** (each branch on the previous one): `main` → `feature/entity-portals` → `feature/tenant-settings` → `feature/ideal10-site-merge` → `feature/ideal10-oauth-sso`. Each has a worktree under `.claude/worktrees/`. `ideal10-site-merge` is stacked on this branch's tip, and all four branches matched `origin` after the 2026-12-07 restack and push.
+- **Base**: `feature/entity-portals` is now **implemented** (25 commits, tip `654e41c`: morph aliases, flattened Admin, Private→Office, Public→Counter, `/office` URLs, central `entities` / `entity_levels`, portal switches, entity directory, `migrate:dfu` retired). They are pushed to `origin/feature/entity-portals`, together with its handoff note. `entity-portals` is not merged into `main` yet; it is based on `main`'s latest commit (`3062076`, IPU persuasive invoice owners).
 - History: this branch was first based on `main`, rebased onto `entity-portals`, and force-pushed several times with leases pinned to the previous remote tip. Its old `main`-based commit `f6acb57` is obsolete.
 - Commits carry **no** AI attribution trailer (user rule; commitlint `no-ai-trailer` enforces it).
 - User conventions: atomic commits, worktrees under `.claude/worktrees/`, English domain names, pint after PHP edits, targeted tests first and ask before running the whole suite, no `git reset --hard` / `git clean` (user destructive-command policy).
