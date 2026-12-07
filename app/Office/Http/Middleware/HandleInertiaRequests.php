@@ -4,6 +4,7 @@ namespace App\Office\Http\Middleware;
 
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
 use App\Office\Authorization\RoutePermissionMap;
+use App\Office\Models\EntitySetting;
 use App\Office\Navigation\NavigationBuilder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -59,5 +60,15 @@ class HandleInertiaRequests extends Middleware
             ->keys()
             ->values()
             ->all();
+    }
+
+    /**
+     * Office is for the entity's staff: it receives every setting.
+     *
+     * @return list<string>
+     */
+    protected function settingAttributes(): array
+    {
+        return [...EntitySetting::PUBLIC_ATTRIBUTES, 'bank_account', 'payroll_operator', 'persuasive_invoice_template'];
     }
 }

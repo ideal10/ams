@@ -3,18 +3,18 @@ import { Head } from '@inertiajs/vue3';
 import Navbar from '@/counter/components/Navbar.vue';
 import Footer from '@/counter/components/Footer.vue';
 import InlineAlert from '@/counter/components/InlineAlert.vue';
-import { useTenant } from '@/shared/composables/useTenant';
+import { useEntity } from '@/shared/composables/useEntity';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
-import type { Tenant } from '@/shared/types/models/Tenant';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 
-const tenant = useTenant() as Tenant;
+const entity = useEntity() as CurrentEntity;
 const flash = useFlashMessages();
 
 defineProps<{ title?: string }>();
 </script>
 
 <template>
-    <Head :title="title ? `${title} - ${tenant.name}` : tenant.name">
+    <Head :title="title ? `${title} - ${entity.name}` : entity.name">
         <slot name="head"></slot>
     </Head>
 

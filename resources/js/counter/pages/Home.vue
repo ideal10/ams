@@ -3,13 +3,13 @@ import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Layout from '@/counter/layouts/Default.vue';
 import PageContainer from '@/counter/components/PageContainer.vue';
-import { useTenant } from '@/shared/composables/useTenant';
-import type { Tenant } from '@/shared/types/models/Tenant';
+import { useEntity } from '@/shared/composables/useEntity';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 import type { RouteDefinition } from '@/wayfinder';
 import { index as propertyTaxIndex } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { index as legalNotificationsIndex } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
 
-const tenant = useTenant() as Tenant;
+const entity = useEntity() as CurrentEntity;
 const title = 'Inicio';
 
 type ModuleAction = {
@@ -74,31 +74,31 @@ type ContactItem = { icon: string; label: string; value: string; href?: string; 
 
 const contactItems = computed<ContactItem[]>(() => {
     const items: ContactItem[] = [];
-    if (tenant.address) {
-        items.push({ icon: 'geo-alt', label: 'Dirección', value: tenant.address });
+    if (entity.settings.address) {
+        items.push({ icon: 'geo-alt', label: 'Dirección', value: entity.settings.address });
     }
-    if (tenant.phone_number) {
+    if (entity.settings.phone_number) {
         items.push({
             icon: 'telephone',
             label: 'Teléfono',
-            value: tenant.phone_number,
-            href: `tel:${tenant.phone_number}`,
+            value: entity.settings.phone_number,
+            href: `tel:${entity.settings.phone_number}`,
         });
     }
-    if (tenant.email) {
+    if (entity.settings.email) {
         items.push({
             icon: 'envelope',
             label: 'Correo',
-            value: tenant.email,
-            href: `mailto:${tenant.email}`,
+            value: entity.settings.email,
+            href: `mailto:${entity.settings.email}`,
         });
     }
-    if (tenant.website) {
+    if (entity.settings.website) {
         items.push({
             icon: 'globe',
             label: 'Sitio web',
-            value: tenant.website,
-            href: tenant.website,
+            value: entity.settings.website,
+            href: entity.settings.website,
             external: true,
         });
     }
@@ -113,12 +113,12 @@ const contactItems = computed<ContactItem[]>(() => {
                 <div class="console-header__ident">
                     <span class="console-eyebrow">Portal de trámites</span>
                     <h1 class="console-title">
-                        {{ tenant.entity }} <span class="console-title__accent">{{ tenant.name }}</span>
+                        {{ entity.settings.entity }} <span class="console-title__accent">{{ entity.name }}</span>
                     </h1>
                     <div class="console-meta">
-                        <span><i class="bi bi-geo-alt"></i>{{ tenant.department }}</span>
-                        <span v-if="tenant.identification_number">
-                            <i class="bi bi-hash"></i>NIT {{ tenant.identification_number }}
+                        <span><i class="bi bi-geo-alt"></i>{{ entity.settings.department }}</span>
+                        <span v-if="entity.settings.identification_number">
+                            <i class="bi bi-hash"></i>NIT {{ entity.settings.identification_number }}
                         </span>
                     </div>
                 </div>

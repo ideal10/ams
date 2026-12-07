@@ -6,9 +6,10 @@ use App\Enums\OfficeModule;
 use App\Enums\Portal;
 use App\Models\Entity;
 use App\Models\Tenant;
-use Laravel\Pennant\Feature;
+use App\Office\Models\EntitySetting;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Laravel\Pennant\Feature;
 
 class HandleInertiaRequestsBase extends Middleware
 {
@@ -45,25 +46,17 @@ class HandleInertiaRequestsBase extends Middleware
                 'info' => fn () => $request->session()->get("{$p}info"),
             ],
 
-            'tenant' => function () {
-                $tenant = tenant();
-
-                if ($tenant instanceof Tenant) {
-                    return $tenant->except(['id']);
-                }
-
-                return null;
-            },
-
             'entity' => fn (): ?array => $this->entityProps(),
         ]);
     }
 
     /**
-     * The current tenant's entity: identity, branding, the portals it serves
-     * and the Office modules it has active. Null outside a tenant.
+     * The current tenant's entity: identity, branding, the portals it serves,
+     * the Office modules it has active and the entity's business settings
+     * (only the attributes {@see settingAttributes()} allows). Null outside a
+     * tenant.
      *
-     * @return array{id: string, name: string, slug: string, branding: array<string, mixed>|null, portals: list<string>, modules: list<string>}|null
+     * @return array{id: string, name: string, slug: string, branding: array<string, mixed>|null, portals: list<string>, modules: list<string>, settings: array<string, mixed>}|null
      */
     private function entityProps(): ?array
     {
@@ -78,6 +71,7 @@ class HandleInertiaRequestsBase extends Middleware
             'name' => $entity->name,
             'slug' => $entity->slug,
             'branding' => $entity->branding,
+            'settings' => EntitySetting::current()->only($this->settingAttributes()),
             'portals' => array_map(fn (Portal $portal): string => $portal->value, $entity->enabledPortals()),
             'modules' => collect(OfficeModule::cases())
                 ->filter(fn (OfficeModule $module): bool => Feature::for($entity)->active($module->featureName()))
@@ -85,5 +79,17 @@ class HandleInertiaRequestsBase extends Middleware
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * The entity settings this portal shares with its pages. Citizen-facing
+     * portals get the public identity and contact fields only; Office, which
+     * serves the entity's staff, overrides this with every attribute.
+     *
+     * @return list<string>
+     */
+    protected function settingAttributes(): array
+    {
+        return EntitySetting::PUBLIC_ATTRIBUTES;
     }
 }

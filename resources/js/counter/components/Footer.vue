@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import Copyright from '@/shared/components/Copyright.vue';
-import { useTenant } from '@/shared/composables/useTenant';
-import type { Tenant } from '@/shared/types/models/Tenant';
+import { useEntity } from '@/shared/composables/useEntity';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 
-const tenant = useTenant() as Tenant;
+const entity = useEntity() as CurrentEntity;
 </script>
 
 <template>
@@ -12,10 +12,10 @@ const tenant = useTenant() as Tenant;
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <span><Copyright /></span>
                 <span class="d-flex flex-wrap gap-3">
-                    <span v-if="tenant.identification_number"><i class="bi bi-hash me-1"></i>NIT {{ tenant.identification_number }}</span>
-                    <span v-if="tenant.phone_number"><i class="bi bi-telephone me-1"></i>{{ tenant.phone_number }}</span>
-                    <span v-if="tenant.email"><i class="bi bi-envelope me-1"></i>{{ tenant.email }}</span>
-                    <span v-if="tenant.address" class="d-none d-md-inline"><i class="bi bi-geo-alt me-1"></i>{{ tenant.address }}</span>
+                    <span v-if="entity.settings.identification_number"><i class="bi bi-hash me-1"></i>NIT {{ entity.settings.identification_number }}</span>
+                    <span v-if="entity.settings.phone_number"><i class="bi bi-telephone me-1"></i>{{ entity.settings.phone_number }}</span>
+                    <span v-if="entity.settings.email"><i class="bi bi-envelope me-1"></i>{{ entity.settings.email }}</span>
+                    <span v-if="entity.settings.address" class="d-none d-md-inline"><i class="bi bi-geo-alt me-1"></i>{{ entity.settings.address }}</span>
                 </span>
             </div>
         </div>

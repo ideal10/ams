@@ -1,5 +1,5 @@
 import type { PageProps } from '@inertiajs/core';
-import type { Tenant } from '@/shared/types/models/Tenant';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 
 export interface SharedPageProps extends PageProps {
     flash: {
@@ -8,5 +8,6 @@ export interface SharedPageProps extends PageProps {
         success?: string,
         info?: string,
     },
-    tenant?: Tenant | null
+    /** The current tenant's entity; null outside a tenant. */
+    entity?: CurrentEntity | null
 };

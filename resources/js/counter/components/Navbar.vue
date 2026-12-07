@@ -3,8 +3,8 @@ import { Link } from '@inertiajs/vue3';
 import BrandBar from '@/counter/components/BrandBar.vue';
 import NavbarItems from '@/counter/components/NavbarItems.vue';
 import { useCounterUser } from '@/counter/composables/useCounterUser';
-import { useTenant } from '@/shared/composables/useTenant';
-import type { Tenant } from '@/shared/types/models/Tenant';
+import { useEntity } from '@/shared/composables/useEntity';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
 import { index as propertyTaxIndex } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { index as legalNotificationsIndex } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
@@ -13,7 +13,7 @@ import { create as loginCreate, destroy as logout } from '@/actions/App/Counter/
 import { create as registerCreate } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
 
 const user = useCounterUser();
-const tenant = useTenant() as Tenant;
+const entity = useEntity() as CurrentEntity;
 
 const navbarItems = [
     { href: homeIndex(), label: 'Inicio', icon: 'house-door', routeName: 'counter.home' },
@@ -39,7 +39,7 @@ const userInitial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
 
 <template>
     <BrandBar
-        :title="tenant.name"
+        :title="entity.name"
         subtitle="Portal de servicios"
         :href="homeIndex()"
         icon="buildings-fill"

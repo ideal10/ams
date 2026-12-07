@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import Copyright from '@/shared/components/Copyright.vue';
-import { useTenant } from '@/shared/composables/useTenant';
-import type { Tenant } from '@/shared/types/models/Tenant';
+import { useEntity } from '@/shared/composables/useEntity';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 import { store } from '@/actions/App/Counter/Http/Controllers/Auth/AuthenticatedSessionController';
 import { create as registerCreate } from '@/actions/App/Counter/Http/Controllers/Auth/RegisteredUserController';
 import { index as homeIndex } from '@/actions/App/Counter/Http/Controllers/Page/HomeController';
@@ -10,7 +10,7 @@ import InlineAlert from '@/counter/components/InlineAlert.vue';
 import { useFlashMessages } from '@/shared/composables/useFlashMessages';
 import type { LoginForm } from '@/counter/types/models/CounterUser';
 
-const tenant = useTenant() as Tenant;
+const entity = useEntity() as CurrentEntity;
 const flash = useFlashMessages();
 
 const form = useForm<LoginForm>({
@@ -21,7 +21,7 @@ const form = useForm<LoginForm>({
 </script>
 
 <template>
-    <Head :title="`Iniciar sesión - ${tenant.name}`" />
+    <Head :title="`Iniciar sesión - ${entity.name}`" />
 
     <div class="auth-split">
         <aside class="auth-aside">
@@ -31,7 +31,7 @@ const form = useForm<LoginForm>({
                         <i class="bi bi-buildings-fill"></i>
                     </span>
                     <span class="d-flex flex-column lh-1">
-                        <span class="fw-bold text-white">{{ tenant.name }}</span>
+                        <span class="fw-bold text-white">{{ entity.name }}</span>
                         <span class="small" style="color: rgba(255,255,255,0.7);">Portal de servicios</span>
                     </span>
                 </Link>

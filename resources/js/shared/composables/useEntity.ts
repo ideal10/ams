@@ -1,8 +1,8 @@
 import { usePage } from '@inertiajs/vue3';
 import type { SharedPageProps } from '@/shared/types/SharedPageProps';
 
-export function useTenant() {
+export function useEntity() {
     const page = usePage<SharedPageProps>();
 
-    return page.props.tenant;
+    return page.props.entity;
 }
