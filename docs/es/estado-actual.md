@@ -33,7 +33,7 @@ La rama 0.2 es significativamente distinta de `main`. Introduce:
   normativo (statute);
 - servicios de pago electrónico (`ElectronicPaymentService`,
   `WompiElectronicPaymentService`, `EcollectElectronicPaymentService`) y el
-  modelo central `ElectronicPaymentSetting`;
+  modelo `ElectronicPaymentSetting` del tenant;
 - tablas de Telescope y Pulse como migraciones de aplicación de primera clase;
 - Telescope y Pulse servidos bajo `/admin/telescope` y `/admin/pulse`
   (desactivados por defecto, protegidos por autenticación admin);

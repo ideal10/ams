@@ -269,10 +269,12 @@ ignore progress-only updates.
   (`office_user`, `admin_user`, `entity`, ...) from
   `AppServiceProvider::morphMap()` (`Relation::enforceMorphMap`), not class
   names; register an alias when a new model is audited or used polymorphically.
-- Central models (`Tenant`, `AdminUser`, `Entity`, `EntityLevel`,
-  `ElectronicPaymentSetting`) log to the
-  central `activity_log` table. `ElectronicPaymentSetting` credentials are never
-  logged: only the names of the changed keys.
+- Central models (`Tenant`, `AdminUser`, `Entity`, `EntityLevel`) log to the
+  central `activity_log` table. The tenant-side settings models
+  (`EntitySetting`, `ElectronicPaymentSetting`) log to the tenant table under the
+  `settings` log name, so entity staff see them in the Office audit page.
+  `ElectronicPaymentSetting` credentials are never logged: only the names of the
+  changed keys.
 - Writes that bypass model events are not audited. Prefer model operations when
   the change matters (`AnnulExpiredInvoices` and `PaymentReconciliationService`
   were converted). `migrate:dfu`, bulk inserts and `saveQuietly` stay silent on
@@ -307,7 +309,8 @@ services. Treat provider code as integration-boundary code.
 Domain entry points:
 
 - `ElectronicPayment` (tenant-side persisted transaction);
-- `App\Models\ElectronicPaymentSetting` (central per-provider config);
+- `App\Office\Models\Treasury\ElectronicPaymentSetting` (per-provider config, kept
+  in the tenant database);
 - `App\Office\Services\Treasury\ElectronicPaymentService` (shared workflow);
 - `WompiElectronicPaymentService` and `EcollectElectronicPaymentService`
   (provider-specific implementations).
@@ -319,8 +322,8 @@ Provider-specific rules:
 - persist transaction state through the `ElectronicPayment` model;
 - validate webhook authenticity before mutating paid state;
 - make idempotency explicit;
-- keep provider credentials on `ElectronicPaymentSetting` (Admin) and tenant
-  configuration, never in Vue pages.
+- keep provider credentials on `ElectronicPaymentSetting` (managed by Admin
+  inside the tenant), never in Vue pages.
 
 Older payment classes such as `PropertyTaxPaymentTransaction` have been removed.
 Do not reintroduce them in new code. Nuvei is no longer wired through the new

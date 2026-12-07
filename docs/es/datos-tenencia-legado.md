@@ -26,10 +26,13 @@ Los campos actuales del tenant incluyen:
 - `email`;
 - `website`;
 - `phone_number`;
-- `bank_account`;
-- arrays de configuración del procesador de pagos;
-- arrays de configuración del procesador de pagos para pruebas;
-- credenciales de base de datos legacy.
+- `bank_account`.
+
+Estos campos de negocio de la entidad ya no se leen de la fila central: viven
+en la base de datos del tenant (ver "Configuración de la entidad" más abajo) y
+las columnas viejas de `tenants` se eliminarán en una migración de limpieza
+posterior. La fila central conserva `name`, `is_active`, las marcas de tiempo y
+el JSON `data` (credenciales legacy, token de la API de Financiero, id v0.1).
 
 Los tenants tienen dominios a través de `HasDomains` de Stancl Tenancy.
 
@@ -73,9 +76,31 @@ Ejemplos de datos tenant:
   `ElectronicPayment`);
 - planillas de nómina crudas.
 
-La base de datos central además contiene `electronic_payment_settings`, que
-almacena la configuración del proveedor para los servicios de pagos
-electrónicos.
+### Configuración de la entidad
+
+Cada base de datos tenant contiene dos tablas de configuración que antes eran
+centrales:
+
+- `entity_settings` (modelo `App\Office\Models\EntitySetting`, alias `entity_setting`):
+  una sola fila con el nombre legal que se imprime en los documentos (`entity`,
+  distinto del nombre para mostrar de la fila central de `entities`),
+  departamento, identificación tributaria, datos de contacto, la
+  `bank_account` de débito, el `payroll_operator` y la
+  `persuasive_invoice_template`. Se lee con `EntitySetting::current()`. El
+  personal de la entidad la edita en Office
+  (`office.authorization.entity_settings.*`); Admin solo crea la fila al crear
+  el tenant (`SeedEntitySettings`). Las plantillas PDF la reciben como
+  `$entitySettings` y las páginas Inertia como `entity.settings` (Counter solo
+  recibe los campos públicos de identidad y contacto).
+- `electronic_payment_settings` (modelo
+  `App\Office\Models\Treasury\ElectronicPaymentSetting`): configuración de
+  eCollect y Wompi, sin `tenant_id`. Admin la gestiona dentro de
+  `$tenant->run()` con rutas por tenant; el índice recorre todos los tenants.
+
+`tenants:copy-settings` copia los valores centrales a las bases de datos de los
+tenants (idempotente; `--force` sobrescribe; `--all` incluye tenants
+inactivos). Los cambios se auditan en el `activity_log` del tenant (nombre de
+log `settings`); el historial anterior queda en el log central.
 
 Migración del esquema tenant:
 

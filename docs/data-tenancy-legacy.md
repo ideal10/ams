@@ -13,22 +13,14 @@ Tenant model:
 The tenant model extends Stancl Tenancy's base model and implements
 `TenantWithDatabase`.
 
-Current tenant fields include:
-
-- `name`;
-- `department`;
-- `entity`;
-- `identification_number`;
-- `identification_type`;
-- `slogan`;
-- `address`;
-- `email`;
-- `website`;
-- `phone_number`;
-- `bank_account`;
-- payment processor config arrays;
-- test payment processor config arrays;
-- legacy database credentials.
+The central tenant row keeps only platform data: `name`, `is_active`,
+timestamps and the `data` JSON (legacy database credentials, the Financiero API
+token, the v0.1 id). The entity's own business data lives in the tenant
+database (see "Entity settings" below). During the tenant-settings rollout the
+old business columns (`department`, `entity`, `identification_number`,
+`identification_type`, `slogan`, `address`, `email`, `website`, `phone_number`,
+`bank_account`, `payroll_operator`, `persuasive_invoice_template`) still exist
+on `tenants`, unread, until the cleanup migration drops them.
 
 Tenants have domains through Stancl Tenancy's `HasDomains`.
 
@@ -68,8 +60,36 @@ Tenant examples:
   `ElectronicPayment` model);
 - raw payroll sheets.
 
-The central database additionally holds `electronic_payment_settings`, which
-stores provider configuration for the electronic payment services.
+### Entity settings
+
+Each tenant database holds two settings tables that used to be central:
+
+- `entity_settings` (model `App\Office\Models\EntitySetting`, morph alias
+  `entity_setting`): a single row with the legal name printed on documents
+  (`entity`, distinct from the display name on the central `entities` row),
+  department, tax identification, contact details, the debit `bank_account`,
+  the `payroll_operator` and the `persuasive_invoice_template`. Read it with
+  `EntitySetting::current()` (an unsaved empty row when none exists). Entity
+  staff edit it in Office (`office.authorization.entity_settings.*`); Admin only
+  seeds the row when it creates the tenant (`SeedEntitySettings` in the tenant
+  creation pipeline, legal name defaulting to the entity name). The persuasive
+  invoice layout keeps its own Office page and the payroll operator is written
+  by Financiero through its API. PDF templates receive it as `$entitySettings`
+  through a `pdf.*` view composer. Inertia pages get it as `entity.settings`:
+  Counter only the public identity and contact fields
+  (`EntitySetting::PUBLIC_ATTRIBUTES`), Office all of them.
+- `electronic_payment_settings` (model
+  `App\Office\Models\Treasury\ElectronicPaymentSetting`): the eCollect and
+  Wompi gateway configuration, without a `tenant_id`. Admin manages it inside
+  `$tenant->run()` through tenant-scoped routes
+  (`admin/tenants/{tenant}/electronic-payment-settings/{setting}`); its index
+  visits every tenant, the explicit cross-tenant case.
+
+`tenants:copy-settings` copies the old central values into the tenant databases
+(idempotent, `--force` to overwrite, `--all` to include inactive tenants,
+non-zero exit if any tenant fails; payment settings keep their ids). Changes to
+both models are audited in the tenant `activity_log` (log name `settings`);
+history recorded before the move stays in the central log.
 
 Tenant databases also hold the authorization tables (`roles`, `permissions`,
 `model_has_roles`, `model_has_permissions`, `role_has_permissions`, created by

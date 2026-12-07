@@ -191,10 +191,10 @@ eliminados durante el refactor de impuesto predial. Los códigos de destino
 económico ahora están plegados dentro de `EconomicDestination`. No reintroducir
 un modelo de código separado en código nuevo.
 
-Las configuraciones de pago electrónico viven en el namespace Admin porque
-configuran credenciales de proveedor compartidas entre toda la plataforma:
+Las configuraciones de pago electrónico son modelos del tenant (Admin las
+gestiona dentro del tenant) porque cada entidad tiene sus propias credenciales:
 
-- `App\Admin\Models\ElectronicPaymentSetting`.
+- `App\Office\Models\Treasury\ElectronicPaymentSetting`.
 
 La mayoría de las configuraciones son dependientes del tiempo. Usar
 `InYearRangeScope` y `InMonthRangeScope` donde estén disponibles en vez de
@@ -517,8 +517,8 @@ para las notificaciones legales públicas.
 
 `PersuasiveInvoice` tiene variantes de diseño por tenant, seleccionadas con
 `App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
-(`tenants.persuasive_invoice_template`, editable en la configuración de
-predial). Cada caso apunta a un parcial de contenido, encabezado y pie, más un
+(`entity_settings.persuasive_invoice_template` en la base de datos del tenant,
+editable en la configuración de predial). Cada caso apunta a un parcial de contenido, encabezado y pie, más un
 parcial opcional de estilos. `BOXED` y `CODED_HEADER` comparten el cuerpo y
 solo cambian encabezado/pie. `IPU_BILLING_SYSTEM` porta el formato Word
 "MODELO FACTURA IPU" de San Juan de Arama: papel carta, redacción legal y

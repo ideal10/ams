@@ -387,6 +387,25 @@ usaba para toda la navegación.
 
 ---
 
+## Configuración de la Entidad y Pagos en la Base de Datos del Tenant
+
+**Antes:** la fila central de `tenants` llevaba los datos de negocio de la
+entidad (nombre legal, departamento, identificación, contacto, cuenta bancaria,
+operador de nómina, plantilla de factura persuasiva) y la tabla central
+`electronic_payment_settings` guardaba las credenciales de las pasarelas con
+`tenant_id`.
+
+**Ahora (feature/tenant-settings):** los datos de negocio son la tabla de una
+sola fila `entity_settings` del tenant (`EntitySetting::current()`), editada en
+Office por el personal de la entidad, y la configuración de pagos es una tabla
+del tenant que Admin edita dentro de `$tenant->run()`. Las páginas reciben una
+propiedad `entity.settings` filtrada en lugar de `tenant`, los PDF leen
+`$entitySettings` y `tenants:copy-settings` traslada los valores antiguos. La
+limpieza destructiva de las columnas y la tabla centrales va en un release
+posterior. Ver `docs/es/datos-tenencia-legado.md`.
+
+---
+
 ## Nomenclatura e Idioma
 
 **v0.1:** Nombres en español en todas partes — clases, rutas, columnas y

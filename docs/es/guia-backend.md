@@ -266,8 +266,8 @@ integración.
 Puntos de entrada de dominio:
 
 - `ElectronicPayment` (transacción persistida del lado tenant);
-- `App\Models\ElectronicPaymentSetting` (configuración central por
-  proveedor);
+- `App\Office\Models\Treasury\ElectronicPaymentSetting` (configuración por
+  proveedor, en la base de datos del tenant);
 - `App\Office\Services\Treasury\ElectronicPaymentService` (flujo de
   trabajo compartido);
 - `WompiElectronicPaymentService` y `EcollectElectronicPaymentService`
@@ -282,7 +282,7 @@ Reglas específicas de proveedor:
 - validar la autenticidad del webhook antes de mutar el estado de pagado;
 - hacer explícita la idempotencia;
 - mantener las credenciales de proveedor en `ElectronicPaymentSetting`
-  (Admin) y en la configuración tenant, nunca en páginas Vue.
+  (Admin la gestiona dentro del tenant), nunca en páginas Vue.
 
 Las clases de pago antiguas como `PropertyTaxPaymentTransaction` se
 eliminaron. No reintroducirlas en código nuevo. Nuvei ya no está conectado a

@@ -348,6 +348,25 @@ the frontend tree. Ziggy `route()` helper used for all navigation.
 
 ---
 
+## Entity Settings and Payment Settings in the Tenant Database
+
+**Before:** the central `tenants` row carried the entity's business data
+(legal name, department, tax identification, contact details, bank account,
+payroll operator, persuasive invoice layout) and the central
+`electronic_payment_settings` table held the gateway credentials keyed by
+`tenant_id`, which forced `tenancy()->central()` hops and exposed the whole
+tenant row (including `data`) to every Inertia page.
+
+**Now (feature/tenant-settings):** the business data is the single-row tenant
+table `entity_settings` (`EntitySetting::current()`), edited by entity staff in
+Office, and the payment settings are a tenant table that Admin edits inside
+`$tenant->run()`. Pages get a whitelisted `entity.settings` prop instead of the
+`tenant` prop, PDFs read `$entitySettings`, and `tenants:copy-settings` moves
+the old values. The destructive cleanup of the central columns and table is a
+separate, later release. See `docs/data-tenancy-legacy.md`.
+
+---
+
 ## Naming and Language
 
 **v0.1:** Spanish names throughout — classes, routes, columns, and UI labels

@@ -32,7 +32,7 @@ The 0.2 branch is significantly different from `main`. It introduces:
 - `PropertyTaxDueDateResolver` for statute-driven due dates;
 - electronic payment services (`ElectronicPaymentService`,
   `WompiElectronicPaymentService`, `EcollectElectronicPaymentService`) and
-  the central `ElectronicPaymentSetting` model;
+  the tenant-side `ElectronicPaymentSetting` model;
 - Telescope and Pulse tables as first-class application migrations;
 - Telescope and Pulse served under `/admin/telescope` and `/admin/pulse`
   (off by default, guarded by admin auth);

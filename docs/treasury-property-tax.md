@@ -249,10 +249,10 @@ removed during the property tax refactor. Economic destination codes are now
 folded into `EconomicDestination`. Do not reintroduce a separate code model in
 new code.
 
-Electronic payment settings are central (Admin-managed) models because they configure
-provider credentials shared across the platform:
+Electronic payment settings are tenant-side models (Admin manages them inside
+the tenant) because each entity has its own provider credentials:
 
-- `App\Models\ElectronicPaymentSetting`.
+- `App\Office\Models\Treasury\ElectronicPaymentSetting`.
 
 Most settings are time-bound. Use `InYearRangeScope` and `InMonthRangeScope`
 where available instead of reimplementing date filtering. `ConceptRate` is
@@ -547,8 +547,8 @@ sections), `PersuasiveInvoice`, and `OfficialLiquidationNotice`
 
 `PersuasiveInvoice` has per-tenant layout variants selected through
 `App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
-(`tenants.persuasive_invoice_template`, edited under the property-tax
-settings). Each case maps to a content, header, and footer partial, plus an
+(`entity_settings.persuasive_invoice_template` in the tenant database, edited
+under the property-tax settings). Each case maps to a content, header, and footer partial, plus an
 optional extra stylesheet partial. `BOXED` and `CODED_HEADER` share one body
 and only swap header/footer. `IPU_BILLING_SYSTEM` ports San Juan de Arama's
 "MODELO FACTURA IPU" Word format: Letter paper, its own legal wording and
