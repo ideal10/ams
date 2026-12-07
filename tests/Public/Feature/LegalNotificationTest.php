@@ -2,6 +2,7 @@
 
 namespace Tests\Public\Feature;
 
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
 use App\Private\Models\Treasury\InterestRate;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyTax\Concept;
@@ -12,6 +13,7 @@ use App\Private\Models\Treasury\PropertyTax\Statute;
 use App\Private\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
+use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Tests\TenantTestCase;
 
 class LegalNotificationTest extends TenantTestCase
@@ -193,5 +195,57 @@ class LegalNotificationTest extends TenantTestCase
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_manual_mode_publishes_only_manually_created_invoices(): void
+    {
+        $this->useGenerationMode(PersuasiveInvoiceGenerationMode::MANUAL);
+        $mass = $this->makeNotifiedInvoice(1);
+        $manual = $this->makeManualInvoice(2);
+
+        $this->get(route('public.legal-notifications.index', absolute: false))
+            ->assertInertia(fn ($page) => $page
+                ->has('notifications.data', 1)
+                ->where('notifications.data.0.id', $manual->id));
+
+        $this->get(route('public.legal-notifications.download', $manual, false))->assertOk();
+        $this->get(route('public.legal-notifications.download', $mass, false))->assertNotFound();
+    }
+
+    public function test_both_mode_publishes_manual_and_mass_invoices(): void
+    {
+        $this->useGenerationMode(PersuasiveInvoiceGenerationMode::BOTH);
+        $this->makeNotifiedInvoice(1);
+        $manual = $this->makeManualInvoice(2);
+
+        $this->get(route('public.legal-notifications.index', absolute: false))
+            ->assertInertia(fn ($page) => $page->has('notifications.data', 2));
+
+        $this->get(route('public.legal-notifications.download', $manual, false))->assertOk();
+        $this->get(route('public.legal-notifications.batch.download', ['from' => 1, 'to' => 2], false))->assertOk();
+    }
+
+    public function test_mass_mode_does_not_serve_manually_created_invoices(): void
+    {
+        $manual = $this->makeManualInvoice(2);
+
+        $this->get(route('public.legal-notifications.download', $manual, false))->assertNotFound();
+    }
+
+    private function makeManualInvoice(int $consecutive): PersuasiveInvoice
+    {
+        return PersuasiveInvoice::create([
+            'property_id' => PropertyFactory::new()->create()->id,
+            'persuasive_invoice_generation_id' => null,
+            'consecutive' => $consecutive,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
+    }
+
+    private function useGenerationMode(PersuasiveInvoiceGenerationMode $mode): void
+    {
+        DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => $mode]);
     }
 }

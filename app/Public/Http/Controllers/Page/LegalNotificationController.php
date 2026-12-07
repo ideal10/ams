@@ -2,8 +2,9 @@
 
 namespace App\Public\Http\Controllers\Page;
 
-use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Http\Controllers\Controller;
+use App\Private\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
+use App\Private\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Private\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,8 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 /**
  * Citizen-facing legal notifications ("Notificaciones Jurídicas"): official
- * property tax liquidation acts published for mass-generated invoices.
+ * property tax liquidation acts published for the persuasive invoices the
+ * tenant issues (mass-generated, manual, or both; see the document settings).
  * Replaces the v0.1 NotificacionesController backed by facturas_masivas.
  */
 class LegalNotificationController extends Controller
@@ -59,6 +61,8 @@ class LegalNotificationController extends Controller
 
     public function download(PersuasiveInvoice $invoice, Request $request): HttpResponse
     {
+        abort_unless($this->notificationQuery()->whereKey($invoice->getKey())->exists(), 404);
+
         $invoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property', 'generation');
 
         return Pdf::view('pdf.treasury.property-tax.PersuasiveInvoice', [
@@ -105,11 +109,12 @@ class LegalNotificationController extends Controller
     }
 
     /**
-     * Only mass-generated invoices are published as legal notifications
-     * (manually/individually-created invoices are staff-only, downloaded
-     * through the private-subapp PersuasiveInvoiceController instead), and
-     * only the latest invoice per consecutive is shown when a consecutive was
-     * regenerated more than once.
+     * Only the persuasive invoices issued the way the tenant's document
+     * settings say it issues them are published as legal notifications: mass
+     * generated, manual (one property at a time) or both. Invoices of a way
+     * the tenant does not use stay staff-only. Only the latest invoice per
+     * consecutive is shown when a consecutive was regenerated more than once;
+     * manual and mass invoices share one consecutive series.
      */
     protected function notificationQuery(): Builder
     {
@@ -123,7 +128,14 @@ class LegalNotificationController extends Controller
             ->where('rn', 1);
 
         return PersuasiveInvoice::query()
-            ->whereNotNull('persuasive_invoice_generation_id')
+            ->when(
+                DocumentSetting::current()->persuasiveInvoiceGenerationMode(),
+                fn (Builder $query, PersuasiveInvoiceGenerationMode $mode) => match ($mode) {
+                    PersuasiveInvoiceGenerationMode::MASS => $query->whereNotNull('persuasive_invoice_generation_id'),
+                    PersuasiveInvoiceGenerationMode::MANUAL => $query->whereNull('persuasive_invoice_generation_id'),
+                    PersuasiveInvoiceGenerationMode::BOTH => $query,
+                },
+            )
             ->whereIn('id', $latestIds)
             ->with('property');
     }
