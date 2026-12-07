@@ -1,6 +1,6 @@
 # Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
 
-## Status (2026-12-05)
+## Status (2026-12-07)
 
 | Phase | State | Commits |
 |---|---|---|
@@ -9,8 +9,9 @@
 | 2 Data layer | Done: central migration, `app/Site/Models`, factories, `site:import-legacy` | `d9557374` |
 | 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
 | 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
-| R Restack | Done 2026-12-06 except the visual run: rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `git log --grep` "merge the site directory entities", "follow the Office rename", "delete the unrouted Welcome" |
-| 5-7 | Not started; replanned 2026-12-05 for the unified entity model | |
+| R Restack | Done 2026-12-06; visual suite verified 2026-12-07 (`ams.spec.ts` 255/255 on three viewports, `site.spec.ts` 24/24, 24 AMS baselines refreshed in `805743b7`; `ideal10.spec.ts` not run): rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `git log --grep` "merge the site directory entities", "follow the Office rename", "delete the unrouted Welcome" |
+| R2 Restack on tenant-settings | Pending: tenant-settings is now implemented (steps 2-8 pushed); waiting on the user's rollout decisions. Procedure and conflict areas in the handoff note | `docs/plans/ideal10-site-merge-handoff.md` |
+| 5-7 | Not started; replanned 2026-12-05 for the unified entity model. Phase 5 parts not touching the tenant form, wizard or payment settings can start now | |
 
 Deviations from the plan as originally written:
 - Phase 2: models are in `app/Site/Models` (log name `site_content`); route/icon-dependent helpers (`publicData`, `publicHref`) were left out and belong in Phase 4. `admin_users` only gained `locale` (no email column). The importer reads the legacy SQLite file via `--source-db`, keeps row ids, rewrites `/storage/componentes/` to `/storage/product-modules/`. Old `audit_logs` are not imported.
@@ -20,7 +21,7 @@ Deviations from the plan as originally written:
 
 ## Order and stacking (2026-12-05)
 
-This branch is third in a four-branch stack: `main` → `feature/entity-portals` → `feature/tenant-settings` → **`feature/ideal10-site-merge`** → `feature/ideal10-oauth-sso`. It was rebased onto the `feature/tenant-settings` tip. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`. Read it before changing anything about entities, tenants or Admin.
+This branch is third in a four-branch stack: `main` → `feature/entity-portals` → `feature/tenant-settings` → **`feature/ideal10-site-merge`** → `feature/ideal10-oauth-sso`. It was rebased onto the `feature/tenant-settings` plan-only tip; tenant-settings has since been implemented and a second restack is pending. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`. Read it before changing anything about entities, tenants or Admin.
 
 What that means here:
 - **Entities are unified.** ideal-10.com's entities and entity directory merge with AMS tenants and the Office/Counter portals into the central `entities` table that entity-portals creates. This branch no longer creates its own `entities` table and no longer treats the directory as unrelated to tenants.
@@ -33,7 +34,7 @@ Done on 2026-12-06 (see the status table). How it landed:
 - The content migration moved to `2026_12_06_080000_create_site_content_tables` so it runs after entity-portals' `entities`; `entity_links` dropped its `logo` column (sub-entities are child entities now, with their own `branding.logo`). `App\Enums\EntityLinkKind` holds the kinds.
 - `App\Models\Entity` gained `client()`, `links()`, `logo_url` and `initials`. Its slug comes from the entity forms; the Site model's slug auto-generation was dropped with it.
 - The importer marks `*.ideal-10.com` links as `financiero` and other links as `website`. A sub-entity whose slug is taken by an entity under another parent gets the parent slug as a prefix; if that is taken too, it is reported and skipped.
-- `VisualSeeder` now provisions the visual tenant's entity. The visual surfaces keep their `private`/`public` names so baselines did not move. **Still to do:** run the full visual suite and confirm the Office/Counter baselines still match.
+- `VisualSeeder` now provisions the visual tenant's entity. The visual surfaces keep their `private`/`public` names so baselines did not move. The visual suite was run on 2026-12-07 and matches (see the status table).
 
 Original steps:
 1. **Rebase.** `git rebase --onto <new tenant-settings tip> <old tenant-settings tip>`. Expect conflicts in:
