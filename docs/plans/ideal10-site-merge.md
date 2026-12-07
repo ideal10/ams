@@ -9,7 +9,7 @@
 | 2 Data layer | Done: central migration, `app/Site/Models`, factories, `site:import-legacy` | `d9557374` |
 | 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
 | 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
-| R Restack | Done 2026-12-06 except the visual run: rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `2cd715c`, `3cbf23f`, `a6322cf` |
+| R Restack | Done 2026-12-06 except the visual run: rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `git log --grep` "merge the site directory entities", "follow the Office rename", "delete the unrouted Welcome" |
 | 5-7 | Not started; replanned 2026-12-05 for the unified entity model | |
 
 Deviations from the plan as originally written:

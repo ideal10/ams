@@ -5,23 +5,25 @@ Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches) an
 ## State of the stack (2026-12-07)
 | Branch | State | Remote |
 |---|---|---|
-| `feature/entity-portals` | Implemented (tip `654e41c`): Office/Counter rename, `app/Admin` flattened into `app/`, central `entities`/`entity_levels`, morph aliases, Pennant office modules, `migrate:dfu` retired | local is 25 commits ahead of `origin`, not pushed by this branch's sessions |
-| `feature/tenant-settings` | **Plans only** (three `docs(plans)` commits on `654e41c`) | local diverged from `origin` (restacked), not pushed by this branch's sessions |
-| `feature/ideal10-site-merge` | Phases 0-4 + restack reconciliation (this note) | pushed with `--force-with-lease` on 2026-12-07 |
-| `feature/ideal10-oauth-sso` | Plans only, restacked on this branch | pushed with `--force-with-lease` on 2026-12-07 |
+| `feature/entity-portals` | Implemented on `main` (`3062076`): Office/Counter rename, `app/Admin` flattened into `app/`, central `entities`/`entity_levels`, morph aliases, Pennant office modules, `migrate:dfu` retired; plus its handoff note (`docs/plans/entity-portals-handoff.md`) | pushed |
+| `feature/tenant-settings` | **Plans only** (three `docs(plans)` commits and `docs/plans/tenant-settings-handoff.md`) | pushed |
+| `feature/ideal10-site-merge` | Phases 0-4 + restack reconciliation (this note) | pushed |
+| `feature/ideal10-oauth-sso` | Plans only | pushed |
+
+On 2026-12-07 the stack was restacked bottom-up (each branch on the tip of the one below) and every branch was pushed with `--force-with-lease`, so all four matched `origin`. SHAs change on every restack, so this note names commits by subject.
 
 - Pre-restack tips are kept as local branches `backup/ideal10-site-merge-pre-restack` (`4707239`), `backup/tenant-settings-pre-restack` (`0d34bf4`) and `backup/ideal10-oauth-sso-pre-restack` (`eda171f`). `wip/site-merge-entity-wizard` (`119e4e1`) is the wizard before it was moved here.
 - Because tenant-settings is not implemented yet, the tenant business fields (entity, department, NIT, slogan, address, email, website) are still Admin tenant fields, including in the wizard's new-tenant step. When tenant-settings is implemented, restack this branch on it (expect conflicts in the tenant form, the wizard and `StoreEntityRequest`) and drop those fields from Admin.
 
 ## What the 2026-12-06 restack and reconciliation did
 - Another session rebased this branch onto the implemented entity-portals. Conflicts were resolved with the new names in `bootstrap/app.php` (admin domains, `site.web` group, `site.*` flash prefix), `AppServiceProvider` (SSR gateway, morph map, Pennant), `config/inertia.php`, `vite.config.ts`, `routes/admin/web.php`, `AdminRoutingTest`, the Ziggy removal and the docs.
-- `resources/js/site/components/icons/LockIcon.vue` is now part of `0cfedba` (Site + SSR). It is intentionally unused; keep it.
-- `797d1cd` moved the entity creation wizard here from entity-portals: a 7-step Admin wizard at Entidades → Crear entidad (`resources/js/admin/pages/entities/Create.vue`, `EntityController::create/store`, `StoreEntityRequest` with `tenant_mode` none|existing|new and `new_tenant.*`, `tests/Admin/Feature/EntityCreationWizardTest.php`). It can create the entity's tenant and subdomain. Still in Bootstrap style.
-- `admin.welcome` stays retired; `tests/Admin/Feature/WelcomeDirectoryTest.php` was deleted with it, and `a6322cf` deleted `WelcomeController`/`Welcome.vue`.
+- `resources/js/site/components/icons/LockIcon.vue` is now part of "feat(site): serve the ideal-10 marketing site from AMS with SSR". It is intentionally unused; keep it.
+- "feat(entities): create entities with a guided wizard" moved the entity creation wizard here from entity-portals: a 7-step Admin wizard at Entidades → Crear entidad (`resources/js/admin/pages/entities/Create.vue`, `EntityController::create/store`, `StoreEntityRequest` with `tenant_mode` none|existing|new and `new_tenant.*`, `tests/Admin/Feature/EntityCreationWizardTest.php`). It can create the entity's tenant and subdomain. Still in Bootstrap style.
+- `admin.welcome` stays retired; `tests/Admin/Feature/WelcomeDirectoryTest.php` was deleted with it, and "refactor(admin): delete the unrouted Welcome directory" deleted `WelcomeController`/`Welcome.vue`.
 - Reconciliation commits:
-  - `2cd715c` unifies `entities`: the site-content migration is now `2026_12_06_080000_create_site_content_tables` (after entity-portals' table) and only adds `entities.client_id` plus `entity_links` as product links (`App\Enums\EntityLinkKind`: financiero, website, other; no logo column). `App\Site\Models\Entity` and `HasLogo` are gone; `App\Models\Entity` has `client()`, `links()`, `logo_url` (`branding.logo`, a URL or public-disk path, else the client logo) and `initials`. Every Site model has a morph alias. `site:import-legacy` matches entities by slug or creates directory-only ones, turns sub-entities into child entities with a product link, prefixes a child slug with the parent slug when it collides, and reports and skips rows it cannot place.
-  - `3cbf23f` points the visual specs at `/office/...` (surfaces keep the `private`/`public` names so baselines keep their paths) and gives the visual tenant its entity after its seeders run (so seeded ULIDs do not shift).
-  - `b2de655` updates the plan and this note.
+  - "refactor(site): merge the site directory entities into the ecosystem entities" unifies `entities`: the site-content migration is now `2026_12_06_080000_create_site_content_tables` (after entity-portals' table) and only adds `entities.client_id` plus `entity_links` as product links (`App\Enums\EntityLinkKind`: financiero, website, other; no logo column). `App\Site\Models\Entity` and `HasLogo` are gone; `App\Models\Entity` has `client()`, `links()`, `logo_url` (`branding.logo`, a URL or public-disk path, else the client logo) and `initials`. Every Site model has a morph alias. `site:import-legacy` matches entities by slug or creates directory-only ones, turns sub-entities into child entities with a product link, prefixes a child slug with the parent slug when it collides, and reports and skips rows it cannot place.
+  - "test(visual): follow the Office rename and give the visual tenant its entity" points the visual specs at `/office/...` (surfaces keep the `private`/`public` names so baselines keep their paths) and gives the visual tenant its entity after its seeders run (so seeded ULIDs do not shift).
+  - Two `docs(plans)` commits update the plan and this note.
 - Verified: `tests/Site`, `tests/Admin/Unit/MorphMapTest.php` and the entity-portals entity tests (model, controller, wizard, backfill, provisioning): 105 passed. **Not run:** the visual suite and the full PHPUnit suite (ask the user first).
 - Choices to confirm with the user: the importer's `*.ideal-10.com` → `financiero` heuristic (other hosts → `website`); the Site slug auto-generation test was replaced (slugs now come from the entity forms); `entity_links` dropped its logo column.
 
