@@ -15,8 +15,9 @@ decisions and notes). This note is what a new session needs to finish the branch
   → `feature/ideal10-oauth-sso`. All three downstream branches were restacked onto this branch on
   2026-12-06 (old tips saved as `backup/<branch>-pre-restack`). The site-merge session then did its
   restack reconciliation (unified `entities`, visual harness, Welcome deletion) and restacked
-  oauth-sso. The downstream branches are **not pushed** since the restack; pushing them needs
-  `--force-with-lease` and the user's go-ahead.
+  oauth-sso. On 2026-12-07 all three were restacked once more onto this note's commit and pushed
+  with `--force-with-lease`, so every branch matches `origin`. Whenever this branch is rewritten,
+  restack them again and push with leases, after asking.
 - `wip/site-merge-entity-wizard` (local) holds the entity creation wizard commit that was moved to
   site-merge (applied there as "feat(entities): create entities with a guided wizard"). It can be deleted.
 
@@ -81,7 +82,8 @@ Follow-up fixes after Phase 6, each its own commit:
 2. Push the financiero `feature/entity-portals` branch before or with this branch, so the submodule
    pointer resolves on the remote.
 3. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
-4. Push the restacked downstream branches with `--force-with-lease`, after asking.
+4. Keep the downstream branches restacked on this branch (pushed 2026-12-07; push again with
+   `--force-with-lease` after any rewrite, after asking).
 5. Release follows `docs/plans/entity-portals.md`, "Production rollout".
 
 Optional leftovers: Office components still use `priv-` CSS class prefixes (internal only);
