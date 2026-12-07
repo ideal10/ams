@@ -39,8 +39,8 @@
         </td>
         <td rowspan="{{ $headerRowspan }}" class="w33 text-center">
             <p class="{{ $headingClass }}">{{ tenant()->name }}</p>
-            <p>NIT: {{ tenant()->identification_number }}</p>
-            <p>{{ tenant()->entity }}</p>
+            <p>NIT: {{ $entitySettings->identification_number }}</p>
+            <p>{{ $entitySettings->entity }}</p>
         </td>
         <td class="bg-primary w-33 {{ $headingClass }} fw-bold text-center">{{ $number_label }}</td>
     </tr>

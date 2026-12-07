@@ -21,15 +21,6 @@ class TenantFactory extends Factory
     {
         return [
             'name' => $this->faker->company(),
-            'entity' => $this->faker->company(),
-            'department' => $this->faker->company(),
-            'identification_number' => $this->faker->ean13(),
-            'slogan' => $this->faker->sentence(),
-            'address' => $this->faker->address(),
-            'email' => $this->faker->safeEmail(),
-            'website' => $this->faker->url(),
-            'phone_number' => $this->faker->phoneNumber(),
-            'bank_account' => $this->faker->bankAccountNumber(),
         ];
     }
 }

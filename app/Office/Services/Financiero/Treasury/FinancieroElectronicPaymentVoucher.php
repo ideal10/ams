@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Financiero\Treasury;
 
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -82,7 +83,7 @@ class FinancieroElectronicPaymentVoucher
             'payer_identification' => $property?->owners()->mainAsOf(max($payable->years))->first()?->identification_number,
             'payment_provider' => $payment->provider,
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
-            'debit_account' => tenant()->bank_account,
+            'debit_account' => EntitySetting::current()->bank_account,
             'administrative_charge' => MoneyFactory::toWholeUnitDecimalString($administrativeCharge),
             'assessments' => self::reconcileDetailTotals(
                 self::assessmentsPayload($payable->assessments),

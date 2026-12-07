@@ -73,7 +73,7 @@ class PersuasiveInvoiceYearsValidationTest extends TenantTestCase
 
     public function test_manual_creation_accepts_non_consecutive_years_with_the_ipu_template(): void
     {
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
         $property = $this->propertyWithDebtIn2024Through2026();
 
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
@@ -88,7 +88,7 @@ class PersuasiveInvoiceYearsValidationTest extends TenantTestCase
 
     public function test_the_ipu_template_has_no_prior_years_total(): void
     {
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
         $property = $this->propertyWithDebtIn2024Through2026();
 
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
@@ -118,7 +118,7 @@ class PersuasiveInvoiceYearsValidationTest extends TenantTestCase
 
     public function test_manual_creation_with_the_ipu_template_accepts_years_that_omit_the_latest_debt_year(): void
     {
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
         $property = $this->propertyWithDebtIn2024Through2026();
 
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(

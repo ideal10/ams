@@ -5,7 +5,9 @@ namespace Tests;
 use App\Enums\TenantFeature;
 use App\Jobs\DeleteTenantStorage;
 use App\Models\Tenant;
+use App\Office\Models\EntitySetting;
 use Database\Factories\EntityFactory;
+use Database\Factories\Office\Models\EntitySettingFactory;
 use Database\Factories\TenantFactory;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
@@ -119,8 +121,22 @@ class TenantTestCase extends TestCase
         }
 
         $tenantHost = 'testing.'.config('tenancy.central_domains')[0];
+        // The entity's business settings live in the tenant database. Tests
+        // start with a filled-in row, as every provisioned entity has one.
+        activity()->withoutLogging(fn () => EntitySettingFactory::new()->create());
+
         $this->baseUrl = "http://{$tenantHost}";
         $this->app['url']->forceRootUrl("http://{$tenantHost}");
+    }
+
+    /**
+     * Update the entity's settings row, as its staff would in Office.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    protected function updateEntitySettings(array $values): void
+    {
+        EntitySetting::current()->fill($values)->save();
     }
 
     private function createProvisionedTenant(): Tenant

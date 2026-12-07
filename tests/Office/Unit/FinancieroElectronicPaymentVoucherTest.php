@@ -107,7 +107,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
     public function test_payload_carries_the_debit_account_and_per_detail_discounts(): void
     {
         Http::fake();
-        $this->tenant->update(['bank_account' => '111005']);
+        $this->updateEntitySettings(['bank_account' => '111005']);
 
         $payment = $this->succeededInvoicePayment();
         $record = PropertyRecordFactory::new()->for($payment->payable->property)->create(['fiscal_year' => 2024]);

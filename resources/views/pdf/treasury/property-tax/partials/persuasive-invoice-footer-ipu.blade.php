@@ -37,9 +37,9 @@
         </tr>
     </table>
     <div style="height: 4.5pt;"></div>
-    <p class="ipu-footer-address">{{ tenant()->address }}{!! str_repeat('&#160;', 10) !!}Código Postal: 504041</p>
+    <p class="ipu-footer-address">{{ $entitySettings->address }}{!! str_repeat('&#160;', 10) !!}Código Postal: 504041</p>
     <p class="ipu-footer-address ipu-footer-links">
-        URL: <span class="ipu-link">{{ trim(preg_replace('#^https?://#i', '', tenant()->website ?? ''), '/') }}</span>{!! str_repeat('&#160;', 7) !!}
-        E-mail: <span class="ipu-link">{{ tenant()->email }}</span>
+        URL: <span class="ipu-link">{{ trim(preg_replace('#^https?://#i', '', $entitySettings->website ?? ''), '/') }}</span>{!! str_repeat('&#160;', 7) !!}
+        E-mail: <span class="ipu-link">{{ $entitySettings->email }}</span>
     </p>
 </div>

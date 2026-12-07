@@ -90,7 +90,7 @@ class DocumentSettingControllerTest extends TenantTestCase
     public function test_preview_applies_the_unsaved_opening_line_toggle_and_treasurer_title(): void
     {
         Pdf::fake();
-        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+        $this->updateEntitySettings(['entity' => 'Secretaría de Hacienda']);
         DocumentSettingFactory::new()->create(['treasurer_title' => 'Guardado', 'issuer_uses_treasurer_title' => false]);
 
         $this->actingAs($this->user, 'office')

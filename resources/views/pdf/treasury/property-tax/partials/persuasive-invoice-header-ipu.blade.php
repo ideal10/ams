@@ -24,8 +24,8 @@
                     <tr>
                         <td class="ipu-header-entity">
                             {{ mb_strtoupper(tenant()->name) }}<br>
-                            {{ mb_strtoupper(tenant()->department ?? '') }}<br>
-                            <span class="ipu-header-nit">NIT. {{ tenant()->identification_number }}</span>
+                            {{ mb_strtoupper($entitySettings->department ?? '') }}<br>
+                            <span class="ipu-header-nit">NIT. {{ $entitySettings->identification_number }}</span>
                         </td>
                         <td colspan="2">
                             @if($header_right_data_uri)

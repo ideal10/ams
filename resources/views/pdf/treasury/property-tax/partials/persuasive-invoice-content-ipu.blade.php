@@ -43,7 +43,7 @@
 
     $signatureDataUri = TreasurySignatureHelper::base64ForTenant();
 
-    $departmentName = trim(preg_replace('/^departamento\s+(del|de)\s+/iu', '', tenant()->department ?? ''));
+    $departmentName = trim(preg_replace('/^departamento\s+(del|de)\s+/iu', '', $entitySettings->department ?? ''));
     $municipality = tenant()->name.($departmentName !== '' ? ' ('.$departmentName.')' : '');
     $municipalityLowercased = preg_replace('/^Municipio\b/u', 'municipio', $municipality);
 
@@ -189,7 +189,7 @@
         <div class="ipu-gap"></div>
         <p class="ipu-title">CONSTANCIA DE NOTIFICACION</p>
         <p>
-            La notificación de la factura se realiza mediante inserción en la página web de la Alcaldía de {{ preg_replace('/^Municipio de /u', '', $municipality) }} <em>{{ tenant()->website }}</em> y, simultáneamente, con la publicación en medios físicos en el registro, cartelera o lugar visible de la Secretaria Financiera - Alcaldía Municipal, en virtud a lo dispuesto en el artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 Ley 1819 de 2016 y artículo 26 del Acuerdo 025 de 2018.
+            La notificación de la factura se realiza mediante inserción en la página web de la Alcaldía de {{ preg_replace('/^Municipio de /u', '', $municipality) }} <em>{{ $entitySettings->website }}</em> y, simultáneamente, con la publicación en medios físicos en el registro, cartelera o lugar visible de la Secretaria Financiera - Alcaldía Municipal, en virtud a lo dispuesto en el artículo 69 de la Ley 1111 de 2006, modificado por el artículo 58 de la Ley 1430 de 2010, posteriormente modificada por el artículo 354 Ley 1819 de 2016 y artículo 26 del Acuerdo 025 de 2018.
         </p>
         <div class="ipu-gap"></div>
         <p class="ipu-title">NOTIFIQUESE, PUBLIQUESE Y CUMPLASE</p>

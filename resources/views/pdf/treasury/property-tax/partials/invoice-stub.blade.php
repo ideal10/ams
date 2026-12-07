@@ -15,7 +15,7 @@
 <tr>
     <td colspan="10" class="border-none text-center">
         <p class="fs-0">{{ tenant()->name }}</p>
-        <p class="fs-0">{{ tenant()->entity }}</p>
+        <p class="fs-0">{{ $entitySettings->entity }}</p>
     </td>
 </tr>
 <tr>

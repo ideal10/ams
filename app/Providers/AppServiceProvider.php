@@ -63,6 +63,7 @@ use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Pennant\Feature;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
@@ -96,6 +97,15 @@ class AppServiceProvider extends ServiceProvider
         TenantFeature::define();
 
         Relation::enforceMorphMap(self::morphMap());
+
+        // PDF templates print the entity's legal name, address and contact
+        // details. A partial inherits the variable from the view that includes
+        // it, so the settings row is read once per rendered document.
+        View::composer('pdf.*', function (\Illuminate\View\View $view): void {
+            if (! array_key_exists('entitySettings', $view->getData())) {
+                $view->with('entitySettings', tenancy()->initialized ? EntitySetting::current() : new EntitySetting);
+            }
+        });
 
         foreach (OfficeModule::cases() as $module) {
             Feature::define($module->featureName(), fn (mixed $scope): bool => true);

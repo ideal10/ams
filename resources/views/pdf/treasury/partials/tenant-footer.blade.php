@@ -21,8 +21,8 @@
         <tr><td colspan="10" class="border-none"></td></tr>
         <tr>
             <td colspan="10" class="border-none">
-                <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }} - teléfono: {{ tenant()->phone_number }}</p>
-                <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }} - Sitio web: {{ tenant()->website }}</p>
+                <p class="text-center fs-0 m-0">Dirección: {{ $entitySettings->address }} - teléfono: {{ $entitySettings->phone_number }}</p>
+                <p class="text-center fs-0 m-0">Correo: {{ $entitySettings->email }} - Sitio web: {{ $entitySettings->website }}</p>
             </td>
         </tr>
         <tr>

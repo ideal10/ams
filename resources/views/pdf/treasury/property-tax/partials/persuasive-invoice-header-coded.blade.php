@@ -19,9 +19,9 @@
             @endif
         </td>
         <td rowspan="2" class="header-entity-cell">
-            <p class="fw-bold fs-2 m-0">{{ mb_strtoupper(tenant()->entity ?? '') }}</p>
+            <p class="fw-bold fs-2 m-0">{{ mb_strtoupper($entitySettings->entity ?? '') }}</p>
             <p class="fw-bold fs-2 m-0">{{ mb_strtoupper(tenant()->name) }}</p>
-            <p class="m-0" style="font-size:9pt;">NIT. {{ tenant()->identification_number }}</p>
+            <p class="m-0" style="font-size:9pt;">NIT. {{ $entitySettings->identification_number }}</p>
         </td>
         <td class="header-code-cell fw-bold">SECRETARÍA DE HACIENDA</td>
         <td class="header-code-cell"></td>

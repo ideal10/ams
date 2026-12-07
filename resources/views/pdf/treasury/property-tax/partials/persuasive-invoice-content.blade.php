@@ -48,7 +48,7 @@
     $legalText = fn (string $field): string => $settingOrLabel($field, DocumentSetting::PERSUASIVE_INVOICE_TEXT_LABELS[$field]);
     $issuer = $documentSettings->issuer_uses_treasurer_title
         ? e($documentSettings->treasurerTitleArticle()).' '.$settingOrLabel('treasurer_title', DocumentSetting::TREASURER_TITLE_LABEL)
-        : 'La '.e(tenant()->entity);
+        : 'La '.e($entitySettings->entity);
 @endphp
 
 @unless($inBundle)
@@ -142,7 +142,7 @@
         <tr>
             <td class="border-none">
                 <p>
-                    La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->name }} {{ tenant()->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la {{ tenant()->entity }}, conforme al artículo No.354 Ley 1819 de 2016, {!! $legalText('notification_text') !!}.
+                    La notificación de la presente Factura de Liquidación Oficial del Impuesto Predial Unificado y sobretasas se realizará mediante inserción en la página web de la Alcaldía del {{ tenant()->name }} {{ $entitySettings->website }}, simultáneamente con la publicación en medios físicos en el registro, cartelera o lugar visible de la {{ $entitySettings->entity }}, conforme al artículo No.354 Ley 1819 de 2016, {!! $legalText('notification_text') !!}.
                 </p>
                 <p>
                     Los intereses de mora se liquidarán hasta el momento del pago total, calculados de conformidad con las normas legales vigentes. De conformidad con el Decreto 2150 de 1995, la firma mecánica aquí plasmada tiene validez para todos los efectos legales.
@@ -165,8 +165,8 @@
             <tr>
                 <td colspan="10" class="border-none align-center">
                     <p class="text-center fs-0 m-0">{{ tenant()->name }}</p>
-                    <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }} - teléfono: {{ tenant()->phone_number }}</p>
-                    <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }} - Sitio web: {{ tenant()->website }}</p>
+                    <p class="text-center fs-0 m-0">Dirección: {{ $entitySettings->address }} - teléfono: {{ $entitySettings->phone_number }}</p>
+                    <p class="text-center fs-0 m-0">Correo: {{ $entitySettings->email }} - Sitio web: {{ $entitySettings->website }}</p>
                 </td>
             </tr>
             <tr>

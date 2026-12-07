@@ -77,7 +77,7 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
     public function test_posts_the_collection_and_only_the_settled_years(): void
     {
         Http::fake();
-        $this->tenant->update(['bank_account' => '111005']);
+        $this->updateEntitySettings(['bank_account' => '111005']);
         $installments = $this->agreement->installments()->orderBy('number')->get();
 
         $payment = AgreementPayment::record($this->agreement, [$installments[0]->id => 600], details: ['payment_method' => 'bank', 'paid_on' => '2026-10-21']);

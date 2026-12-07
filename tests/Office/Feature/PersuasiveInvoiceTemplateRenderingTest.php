@@ -49,7 +49,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice, $property] = $this->makeInvoice();
 
-        tenant()->update(['persuasive_invoice_template' => $template->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => $template->value]);
 
         $html = view('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
@@ -107,7 +107,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_the_opening_line_names_the_entity_by_default(): void
     {
-        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+        $this->updateEntitySettings(['entity' => 'Secretaría de Hacienda']);
 
         $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting(['treasurer_title' => 'Tesorera Municipal']));
 
@@ -116,7 +116,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_the_opening_line_can_name_the_treasurer_title_instead(): void
     {
-        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+        $this->updateEntitySettings(['entity' => 'Secretaría de Hacienda']);
 
         $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting([
             'treasurer_title' => 'Tesorera Municipal',
@@ -151,7 +151,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_the_article_is_ignored_while_the_opening_line_names_the_entity(): void
     {
-        tenant()->update(['entity' => 'Secretaría de Hacienda']);
+        $this->updateEntitySettings(['entity' => 'Secretaría de Hacienda']);
 
         $html = $this->renderWithSettings(PersuasiveInvoiceTemplate::BOXED, new DocumentSetting([
             'treasurer_title' => 'Tesorero Municipal',
@@ -172,7 +172,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice, $property] = $this->makeInvoice();
 
-        tenant()->update(['persuasive_invoice_template' => $template->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => $template->value]);
 
         return view('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
@@ -185,7 +185,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_invalid_stored_template_falls_back_to_boxed(): void
     {
-        tenant()->update(['persuasive_invoice_template' => 'not-a-real-template']);
+        $this->updateEntitySettings(['persuasive_invoice_template' => 'not-a-real-template']);
 
         $this->assertSame(PersuasiveInvoiceTemplate::BOXED, PersuasiveInvoiceTemplate::resolveForTenant());
     }
@@ -195,7 +195,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice, $property] = $this->makeInvoice();
 
-        tenant()->update(['persuasive_invoice_template' => $template->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => $template->value]);
 
         $response = app(PdfViewToWordExportService::class)->fromView('pdf.treasury.property-tax.PersuasiveInvoice', [
             'invoice' => $invoice,
@@ -216,9 +216,9 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice] = $this->makeInvoice();
 
-        tenant()->update([
+        tenant()->update(['name' => 'Municipio de San Juan de Arama']);
+        $this->updateEntitySettings([
             'persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value,
-            'name' => 'Municipio de San Juan de Arama',
             'department' => 'Departamento del Meta',
         ]);
 
@@ -251,9 +251,9 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_ipu_billing_system_template_fits_the_word_samples_data_on_one_page(): void
     {
-        tenant()->update([
+        tenant()->update(['name' => 'Municipio de San Juan de Arama']);
+        $this->updateEntitySettings([
             'persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value,
-            'name' => 'Municipio de San Juan de Arama',
             'department' => 'Departamento del Meta',
             'identification_number' => '800098205-6',
             'address' => 'Carrera 9 No 11-25-35, Barrio el Centro',
@@ -271,7 +271,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice] = $this->makeInvoice();
 
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
 
         $pdf = base64_decode(Pdf::html($this->renderInvoice($invoice))->driver('dompdf')->base64());
 
@@ -287,7 +287,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice, $property] = $this->makeInvoice();
 
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
 
         $entry = ['invoice' => $invoice, 'property' => $property];
 
@@ -312,7 +312,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         [$invoice, $property] = $this->makeInvoice();
         $this->addCoOwners($property);
 
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
 
         $mainOwner = $property->owners()->mainAsOf(2026)->first();
 
@@ -341,7 +341,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
     {
         [$invoice] = $this->makeInvoice();
 
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
 
         $html = $this->renderInvoice($invoice);
 
@@ -354,7 +354,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         [$invoice, $property] = $this->makeInvoice();
         $this->addCoOwners($property);
 
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
 
         $html = view('pdf.treasury.property-tax.OfficialLiquidationNoticeBundle', [
             'invoices' => [['invoice' => $invoice, 'property' => $property]],
@@ -393,7 +393,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_ipu_prior_years_row_shows_without_a_generation_year(): void
     {
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
         $data = $this->wordSampleInvoice();
         $data['invoice']->prior_years_amount = MoneyFactory::fromDecimalString('1234567');
 
@@ -408,7 +408,7 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
 
     public function test_ipu_prior_years_row_cites_the_previous_billing_years_of_the_generation(): void
     {
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
         $data = $this->wordSampleInvoice();
         $data['invoice']->prior_years_amount = MoneyFactory::fromDecimalString('1234567');
         $data['invoice']->setRelation('generation', new PersuasiveInvoiceGeneration(['from_year' => 2026]));

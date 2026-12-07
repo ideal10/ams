@@ -13,7 +13,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
 {
     public function test_builds_barcode_matching_current_format(): void
     {
-        $this->tenant->update(['bank_account' => '111005001']);
+        $this->updateEntitySettings(['bank_account' => '111005001']);
 
         $service = app(PropertyTaxBarcodeService::class);
 
@@ -37,7 +37,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
 
     public function test_rounds_cents_up_rather_than_truncating(): void
     {
-        $this->tenant->update(['bank_account' => '111005001']);
+        $this->updateEntitySettings(['bank_account' => '111005001']);
 
         // 1234.01 must ceil to 1235, matching v0.1's Round::pesos() (ceil),
         // which is applied to the liquidation total before it ever reaches
@@ -58,7 +58,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
 
     public function test_generate_builds_barcode_from_the_tenants_document_settings(): void
     {
-        $this->tenant->update(['bank_account' => '111005001']);
+        $this->updateEntitySettings(['bank_account' => '111005001']);
         DocumentSettingFactory::new()->create(['barcode_prefix' => '415', 'barcode_code' => '1234567']);
 
         $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), Carbon::parse('2026-08-15'));
@@ -96,7 +96,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
 
     public function test_uses_the_tenants_bank_account_when_present(): void
     {
-        $this->tenant->update(['bank_account' => '999000111']);
+        $this->updateEntitySettings(['bank_account' => '999000111']);
 
         $barcode = app(PropertyTaxBarcodeService::class)->fromCodes(
             '415',
@@ -112,7 +112,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
 
     public function test_falls_back_to_the_default_bank_account_when_the_tenant_has_none(): void
     {
-        $this->tenant->update(['bank_account' => null]);
+        $this->updateEntitySettings(['bank_account' => null]);
 
         $barcode = app(PropertyTaxBarcodeService::class)->fromCodes(
             '415',
@@ -128,7 +128,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
 
     public function test_generate_uses_the_tenants_property_tax_service_code_override(): void
     {
-        $this->tenant->update(['bank_account' => '111005001']);
+        $this->updateEntitySettings(['bank_account' => '111005001']);
         DocumentSettingFactory::new()->create(['barcode_prefix' => '415', 'barcode_code' => '1234567']);
 
         $tenantId = tenant()->id;

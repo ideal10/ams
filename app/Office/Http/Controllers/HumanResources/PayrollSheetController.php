@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\HumanResources;
 use App\Http\Controllers\Controller;
 use App\Office\Enums\HumanResources\PayrollSheetFormat;
 use App\Office\Helpers\HumanResources\PayrollSheetFileParser;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Services\Financiero\HumanResources\FinancieroPayrollSheetAudit;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class PayrollSheetController extends Controller
 
         tenant()->legacyDatabaseClose();
 
-        $format = PayrollSheetFormat::tryFrom(tenant('payroll_operator')) ?? PayrollSheetFormat::SOI;
+        $format = PayrollSheetFormat::tryFrom(EntitySetting::current()->payroll_operator) ?? PayrollSheetFormat::SOI;
 
         return inertia(static::INERTIA_PREFIX.'/Create', [
             'fiscalYears' => $fiscalYears,
@@ -54,7 +55,7 @@ class PayrollSheetController extends Controller
 
         $filename = $data['file']->getClientOriginalName();
         $path = $data['file']->store('payroll-sheets');
-        $format = PayrollSheetFormat::tryFrom(tenant('payroll_operator')) ?? PayrollSheetFormat::SOI;
+        $format = PayrollSheetFormat::tryFrom(EntitySetting::current()->payroll_operator) ?? PayrollSheetFormat::SOI;
 
         $payrollSheet = PayrollSheet::create([
             'filename' => $filename,

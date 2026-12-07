@@ -24,7 +24,7 @@
             <td class="border-none text-center">
                 <h2>
                     ACUERDO DE PAGO IMPUESTO PREDIAL<br>
-                    {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper(tenant()->department ?? '') }}
+                    {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper($entitySettings->department ?? '') }}
                 </h2>
             </td>
         </tr>

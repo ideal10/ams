@@ -236,8 +236,8 @@ $imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
                     </td>
                     <td rowspan="2" class="w33 text-center">
                         <p class="fs-2">{{ tenant()->name }}</p>
-                        <p>NIT: {{ tenant()->identification_number }}</p>
-                        <p>{{ tenant()->entity }}</p>
+                        <p>NIT: {{ $entitySettings->identification_number }}</p>
+                        <p>{{ $entitySettings->entity }}</p>
                     </td>
                     <td class="bg-primary w-33 fs-2 fw-bold text-center">No. Consecutivo</td>
                 </tr>
@@ -262,8 +262,8 @@ $imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
                 <tr>
                     <td class="border-none text-center">
                         <h2>
-                            LA {{ mb_strtoupper(tenant()->entity) }} DEL<br>
-                            {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper(tenant()->department ?? 'meta') }} <br> CERTIFICA
+                            LA {{ mb_strtoupper($entitySettings->entity) }} DEL<br>
+                            {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper($entitySettings->department ?? 'meta') }} <br> CERTIFICA
                         </h2>
                     </td>
                 </tr>
@@ -440,8 +440,8 @@ $imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
                         </td>
                         <td rowspan="2" class="w33 text-center">
                             <p class="fs-2">{{ tenant()->name }}</p>
-                            <p>NIT: {{ tenant()->identification_number }}</p>
-                            <p>{{ tenant()->entity }}</p>
+                            <p>NIT: {{ $entitySettings->identification_number }}</p>
+                            <p>{{ $entitySettings->entity }}</p>
                         </td>
                         <td class="bg-primary w-33 fs-2 fw-bold text-center">No. Consecutivo</td>
                     </tr>
@@ -542,8 +542,8 @@ $imagePath = TreasuryLogoHelper::base64ForTenant() ?? '';
                 <tr><td colspan="10" class="border-none"></td></tr>
                 <tr>
                     <td colspan="10" class="border-none">
-                        <p class="text-center fs-0 m-0">Dirección: {{ tenant()->address }}</p>
-                        <p class="text-center fs-0 m-0">Correo: {{ tenant()->email }}</p>
+                        <p class="text-center fs-0 m-0">Dirección: {{ $entitySettings->address }}</p>
+                        <p class="text-center fs-0 m-0">Correo: {{ $entitySettings->email }}</p>
                     </td>
                 </tr>
                 <tr>

@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Api\Financiero\HumanResources;
 
 use App\Http\Controllers\Controller;
+use App\Office\Models\EntitySetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,7 +13,7 @@ class PayrollOperatorSettingController extends Controller
     {
         $request->user()->tokenCan('payroll:read') || abort(403);
 
-        return response()->json(['payroll_operator' => tenant()->payroll_operator]);
+        return response()->json(['payroll_operator' => EntitySetting::current()->payroll_operator]);
     }
 
     public function update(Request $request): JsonResponse
@@ -23,10 +24,10 @@ class PayrollOperatorSettingController extends Controller
             'payroll_operator' => 'required|string|max:255',
         ]);
 
-        $tenant = tenant();
-        $tenant->payroll_operator = $validated['payroll_operator'];
-        $tenant->save();
+        $settings = EntitySetting::current();
+        $settings->payroll_operator = $validated['payroll_operator'];
+        $settings->save();
 
-        return response()->json(['payroll_operator' => $tenant->payroll_operator]);
+        return response()->json(['payroll_operator' => $settings->payroll_operator]);
     }
 }

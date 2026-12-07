@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Models\Treasury\PropertyRecord;
@@ -51,7 +52,7 @@ class DocumentSettingController extends Controller
             'preview_context' => DocumentSetting::PERSUASIVE_INVOICE_TEXT_CONTEXT,
             'treasurer_title_label' => DocumentSetting::TREASURER_TITLE_LABEL,
             'treasurer_title_articles' => DocumentSetting::TREASURER_TITLE_ARTICLES,
-            'tenant_entity' => tenant()->entity,
+            'tenant_entity' => EntitySetting::current()->entity,
             'tenant_name' => tenant()->name,
         ]);
     }

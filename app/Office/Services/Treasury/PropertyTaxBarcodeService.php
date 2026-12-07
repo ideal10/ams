@@ -3,6 +3,7 @@
 namespace App\Office\Services\Treasury;
 
 use App\Models\ElectronicPaymentSetting;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
@@ -68,7 +69,7 @@ class PropertyTaxBarcodeService
         $amount = (int) MoneyFactory::toWholeUnitDecimalString($amount);
 
         $service_code = \str_pad(\substr($service_code, 0, 2), 2, '0', STR_PAD_LEFT);
-        $bank_account = tenant()->bank_account ?: self::DEFAULT_BANK_ACCOUNT;
+        $bank_account = EntitySetting::current()->bank_account ?: self::DEFAULT_BANK_ACCOUNT;
 
         $raw = \chr(241).$prefix.$entity_code.'8020'.$service_code.
             \sprintf('%07d', $consecutive).$bank_account.

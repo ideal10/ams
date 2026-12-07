@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Api\Financiero;
 
+use App\Office\Models\EntitySetting;
 use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
@@ -18,7 +19,7 @@ class PayrollOperatorSettingControllerTest extends TenantTestCase
 
     public function test_show_returns_the_tenant_payroll_operator(): void
     {
-        $this->tenant->update(['payroll_operator' => 'siigo']);
+        $this->updateEntitySettings(['payroll_operator' => 'siigo']);
         $this->actAsFinanciero(['payroll:read']);
 
         $this->getJson(route('office.api.financiero.payroll.operator-setting.show'))
@@ -34,7 +35,7 @@ class PayrollOperatorSettingControllerTest extends TenantTestCase
             ->assertOk()
             ->assertJson(['payroll_operator' => 'nomina-facil']);
 
-        $this->assertSame('nomina-facil', $this->tenant->fresh()->payroll_operator);
+        $this->assertSame('nomina-facil', EntitySetting::current()->payroll_operator);
     }
 
     public function test_abilities_are_enforced_in_both_directions(): void

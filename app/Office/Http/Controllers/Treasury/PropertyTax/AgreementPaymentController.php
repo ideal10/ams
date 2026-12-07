@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
@@ -29,7 +30,7 @@ class AgreementPaymentController extends Controller
             'agreement' => $agreement,
             'installments' => $installments,
             'bankAccounts' => $bankAccounts->all(),
-            'defaultBankAccount' => tenant()->bank_account,
+            'defaultBankAccount' => EntitySetting::current()->bank_account,
         ]);
     }
 

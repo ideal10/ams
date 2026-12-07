@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Financiero\Treasury;
 
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Services\Financiero\FinancieroApiClient;
 use App\Office\Support\Money\MoneyFactory;
@@ -63,7 +64,7 @@ class FinancieroAgreementPaymentVoucher
             'paid_on' => ($payment->paid_on ?? $payment->created_at)->format('Y-m-d'),
             'concept' => $payment->concept ?? "Abono Nro. {$payment->consecutive} del acuerdo de pago predial Nro. {$agreement->consecutive}",
             'payment_method' => $payment->payment_method ?? 'bank',
-            'debit_account' => $payment->bank_account ?? tenant()->bank_account,
+            'debit_account' => $payment->bank_account ?? EntitySetting::current()->bank_account,
             'settled_assessments' => FinancieroElectronicPaymentVoucher::assessmentsPayload($settledAssessments),
         ];
     }

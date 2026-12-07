@@ -23,8 +23,8 @@
         <tr>
             <td class="border-none text-center">
                 <h2>
-                    LA {{ mb_strtoupper(tenant()->entity) }} DEL<br>
-                    {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper(tenant()->department ?? '') }} <br> CERTIFICA
+                    LA {{ mb_strtoupper($entitySettings->entity) }} DEL<br>
+                    {{ mb_strtoupper(tenant()->name) }} - {{ mb_strtoupper($entitySettings->department ?? '') }} <br> CERTIFICA
                 </h2>
             </td>
         </tr>

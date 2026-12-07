@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Financiero\Treasury;
 
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Services\Financiero\FinancieroApiClient;
@@ -55,7 +56,7 @@ class FinancieroIcaLiquidation
             'id_industria' => $icaPayment->financiero_liquidation_id,
             'installment' => $icaPayment->installment,
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
-            'debit_account' => tenant()->bank_account,
+            'debit_account' => EntitySetting::current()->bank_account,
         ]);
     }
 }

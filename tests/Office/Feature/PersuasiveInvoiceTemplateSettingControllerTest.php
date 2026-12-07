@@ -3,6 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\OfficeUser;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Tests\TenantTestCase;
@@ -20,7 +21,7 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
 
     public function test_edit_renders_current_value_and_options(): void
     {
-        tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::CODED_HEADER->value]);
+        $this->updateEntitySettings(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::CODED_HEADER->value]);
 
         $response = $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.property_tax_settings.persuasive_invoice_template.edit'));
@@ -40,7 +41,7 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
             ]);
 
         $response->assertRedirect();
-        $this->assertSame(PersuasiveInvoiceTemplate::CODED_HEADER->value, tenant()->fresh()->persuasive_invoice_template);
+        $this->assertSame(PersuasiveInvoiceTemplate::CODED_HEADER->value, EntitySetting::current()->persuasive_invoice_template);
     }
 
     public function test_update_rejects_an_invalid_value(): void
@@ -51,6 +52,6 @@ class PersuasiveInvoiceTemplateSettingControllerTest extends TenantTestCase
             ]);
 
         $response->assertSessionHasErrors('persuasive_invoice_template');
-        $this->assertNull(tenant()->fresh()->persuasive_invoice_template);
+        $this->assertNull(EntitySetting::current()->persuasive_invoice_template);
     }
 }

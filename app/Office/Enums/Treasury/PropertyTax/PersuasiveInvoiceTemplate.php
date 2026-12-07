@@ -2,6 +2,7 @@
 
 namespace App\Office\Enums\Treasury\PropertyTax;
 
+use App\Office\Models\EntitySetting;
 use App\Traits\HasEnumMaps;
 
 enum PersuasiveInvoiceTemplate: string
@@ -104,6 +105,6 @@ enum PersuasiveInvoiceTemplate: string
 
     public static function resolveForTenant(): self
     {
-        return self::tryFrom((string) tenant('persuasive_invoice_template')) ?? self::BOXED;
+        return self::tryFrom((string) EntitySetting::current()->persuasive_invoice_template) ?? self::BOXED;
     }
 }
