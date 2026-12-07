@@ -2,40 +2,32 @@
 
 namespace App\Office\Services\Treasury;
 
-use App\Models\ElectronicPaymentSetting;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use Illuminate\Support\Collection;
 
 /**
  * Electronic Payment Orchestrator
  *
- * Surfaces the active payment settings for the current tenant and resolves
+ * Surfaces the active payment settings of the current tenant's database and resolves
  * the correct concrete payment service for a given setting.
  */
 class ElectronicPaymentService
 {
     public function availableSettings(): Collection
     {
-        $tenantId = tenant()->id;
-
-        return tenancy()->central(
-            fn () => ElectronicPaymentSetting::where('tenant_id', $tenantId)
-                ->where('is_active', true)
-                ->latest()
-                ->get()
-        )->unique('type')->values();
+        return ElectronicPaymentSetting::where('is_active', true)
+            ->latest()
+            ->get()
+            ->unique('type')
+            ->values();
     }
 
     public function latestSettingForType(string $type): ?ElectronicPaymentSetting
     {
-        $tenantId = tenant()->id;
-
-        return tenancy()->central(
-            fn () => ElectronicPaymentSetting::where('tenant_id', $tenantId)
-                ->where('type', $type)
-                ->where('is_active', true)
-                ->latest()
-                ->first()
-        );
+        return ElectronicPaymentSetting::where('type', $type)
+            ->where('is_active', true)
+            ->latest()
+            ->first();
     }
 
     public function resolveService(ElectronicPaymentSetting $setting): ElectronicPaymentGateway

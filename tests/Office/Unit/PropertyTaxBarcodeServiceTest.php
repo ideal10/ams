@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Unit;
 
-use App\Models\ElectronicPaymentSetting;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Services\Treasury\PropertyTaxBarcodeService;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
@@ -130,14 +130,11 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
     {
         $this->updateEntitySettings(['bank_account' => '111005001']);
         DocumentSettingFactory::new()->create(['barcode_prefix' => '415', 'barcode_code' => '1234567']);
-
-        $tenantId = tenant()->id;
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => ['entity_code' => 'E', 'api_key' => 'K', 'service_code' => '1001', 'property_tax_service_code' => '07'],
-        ]));
+        ]);
 
         $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), Carbon::parse('2026-08-15'));
 

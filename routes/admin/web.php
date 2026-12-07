@@ -20,7 +20,14 @@ Route::prefix('admin')->group(function () {
         Route::resource('entities', EntityController::class)->except('show');
         Route::resource('entity-levels', EntityLevelController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('tenants', TenantController::class);
-        Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show');
+        // Payment settings live in each tenant's database, so the ones that
+        // already exist are addressed through their tenant.
+        Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->only(['index', 'create', 'store']);
+        Route::prefix('tenants/{tenant}/electronic-payment-settings/{setting}')->name('electronic-payment-settings.')->whereNumber('setting')->group(function () {
+            Route::get('edit', [ElectronicPaymentSettingController::class, 'edit'])->name('edit');
+            Route::put('/', [ElectronicPaymentSettingController::class, 'update'])->name('update');
+            Route::delete('/', [ElectronicPaymentSettingController::class, 'destroy'])->name('destroy');
+        });
 
         Route::prefix('financiero-bridge')->name('financiero-bridge.')->group(function () {
             Route::get('/', [FinancieroBridgeController::class, 'index'])->name('index');

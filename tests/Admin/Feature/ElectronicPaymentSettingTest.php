@@ -5,42 +5,21 @@ namespace Tests\Admin\Feature;
 use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Requests\StoreElectronicPaymentSettingRequest;
 use App\Http\Requests\UpdateElectronicPaymentSettingRequest;
-use App\Models\ElectronicPaymentSetting;
+use App\Models\AdminUser;
 use App\Models\Tenant;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use Illuminate\Support\Str;
-use Tests\TestCase;
+use Tests\TenantTestCase;
 
-class ElectronicPaymentSettingTest extends TestCase
+/**
+ * The payment settings live in each tenant's database, so these tests use a
+ * provisioned tenant and switch to the central context for the Admin pages.
+ */
+class ElectronicPaymentSettingTest extends TenantTestCase
 {
-    use RefreshDatabase;
-
-    /** @var list<string> */
-    private array $tenantIds = [];
-
-    protected function tearDown(): void
-    {
-        foreach ($this->tenantIds as $tenantId) {
-            Tenant::find($tenantId)?->delete();
-        }
-
-        parent::tearDown();
-    }
-
-    private function makeTenant(): Tenant
-    {
-        $id = (string) Str::ulid();
-        $this->tenantIds[] = $id;
-
-        return Tenant::create(['id' => $id, 'name' => 'Test Tenant']);
-    }
-
     private function makeSetting(array $overrides = []): ElectronicPaymentSetting
     {
-        $tenant = $overrides['tenant'] ?? $this->makeTenant();
-
         $setting = new ElectronicPaymentSetting([
-            'tenant_id' => $tenant->id,
             'type' => $overrides['type'] ?? 'ecollect',
         ]);
         $setting->test_mode = $overrides['test_mode'] ?? false;
@@ -50,6 +29,16 @@ class ElectronicPaymentSettingTest extends TestCase
         $setting->save();
 
         return $setting;
+    }
+
+    /**
+     * Admin pages run on a central domain, outside any tenant.
+     */
+    private function actAsAdmin(): void
+    {
+        tenancy()->end();
+        $this->app['url']->forceRootUrl('http://localhost');
+        $this->actingAs(AdminUser::factory()->create(), 'admin');
     }
 
     public function test_routes_are_registered(): void
@@ -62,21 +51,141 @@ class ElectronicPaymentSettingTest extends TestCase
         $this->assertRouteUses('admin.electronic-payment-settings.destroy', ElectronicPaymentSettingController::class.'@destroy');
     }
 
-    public function test_setting_belongs_to_tenant(): void
+    public function test_existing_settings_are_addressed_through_their_tenant(): void
     {
-        $tenant = $this->makeTenant();
-        $setting = $this->makeSetting(['tenant' => $tenant]);
-
-        $this->assertSame($tenant->id, $setting->fresh()->tenant_id);
-        $this->assertSame($tenant->id, $setting->tenant->id);
+        $this->assertStringContainsString('tenants/{tenant}/electronic-payment-settings/{setting}', $this->routeByName('admin.electronic-payment-settings.edit')->uri());
     }
 
-    public function test_tenant_has_many_settings(): void
+    public function test_the_setting_has_no_tenant_key_in_the_tenant_database(): void
     {
-        $tenant = $this->makeTenant();
-        $this->makeSetting(['tenant' => $tenant, 'type' => 'ecollect']);
+        $setting = $this->makeSetting();
 
-        $this->assertSame(1, $tenant->electronicPaymentSettings()->count());
+        $this->assertArrayNotHasKey('tenant_id', $setting->fresh()->getAttributes());
+    }
+
+    public function test_guests_cannot_reach_the_pages(): void
+    {
+        tenancy()->end();
+        $this->app['url']->forceRootUrl('http://localhost');
+
+        $this->get(route('admin.electronic-payment-settings.index'))->assertRedirect();
+        $this->get(route('admin.electronic-payment-settings.edit', ['tenant' => $this->tenant, 'setting' => 1]))->assertRedirect();
+    }
+
+    public function test_index_lists_the_settings_of_every_tenant_with_its_name(): void
+    {
+        $setting = $this->makeSetting(['entity_code' => 'LISTED']);
+        $this->actAsAdmin();
+
+        $this->get(route('admin.electronic-payment-settings.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('electronic-payment-settings/Index')
+                ->has('settings', 1)
+                ->where('settings.0.id', $setting->id)
+                ->where('settings.0.tenant_id', $this->tenant->id)
+                ->where('settings.0.tenant.name', $this->tenant->name)
+                ->where('settings.0.entity_code', 'LISTED')
+                ->where('unreachableTenants', []));
+    }
+
+    public function test_index_reports_a_tenant_whose_database_cannot_be_read(): void
+    {
+        $missing = (string) Str::ulid();
+        $this->tenant->getConnection()->table('tenants')->insert(['id' => $missing, 'name' => 'Sin base de datos', 'is_active' => true]);
+        $this->makeSetting();
+        $this->actAsAdmin();
+
+        $this->get(route('admin.electronic-payment-settings.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('settings', 1)
+                ->where('unreachableTenants.0.id', $missing));
+
+        $this->tenant->getConnection()->table('tenants')->where('id', $missing)->delete();
+    }
+
+    public function test_store_creates_the_setting_inside_the_chosen_tenant(): void
+    {
+        $this->actAsAdmin();
+
+        $this->post(route('admin.electronic-payment-settings.store'), [
+            'tenant_id' => $this->tenant->id,
+            'type' => 'ecollect',
+            'is_active' => true,
+            'test_mode' => true,
+            'entity_code' => 'E1',
+            'api_key' => 'K1',
+            'service_code' => '1001',
+        ])->assertRedirect(route('admin.electronic-payment-settings.index'));
+
+        tenancy()->initialize($this->tenant);
+        $setting = ElectronicPaymentSetting::sole();
+
+        $this->assertSame('ecollect', $setting->type);
+        $this->assertTrue($setting->test_mode);
+        $this->assertSame('E1', $setting->entity_code);
+    }
+
+    public function test_store_requires_an_existing_tenant(): void
+    {
+        $this->actAsAdmin();
+
+        $this->post(route('admin.electronic-payment-settings.store'), ['tenant_id' => (string) Str::ulid(), 'type' => 'ecollect'])
+            ->assertSessionHasErrors('tenant_id');
+    }
+
+    public function test_edit_renders_the_setting_with_its_tenant(): void
+    {
+        $setting = $this->makeSetting(['entity_code' => 'EDIT']);
+        $this->actAsAdmin();
+
+        $this->get(route('admin.electronic-payment-settings.edit', ['tenant' => $this->tenant, 'setting' => $setting->id]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('electronic-payment-settings/Edit')
+                ->where('setting.id', $setting->id)
+                ->where('setting.entity_code', 'EDIT')
+                ->where('setting.tenant.id', $this->tenant->id));
+    }
+
+    public function test_edit_of_a_setting_the_tenant_does_not_have_is_not_found(): void
+    {
+        $this->actAsAdmin();
+
+        $this->get(route('admin.electronic-payment-settings.edit', ['tenant' => $this->tenant, 'setting' => 999]))->assertNotFound();
+    }
+
+    public function test_update_changes_the_setting_inside_its_tenant(): void
+    {
+        $setting = $this->makeSetting(['entity_code' => 'OLD']);
+        $this->actAsAdmin();
+
+        $this->put(route('admin.electronic-payment-settings.update', ['tenant' => $this->tenant, 'setting' => $setting->id]), [
+            'type' => 'ecollect',
+            'is_active' => false,
+            'entity_code' => 'NEW',
+            'api_key' => 'K2',
+            'service_code' => '1002',
+        ])->assertRedirect(route('admin.electronic-payment-settings.index'));
+
+        tenancy()->initialize($this->tenant);
+        $fresh = $setting->fresh();
+
+        $this->assertSame('NEW', $fresh->entity_code);
+        $this->assertFalse($fresh->is_active);
+    }
+
+    public function test_destroy_soft_deletes_the_setting_inside_its_tenant(): void
+    {
+        $setting = $this->makeSetting();
+        $this->actAsAdmin();
+
+        $this->delete(route('admin.electronic-payment-settings.destroy', ['tenant' => $this->tenant, 'setting' => $setting->id]))->assertRedirect();
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(0, ElectronicPaymentSetting::count());
+        $this->assertSame(1, ElectronicPaymentSetting::withTrashed()->count());
     }
 
     public function test_settings_bag_persists_and_reads_nested_fields(): void

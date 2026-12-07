@@ -3,9 +3,9 @@
 namespace App\Office\Http\Controllers\Api\Ecollect;
 
 use App\Http\Controllers\Controller;
-use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Office\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Office\Services\Treasury\EcollectAgentInvoiceLookupService;

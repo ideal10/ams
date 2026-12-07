@@ -2,8 +2,8 @@
 
 namespace App\Office\Services\Treasury;
 
-use App\Models\ElectronicPaymentSetting;
 use App\Office\Models\EntitySetting;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;

@@ -4,6 +4,7 @@ import type { SoftDeletes } from "@/shared/types/SoftDeletes";
 export type ElectronicPaymentSetting = Timestamps & SoftDeletes & {
     id?: number;
     tenant_id: string | null;
+    tenant?: { id: string; name: string } | null;
     type: string;
     is_active: boolean;
     test_mode: boolean;

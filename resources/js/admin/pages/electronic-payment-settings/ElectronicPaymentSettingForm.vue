@@ -4,7 +4,9 @@ import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicP
 
 defineProps<{
     form: InertiaForm<ElectronicPaymentSetting>;
-    tenants: { id: string; name: string }[];
+    /** Tenants to choose from when creating; an existing setting stays with its tenant. */
+    tenants?: { id: string; name: string }[];
+    tenantName?: string;
 }>();
 
 const availableTypes = ['ecollect', 'wompi'];
@@ -18,7 +20,8 @@ const availableTypes = ['ecollect', 'wompi'];
             <div class="mb-3 row">
                 <div class="col-md-4">
                     <label for="tenant_id" class="form-label">Tenant</label>
-                    <select id="tenant_id" class="form-select" :class="{ 'is-invalid': form.errors.tenant_id }" v-model="form.tenant_id" required>
+                    <input v-if="!tenants" type="text" id="tenant_id" class="form-control" :value="tenantName" disabled>
+                    <select v-else id="tenant_id" class="form-select" :class="{ 'is-invalid': form.errors.tenant_id }" v-model="form.tenant_id" required>
                         <option value="" disabled>Select a tenant</option>
                         <option v-for="t in tenants" :key="t.id" :value="t.id">{{ t.name }}</option>
                     </select>

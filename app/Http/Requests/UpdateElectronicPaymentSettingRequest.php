@@ -14,7 +14,6 @@ class UpdateElectronicPaymentSettingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tenant_id' => ['required', 'string', 'exists:tenants,id'],
             'type' => ['required', 'string', 'in:ecollect,wompi'],
             'is_active' => 'boolean',
             'test_mode' => 'boolean',

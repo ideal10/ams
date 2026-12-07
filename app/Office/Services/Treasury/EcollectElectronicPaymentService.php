@@ -2,9 +2,9 @@
 
 namespace App\Office\Services\Treasury;
 
-use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

@@ -2,20 +2,20 @@
 
 namespace Tests\Counter\Feature;
 
-use App\Models\ElectronicPaymentSetting;
+use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use App\Events\ElectronicPaymentStatusUpdated;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Http\Controllers\Api\EcollectWebhookController;
 use App\Office\Http\Controllers\Api\WompiWebhookController;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\EcollectElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
-use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -284,14 +284,11 @@ class ElectronicPaymentTest extends TenantTestCase
                 'eCollectUrl' => 'https://test1.e-collect.com/pay/TICKET-HTTP-001',
             ]),
         ]);
-
-        $tenantId = tenant()->id;
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
-        ]));
+        ]);
 
         $property = $this->makePropertyWithStatute();
         $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'ecollect']);
@@ -321,13 +318,11 @@ class ElectronicPaymentTest extends TenantTestCase
 
     public function test_initiate_controller_returns_generic_json_error_on_calculation_failure(): void
     {
-        $tenantId = tenant()->id;
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
-        ]));
+        ]);
 
         $property = $this->makePropertyWithStatute();
         $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'ecollect']);
@@ -356,14 +351,11 @@ class ElectronicPaymentTest extends TenantTestCase
         ]);
 
         Event::fake([ElectronicPaymentStatusUpdated::class]);
-
-        $tenantId = tenant()->id;
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'],
-        ]));
+        ]);
 
         $invoice = Invoice::create([
             'consecutive' => 1,
@@ -416,15 +408,12 @@ class ElectronicPaymentTest extends TenantTestCase
             'payable_id' => $invoice->id,
             'payable_type' => (new Invoice)->getMorphClass(),
         ]);
-
-        $tenantId = tenant()->id;
         $wompiCredentials = $this->makeWompiCredentials();
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'wompi',
             'is_active' => true,
             'settings' => ['test_mode' => true, ...$wompiCredentials],
-        ]));
+        ]);
 
         $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', $wompiCredentials['events_secret']);
 
@@ -453,15 +442,12 @@ class ElectronicPaymentTest extends TenantTestCase
             'payable_id' => $invoice->id,
             'payable_type' => (new Invoice)->getMorphClass(),
         ]);
-
-        $tenantId = tenant()->id;
         $wompiCredentials = $this->makeWompiCredentials();
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'wompi',
             'is_active' => true,
             'settings' => ['test_mode' => true, ...$wompiCredentials],
-        ]));
+        ]);
 
         $request = $this->makeWompiWebhookRequest($payment->id, 'APPROVED', 'wrong-secret');
 
@@ -475,15 +461,12 @@ class ElectronicPaymentTest extends TenantTestCase
     public function test_initiate_controller_returns_payment_url_for_wompi(): void
     {
         Http::fake();
-
-        $tenantId = tenant()->id;
         $wompiCredentials = $this->makeWompiCredentials();
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId,
+        ElectronicPaymentSetting::create([
             'type' => 'wompi',
             'is_active' => true,
             'settings' => ['test_mode' => true, ...$wompiCredentials],
-        ]));
+        ]);
 
         $property = $this->makePropertyWithStatute();
         $request = Request::create('/pagar', 'POST', ['years' => [2026], 'service_type' => 'wompi']);

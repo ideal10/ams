@@ -2,9 +2,9 @@
 
 namespace Tests\Office\Unit;
 
-use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
@@ -296,12 +296,9 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_available_settings_returns_active_only(): void
     {
-        $tenantId = tenant()->id;
 
-        tenancy()->central(function () use ($tenantId) {
-            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
-            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'wompi', 'is_active' => false, 'settings' => []]);
-        });
+        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+        ElectronicPaymentSetting::create(['type' => 'wompi', 'is_active' => false, 'settings' => []]);
 
         $settings = app(ElectronicPaymentService::class)->availableSettings();
 
@@ -311,12 +308,9 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_available_settings_deduplicates_by_type(): void
     {
-        $tenantId = tenant()->id;
 
-        tenancy()->central(function () use ($tenantId) {
-            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
-            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
-        });
+        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => true, 'settings' => []]);
 
         $settings = app(ElectronicPaymentService::class)->availableSettings();
 
@@ -325,11 +319,9 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_latest_setting_for_type_returns_null_when_inactive(): void
     {
-        $tenantId = tenant()->id;
 
-        tenancy()->central(fn () => ElectronicPaymentSetting::create([
-            'tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => false, 'settings' => [],
-        ]));
+        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => false, 'settings' => [],
+        ]);
 
         $result = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 

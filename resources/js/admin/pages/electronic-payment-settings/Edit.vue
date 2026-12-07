@@ -7,10 +7,7 @@ import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicP
 import { update } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
 import electronicPaymentSettingsRoutes from '@/routes/admin/electronic-payment-settings';
 
-const { setting, tenants } = defineProps<{
-    setting: ElectronicPaymentSetting;
-    tenants: { id: string; name: string }[];
-}>();
+const { setting } = defineProps<{ setting: ElectronicPaymentSetting }>();
 
 const form = useForm<ElectronicPaymentSetting>({
     tenant_id: setting.tenant_id,
@@ -35,12 +32,12 @@ const form = useForm<ElectronicPaymentSetting>({
     <Layout :title="`Edit Setting: '${setting.type}' (#${setting.id})`">
         <template #actions>
             <ActionButtons create-route="admin.electronic-payment-settings.create" :create-href="electronicPaymentSettingsRoutes.create().url" :back-href="electronicPaymentSettingsRoutes.index().url"
-                enable-submit @submit="form.put(update(setting))"
+                enable-submit @submit="form.put(update({ tenant: setting.tenant_id as string, setting: setting.id as number }))"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>
         </template>
 
-        <Form :form :tenants></Form>
+        <Form :form :tenant-name="setting.tenant?.name"></Form>
     </Layout>
 </template>

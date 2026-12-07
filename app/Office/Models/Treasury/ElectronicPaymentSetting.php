@@ -1,19 +1,19 @@
 <?php
 
-namespace App\Models;
+namespace App\Office\Models\Treasury;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Electronic Payment Setting
  *
+ * The entity's gateway settings (eCollect, Wompi), kept in its tenant database.
+ *
  * @property int $id
- * @property string|null $tenant_id
  * @property string $type The type of the payment service (e.g., 'ecollect')
  * @property bool $is_active Whether this setting is available for use
  * @property bool $test_mode Indicates if the settings are for test mode
@@ -45,7 +45,7 @@ class ElectronicPaymentSetting extends Model
 
     protected $table = 'electronic_payment_settings';
 
-    protected $fillable = ['tenant_id', 'type', 'is_active', 'settings'];
+    protected $fillable = ['type', 'is_active', 'settings'];
 
     public function propertyTaxServiceCode(): string
     {
@@ -71,11 +71,6 @@ class ElectronicPaymentSetting extends Model
             : self::DEFAULT_OTHER_COLLECTIONS_SERVICE_CODE;
     }
 
-    public function tenant(): BelongsTo
-    {
-        return $this->belongsTo(Tenant::class);
-    }
-
     protected function casts(): array
     {
         return [
@@ -84,7 +79,6 @@ class ElectronicPaymentSetting extends Model
             'deleted_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
-            'tenant_id' => 'string',
         ];
     }
 
@@ -114,6 +108,11 @@ class ElectronicPaymentSetting extends Model
         }
 
         return parent::setAttribute($key, $value);
+    }
+
+    public function auditLogName(): string
+    {
+        return 'settings';
     }
 
     /**
