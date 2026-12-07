@@ -1,10 +1,10 @@
-# Handoff: tenant settings (as of 2026-12-07)
+# Handoff: tenant settings (as of 2026-12-07, updated after the implementation session)
 
 Read `docs/plans/tenant-settings.md` first, then `docs/plans/ideal10-ecosystem.md` for the stack order. This note is what a new session needs to start implementing.
 
 ## Where things are
 - Branch `feature/tenant-settings`, worktree `.claude/worktrees/tenant-settings`. It has no `vendor`, `node_modules`, `.env` or `public/build` yet; set them up before running Sail, tests or builds. Do **not** symlink `vendor` (it autoloads the main checkout). No PR yet.
-- **Plan only, no code yet.** The branch is three `docs(plans)` commits on top of `feature/entity-portals` (SHAs change on every restack, so they are named by subject):
+- **Steps 2 to 8 of the plan are implemented** (see "Implementation status" in the plan); the cleanup migration (step 9) is not. The branch started as three `docs(plans)` commits on top of `feature/entity-portals` (SHAs change on every restack, so they are named by subject):
   - "plan moving non-tenancy settings to tenant databases after entity portals"
   - "read portal flags and branding from entities in tenant settings"
   - "stack site merge on tenant settings and keep business fields out of Admin"
@@ -43,3 +43,8 @@ The plan says paths are "predictions from the entity-portals plan". entity-porta
 - **Branding** stays in `entities.branding`, out of scope. Do not confuse the bank barcode "entity code" with `entities.code`.
 - **Audit history**: existing central `activity_log` rows for payment settings stay central (morph alias, no FQCN rewrite); new changes log in the tenant.
 - **Main checkout**: `main` has a dirty `financiero` submodule pointer that is not part of this work. Keep it out of commits.
+
+## Update after the implementation session
+- Local setup that works: `.env` copied from the site-merge worktree, `composer install`, `npm ci`, `npm run build` (with `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array`), tests with `DB_HOST=127.0.0.1 REDIS_HOST=127.0.0.1 php artisan test --compact <path>` against the Sail MariaDB. The `testing` DB is shared: one run at a time.
+- Do not run `vendor/bin/pint --dirty` blindly on `app/Providers/AppServiceProvider.php`: it reorders every import. Restore the file and apply the one-line change by hand.
+- Remaining: step 9 (cleanup), the PR, and the user decisions listed in the plan's Review.

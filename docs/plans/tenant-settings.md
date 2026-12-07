@@ -123,3 +123,14 @@ Checked against the grand plan, `feature/entity-portals` as implemented (tip `65
 - Stacking rules: "Plan-only branches (1, 2 and 4)" is outdated; branches 1 and 2 carry code.
 - Decisions log: 2026-12-07 tenant-settings review (maintenance-window rollout; Counter shared prop whitelisted; payment settings routes become tenant-scoped; cleanup in a separate release).
 - Entity model table: note that central-issuer SSO cannot use `entity_settings`.
+
+## Implementation status (2026-12-07)
+Steps 2 to 8 are implemented on this branch on top of `feature/entity-portals`, each as its own commit; steps 9 (cleanup migration) and 10 (PR) are open and wait for the decisions above.
+
+Deviations from the steps as written:
+- The tenant seeding of `entity_settings` is a job in the tenant creation pipeline (`SeedEntitySettings`, after `MigrateDatabase`), not a controller call, because the pipeline is queued in production and the database does not exist yet when the Admin controller returns.
+- Office permissions are `authorization.entity_settings.view|manage` (module `authorization`, labelled Administración in the role matrix); only the super admin has them until `office:sync-permissions` runs and a role is granted them. Rollout: run `office:sync-permissions` and grant the permission to the roles that edit entity data.
+- The model relocation of `ElectronicPaymentSetting` landed with its readers and the Admin controller in one commit, since the model cannot live in both places.
+- Admin routes for existing payment settings are `admin/tenants/{tenant}/electronic-payment-settings/{setting}` (edit, update, destroy); index, create and store keep their URLs and take `tenant_id` in the body.
+- The decisions recommended in the Review (Counter whitelist, read-only payroll operator, `--all` for inactive tenants, logo and signature staying in Admin) are implemented as recommended; they are easy to change if the answers differ.
+- Dead Counter files (`pages_`, `components_`) still reference the removed `tenant` prop and `useTenant`; they are not imported anywhere and are deleted by site-merge's Phase 6.
