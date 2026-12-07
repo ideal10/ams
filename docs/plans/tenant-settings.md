@@ -9,10 +9,12 @@ This branch lands **after `feature/entity-portals`** (see `docs/plans/entity-por
 It is the second of four stacked branches: `feature/ideal10-site-merge` is stacked on this branch and `feature/ideal10-oauth-sso` on that one. Read `docs/plans/ideal10-ecosystem.md` for the order, the shared entity model and the stacking rules. site-merge restyles every Admin page into the ideal-10 shell after this lands, so Admin changes here stay functional (current Bootstrap Admin, no redesign).
 
 1. `feature/entity-portals` merges into `main` and its production rollout completes.
-2. Rebase this branch onto `main` (`git rebase --onto main <entity-portals tip> feature/tenant-settings`), then re-check every path and line number in this plan against the merged code before implementing. Paths quoted here are predictions from the entity-portals plan, not verified code.
+2. Rebase this branch onto `main` (`git rebase --onto main <entity-portals tip> feature/tenant-settings`), then re-run the greps listed under "Readers of the moved fields". entity-portals is implemented and this plan was checked against it on 2026-12-07 (see Review), so only drift from `main` needs re-checking.
 3. Implement, open the PR and deploy as a separate release. Never combine it with the entity-portals rollout.
 
-Until step 1, this branch only carries the plan and is rebased whenever `feature/entity-portals` is rewritten. After every rewrite of this branch, restack `feature/ideal10-site-merge` on it (`git rebase --onto feature/tenant-settings <old tip> feature/ideal10-site-merge`).
+Implementation may start before step 1 on top of `feature/entity-portals`: the code commits are then rebased with the rest of the branch. Nothing here depends on entity-portals being deployed, only on it being merged first.
+
+Until step 1, this branch is rebased whenever `feature/entity-portals` is rewritten. After every rewrite of this branch, restack `feature/ideal10-site-merge` on it (`git rebase --onto feature/tenant-settings <old tip> feature/ideal10-site-merge`).
 
 ## Branch `feature/tenant-settings`
 
@@ -22,54 +24,102 @@ entity-portals adds central `entities` (`tenant_id` nullable, `parent_id`, `enti
 - **Central `entities.name`** is the display name (directory, Admin lists, search). The tenant `entity` column is the legal/letterhead name printed on documents. They can differ; neither is derived from the other.
 - **Central directory**: entity-portals already switched `WelcomeController` from the `tenants` columns (`entity`, `department`, `slogan`, `website`) to central `entities`, and site-merge later replaces it with the Site directory. All moved fields are therefore tenant-only, with no central copy.
 - **Who edits**: entity staff edit `entity_settings` in Office. Admin only seeds the row when it creates an entity's tenant (legal name defaults to `entities.name`); the Admin tenant form drops the moved fields. site-merge's Admin redesign relies on this and shows no business fields in the entity form.
-- **Branding** (logo, colors) stays in `entities.branding` and is out of scope.
+- **Branding** (logo, colors) stays in `entities.branding` and is out of scope. The letterhead logo and signature images printed on PDFs are tenant storage files edited from the Admin tenant form (`TreasuryLogoHelper`/`TreasurySignatureHelper`); they are not branding and not moved here.
+- **Pennant/modules**: Office modules and portal switches stay entity-scoped flags and `entities` columns; none of them reads the moved columns.
 
 ### Scope (decided)
 **Single-row tenant table `entity_settings`** (model `App\Office\Models\EntitySetting`, `current()` returns oldest row or unsaved `new static`, `AuditsChanges`, `$guarded=[]`, factory, morph map alias `entity_setting`): `department`, `entity`, `identification_number`, `identification_type`, `slogan`, `address`, `email`, `website`, `phone_number`, `bank_account`, `payroll_operator`, `persuasive_invoice_template` (keep its controller/route/permissions, swap storage only).
-**Multi-row tenant table `electronic_payment_settings`**: `type`, `is_active`, `settings` JSON, softDeletes, no `tenant_id`. The model moves from `app/Models/ElectronicPaymentSetting.php` (where entity-portals put it when flattening Admin) to `app/Office/Models/Treasury/`, keeping its JSON attribute overrides, credential-key audit hook and morph alias. Because of the morph map, existing `activity_log` rows need no FQCN rewrite. Historical audit rows stay in the central log, and new changes are logged in the tenant.
+**Multi-row tenant table `electronic_payment_settings`**: `type`, `is_active`, `settings` JSON, softDeletes, no `tenant_id`. The model moves from `app/Models/ElectronicPaymentSetting.php` (where entity-portals put it when flattening Admin) to `app/Office/Models/Treasury/`, keeping its JSON attribute overrides (including `test_mode`, which lives in `settings`), credential-key audit hook and morph alias; the `tenant_id` column and `tenant()` relation are dropped. Because of the morph map, existing `activity_log` rows need no FQCN rewrite. Historical audit rows stay in the central log, and new changes are logged in the tenant.
 **Stay central**: `tenants` (`id`, `name`, `is_active`, timestamps, `data`), `domains`, `entities`, `entity_levels`, `admin_users`, `financiero_service_principals`, `personal_access_tokens`, `jobs`, `failed_jobs`, `activity_log`, `features` (Pennant); `data` keys `legacy_database_credentials`, `financiero_api_token`, `v0_1_id`. Do not touch "entity code" (bank barcode code) in `PropertyTaxBarcodeService`/`DocumentSetting`. It is unrelated to `entities.code`.
 
+### Readers of the moved fields (verified against the code on 2026-12-07)
+Re-run these greps after every rebase: `tenant()->col`, `tenant('col')`, `$tenant->col`, `tenant.col` in Vue/Blade, plus `getCustomColumns`.
+- **PHP**: `PayrollOperatorSettingController` (`Office/Http/Controllers/Api/Financiero/HumanResources/`, Sanctum `payroll:read|write`; Financiero is its only writer), `PayrollSheetController` (`tenant('payroll_operator')`, two calls), `Treasury/PropertyTax/AgreementPaymentController` (Office only, `bank_account`), `DocumentSettingController` (`tenant_entity`, `tenant_name` page props), `PersuasiveInvoiceTemplateSettingController` (read and write), `PersuasiveInvoiceTemplate::resolveForTenant()`, `FinancieroAgreementPaymentVoucher`, `FinancieroElectronicPaymentVoucher`, `FinancieroIcaLiquidation`, `PropertyTaxBarcodeService`. The API `Financiero/PropertyTax/AgreementPaymentController` reads none of them.
+- **Blade**: `pdf/paz_y_salvo`, `pdf/treasury/partials/tenant-{header,footer}`, and under `pdf/treasury/property-tax/partials/` the agreement, clearance-certificate, invoice-stub and persuasive-invoice content/header/footer partials (boxed, coded, ipu variants).
+- **Central Admin**: `TenantController::index` searches `tenants.entity` and `tenants.department`; `StoreTenantRequest`/`UpdateTenantRequest` validate them (`department` is `required`); `database/seeders/AdminSeeder` seeds them; `TenantFactory` fakes them; `MigrateDFU::findOrCreateV2Tenant` writes them. `NavigationBuilder`, `EnsurePortalIsEnabled`, `WelcomeController` read the central `Entity`, not these columns.
+- **Frontend**: the `tenant` shared prop (`HandleInertiaRequestsBase`) is `$tenant->except(['id'])`. It is read through `shared/composables/useTenant.ts` and the `Tenant` type. Live Counter users: `layouts/Default.vue`, `components/{Navbar,Footer}.vue`, `pages/Home.vue`, `pages/auth/{Login,Register}.vue` (`name` is the only column they read besides the moved ones). Dead code under `counter/pages_` and `components_` still mentions it. Office: `treasury/settings/document-settings/Edit.vue` (props `tenant_entity`, `tenant_name`). Admin pages (`tenants/*`, `entities/Index`, `electronic-payment-settings/Index`, `financiero-bridge/Index`) use page data, not the shared prop.
+- **Security finding to fix in this branch**: stancl's `VirtualColumn` decodes `tenants.data` into model attributes, so the shared `tenant` prop also ships `legacy_database_credentials` and `financiero_api_token` to every Inertia page, including the public Counter. Replacing the prop (step 5) removes it; it also whitelists the public fields (see Scope) instead of exposing `bank_account` and `payroll_operator` to citizens.
+
 ### Steps (atomic commits in this order)
-1. Rebase onto merged `main` and re-verify paths (see Order).
-2. Tenant migrations (`database/migrations/tenant/`, new incremental): create `entity_settings`, `electronic_payment_settings`.
-3. Models + factories (`EntitySetting`, relocated `ElectronicPaymentSetting`), morph map entries.
-4. Backfill command `tenants:copy-settings {--tenant=*} {--force}` modeled on `ImportPropertyTaxDocumentSettings`: for each active tenant, initialize tenancy and copy the central `tenants` columns and that tenant's central `electronic_payment_settings` rows into the tenant DB. It must be idempotent (skip filled values unless `--force`) and exit non-zero if any tenant fails.
-5. Switch readers to `EntitySetting::current()` / local payment settings:
-   - PDF views under `resources/views/pdf/**` (tenant header/footer, paz y salvo, property-tax partials). Pass a variable with a `?? new EntitySetting` fallback, like `documentSettings`.
-   - Office code: `PropertyTaxBarcodeService`, both `AgreementPaymentController`s, `FinancieroElectronicPaymentVoucher`, `FinancieroAgreementPaymentVoucher`, `FinancieroIcaLiquidation`, `PayrollSheetController`, `PayrollOperatorSettingController` (read+write), `PersuasiveInvoiceTemplate::resolveForTenant()` and its setting controller.
-   - Shared Inertia props: entity-portals adds the current entity to `HandleInertiaRequestsBase`. Extend that prop with the `EntitySetting` fields Office/Counter pages use, and replace the `tenant` prop and `resources/js/shared/types/models/Tenant.ts` with it.
-   - Electronic payments: drop `tenancy()->central()` in `ElectronicPaymentService`. The Wompi webhook and eCollect `InvoiceQueryController` / `PaymentNotificationController` (now under `/office/api/...`), `EcollectAgentReference` and the services all query locally.
+1. Rebase onto merged `main` and re-run the greps above (see Order).
+2. Tenant migrations (`database/migrations/tenant/`, new incremental): create `entity_settings` and `electronic_payment_settings` (no `tenant_id`; `type`, `is_active`, `settings` JSON, softDeletes, timestamps; keep an integer `id`). Also a central migration that makes `tenants.department` nullable, because the Admin form stops sending it before the columns are dropped (step 9).
+3. Models + factories (`EntitySetting`, relocated `ElectronicPaymentSetting` without `tenant_id` and `tenant()`), morph map entries. Override `auditLogName()` to `settings` in both: the current match gives `access` to `App\Models\*` and `treasury` to anything under `Treasury`, and the Office audit viewer filters by log name. `TenantTestCase::initializeTenancy()` creates a default `EntitySetting` after `tenancy()->initialize()` so tests keep the old `TenantFactory` defaults (the factory cannot, it runs centrally).
+4. Backfill command `tenants:copy-settings {--tenant=*} {--force}` modeled on `ImportPropertyTaxDocumentSettings`: for each active tenant, initialize tenancy and copy the central `tenants` columns and that tenant's central `electronic_payment_settings` rows into the tenant DB.
+   - Idempotent: skip filled values unless `--force`; payment rows are matched by preserved `id`, so the second run changes nothing and the central `activity_log` history (subject = alias + id) still points at the same row ids.
+   - Copy soft-deleted rows (`withTrashed`) and original timestamps; report central rows with `tenant_id` null or pointing to a missing tenant instead of dropping them silently.
+   - Write without per-field audit noise but log one system activity per tenant.
+   - Exit non-zero if any tenant fails; print a per-tenant table. Include inactive tenants behind `--all` (Counter/webhooks of an inactive tenant must not lose data when the cleanup runs).
+5. Switch readers (list above) to `EntitySetting::current()` / local payment settings:
+   - PDF views: pass a variable with a `?? new EntitySetting` fallback, like `documentSettings`.
+   - Office code: the controllers, services and enum above. `PayrollOperatorSettingController` keeps its Sanctum contract (JSON shape and abilities), only the storage changes. `DocumentSettingController` stops sending `tenant_entity`/`tenant_name`.
+   - Shared Inertia props: extend `entity` with a `settings` object and drop `tenant` and `Tenant.ts`. Counter receives only public fields (`entity`, `department`, `slogan`, `identification_number/type`, `address`, `email`, `website`, `phone_number`); Office also gets `bank_account`, `payroll_operator`, `persuasive_invoice_template`. Counter titles use `entity.name`. `useTenant` becomes `useEntity` (or is removed). Guard with a test that no Inertia page exposes `data` keys.
+   - Electronic payments: drop `tenancy()->central()` in `ElectronicPaymentService` (two calls) and the `where('tenant_id')` filter; the Wompi/eCollect webhook and agent controllers, `EcollectAgentReference` and the gateway services keep using the model, now local.
 6. Writers:
-   - New Office `EntitySettingController` modeled on `DocumentSettingController`: edit/update, inline validation, Permission View/Manage + `RoutePermissionMap`, nav entry, `lang/es_CO/office.php`, a Vue page under `resources/js/office`, `office.` route names, Wayfinder regenerate.
-   - Admin entity/tenant create (flattened `app/Http/Controllers` + `app/Http/Requests`, plus the entity-portals entity CRUD) seeds the row via `$tenant->run()`. Remove the moved fields from the Admin tenant form, its requests and `resources/js/admin` types; Office is the only editor afterwards.
-   - Admin `ElectronicPaymentSettingController` and its requests operate inside tenancy `run()` per tenant. The index aggregates by iterating tenants, which is the explicit cross-tenant case allowed by `docs/architecture.md`.
-   - Admin lists and search use only `entities.name` / `tenants.name`.
-   - `MigrateDFU::findOrCreateV2Tenant` writes identity and bank details into the tenant DB.
+   - New Office `EntitySettingController` modeled on `DocumentSettingController`: edit/update, inline validation, Permission View/Manage + `RoutePermissionMap`, nav entry, `lang/es_CO/office.php`, a Vue page under `resources/js/office`, `office.` route names, Wayfinder regenerate. The persuasive-invoice template keeps its own controller/route; the payroll operator stays writable only through the Financiero API and is shown read-only.
+   - Admin tenant create seeds the row through `$tenant->run()` (legal name defaults to the entity name; `Tenant::provisionEntity()` already names the entity from the tenant). Remove the moved fields from `StoreTenantRequest`/`UpdateTenantRequest`, the Admin tenant form and `TenantController::index` search (search `name` and domains only), and from `resources/js/admin` types. Logo and signature uploads are not moved fields and stay in the Admin form for now (see Review, question 3).
+   - Admin `ElectronicPaymentSettingController` operates inside `$tenant->run()`. The routes become tenant-scoped (`admin/tenants/{tenant}/electronic-payment-settings/{setting}`) because the model no longer lives centrally and route-model binding cannot resolve it. The index aggregates by iterating tenants (the explicit cross-tenant case allowed by `docs/architecture.md`) and carries `tenant_id`/`tenant_name` as response data only.
+   - `MigrateDFU::findOrCreateV2Tenant` writes identity and bank details into the tenant DB (low priority: retired command).
 7. Tests:
-   - Update ~30 `tenant()->update([...])` sites to the `EntitySetting` factory.
-   - Update `TenantFactory`, `ElectronicPaymentSettingTest`, the eCollect/Wompi webhook tests, `PayrollOperatorSettingControllerTest` and the persuasive-invoice template tests.
-   - New `EntitySettingControllerTest` (edit props, upsert single row, invalid input).
-   - New `CopyTenantSettingsTest` (copy, idempotent, `--force`, per-tenant failure).
-   - Tenant-scoped payment settings CRUD, the Admin tenant form no longer accepting the moved fields, and the central directory still rendering without entering tenants.
+   - Update the 21 `tenant()->update([...])` sites (4 files) to the `EntitySetting` factory; fixtures in about 50 other test files rely on `TenantFactory` defaults and are covered by the `TenantTestCase` default row.
+   - Update `TenantFactory`, `ElectronicPaymentSettingTest`, the eCollect/Wompi tests, `PayrollOperatorSettingControllerTest`, `AuditTrailTest` and the persuasive-invoice template tests.
+   - New `EntitySettingControllerTest` (edit props, upsert single row, invalid input, permissions), `CopyTenantSettingsTest` (copy, idempotent, `--force`, soft-deleted and orphan rows, per-tenant failure), tenant-scoped payment settings CRUD, the Admin tenant form rejecting the moved fields, a shared-props test (no `data` keys, Counter whitelist), and the central directory rendering without entering tenants.
 8. Docs: `docs/data-tenancy-legacy.md` (central vs tenant lists, including the `entities` vs `entity_settings` split), `docs/architecture.md`, `docs/treasury-property-tax.md`, `docs/es/*` mirrors, `docs/refactor-changelog.md`.
-9. Cleanup migration (central): drop the moved `tenants` columns and central `electronic_payment_settings`, and remove `Tenant::electronicPaymentSettings()` and the custom columns. This is the last, separate commit so it can be deferred until the backfill has run everywhere. Default: keep it in the PR, but call out the deploy order.
+9. Cleanup (central, last and separate, deployable later):
+   - One commit removes the moved names from `Tenant::getCustomColumns()`, adds the migration that drops the moved `tenants` columns and the central `electronic_payment_settings` table, removes `Tenant::electronicPaymentSettings()` and renames `Tenant::entityRecord()` to `entity()`. They must go together: with the columns still present, dropping the names from `getCustomColumns()` makes stancl fold their stale values into `tenants.data` on the next tenant save.
+   - Pre-flight in the migration: refuse to run unless every tenant has an `entity_settings` row (check through `Tenant::run`), so a forgotten backfill fails loudly instead of losing data.
+   - The migration is irreversible in data terms; `down()` recreates the columns empty.
 10. Pint, targeted tests, push, then open the PR with `gh pr create` against `main` (body: summary, deploy order, test plan; no attribution lines per user rules).
 
 ### Production rollout
 Starts only after the entity-portals rollout is complete and smoke-tested.
 1. Back up the central and all tenant databases.
-2. `tenants:migrate` → `tenants:copy-settings` (run twice; the second run must change nothing) → deploy readers/writers → `optimize:clear` + `optimize` → central cleanup migration once every tenant reports success.
-3. Smoke test: an Office persuasive invoice and paz y salvo PDF, Office entity settings edit, a Counter property-tax lookup and payment start, a Wompi/eCollect test notification, Admin payment settings list, and the central directory.
+2. Put the app in maintenance mode, deploy, then `tenants:migrate` → `tenants:copy-settings` (run twice; the second run must change nothing, and every tenant must report success) → `optimize:clear` + `optimize` → `up`. Readers do not fall back to the central columns, and an empty `entity_settings` silently prints blank headers and falls back to the default bank account in `PropertyTaxBarcodeService`, so the window between deploy and copy must not serve traffic.
+3. Smoke test: an Office persuasive invoice and paz y salvo PDF, Office entity settings edit, a Counter property-tax lookup and payment start, a Wompi/eCollect test notification, Admin payment settings list, the Financiero payroll operator endpoint, and the central directory.
+4. Run the central cleanup migration (step 9) as a later release once a few days of use confirm the new readers. Until then rolling back to the previous release is safe (the central data is untouched), except for settings edited in Office in the meantime; after the cleanup there is no way back without the backups.
 
 No session, URL, webhook or `.env` changes: those all happened in entity-portals.
 
 ### Risks
-- **Stacked-branch drift**: `feature/entity-portals` is still a plan and may be rewritten. Rebase this branch after each rewrite and treat every path here as provisional until step 1.
-- **Leftover central readers**: before step 9, grep the merged code for any remaining `tenants.entity`/`department`/`slogan`/`website` reads (e.g. if `WelcomeController` has not been removed yet). The cleanup migration would break them.
+- **Stacked-branch drift**: `feature/entity-portals` is not merged yet. Rebase this branch after each rewrite and re-run the reader greps after every rebase.
+- **Leftover central readers**: before step 9, grep the merged code for any remaining reads of the moved `tenants` columns (including Admin search and `MigrateDFU`). The cleanup migration would break them.
+- **Empty-settings window** (see rollout step 2) and the **`getCustomColumns()` pollution** of `tenants.data` (step 9).
 - Webhooks and Counter pages must have tenancy initialized before reading settings. They are already tenant-routed.
+- **Admin payment settings are central today**: the Admin list iterates every tenant database. Keep it to one query per tenant and tolerate a tenant whose DB is unreachable (show it as an error row instead of failing the page).
+- **Audit history**: central `activity_log` rows for the moved models stay central and are no longer shown anywhere after the move (the Office viewer reads the tenant log). New changes log in the tenant. Say so in the docs rather than copying rows.
 - Credentials stay in JSON `settings` with the existing audit redaction. An `encrypted` cast is out of scope.
 
 ### Verification
 - `vendor/bin/sail artisan migrate` and `tenants:migrate` on fresh and pre-populated DBs; run `tenants:copy-settings` twice (idempotent).
 - `vendor/bin/sail artisan test --compact --filter=` for EntitySetting, CopyTenantSettings, ElectronicPayment, PayrollOperator, PersuasiveInvoice, Ecollect, Wompi and the central directory; then ask whether to run the full suite.
 - `vendor/bin/sail bin pint --format agent`, `vendor/bin/sail npm run build`; render a persuasive-invoice PDF and paz y salvo for a migrated tenant.
+
+## Review (2026-12-07)
+Checked against the grand plan, `feature/entity-portals` as implemented (tip `654e41c`), `ideal10-site-merge.md` and `ideal10-oauth-sso.md`.
+
+### What changed in this plan
+- Order: paths are verified, no longer "predictions"; implementation may start on top of `feature/entity-portals` (rebased later).
+- Added the verified "Readers of the moved fields" list (PHP, Blade, central Admin, frontend). Corrections to the earlier list: `PayrollOperatorSettingController` is under `Api/Financiero` and Sanctum-written; the API `AgreementPaymentController` reads none of the fields; `AgreementPaymentController` is Office only; Admin search and `AdminSeeder`/`TenantFactory` also read the columns; the tests have 21 `tenant()->update` sites in 4 files (not ~30), plus fixtures that rely on `TenantFactory` defaults.
+- Security finding: the shared `tenant` prop leaks `legacy_database_credentials` and `financiero_api_token` (from `tenants.data`) to every page including the public Counter. Step 5 fixes it with a whitelisted `entity.settings` and a test.
+- Data-migration safety: the backfill preserves payment-setting ids and soft-deleted rows, reports orphan rows, and is idempotent; the cleanup migration refuses to run unless every tenant has `entity_settings`; the rollout adds a maintenance window because readers do not fall back to central columns.
+- Cleanup hazards: `tenants.department` is NOT NULL (made nullable in step 2, before the Admin form stops sending it), and removing names from `getCustomColumns()` must ship with the column drop or stancl folds stale values into `tenants.data`. `Tenant::entityRecord()` becomes `entity()` in the same commit (roadmap decision log, 2026-12-06).
+- Audit: `AuditsChanges::auditLogName()` would map the relocated model to `treasury` (or `access` for `EntitySetting`), so both models override it to `settings`. History stays central and is not copied.
+- Admin payment settings: routes must become tenant-scoped (route-model binding cannot resolve a tenant-resident model); the model loses `tenant_id`/`tenant()`.
+- Tests: `TenantTestCase` creates the default `EntitySetting`; new tests added for the shared props, orphan rows and the tenant-scoped Admin routes.
+
+### Interaction with the other branches
+- **site-merge**: its Admin entity wizard and `StoreEntityRequest` still carry business fields. On restack they keep only the subdomain and AMS-level fields and call the same seeding helper (`EntitySetting` row through `$tenant->run()`). Its `VisualSeeder` and the importer must not write the moved columns. Its re-homed payment settings page must use the tenant-scoped routes above and the tenant name from `tenants.name`.
+- **oauth-sso**: claims can read `entity_settings` only with a per-tenant issuer. With the central issuer option in the roadmap, claims must come from central data (`entities`), so do not rely on `entity_settings` for the central issuer.
+
+### Decisions that need the user
+1. **Maintenance window vs. dual-read.** Should the rollout use a short maintenance window for migrate + copy (recommended; simplest, no fallback code), or should readers fall back to the central columns until the cleanup release (no downtime, but two code paths and a temporary tenant/central precedence rule)?
+2. **Counter exposure.** Should the public Counter receive only the public identity and contact fields, never `bank_account`, `payroll_operator` or `persuasive_invoice_template` (recommended; today all tenant columns are exposed)?
+3. **Logo and signature uploads.** Keep them in the Admin tenant form (recommended for this release, they are not part of the moved fields and site-merge restyles Admin anyway), or move them to the Office entity settings page now?
+4. **Payroll operator.** Keep it written only by the Financiero API and shown read-only in the Office settings form (recommended), or make Office staff the editor too?
+5. **Cleanup release.** Ship the destructive cleanup (step 9) as a separate later release a few days after the rollout (recommended), or in the same PR deployed together?
+6. **Inactive tenants.** Copy settings for inactive tenants too, behind `--all` (recommended, so reactivating one never loses data), or active only like `ImportPropertyTaxDocumentSettings`?
+
+### Roadmap edits wanted in `ideal10-ecosystem.md` (edited only on `feature/entity-portals`)
+- Landing-order table: entity-portals state "implemented, pending rollout"; tenant-settings state "plan, implementation started"; site-merge "Phases 0-4 implemented" is fine.
+- Stacking rules: "Plan-only branches (1, 2 and 4)" is outdated; branches 1 and 2 carry code.
+- Decisions log: 2026-12-07 tenant-settings review (maintenance-window rollout; Counter shared prop whitelisted; payment settings routes become tenant-scoped; cleanup in a separate release).
+- Entity model table: note that central-issuer SSO cannot use `entity_settings`.
