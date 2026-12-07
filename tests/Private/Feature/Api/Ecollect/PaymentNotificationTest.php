@@ -6,8 +6,10 @@ use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Enums\Treasury\TransactionStatus;
 use App\Private\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Private\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Private\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Private\Models\Treasury\ElectronicPayment;
 use App\Private\Models\Treasury\IcaPayment;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Support\Money\MoneyFactory;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
@@ -499,5 +501,38 @@ class PaymentNotificationTest extends TenantTestCase
 
         $this->assertSame('FAIL_SYSTEM', $response->getData(true)['ReturnCode']);
         $this->assertNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_notification_marks_an_authorized_invoice_paid_and_syncs_its_liquidation(): void
+    {
+        $this->fakeFinanciero();
+        Queue::fake();
+        $authorized = $this->makeAuthorizedInvoice('900123456', 2002);
+
+        $response = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-AUTH', '900123456', '2002', serviceCode: '01'));
+
+        $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
+        $this->assertNotNull($authorized->fresh()->paid_at);
+        $this->assertDatabaseHas('electronic_payments', [
+            'service_transaction_id' => 'TICKET-AGENT-AUTH',
+            'payable_id' => $authorized->id,
+        ]);
+        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === 2002);
+    }
+
+    private function makeAuthorizedInvoice(string $identificationNumber, int $consecutive): AuthorizedInvoice
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'identification_number' => $identificationNumber])
+            ->create();
+
+        return AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => $consecutive,
+            'amount' => 50000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
     }
 }

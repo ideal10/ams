@@ -5,6 +5,7 @@ namespace App\Private\Http\Controllers\Api\Ecollect;
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\IcaPayment;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use App\Private\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Private\Services\Treasury\EcollectAgentIcaLookupService;
@@ -114,7 +115,7 @@ class InvoiceQueryController extends Controller
         return $this->invoices
             ->resolve($reference['Reference1'] ?? null, $reference2)
             ->unique('id')
-            ->map(fn (Invoice $invoice) => $this->toRecord($invoice, $reference['Reference2'] ?? null, $setting));
+            ->map(fn (Invoice|AuthorizedInvoice $invoice) => $this->toRecord($invoice, $reference['Reference2'] ?? null, $setting));
     }
 
     /**
@@ -122,7 +123,7 @@ class InvoiceQueryController extends Controller
      * in `NotifyPayments`, so when a barcode field was received, that same
      * barcode format must go back, not the consecutive it decodes to.
      */
-    private function toRecord(Invoice $invoice, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
+    private function toRecord(Invoice|AuthorizedInvoice $invoice, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
     {
         $identificationNumber = $invoice->property?->owners->first()?->identification_number;
 

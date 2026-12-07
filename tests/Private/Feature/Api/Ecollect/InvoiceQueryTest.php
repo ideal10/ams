@@ -4,6 +4,7 @@ namespace Tests\Private\Feature\Api\Ecollect;
 
 use App\Admin\Models\ElectronicPaymentSetting;
 use App\Private\Http\Controllers\Api\Ecollect\InvoiceQueryController;
+use App\Private\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Private\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Private\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
@@ -365,5 +366,50 @@ class InvoiceQueryTest extends TenantTestCase
         $this->assertSame(['900123456', '010001067111005001'], $property['RecordsArray'][0]['ReferenceArray']);
         $this->assertSame('SUCCESS', $ica['ReturnCode']);
         $this->assertSame('02', $ica['RecordsArray'][0]['ServiceCode']);
+    }
+
+    public function test_query_by_reference2_returns_a_matching_authorized_invoice(): void
+    {
+        $this->makeAuthorizedInvoice('900123456', 1003);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference2' => '1003', 'ServiceCode' => '01']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('SUCCESS', $data['ReturnCode']);
+        $this->assertCount(1, $data['RecordsArray']);
+        $this->assertSame(['900123456', '1003'], $data['RecordsArray'][0]['ReferenceArray']);
+        $this->assertSame('Factura Nro. 1003', $data['RecordsArray'][0]['ItemArray'][0]['ItemDesc']);
+    }
+
+    public function test_query_by_reference1_returns_the_owners_regular_and_authorized_invoices(): void
+    {
+        $this->makeInvoice('900123456', 1004);
+        $this->makeAuthorizedInvoice('900123456', 1005);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '900123456', 'ServiceCode' => '01']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertCount(2, $data['RecordsArray']);
+    }
+
+    private function makeAuthorizedInvoice(string $identificationNumber, int $consecutive): AuthorizedInvoice
+    {
+        $property = PropertyFactory::new()
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'identification_number' => $identificationNumber])
+            ->create();
+
+        return AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => $consecutive,
+            'amount' => 50000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
+        ]);
     }
 }
