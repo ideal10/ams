@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Counter\Models\CounterUser;
 use App\Enums\OfficeModule;
 use App\Enums\TenantFeature;
-use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Models\AdminUser;
 use App\Models\ElectronicPaymentSetting;
 use App\Models\Entity;
@@ -15,6 +14,7 @@ use App\Models\FinancieroServiceToken;
 use App\Models\Tenant;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\Authorization\Role;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\OfficeUser;
@@ -34,6 +34,7 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLineOwner;
 use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Models\Treasury\PropertyRecord;
+use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
@@ -135,6 +136,7 @@ class AppServiceProvider extends ServiceProvider
             'electronic_payment_setting' => ElectronicPaymentSetting::class,
             'entity' => Entity::class,
             'entity_level' => EntityLevel::class,
+            'entity_setting' => EntitySetting::class,
             'exemption' => Exemption::class,
             'financiero_service_principal' => FinancieroServicePrincipal::class,
             'financiero_service_token' => FinancieroServiceToken::class,
