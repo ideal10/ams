@@ -21,4 +21,11 @@ trait HasEnumMaps
                 ?? throw new \ValueError("Invalid mapped value [$value] for [$key]")
         );
     }
+
+    public static function tryFromMapped(string $key, string $value): ?static
+    {
+        $flipped = array_flip(static::maps()[$key]);
+
+        return isset($flipped[$value]) ? static::from($flipped[$value]) : null;
+    }
 }

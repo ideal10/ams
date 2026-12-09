@@ -40,7 +40,7 @@ class IgacMutationApplier
             'order' => $data->owner_order,
             'total' => $data->owner_total,
             'name' => $data->owner_name,
-            'identification_type' => $this->resolveIdType($data->document_type),
+            'identification_type' => IdType::fromIgac($data->document_type) ?? IdType::BLANK,
             'identification_number' => $data->document,
             'is_main' => $data->owner_order === 1,
         ])->save();
@@ -82,20 +82,6 @@ class IgacMutationApplier
         if ($data->inscribes && $data->payload !== null) {
             $this->applyR1($data->payload);
         }
-    }
-
-    protected function resolveIdType(string $igacCode): ?IdType
-    {
-        return match ($igacCode) {
-            'R' => IdType::RC,
-            'T' => IdType::TI,
-            'C' => IdType::CC,
-            'E' => IdType::CE,
-            'N' => IdType::NIT,
-            'P' => IdType::PP,
-            'U' => IdType::NUIP,
-            default => null,
-        };
     }
 
     protected function cancel(IgacResData $data): void

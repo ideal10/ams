@@ -2,6 +2,7 @@
 
 namespace Tests\Private\Feature;
 
+use App\Enums\IdType;
 use App\Private\Models\Treasury\Property;
 use App\Private\Models\Treasury\PropertyType;
 use App\Private\Services\Treasury\PropertyDataImport\IgacMutationApplier;
@@ -52,6 +53,22 @@ class IgacMutationApplierTest extends TenantTestCase
         $this->assertEquals('JUAN PEREZ', $owner->name);
         $this->assertEquals('123456', $owner->identification_number);
         $this->assertTrue((bool) $owner->is_main); // order 1 → main owner
+    }
+
+    public function test_r1_maps_igac_document_type_codes_to_id_types(): void
+    {
+        PropertyType::create(['name' => 'Urbano', 'code' => '01']);
+
+        $cases = ['C' => IdType::CC, 'N' => IdType::NIT, 'X' => IdType::BLANK, ' ' => IdType::BLANK, '' => IdType::BLANK, 'Z' => IdType::BLANK];
+
+        foreach ($cases as $code => $expected) {
+            app(IgacMutationApplier::class)->applyR1($this->r1(['document_type' => (string) $code]));
+
+            $owner = Property::where('cadastral_code', '0100000000010001000000000')->firstOrFail()
+                ->owners()->where('fiscal_year', 2026)->firstOrFail();
+
+            $this->assertSame($expected, $owner->identification_type, "IGAC code [{$code}]");
+        }
     }
 
     public function test_r1_is_idempotent_per_year_and_order(): void
