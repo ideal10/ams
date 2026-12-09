@@ -45,6 +45,15 @@ pattern becomes authoritative.
   context unless the task explicitly says to work there.
 - Prefer focused, atomic commits when asked to commit changes.
 
+## Release Tagging
+
+- Release tags use CalVer only: `YYYY.M.N` (for example `2026.12.6`), where `N`
+  is a counter that restarts each month. To bump, find the newest CalVer tag
+  with `git tag --sort=-creatordate` and increment it.
+- IGNORE every `v*` tag (`v0.1.x` and similar). They are a retired scheme, not
+  the latest release, and must never be used to pick or create a new tag.
+- Never create a new `v*` tag.
+
 ## Schema Direction
 
 The database schema is represented by migrations, not SQL snapshot dumps:
