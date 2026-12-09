@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/admin/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
@@ -8,6 +8,7 @@ import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorL
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import { create, edit } from '@/actions/App/Admin/Http/Controllers/TenantController';
+import { index as propertyHealth } from '@/actions/App/Admin/Http/Controllers/PropertyHealthController';
 
 defineProps<{ tenants: LengthAwarePaginator<Tenant> }>();
 
@@ -34,7 +35,7 @@ watch(filters, (filters) => {
             </div>
         </div>
 
-        <Table :headers="['ULID', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At']">
+        <Table :headers="['ULID', 'Name', 'Entity', 'Department', 'First Domain', 'Created At', 'Updated At', 'Tools']">
             <template #rows>
                 <tr v-for="tenant in tenants.data" :key="tenant.id" @dblclick="router.get(edit(tenant))">
                     <td class="text-center">{{ tenant.id }}</td>
@@ -44,6 +45,7 @@ watch(filters, (filters) => {
                     <td class="text-center">{{ tenant.domains[0]?.domain || 'No domains' }}</td>
                     <td class="text-center">{{ $print.dates.timestamp(tenant.created_at) }}</td>
                     <td class="text-center">{{ $print.dates.timestamp(tenant.updated_at) }}</td>
+                    <td class="text-center"><Link :href="propertyHealth(tenant.id!)">Property data health</Link></td>
                 </tr>
             </template>
         </Table>

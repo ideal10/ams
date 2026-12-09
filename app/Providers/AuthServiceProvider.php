@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Admin\Models\AdminUser;
 use App\Auth\FinancieroServiceGuard;
 use App\Private\Authorization\AuthorizationChangeLogger;
 use App\Private\Enums\Authorization\RoleName;
@@ -23,6 +24,10 @@ class AuthServiceProvider extends ServiceProvider
     {
         Gate::define('viewPulse', fn () => Auth::guard('admin')->check() // && Auth::guard('admin')->user()->can('view pulse')
         );
+
+        // Dev-admin data repairs (property data health). Every admin may use them today; a
+        // role check can be added here without touching the controllers.
+        Gate::define('repair-tenant-data', fn ($user) => $user instanceof AdminUser);
 
         Event::listen(RoleAttachedEvent::class, [AuthorizationChangeLogger::class, 'roleAttached']);
         Event::listen(RoleDetachedEvent::class, [AuthorizationChangeLogger::class, 'roleDetached']);
