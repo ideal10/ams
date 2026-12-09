@@ -103,33 +103,31 @@ class PersuasiveInvoiceYearsValidationTest extends TenantTestCase
         $this->assertNull($invoice->prior_years_to);
     }
 
-    public function test_manual_creation_with_the_ipu_template_still_requires_the_latest_debt_year(): void
+    public function test_manual_creation_accepts_years_that_omit_the_latest_debt_year(): void
+    {
+        $property = $this->propertyWithDebtIn2024Through2026();
+
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+            property: $property,
+            filter_years: [2024, 2025], // omits 2026, the latest year with debt
+            now: Carbon::now(),
+        );
+
+        $this->assertEquals([2024, 2025], $invoice->years);
+    }
+
+    public function test_manual_creation_with_the_ipu_template_accepts_years_that_omit_the_latest_debt_year(): void
     {
         tenant()->update(['persuasive_invoice_template' => PersuasiveInvoiceTemplate::IPU_BILLING_SYSTEM->value]);
         $property = $this->propertyWithDebtIn2024Through2026();
 
-        $this->expectException(PropertyTaxInvalidNoticeYearsException::class);
-        $this->expectExceptionMessage(__('exceptions.private.treasury.property_tax.notice_years_not_latest'));
-
-        app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
+        $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
             property: $property,
-            filter_years: [2024, 2025], // omits 2026, the latest year with debt
+            filter_years: [2024, 2025],
             now: Carbon::now(),
         );
-    }
 
-    public function test_manual_creation_rejects_years_not_starting_from_the_latest_with_debt(): void
-    {
-        $property = $this->propertyWithDebtIn2024Through2026();
-
-        $this->expectException(PropertyTaxInvalidNoticeYearsException::class);
-        $this->expectExceptionMessage(__('exceptions.private.treasury.property_tax.notice_years_not_latest'));
-
-        app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
-            property: $property,
-            filter_years: [2024, 2025], // omits 2026, the latest year with debt
-            now: Carbon::now(),
-        );
+        $this->assertEquals([2024, 2025], $invoice->years);
     }
 
     public function test_manual_creation_rejects_an_empty_years_selection(): void
@@ -166,14 +164,14 @@ class PersuasiveInvoiceYearsValidationTest extends TenantTestCase
     public function test_batch_generation_skips_years_validation(): void
     {
         // Batch generation applies a from/to-year range filter across a whole portfolio,
-        // not staff-picked years, so the "must include latest year with debt" rule doesn't apply.
+        // not staff-picked years, so the manual years validation doesn't apply.
         $property = $this->propertyWithDebtIn2024Through2026();
         $batch = PersuasiveInvoiceGeneration::create(['from_consecutive' => 1]);
 
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generatePersuasiveInvoiceForProperty(
             property: $property,
             batch: $batch,
-            filter_years: [2024, 2025], // omits 2026 — would be rejected for a manual invoice
+            filter_years: [2024, 2025],
             now: Carbon::now(),
         );
 

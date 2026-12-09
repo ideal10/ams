@@ -34,7 +34,6 @@ return [
                 'notice_years_not_consecutive' => 'Las vigencias fiscales seleccionadas deben ser consecutivas.',
                 'forgiveness_years_not_prescribed' => 'Las vigencias :years aún no cumplen los cinco años del artículo 817 del Estatuto Tributario y no pueden prescribirse.',
                 'years_not_outstanding' => 'Las vigencias :years no tienen deuda pendiente (ya fueron pagadas, prescritas, exoneradas o declaradas exentas).',
-                'notice_years_not_latest' => 'Las vigencias fiscales seleccionadas deben iniciar en la vigencia más reciente con deuda pendiente.',
                 'notice_years_already_invoiced' => 'Las vigencias :years ya están incluidas en la factura persuasiva No. :consecutive, que sigue vigente. Anúlela antes de generar una nueva.',
             ],
 
