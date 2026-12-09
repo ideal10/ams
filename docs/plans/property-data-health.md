@@ -1,5 +1,21 @@
 # Plan: Property Data Health & Repair (Admin subapp)
 
+## Status
+
+| Milestone | State |
+|---|---|
+| 1. Foundation (migration, `RowWriter`, `RepairRunner`, `RevertRunner`, gate, history, overview shell) | Done on `feat/property-data-health` (commit `992fa1c`) |
+| 2. Read-only scan and findings UI for all categories | Pending |
+| 3. Simple fixes (owner main/order/total/type, text cleanup, property type, trims, restore) | Pending |
+| 4. Record version dedupe and timestamp corrections | Pending |
+| 5. Merge wizard, property inspector, hard-delete of empty/soft-deleted properties | Pending |
+
+Deviations from the plan as first written (the text below is kept as approved):
+- **Preview is a dry run.** `RepairAction` has no `preview()`; a preview is `apply()` executed in a rolled-back transaction (`RepairRunner::preview`), so it cannot drift from what is applied. The confirmation token is a hash of the previewed changes, and applying is refused if the data moved on since.
+- **Admin copy is English.** The existing admin screens are English, so the pages say "Property data health", not "Salud de datos".
+- **`AdminUser` is central-only.** It has no connection of its own and cannot be loaded while tenancy is initialized, so controllers read the admin user before entering `$tenant->run()`. Admin identity is stored in `property_repair_runs`, since the activity-log causer resolves to the staff guard inside a tenant.
+- Foundation tests live in `tests/Admin/Feature/PropertyHealth/` and assert admin Inertia pages with `component(..., false)`, because Inertia does not look in the admin pages path.
+
 ## Context
 Property data in tenant DBs carries errors from the DFU migration, IGAC imports and legacy timezone eras (soft-deleted/duplicate properties, properties with no owners or records, several `is_main` owners, mojibake / invalid UTF-8, shifted timestamps, owners that exist but do not list, etc.). Today nothing detects or repairs them (no merge/dedupe/repair code exists; only `MigrateDFU::runIntegrityChecks` at migration time and `treasury:inspect-property-mutation`, read-only).
 Goal: a dev-admin-only UI (central Admin subapp, NOT tenant staff) to **scan, understand, preview, and optionally correct** property data per tenant. Corrections are strictly opt-in, per finding. Everything applied is snapshotted and revertible.
