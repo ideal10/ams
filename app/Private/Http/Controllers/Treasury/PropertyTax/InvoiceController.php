@@ -90,7 +90,7 @@ class InvoiceController extends Controller
             ->when($filter_owner_year, fn ($q) => $q->inYear($filter_owner_year))
             ->when($filter_owner_order, fn ($q) => $q->where('order', $filter_owner_order))
             ->when($filter_owner_name, fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
-            ->when($filter_owner_document, fn ($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
+            ->when(filled($filter_owner_document), fn ($q) => $q->where('document_number', 'like', "%{$filter_owner_document}%"))
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 

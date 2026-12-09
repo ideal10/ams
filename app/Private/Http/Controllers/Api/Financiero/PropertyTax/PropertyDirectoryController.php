@@ -4,10 +4,10 @@ namespace App\Private\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Private\Models\Treasury\Property;
+use App\Private\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Private\Models\Treasury\PropertyRecord;
 use App\Private\Models\Treasury\PropertyTax\Exemption;
 use App\Private\Models\Treasury\PropertyTax\Forgiveness;
-use App\Private\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Private\Services\Financiero\PropertyTax\BridgePresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -45,12 +45,12 @@ class PropertyDirectoryController extends Controller
 
         $page = Property::query()
             ->with(BridgePresenter::PROPERTY_RELATIONS)
-            ->when($validated['cadastral_code'] ?? null, fn (Builder $query, $code) => $query->where('cadastral_code', 'like', "%{$code}%"))
-            ->when($validated['code_from'] ?? null, fn (Builder $query, $from) => $query->where('cadastral_code', '>=', $from))
-            ->when($validated['code_to'] ?? null, fn (Builder $query, $to) => $query->where('cadastral_code', '<=', $to))
-            ->when($validated['owner_name'] ?? null, fn (Builder $query, $name) => $query->whereHas('owners', fn (Builder $owners) => $owners->where('name', 'like', "%{$name}%")))
-            ->when($validated['owner_identification'] ?? null, fn (Builder $query, $id) => $query->whereHas('owners', fn (Builder $owners) => $owners->where('identification_number', 'like', "%{$id}%")))
-            ->when($validated['address'] ?? null, fn (Builder $query, $address) => $query->whereHas('records', fn (Builder $records) => $records->where('address', 'like', "%{$address}%")))
+            ->when(filled($validated['cadastral_code'] ?? null), fn (Builder $query) => $query->where('cadastral_code', 'like', "%{$validated['cadastral_code']}%"))
+            ->when(filled($validated['code_from'] ?? null), fn (Builder $query) => $query->where('cadastral_code', '>=', $validated['code_from']))
+            ->when(filled($validated['code_to'] ?? null), fn (Builder $query) => $query->where('cadastral_code', '<=', $validated['code_to']))
+            ->when(filled($validated['owner_name'] ?? null), fn (Builder $query) => $query->whereHas('owners', fn (Builder $owners) => $owners->where('name', 'like', "%{$validated['owner_name']}%")))
+            ->when(filled($validated['owner_identification'] ?? null), fn (Builder $query) => $query->whereHas('owners', fn (Builder $owners) => $owners->where('identification_number', 'like', "%{$validated['owner_identification']}%")))
+            ->when(filled($validated['address'] ?? null), fn (Builder $query) => $query->whereHas('records', fn (Builder $records) => $records->where('address', 'like', "%{$validated['address']}%")))
             ->orderBy('cadastral_code')
             ->orderBy('id')
             ->cursorPaginate($validated['per_page'] ?? 100);

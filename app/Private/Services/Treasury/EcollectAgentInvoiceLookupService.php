@@ -23,7 +23,7 @@ class EcollectAgentInvoiceLookupService
      */
     public function resolve(?string $reference1, ?string $reference2): Collection
     {
-        if (! $reference2 && ! $reference1) {
+        if (blank($reference2) && blank($reference1)) {
             return new Collection;
         }
 
@@ -32,7 +32,7 @@ class EcollectAgentInvoiceLookupService
                 $model::query()
                     ->whereNull('paid_at')
                     ->when(
-                        $reference2,
+                        filled($reference2),
                         fn (Builder $query) => $query->where('consecutive', $reference2),
                         fn (Builder $query) => $query->whereHas('property.owners', fn (Builder $owners) => $owners->where('identification_number', $reference1)),
                     )

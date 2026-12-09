@@ -55,14 +55,14 @@ class PropertyController extends Controller
         $filter_owner_year = $request->query('owner_year');
         $filter_owner_order = $request->query('owner_order');
         $filter_owner_name = $request->query('owner_name');
-        $filter_owner_identification = $request->query('owner_identification');
+        $filter_owner_identification = $request->query('owner_document');
 
         $owners = $property->owners()
             ->newestFirst()
-            ->when($filter_owner_year, fn ($q) => $q->inYear($filter_owner_year))
-            ->when($filter_owner_order, fn ($q) => $q->where('order', $filter_owner_order))
-            ->when($filter_owner_name, fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
-            ->when($filter_owner_identification, fn ($q) => $q->where('identification_number', 'like', "%{$filter_owner_identification}%"))
+            ->when(filled($filter_owner_year), fn ($q) => $q->inYear($filter_owner_year))
+            ->when(filled($filter_owner_order), fn ($q) => $q->where('order', $filter_owner_order))
+            ->when(filled($filter_owner_name), fn ($q) => $q->where('name', 'like', "%{$filter_owner_name}%"))
+            ->when(filled($filter_owner_identification), fn ($q) => $q->where('identification_number', 'like', "%{$filter_owner_identification}%"))
             ->paginate(5, pageName: 'owners')
             ->withQueryString();
 

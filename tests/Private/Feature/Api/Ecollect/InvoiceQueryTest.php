@@ -63,6 +63,20 @@ class InvoiceQueryTest extends TenantTestCase
         $this->assertCount(1, $data['RecordsArray']);
     }
 
+    public function test_query_by_a_reference1_of_zero_returns_the_invoices_of_an_owner_numbered_zero(): void
+    {
+        $this->makeInvoice('0', 1003);
+
+        $request = Request::create('/', 'POST', [
+            'ReferenceArray' => [['Reference1' => '0', 'ServiceCode' => '01']],
+        ]);
+
+        $data = app(InvoiceQueryController::class)->store($request)->getData(true);
+
+        $this->assertSame('SUCCESS', $data['ReturnCode']);
+        $this->assertCount(1, $data['RecordsArray']);
+    }
+
     public function test_query_excludes_paid_invoices(): void
     {
         $this->makeInvoice('900123456', 1003, paid: true);

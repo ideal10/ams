@@ -39,6 +39,20 @@ class PropertyDirectoryControllerTest extends TenantTestCase
             ->assertJsonCount(2, 'data');
     }
 
+    public function test_index_finds_an_owner_whose_document_number_is_zero(): void
+    {
+        PropertyFactory::new()->hasOwners(1, fn () => ['fiscal_year' => 2024, 'name' => 'Cero', 'identification_number' => '0', 'order' => '001', 'is_main' => true])
+            ->create(['cadastral_code' => '05-05-05']);
+        PropertyFactory::new()->hasOwners(1, fn () => ['fiscal_year' => 2024, 'name' => 'Otro', 'identification_number' => '7', 'order' => '001', 'is_main' => true])
+            ->create(['cadastral_code' => '06-06-06']);
+
+        $this->getJson(route('private.api.financiero.property-tax.property-directory.index', ['owner_identification' => '0']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.cadastral_code', '05-05-05')
+            ->assertJsonPath('data.0.main_owner.identification_number', '0');
+    }
+
     public function test_lookup_gives_each_propertys_years_and_their_state(): void
     {
         $invoice = $this->makeBilledInvoice(consecutive: 7, cadastralCode: '01-02-03');

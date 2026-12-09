@@ -66,6 +66,22 @@ class PropertyControllerTest extends TenantTestCase
                 ->where('records.data.1.fiscal_year', 2020));
     }
 
+    public function test_show_lists_an_owner_whose_document_number_is_zero_and_filters_by_it(): void
+    {
+        $zero = PropertyOwnerFactory::new()->for($this->property)->create(['identification_type' => 'cc', 'identification_number' => '0', 'order' => 1]);
+        PropertyOwnerFactory::new()->for($this->property)->create(['identification_number' => '123', 'order' => 2]);
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.show', $this->property))
+            ->assertInertia(fn ($page) => $page->has('owners.data', 2));
+
+        $this->actingAs($this->user, 'private')
+            ->get(route('private.treasury.properties.show', [$this->property, 'owner_document' => '0']))
+            ->assertInertia(fn ($page) => $page
+                ->has('owners.data', 1)
+                ->where('owners.data.0.id', $zero->id));
+    }
+
     /**
      * @return array<string, mixed>
      */
