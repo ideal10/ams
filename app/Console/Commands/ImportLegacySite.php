@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\EntityLinkKind;
+use App\Models\Entity;
 use Illuminate\Console\Command;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Config;
@@ -17,12 +18,23 @@ use Illuminate\Support\Str;
  * `admin_users`. Content row ids are kept so client relations still match.
  *
  * ideal-10 entities merge into the ecosystem-wide `entities` table: they match
- * an existing entity by slug or become directory-only entities (no tenant).
- * Their sub-entities become child entities, each with its URL stored as a
- * product link. Rows that cannot be placed safely are reported, not guessed.
+ * an existing entity by slug or become directory-only entities (no tenant),
+ * and are listed in the Site directory. A sub-entity whose link is a
+ * `*.ideal-10.com` host is an organization with its own Financiero: it becomes
+ * a child entity with that subdomain (matched by subdomain, then slug), and
+ * its link is not stored because the Financiero URL is built from the
+ * subdomain. Any other sub-entity link becomes a product link of the parent.
+ * Rows that cannot be placed safely are reported, not guessed.
  */
 class ImportLegacySite extends Command
 {
+    /**
+     * Legacy entities and organizations that matched no existing entity.
+     *
+     * @var list<string>
+     */
+    private array $unmatched = [];
+
     protected $signature = 'site:import-legacy
         {--source-db= : Path to the legacy SQLite database file}
         {--source-storage= : Path to the legacy storage/app/public folder (optional)}
@@ -45,6 +57,9 @@ class ImportLegacySite extends Command
 
     /** Uploaded folder renamed on import: legacy => central. */
     private const MOVED_FOLDERS = ['componentes' => 'product-modules'];
+
+    /** Financiero deployments are served from subdomains of this domain. */
+    private const FINANCIERO_DOMAIN = 'ideal-10.com';
 
     public function handle(): int
     {
@@ -141,6 +156,10 @@ class ImportLegacySite extends Command
             $this->warn("Sub-entity not imported: {$reason}");
         }
 
+        foreach ($this->unmatched as $name) {
+            $this->line("Entity not matched to an existing one, created: {$name}");
+        }
+
         if ($sourceStorage) {
             $this->line('Files: '.($dryRun ? 'would copy ' : 'copied ').$this->copyFiles((string) $sourceStorage, $dryRun).' file(s).');
         }
@@ -152,8 +171,10 @@ class ImportLegacySite extends Command
 
     /**
      * Match each legacy entity to a central entity with the same slug, or create
-     * a directory-only one. Existing entities keep their name; they only gain
-     * the legacy logo or client when they have none.
+     * a directory-only one. Legacy entities have no link of their own, so there
+     * is no subdomain to match them by. Existing entities keep their name; they
+     * only gain the legacy logo or client when they have none. Every imported
+     * entity is listed in the Site directory, as it was on ideal-10.com.
      *
      * @return array{0: array<int, string>, 1: list<string|int>}
      */
@@ -167,26 +188,13 @@ class ImportLegacySite extends Command
             $existing = DB::table('entities')->where('slug', $row->slug)->first();
 
             if ($existing === null) {
-                $ids[$row->id] = $this->insertEntity($row->name, $row->slug, null, $row->logo, $row->client_id, $row->created_at, $row->updated_at);
+                $ids[$row->id] = $this->insertEntity($row->name, $row->slug, null, null, $row->logo, $row->client_id, $row->created_at, $row->updated_at);
+                $this->unmatched[] = "{$row->name} ({$row->slug})";
 
                 continue;
             }
 
-            $branding = json_decode($existing->branding ?? 'null', true) ?: [];
-            $changes = [];
-
-            if (blank($branding['logo'] ?? null) && filled($row->logo)) {
-                $changes['branding'] = json_encode(['logo' => $row->logo] + $branding);
-            }
-
-            if ($existing->client_id === null && $row->client_id !== null) {
-                $changes['client_id'] = $row->client_id;
-            }
-
-            if ($changes !== []) {
-                DB::table('entities')->where('id', $existing->id)->update($changes);
-            }
-
+            $this->fillExisting($existing, $row->logo, $row->client_id);
             $ids[$row->id] = $existing->id;
             $matched++;
         }
@@ -195,20 +203,18 @@ class ImportLegacySite extends Command
     }
 
     /**
-     * Turn legacy sub-entities (`entity_links`) into child entities of their
-     * imported parent, each with its URL as a product link. A child reuses an
-     * entity with the same slug only when it already hangs from that parent;
-     * otherwise the slug is prefixed with the parent's, and if that is taken
-     * too the row is reported and skipped.
+     * Place each legacy sub-entity (`entity_links` row) under its imported
+     * parent. An `*.ideal-10.com` link is an organization with its own
+     * Financiero: it becomes a child entity with that subdomain. Any other link
+     * is a product of the parent. Rows that could mean more than one thing are
+     * reported and skipped.
      *
      * @param  array<int, string>  $entityIds  legacy entity id => central entity id
      * @return array{0: list<list<string|int>>, 1: list<string>}
      */
     private function importSubEntities(ConnectionInterface $legacy, array $entityIds): array
     {
-        $created = 0;
-        $reused = 0;
-        $links = 0;
+        $counts = ['new' => 0, 'subdomain' => 0, 'slug' => 0, 'parent' => 0, 'links' => 0];
         $skipped = [];
         $rows = $legacy->table('entity_links')->orderBy('entity_id')->orderBy('order')->orderBy('id')->get();
 
@@ -222,52 +228,164 @@ class ImportLegacySite extends Command
             }
 
             $parentSlug = DB::table('entities')->where('id', $parentId)->value('slug');
-            $childId = null;
+            $host = $this->linkHost($row->href);
 
-            foreach (array_unique([Str::slug($row->name) ?: 'entidad', $parentSlug.'-'.(Str::slug($row->name) ?: 'entidad')]) as $slug) {
-                $existing = DB::table('entities')->where('slug', $slug)->first();
-
-                if ($existing === null) {
-                    $childId = $this->insertEntity($row->name, $slug, $parentId, $row->logo, $row->client_id, $row->created_at, $row->updated_at);
-                    $created++;
-
-                    break;
-                }
-
-                if ($existing->parent_id === $parentId) {
-                    $childId = $existing->id;
-                    $reused++;
-
-                    break;
-                }
-            }
-
-            if ($childId === null) {
-                $skipped[] = "\"{$row->name}\" under {$parentSlug} (its slug is already used by another entity).";
+            if ($host !== self::FINANCIERO_DOMAIN && ! str_ends_with($host, '.'.self::FINANCIERO_DOMAIN)) {
+                $this->insertProductLink($parentId, $row);
+                $counts['links']++;
 
                 continue;
             }
 
-            DB::table('entity_links')->insert([
-                'entity_id' => $childId,
-                'kind' => $this->linkKind($row->href)->value,
-                'name' => $row->name,
-                'href' => $row->href,
-                'client_id' => null,
-                'order' => (int) DB::table('entity_links')->where('entity_id', $childId)->max('order') + 1,
-                'created_at' => $row->created_at,
-                'updated_at' => $row->updated_at,
-            ]);
-            $links++;
+            $subdomain = $this->financieroSubdomain($host);
+
+            if ($subdomain === null) {
+                $skipped[] = "\"{$row->name}\" under {$parentSlug} (its link {$row->href} is not one Financiero subdomain).";
+
+                continue;
+            }
+
+            $result = $this->placeOrganization($row, $parentId, $parentSlug, $subdomain);
+
+            if (is_string($result)) {
+                $skipped[] = "\"{$row->name}\" under {$parentSlug} ({$result}).";
+
+                continue;
+            }
+
+            $counts[$result[0]]++;
         }
 
         return [[
-            ['entity_links', 'entities (children)', $rows->count(), $created.' new, '.$reused.' matched by slug'],
-            ['entity_links', 'entity_links', $rows->count(), $links],
+            ['entity_links', 'entities (children)', $rows->count() - $counts['links'], "{$counts['new']} new, {$counts['subdomain']} matched by subdomain, {$counts['slug']} matched by slug, {$counts['parent']} are the parent itself"],
+            ['entity_links', 'entity_links (parent products)', $rows->count(), $counts['links']],
         ], $skipped];
     }
 
-    private function insertEntity(string $name, string $slug, ?string $parentId, ?string $logo, ?int $clientId, mixed $createdAt, mixed $updatedAt): string
+    /**
+     * Find or create the child entity for an organization sub-entity: first by
+     * subdomain, then by slug under the same parent (the slug, then the slug
+     * prefixed with the parent's). An entity found elsewhere in the tree, or a
+     * slug match that already has another subdomain or a tenant, is ambiguous.
+     *
+     * @return array{0: 'new'|'subdomain'|'slug'|'parent'}|string The match kind, or why the row was skipped.
+     */
+    private function placeOrganization(object $row, string $parentId, string $parentSlug, string $subdomain): array|string
+    {
+        $bySubdomain = DB::table('entities')->where('subdomain', $subdomain)->first();
+
+        if ($bySubdomain !== null) {
+            if ($bySubdomain->id === $parentId) {
+                return ['parent'];
+            }
+
+            if ($bySubdomain->parent_id === null && ! Entity::findOrFail($bySubdomain->id)->wouldCreateCycleWith($parentId)) {
+                DB::table('entities')->where('id', $bySubdomain->id)->update(['parent_id' => $parentId]);
+                $bySubdomain->parent_id = $parentId;
+            }
+
+            if ($bySubdomain->parent_id !== $parentId) {
+                return "subdomain {$subdomain} belongs to an entity elsewhere in the tree";
+            }
+
+            $this->fillExisting($bySubdomain, $row->logo, $row->client_id);
+
+            return ['subdomain'];
+        }
+
+        $baseSlug = Str::slug($row->name) ?: 'entidad';
+
+        foreach (array_unique([$baseSlug, $parentSlug.'-'.$baseSlug]) as $slug) {
+            $existing = DB::table('entities')->where('slug', $slug)->first();
+
+            if ($existing === null) {
+                $this->insertEntity($row->name, $slug, $subdomain, $parentId, $row->logo, $row->client_id, $row->created_at, $row->updated_at);
+                $this->unmatched[] = "{$row->name} ({$subdomain})";
+
+                return ['new'];
+            }
+
+            if ($existing->parent_id !== $parentId) {
+                continue;
+            }
+
+            if ($existing->subdomain !== null || $existing->tenant_id !== null) {
+                return "slug {$slug} matches an entity with another subdomain or a tenant";
+            }
+
+            DB::table('entities')->where('id', $existing->id)->update(['subdomain' => $subdomain]);
+            $this->fillExisting($existing, $row->logo, $row->client_id);
+
+            return ['slug'];
+        }
+
+        return 'its slug is already used by another entity';
+    }
+
+    /**
+     * An existing entity keeps its data; it only gains the legacy logo or
+     * client when it has none, and is listed in the Site directory.
+     */
+    private function fillExisting(object $existing, ?string $logo, ?int $clientId): void
+    {
+        $branding = json_decode($existing->branding ?? 'null', true) ?: [];
+        $changes = ['is_listed' => true];
+
+        if (blank($branding['logo'] ?? null) && filled($logo)) {
+            $changes['branding'] = json_encode(['logo' => $logo] + $branding);
+        }
+
+        if ($existing->client_id === null && $clientId !== null) {
+            $changes['client_id'] = $clientId;
+        }
+
+        DB::table('entities')->where('id', $existing->id)->update($changes);
+    }
+
+    /**
+     * A link to another system (website, ...) shown among the parent's products.
+     */
+    private function insertProductLink(string $entityId, object $row): void
+    {
+        DB::table('entity_links')->insert([
+            'entity_id' => $entityId,
+            'kind' => (in_array(parse_url($row->href, PHP_URL_SCHEME), ['http', 'https'], true) ? EntityLinkKind::Website : EntityLinkKind::Other)->value,
+            'name' => $row->name,
+            'href' => $row->href,
+            'client_id' => $row->client_id,
+            'order' => (int) DB::table('entity_links')->where('entity_id', $entityId)->max('order') + 1,
+            'created_at' => $row->created_at,
+            'updated_at' => $row->updated_at,
+        ]);
+    }
+
+    /**
+     * Lowercase host of a link; ideal-10.com allowed links typed without a
+     * scheme ("cubarral.ideal-10.com").
+     */
+    private function linkHost(string $href): string
+    {
+        $href = trim($href);
+
+        return Str::lower((string) parse_url(preg_match('#^[a-z][a-z0-9+.-]*:#i', $href) ? $href : 'https://'.$href, PHP_URL_HOST));
+    }
+
+    /**
+     * The Financiero subdomain of an `*.ideal-10.com` host: its first label,
+     * when the host is exactly one valid DNS label below the domain.
+     */
+    private function financieroSubdomain(string $host): ?string
+    {
+        $label = Str::beforeLast($host, '.'.self::FINANCIERO_DOMAIN);
+
+        if ($label === $host || $label === 'www' || ! preg_match(Entity::SUBDOMAIN_PATTERN, $label)) {
+            return null;
+        }
+
+        return $label;
+    }
+
+    private function insertEntity(string $name, string $slug, ?string $subdomain, ?string $parentId, ?string $logo, ?int $clientId, mixed $createdAt, mixed $updatedAt): string
     {
         $id = (string) Str::ulid();
 
@@ -277,7 +395,9 @@ class ImportLegacySite extends Command
             'parent_id' => $parentId,
             'name' => $name,
             'slug' => $slug,
+            'subdomain' => $subdomain,
             'is_active' => true,
+            'is_listed' => true,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
             'branding' => filled($logo) ? json_encode(['logo' => $logo]) : null,
@@ -287,14 +407,6 @@ class ImportLegacySite extends Command
         ]);
 
         return $id;
-    }
-
-    /** Financiero instances are served from ideal-10.com subdomains. */
-    private function linkKind(string $href): EntityLinkKind
-    {
-        $host = (string) parse_url($href, PHP_URL_HOST);
-
-        return $host === 'ideal-10.com' || str_ends_with($host, '.ideal-10.com') ? EntityLinkKind::Financiero : EntityLinkKind::Website;
     }
 
     /**
