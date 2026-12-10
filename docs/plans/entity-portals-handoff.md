@@ -1,4 +1,4 @@
-# Handoff: entity portals (as of 2026-12-07)
+# Handoff: entity portals (as of 2026-12-10)
 
 Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches), then
 `docs/plans/entity-portals.md` (the plan, its production rollout, and the implementation
@@ -7,7 +7,10 @@ decisions and notes). This note is what a new session needs to finish the branch
 ## Where things are
 
 - Branch `feature/entity-portals`, worktree `.claude/worktrees/entity-portals`, based on `main`.
-  Phases 0-6 of the plan's sequencing are implemented and committed; Phase 7 (release) is open.
+  On 2026-12-10 it was rebased onto `main` `27cd374` (12 treasury commits plus the staging-branch CI
+  change; old tip kept as `backup/entity-portals-pre-main-rebase`). Main's new treasury code
+  (authorized invoices, persuasive-invoice generation mode, eCollect lookup) now lives under the
+  Office/Counter names, and a `style(office)` commit sorts one controller's imports. Phases 0-6 of the plan's sequencing are implemented and committed; Phase 7 (release) is open.
 - Submodule `financiero` is on its own `feature/entity-portals` branch (commit `2548e8251`,
   "fix(ams): call the AMS Office portal under /office", from `origin/master`). The AMS tree points at
   it; both deploy together. Its tests were not run (they need financiero's vendor and PHP 7.4).
@@ -16,8 +19,10 @@ decisions and notes). This note is what a new session needs to finish the branch
   2026-12-06 (old tips saved as `backup/<branch>-pre-restack`). The site-merge session then did its
   restack reconciliation (unified `entities`, visual harness, Welcome deletion) and restacked
   oauth-sso. On 2026-12-07 all three were restacked once more onto this note's commit and pushed
-  with `--force-with-lease`, so every branch matches `origin`. Whenever this branch is rewritten,
-  restack them again and push with leases, after asking.
+  with `--force-with-lease`. On 2026-12-10 all three were restacked onto the rebased branch
+  (old tips in `backup/<branch>-pre-main-rebase`). Whenever this branch is rewritten,
+  restack them again and push with leases, after asking. Treasury work keeps landing on `main`
+  under `Private`/`Public` paths, so each rebase onto `main` brings rename conflicts: merge it soon.
 - `wip/site-merge-entity-wizard` (local) holds the entity creation wizard commit that was moved to
   site-merge (applied there as "feat(entities): create entities with a guided wizard"). It can be deleted.
 
@@ -64,13 +69,18 @@ Follow-up fixes after Phase 6, each its own commit:
   (the wizard) lives on site-merge, to be restyled in its new Admin.
 - Financiero links are tenant-keyed today (`FINANCIERO_APP_*` host with the tenant subdomain
   prefixed, per-tenant tokens on the Admin "Financiero bridge" page); entities have no Financiero
-  link. Per-entity product links (`entity_links`, kind `financiero|website|other`) arrive with
-  site-merge. The user mentioned a new entity feature but has not described it yet.
+  link. site-merge adds a shared `entities.subdomain` that builds both the Financiero and AMS links
+  from env (user decision 2026-12-10), plus `entity_links` for other systems.
 - No webhook aliases or `/private/*` redirects are planned (user decision); see the rollout.
 
 ## Verification status
 
-- Last full suite: 1241 tests green after Phase 5, before the follow-up fixes. Since then only
+- After the 2026-12-10 rebase onto `main`, green: every test file main added or changed, morph-map
+  and FQCN-rewrite migration tests, and `--filter` Entity (38), Routing (11), Navigation (30),
+  Permission (59), Ecollect (109), AuthorizedInvoice (15), PersuasiveInvoice (114). Host PHP's
+  `memory_limit=128M` crashes big runs ("Premature end of PHP process"); use
+  `php -d memory_limit=2G vendor/bin/phpunit` or run per file.
+- Last full suite: 1241 tests green after Phase 5, before the follow-up fixes and the rebase. Earlier
   targeted suites ran (all green): entity controller, provisioning, `migrate:dfu` and
   `dfu:property-tax-agreements` (95), sync-permissions, TenantSeeder. **Ask the user before running
   the full suite** (about 15 minutes; run it in the background with `--log-junit`).
@@ -82,8 +92,8 @@ Follow-up fixes after Phase 6, each its own commit:
 2. Push the financiero `feature/entity-portals` branch before or with this branch, so the submodule
    pointer resolves on the remote.
 3. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
-4. Keep the downstream branches restacked on this branch (pushed 2026-12-07; push again with
-   `--force-with-lease` after any rewrite, after asking).
+4. Keep the downstream branches restacked on this branch (restacked and pushed 2026-12-10; push
+   again with `--force-with-lease` after any rewrite, after asking).
 5. Release follows `docs/plans/entity-portals.md`, "Production rollout".
 
 Optional leftovers: Office components still use `priv-` CSS class prefixes (internal only);
