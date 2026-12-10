@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AdminUser;
 use App\Models\Tenant;
+use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\ConceptRate;
@@ -14,6 +15,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\Uid\Ulid;
 
 /**
@@ -38,9 +40,17 @@ class VisualSeeder extends Seeder
         });
 
         // Every created row gets its own second, so lists ordered by created_at never tie.
+        // The entity settings row (and its audit entry) that the tenant pipeline seeds
+        // does not tick, so the rows after it keep the timestamps the baselines show.
         $base = Carbon::parse(config('app.visual_frozen_now'));
         $ticks = 0;
-        Event::listen('eloquent.creating: *', function () use ($base, &$ticks): void {
+        Event::listen('eloquent.creating: *', function (string $event, array $payload) use ($base, &$ticks): void {
+            $model = $payload[0] ?? null;
+
+            if ($model instanceof EntitySetting || ($model instanceof Activity && $model->subject_type === 'entity_setting')) {
+                return;
+            }
+
             Carbon::setTestNow($base->copy()->addSeconds(++$ticks));
         });
 
@@ -51,12 +61,19 @@ class VisualSeeder extends Seeder
         $tenant = Tenant::factory()->create([
             'id' => self::TENANT_ID,
             'name' => 'Municipio de Demostración',
+        ]);
+        // Made right after the tenant, so the faker draws the letterhead values in the
+        // same order as when they were tenant columns and the seeded data does not shift.
+        $settings = EntitySetting::factory()->raw([
             'entity' => 'Secretaría de Hacienda',
             'department' => 'Departamento del Meta',
         ]);
         $tenant->domains()->create(['domain' => self::TENANT_ID]);
 
-        $tenant->run(function () use ($tenant): void {
+        $tenant->run(function () use ($tenant, $settings): void {
+            // The tenant pipeline seeded the row; a query update adds no audit entry or tick.
+            EntitySetting::query()->update($settings);
+
             $this->call(TenantSeeder::class);
 
             // The concept list orders by statute and rate year only; distinct years keep its rows from tying.
