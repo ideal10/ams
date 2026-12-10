@@ -99,7 +99,7 @@ No Caddy or container changes are needed: neither has path-specific rules.
 - **Morph map first, with final aliases.** `Relation::enforceMorphMap()` is registered before any rename, using the post-rename aliases (`admin_user`, `office_user`, `counter_user`, …). One central and one tenant migration rewrite every stored FQCN to its alias, so later renames are code-only. Covered columns: central `activity_log` (subject/causer) and `personal_access_tokens.tokenable_type`; tenant `activity_log`, `model_has_roles` / `model_has_permissions.model_type`, `personal_access_tokens.tokenable_type`, `electronic_payments.payable_type`, and the `document_type`, `assessable_type` and `parent_concept_type` morph columns.
 - **Import-only edits to existing migrations**, the baseline included, are allowed for the renamed classes (`use App\Private\…` → `use App\Office\…`, `new PrivateUser` → `new OfficeUser`), so fresh databases still migrate. No schema changes go into existing migrations.
 - **Entity backfill is a migration**, idempotent, so the rollout's "migrations handle everything" holds.
-- **financiero** is changed on its own `feature/entity-portals` branch (from `origin/master`) in the submodule: `ams/Helpers.php` (`AMS_API_PATH`), `ams/Embed.php` (embed login URL), `.env.example` and the client tests. The AMS commit bumps the submodule pointer; both deploy together.
+- **financiero** is changed on its own `feature/entity-portals` branch in the submodule (rebased onto financiero's `main` on 2026-12-10; it started from `origin/master`): `ams/Helpers.php` (`AMS_API_PATH`), `ams/Embed.php` (embed login URL), `.env.example` and the client tests. The AMS commit bumps the submodule pointer; both deploy together.
 
 ## Implementation notes (2026-12-06)
 

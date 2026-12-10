@@ -11,9 +11,12 @@ decisions and notes). This note is what a new session needs to finish the branch
   change; old tip kept as `backup/entity-portals-pre-main-rebase`). Main's new treasury code
   (authorized invoices, persuasive-invoice generation mode, eCollect lookup) now lives under the
   Office/Counter names, and a `style(office)` commit sorts one controller's imports. Phases 0-6 of the plan's sequencing are implemented and committed; Phase 7 (release) is open.
-- Submodule `financiero` is on its own `feature/entity-portals` branch (commit `2548e8251`,
-  "fix(ams): call the AMS Office portal under /office", from `origin/master`). The AMS tree points at
-  it; both deploy together. Its tests were not run (they need financiero's vendor and PHP 7.4).
+- Submodule `financiero` is on its own `feature/entity-portals` branch (rebased onto financiero's `main`
+  on 2026-12-10, old tip `2548e8251` kept as `backup/entity-portals-pre-main-rebase` in the submodule;
+  commits "fix(ams): call the AMS Office portal under /office" and a comment fix). The AMS tree points
+  at it; both deploy together. Financiero's suite (PHP 8.5) passes on its companion
+  `feature/ideal10-oauth-sso`, which contains these commits. See the roadmap's "Financiero companion
+  branches".
 - Stack: `main` → **`feature/entity-portals`** → `feature/tenant-settings` → `feature/ideal10-site-merge`
   → `feature/ideal10-oauth-sso`. All three downstream branches were restacked onto this branch on
   2026-12-06 (old tips saved as `backup/<branch>-pre-restack`). The site-merge session then did its
