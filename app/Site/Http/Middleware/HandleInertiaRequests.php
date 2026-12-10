@@ -62,6 +62,13 @@ class HandleInertiaRequests extends Middleware
         $middleware = app(static::class);
         SiteSsrGateway::enableFor($request);
 
+        // The Site is central. A 404 thrown inside `$tenant->run()` (an Admin
+        // tenant-scoped lookup) leaves tenancy initialized, since stancl does not
+        // end it on exceptions; the Site's shared data must come from central.
+        if (tenancy()->initialized) {
+            tenancy()->end();
+        }
+
         // No route matched, so the `web` group (and its session) never ran.
         if (! $request->hasSession()) {
             $request->setLaravelSession(app('session')->driver());
