@@ -64,6 +64,8 @@ its own users and no shared identity.
 
 ## Financiero side
 
+The financiero work lives on financiero's own `feature/ideal10-oauth-sso`, the companion of this branch, stacked on financiero's `feature/entity-portals` and based on financiero's `main` (see "Financiero companion branches" in the roadmap). It is checked out as the `financiero` submodule of this worktree; the AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test) and phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) are done; its phase 6 is sign-in through the central issuer described here. Keep its `sub` and `entity` wording in step with this plan.
+
 Financiero is plain PHP with no framework. Add one small `App\` service
 (per the multi-tenancy decoupling plan) that does the OIDC code flow against
 the central AMS issuer, validates the ID token, and creates the existing
