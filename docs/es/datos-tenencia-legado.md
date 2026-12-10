@@ -89,17 +89,22 @@ centrales:
   `persuasive_invoice_template`. Se lee con `EntitySetting::current()`. El
   personal de la entidad la edita en Office
   (`office.authorization.entity_settings.*`); Admin solo crea la fila al crear
-  el tenant (`SeedEntitySettings`). Las plantillas PDF la reciben como
+  el tenant (`SeedEntitySettings`). El operador de nómina se edita en la misma
+  página de Office y Financiero también lo escribe por su API. Las plantillas PDF la reciben como
   `$entitySettings` y las páginas Inertia como `entity.settings` (Counter solo
   recibe los campos públicos de identidad y contacto).
+- El logo del membrete y la firma de los PDF son archivos, no columnas:
+  `storage/app/private/{logo,signature}.{png,jpg}` del tenant, leídos por
+  `TreasuryLogoHelper`/`TreasurySignatureHelper`. El personal de la entidad los
+  carga en la misma página de configuración de Office; Admin ya no los edita.
 - `electronic_payment_settings` (modelo
   `App\Office\Models\Treasury\ElectronicPaymentSetting`): configuración de
   eCollect y Wompi, sin `tenant_id`. Admin la gestiona dentro de
   `$tenant->run()` con rutas por tenant; el índice recorre todos los tenants.
 
 `tenants:copy-settings` copia los valores centrales a las bases de datos de los
-tenants (idempotente; `--force` sobrescribe; `--all` incluye tenants
-inactivos). Los cambios se auditan en el `activity_log` del tenant (nombre de
+tenants (todos, incluidos los inactivos, salvo que `--tenant` los limite;
+idempotente; `--force` sobrescribe). Los cambios se auditan en el `activity_log` del tenant (nombre de
 log `settings`); el historial anterior queda en el log central.
 
 Migración del esquema tenant:

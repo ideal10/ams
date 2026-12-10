@@ -73,11 +73,15 @@ Each tenant database holds two settings tables that used to be central:
   staff edit it in Office (`office.authorization.entity_settings.*`); Admin only
   seeds the row when it creates the tenant (`SeedEntitySettings` in the tenant
   creation pipeline, legal name defaulting to the entity name). The persuasive
-  invoice layout keeps its own Office page and the payroll operator is written
-  by Financiero through its API. PDF templates receive it as `$entitySettings`
+  invoice layout keeps its own Office page. The payroll operator is edited on
+  the same Office page and also written by Financiero through its API. PDF templates receive it as `$entitySettings`
   through a `pdf.*` view composer. Inertia pages get it as `entity.settings`:
   Counter only the public identity and contact fields
   (`EntitySetting::PUBLIC_ATTRIBUTES`), Office all of them.
+- The PDF letterhead logo and signature are files, not columns: the tenant's
+  `storage/app/private/{logo,signature}.{png,jpg}`, read by
+  `TreasuryLogoHelper`/`TreasurySignatureHelper`. Entity staff upload them on
+  the same Office entity settings page; Admin no longer edits them.
 - `electronic_payment_settings` (model
   `App\Office\Models\Treasury\ElectronicPaymentSetting`): the eCollect and
   Wompi gateway configuration, without a `tenant_id`. Admin manages it inside
@@ -86,8 +90,9 @@ Each tenant database holds two settings tables that used to be central:
   visits every tenant, the explicit cross-tenant case.
 
 `tenants:copy-settings` copies the old central values into the tenant databases
-(idempotent, `--force` to overwrite, `--all` to include inactive tenants,
-non-zero exit if any tenant fails; payment settings keep their ids). Changes to
+(every tenant, inactive included, unless `--tenant` narrows it; idempotent,
+`--force` to overwrite, non-zero exit if any tenant fails; payment settings
+keep their ids). Changes to
 both models are audited in the tenant `activity_log` (log name `settings`);
 history recorded before the move stays in the central log.
 
