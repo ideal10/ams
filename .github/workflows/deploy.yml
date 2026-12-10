@@ -5,6 +5,11 @@ name: Deploy
 #   push a YYYY.M.N tag   promote that commit's images to production (no rebuild)
 #   manual run        redeploy or roll back any commit; staging also builds branch previews
 #
+# Staging follows the branch named by the STAGING_BRANCH repo variable (main
+# when unset). Pushes to that branch test, build and deploy staging; pushes to
+# main still test and build (production promotes main's images) but only
+# deploy staging while it is the staging branch; other branches are ignored.
+#
 # Coolify pulls the floating :staging and :production tags, which are moved
 # with `imagetools create`, so production runs the exact digest tested on
 # staging.
@@ -12,7 +17,7 @@ name: Deploy
 on:
   push:
     branches:
-      - main
+      - '**'
     tags:
       - '20[0-9][0-9].[0-9]*.[0-9]*'
   workflow_dispatch:
@@ -48,6 +53,7 @@ jobs:
       environment: ${{ steps.target.outputs.environment }}
       release: ${{ steps.target.outputs.release }}
       may_build: ${{ steps.target.outputs.may_build }}
+      deploy: ${{ steps.target.outputs.deploy }}
 
     steps:
       - name: Checkout
@@ -63,8 +69,11 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           INPUT_ENVIRONMENT: ${{ inputs.environment }}
           INPUT_REF: ${{ inputs.ref }}
+          STAGING_BRANCH: ${{ vars.STAGING_BRANCH }}
         run: |
           release=""
+          deploy=true
+          may_build_override=""
           if [ "$EVENT" = "workflow_dispatch" ]; then
             environment="$INPUT_ENVIRONMENT"
             sha=$(git rev-parse --verify --quiet "origin/$INPUT_REF^{commit}" || git rev-parse --verify --quiet "$INPUT_REF^{commit}") || {
@@ -78,6 +87,19 @@ jobs:
           else
             environment=staging
             sha="$GITHUB_SHA"
+            staging_branch="${STAGING_BRANCH:-main}"
+            if [ "$REF_NAME" = "$staging_branch" ]; then
+              may_build_override=true
+            elif [ "$REF_NAME" = main ]; then
+              # main is always built so production can promote its images.
+              may_build_override=true
+              deploy=false
+              echo "main built only; staging follows '$staging_branch'" >> "$GITHUB_STEP_SUMMARY"
+            else
+              may_build_override=false
+              deploy=false
+              echo "Ignoring push to '$REF_NAME'; staging follows '$staging_branch'" >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
           if [ "$environment" = "production" ] && ! git merge-base --is-ancestor "$sha" origin/main; then
@@ -85,18 +107,26 @@ jobs:
             exit 1
           fi
 
+          may_build="${may_build_override:-$([ "$environment" = staging ] && echo true || echo false)}"
+
           {
             echo "sha=$sha"
             echo "environment=$environment"
             echo "release=$release"
-            echo "may_build=$([ "$environment" = staging ] && echo true || echo false)"
+            echo "may_build=$may_build"
+            echo "deploy=$deploy"
           } >> "$GITHUB_OUTPUT"
-          echo "Deploying $sha to $environment ${release:+as $release}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$deploy" = true ]; then
+            echo "Deploying $sha to $environment ${release:+as $release}" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   tests:
     name: Tests
     needs: resolve
-    if: github.event_name == 'push' && github.ref_type == 'branch'
+    if: >-
+      github.event_name == 'push'
+      && github.ref_type == 'branch'
+      && needs.resolve.outputs.may_build == 'true'
     uses: ./.github/workflows/tests.yml
     secrets: inherit
 
@@ -172,6 +202,7 @@ jobs:
     if: >-
       always()
       && needs.resolve.result == 'success'
+      && needs.resolve.outputs.deploy == 'true'
       && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
