@@ -67,6 +67,7 @@ class StoreEntityRequest extends FormRequest
             'entity_level_id' => ['nullable', 'integer', Rule::exists('entity_levels', 'id')],
             'tenant_id' => ['nullable', 'string', Rule::exists('tenants', 'id'), Rule::unique('entities', 'tenant_id')->ignore($this->entity())],
             'is_active' => ['boolean'],
+            'is_listed' => ['boolean'],
             'is_office_enabled' => ['boolean'],
             'is_counter_enabled' => ['boolean'],
             'branding' => ['nullable', 'array:logo,primary_color,secondary_color'],

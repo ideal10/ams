@@ -62,6 +62,7 @@ class VisualSiteSeeder extends Seeder
                 'slug' => $slug,
                 'name' => $name,
                 'is_active' => 1,
+                'is_listed' => 1,
                 'client_id' => null,
                 'branding' => json_encode(['logo' => $logo('entities/'.$slug.'.svg', 'Entidad '.($i + 1), $palette[$i])]),
             ] + $this->stamp($i));

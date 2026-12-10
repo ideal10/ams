@@ -89,6 +89,13 @@ function onTenantChange() {
                 <input class="form-check-input" type="checkbox" role="switch" id="is_active" v-model="form.is_active">
                 <label class="form-check-label" for="is_active">Activa</label>
             </div>
+
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" :class="{ 'is-invalid': form.errors.is_listed }" type="checkbox" role="switch" id="is_listed" v-model="form.is_listed">
+                <label class="form-check-label" for="is_listed">Listada en el directorio público</label>
+                <p class="invalid-feedback">{{ form.errors.is_listed }}</p>
+            </div>
+            <p class="form-text mb-3">El directorio de entidades del sitio muestra las entidades activas y listadas.</p>
         </div>
 
         <div class="mb-5">

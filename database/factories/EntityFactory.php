@@ -26,6 +26,7 @@ class EntityFactory extends Factory
             'slug' => Str::slug($name).'-'.Str::lower(Str::random(4)),
             'code' => null,
             'is_active' => true,
+            'is_listed' => false,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
             'branding' => null,
@@ -42,6 +43,14 @@ class EntityFactory extends Factory
             'is_office_enabled' => true,
             'is_counter_enabled' => true,
         ]);
+    }
+
+    /**
+     * Shown in the public Site directory.
+     */
+    public function listed(): static
+    {
+        return $this->state(fn (): array => ['is_listed' => true]);
     }
 
     public function inactive(): static

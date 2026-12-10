@@ -33,6 +33,7 @@ use Stancl\Tenancy\Database\Models\Domain;
  * @property string|null $subdomain DNS label shared by its Financiero host and, with a tenant, its AMS host.
  * @property string|null $code
  * @property bool $is_active
+ * @property bool $is_listed Shown in the public Site directory (`/entidades`) while active.
  * @property bool $is_office_enabled
  * @property bool $is_counter_enabled
  * @property array{logo?: string|null, primary_color?: string|null, secondary_color?: string|null}|null $branding
@@ -56,6 +57,7 @@ class Entity extends Model
         'subdomain',
         'code',
         'is_active',
+        'is_listed',
         'is_office_enabled',
         'is_counter_enabled',
         'branding',
@@ -66,6 +68,7 @@ class Entity extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_listed' => 'boolean',
             'is_office_enabled' => 'boolean',
             'is_counter_enabled' => 'boolean',
             'branding' => 'array',
@@ -192,6 +195,16 @@ class Entity extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Entities the public Site directory lists: active and marked as listed.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeListed(Builder $query): void
+    {
+        $query->active()->where('is_listed', true);
     }
 
     /**

@@ -16,6 +16,7 @@ export type Entity = {
     subdomain: string | null;
     code: string | null;
     is_active: boolean;
+    is_listed: boolean;
     is_office_enabled: boolean;
     is_counter_enabled: boolean;
     branding: EntityBranding | null;

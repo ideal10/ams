@@ -36,10 +36,12 @@ return new class extends Migration
 
         // Directory entities are the ecosystem-wide `entities` table created by
         // entity-portals; the site adds the client logo they may reuse, the
-        // subdomain their Financiero and AMS hosts share, and the product links
-        // to other systems (website, ...) shown in the directories.
+        // subdomain their Financiero and AMS hosts share, whether the public
+        // Site directory lists them, and the product links to other systems
+        // (website, ...) shown in the directories.
         Schema::table('entities', function (Blueprint $table) {
             $table->string('subdomain', 63)->nullable()->unique()->after('slug');
+            $table->boolean('is_listed')->default(false)->after('is_active');
             $table->foreignId('client_id')->nullable()->after('branding')->constrained('clients')->nullOnDelete();
         });
 
@@ -117,7 +119,7 @@ return new class extends Migration
         Schema::table('entities', function (Blueprint $table) {
             $table->dropConstrainedForeignId('client_id');
             $table->dropUnique(['subdomain']);
-            $table->dropColumn('subdomain');
+            $table->dropColumn(['subdomain', 'is_listed']);
         });
 
         foreach (['site_visits', 'support_phones', 'interest_links', 'product_modules', 'clients', 'services'] as $name) {

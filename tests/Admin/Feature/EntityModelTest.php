@@ -60,6 +60,16 @@ class EntityModelTest extends TestCase
         $this->assertSame(['Departamento', 'Municipio', 'Dependencia'], EntityLevel::ordered()->pluck('name')->all());
     }
 
+    public function test_the_site_directory_lists_only_active_listed_entities(): void
+    {
+        $listed = Entity::factory()->listed()->create();
+        Entity::factory()->listed()->inactive()->create();
+        Entity::factory()->create();
+
+        $this->assertSame([$listed->id], Entity::listed()->pluck('id')->all());
+        $this->assertFalse(Entity::factory()->create()->fresh()->is_listed, 'entities are unlisted by default');
+    }
+
     public function test_portals_are_served_only_for_an_active_entity_with_a_tenant(): void
     {
         $attached = Entity::factory()->make(['tenant_id' => (string) Str::ulid(), 'is_office_enabled' => true]);

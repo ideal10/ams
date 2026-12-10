@@ -53,6 +53,7 @@ class EntityControllerTest extends TestCase
             'entity_level_id' => null,
             'tenant_id' => null,
             'is_active' => true,
+            'is_listed' => true,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
             'branding' => ['logo' => null, 'primary_color' => '#112233', 'secondary_color' => null],
@@ -110,6 +111,7 @@ class EntityControllerTest extends TestCase
         $entity = Entity::where('slug', 'cubarral')->sole();
         $this->assertSame($tenantId, $entity->tenant_id);
         $this->assertSame($level->id, $entity->entity_level_id);
+        $this->assertTrue($entity->is_listed);
         $this->assertTrue($entity->is_office_enabled);
         $this->assertSame('#112233', $entity->branding['primary_color']);
         $this->assertTrue(Feature::for($entity)->active(OfficeModule::Treasury->featureName()));
@@ -180,8 +182,9 @@ class EntityControllerTest extends TestCase
             'slug' => 'cubarral',
             'tenant_id' => (string) Str::ulid(),
             'branding' => ['primary_color' => 'red'],
+            'is_listed' => 'tal vez',
             'modules' => ['payroll'],
-        ]))->assertSessionHasErrors(['slug', 'tenant_id', 'branding.primary_color', 'modules.0']);
+        ]))->assertSessionHasErrors(['slug', 'tenant_id', 'is_listed', 'branding.primary_color', 'modules.0']);
     }
 
     public function test_a_tenant_can_belong_to_only_one_entity(): void
@@ -215,10 +218,11 @@ class EntityControllerTest extends TestCase
     {
         $entity = Entity::factory()->create();
 
-        $this->put(route('admin.entities.update', $entity), $this->payload(['name' => 'Nuevo nombre', 'modules' => []]))
+        $this->put(route('admin.entities.update', $entity), $this->payload(['name' => 'Nuevo nombre', 'is_listed' => false, 'modules' => []]))
             ->assertRedirect(route('admin.entities.index'));
 
         $this->assertSame('Nuevo nombre', $entity->fresh()->name);
+        $this->assertFalse($entity->fresh()->is_listed);
         Feature::flushCache();
         $this->assertFalse(Feature::for($entity)->active(OfficeModule::Treasury->featureName()));
     }

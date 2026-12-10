@@ -27,7 +27,9 @@ class SiteModelsTest extends TestCase
             $this->assertTrue(Schema::hasTable($table), $table);
         }
 
-        $this->assertTrue(Schema::hasColumn('entities', 'client_id'));
+        foreach (['client_id', 'subdomain', 'is_listed'] as $column) {
+            $this->assertTrue(Schema::hasColumn('entities', $column), $column);
+        }
 
         $this->assertTrue(Schema::hasColumn('admin_users', 'locale'));
         $this->assertSame('es', AdminUser::factory()->create()->fresh()->locale);

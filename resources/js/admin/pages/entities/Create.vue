@@ -22,6 +22,7 @@ const form = useForm<Entity & { modules: string[]; tenant_mode: TenantMode }>({
     subdomain: '',
     code: null,
     is_active: true,
+    is_listed: false,
     is_office_enabled: true,
     is_counter_enabled: true,
     branding: { logo: null, primary_color: null, secondary_color: null },
@@ -45,6 +46,7 @@ const errorSteps: [prefix: string, step: StepKey][] = [
     ['subdomain', 'identity'],
     ['code', 'identity'],
     ['is_active', 'identity'],
+    ['is_listed', 'identity'],
     ['parent_id', 'hierarchy'],
     ['entity_level_id', 'hierarchy'],
     ['tenant_mode', 'tenant'],
@@ -282,7 +284,11 @@ const plannedActions = computed(() => {
                         <input class="form-check-input" type="checkbox" role="switch" id="is_active" v-model="form.is_active">
                         <label class="form-check-label" for="is_active">Activa</label>
                     </div>
-                    <p class="form-text">Una entidad inactiva no aparece en el directorio.</p>
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" role="switch" id="is_listed" v-model="form.is_listed">
+                        <label class="form-check-label" for="is_listed">Listada en el directorio público</label>
+                    </div>
+                    <p class="form-text">El directorio del sitio muestra solo las entidades activas y listadas.</p>
                 </section>
 
                 <!-- Jerarquía -->
@@ -462,7 +468,7 @@ const plannedActions = computed(() => {
                         <dd class="col-sm-9"><code v-if="form.subdomain">{{ form.subdomain }}</code><template v-else>{{ form.tenant_mode === 'existing' ? 'El del tenant' : 'Sin subdominio' }}</template></dd>
 
                         <dt class="col-sm-3">Estado</dt>
-                        <dd class="col-sm-9">{{ form.is_active ? 'Activa' : 'Inactiva' }}</dd>
+                        <dd class="col-sm-9">{{ form.is_active ? 'Activa' : 'Inactiva' }} · {{ form.is_listed ? 'Listada en el directorio' : 'Fuera del directorio' }}</dd>
 
                         <dt class="col-sm-3">Jerarquía</dt>
                         <dd class="col-sm-9">{{ selectedParent ?? 'Sin entidad padre' }} · {{ selectedLevel ?? 'Sin nivel' }}</dd>
