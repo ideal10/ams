@@ -40,6 +40,7 @@ const form = useForm({
     website: props.settings.website,
     phone_number: props.settings.phone_number,
     bank_account: props.settings.bank_account,
+    payroll_operator: props.settings.payroll_operator,
     logo_file: null as File | null,
     signature_file: null as File | null,
 });
@@ -97,8 +98,13 @@ function submit() {
             <FormField id="bank_account" label="Cuenta bancaria de débito" :error="form.errors.bank_account">
                 <TextInput id="bank_account" v-model="form.bank_account" :error="form.errors.bank_account"></TextInput>
             </FormField>
-            <FormField id="payroll_operator" label="Operador de nómina (lo define Financiero)">
-                <TextInput id="payroll_operator" :model-value="settings.payroll_operator" disabled></TextInput>
+            <FormField
+                id="payroll_operator"
+                label="Operador de nómina"
+                :error="form.errors.payroll_operator"
+                hint="Formato de las planillas: SOI, Asopagos o Aportes En Linea. Financiero también puede actualizarlo."
+            >
+                <TextInput id="payroll_operator" v-model="form.payroll_operator" :error="form.errors.payroll_operator"></TextInput>
             </FormField>
         </FormSection>
 

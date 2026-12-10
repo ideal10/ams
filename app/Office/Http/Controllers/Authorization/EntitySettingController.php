@@ -15,10 +15,10 @@ use Inertia\Response;
 
 /**
  * The entity's own business data: the legal name printed on documents, tax
- * identification, contact details and the debit bank account, plus the PDF
- * letterhead logo and signature images. The persuasive invoice layout has its
- * own setting page, and the payroll operator is set by Financiero, so both
- * are only shown here.
+ * identification, contact details, the debit bank account and the payroll
+ * operator, plus the PDF letterhead logo and signature images. Financiero can
+ * also set the payroll operator through its API, which accepts the same
+ * values. The persuasive invoice layout has its own setting page.
  */
 class EntitySettingController extends Controller
 {
@@ -66,6 +66,7 @@ class EntitySettingController extends Controller
             'website' => ['nullable', 'url', 'max:255'],
             'phone_number' => ['nullable', 'string', 'max:50'],
             'bank_account' => ['nullable', 'string', 'max:50'],
+            'payroll_operator' => ['nullable', 'string', 'max:255'],
             'logo_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg'],
             'signature_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg'],
         ]);

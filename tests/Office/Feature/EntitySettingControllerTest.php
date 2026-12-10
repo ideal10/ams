@@ -82,18 +82,45 @@ class EntitySettingControllerTest extends TenantTestCase
         $this->assertSame('Meta', EntitySetting::current()->department);
     }
 
-    public function test_update_never_touches_the_payroll_operator_or_the_invoice_template(): void
+    public function test_update_saves_the_payroll_operator(): void
     {
-        $this->updateEntitySettings(['payroll_operator' => 'siigo', 'persuasive_invoice_template' => 'boxed']);
+        $this->updateEntitySettings(['payroll_operator' => 'SOI']);
+
+        $this->actingAs($this->user, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload(['payroll_operator' => 'Asopagos']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Asopagos', EntitySetting::current()->payroll_operator);
+    }
+
+    public function test_update_keeps_the_payroll_operator_when_it_is_not_sent(): void
+    {
+        $this->updateEntitySettings(['payroll_operator' => 'SOI']);
+
+        $this->actingAs($this->user, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('SOI', EntitySetting::current()->payroll_operator);
+    }
+
+    public function test_update_rejects_a_payroll_operator_the_financiero_api_would_reject(): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload(['payroll_operator' => str_repeat('a', 256)]))
+            ->assertSessionHasErrors('payroll_operator');
+    }
+
+    public function test_update_never_touches_the_invoice_template(): void
+    {
+        $this->updateEntitySettings(['persuasive_invoice_template' => 'boxed']);
 
         $this->actingAs($this->user, 'office')
             ->patch(route('office.authorization.entity_settings.update'), $this->payload([
-                'payroll_operator' => 'otro',
                 'persuasive_invoice_template' => 'coded_header',
             ]))
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('siigo', EntitySetting::current()->payroll_operator);
         $this->assertSame('boxed', EntitySetting::current()->persuasive_invoice_template);
     }
 
