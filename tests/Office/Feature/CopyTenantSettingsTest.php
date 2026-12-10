@@ -11,6 +11,19 @@ use Tests\TenantTestCase;
 
 class CopyTenantSettingsTest extends TenantTestCase
 {
+    /**
+     * TenantTestCase seeds a filled settings row; the copy starts from a tenant
+     * that has none yet, as right after the tenant migration, and with no
+     * settings activity logged.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        EntitySetting::query()->delete();
+        Activity::query()->where('log_name', 'settings')->delete();
+    }
+
     private function central()
     {
         return $this->tenant->getConnection();
