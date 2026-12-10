@@ -262,6 +262,17 @@ Office and Counter web routes are gated by the tenant's entity (central
 when the entity is inactive, the tenant has no entity, or the portal's switch
 (`is_office_enabled` / `is_counter_enabled`) is off. API routes are not gated.
 
+Each entity has one optional `subdomain` (a DNS label) shared by its
+Financiero deployment and its AMS host; with a tenant it must be one of the
+tenant's domain labels. Links to an entity's systems are built from it and
+the environment, never stored: `Entity::financieroUrl()`
+(`{FINANCIERO_APP_SCHEME}://{subdomain}.{FINANCIERO_APP_HOST}`, plus a
+non-default `FINANCIERO_APP_PORT`), `counterUrl()` and `officeUrl()` (the
+subdomain on the first subdomain-tenancy domain, `/` and `/office`, null when
+the portal is not served). `entity_links` only holds other systems (`website`,
+`other`). `entities.is_listed` marks the active entities the public Site
+directory lists (`Entity::listed()`).
+
 Do not add new routes to removed 0.1 route files (`routes/web.php`,
 `routes/tenant.php`, `routes/public.php`, `routes/financiero/*`). Those are
 historical branch context, not 0.2 placement.

@@ -206,8 +206,9 @@ if real-time features are active:
 
 | Variable | Notes |
 |---|---|
-| `FINANCIERO_APP_HOST` | Host of the parallel Financiero service |
+| `FINANCIERO_APP_HOST` | Base domain of the Financiero deployments (`ideal-10.com`): API calls and the entity links shown in Admin and the Site use `{subdomain}.FINANCIERO_APP_HOST` |
 | `FINANCIERO_APP_SCHEME` | `https` in production |
+| `FINANCIERO_APP_PORT` | Port of the Financiero service (`443` with `https`); API calls always use it, entity links only when it is not the scheme's default |
 | `FINANCIERO_DB_HOST` | Financiero database host |
 | `FINANCIERO_DB_DATABASE` | Financiero database name |
 | `FINANCIERO_DB_USERNAME` | Financiero DB user |
