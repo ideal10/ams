@@ -26,10 +26,14 @@ class EntityControllerTest extends TestCase
     /**
      * Insert a tenant row directly, so no tenant database is provisioned.
      */
-    private function tenantId(string $name = 'Alcaldía'): string
+    private function tenantId(string $name = 'Alcaldía', ?string $domain = null): string
     {
         $id = (string) Str::ulid();
         DB::table('tenants')->insert(['id' => $id, 'name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+
+        if ($domain !== null) {
+            DB::table('domains')->insert(['domain' => $domain, 'tenant_id' => $id, 'created_at' => now(), 'updated_at' => now()]);
+        }
 
         return $id;
     }
@@ -43,6 +47,7 @@ class EntityControllerTest extends TestCase
         return array_replace([
             'name' => 'Alcaldía de Cubarral',
             'slug' => 'cubarral',
+            'subdomain' => null,
             'code' => null,
             'parent_id' => null,
             'entity_level_id' => null,
@@ -109,6 +114,54 @@ class EntityControllerTest extends TestCase
         $this->assertSame('#112233', $entity->branding['primary_color']);
         $this->assertTrue(Feature::for($entity)->active(OfficeModule::Treasury->featureName()));
         $this->assertFalse(Feature::for($entity)->active(OfficeModule::HumanResources->featureName()));
+    }
+
+    public function test_a_directory_only_entity_may_have_a_free_dns_label_as_subdomain(): void
+    {
+        Entity::factory()->create(['subdomain' => 'tomado']);
+
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => 'tomado']))->assertSessionHasErrors('subdomain');
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => '-guion']))->assertSessionHasErrors('subdomain');
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => 'con.punto']))->assertSessionHasErrors('subdomain');
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => str_repeat('a', 64)]))->assertSessionHasErrors('subdomain');
+
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => ' Cubarral-Meta ']))->assertSessionHasNoErrors();
+
+        $this->assertSame('cubarral-meta', Entity::where('slug', 'cubarral')->sole()->subdomain);
+    }
+
+    public function test_with_a_tenant_the_subdomain_is_the_tenant_subdomain(): void
+    {
+        $tenantId = $this->tenantId('Con dominio', 'cubarral.webams.test');
+
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_id' => $tenantId, 'subdomain' => 'otro']))
+            ->assertSessionHasErrors(['subdomain' => 'Con un tenant, el subdominio debe ser el del tenant: cubarral.']);
+
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_id' => $tenantId]))->assertSessionHasNoErrors();
+
+        $this->assertSame('cubarral', Entity::where('slug', 'cubarral')->sole()->subdomain);
+    }
+
+    public function test_a_tenant_without_domains_leaves_the_entity_without_subdomain(): void
+    {
+        $tenantId = $this->tenantId('Sin dominio');
+
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_id' => $tenantId, 'subdomain' => 'cubarral']))
+            ->assertSessionHasErrors('subdomain');
+
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_id' => $tenantId]))->assertSessionHasNoErrors();
+
+        $this->assertNull(Entity::where('slug', 'cubarral')->sole()->subdomain);
+    }
+
+    public function test_update_keeps_its_own_subdomain(): void
+    {
+        $entity = Entity::factory()->create(['slug' => 'cubarral', 'subdomain' => 'cubarral']);
+
+        $this->put(route('admin.entities.update', $entity), $this->payload(['subdomain' => 'cubarral']))->assertSessionHasNoErrors();
+        $this->put(route('admin.entities.update', $entity), $this->payload(['subdomain' => null]))->assertSessionHasNoErrors();
+
+        $this->assertNull($entity->fresh()->subdomain);
     }
 
     public function test_portals_require_a_tenant(): void

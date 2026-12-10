@@ -8,24 +8,18 @@ import { index, store } from '@/actions/App/Http/Controllers/EntityController';
 
 type TenantMode = 'none' | 'existing' | 'new';
 
-type NewTenant = {
-    domain: string;
-};
-
 type StepKey = 'intro' | 'identity' | 'hierarchy' | 'tenant' | 'portals' | 'branding' | 'review';
 
-const props = defineProps<EntityFormOptions & { domainSuffix: string }>();
+const props = defineProps<EntityFormOptions & { domainSuffix: string; financieroDomain: string | null }>();
 
-const form = useForm<Entity & { modules: string[]; tenant_mode: TenantMode; new_tenant: NewTenant }>({
+const form = useForm<Entity & { modules: string[]; tenant_mode: TenantMode }>({
     tenant_mode: 'new',
     tenant_id: null,
-    new_tenant: {
-        domain: '',
-    },
     parent_id: null,
     entity_level_id: null,
     name: '',
     slug: '',
+    subdomain: '',
     code: null,
     is_active: true,
     is_office_enabled: true,
@@ -48,13 +42,13 @@ const steps: { key: StepKey; title: string }[] = [
 const errorSteps: [prefix: string, step: StepKey][] = [
     ['name', 'identity'],
     ['slug', 'identity'],
+    ['subdomain', 'identity'],
     ['code', 'identity'],
     ['is_active', 'identity'],
     ['parent_id', 'hierarchy'],
     ['entity_level_id', 'hierarchy'],
     ['tenant_mode', 'tenant'],
     ['tenant_id', 'tenant'],
-    ['new_tenant', 'tenant'],
     ['is_office_enabled', 'portals'],
     ['is_counter_enabled', 'portals'],
     ['modules', 'portals'],
@@ -66,7 +60,7 @@ const furthestIndex = ref(0);
 const current = computed(() => steps[currentIndex.value].key);
 
 const slugTouched = ref(false);
-const domainTouched = ref(false);
+const subdomainTouched = ref(false);
 
 function slugify(value: string): string {
     return value
@@ -83,9 +77,10 @@ watch(() => form.name, (name) => {
     }
 });
 
-watch(() => form.slug, (slug) => {
-    if (!domainTouched.value) {
-        form.new_tenant.domain = slug;
+/** Only a new tenant needs a subdomain; an existing tenant brings its own and a directory-only entity may have none. */
+watch([() => form.slug, () => form.tenant_mode], ([slug, mode]) => {
+    if (!subdomainTouched.value) {
+        form.subdomain = mode === 'new' ? slug.replace(/_/g, '-').replace(/^-+|-+$/g, '').slice(0, 63) : '';
     }
 });
 
@@ -103,16 +98,17 @@ const hasTenant = computed(() => form.tenant_mode === 'new' || (form.tenant_mode
 
 const slugIsValid = computed(() => /^[a-z0-9_-]+$/.test(form.slug));
 
-const newTenantIsComplete = computed(() => /^[a-z0-9_-]+$/.test(form.new_tenant.domain));
+/** A lowercase DNS label, as Entity::SUBDOMAIN_PATTERN. */
+const subdomainIsValid = computed(() => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(form.subdomain ?? ''));
 
 const canAdvance = computed(() => {
     switch (current.value) {
         case 'identity':
-            return form.name.trim() !== '' && slugIsValid.value;
+            return form.name.trim() !== '' && slugIsValid.value && (!form.subdomain || subdomainIsValid.value);
         case 'tenant':
             return form.tenant_mode === 'none'
                 || (form.tenant_mode === 'existing' && !!form.tenant_id)
-                || (form.tenant_mode === 'new' && newTenantIsComplete.value);
+                || (form.tenant_mode === 'new' && subdomainIsValid.value);
         default:
             return true;
     }
@@ -159,7 +155,7 @@ const selectedParent = computed(() => props.parents.find((parent) => parent.id =
 const selectedLevel = computed(() => props.levels.find((level) => level.id === form.entity_level_id)?.name ?? null);
 const selectedTenant = computed(() => props.tenants.find((tenant) => tenant.id === form.tenant_id)?.name ?? null);
 const enabledModules = computed(() => props.availableModules.filter((module) => form.modules.includes(module.value)).map((module) => module.label));
-const tenantHost = computed(() => `${form.new_tenant.domain || 'subdominio'}.${props.domainSuffix}`);
+const tenantHost = computed(() => `${form.subdomain || 'subdominio'}.${props.domainSuffix}`);
 
 /** What AMS does when the wizard is confirmed, in order. */
 const plannedActions = computed(() => {
@@ -271,6 +267,17 @@ const plannedActions = computed(() => {
                         </div>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="subdomain" class="form-label">Subdominio <span class="text-body-secondary">(obligatorio con un tenant nuevo)</span></label>
+                        <input type="text" id="subdomain" class="form-control" :class="{ 'is-invalid': form.errors.subdomain || (form.subdomain && !subdomainIsValid) }" v-model="form.subdomain" @input="subdomainTouched = true">
+                        <p class="invalid-feedback">{{ form.errors.subdomain ?? 'Solo minúsculas, números y guiones internos.' }}</p>
+                        <p class="form-text">
+                            Un solo subdominio para todos los sistemas de la entidad: Financiero en
+                            <code>{{ form.subdomain || 'subdominio' }}.{{ financieroDomain }}</code> y AMS en
+                            <code>{{ tenantHost }}</code>. Con un tenant, es el subdominio del tenant.
+                        </p>
+                    </div>
+
                     <div class="form-check form-switch mb-1">
                         <input class="form-check-input" type="checkbox" role="switch" id="is_active" v-model="form.is_active">
                         <label class="form-check-label" for="is_active">Activa</label>
@@ -350,6 +357,10 @@ const plannedActions = computed(() => {
                     <p v-if="form.errors.tenant_mode" class="text-danger small">{{ form.errors.tenant_mode }}</p>
 
                     <div v-if="form.tenant_mode === 'existing'" class="mb-3">
+                        <p class="form-text">
+                            La entidad toma el subdominio del tenant; si escribió otro en <strong>Identidad</strong>, debe
+                            coincidir con el del tenant.
+                        </p>
                         <label for="tenant_id" class="form-label">Tenant</label>
                         <select id="tenant_id" class="form-select" :class="{ 'is-invalid': form.errors.tenant_id }" v-model="form.tenant_id">
                             <option :value="null" disabled>Seleccione un tenant</option>
@@ -360,14 +371,14 @@ const plannedActions = computed(() => {
 
                     <div v-else-if="form.tenant_mode === 'new'">
                         <div class="mb-3">
-                            <label for="new_tenant_domain" class="form-label">Subdominio</label>
+                            <label for="tenant_subdomain" class="form-label">Subdominio</label>
                             <div class="input-group has-validation">
-                                <input type="text" id="new_tenant_domain" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.domain'] }" required v-model="form.new_tenant.domain" @input="domainTouched = true">
+                                <input type="text" id="tenant_subdomain" class="form-control" :class="{ 'is-invalid': form.errors.subdomain || (form.subdomain && !subdomainIsValid) }" required v-model="form.subdomain" @input="subdomainTouched = true">
                                 <span class="input-group-text">.{{ domainSuffix }}</span>
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.domain'] }}</p>
+                                <p class="invalid-feedback">{{ form.errors.subdomain ?? 'Solo minúsculas, números y guiones internos.' }}</p>
                             </div>
                             <p class="form-text">
-                                Counter responderá en <code>{{ tenantHost }}</code> y Office en
+                                Es el subdominio de la entidad. Counter responderá en <code>{{ tenantHost }}</code> y Office en
                                 <code>{{ tenantHost }}/office</code>.
                             </p>
                         </div>
@@ -446,6 +457,9 @@ const plannedActions = computed(() => {
                     <dl class="row">
                         <dt class="col-sm-3">Nombre</dt>
                         <dd class="col-sm-9">{{ form.name }} <code>{{ form.slug }}</code><span v-if="form.code"> · {{ form.code }}</span></dd>
+
+                        <dt class="col-sm-3">Subdominio</dt>
+                        <dd class="col-sm-9"><code v-if="form.subdomain">{{ form.subdomain }}</code><template v-else>{{ form.tenant_mode === 'existing' ? 'El del tenant' : 'Sin subdominio' }}</template></dd>
 
                         <dt class="col-sm-3">Estado</dt>
                         <dd class="col-sm-9">{{ form.is_active ? 'Activa' : 'Inactiva' }}</dd>

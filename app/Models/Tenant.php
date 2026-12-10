@@ -95,8 +95,9 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     /**
      * Give the tenant its central entity, with both portals enabled, unless it
-     * already has one. Same rules as the backfill migration: the name comes
-     * from the tenant and the slug from its first subdomain (or its name).
+     * already has one. Same rules as the backfill migrations: the name comes
+     * from the tenant, the slug from its first subdomain (or its name), and the
+     * entity's subdomain is that first subdomain when no other entity has it.
      */
     public function provisionEntity(): Entity
     {
@@ -112,9 +113,12 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             $candidate = "{$slug}-{$suffix}";
         }
 
+        $subdomain = Entity::subdomainFromDomain($domain);
+
         $entity = $this->entityRecord()->create([
             'name' => (string) $this->name,
             'slug' => $candidate,
+            'subdomain' => $subdomain !== null && Entity::where('subdomain', $subdomain)->doesntExist() ? $subdomain : null,
             'is_active' => (bool) ($this->is_active ?? true),
             'is_office_enabled' => true,
             'is_counter_enabled' => true,

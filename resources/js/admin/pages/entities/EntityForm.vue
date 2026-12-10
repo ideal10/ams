@@ -75,6 +75,16 @@ function onTenantChange() {
                 </div>
             </div>
 
+            <div class="mb-3">
+                <label for="subdomain" class="form-label">Subdominio</label>
+                <input type="text" id="subdomain" class="form-control" :class="{ 'is-invalid': form.errors.subdomain }" v-model="form.subdomain">
+                <p class="invalid-feedback">{{ form.errors.subdomain }}</p>
+                <p class="form-text">
+                    Un solo subdominio para Financiero y AMS. Con un tenant debe ser el del tenant (si se deja vacío, se
+                    toma del tenant).
+                </p>
+            </div>
+
             <div class="form-check form-switch mb-3">
                 <input class="form-check-input" type="checkbox" role="switch" id="is_active" v-model="form.is_active">
                 <label class="form-check-label" for="is_active">Activa</label>

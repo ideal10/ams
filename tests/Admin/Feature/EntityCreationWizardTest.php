@@ -52,14 +52,12 @@ class EntityCreationWizardTest extends TestCase
         return array_replace_recursive([
             'name' => 'Alcaldía de Cubarral',
             'slug' => 'cubarral',
+            'subdomain' => 'wizardcubarral',
             'code' => null,
             'parent_id' => null,
             'entity_level_id' => null,
             'tenant_mode' => 'new',
             'tenant_id' => null,
-            'new_tenant' => [
-                'domain' => 'wizardcubarral',
-            ],
             'is_active' => true,
             'is_office_enabled' => true,
             'is_counter_enabled' => true,
@@ -68,12 +66,15 @@ class EntityCreationWizardTest extends TestCase
         ], $overrides);
     }
 
-    public function test_the_wizard_page_gets_the_domain_suffix(): void
+    public function test_the_wizard_page_gets_the_ams_and_financiero_domains(): void
     {
+        config(['tenancy.subdomain_tenancy_domains' => ['webams.test'], 'services.financiero.host' => 'ideal-10.test']);
+
         $this->get(route('admin.entities.create'))
             ->assertInertia(fn ($page) => $page
                 ->component('entities/Create')
-                ->where('domainSuffix', parse_url(route('admin.entities.create'), PHP_URL_HOST))
+                ->where('domainSuffix', 'webams.test')
+                ->where('financieroDomain', 'ideal-10.test')
                 ->has('tenants')
             );
     }
@@ -91,6 +92,7 @@ class EntityCreationWizardTest extends TestCase
         $this->assertSame('Alcaldía de Cubarral', $tenant->name);
         $this->assertSame('Alcaldía de Cubarral', $tenant->run(fn () => EntitySetting::current()->entity), 'the tenant pipeline seeds the legal name');
         $this->assertSame(['wizardcubarral'], $tenant->domains()->pluck('domain')->all());
+        $this->assertSame('wizardcubarral', $entity->subdomain, 'the new tenant subdomain is the entity subdomain');
         $this->assertTrue($entity->is_office_enabled);
         $this->assertTrue($entity->is_counter_enabled);
         $this->assertTrue(Feature::for($entity)->active(OfficeModule::Treasury->featureName()));
@@ -101,11 +103,14 @@ class EntityCreationWizardTest extends TestCase
     {
         DB::table('domains')->insert(['domain' => 'tomado', 'tenant_id' => $this->tenantId(), 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => ['domain' => 'tomado']]))
-            ->assertSessionHasErrors(['new_tenant.domain']);
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => 'tomado']))
+            ->assertSessionHasErrors(['subdomain']);
 
-        $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => ['domain' => 'Con Espacios']]))
-            ->assertSessionHasErrors(['new_tenant.domain']);
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => 'con_guion_bajo']))
+            ->assertSessionHasErrors(['subdomain']);
+
+        $this->post(route('admin.entities.store'), $this->payload(['subdomain' => '']))
+            ->assertSessionHasErrors(['subdomain']);
 
         $this->assertSame(0, Entity::count());
         $this->assertSame(1, Tenant::count());
@@ -113,10 +118,10 @@ class EntityCreationWizardTest extends TestCase
 
     public function test_the_wizard_ignores_the_business_fields_that_belong_to_office(): void
     {
-        $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => [
-            'entity' => 'Municipio',
+        $this->post(route('admin.entities.store'), $this->payload([
+            'new_tenant' => ['entity' => 'Municipio', 'identification_number' => '800000000-1'],
             'identification_number' => '800000000-1',
-        ]]))->assertRedirect(route('admin.entities.index'));
+        ]))->assertRedirect(route('admin.entities.index'));
 
         $tenant = Entity::where('slug', 'cubarral')->sole()->tenant;
         $settings = $tenant->run(fn () => EntitySetting::current());
@@ -138,11 +143,15 @@ class EntityCreationWizardTest extends TestCase
     {
         $tenantId = $this->tenantId('Existente');
 
-        $this->post(route('admin.entities.store'), $this->payload(['tenant_mode' => 'existing', 'tenant_id' => $tenantId]))
+        DB::table('domains')->insert(['domain' => 'existente', 'tenant_id' => $tenantId, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_mode' => 'existing', 'tenant_id' => $tenantId, 'subdomain' => null]))
             ->assertRedirect(route('admin.entities.index'))
             ->assertSessionHas('admin.success', 'Entidad creada exitosamente');
 
-        $this->assertSame($tenantId, Entity::where('slug', 'cubarral')->sole()->tenant_id);
+        $entity = Entity::where('slug', 'cubarral')->sole();
+        $this->assertSame($tenantId, $entity->tenant_id);
+        $this->assertSame('existente', $entity->subdomain, 'the entity takes the tenant subdomain');
         $this->assertSame(1, Tenant::count());
     }
 
@@ -153,11 +162,14 @@ class EntityCreationWizardTest extends TestCase
 
         $this->post(route('admin.entities.store'), $this->payload([
             'tenant_mode' => 'none',
+            'subdomain' => null,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
         ]))->assertRedirect(route('admin.entities.index'));
 
-        $this->assertNull(Entity::where('slug', 'cubarral')->sole()->tenant_id);
+        $entity = Entity::where('slug', 'cubarral')->sole();
+        $this->assertNull($entity->tenant_id);
+        $this->assertNull($entity->subdomain);
         $this->assertSame(1, Tenant::count());
     }
 

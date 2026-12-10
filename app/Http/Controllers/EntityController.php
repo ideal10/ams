@@ -39,12 +39,14 @@ class EntityController extends Controller
     }
 
     /**
-     * The creation wizard. `domainSuffix` is the host tenant subdomains hang from.
+     * The creation wizard. `domainSuffix` is the host AMS subdomains hang from
+     * and `financieroDomain` the one Financiero subdomains hang from.
      */
-    public function create(Request $request): Response
+    public function create(): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
-            'domainSuffix' => $request->getHost(),
+            'domainSuffix' => Entity::amsBaseDomain(),
+            'financieroDomain' => config('services.financiero.host'),
             ...$this->formOptions(null),
         ]);
     }
@@ -60,7 +62,7 @@ class EntityController extends Controller
 
         DB::transaction(function () use ($request, $tenant): void {
             $entity = Entity::create([
-                ...$request->safe()->except(['modules', 'tenant_mode', 'new_tenant']),
+                ...$request->safe()->except(['modules', 'tenant_mode']),
                 'tenant_id' => $tenant?->id ?? $request->validated('tenant_id'),
             ]);
             $this->syncModules($entity, $request->validated('modules', $this->allModules()));
@@ -102,13 +104,14 @@ class EntityController extends Controller
     }
 
     /**
-     * Create the wizard's new tenant with its subdomain, named after the entity.
-     * The tenant pipeline seeds its `entity_settings` (legal name = this name).
+     * Create the wizard's new tenant, named after the entity, on the entity's
+     * subdomain. The tenant pipeline seeds its `entity_settings` (legal name =
+     * this name).
      */
     private function createTenant(StoreEntityRequest $request): Tenant
     {
         $tenant = Tenant::create(['name' => $request->validated('name')]);
-        $tenant->createDomain(['domain' => $request->validated('new_tenant.domain')]);
+        $tenant->createDomain(['domain' => $request->validated('subdomain')]);
 
         return $tenant;
     }

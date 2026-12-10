@@ -13,6 +13,7 @@ export type Entity = {
     entity_level_id: number | null;
     name: string;
     slug: string;
+    subdomain: string | null;
     code: string | null;
     is_active: boolean;
     is_office_enabled: boolean;

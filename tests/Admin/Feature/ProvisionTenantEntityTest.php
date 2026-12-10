@@ -81,6 +81,17 @@ class ProvisionTenantEntityTest extends TestCase
         $this->assertSame('alcaldia-de-granada', $this->tenant('Alcaldía de Granada')->provisionEntity()->slug);
     }
 
+    public function test_the_entity_takes_the_first_free_subdomain_label(): void
+    {
+        Entity::factory()->create(['subdomain' => 'tomado']);
+
+        $this->assertSame('cubarral', $this->tenant('Uno', ['cubarral', 'otro'])->provisionEntity()->subdomain);
+        $this->assertSame('acacias', $this->tenant('Dos', ['acacias.example.test'])->provisionEntity()->subdomain);
+        $this->assertNull($this->tenant('Tres', ['tomado'])->provisionEntity()->subdomain);
+        $this->assertNull($this->tenant('Cuatro', ['no_es_dns'])->provisionEntity()->subdomain);
+        $this->assertNull($this->tenant('Cinco')->provisionEntity()->subdomain);
+    }
+
     public function test_an_inactive_tenant_gets_an_inactive_entity(): void
     {
         $this->assertFalse($this->tenant('Inactiva', ['inactiva'], isActive: false)->provisionEntity()->is_active);

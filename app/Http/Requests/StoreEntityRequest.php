@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\OfficeModule;
 use App\Models\Entity;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -32,11 +33,24 @@ class StoreEntityRequest extends FormRequest
         return $this->entity() === null && $this->input('tenant_mode') === self::TENANT_MODE_NEW;
     }
 
+    /**
+     * The subdomain is normalised to lowercase. An entity with a tenant uses the
+     * tenant's subdomain, so a blank one is taken from the tenant's first domain.
+     */
     protected function prepareForValidation(): void
     {
         if ($this->entity() === null && in_array($this->input('tenant_mode'), [self::TENANT_MODE_NONE, self::TENANT_MODE_NEW], true)) {
             $this->merge(['tenant_id' => null]);
         }
+
+        $subdomain = is_string($this->input('subdomain')) ? Str::lower(trim($this->input('subdomain'))) : $this->input('subdomain');
+        $tenantId = $this->input('tenant_id');
+
+        if (blank($subdomain) && is_string($tenantId) && $tenantId !== '') {
+            $subdomain = Entity::tenantSubdomains($tenantId)[0] ?? null;
+        }
+
+        $this->merge(['subdomain' => blank($subdomain) ? null : $subdomain]);
     }
 
     /**
@@ -47,6 +61,7 @@ class StoreEntityRequest extends FormRequest
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255', 'alpha_dash:ascii', 'lowercase', Rule::unique('entities', 'slug')->ignore($this->entity())],
+            'subdomain' => $this->baseSubdomainRules(),
             'code' => ['nullable', 'string', 'max:255'],
             'parent_id' => ['nullable', 'string', Rule::exists('entities', 'id')],
             'entity_level_id' => ['nullable', 'integer', Rule::exists('entity_levels', 'id')],
@@ -72,22 +87,29 @@ class StoreEntityRequest extends FormRequest
     }
 
     /**
-     * Rules for the tenant the creation wizard can create alongside the entity:
-     * only its subdomain, since the tenant takes the entity's name. Business data
-     * (legal name, NIT, contact details) is entered by the entity's staff in
-     * Office; the tenant pipeline seeds `entity_settings` with the name.
+     * Rules for the tenant the creation wizard can create alongside the entity.
+     * The tenant takes the entity's name, and its domain is the entity's
+     * subdomain. Business data (legal name, NIT, contact details) is entered by
+     * the entity's staff in Office; the tenant pipeline seeds `entity_settings`.
      *
      * @return array<string, mixed>
      */
     private function newTenantRules(): array
     {
-        $onlyForNewTenant = 'exclude_unless:tenant_mode,'.self::TENANT_MODE_NEW;
-
         return [
             'tenant_mode' => ['sometimes', Rule::in([self::TENANT_MODE_NONE, self::TENANT_MODE_EXISTING, self::TENANT_MODE_NEW])],
-            'new_tenant' => [$onlyForNewTenant, 'required', 'array'],
-            'new_tenant.domain' => [$onlyForNewTenant, 'required', 'string', 'max:63', 'alpha_dash:ascii', 'lowercase', Rule::unique('domains', 'domain')],
+            'subdomain' => $this->input('tenant_mode') === self::TENANT_MODE_NEW
+                ? [...$this->baseSubdomainRules(), 'required', Rule::unique('domains', 'domain')]
+                : $this->baseSubdomainRules(),
         ];
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function baseSubdomainRules(): array
+    {
+        return ['nullable', 'string', 'max:63', 'regex:'.Entity::SUBDOMAIN_PATTERN, Rule::unique('entities', 'subdomain')->ignore($this->entity())];
     }
 
     /**
@@ -96,7 +118,17 @@ class StoreEntityRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'new_tenant.domain' => 'subdominio',
+            'subdomain' => 'subdominio',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'subdomain.regex' => 'El subdominio solo admite minúsculas, números y guiones internos.',
         ];
     }
 
@@ -115,6 +147,23 @@ class StoreEntityRequest extends FormRequest
                     if ($this->boolean($portal)) {
                         $validator->errors()->add($portal, 'Un portal solo puede habilitarse si la entidad tiene un tenant.');
                     }
+                }
+            },
+            function (Validator $validator): void {
+                $tenantId = $this->input('tenant_id');
+
+                if (! is_string($tenantId) || $tenantId === '' || $validator->errors()->hasAny(['tenant_id', 'subdomain'])) {
+                    return;
+                }
+
+                // A tenant without a usable domain leaves the entity without a subdomain.
+                $tenantSubdomains = Entity::tenantSubdomains($tenantId);
+                $subdomain = $this->input('subdomain');
+
+                if ($tenantSubdomains === [] && $subdomain !== null) {
+                    $validator->errors()->add('subdomain', 'El tenant no tiene un dominio que coincida con este subdominio.');
+                } elseif ($tenantSubdomains !== [] && ! in_array($subdomain, $tenantSubdomains, true)) {
+                    $validator->errors()->add('subdomain', 'Con un tenant, el subdominio debe ser el del tenant: '.implode(', ', $tenantSubdomains).'.');
                 }
             },
             function (Validator $validator): void {

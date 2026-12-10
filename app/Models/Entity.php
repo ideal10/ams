@@ -15,7 +15,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Stancl\Tenancy\Database\Concerns\CentralConnection;
+use Stancl\Tenancy\Database\Models\Domain;
 
 /**
  * An organization served by the IDEAL.10 ecosystem: a township or one of its
@@ -28,6 +30,7 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property int|null $entity_level_id
  * @property string $name Display name used in directories, Admin lists and search.
  * @property string $slug
+ * @property string|null $subdomain DNS label shared by its Financiero host and, with a tenant, its AMS host.
  * @property string|null $code
  * @property bool $is_active
  * @property bool $is_office_enabled
@@ -41,12 +44,16 @@ class Entity extends Model
 {
     use AuditsChanges, CentralConnection, HasFactory, HasUlids;
 
+    /** A lowercase DNS label: letters, digits and inner hyphens, at most 63 characters. */
+    public const SUBDOMAIN_PATTERN = '/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/';
+
     protected $fillable = [
         'tenant_id',
         'parent_id',
         'entity_level_id',
         'name',
         'slug',
+        'subdomain',
         'code',
         'is_active',
         'is_office_enabled',
@@ -144,6 +151,39 @@ class Entity extends Model
 
             return mb_strtoupper(mb_substr($words->get(0, ''), 0, 1).mb_substr($words->get(1, ''), 0, 1)) ?: '?';
         });
+    }
+
+    /**
+     * The subdomain a tenant domain stands for: its first label, when that is a
+     * valid DNS label. Tenant domains are stored as bare labels ("cubarral") or
+     * as full hosts ("cubarral.webams.co").
+     */
+    public static function subdomainFromDomain(?string $domain): ?string
+    {
+        $label = Str::lower(Str::before((string) $domain, '.'));
+
+        return preg_match(self::SUBDOMAIN_PATTERN, $label) ? $label : null;
+    }
+
+    /**
+     * The domain AMS subdomains hang from: the first domain that resolves
+     * tenants by subdomain (`webams.co` in production).
+     */
+    public static function amsBaseDomain(): ?string
+    {
+        return collect(config('tenancy.subdomain_tenancy_domains') ?? config('tenancy.central_domains', []))->first();
+    }
+
+    /**
+     * Subdomains of the tenant's domains; an entity with that tenant must use one.
+     *
+     * @return list<string>
+     */
+    public static function tenantSubdomains(string $tenantId): array
+    {
+        return Domain::query()->where('tenant_id', $tenantId)->orderBy('id')->pluck('domain')
+            ->map(fn (string $domain): ?string => self::subdomainFromDomain($domain))
+            ->filter()->unique()->values()->all();
     }
 
     /**
