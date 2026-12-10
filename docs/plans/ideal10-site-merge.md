@@ -1,6 +1,6 @@
 # Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
 
-## Status (2026-12-07)
+## Status (2026-12-10)
 
 | Phase | State | Commits |
 |---|---|---|
@@ -10,8 +10,8 @@
 | 3 Frontend foundation | Done (scope below) | `4879ee7c`, `8fb72516` |
 | 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
 | R Restack | Done 2026-12-06; visual suite verified 2026-12-07 (`ams.spec.ts` 255/255 on three viewports, `site.spec.ts` 24/24, 24 AMS baselines refreshed in `805743b7`; `ideal10.spec.ts` not run): rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `git log --grep` "merge the site directory entities", "follow the Office rename", "delete the unrouted Welcome" |
-| R2 Restack on tenant-settings | Pending: tenant-settings is now implemented (steps 2-8 pushed); waiting on the user's rollout decisions. Procedure and conflict areas in the handoff note | `docs/plans/ideal10-site-merge-handoff.md` |
-| 5-7 | Not started; replanned 2026-12-05 for the unified entity model. Phase 5 parts not touching the tenant form, wizard or payment settings can start now | |
+| R2 Restack on tenant-settings | Done 2026-12-10 (local, not pushed): rebased onto the implemented tenant-settings (incl. its 2026-12-10 changes); the wizard keeps only the subdomain, `VisualSeeder` seeds `entity_settings`; then the 2026-12-10 user decisions (see "2026-12-10 decisions" below). `tests/Site` and `tests/Admin` green (after "fix(site): end tenancy before rendering the Site 404 page"); visual suite run, Admin tenant baselines refreshed, Office document-settings/persuasive-invoice/administration diffs from lower branches await the user (handoff note) | `git log --grep` "ask the creation wizard only", "letterhead into its entity settings", "one subdomain", "Site directory lists", "only when they run Financiero", "links from the subdomain" |
+| 5-7 | Not started; replanned 2026-12-05 for the unified entity model and refined by the 2026-12-10 decisions. Phase 5 can start | |
 
 Deviations from the plan as originally written:
 - Phase 2: models are in `app/Site/Models` (log name `site_content`); route/icon-dependent helpers (`publicData`, `publicHref`) were left out and belong in Phase 4. `admin_users` only gained `locale` (no email column). The importer reads the legacy SQLite file via `--source-db`, keeps row ids, rewrites `/storage/componentes/` to `/storage/product-modules/`. Old `audit_logs` are not imported.
@@ -21,7 +21,7 @@ Deviations from the plan as originally written:
 
 ## Order and stacking (2026-12-05)
 
-This branch is third in a four-branch stack: `main` → `feature/entity-portals` → `feature/tenant-settings` → **`feature/ideal10-site-merge`** → `feature/ideal10-oauth-sso`. It was rebased onto the `feature/tenant-settings` plan-only tip; tenant-settings has since been implemented and a second restack is pending. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`. Read it before changing anything about entities, tenants or Admin.
+This branch is third in a four-branch stack: `main` → `feature/entity-portals` → `feature/tenant-settings` → **`feature/ideal10-site-merge`** → `feature/ideal10-oauth-sso`. Since 2026-12-10 it sits on the implemented tenant-settings. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`. Read it before changing anything about entities, tenants or Admin.
 
 What that means here:
 - **Entities are unified.** ideal-10.com's entities and entity directory merge with AMS tenants and the Office/Counter portals into the central `entities` table that entity-portals creates. This branch no longer creates its own `entities` table and no longer treats the directory as unrelated to tenants.
@@ -33,8 +33,21 @@ What that means here:
 Done on 2026-12-06 (see the status table). How it landed:
 - The content migration moved to `2026_12_06_080000_create_site_content_tables` so it runs after entity-portals' `entities`; `entity_links` dropped its `logo` column (sub-entities are child entities now, with their own `branding.logo`). `App\Enums\EntityLinkKind` holds the kinds.
 - `App\Models\Entity` gained `client()`, `links()`, `logo_url` and `initials`. Its slug comes from the entity forms; the Site model's slug auto-generation was dropped with it.
-- The importer marks `*.ideal-10.com` links as `financiero` and other links as `website`. A sub-entity whose slug is taken by an entity under another parent gets the parent slug as a prefix; if that is taken too, it is reported and skipped.
+- The importer marked `*.ideal-10.com` links as `financiero` and other links as `website` (superseded on 2026-12-10, see below). A sub-entity whose slug is taken by an entity under another parent gets the parent slug as a prefix; if that is taken too, it is reported and skipped.
 - `VisualSeeder` now provisions the visual tenant's entity. The visual surfaces keep their `private`/`public` names so baselines did not move. The visual suite was run on 2026-12-07 and matches (see the status table).
+
+### Restack on the implemented tenant-settings (2026-12-10)
+- `git rebase --onto <tenant-settings tip> <old plan-only tip>`. Only `AppServiceProvider` conflicted (imports and morph aliases; resolved on tenant-settings' import order, not re-sorted).
+- The entity wizard's new-tenant step lost the business fields (legal name, department, NIT, slogan, address, email, website, phone); the tenant pipeline's `SeedEntitySettings` seeds `entity_settings` with the entity name as legal name, and business fields sent to the wizard are ignored (like the Admin tenant form). Its texts point to Office → Datos de la entidad for the document data, logo and signature.
+- `VisualSeeder` no longer writes the moved `tenants` columns: it writes the letterhead values into `entity_settings` inside `$tenant->run()`, drawing the same faker values in the same order and keeping the settings row out of the creation clock ticks, so seeded data, ULIDs and timestamps do not shift. `VisualSiteSeeder` and `site:import-legacy` never wrote them.
+- Nothing in this branch's Site or Admin code read the `tenant` shared prop, `useTenant` or the central `ElectronicPaymentSetting`, so no other follow-up was needed.
+
+### 2026-12-10 decisions (user)
+1. **One `entities.subdomain`** (nullable, unique DNS label, added in place in the site-content migration). It names both the entity's Financiero deployment and its AMS host. With a tenant it must be one of the tenant's domain labels (a blank one is taken from the tenant); the wizard's new-tenant subdomain is the entity subdomain. The migration backfills entities with a tenant from the tenant's first domain, and `Tenant::provisionEntity()` does the same for tenants created in Admin.
+2. **Links are built, not stored.** `Entity::financieroUrl()` = `{FINANCIERO_APP_SCHEME}://{subdomain}.{FINANCIERO_APP_HOST}` (+ a non-default `FINANCIERO_APP_PORT`); `counterUrl()` (`/`) and `officeUrl()` (`/office`) use the subdomain on the first `tenancy.subdomain_tenancy_domains` entry (or the tenant's own domain) with `APP_URL`'s scheme and port, and are null when the portal is not served. `EntityLinkKind` is now `website|other`; `entity_links` holds other systems only. The Admin entity edit page shows the built links (no Site page lists entities yet).
+3. **`entities.is_listed`** (default false; imported ideal-10 entities get true). `Entity::listed()` = active and listed; the Site directory (Phase 5) uses it. Editable in the entity form and the wizard.
+4. **Importer.** Legacy top-level entities have no link, so they still match by slug. A sub-entity whose link is a `*.ideal-10.com` host is an organization with its own Financiero: a child entity with that subdomain (matched by subdomain first, then by slug under the same parent; an existing entity without a parent is moved under it), with no stored link. Any other sub-entity link becomes a `website` (or `other`, for non-HTTP links) product link of the parent. Ambiguous rows (links on `ideal-10.com` itself, nested hosts, a subdomain or slug match elsewhere in the tree or with another subdomain) are reported and skipped; entities created because nothing matched are reported. A second run changes nothing.
+5. Admin redesign: no "Desvincular AMS" action; logo only (colour pickers deferred; the current Bootstrap form keeps its colour text inputs until Phase 5 replaces it); directory buttons "Pagos y consultas" (Counter) and "Acceso funcionarios" (Office); `clients` stay separate.
 
 Original steps:
 1. **Rebase.** `git rebase --onto <new tenant-settings tip> <old tenant-settings tip>`. Expect conflicts in:
@@ -132,13 +145,13 @@ Port from this commit, not the earlier snapshot. Notable state: frontend already
 - Adopt ideal-10 `AdminLayout` (sidebar, responsive drawer, user menu), `AdminNavigation` single source for sidebar+dashboard, Dashboard (section counts, recent changes, site-health, visits card), shared Admin components (Modal, DeleteModal, IconPicker, MarkdownEditor, ReorderArrows, PageHeader, Flash…), `ReordersRecords` trait.
 - New admin pages: Services, Clients, Product modules, Interest links, Support phones, Users (= `AdminUser`), Audit log, Profile.
 - **Entities (one page set, not two).** Merge ideal-10's Entities admin (name, slug, logo, client, sub-entities with links) with the entity-portals entity CRUD:
-  - **Directory:** name, slug, level, parent, branding/logo, client.
-  - **Products:** the `entity_links` rows.
-  - **AMS:** attach or create a tenant, its domains, the Office/Counter toggles and the Pennant modules.
+  - **Directory:** name, slug, subdomain, level, parent, logo (no colour pickers; decided 2026-12-10), client, `is_listed`.
+  - **Products:** the `entity_links` rows, for other systems only (website, other). Financiero, Counter and Office links are built from the subdomain (`financieroUrl()`, `counterUrl()`, `officeUrl()`) and shown read-only.
+  - **AMS:** attach or create a tenant, its domains, the Office/Counter toggles and the Pennant modules. With a tenant, the subdomain is the tenant's. No "Desvincular AMS" action (decided 2026-12-10).
   - **Integrations side panel:** payment and Financiero-bridge status, linking to those pages.
   - There is no separate Tenants nav item, and no business fields: legal name, NIT, contact and bank details are edited by entity staff in Office (tenant-settings).
-- **Entity directory** (ideal-10's, read-only): the tree of entities, each with links to its Office, Counter and products.
-- **Site directory page** (`/entidades`): see Assumptions.
+- **Entity directory** (ideal-10's, read-only): the tree of entities, each with links to its Office, Counter, Financiero and products.
+- **Site directory page** (`/entidades`): `Entity::listed()` (active and `is_listed`), each with buttons "Pagos y consultas" (Counter) and "Acceso funcionarios" (Office), plus its Financiero and product links, all built as above.
 - **Re-home** the remaining AMS admin features into the new layout: Electronic payment settings (the tenant-scoped controller from tenant-settings, index aggregated across tenants) and the Financiero bridge (tokens stay in central `tenants.data`). Keep their controllers, requests and tests; only layout and styles change.
 - Auth: single `admin` guard/`AdminUser` (username login). Delete `Welcome.vue`/`WelcomeController`/`admin.welcome` and its tests (replaced by the Site and Admin directories, see assumptions); point `Authenticate::redirectUsing` for `admin*` unchanged. Replace ideal-10's `auth` with `auth:admin`. Authorization stays "any admin = full access", matching both apps today (no Spatie permission in Admin); note as a known limitation.
 - `AdminSeeder`/`CreateAdminUser` unified with ideal-10's `app:create-admin-user`.
