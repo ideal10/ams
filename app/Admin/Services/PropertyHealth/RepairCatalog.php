@@ -2,15 +2,20 @@
 
 namespace App\Admin\Services\PropertyHealth;
 
+use App\Admin\Services\PropertyHealth\Repairs\AlignTimestamp;
 use App\Admin\Services\PropertyHealth\Repairs\CleanRegistrationNumber;
 use App\Admin\Services\PropertyHealth\Repairs\CorrectText;
 use App\Admin\Services\PropertyHealth\Repairs\EditOwnerFields;
+use App\Admin\Services\PropertyHealth\Repairs\KeepNewestRecord;
 use App\Admin\Services\PropertyHealth\Repairs\RecountOwnerTotal;
 use App\Admin\Services\PropertyHealth\Repairs\RenumberOwnerOrder;
 use App\Admin\Services\PropertyHealth\Repairs\RestoreProperty;
 use App\Admin\Services\PropertyHealth\Repairs\SetMainOwner;
 use App\Admin\Services\PropertyHealth\Repairs\SetOwnerType;
 use App\Admin\Services\PropertyHealth\Repairs\SetPropertyType;
+use App\Admin\Services\PropertyHealth\Repairs\SetTimestamp;
+use App\Admin\Services\PropertyHealth\Repairs\ShiftTimestamps;
+use App\Admin\Services\PropertyHealth\Repairs\SnapBusinessDate;
 
 /**
  * Which repairs each check offers. A check that is not listed has none: its
@@ -32,6 +37,11 @@ class RepairCatalog
             new SetPropertyType,
             new CleanRegistrationNumber,
             new RestoreProperty,
+            new KeepNewestRecord,
+            new ShiftTimestamps,
+            new SetTimestamp,
+            new SnapBusinessDate,
+            ...array_map(fn (string $column) => new AlignTimestamp($column), array_keys(AlignTimestamp::COLUMNS)),
             ...array_map(fn (string $mode) => new CorrectText($mode), array_keys(CorrectText::MODES)),
         ];
 
@@ -64,6 +74,12 @@ class RepairCatalog
             'records.bad-property-type' => ['records.set-property-type'],
             'properties.registration-format' => ['properties.clean-registration'],
             'properties.soft-deleted' => ['properties.restore'],
+            'records.multiple-versions' => ['records.keep-newest'],
+            'timestamps.updated-before-created' => ['timestamps.align-updated', 'timestamps.shift', 'timestamps.set-value'],
+            'timestamps.deleted-before-created' => ['timestamps.align-deleted', 'timestamps.shift', 'timestamps.set-value'],
+            'timestamps.future' => ['timestamps.shift', 'timestamps.set-value'],
+            'timestamps.business-date-not-midnight' => ['timestamps.snap-business-date', 'timestamps.shift', 'timestamps.set-value'],
+            'timestamps.era-boundary' => ['timestamps.shift', 'timestamps.set-value'],
             'text.invalid-utf8' => $text,
             'text.mojibake' => $text,
             'text.whitespace' => $text,

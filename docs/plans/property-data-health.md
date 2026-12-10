@@ -7,7 +7,7 @@
 | 1. Foundation (migration, `RowWriter`, `RepairRunner`, `RevertRunner`, gate, history, overview shell) | Done on `feat/property-data-health` (commit `992fa1c`) |
 | 2. Read-only scan and findings UI for all categories | Done on `feat/property-data-health` |
 | 3. Simple fixes (owner main/order/total/type, text cleanup, property type, trims, restore) | Done on `feat/property-data-health` |
-| 4. Record version dedupe and timestamp corrections | Pending |
+| 4. Record version dedupe and timestamp corrections | Done on `feat/property-data-health` |
 | 5. Merge wizard, property inspector, hard-delete of empty/soft-deleted properties | Pending |
 
 Deviations from the plan as first written (the text below is kept as approved):
@@ -17,6 +17,7 @@ Deviations from the plan as first written (the text below is kept as approved):
 - **Checks are data-driven, not one class each.** `SqlCheck` (one query) and `TextScanCheck` (reads values in PHP) are configured in `Checks/{Property,Record,Owner,Text,Timestamp,Integrity}Checks.php`; `CheckRegistry` lists them. 26 checks ship in M2.
 - **Dismissals (M3).** A dismissal hides a finding by check and subject id, with the reason, admin and a fingerprint of the evidence; the dismissed list flags `changed_since` when the row has changed, instead of silently re-showing it. Restoring is one click. Text findings are identified as `{row id}:{column}`.
 - **Repairs shipped in M3:** `owners.set-main`, `owners.renumber-order`, `owners.recount-total`, `owners.set-type`, `owners.edit-fields`, `records.set-property-type`, `properties.clean-registration`, `properties.restore`, and four text modes (`text.clean`, `text.decode-mojibake`, `text.convert-latin1`, `text.set-value`). `RepairCatalog::offers()` maps each check to its repairs; checks without repairs can only be reviewed or dismissed. Review is a panel under the finding: options (none pre-selected), preview, reason and typed token.
+- **Repairs shipped in M4:** `records.keep-newest` (moves assessments, carries paid/settled state, soft-deletes the other versions), `timestamps.shift`, `timestamps.set-value`, `timestamps.snap-business-date`, `timestamps.align-updated`, `timestamps.align-deleted`. An owner's `created_at` is a business date, so a shift or typed value that changes its day or leaves midnight is refused. Fiscal-year edits are deliberately not offered (risky: assessments carry their own year). A soft-delete stamp is excluded from the confirmation token so a preview stays valid when applied later.
 - **Still deferred from M2:** two integrity checks: `years` JSON naming years with no record, and mutation effects pointing at missing rows.
 - **Case-sensitive enum check.** The tenant collation is case-insensitive, so `owners.invalid-type` compares with `BINARY`; a plain `NOT IN` missed `CC` in capitals, which the PHP enum rejects. Padded text is detected with `CHAR_LENGTH` for the same PAD SPACE reason.
 - Foundation tests live in `tests/Admin/Feature/PropertyHealth/` and assert admin Inertia pages with `component(..., false)`, because Inertia does not look in the admin pages path.

@@ -45,12 +45,30 @@ final class RepairPreview
                 $change['id'],
                 $change['operation'],
                 $change['before'] === null ? null : RowCodec::encode($change['before']),
-                $change['after'] === null ? null : RowCodec::encode($change['after']),
+                $change['after'] === null ? null : RowCodec::encode($this->withoutDeletionTime($change)),
             ],
             $this->changes,
         );
 
         return strtoupper(substr(hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR)), 0, 6));
+    }
+
+    /**
+     * A soft-delete stamps the current time, which differs between the preview
+     * and the apply, so that stamp must not count towards the token.
+     *
+     * @param  array{before: array<string, mixed>|null, after: array<string, mixed>|null}  $change
+     * @return array<string, mixed>
+     */
+    private function withoutDeletionTime(array $change): array
+    {
+        $after = $change['after'];
+
+        if (($change['before']['deleted_at'] ?? null) === null && ($after['deleted_at'] ?? null) !== null) {
+            $after['deleted_at'] = '(deleted now)';
+        }
+
+        return $after;
     }
 
     public function isEmpty(): bool
