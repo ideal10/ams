@@ -154,18 +154,20 @@ class CopyTenantSettingsTest extends TenantTestCase
         $this->assertContains('bank_account', $activities->first()->properties['copied']);
     }
 
-    public function test_inactive_tenants_are_skipped_unless_all_is_given(): void
+    public function test_inactive_tenants_are_copied_by_default(): void
     {
         $this->fillCentralTenant();
         $this->central()->table('tenants')->where('id', $this->tenant->id)->update(['is_active' => false]);
 
         $this->assertSame(0, $this->artisan('tenants:copy-settings')->run());
         tenancy()->initialize($this->tenant);
-        $this->assertNull(EntitySetting::current()->entity);
 
-        $this->assertSame(0, $this->artisan('tenants:copy-settings', ['--all' => true, '--tenant' => []])->run());
-        tenancy()->initialize($this->tenant);
-        $this->assertNotNull(EntitySetting::current()->entity);
+        $this->assertSame('Municipio de Prueba', EntitySetting::current()->entity);
+    }
+
+    public function test_the_all_option_no_longer_exists(): void
+    {
+        $this->assertFalse($this->app->make(CopyTenantSettings::class)->getDefinition()->hasOption('all'));
     }
 
     public function test_it_exits_with_failure_when_a_tenant_cannot_be_copied(): void

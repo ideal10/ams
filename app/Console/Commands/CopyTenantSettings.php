@@ -20,7 +20,8 @@ use Throwable;
  * ids, timestamps and soft deletes, which keeps the central audit history
  * pointing at the same rows. Values already set in the tenant are kept
  * unless --force is given, so the command can be re-run safely after staff
- * edit the settings.
+ * edit the settings. Inactive tenants are copied too, so reactivating one
+ * after the central columns are dropped never loses its settings.
  */
 class CopyTenantSettings extends Command
 {
@@ -45,19 +46,16 @@ class CopyTenantSettings extends Command
     ];
 
     protected $signature = 'tenants:copy-settings
-        {--tenant=* : Tenant IDs to copy (default: every active tenant)}
-        {--all : Include inactive tenants}
+        {--tenant=* : Tenant IDs to copy (default: every tenant, inactive included)}
         {--force : Overwrite values already set in the tenant}';
 
     protected $description = "Copy each tenant's central business settings and payment settings into its tenant database";
 
     public function handle(): int
     {
-        $tenants = match (true) {
-            $this->option('tenant') !== [] => Tenant::whereIn('id', $this->option('tenant'))->get(),
-            (bool) $this->option('all') => Tenant::all(),
-            default => Tenant::where('is_active', true)->get(),
-        };
+        $tenants = $this->option('tenant') !== []
+            ? Tenant::whereIn('id', $this->option('tenant'))->get()
+            : Tenant::all();
 
         $this->reportOrphanPaymentSettings();
 
