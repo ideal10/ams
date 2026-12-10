@@ -22,6 +22,7 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutationIssue;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Site\Models\SiteVisit;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionClass;
 use Symfony\Component\Finder\Finder;
@@ -58,6 +59,7 @@ class AuditCoverageTest extends TestCase
         Transaction::class => 'Append-only ledger written only by TreasuryLedger; a correction is a new reversal transaction, never an update.',
         TransactionLine::class => 'Insert-only lines of an append-only ledger transaction.',
         FinancieroServicePrincipal::class => 'Service identity minted by an artisan command and written with tenancy initialized, so its activity would land in a tenant database.',
+        SiteVisit::class => 'High volume and not staff-managed; only the visit itself is logged, not the model.',
     ];
 
     /**
