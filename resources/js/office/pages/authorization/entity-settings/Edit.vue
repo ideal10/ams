@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -20,9 +21,15 @@ type EntitySettings = {
     payroll_operator: string | null;
 };
 
-const props = defineProps<{ settings: EntitySettings }>();
+const props = defineProps<{
+    settings: EntitySettings;
+    logo: string | null;
+    signature: string | null;
+}>();
 
+// Files cannot be sent with PATCH, so the update is a POST spoofing the method.
 const form = useForm({
+    _method: 'patch',
     entity: props.settings.entity,
     department: props.settings.department,
     identification_type: props.settings.identification_type,
@@ -33,11 +40,26 @@ const form = useForm({
     website: props.settings.website,
     phone_number: props.settings.phone_number,
     bank_account: props.settings.bank_account,
+    logo_file: null as File | null,
+    signature_file: null as File | null,
 });
+
+const logoPreview = computed(() => form.logo_file ? URL.createObjectURL(form.logo_file) : null);
+const signaturePreview = computed(() => form.signature_file ? URL.createObjectURL(form.signature_file) : null);
+
+function submit() {
+    form.post(update().url, {
+        onSuccess: () => {
+            form.reset('logo_file', 'signature_file');
+            (document.getElementById('logo_file') as HTMLInputElement).value = '';
+            (document.getElementById('signature_file') as HTMLInputElement).value = '';
+        },
+    });
+}
 </script>
 
 <template>
-    <FormPage title="Datos de la entidad" :form="form" @submit="form.patch(update())">
+    <FormPage title="Datos de la entidad" :form="form" @submit="submit">
         <FormSection title="Identidad">
             <FormField id="entity" label="Nombre legal (se imprime en los documentos)" :error="form.errors.entity">
                 <TextInput id="entity" v-model="form.entity" :error="form.errors.entity"></TextInput>
@@ -77,6 +99,59 @@ const form = useForm({
             </FormField>
             <FormField id="payroll_operator" label="Operador de nómina (lo define Financiero)">
                 <TextInput id="payroll_operator" :model-value="settings.payroll_operator" disabled></TextInput>
+            </FormField>
+        </FormSection>
+
+        <FormSection title="Imágenes de los documentos PDF">
+            <FormField
+                id="logo_file"
+                label="Logo del membrete"
+                :error="form.errors.logo_file"
+                hint="PNG o JPG. Déjelo vacío para conservar el actual."
+            >
+                <input
+                    id="logo_file"
+                    type="file"
+                    class="form-control form-control-sm"
+                    :class="{ 'is-invalid': form.errors.logo_file }"
+                    accept="image/png,image/jpeg"
+                    @input="form.logo_file = ($event.target as HTMLInputElement).files?.[0] ?? null"
+                >
+                <div class="d-flex gap-3 mt-2">
+                    <figure v-if="logo" class="mb-0">
+                        <img class="img-thumbnail d-block" :src="logo" alt="Logo actual" width="160">
+                        <figcaption class="form-text">Actual</figcaption>
+                    </figure>
+                    <figure v-if="logoPreview" class="mb-0">
+                        <img class="img-thumbnail d-block" :src="logoPreview" alt="Logo nuevo" width="160">
+                        <figcaption class="form-text">Nuevo</figcaption>
+                    </figure>
+                </div>
+            </FormField>
+            <FormField
+                id="signature_file"
+                label="Firma"
+                :error="form.errors.signature_file"
+                hint="PNG o JPG. Déjelo vacío para conservar la actual."
+            >
+                <input
+                    id="signature_file"
+                    type="file"
+                    class="form-control form-control-sm"
+                    :class="{ 'is-invalid': form.errors.signature_file }"
+                    accept="image/png,image/jpeg"
+                    @input="form.signature_file = ($event.target as HTMLInputElement).files?.[0] ?? null"
+                >
+                <div class="d-flex gap-3 mt-2">
+                    <figure v-if="signature" class="mb-0">
+                        <img class="img-thumbnail d-block" :src="signature" alt="Firma actual" width="160">
+                        <figcaption class="form-text">Actual</figcaption>
+                    </figure>
+                    <figure v-if="signaturePreview" class="mb-0">
+                        <img class="img-thumbnail d-block" :src="signaturePreview" alt="Firma nueva" width="160">
+                        <figcaption class="form-text">Nueva</figcaption>
+                    </figure>
+                </div>
             </FormField>
         </FormSection>
     </FormPage>

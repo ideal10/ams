@@ -3,9 +3,12 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Authorization\Permission;
+use App\Office\Helpers\Treasury\TreasuryLogoHelper;
+use App\Office\Helpers\Treasury\TreasurySignatureHelper;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\OfficeUser;
 use Database\Factories\Office\Models\OfficeUserFactory;
+use Illuminate\Http\UploadedFile;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
@@ -50,7 +53,9 @@ class EntitySettingControllerTest extends TenantTestCase
                 ->component('authorization/entity-settings/Edit')
                 ->where('settings.entity', 'Municipio Actual')
                 ->where('settings.bank_account', '999')
-                ->where('settings.payroll_operator', 'siigo'));
+                ->where('settings.payroll_operator', 'siigo')
+                ->where('logo', null)
+                ->where('signature', null));
     }
 
     public function test_update_saves_into_the_single_settings_row(): void
@@ -123,6 +128,152 @@ class EntitySettingControllerTest extends TenantTestCase
         $this->assertSame('settings', $activity->log_name);
         $this->assertSame($this->user->getKey(), $activity->causer_id);
         $this->assertSame('555', $activity->attribute_changes['attributes']['bank_account']);
+    }
+
+    private function storedLogo(): ?string
+    {
+        return TreasuryLogoHelper::base64ForTenant();
+    }
+
+    private function storedSignature(): ?string
+    {
+        return TreasurySignatureHelper::base64ForTenant();
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function upload(array $overrides): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload($overrides))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_update_stores_the_logo_where_the_pdf_helper_reads_it(): void
+    {
+        $this->assertNull($this->storedLogo());
+
+        $this->upload(['logo_file' => UploadedFile::fake()->image('logo.png')]);
+
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedLogo());
+        $this->assertNull($this->storedSignature());
+    }
+
+    public function test_update_stores_the_signature_where_the_pdf_helper_reads_it(): void
+    {
+        $this->assertNull($this->storedSignature());
+
+        $this->upload(['signature_file' => UploadedFile::fake()->image('signature.png')]);
+
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedSignature());
+    }
+
+    public function test_logo_and_signature_are_stored_independently(): void
+    {
+        $this->upload([
+            'logo_file' => UploadedFile::fake()->image('logo.png'),
+            'signature_file' => UploadedFile::fake()->image('signature.jpg'),
+        ]);
+        $signature = $this->storedSignature();
+
+        $this->upload(['logo_file' => UploadedFile::fake()->image('new-logo.jpg')]);
+
+        $this->assertStringStartsWith('data:image/jpeg;base64,', (string) $this->storedLogo());
+        $this->assertSame($signature, $this->storedSignature());
+    }
+
+    public function test_uploading_a_new_signature_replaces_the_previous_one(): void
+    {
+        $this->upload(['signature_file' => UploadedFile::fake()->image('first.png')]);
+        $this->upload(['signature_file' => UploadedFile::fake()->image('second.jpg')]);
+
+        $this->assertStringStartsWith('data:image/jpeg;base64,', (string) $this->storedSignature());
+        $this->assertFileDoesNotExist(storage_path('app/private/signature.png'));
+    }
+
+    public function test_updating_without_a_file_keeps_the_existing_images(): void
+    {
+        $this->upload([
+            'logo_file' => UploadedFile::fake()->image('logo.png'),
+            'signature_file' => UploadedFile::fake()->image('signature.png'),
+        ]);
+        $logo = $this->storedLogo();
+        $signature = $this->storedSignature();
+
+        $this->upload(['slogan' => 'Otro lema']);
+
+        $this->assertSame($logo, $this->storedLogo());
+        $this->assertSame($signature, $this->storedSignature());
+    }
+
+    public function test_non_image_uploads_are_rejected(): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload([
+                'logo_file' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'),
+                'signature_file' => UploadedFile::fake()->create('signature.pdf', 10, 'application/pdf'),
+            ]))
+            ->assertSessionHasErrors(['logo_file', 'signature_file']);
+
+        $this->assertNull($this->storedLogo());
+        $this->assertNull($this->storedSignature());
+    }
+
+    public function test_edit_page_exposes_the_current_images(): void
+    {
+        $this->upload(['signature_file' => UploadedFile::fake()->image('signature.png')]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.authorization.entity_settings.edit'))
+            ->assertInertia(fn ($page) => $page
+                ->where('signature', $this->storedSignature())
+                ->where('logo', null));
+    }
+
+    /**
+     * PHP never populates $_FILES for a real PUT/PATCH request body, only
+     * POST, so the page submits updates as POST with a spoofed `_method`
+     * field. Exercise that exact shape rather than the `patch()` test helper,
+     * which builds the request object directly and would mask the limitation.
+     */
+    public function test_update_via_method_spoofed_post_stores_the_logo(): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->post(route('office.authorization.entity_settings.update'), $this->payload([
+                '_method' => 'patch',
+                'logo_file' => UploadedFile::fake()->image('logo.png'),
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedLogo());
+    }
+
+    public function test_an_image_upload_is_audited_for_staff_in_the_settings_log(): void
+    {
+        $this->upload(['logo_file' => UploadedFile::fake()->image('logo.png')]);
+
+        $activity = Activity::query()->where('subject_type', 'entity_setting')->whereNotNull('properties->images_replaced')->latest('id')->firstOrFail();
+
+        $this->assertSame('settings', $activity->log_name);
+        $this->assertSame('updated', $activity->event);
+        $this->assertSame($this->user->getKey(), $activity->causer_id);
+        $this->assertSame(['logo'], $activity->properties['images_replaced']);
+    }
+
+    public function test_viewers_cannot_upload_images(): void
+    {
+        $viewer = OfficeUserFactory::new()->withPermissions(Permission::EntitySettingsView)->create();
+
+        $this->actingAs($viewer, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload([
+                'logo_file' => UploadedFile::fake()->image('logo.png'),
+            ]))
+            ->assertForbidden();
+
+        $this->assertNull($this->storedLogo());
     }
 
     public function test_it_needs_the_entity_settings_permissions(): void

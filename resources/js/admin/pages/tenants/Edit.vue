@@ -8,29 +8,24 @@ import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
 import { update } from '@/actions/App/Http/Controllers/TenantController';
 import tenantsRoutes from '@/routes/admin/tenants';
 
-const { tenant, databaseCredentials, logo, signature } = defineProps<{
+const { tenant, databaseCredentials } = defineProps<{
     tenant: Tenant,
-    databaseCredentials: DatabaseCredentials,
-    logo: string | null,
-    signature: string | null
+    databaseCredentials: DatabaseCredentials
 }>();
 
-// PHP never populates $_FILES for PUT/PATCH requests, only POST, so a real
-// PUT with the logo/signature file would silently drop it. Spoof the method
-// instead: POST with `_method` so Laravel still routes it as an update.
-const form = useForm({ ...tenant, _method: 'put' });
+const form = useForm({ ...tenant });
 </script>
 
 <template>
     <Layout :title="`Edit Tenant: '${tenant.name}' (${tenant.id})`">
         <template #actions>
             <ActionButtons create-route="admin.tenants.create" :create-href="tenantsRoutes.create().url" :back-href="tenantsRoutes.index().url"
-                enable-submit @submit="form.post(update.url(tenant))"
+                enable-submit @submit="form.put(update.url(tenant))"
                 disable-new-window
                 disable-duplicate-window
             ></ActionButtons>
         </template>
 
-        <Form :form :database-credentials :logo :signature></Form>
+        <Form :form :database-credentials></Form>
     </Layout>
 </template>

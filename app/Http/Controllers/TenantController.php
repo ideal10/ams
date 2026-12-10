@@ -5,11 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTenantRequest;
 use App\Http\Requests\UpdateTenantRequest;
 use App\Models\Tenant;
-use App\Office\Helpers\Treasury\TreasuryLogoHelper;
-use App\Office\Helpers\Treasury\TreasurySignatureHelper;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,7 +36,7 @@ class TenantController extends Controller
 
     public function store(StoreTenantRequest $request): RedirectResponse
     {
-        $data = $request->safe()->except(['domains', 'image_file', 'signature_file']);
+        $data = $request->safe()->except(['domains']);
 
         foreach ($data as $k => $v) {
             if (empty($k)) {
@@ -56,8 +52,6 @@ class TenantController extends Controller
 
         $tenant->provisionEntity();
 
-        $this->storeUploadedImages($request, $tenant);
-
         return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant creado exitosamente']);
     }
 
@@ -71,14 +65,12 @@ class TenantController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
             'tenant' => $tenant->load('domains'),
             'databaseCredentials' => $database_credentials,
-            'logo' => $tenant->run(fn (): ?string => TreasuryLogoHelper::base64ForTenant()),
-            'signature' => $tenant->run(fn (): ?string => TreasurySignatureHelper::base64ForTenant()),
         ]);
     }
 
     public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
     {
-        $data = $request->safe()->except(['domains', 'image_file', 'signature_file']);
+        $data = $request->safe()->except(['domains']);
 
         foreach ($data as $k => $v) {
             if (empty($k)) {
@@ -89,8 +81,6 @@ class TenantController extends Controller
         $tenant->update($data);
 
         $tenant->domains()->upsert($request->validated('domains'), ['domain']);
-
-        $this->storeUploadedImages($request, $tenant);
 
         return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant actualizado exitosamente']);
     }
@@ -103,34 +93,5 @@ class TenantController extends Controller
         return back()->with([
             'admin.success' => 'Tenant eliminado exitosamente',
         ]);
-    }
-
-    /**
-     * Save the optional logo (`image_file`) and signature (`signature_file`) uploads.
-     */
-    private function storeUploadedImages(StoreTenantRequest|UpdateTenantRequest $request, Tenant $tenant): void
-    {
-        foreach (['image_file' => 'logo', 'signature_file' => 'signature'] as $field => $name) {
-            if ($request->hasFile($field)) {
-                $this->storeImage($tenant, $request->file($field), $name);
-            }
-        }
-    }
-
-    /**
-     * Store the image where TreasuryLogoHelper / TreasurySignatureHelper read it:
-     * the tenant's `private/{name}.{png|jpg}` on its local disk. Replaces any previous one.
-     */
-    private function storeImage(Tenant $tenant, UploadedFile $file, string $name): void
-    {
-        $tenant->run(function () use ($file, $name): void {
-            $disk = Storage::disk('local');
-
-            foreach (['png', 'jpg', 'jpeg'] as $extension) {
-                $disk->delete("private/{$name}.{$extension}");
-            }
-
-            $disk->putFileAs('private', $file, "{$name}.".$file->guessExtension());
-        });
     }
 }

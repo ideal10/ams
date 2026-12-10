@@ -13,14 +13,13 @@ class StoreTenantRequest extends FormRequest
 
     /**
      * Only what Admin owns. The entity's legal name, tax identification and
-     * contact details are edited by its staff in Office (`entity_settings`).
+     * contact details are edited by its staff in Office (`entity_settings`),
+     * and so are the PDF letterhead logo and signature images.
      */
     public function rules(): array
     {
         return [
             'name' => 'required|string',
-            'image_file' => 'nullable|file|mimes:png,jpg,jpeg',
-            'signature_file' => 'nullable|file|mimes:png,jpg,jpeg',
 
             'domains' => 'array',
 
