@@ -10,14 +10,6 @@ type TenantMode = 'none' | 'existing' | 'new';
 
 type NewTenant = {
     domain: string;
-    entity: string;
-    department: string;
-    identification_number: string;
-    slogan: string;
-    address: string;
-    email: string;
-    website: string;
-    phone_number: string | null;
 };
 
 type StepKey = 'intro' | 'identity' | 'hierarchy' | 'tenant' | 'portals' | 'branding' | 'review';
@@ -29,14 +21,6 @@ const form = useForm<Entity & { modules: string[]; tenant_mode: TenantMode; new_
     tenant_id: null,
     new_tenant: {
         domain: '',
-        entity: 'Municipio',
-        department: '',
-        identification_number: '',
-        slogan: '',
-        address: '',
-        email: '',
-        website: '',
-        phone_number: null,
     },
     parent_id: null,
     entity_level_id: null,
@@ -119,13 +103,7 @@ const hasTenant = computed(() => form.tenant_mode === 'new' || (form.tenant_mode
 
 const slugIsValid = computed(() => /^[a-z0-9_-]+$/.test(form.slug));
 
-const newTenantIsComplete = computed(() => {
-    const tenant = form.new_tenant;
-
-    return /^[a-z0-9_-]+$/.test(tenant.domain)
-        && [tenant.entity, tenant.department, tenant.identification_number, tenant.slogan, tenant.address, tenant.email, tenant.website]
-            .every((value) => value.trim() !== '');
-});
+const newTenantIsComplete = computed(() => /^[a-z0-9_-]+$/.test(form.new_tenant.domain));
 
 const canAdvance = computed(() => {
     switch (current.value) {
@@ -190,6 +168,7 @@ const plannedActions = computed(() => {
     if (form.tenant_mode === 'new') {
         actions.push(`Crear el tenant «${form.name}» con el dominio ${tenantHost.value}.`);
         actions.push('Crear la base de datos del tenant y ejecutar sus migraciones. En producción este paso corre en la cola y puede tardar unos minutos.');
+        actions.push(`Guardar en el tenant los datos de la entidad, con «${form.name}» como nombre legal.`);
     }
 
     actions.push(`Crear la entidad «${form.name}» (${form.slug})${selectedParent.value ? ` dentro de ${selectedParent.value}` : ''}.`);
@@ -259,7 +238,8 @@ const plannedActions = computed(() => {
 
                     <p class="form-text">
                         Nada se guarda hasta confirmar en el último paso. Todo se puede cambiar después: la entidad en
-                        <strong>Entidades → Editar</strong> y el tenant en <strong>Tenants → Editar</strong>.
+                        <strong>Entidades → Editar</strong>, el tenant en <strong>Tenants → Editar</strong> y los datos
+                        de los documentos en <strong>Office → Datos de la entidad</strong>.
                     </p>
                 </section>
 
@@ -392,62 +372,10 @@ const plannedActions = computed(() => {
                             </p>
                         </div>
 
-                        <p class="text-body-secondary">
-                            Estos datos aparecen en los documentos que AMS genera (facturas, paz y salvos). El tenant toma
-                            el nombre de la entidad.
-                        </p>
-
-                        <div class="mb-3 row">
-                            <div class="col">
-                                <label for="new_tenant_entity" class="form-label">Tipo de entidad</label>
-                                <input type="text" id="new_tenant_entity" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.entity'] }" placeholder="Municipio" required v-model="form.new_tenant.entity">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.entity'] }}</p>
-                            </div>
-                            <div class="col">
-                                <label for="new_tenant_department" class="form-label">Departamento</label>
-                                <input type="text" id="new_tenant_department" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.department'] }" placeholder="Meta" required v-model="form.new_tenant.department">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.department'] }}</p>
-                            </div>
-                            <div class="col">
-                                <label for="new_tenant_identification_number" class="form-label">NIT</label>
-                                <input type="text" id="new_tenant_identification_number" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.identification_number'] }" placeholder="800000000-1" required v-model="form.new_tenant.identification_number">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.identification_number'] }}</p>
-                            </div>
-                        </div>
-
-                        <div class="mb-3 row">
-                            <div class="col">
-                                <label for="new_tenant_slogan" class="form-label">Lema</label>
-                                <input type="text" id="new_tenant_slogan" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.slogan'] }" required v-model="form.new_tenant.slogan">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.slogan'] }}</p>
-                            </div>
-                            <div class="col">
-                                <label for="new_tenant_address" class="form-label">Dirección</label>
-                                <input type="text" id="new_tenant_address" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.address'] }" required v-model="form.new_tenant.address">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.address'] }}</p>
-                            </div>
-                        </div>
-
-                        <div class="mb-3 row">
-                            <div class="col">
-                                <label for="new_tenant_email" class="form-label">Correo</label>
-                                <input type="email" id="new_tenant_email" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.email'] }" required v-model="form.new_tenant.email">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.email'] }}</p>
-                            </div>
-                            <div class="col">
-                                <label for="new_tenant_website" class="form-label">Sitio web</label>
-                                <input type="url" id="new_tenant_website" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.website'] }" placeholder="https://" required v-model="form.new_tenant.website">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.website'] }}</p>
-                            </div>
-                            <div class="col">
-                                <label for="new_tenant_phone_number" class="form-label">Teléfono <span class="text-body-secondary">(opcional)</span></label>
-                                <input type="text" id="new_tenant_phone_number" class="form-control" :class="{ 'is-invalid': form.errors['new_tenant.phone_number'] }" v-model="form.new_tenant.phone_number">
-                                <p class="invalid-feedback">{{ form.errors['new_tenant.phone_number'] }}</p>
-                            </div>
-                        </div>
-
                         <p class="form-text">
-                            El logo y la firma de los documentos se suben después, en <strong>Tenants → Editar</strong>.
+                            El tenant toma el nombre de la entidad. Los datos que aparecen en los documentos (nombre
+                            legal, NIT, contacto, logo y firma) los completan los funcionarios de la entidad en
+                            <strong>Office → Datos de la entidad</strong>.
                         </p>
                     </div>
                 </section>
@@ -543,7 +471,7 @@ const plannedActions = computed(() => {
 
                     <h4 class="h5 mt-4">Después</h4>
                     <ul>
-                        <li v-if="form.tenant_mode === 'new'">Subir el logo y la firma del tenant en <strong>Tenants → Editar</strong>.</li>
+                        <li v-if="form.tenant_mode === 'new'">Pedir a la entidad que complete sus datos, el logo y la firma de los documentos en <strong>Office → Datos de la entidad</strong>.</li>
                         <li v-if="hasTenant">Crear los usuarios de Office de la entidad.</li>
                         <li v-if="hasTenant">Si la entidad trabajaba en Financiero, migrar sus datos con los comandos <code>dfu:</code>.</li>
                         <li>Revisar la entidad en el directorio de la página de inicio.</li>

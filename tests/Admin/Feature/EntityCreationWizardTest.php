@@ -6,6 +6,7 @@ use App\Enums\OfficeModule;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\Tenant;
+use App\Office\Models\EntitySetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,14 +59,6 @@ class EntityCreationWizardTest extends TestCase
             'tenant_id' => null,
             'new_tenant' => [
                 'domain' => 'wizardcubarral',
-                'entity' => 'Municipio',
-                'department' => 'Meta',
-                'identification_number' => '800000000-1',
-                'slogan' => 'Cubarral avanza',
-                'address' => 'Calle 1',
-                'email' => 'alcaldia@example.test',
-                'website' => 'https://example.test',
-                'phone_number' => null,
             ],
             'is_active' => true,
             'is_office_enabled' => true,
@@ -96,8 +89,7 @@ class EntityCreationWizardTest extends TestCase
 
         $this->assertNotNull($tenant);
         $this->assertSame('Alcaldía de Cubarral', $tenant->name);
-        $this->assertSame('Municipio', $tenant->entity);
-        $this->assertSame('800000000-1', $tenant->identification_number);
+        $this->assertSame('Alcaldía de Cubarral', $tenant->run(fn () => EntitySetting::current()->entity), 'the tenant pipeline seeds the legal name');
         $this->assertSame(['wizardcubarral'], $tenant->domains()->pluck('domain')->all());
         $this->assertTrue($entity->is_office_enabled);
         $this->assertTrue($entity->is_counter_enabled);
@@ -105,22 +97,33 @@ class EntityCreationWizardTest extends TestCase
         $this->assertSame(1, Entity::count(), 'the wizard must not also provision a second entity');
     }
 
-    public function test_a_new_tenant_needs_its_details_and_a_valid_free_subdomain(): void
+    public function test_a_new_tenant_needs_a_valid_free_subdomain(): void
     {
         DB::table('domains')->insert(['domain' => 'tomado', 'tenant_id' => $this->tenantId(), 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => [
-            'domain' => 'tomado',
-            'department' => '',
-            'email' => 'no-es-correo',
-            'website' => 'no-es-url',
-        ]]))->assertSessionHasErrors(['new_tenant.domain', 'new_tenant.department', 'new_tenant.email', 'new_tenant.website']);
+        $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => ['domain' => 'tomado']]))
+            ->assertSessionHasErrors(['new_tenant.domain']);
 
         $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => ['domain' => 'Con Espacios']]))
             ->assertSessionHasErrors(['new_tenant.domain']);
 
         $this->assertSame(0, Entity::count());
         $this->assertSame(1, Tenant::count());
+    }
+
+    public function test_the_wizard_ignores_the_business_fields_that_belong_to_office(): void
+    {
+        $this->post(route('admin.entities.store'), $this->payload(['new_tenant' => [
+            'entity' => 'Municipio',
+            'identification_number' => '800000000-1',
+        ]]))->assertRedirect(route('admin.entities.index'));
+
+        $tenant = Entity::where('slug', 'cubarral')->sole()->tenant;
+        $settings = $tenant->run(fn () => EntitySetting::current());
+
+        $this->assertSame('Alcaldía de Cubarral', $settings->entity);
+        $this->assertNull($settings->identification_number);
+        $this->assertNull(DB::table('tenants')->where('id', $tenant->id)->value('identification_number'));
     }
 
     public function test_an_existing_tenant_must_be_chosen(): void

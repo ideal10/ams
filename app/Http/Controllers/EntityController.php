@@ -10,7 +10,6 @@ use App\Models\EntityLevel;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -104,16 +103,12 @@ class EntityController extends Controller
 
     /**
      * Create the wizard's new tenant with its subdomain, named after the entity.
+     * The tenant pipeline seeds its `entity_settings` (legal name = this name).
      */
     private function createTenant(StoreEntityRequest $request): Tenant
     {
-        $data = $request->validated('new_tenant');
-
-        $tenant = Tenant::create([
-            'name' => $request->validated('name'),
-            ...Arr::except($data, ['domain']),
-        ]);
-        $tenant->createDomain(['domain' => $data['domain']]);
+        $tenant = Tenant::create(['name' => $request->validated('name')]);
+        $tenant->createDomain(['domain' => $request->validated('new_tenant.domain')]);
 
         return $tenant;
     }
