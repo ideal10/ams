@@ -4,7 +4,12 @@ namespace App\Admin\Http\Controllers;
 
 use App\Admin\Models\PropertyRepairRun;
 use App\Admin\Services\PropertyHealth\CheckRegistry;
+use App\Admin\Services\PropertyHealth\DismissalStore;
 use App\Admin\Services\PropertyHealth\PropertyCheck;
+use App\Admin\Services\PropertyHealth\ProposesRepair;
+use App\Admin\Services\PropertyHealth\RepairCatalog;
+use App\Admin\Services\PropertyHealth\RepairPreview;
+use App\Admin\Services\PropertyHealth\RepairRunner;
 use App\Admin\Services\PropertyHealth\RevertRunner;
 use App\Admin\Services\PropertyHealth\RowCodec;
 use App\Admin\Services\PropertyHealth\TextScanCheck;
@@ -14,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -54,20 +60,29 @@ class PropertyHealthController extends Controller
     public function count(Tenant $tenant, CheckRegistry $registry, string $check): JsonResponse
     {
         $found = $this->findCheck($registry, $check);
-        $count = $tenant->run(fn () => $found->count());
+        [$count, $dismissed] = $tenant->run(fn () => [$found->count(), $found->count(dismissed: true)]);
 
         return response()->json([
             'count' => $count,
+            'dismissed' => $dismissed,
             'capped' => $found instanceof TextScanCheck && $count >= TextScanCheck::CAP,
         ]);
     }
 
-    public function showCheck(Tenant $tenant, CheckRegistry $registry, string $check): Response
+    public function showCheck(Request $request, Tenant $tenant, CheckRegistry $registry, RepairCatalog $catalog, DismissalStore $dismissals, string $check): Response
     {
         $found = $this->findCheck($registry, $check);
-        $page = max(1, (int) request()->query('page', 1));
+        $page = max(1, (int) $request->query('page', 1));
+        $showDismissed = $request->boolean('dismissed');
 
-        $findings = $tenant->run(fn () => $found->findings($page, 25)->withQueryString());
+        [$findings, $dismissedCount] = $tenant->run(function () use ($found, $page, $showDismissed, $dismissals) {
+            $findings = $found->findings($page, 25, $showDismissed)->withQueryString();
+
+            return [
+                $showDismissed ? $dismissals->annotate($found->key(), $findings) : $findings,
+                $found->count(dismissed: true),
+            ];
+        });
 
         return Inertia::render('property-health/Check', [
             'tenant' => $this->tenantProps($tenant),
@@ -75,9 +90,100 @@ class PropertyHealthController extends Controller
                 'explanation' => $found->explanation(),
                 'columns' => $found->columns(),
                 'capped' => $found instanceof TextScanCheck && $findings->total() >= TextScanCheck::CAP,
+                'repairs' => collect($catalog->forCheck($found->key()))->keys()->values(),
             ],
             'findings' => $findings,
+            'showDismissed' => $showDismissed,
+            'dismissedCount' => $dismissedCount,
         ]);
+    }
+
+    /**
+     * What can be done about one finding, with the fields each option needs.
+     */
+    public function proposals(Request $request, Tenant $tenant, CheckRegistry $registry, RepairCatalog $catalog, string $check): JsonResponse
+    {
+        $found = $this->findCheck($registry, $check);
+        $subjectId = (string) $request->validate(['subject_id' => ['required', 'string', 'max:255']])['subject_id'];
+
+        $proposals = $tenant->run(function () use ($found, $catalog, $subjectId) {
+            $finding = $found->find($subjectId) ?? $this->gone();
+
+            return collect($catalog->forCheck($found->key()))
+                ->map(fn (ProposesRepair $repair, string $key) => ['key' => $key] + $repair->proposal($finding['subject_type'], $subjectId))
+                ->values()
+                ->all();
+        });
+
+        return response()->json(['proposals' => $proposals]);
+    }
+
+    /**
+     * Runs a repair in a transaction that is rolled back and reports what it would change.
+     */
+    public function preview(Request $request, Tenant $tenant, CheckRegistry $registry, RepairCatalog $catalog, RepairRunner $runner, string $check): JsonResponse
+    {
+        [$repair, $params] = $this->repairInput($request, $registry, $catalog, $check);
+
+        $preview = $tenant->run(function () use ($registry, $check, $params, $runner, $repair) {
+            $finding = $registry->find($check)->find($params['subject_id']) ?? $this->gone();
+
+            return $runner->preview($repair, array_merge($params, ['subject_type' => $finding['subject_type']]));
+        });
+
+        return response()->json($this->previewPayload($preview));
+    }
+
+    public function apply(Request $request, Tenant $tenant, CheckRegistry $registry, RepairCatalog $catalog, RepairRunner $runner, string $check): JsonResponse
+    {
+        Gate::authorize('repair-tenant-data');
+
+        [$repair, $params] = $this->repairInput($request, $registry, $catalog, $check);
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:2000'],
+            'confirmation' => ['required', 'string', 'max:20'],
+        ]);
+        $admin = $request->user('admin');
+
+        $run = $tenant->run(function () use ($registry, $check, $params, $runner, $repair, $admin, $validated) {
+            $finding = $registry->find($check)->find($params['subject_id']) ?? $this->gone();
+
+            return $runner->apply($repair, array_merge($params, ['subject_type' => $finding['subject_type']]), $admin, $validated['reason'], $validated['confirmation']);
+        });
+
+        return response()->json(['run_id' => $run->id]);
+    }
+
+    public function dismiss(Request $request, Tenant $tenant, CheckRegistry $registry, DismissalStore $dismissals, string $check): JsonResponse
+    {
+        Gate::authorize('repair-tenant-data');
+
+        $found = $this->findCheck($registry, $check);
+        $validated = $request->validate([
+            'subject_id' => ['required', 'string', 'max:255'],
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+        $admin = $request->user('admin');
+
+        $tenant->run(function () use ($found, $dismissals, $validated, $admin) {
+            $finding = $found->find($validated['subject_id']) ?? $this->gone();
+
+            $dismissals->dismiss($found->key(), $finding['subject_type'], $finding['subject_id'], $validated['reason'], $admin, $finding['evidence']);
+        });
+
+        return response()->json(['dismissed' => true]);
+    }
+
+    public function restoreDismissed(Request $request, Tenant $tenant, CheckRegistry $registry, DismissalStore $dismissals, string $check): JsonResponse
+    {
+        Gate::authorize('repair-tenant-data');
+
+        $found = $this->findCheck($registry, $check);
+        $subjectId = $request->validate(['subject_id' => ['required', 'string', 'max:255']])['subject_id'];
+
+        $tenant->run(fn () => $dismissals->restore($found->key(), $subjectId));
+
+        return response()->json(['dismissed' => false]);
     }
 
     public function runs(Tenant $tenant): Response
@@ -139,6 +245,58 @@ class PropertyHealthController extends Controller
         });
 
         return to_route('admin.property-health.runs.show', [$tenant, $run])->with('admin.success', 'The run was reverted.');
+    }
+
+    /**
+     * Validates the repair a reviewer picked for a finding of this check.
+     *
+     * @return array{0: ProposesRepair, 1: array<string, mixed>}
+     */
+    private function repairInput(Request $request, CheckRegistry $registry, RepairCatalog $catalog, string $check): array
+    {
+        $this->findCheck($registry, $check);
+        $offered = $catalog->forCheck($check);
+
+        $validated = $request->validate([
+            'repair' => ['required', 'string', 'in:'.implode(',', array_keys($offered))],
+            'subject_id' => ['required', 'string', 'max:255'],
+            'params' => ['array'],
+            'params.*' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return [$offered[$validated['repair']], array_merge($validated['params'] ?? [], ['subject_id' => $validated['subject_id']])];
+    }
+
+    /**
+     * @return array{token: string, summary: array<string, mixed>, counts: array<string, array<string, int>>, changes: list<array<string, mixed>>, truncated: bool}
+     */
+    private function previewPayload(RepairPreview $preview): array
+    {
+        $changes = array_map(function (array $change) {
+            $before = RowCodec::forDisplay($change['before']);
+            $after = RowCodec::forDisplay($change['after']);
+
+            if ($change['operation'] === 'updated') {
+                $changed = array_keys(array_filter($after, fn (mixed $value, string $column) => ($before[$column] ?? null) !== $value, ARRAY_FILTER_USE_BOTH));
+                $before = array_intersect_key($before, array_flip($changed));
+                $after = array_intersect_key($after, array_flip($changed));
+            }
+
+            return ['table' => $change['table'], 'id' => $change['id'], 'operation' => $change['operation'], 'before' => $before, 'after' => $after];
+        }, array_slice($preview->changes, 0, 50));
+
+        return [
+            'token' => $preview->token(),
+            'summary' => $preview->summary,
+            'counts' => $preview->countsByTable(),
+            'changes' => $changes,
+            'truncated' => count($preview->changes) > 50,
+        ];
+    }
+
+    private function gone(): never
+    {
+        throw ValidationException::withMessages(['subject_id' => 'This finding no longer exists: the data has changed. Reload the page.']);
     }
 
     private function findCheck(CheckRegistry $registry, string $key): PropertyCheck

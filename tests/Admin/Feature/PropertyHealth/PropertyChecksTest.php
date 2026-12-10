@@ -232,8 +232,8 @@ class PropertyChecksTest extends TenantTestCase
         $whitespaceFound = (new CheckRegistry)->find('text.whitespace');
 
         $this->assertInstanceOf(TextScanCheck::class, $mojibakeFound);
-        $this->assertSame([$mojibake], array_column($mojibakeFound->findings(1, 25)->items(), 'subject_id'));
-        $this->assertEqualsCanonicalizing([$padded, $nbsp], array_column($whitespaceFound->findings(1, 25)->items(), 'subject_id'));
+        $this->assertSame([$mojibake.':name'], array_column($mojibakeFound->findings(1, 25)->items(), 'subject_id'));
+        $this->assertEqualsCanonicalizing([$padded.':name', $nbsp.':name'], array_column($whitespaceFound->findings(1, 25)->items(), 'subject_id'));
         $this->assertSame(0, (new CheckRegistry)->find('text.invalid-utf8')->count());
     }
 

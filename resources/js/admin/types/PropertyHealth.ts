@@ -61,6 +61,7 @@ export interface PropertyHealthFinding {
     subject_type: string;
     subject_id: string;
     evidence: Record<string, unknown>;
+    dismissal?: FindingDismissal | null;
 }
 
 export const severityLabels: Record<CheckSeverity, string> = {
@@ -74,3 +75,44 @@ export const severityClasses: Record<CheckSeverity, string> = {
     warning: 'text-bg-warning',
     info: 'text-bg-secondary',
 };
+
+export interface RepairField {
+    name: string;
+    label: string;
+    type: 'select' | 'text';
+    required: boolean;
+    value?: string | null;
+    suggestion?: string | null;
+    help?: string;
+    options?: { value: string; label: string }[];
+}
+
+export interface RepairProposal {
+    key: string;
+    label: string;
+    description: string;
+    fields: RepairField[];
+}
+
+export interface RepairPreviewChange {
+    table: string;
+    id: string;
+    operation: 'created' | 'updated' | 'deleted';
+    before: Record<string, unknown> | null;
+    after: Record<string, unknown> | null;
+}
+
+export interface RepairPreviewResult {
+    token: string;
+    summary: Record<string, unknown>;
+    counts: Record<string, { created: number; updated: number; deleted: number }>;
+    changes: RepairPreviewChange[];
+    truncated: boolean;
+}
+
+export interface FindingDismissal {
+    reason: string;
+    admin_name: string;
+    created_at: string;
+    changed_since: boolean;
+}

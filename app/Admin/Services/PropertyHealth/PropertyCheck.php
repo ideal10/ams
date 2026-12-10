@@ -34,12 +34,24 @@ interface PropertyCheck
      */
     public function columns(): array;
 
-    /** Number of findings. A scan that has to read every row reports at most {@see TextScanCheck::CAP}. */
-    public function count(): int;
+    /**
+     * Number of findings that are not dismissed (or only the dismissed ones).
+     * A scan that has to read every row reports at most {@see TextScanCheck::CAP}.
+     */
+    public function count(bool $dismissed = false): int;
 
     /**
-     * A page of findings. Each item is `subject_type`, `subject_id` and an
-     * `evidence` map that is safe to send to the browser.
+     * A page of findings that are not dismissed (or only the dismissed ones).
+     * Each item is `subject_type`, `subject_id` and an `evidence` map that is
+     * safe to send to the browser.
      */
-    public function findings(int $page, int $perPage): LengthAwarePaginator;
+    public function findings(int $page, int $perPage, bool $dismissed = false): LengthAwarePaginator;
+
+    /**
+     * One finding by its subject id, whether or not it is dismissed, or null
+     * when the data no longer has that problem.
+     *
+     * @return array{subject_type: string, subject_id: string, evidence: array<string, mixed>}|null
+     */
+    public function find(string $subjectId): ?array;
 }

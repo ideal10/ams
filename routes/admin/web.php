@@ -20,6 +20,11 @@ Route::prefix('admin')->group(function () {
             Route::get('/', [PropertyHealthController::class, 'index'])->name('index');
             Route::get('checks/{check}', [PropertyHealthController::class, 'showCheck'])->name('checks.show');
             Route::get('checks/{check}/count', [PropertyHealthController::class, 'count'])->name('checks.count');
+            Route::get('checks/{check}/proposals', [PropertyHealthController::class, 'proposals'])->name('checks.proposals');
+            Route::post('checks/{check}/preview', [PropertyHealthController::class, 'preview'])->name('checks.preview');
+            Route::post('checks/{check}/apply', [PropertyHealthController::class, 'apply'])->name('checks.apply');
+            Route::post('checks/{check}/dismissals', [PropertyHealthController::class, 'dismiss'])->name('checks.dismiss');
+            Route::delete('checks/{check}/dismissals', [PropertyHealthController::class, 'restoreDismissed'])->name('checks.restore');
             Route::get('runs', [PropertyHealthController::class, 'runs'])->name('runs.index');
             Route::get('runs/{run}', [PropertyHealthController::class, 'showRun'])->name('runs.show');
             Route::post('runs/{run}/revert', [PropertyHealthController::class, 'revert'])->name('runs.revert');

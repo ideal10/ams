@@ -16,6 +16,7 @@ import {
 interface ScanState {
     status: 'idle' | 'scanning' | 'done' | 'failed';
     count?: number;
+    dismissed?: number;
     capped?: boolean;
 }
 
@@ -25,7 +26,7 @@ const { tenant, categories } = defineProps<{
     categories: PropertyHealthCategory[];
 }>();
 
-const http = useHttp<Record<string, never>, { count: number; capped: boolean }>({});
+const http = useHttp<Record<string, never>, { count: number; dismissed: number; capped: boolean }>({});
 const scans = reactive<Record<string, ScanState>>(
     Object.fromEntries(categories.flatMap((category) => category.checks.map((check) => [check.key, { status: 'idle' } as ScanState]))),
 );
@@ -36,7 +37,7 @@ function scan(key: string): Promise<void> {
     return new Promise((resolve) => {
         http.get(count({ tenant: tenant.id, check: key }).url, {
             onSuccess: (response) => {
-                scans[key] = { status: 'done', count: response.count, capped: response.capped };
+                scans[key] = { status: 'done', count: response.count, dismissed: response.dismissed, capped: response.capped };
                 resolve();
             },
             onError: () => {
@@ -92,7 +93,9 @@ async function scanAll() {
                         <span v-if="scans[check.key].status === 'scanning'" class="spinner-border spinner-border-sm" role="status" aria-label="Scanning"></span>
                         <span v-else-if="scans[check.key].status === 'failed'" class="text-danger">Scan failed</span>
                         <template v-else-if="scans[check.key].status === 'done'">
-                            <span v-if="scans[check.key].count === 0" class="text-success">No findings</span>
+                            <span v-if="scans[check.key].count === 0" class="text-success">
+                                No findings<span v-if="scans[check.key].dismissed" class="text-body-secondary"> ({{ scans[check.key].dismissed }} dismissed)</span>
+                            </span>
                             <Link v-else :href="showCheck({ tenant: tenant.id, check: check.key })">
                                 {{ scans[check.key].capped ? `${scans[check.key].count}+` : scans[check.key].count }} found
                             </Link>

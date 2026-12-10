@@ -64,14 +64,14 @@ class TextScanCheck implements PropertyCheck
         return ['column' => 'Column', 'problem' => 'Problem', 'value' => 'Value (damaged bytes shown as �)'];
     }
 
-    public function count(): int
+    public function count(bool $dismissed = false): int
     {
-        return count($this->scan());
+        return count($this->visible($dismissed));
     }
 
-    public function findings(int $page, int $perPage): LengthAwarePaginator
+    public function findings(int $page, int $perPage, bool $dismissed = false): LengthAwarePaginator
     {
-        $all = $this->scan();
+        $all = $this->visible($dismissed);
 
         return new LengthAwarePaginator(
             array_slice($all, ($page - 1) * $perPage, $perPage),
@@ -80,6 +80,30 @@ class TextScanCheck implements PropertyCheck
             $page,
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'pageName' => 'page'],
         );
+    }
+
+    public function find(string $subjectId): ?array
+    {
+        foreach ($this->scan() as $finding) {
+            if ($finding['subject_id'] === $subjectId) {
+                return $finding;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<array{subject_type: string, subject_id: string, evidence: array<string, mixed>}>
+     */
+    private function visible(bool $dismissed): array
+    {
+        $dismissedIds = array_flip(DismissalStore::subjectIds($this->key));
+
+        return array_values(array_filter(
+            $this->scan(),
+            fn (array $finding) => isset($dismissedIds[$finding['subject_id']]) === $dismissed,
+        ));
     }
 
     /**
@@ -106,7 +130,7 @@ class TextScanCheck implements PropertyCheck
 
                         $found[] = [
                             'subject_type' => $table,
-                            'subject_id' => (string) $row->id,
+                            'subject_id' => $row->id.':'.$column,
                             'evidence' => [
                                 'column' => $column,
                                 'problem' => $problem,

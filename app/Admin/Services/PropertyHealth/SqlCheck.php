@@ -60,31 +60,54 @@ class SqlCheck implements PropertyCheck
         return $this->columns;
     }
 
-    public function count(): int
+    public function count(bool $dismissed = false): int
     {
-        return $this->wrapped()->count();
+        return $this->wrapped($dismissed)->count();
     }
 
-    public function findings(int $page, int $perPage): LengthAwarePaginator
+    public function findings(int $page, int $perPage, bool $dismissed = false): LengthAwarePaginator
     {
-        $paginator = $this->wrapped()->orderBy('subject_id')->paginate($perPage, ['*'], 'page', $page);
-
-        return $paginator->through(function (object $row) {
-            $row = (array) $row;
-            $subjectType = $row['subject_type'] ?? $this->subjectType;
-            $subjectId = (string) $row['subject_id'];
-            unset($row['subject_id'], $row['subject_type']);
-
-            return [
-                'subject_type' => $subjectType,
-                'subject_id' => $subjectId,
-                'evidence' => RowCodec::forDisplay($row),
-            ];
-        });
+        return $this->wrapped($dismissed)->orderBy('subject_id')
+            ->paginate($perPage, ['*'], 'page', $page)
+            ->through(fn (object $row) => $this->present($row));
     }
 
-    private function wrapped(): Builder
+    public function find(string $subjectId): ?array
     {
-        return DB::query()->fromSub(($this->query)(), 'finding');
+        $row = $this->wrapped(null)->where('subject_id', $subjectId)->first();
+
+        return $row === null ? null : $this->present($row);
+    }
+
+    /**
+     * @return array{subject_type: string, subject_id: string, evidence: array<string, mixed>}
+     */
+    private function present(object $row): array
+    {
+        $row = (array) $row;
+        $subjectType = $row['subject_type'] ?? $this->subjectType;
+        $subjectId = (string) $row['subject_id'];
+        unset($row['subject_id'], $row['subject_type']);
+
+        return ['subject_type' => $subjectType, 'subject_id' => $subjectId, 'evidence' => RowCodec::forDisplay($row)];
+    }
+
+    /**
+     * @param  bool|null  $dismissed  False for open findings, true for dismissed ones, null for both.
+     */
+    private function wrapped(?bool $dismissed): Builder
+    {
+        $query = DB::query()->fromSub(($this->query)(), 'finding');
+
+        if ($dismissed === null) {
+            return $query;
+        }
+
+        $isDismissed = fn (Builder $dismissals) => $dismissals->from('property_repair_dismissals as d')
+            ->selectRaw('1')
+            ->where('d.check_key', $this->key)
+            ->whereColumn('d.subject_id', 'finding.subject_id');
+
+        return $dismissed ? $query->whereExists($isDismissed) : $query->whereNotExists($isDismissed);
     }
 }
