@@ -5,7 +5,7 @@
 | Milestone | State |
 |---|---|
 | 1. Foundation (migration, `RowWriter`, `RepairRunner`, `RevertRunner`, gate, history, overview shell) | Done on `feat/property-data-health` (commit `992fa1c`) |
-| 2. Read-only scan and findings UI for all categories | Pending |
+| 2. Read-only scan and findings UI for all categories | Done on `feat/property-data-health` |
 | 3. Simple fixes (owner main/order/total/type, text cleanup, property type, trims, restore) | Pending |
 | 4. Record version dedupe and timestamp corrections | Pending |
 | 5. Merge wizard, property inspector, hard-delete of empty/soft-deleted properties | Pending |
@@ -14,6 +14,9 @@ Deviations from the plan as first written (the text below is kept as approved):
 - **Preview is a dry run.** `RepairAction` has no `preview()`; a preview is `apply()` executed in a rolled-back transaction (`RepairRunner::preview`), so it cannot drift from what is applied. The confirmation token is a hash of the previewed changes, and applying is refused if the data moved on since.
 - **Admin copy is English.** The existing admin screens are English, so the pages say "Property data health", not "Salud de datos".
 - **`AdminUser` is central-only.** It has no connection of its own and cannot be loaded while tenancy is initialized, so controllers read the admin user before entering `$tenant->run()`. Admin identity is stored in `property_repair_runs`, since the activity-log causer resolves to the staff guard inside a tenant.
+- **Checks are data-driven, not one class each.** `SqlCheck` (one query) and `TextScanCheck` (reads values in PHP) are configured in `Checks/{Property,Record,Owner,Text,Timestamp,Integrity}Checks.php`; `CheckRegistry` lists them. 26 checks ship in M2.
+- **Deferred from M2:** the dismissal write path (the `property_repair_dismissals` table exists; dismissing arrives with the fix drawer in M3, so counts do not yet exclude dismissed findings), and two integrity checks: `years` JSON naming years with no record, and mutation effects pointing at missing rows.
+- **Case-sensitive enum check.** The tenant collation is case-insensitive, so `owners.invalid-type` compares with `BINARY`; a plain `NOT IN` missed `CC` in capitals, which the PHP enum rejects. Padded text is detected with `CHAR_LENGTH` for the same PAD SPACE reason.
 - Foundation tests live in `tests/Admin/Feature/PropertyHealth/` and assert admin Inertia pages with `component(..., false)`, because Inertia does not look in the admin pages path.
 
 ## Context

@@ -4,6 +4,7 @@ namespace Tests\Admin\Feature\PropertyHealth;
 
 use App\Admin\Models\AdminUser;
 use App\Admin\Models\PropertyRepairRun;
+use App\Admin\Services\PropertyHealth\CheckRegistry;
 use App\Admin\Services\PropertyHealth\RepairAction;
 use App\Admin\Services\PropertyHealth\RepairRunner;
 use App\Admin\Services\PropertyHealth\RowWriter;
@@ -117,5 +118,57 @@ class PropertyHealthControllerTest extends TenantTestCase
             ->post($url, ['reason' => 'Reverting the accent fix', 'overrides' => ['property_owners:'.$this->owner->id]])
             ->assertSessionHasNoErrors();
         $this->assertSame('Ana Perez', $this->owner->fresh()->name);
+    }
+
+    public function test_the_overview_lists_every_check_by_category_without_scanning(): void
+    {
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.property-health.index', $this->tenant))
+            ->assertInertia(fn ($page) => $page
+                ->has('categories', count(CheckRegistry::CATEGORIES))
+                ->where('categories.0.key', 'properties')
+                ->has('categories.0.checks.0', fn ($check) => $check->hasAll(['key', 'title', 'category', 'severity', 'summary'])));
+    }
+
+    public function test_a_check_count_is_loaded_on_demand(): void
+    {
+        DB::table('property_owners')->where('id', $this->owner->id)->update(['identification_number' => '0']);
+
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.property-health.checks.count', [$this->tenant, 'owners.placeholder-document']))
+            ->assertOk()
+            ->assertExactJson(['count' => 1, 'capped' => false]);
+    }
+
+    public function test_a_check_page_explains_the_check_and_lists_its_findings(): void
+    {
+        DB::table('property_owners')->where('id', $this->owner->id)->update(['identification_number' => '0']);
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.property-health.checks.show', [$this->tenant, 'owners.placeholder-document']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('property-health/Check', false)
+                ->where('check.key', 'owners.placeholder-document')
+                ->where('check.severity', 'info')
+                ->has('check.explanation.what')
+                ->has('check.columns')
+                ->has('findings.data', 1)
+                ->where('findings.data.0.subject_id', $this->owner->id)
+                ->where('findings.data.0.evidence.identification_number', '0'));
+    }
+
+    public function test_an_unknown_check_is_a_404_and_guests_are_redirected(): void
+    {
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.property-health.checks.show', [$this->tenant, 'nope.nothing']))
+            ->assertNotFound();
+        $this->actingAs($this->admin, 'admin')
+            ->getJson(route('admin.property-health.checks.count', [$this->tenant, 'nope.nothing']))
+            ->assertNotFound();
+
+        auth('admin')->logout();
+        $this->get(route('admin.property-health.checks.show', [$this->tenant, 'owners.no-main']))->assertRedirect();
+        $this->get(route('admin.property-health.checks.count', [$this->tenant, 'owners.no-main']))->assertRedirect();
     }
 }

@@ -3,10 +3,14 @@
 namespace App\Admin\Http\Controllers;
 
 use App\Admin\Models\PropertyRepairRun;
+use App\Admin\Services\PropertyHealth\CheckRegistry;
+use App\Admin\Services\PropertyHealth\PropertyCheck;
 use App\Admin\Services\PropertyHealth\RevertRunner;
 use App\Admin\Services\PropertyHealth\RowCodec;
+use App\Admin\Services\PropertyHealth\TextScanCheck;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -20,13 +24,59 @@ use Inertia\Response;
  */
 class PropertyHealthController extends Controller
 {
-    public function index(Tenant $tenant): Response
+    public function index(Tenant $tenant, CheckRegistry $registry): Response
     {
         $recentRuns = $tenant->run(fn () => PropertyRepairRun::query()->latest()->limit(5)->get());
+
+        $categories = [];
+
+        foreach (CheckRegistry::CATEGORIES as $key => $title) {
+            $categories[] = [
+                'key' => $key,
+                'title' => $title,
+                'checks' => collect($registry->all())
+                    ->filter(fn (PropertyCheck $check) => $check->category() === $key)
+                    ->map(fn (PropertyCheck $check) => $this->checkProps($check))
+                    ->values(),
+            ];
+        }
 
         return Inertia::render('property-health/Index', [
             'tenant' => $this->tenantProps($tenant),
             'recentRuns' => $recentRuns,
+            'categories' => $categories,
+        ]);
+    }
+
+    /**
+     * Number of findings of one check, loaded on demand because scans read large tables.
+     */
+    public function count(Tenant $tenant, CheckRegistry $registry, string $check): JsonResponse
+    {
+        $found = $this->findCheck($registry, $check);
+        $count = $tenant->run(fn () => $found->count());
+
+        return response()->json([
+            'count' => $count,
+            'capped' => $found instanceof TextScanCheck && $count >= TextScanCheck::CAP,
+        ]);
+    }
+
+    public function showCheck(Tenant $tenant, CheckRegistry $registry, string $check): Response
+    {
+        $found = $this->findCheck($registry, $check);
+        $page = max(1, (int) request()->query('page', 1));
+
+        $findings = $tenant->run(fn () => $found->findings($page, 25)->withQueryString());
+
+        return Inertia::render('property-health/Check', [
+            'tenant' => $this->tenantProps($tenant),
+            'check' => $this->checkProps($found) + [
+                'explanation' => $found->explanation(),
+                'columns' => $found->columns(),
+                'capped' => $found instanceof TextScanCheck && $findings->total() >= TextScanCheck::CAP,
+            ],
+            'findings' => $findings,
         ]);
     }
 
@@ -89,6 +139,25 @@ class PropertyHealthController extends Controller
         });
 
         return to_route('admin.property-health.runs.show', [$tenant, $run])->with('admin.success', 'The run was reverted.');
+    }
+
+    private function findCheck(CheckRegistry $registry, string $key): PropertyCheck
+    {
+        return $registry->find($key) ?? abort(404);
+    }
+
+    /**
+     * @return array{key: string, title: string, category: string, severity: string, summary: string}
+     */
+    private function checkProps(PropertyCheck $check): array
+    {
+        return [
+            'key' => $check->key(),
+            'title' => $check->title(),
+            'category' => $check->category(),
+            'severity' => $check->severity()->value,
+            'summary' => $check->explanation()['what'],
+        ];
     }
 
     /**
