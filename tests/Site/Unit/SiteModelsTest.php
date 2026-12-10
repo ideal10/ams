@@ -55,11 +55,12 @@ class SiteModelsTest extends TestCase
     {
         $entity = Entity::factory()->create();
         EntityLink::factory()->for($entity)->create(['name' => 'Segundo', 'order' => 2]);
-        EntityLink::factory()->for($entity)->create(['name' => 'Primero', 'order' => 1, 'kind' => EntityLinkKind::Financiero, 'href' => 'https://demo.ideal-10.com/x']);
+        EntityLink::factory()->for($entity)->create(['name' => 'Primero', 'order' => 1, 'kind' => EntityLinkKind::Other, 'href' => 'https://sede.example.gov.co/x']);
 
         $this->assertSame(['Primero', 'Segundo'], $entity->links->pluck('name')->all());
-        $this->assertSame(EntityLinkKind::Financiero, $entity->links->first()->kind);
-        $this->assertSame('demo.ideal-10.com', $entity->links->first()->host());
+        $this->assertSame(EntityLinkKind::Other, $entity->links->first()->kind);
+        $this->assertSame('sede.example.gov.co', $entity->links->first()->host());
+        $this->assertSame(['website', 'other'], array_column(EntityLinkKind::cases(), 'value'), 'Financiero is built from the subdomain, never stored');
         $this->assertSame("Primero ({$entity->name})", $entity->links->first()->auditLabel());
     }
 

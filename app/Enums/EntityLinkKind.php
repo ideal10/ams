@@ -3,12 +3,12 @@
 namespace App\Enums;
 
 /**
- * What an entity's product link opens, so directories can label it and SSO can
- * find the Financiero instance of an entity.
+ * What an entity's product link to another system opens, so directories can
+ * label it. Financiero and AMS are not stored links: their URLs are built from
+ * the entity's subdomain (see Entity::financieroUrl(), officeUrl(), counterUrl()).
  */
 enum EntityLinkKind: string
 {
-    case Financiero = 'financiero';
     case Website = 'website';
     case Other = 'other';
 }

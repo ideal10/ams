@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A product an entity uses outside AMS (its Financiero instance, website, ...),
- * listed in the Site and Admin directories.
+ * Another system an entity uses (its website, ...), listed in the Site and
+ * Admin directories. Financiero and AMS are not stored here: their URLs are
+ * built from the entity's subdomain.
  *
  * @property int $id
  * @property string $entity_id

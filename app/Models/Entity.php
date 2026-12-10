@@ -116,7 +116,8 @@ class Entity extends Model
     }
 
     /**
-     * Products the entity uses outside AMS (Financiero, website, ...).
+     * Other systems the entity uses (website, ...). Financiero and AMS links are
+     * built from the subdomain instead.
      *
      * @return HasMany<EntityLink, $this>
      */
@@ -154,6 +155,88 @@ class Entity extends Model
 
             return mb_strtoupper(mb_substr($words->get(0, ''), 0, 1).mb_substr($words->get(1, ''), 0, 1)) ?: '?';
         });
+    }
+
+    /**
+     * The entity's Financiero deployment: `{FINANCIERO_APP_SCHEME}://{subdomain}.{FINANCIERO_APP_HOST}`,
+     * with `FINANCIERO_APP_PORT` only when it is not the scheme's default. Null
+     * without a subdomain or a configured Financiero host.
+     */
+    public function financieroUrl(): ?string
+    {
+        $config = config('services.financiero', []);
+        $host = $config['host'] ?? null;
+
+        if (blank($this->subdomain) || blank($host)) {
+            return null;
+        }
+
+        $scheme = filled($config['scheme'] ?? null) ? $config['scheme'] : 'https';
+
+        return "{$scheme}://{$this->subdomain}.{$host}".self::portSuffix($scheme, $config['port'] ?? null);
+    }
+
+    /**
+     * Office, the staff portal (`/office` on the entity's AMS host). Null when
+     * the portal is not served (no tenant, inactive entity or portal disabled).
+     */
+    public function officeUrl(): ?string
+    {
+        $base = $this->isPortalEnabled(Portal::Office) ? $this->amsUrl() : null;
+
+        return $base === null ? null : $base.'/office';
+    }
+
+    /**
+     * Counter, the citizens' portal (the root of the entity's AMS host). Null
+     * when the portal is not served.
+     */
+    public function counterUrl(): ?string
+    {
+        return $this->isPortalEnabled(Portal::Counter) ? $this->amsUrl() : null;
+    }
+
+    /**
+     * Root URL of the entity's AMS host: its subdomain on the AMS base domain
+     * (or, without a subdomain, its tenant's first domain), with the scheme and
+     * port of APP_URL. Null without a tenant.
+     */
+    private function amsUrl(): ?string
+    {
+        if ($this->tenant_id === null) {
+            return null;
+        }
+
+        $domain = $this->subdomain === null ? Domain::query()->where('tenant_id', $this->tenant_id)->orderBy('id')->value('domain') : null;
+
+        if ($domain !== null && str_contains($domain, '.')) {
+            $host = Str::lower($domain);
+        } else {
+            $label = $this->subdomain ?? $domain;
+            $baseDomain = self::amsBaseDomain();
+
+            if (blank($label) || blank($baseDomain)) {
+                return null;
+            }
+
+            $host = "{$label}.{$baseDomain}";
+        }
+
+        $appUrl = parse_url((string) config('app.url'));
+        $scheme = $appUrl['scheme'] ?? 'https';
+
+        return "{$scheme}://{$host}".self::portSuffix($scheme, $appUrl['port'] ?? null);
+    }
+
+    private static function portSuffix(string $scheme, mixed $port): string
+    {
+        $defaultPort = ['http' => 80, 'https' => 443][$scheme] ?? null;
+
+        if (blank($port) || (int) $port === $defaultPort) {
+            return '';
+        }
+
+        return ':'.(int) $port;
     }
 
     /**

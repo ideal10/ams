@@ -208,10 +208,24 @@ class EntityControllerTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('entities/Edit')
                 ->where('entity.id', $entity->id)
+                ->where('urls', ['financiero' => null, 'counter' => null, 'office' => null])
                 ->where('modules', ['treasury'])
                 ->where('tenants', [['id' => $tenantId, 'name' => 'Propio']])
                 ->where('parents', [['id' => $other->id, 'name' => $other->name]])
             );
+    }
+
+    public function test_edit_shows_the_links_built_from_the_subdomain(): void
+    {
+        config(['services.financiero' => ['scheme' => 'https', 'host' => 'ideal-10.test', 'port' => null], 'tenancy.subdomain_tenancy_domains' => ['webams.test'], 'app.url' => 'https://ideal-10.test']);
+        $entity = Entity::factory()->create(['subdomain' => 'cubarral', 'tenant_id' => $this->tenantId('Cubarral', 'cubarral'), 'is_counter_enabled' => true]);
+
+        $this->get(route('admin.entities.edit', $entity))
+            ->assertInertia(fn ($page) => $page->where('urls', [
+                'financiero' => 'https://cubarral.ideal-10.test',
+                'counter' => 'https://cubarral.webams.test',
+                'office' => null,
+            ]));
     }
 
     public function test_update_changes_the_entity_and_its_modules(): void

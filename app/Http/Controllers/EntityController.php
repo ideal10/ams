@@ -77,6 +77,11 @@ class EntityController extends Controller
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
             'entity' => $entity,
+            'urls' => [
+                'financiero' => $entity->financieroUrl(),
+                'counter' => $entity->counterUrl(),
+                'office' => $entity->officeUrl(),
+            ],
             'modules' => $this->activeModules($entity),
             ...$this->formOptions($entity),
         ]);
