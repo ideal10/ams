@@ -864,9 +864,9 @@ nothing is booked in Financiero and no AMS `AgreementPayment` is created.
   (`GET /property-tax-agreement-installments`) via
   `EcollectAgentAgreementInstallmentLookupService`. Each open agreement
   reports one installment: the first its active abonos do not fully cover,
-  for what is left of it (the rule of Financiero's abono screen). Agreements
-  whose installments do not add up to the agreement total are left out for
-  the cash desk.
+  for what is left of it (the rule of Financiero's abono screen). eCollect
+  usually sends a lone agreement number and pays that single installment.
+  Installment amounts are not checked against the agreement total.
 - `ReferenceArray` = `[taxpayer identification, Reference2 as received (or
   the agreement number), installment]`. `MaxDateArray` is Financiero's
   `fecha_pago` while it is still ahead; a past or missing (`--`) date is

@@ -137,8 +137,9 @@ For tenants whose property tax payment agreements are still in Financiero,
 `GET api/property-tax-agreement-installments.php?tercero=&idacuerdo=` is
 read-only: the installment each open agreement has due (`tesoacuerdopredial`
 `estado='S'`, `tesoacuerdopredial_pagos` covered in order by the active
-`tesoabono` rows), for what the abonos leave of it. Agreements whose
-installments do not add up to `valor_pago` are left out. AMS answers eCollect
+`tesoabono` rows), for what the abonos leave of it. Only that oldest unpaid
+installment is returned per agreement, never the whole plan, and installment
+amounts are not checked against `valor_pago`. AMS answers eCollect
 service code `04` from it and only records the payment as an
 `ElectronicPayment`; there is no write endpoint, staff book the abono in
 Financiero (see `treasury-property-tax.md`, "Financiero agreement
