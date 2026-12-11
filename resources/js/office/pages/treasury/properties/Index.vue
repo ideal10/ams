@@ -19,10 +19,16 @@ const { to_route } = defineProps<{
 const { state } = useTableState();
 
 /**
- * When a creation flow asked to pick a property (`to_route=office.treasury.invoices.create`),
- * "Atrás" returns to the Index of that same resource.
+ * When a creation flow asked to pick a property (`to_route=office.treasury.properties.invoices.create`),
+ * "Atrás" returns to the property-less Index of that same resource (`office.treasury.invoices.index`).
  */
-const backHref = to_route ? route(to_route.replace(/\.[^.]+$/, '.index')) : undefined;
+function indexRouteFor(target: string): string | undefined {
+    const name = target.replace(/\.properties\./, '.').replace(/\.[^.]+$/, '.index');
+
+    return route().has(name) ? name : undefined;
+}
+
+const backHref = to_route ? (indexRouteFor(to_route) ? route(indexRouteFor(to_route)!) : undefined) : undefined;
 
 function open(property: Property) {
     router.get(to_route ? route(to_route, property.id) : show(property));
