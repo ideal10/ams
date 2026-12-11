@@ -290,6 +290,23 @@ bar. If a new action bar button will be needed by more than one page, add it
 to `ActionButtons` as a new prop/emit pair (matching the `.btn-action` SVG
 icon style), not as a slot usage.
 
+### Picking a Property for a New Document
+
+Property-tax documents are created under a property
+(`properties/{property}/invoices/create`). Their property-less listings keep
+the gated `enable-create` button and open
+`resources/js/office/components/property/PropertyPickerModal.vue` from
+`@create`. The modal searches `office.treasury.properties.search` (same search
+and permission as the property list) and visits the URL the caller maps the
+picked property to:
+
+```vue
+<PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
+```
+
+Never send route names through query strings to make the property list act as
+a picker.
+
 ## Styling
 
 Admin and Counter use Bootstrap 5 with Bootstrap Icons. Office uses Tailwind 4

@@ -20,6 +20,19 @@ class CalculationDebugController extends Controller
         protected PropertyTaxCalculationInspector $inspector,
     ) {}
 
+    /**
+     * Entry point of the debugging menu: no property yet, the page asks for one.
+     */
+    public function index(): Response
+    {
+        abort_unless(config('app.debug'), 404);
+
+        return Inertia::render('treasury/property-tax/CalculationDebug', [
+            'property' => null,
+            'inspection' => null,
+        ]);
+    }
+
     public function show(Property $property, Request $request): Response
     {
         abort_unless(config('app.debug'), 404);

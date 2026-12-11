@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -14,9 +14,8 @@ import { formatDate, formatCurrency, formatMainOwner } from '@/office/formatting
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import type { Property } from '@/office/types/treasury/Property';
-import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
-
-const subRoutePrefix = 'office.treasury.properties.invoices';
+import { create, show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import PropertyPickerModal from '@/office/components/property/PropertyPickerModal.vue';
 
 type InvoiceWithProperty = PropertyTaxInvoice & { property?: Property };
 
@@ -26,6 +25,7 @@ defineProps<{
 
 const { state } = useTableState();
 
+const pickingProperty = ref(false);
 
 const { can } = usePermissions();
 
@@ -53,8 +53,9 @@ function openInvoice(row: InvoiceWithProperty): void {
         <template #actions>
             <ActionButtons
                 :enable-create="can('treasury.invoices.create')"
-                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
+                @create="pickingProperty = true"
             ></ActionButtons>
+            <PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
         </template>
 
         <ResourceFilters>

@@ -10,28 +10,22 @@ import { show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyCon
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/office/types/treasury/Property';
 
-const { to_route } = defineProps<{
+defineProps<{
     properties: LengthAwarePaginator<Property>;
-    to_route?: string | null;
-    /**
-     * "Atrás" when a creation flow asked to pick a property: the property-less
-     * Index of that same resource, resolved by the server from `to_route`.
-     */
-    back_href?: string | null;
     errors?: any;
 }>();
 
 const { state } = useTableState();
 
 function open(property: Property) {
-    router.get(to_route ? route(to_route, property.id) : show(property));
+    router.get(show(property));
 }
 </script>
 
 <template>
-    <Layout :title="to_route ? 'Seleccionar Predio' : 'Lista de Predios'">
+    <Layout title="Lista de Predios">
         <template #actions>
-            <ActionButtons :back-href="back_href ?? undefined"></ActionButtons>
+            <ActionButtons></ActionButtons>
         </template>
 
         <UiAlert v-if="errors?.error" tone="danger" :message="errors.error" dismissible></UiAlert>

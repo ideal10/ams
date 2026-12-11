@@ -98,9 +98,8 @@ class OfficeNavigation
                 NavigationItem::group('debugging', [
                     NavigationItem::link(
                         'calculation_debug',
-                        $treasury.'properties.index',
-                        query: ['to_route' => $treasury.'properties.calculation_debug'],
-                        alsoRequires: $treasury.'properties.calculation_debug',
+                        $treasury.'calculation_debug.index',
+                        alsoRequires: $treasury.'properties.search',
                         activeRoutes: [$treasury.'properties.calculation_debug'],
                     ),
                 ]),

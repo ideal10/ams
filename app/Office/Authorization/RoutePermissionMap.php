@@ -71,7 +71,7 @@ class RoutePermissionMap
             self::resource($t.'fiscal_unit_values', null, Permission::FiscalUnitsManage, [], ['store', 'update', 'active_toggle', 'destroy']),
             self::resource($t.'interest_rates', Permission::InterestRatesView, Permission::InterestRatesManage, ['index'], ['upsert', 'destroy', 'active_toggle']),
 
-            self::resource($t.'properties', Permission::PropertiesView, Permission::PropertiesUpdate, ['index', 'show'], ['trashed_toggle', 'owners.main_toggle']),
+            self::resource($t.'properties', Permission::PropertiesView, Permission::PropertiesUpdate, ['index', 'show', 'search'], ['trashed_toggle', 'owners.main_toggle']),
             [$t.'properties.download' => Permission::PropertiesDownload],
 
             self::resource($t.'property_mutations', Permission::PropertyMutationsView, Permission::PropertyMutationsCreate, ['index', 'show'], ['create', 'store', 'edit', 'update', 'destroy', 'validate', 'lookup']),
@@ -117,6 +117,7 @@ class RoutePermissionMap
             [
                 $t.'properties.assessments.index' => Permission::AssessmentsView,
                 $t.'properties.assessments.create' => Permission::AssessmentsCreate,
+                $t.'calculation_debug.index' => Permission::AssessmentsCreate,
                 $t.'properties.calculation_debug' => Permission::AssessmentsCreate,
                 $t.'assessments.show' => Permission::AssessmentsView,
             ],

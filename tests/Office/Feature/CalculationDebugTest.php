@@ -109,4 +109,26 @@ class CalculationDebugTest extends TenantTestCase
                 ->has('inspection.years', 1)
                 ->where('inspection.years.0.fiscal_year', 2026));
     }
+
+    public function test_entry_page_asks_for_a_property_when_app_debug_is_on(): void
+    {
+        config(['app.debug' => true]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.calculation_debug.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('treasury/property-tax/CalculationDebug')
+                ->where('property', null)
+                ->where('inspection', null));
+    }
+
+    public function test_entry_page_is_not_found_when_app_debug_is_off(): void
+    {
+        config(['app.debug' => false]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.calculation_debug.index'))
+            ->assertNotFound();
+    }
 }

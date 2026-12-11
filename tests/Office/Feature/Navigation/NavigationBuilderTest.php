@@ -205,7 +205,7 @@ class NavigationBuilderTest extends TenantTestCase
             );
     }
 
-    public function test_debugging_menu_links_to_the_property_picker_when_debug_is_on(): void
+    public function test_debugging_menu_links_to_the_calculation_debug_entry_page_when_debug_is_on(): void
     {
         config(['app.debug' => true]);
 
@@ -216,7 +216,7 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame('Debugging', $debugging['label']);
         $this->assertSame('calculation_debug', $debugging['children'][0]['key']);
         $this->assertSame(
-            '/office/treasury/properties?to_route=office.treasury.properties.calculation_debug',
+            '/office/treasury/calculation_debug',
             $debugging['children'][0]['href'],
         );
         $this->assertSame(['/office/treasury/properties/*/calculation_debug'], $debugging['children'][0]['active_paths']);

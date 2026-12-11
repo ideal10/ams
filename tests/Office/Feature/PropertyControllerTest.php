@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature;
 
+use App\Office\Enums\Authorization\Permission;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -47,28 +48,98 @@ class PropertyControllerTest extends TenantTestCase
             ->where('invoices.data.0.id', $invoice->id));
     }
 
-    public function test_picker_back_href_points_to_the_property_less_index_of_the_target_resource(): void
+    public function test_index_no_longer_has_a_picker_mode(): void
     {
         $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.index', ['to_route' => 'office.treasury.properties.invoices.create']))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('treasury/properties/Index')
-                ->where('to_route', 'office.treasury.properties.invoices.create')
-                ->where('back_href', route('office.treasury.invoices.index', [], false)));
+                ->has('properties.data', 1)
+                ->missing('to_route')
+                ->missing('back_href'));
     }
 
-    public function test_picker_back_href_is_null_without_a_matching_index_or_target(): void
+    public function test_search_returns_the_picker_rows_with_address_and_main_owner(): void
     {
-        $this->actingAs($this->user, 'office')
-            ->get(route('office.treasury.properties.index', ['to_route' => 'office.unknown_resource.create']))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('back_href', null));
+        $this->property->records()->create(['fiscal_year' => 2025] + $this->recordAttributes());
+        PropertyOwnerFactory::new()->for($this->property)->create(['fiscal_year' => 2025, 'name' => 'Ana Pérez', 'is_main' => true]);
 
         $this->actingAs($this->user, 'office')
-            ->get(route('office.treasury.properties.index'))
+            ->getJson(route('office.treasury.properties.search'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('back_href', null));
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('per_page', 10)
+            ->assertJsonPath('data', [[
+                'id' => $this->property->id,
+                'cadastral_code' => $this->property->cadastral_code,
+                'registration_number' => $this->property->registration_number,
+                'address' => 'Calle 1',
+                'owner' => 'Ana Pérez',
+                'is_trashed' => false,
+            ]]);
+    }
+
+    public function test_search_filters_like_the_index_and_includes_inactive_properties(): void
+    {
+        $byCode = PropertyFactory::new()->create(['cadastral_code' => '000100020003000400050006']);
+        $byOwner = PropertyFactory::new()->create();
+        PropertyOwnerFactory::new()->for($byOwner)->create(['name' => 'Zoila Múñoz']);
+        $inactive = PropertyFactory::new()->create(['cadastral_code' => '000100020003000400059999']);
+        $inactive->delete();
+
+        $this->actingAs($this->user, 'office')
+            ->getJson(route('office.treasury.properties.search', ['search' => '00010002000300040005']))
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['id' => $byCode->id, 'is_trashed' => false])
+            ->assertJsonFragment(['id' => $inactive->id, 'is_trashed' => true]);
+
+        $this->actingAs($this->user, 'office')
+            ->getJson(route('office.treasury.properties.search', ['search' => 'Zoila']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $byOwner->id);
+    }
+
+    public function test_search_pages_through_the_results(): void
+    {
+        PropertyFactory::new()->count(11)->create();
+
+        $this->actingAs($this->user, 'office')
+            ->getJson(route('office.treasury.properties.search', ['page' => 2]))
+            ->assertOk()
+            ->assertJsonPath('total', 12)
+            ->assertJsonPath('current_page', 2)
+            ->assertJsonCount(2, 'data');
+    }
+
+    public function test_search_rejects_an_overlong_term(): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->getJson(route('office.treasury.properties.search', ['search' => str_repeat('a', 101)]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('search');
+    }
+
+    public function test_search_needs_the_permission_to_view_properties(): void
+    {
+        $withoutList = OfficeUserFactory::new()->withPermissions(Permission::InvoicesCreate)->create();
+        $withList = OfficeUserFactory::new()->withPermissions(Permission::PropertiesView)->create();
+
+        $this->actingAs($withoutList, 'office')
+            ->getJson(route('office.treasury.properties.search'))
+            ->assertForbidden();
+
+        $this->actingAs($withList, 'office')
+            ->getJson(route('office.treasury.properties.search'))
+            ->assertOk();
+    }
+
+    public function test_search_requires_a_signed_in_user(): void
+    {
+        $this->getJson(route('office.treasury.properties.search'))
+            ->assertUnauthorized();
     }
 
     public function test_show_orders_owners_and_records_by_fiscal_year_not_creation_time(): void

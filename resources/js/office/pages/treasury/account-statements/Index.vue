@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
+import { create, show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
+import PropertyPickerModal from '@/office/components/property/PropertyPickerModal.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
@@ -16,8 +17,6 @@ import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
 
-const subRoutePrefix = 'office.treasury.properties.account_statements';
-
 type AccountStatementWithProperty = PropertyTaxAccountStatement & { property?: Property };
 
 defineProps<{
@@ -26,6 +25,7 @@ defineProps<{
 
 const { state } = useTableState();
 
+const pickingProperty = ref(false);
 
 const { can } = usePermissions();
 
@@ -52,8 +52,9 @@ function openStatement(row: AccountStatementWithProperty): void {
         <template #actions>
             <ActionButtons
                 :enable-create="can('treasury.account_statements.create')"
-                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
+                @create="pickingProperty = true"
             ></ActionButtons>
+            <PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
         </template>
 
         <ResourceFilters>

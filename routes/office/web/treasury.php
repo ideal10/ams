@@ -41,6 +41,9 @@ Route::name('treasury.')->prefix('treasury')
         Route::patch('interest_rates/{interest_rate}/active_toggle', [Treasury\InterestRateController::class, 'activeToggle'])
             ->name('interest_rates.active_toggle');
 
+        // Registered before the resource so its `{property}` segment does not swallow `search`.
+        Route::get('properties/search', [Treasury\PropertyController::class, 'search'])
+            ->name('properties.search');
         Route::resource('properties', Treasury\PropertyController::class)
             ->withTrashed()
             ->only(['index', 'show']);
@@ -274,6 +277,8 @@ Route::name('treasury.')->prefix('treasury')
             ->name('properties.assessments.create');
         Route::get('assessments/{assessment}', [PropertyTax\AssessmentController::class, 'show'])
             ->name('assessments.show');
+        Route::get('calculation_debug', [PropertyTax\CalculationDebugController::class, 'index'])
+            ->name('calculation_debug.index');
         Route::get('properties/{property}/calculation_debug', [PropertyTax\CalculationDebugController::class, 'show'])
             ->name('properties.calculation_debug');
 

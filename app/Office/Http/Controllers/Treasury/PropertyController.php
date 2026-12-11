@@ -7,11 +7,11 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use App\Traits\HandlesSoftDeletes;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -26,7 +26,6 @@ class PropertyController extends Controller
 
     public function index(Request $request)
     {
-        $to_route = $request->input('to_route');
         $filter_search = $request->input('search');
 
         $properties = Property::withTrashed()
@@ -35,22 +34,33 @@ class PropertyController extends Controller
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', [
             'properties' => $properties,
-            'to_route' => $to_route,
-            'back_href' => is_string($to_route) ? $this->pickerBackHref($to_route) : null,
         ]);
     }
 
     /**
-     * "Atrás" of the property picker: when a creation flow asked to pick a
-     * property (`office.treasury.properties.invoices.create`), it returns to the
-     * property-less Index of that same resource (`office.treasury.invoices.index`),
-     * or nowhere when that resource has none.
+     * Property search behind `PropertyPickerModal`: the same search and rows
+     * as the Index (inactive properties included), trimmed to what a picker
+     * shows, so a creation flow can pick its property without leaving the page.
      */
-    private function pickerBackHref(string $toRoute): ?string
+    public function search(Request $request): JsonResponse
     {
-        $indexRoute = preg_replace(['/\.properties\./', '/\.[^.]+$/'], ['.', '.index'], $toRoute, 1);
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
 
-        return Route::has($indexRoute) ? route($indexRoute, [], false) : null;
+        $properties = Property::withTrashed()
+            ->search($validated['search'] ?? null)
+            ->paginate(10)
+            ->through(fn (Property $property): array => [
+                'id' => $property->id,
+                'cadastral_code' => $property->cadastral_code,
+                'registration_number' => $property->registration_number,
+                'address' => $property->latest_record?->address,
+                'owner' => $property->latest_main_owner?->name,
+                'is_trashed' => $property->trashed(),
+            ]);
+
+        return response()->json($properties);
     }
 
     public function create()

@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { usePermissions } from '@/office/composables/usePermissions';
-import { router } from '@inertiajs/vue3';
 import { UiButton, UiEmpty, UiTable, type UiColumn } from '@ideal10/stylebook';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
@@ -13,9 +12,8 @@ import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import { formatDate, formatCurrency, formatMainOwner, formatYears } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxForgiveness } from '@/office/types/treasury/PropertyTaxForgiveness';
-import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
-
-const subRoutePrefix = 'office.treasury.properties.forgiveness';
+import { create, show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
+import PropertyPickerModal from '@/office/components/property/PropertyPickerModal.vue';
 
 defineProps<{
     forgiveness: LengthAwarePaginator<PropertyTaxForgiveness>;
@@ -23,6 +21,7 @@ defineProps<{
 
 const { state } = useTableState();
 
+const pickingProperty = ref(false);
 
 const { can } = usePermissions();
 
@@ -44,8 +43,9 @@ const columns: UiColumn[] = [
         <template #actions>
             <ActionButtons
                 :enable-create="can('treasury.forgiveness.create')"
-                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
+                @create="pickingProperty = true"
             ></ActionButtons>
+            <PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
         </template>
 
         <ResourceFilters>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -13,9 +13,8 @@ import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import { formatDate, formatCurrency, formatMainOwner, formatYears } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import { exemptionKindLabels, type PropertyTaxExemption, type PropertyTaxExemptionKind } from '@/office/types/treasury/PropertyTaxExemption';
-import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
-
-const subRoutePrefix = 'office.treasury.properties.exemptions';
+import { create, show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
+import PropertyPickerModal from '@/office/components/property/PropertyPickerModal.vue';
 
 defineProps<{
     exemptions: LengthAwarePaginator<PropertyTaxExemption>;
@@ -23,6 +22,7 @@ defineProps<{
 
 const { state } = useTableState();
 
+const pickingProperty = ref(false);
 
 const { can } = usePermissions();
 
@@ -51,8 +51,9 @@ function openExemption(row: PropertyTaxExemption): void {
         <template #actions>
             <ActionButtons
                 :enable-create="can('treasury.exemptions.create')"
-                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
+                @create="pickingProperty = true"
             ></ActionButtons>
+            <PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
         </template>
 
         <ResourceFilters>

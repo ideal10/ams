@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { UiButton, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -15,9 +14,8 @@ import { formatDate, formatMainOwner, formatYears } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
-import { exportMethod as exportAgreements, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
-
-const subRoutePrefix = 'office.treasury.properties.agreements';
+import { create, exportMethod as exportAgreements, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
+import PropertyPickerModal from '@/office/components/property/PropertyPickerModal.vue';
 
 defineProps<{
     agreements: LengthAwarePaginator<PropertyTaxAgreement>;
@@ -29,6 +27,7 @@ const exportUrl = computed(() => exportAgreements({
     query: { search: state.value.search, status: state.value.status, from: state.value.from, to: state.value.to },
 }).url);
 
+const pickingProperty = ref(false);
 
 const { can } = usePermissions();
 
@@ -76,8 +75,9 @@ function openAgreement(row: PropertyTaxAgreement): void {
         <template #actions>
             <ActionButtons
                 :enable-create="can('treasury.agreements.create')"
-                @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
+                @create="pickingProperty = true"
             ></ActionButtons>
+            <PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
         </template>
 
         <ResourceFilters>
