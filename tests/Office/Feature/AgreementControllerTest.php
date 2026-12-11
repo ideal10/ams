@@ -14,10 +14,13 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
+use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\TenantTestCase;
 
 class AgreementControllerTest extends TenantTestCase
 {
+    use DescribesPropertyOnGlobalLists;
+
     private OfficeUser $user;
 
     private Property $property;
@@ -372,5 +375,25 @@ class AgreementControllerTest extends TenantTestCase
         $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.agreements.installments.download', [$this->property, $agreement, $foreign]))
             ->assertNotFound();
+    }
+
+    public function test_global_index_describes_each_agreement_property_like_the_invoices_list(): void
+    {
+        $property = $this->makeDescribedProperty();
+        Agreement::create([
+            'property_id' => $property->id,
+            'consecutive' => 2,
+            'total_amount' => 1000,
+            'years' => [2026],
+            'agreed_at' => now(),
+        ]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.agreements.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $this->assertDescribesProperty(
+                $page->component('treasury/agreements/Index')->has('agreements.data', 1),
+                'agreements.data.0.property',
+            ));
     }
 }

@@ -28,7 +28,7 @@ class ExemptionController extends Controller
         protected PropertyTaxSettlementDocumentService $settlementService
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $exemptions = $property->exemptions()
@@ -45,7 +45,8 @@ class ExemptionController extends Controller
         }
 
         $exemptions = Exemption::query()
-            ->with(['property', 'creator:id,name', 'assessments'])
+            ->search($request->string('search')->toString())
+            ->with(['property.owners', 'property.records', 'creator:id,name', 'assessments'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -53,6 +54,7 @@ class ExemptionController extends Controller
 
         return Inertia::render('treasury/exemptions/Index', [
             'exemptions' => $exemptions,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 

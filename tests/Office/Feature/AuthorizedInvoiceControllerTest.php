@@ -16,10 +16,13 @@ use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Support\Facades\Queue;
+use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\TenantTestCase;
 
 class AuthorizedInvoiceControllerTest extends TenantTestCase
 {
+    use DescribesPropertyOnGlobalLists;
+
     private OfficeUser $user;
 
     private Property $property;
@@ -297,5 +300,25 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             'years' => [2024],
             'due_date' => now()->addDays(30),
         ]);
+    }
+
+    public function test_global_index_describes_each_authorized_invoice_property_like_the_invoices_list(): void
+    {
+        $property = $this->makeDescribedProperty();
+        AuthorizedInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 2,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.authorized_invoices.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $this->assertDescribesProperty(
+                $page->component('treasury/authorized-invoices/Index')->has('authorizedInvoices.data', 1),
+                'authorizedInvoices.data.0.property',
+            ));
     }
 }

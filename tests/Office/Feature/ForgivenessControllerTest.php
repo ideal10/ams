@@ -17,11 +17,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
+use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\TenantTestCase;
 
 class ForgivenessControllerTest extends TenantTestCase
 {
-    use MakesBillableProperty;
+    use DescribesPropertyOnGlobalLists, MakesBillableProperty;
 
     private OfficeUser $user;
 
@@ -261,5 +262,19 @@ class ForgivenessControllerTest extends TenantTestCase
             ->where('subject_type', (new PropertyRecord)->getMorphClass())
             ->where('causer_id', $this->user->id)
             ->exists());
+    }
+
+    public function test_global_index_describes_each_forgiveness_property_like_the_invoices_list(): void
+    {
+        $property = $this->makeDescribedProperty();
+        Forgiveness::create(['property_id' => $property->id, 'consecutive' => 2, 'years' => [2026]]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.forgiveness.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $this->assertDescribesProperty(
+                $page->component('treasury/forgiveness/Index')->has('forgiveness.data', 1),
+                'forgiveness.data.0.property',
+            ));
     }
 }

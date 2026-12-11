@@ -47,7 +47,7 @@ class AgreementController extends Controller
         }
 
         $agreements = $this->filteredAgreements($request)
-            ->with(['property', 'installments'])
+            ->with(['property.owners', 'property.records', 'installments'])
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();

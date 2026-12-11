@@ -9,7 +9,7 @@ import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
-import { formatDate } from '@/office/formatting';
+import { formatDate, formatMainOwner, formatYears } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
@@ -70,13 +70,15 @@ const { can } = usePermissions();
         >
             <template #headers>
                 <th>#</th>
-                <th>Predio</th>
+                <th>Fecha del Acuerdo</th>
+                <th>Código Catastro</th>
+                <th>Contribuyente</th>
+                <th>Dirección</th>
                 <th>Vigencias</th>
                 <th>Valor total</th>
                 <th>Cuotas pagadas</th>
                 <th>Abonado</th>
                 <th>Saldo</th>
-                <th>Fecha</th>
                 <th>Estado</th>
                 <th></th>
             </template>
@@ -84,13 +86,15 @@ const { can } = usePermissions();
                 <tr v-for="agreement in items" :key="agreement.id"
                     :class="{ 'table-secondary': agreement.annulled_at }">
                     <td>{{ agreement.consecutive }}</td>
+                    <td>{{ formatDate(agreement.agreed_at) }}</td>
                     <td>{{ agreement.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ agreement.years?.join(', ') }}</td>
+                    <td>{{ formatMainOwner(agreement.property?.latest_main_owner) }}</td>
+                    <td>{{ agreement.property?.latest_record?.address ?? '—' }}</td>
+                    <td class="small text-muted text-nowrap">{{ formatYears(agreement.years) }}</td>
                     <td>{{ formatCurrency(agreement.total_amount) }}</td>
                     <td>{{ agreement.paid_installments_count ?? 0 }} / {{ agreement.installments_count ?? 0 }}</td>
                     <td>{{ formatCurrency(Number(agreement.paid_amount ?? 0)) }}</td>
                     <td>{{ formatCurrency(Number(agreement.total_amount) - Number(agreement.paid_amount ?? 0)) }}</td>
-                    <td>{{ formatDate(agreement.agreed_at) }}</td>
                     <td>
                         <StatusBadge
                             :label="agreement.annulled_at ? 'Anulado' : (agreement.paid_at ? 'Pagado' : 'Vigente')"

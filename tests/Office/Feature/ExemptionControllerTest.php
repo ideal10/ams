@@ -17,11 +17,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
+use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\TenantTestCase;
 
 class ExemptionControllerTest extends TenantTestCase
 {
-    use MakesBillableProperty;
+    use DescribesPropertyOnGlobalLists, MakesBillableProperty;
 
     private OfficeUser $user;
 
@@ -206,5 +207,19 @@ class ExemptionControllerTest extends TenantTestCase
             ->where('event', 'created')
             ->where('causer_id', $this->user->id)
             ->exists());
+    }
+
+    public function test_global_index_describes_each_exemption_property_like_the_invoices_list(): void
+    {
+        $property = $this->makeDescribedProperty();
+        ExemptionFactory::new()->create(['property_id' => $property->id]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.exemptions.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $this->assertDescribesProperty(
+                $page->component('treasury/exemptions/Index')->has('exemptions.data', 1),
+                'exemptions.data.0.property',
+            ));
     }
 }

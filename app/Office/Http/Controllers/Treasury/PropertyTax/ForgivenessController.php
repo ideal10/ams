@@ -26,7 +26,7 @@ class ForgivenessController extends Controller
         protected PropertyTaxSettlementDocumentService $settlementService
     ) {}
 
-    public function index(?Property $property = null): Response
+    public function index(Request $request, ?Property $property = null): Response
     {
         if ($property) {
             $forgiveness = $property->forgiveness()
@@ -43,7 +43,8 @@ class ForgivenessController extends Controller
         }
 
         $forgiveness = Forgiveness::query()
-            ->with(['property', 'creator:id,name'])
+            ->search($request->string('search')->toString())
+            ->with(['property.owners', 'property.records', 'creator:id,name'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -51,6 +52,7 @@ class ForgivenessController extends Controller
 
         return Inertia::render('treasury/forgiveness/Index', [
             'forgiveness' => $forgiveness,
+            'search' => $request->string('search')->toString(),
         ]);
     }
 

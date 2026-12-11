@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concerns\SettlesPropertyRecords;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -45,7 +46,7 @@ use Money\Money;
  */
 class Exemption extends Model
 {
-    use AuditsChanges, HasFactory, HasUlids, SettlesPropertyRecords, SoftDeletes;
+    use AuditsChanges, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords, SoftDeletes;
 
     protected $table = 'property_tax_exemptions';
 

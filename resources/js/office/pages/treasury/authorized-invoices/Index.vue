@@ -8,7 +8,7 @@ import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
-import { formatDate } from '@/office/formatting';
+import { formatDate, formatMainOwner, formatYears } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAuthorizedInvoice } from '@/office/types/treasury/PropertyTaxAuthorizedInvoice';
@@ -51,7 +51,10 @@ const { can } = usePermissions();
         >
             <template #headers>
                 <th>#</th>
-                <th>Predio</th>
+                <th>Fecha de Elaboración</th>
+                <th>Código Catastro</th>
+                <th>Contribuyente</th>
+                <th>Dirección</th>
                 <th>Vigencias</th>
                 <th>Valor</th>
                 <th>Vencimiento</th>
@@ -61,8 +64,11 @@ const { can } = usePermissions();
             <template #rows="{ items }">
                 <tr v-for="invoice in items" :key="invoice.id" :class="{ 'table-secondary': invoice.deleted_at }">
                     <td>{{ invoice.consecutive }}</td>
+                    <td>{{ formatDate(invoice.created_at) }}</td>
                     <td>{{ invoice.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ invoice.years?.join(', ') }}</td>
+                    <td>{{ formatMainOwner(invoice.property?.latest_main_owner) }}</td>
+                    <td>{{ invoice.property?.latest_record?.address ?? '—' }}</td>
+                    <td class="small text-muted text-nowrap">{{ formatYears(invoice.years) }}</td>
                     <td>{{ formatCurrency(invoice.amount) }}</td>
                     <td>{{ formatDate(invoice.due_date) }}</td>
                     <td>

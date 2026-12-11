@@ -8,6 +8,7 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concerns\SettlesPropertyRecords;
 use App\Traits\HasConsecutive;
+use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -43,7 +44,7 @@ use Money\Money;
  */
 class Forgiveness extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SettlesPropertyRecords, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords, SoftDeletes;
 
     protected $table = 'property_tax_forgiveness';
 

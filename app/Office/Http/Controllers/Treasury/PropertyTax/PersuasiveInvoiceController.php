@@ -49,7 +49,7 @@ class PersuasiveInvoiceController extends Controller
         $persuasiveInvoices = PersuasiveInvoice::query()
             ->search($request->string('search')->toString())
             ->whereNull('persuasive_invoice_generation_id')
-            ->with('property')
+            ->with(['property.owners', 'property.records'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)

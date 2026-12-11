@@ -2,12 +2,15 @@
 
 namespace Tests\Office\Feature;
 
+use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
+use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use Database\Factories\Office\Models\OfficeUserFactory;
@@ -37,6 +40,8 @@ class DocumentListSearchTest extends TenantTestCase
             'authorized invoices' => ['authorized_invoices', 'authorizedInvoices', AuthorizedInvoice::class],
             'persuasive invoices' => ['persuasive_invoices', 'persuasiveInvoices', PersuasiveInvoice::class],
             'agreements' => ['agreements', 'agreements', Agreement::class],
+            'forgiveness' => ['forgiveness', 'forgiveness', Forgiveness::class],
+            'exemptions' => ['exemptions', 'exemptions', Exemption::class],
         ];
     }
 
@@ -54,11 +59,11 @@ class DocumentListSearchTest extends TenantTestCase
         $model::create(array_merge([
             'property_id' => $property->id,
             'consecutive' => $consecutive,
-            'years' => [2026],
         ], match ($model) {
-            Invoice::class, AuthorizedInvoice::class, PersuasiveInvoice::class => ['amount' => 1000, 'due_date' => now()->addMonth()],
-            Agreement::class => ['total_amount' => 1000, 'agreed_at' => now()],
-            default => [],
+            Invoice::class, AuthorizedInvoice::class, PersuasiveInvoice::class => ['years' => [2026], 'amount' => 1000, 'due_date' => now()->addMonth()],
+            Agreement::class => ['years' => [2026], 'total_amount' => 1000, 'agreed_at' => now()],
+            Exemption::class => ['kind' => ExemptionKind::EXONERATION],
+            default => ['years' => [2026]],
         }));
     }
 

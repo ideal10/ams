@@ -14,10 +14,13 @@ use Carbon\Carbon;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
+use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\TenantTestCase;
 
 class PersuasiveInvoiceControllerTest extends TenantTestCase
 {
+    use DescribesPropertyOnGlobalLists;
+
     private OfficeUser $user;
 
     private Property $property;
@@ -321,5 +324,25 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
     private function useGenerationMode(PersuasiveInvoiceGenerationMode $mode): void
     {
         DocumentSetting::query()->update(['persuasive_invoice_generation_mode' => $mode]);
+    }
+
+    public function test_global_index_describes_each_persuasive_invoice_property_like_the_invoices_list(): void
+    {
+        $property = $this->makeDescribedProperty();
+        PersuasiveInvoice::create([
+            'property_id' => $property->id,
+            'consecutive' => 8,
+            'amount' => 1000,
+            'years' => [2026],
+            'due_date' => now()->addDays(30),
+        ]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.persuasive_invoices.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $this->assertDescribesProperty(
+                $page->component('treasury/persuasive-invoices/Index')->has('persuasiveInvoices.data', 1),
+                'persuasiveInvoices.data.0.property',
+            ));
     }
 }

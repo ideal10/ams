@@ -44,7 +44,7 @@ class AuthorizedInvoiceController extends Controller
 
         $authorizedInvoices = AuthorizedInvoice::query()
             ->search($request->string('search')->toString())
-            ->with('property')
+            ->with(['property.owners', 'property.records'])
             ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
