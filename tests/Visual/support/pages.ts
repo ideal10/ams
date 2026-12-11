@@ -37,16 +37,9 @@ export function resolvePath(path: string): string {
 }
 
 export const pages: PageEntry[] = [
-    // Admin (central host)
-    { surface: "admin", name: "login", path: "/admin/login", guest: true },
-    { surface: "admin", name: "dashboard", path: "/admin" },
-    { surface: "admin", name: "tenants-index", path: "/admin/tenants" },
-    { surface: "admin", name: "tenants-create", path: "/admin/tenants/create" },
-    {
-        surface: "admin",
-        name: "tenants-edit",
-        path: "/admin/tenants/visual/edit",
-    },
+    // Admin (central host). The pages ported from ideal-10.com are compared
+    // with its baselines in admin.spec.ts; these are the AMS-only ones.
+    { surface: "admin", name: "entity-levels", path: "/admin/entity-levels" },
     {
         surface: "admin",
         name: "electronic-payment-settings-index",
@@ -62,6 +55,8 @@ export const pages: PageEntry[] = [
         name: "financiero-bridge",
         path: "/admin/financiero-bridge",
     },
+    // The Site's public entity directory (central host, as a visitor).
+    { surface: "admin", name: "site-entities", path: "/entidades", guest: true },
 
     // Public (tenant host)
     { surface: "public", name: "login", path: "/login", guest: true },

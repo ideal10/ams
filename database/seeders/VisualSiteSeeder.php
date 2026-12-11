@@ -54,10 +54,11 @@ class VisualSiteSeeder extends Seeder
         }
 
         // Directory-only entities (no tenant) in the unified `entities` table,
-        // with fixed ids so they do not consume VisualSeeder's ULID sequence.
+        // with fixed (valid, so routes bind them) ULIDs that do not consume
+        // VisualSeeder's ULID sequence.
         $entities = [['alcaldia-de-ejemplo', 'Alcaldía de Ejemplo'], ['gobernacion-de-ejemplo', 'Gobernación de Ejemplo'], ['empresa-de-servicios', 'Empresa de Servicios Públicos']];
         foreach ($entities as $i => [$slug, $name]) {
-            $entityId = sprintf('01SITEENTITY%014d', $i + 1);
+            $entityId = sprintf('01HSEEDENT%016d', $i + 1);
             DB::table('entities')->insert([
                 'id' => $entityId,
                 'slug' => $slug,

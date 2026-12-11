@@ -78,6 +78,17 @@ export const adminParityPages: AdminParityPage[] = [
         name: "support-phones-edit",
         path: "/admin/support-phones/1/edit",
     },
+    {
+        area: "admin",
+        name: "entity-directory",
+        path: "/admin/directorio-entidades",
+    },
+    { area: "admin", name: "entities-create", path: "/admin/entities/create" },
+    {
+        area: "admin",
+        name: "entities-edit",
+        path: "/admin/entities/01HSEEDENT0000000000000001/edit",
+    },
     { area: "admin", name: "users-index", path: "/admin/users" },
     { area: "admin", name: "users-create", path: "/admin/users/create" },
     { area: "admin", name: "users-edit", path: "/admin/users/1/edit" },
@@ -120,13 +131,16 @@ export const adminParityPages: AdminParityPage[] = [
 
 /**
  * Sections AMS has and ideal-10.com does not (entity levels, payment
- * settings, the Financiero bridge, monitoring). They are hidden while
+ * settings, the Financiero bridge, monitoring, the AMS sections of the
+ * entity form, marked `.ams-only`). They are hidden while
  * comparing, so the sidebar and the dashboard cards of the ported sections
  * can match; everything else is compared as rendered.
  */
 export const amsOnlySectionsCss = `
 a[href$="/admin/entity-levels"], a[href$="/pulse"], a[href$="/telescope"] { display: none !important; }
 /* The entity directory is then the group's last item: no gap below it. */
-nav a[href$="/admin/entities"] { margin-block-end: 0 !important; }
+nav a[href$="/admin/directorio-entidades"] { margin-block-end: 0 !important; }
+/* AMS-only blocks of the entity pages (slug, tenant, portals, modules, integrations), and the AMS demo tenant's entity in the directory. */
+.ams-only, li[data-tenant] { display: none !important; }
 :is(nav, .space-y-8) > div:has(a[href$="/admin/electronic-payment-settings"]) { display: none !important; }
 `;
