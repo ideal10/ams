@@ -1,24 +1,30 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import Modal from '@/shared/components/Modal.vue';
 
 defineProps<{
     // Enable Actions
     enableCreate?: boolean,
     enableSubmit?: boolean,
-    enableSearch?: boolean,
     enablePdfExport?: boolean,
     enableExcelExport?: boolean,
     enableDelete?: boolean,
     deleteMessage?: string,
 
+    // Navigation. Both are real links (never `history.back()`), so the target
+    // is always the page that makes sense for the current context.
+    /** Index page that lists/searches the records of the current context. */
+    searchHref?: string,
+    /** Parent page of the current one: the Index of a resource, the record of a nested list. */
+    backHref?: string,
+
     // Disable Default Actions
     disableNewWindow?: boolean,
     disableDuplicateWindow?: boolean,
-    disableGoBack?: boolean,
 }>();
 
-const emit = defineEmits(['create', 'submit', 'search', 'pdfExport', 'excelExport', 'delete']);
+const emit = defineEmits(['create', 'submit', 'pdfExport', 'excelExport', 'delete']);
 
 const confirmingDelete = ref(false);
 
@@ -36,10 +42,10 @@ function confirmDelete() {
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"></path></svg>
             </button>
 
-            <button v-if="enableSearch" class="btn btn-action" @click="$emit('search')">
+            <Link v-if="searchHref" class="btn btn-action" :href="searchHref">
                 <span>Buscar</span>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"></path></svg>
-            </button>
+            </Link>
 
             <button v-if="enableSubmit" class="btn btn-action" @click="$emit('submit')">
                 <span>Guardar</span>
@@ -73,10 +79,10 @@ function confirmDelete() {
 
             <slot></slot> <!-- This slot can be used to add additional buttons or controls -->
 
-            <button v-if="!disableGoBack" class="btn btn-action" @click="$actions.back">
+            <Link v-if="backHref" class="btn btn-action" :href="backHref">
                 <span>Atrás</span>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M760-200v-160q0-50-35-85t-85-35H273l144 144-57 56-240-240 240-240 57 56-144 144h367q83 0 141.5 58.5T840-360v160h-80Z"></path></svg>
-            </button>
+            </Link>
 
             <slot name="after-back-btn"></slot> <!-- This slot can be used to add additional controls after the back button -->
         </div>

@@ -20,7 +20,7 @@ const { state } = useTableState();
 <template>
     <Layout title="Unidades Monetarias">
         <template #actions>
-            <ActionButtons disable-go-back></ActionButtons>
+            <ActionButtons></ActionButtons>
         </template>
 
         <ResourceFilters>

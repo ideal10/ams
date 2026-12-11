@@ -7,7 +7,6 @@ import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import ActiveToggle from '@/office/components/status/ActiveToggle.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
-import { index } from '@/actions/App/Office/Http/Controllers/Treasury/FiscalUnitController';
 import { activeToggle } from '@/actions/App/Office/Http/Controllers/Treasury/FiscalUnitValueController';
 import { formatCurrency } from '@/office/formatting';
 import type { FiscalUnit } from '@/office/types/treasury/settings/FiscalUnit';
@@ -25,7 +24,7 @@ const { state } = useTableState({ value_year: undefined });
 <template>
     <Layout :title="`Unidad Monetaria: ${fiscalUnit.name}`">
         <template #actions>
-            <ActionButtons enable-search @search="router.get(index())"></ActionButtons>
+            <ActionButtons :search-href="route('office.treasury.fiscal_units.index')"></ActionButtons>
         </template>
 
         <ResourceFilters>

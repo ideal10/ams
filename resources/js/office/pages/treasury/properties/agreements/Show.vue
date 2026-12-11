@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { Link, router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
@@ -23,18 +24,15 @@ const { can } = usePermissions();
 <template>
     <Layout title="Acuerdo de Pago">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, agreement }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <Link
+            <ActionButtons :back-href="route('office.treasury.properties.agreements.index', property.id)" :search-href="route('office.treasury.agreements.index')">
+                <ActionBarLink external :href="download({ property, agreement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink
                     v-if="!agreement.annulled_at && !agreement.paid_at && can('treasury.agreements.register_payment')"
                     :href="createPayment({ property, agreement }).url"
-                    class="btn btn-outline-primary btn-sm"
-                >
-                    Registrar Abono
-                </Link>
-                <ConfirmAction
+                    label="Registrar Abono"
+                    icon="bi-cash-coin"
+                ></ActionBarLink>
+                <ConfirmAction bar icon="bi-slash-circle"
                     permission="treasury.agreements.annul"
                     v-if="!agreement.annulled_at"
                     label="Anular"

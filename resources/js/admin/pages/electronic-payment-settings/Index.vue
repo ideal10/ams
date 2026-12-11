@@ -17,7 +17,7 @@ function destroy(setting: ElectronicPaymentSetting) {
 <template>
     <Layout title="Electronic Payment Settings">
         <template #actions>
-            <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
+            <ActionButtons enable-create disable-new-window disable-duplicate-window
                 @create="router.get(create())"
             ></ActionButtons>
         </template>

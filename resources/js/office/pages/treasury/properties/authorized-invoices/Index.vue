@@ -24,7 +24,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Autorizadas">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.authorized_invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.authorized_invoices.index')" :enable-create="can('treasury.authorized_invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

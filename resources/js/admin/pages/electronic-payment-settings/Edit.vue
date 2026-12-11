@@ -33,7 +33,7 @@ const form = useForm<ElectronicPaymentSetting>({
 <template>
     <Layout :title="`Edit Setting: '${setting.type}' (#${setting.id})`">
         <template #actions>
-            <ActionButtons
+            <ActionButtons :back-href="route('admin.electronic-payment-settings.index')"
                 enable-submit @submit="form.put(update(setting))"
                 disable-new-window
                 disable-duplicate-window

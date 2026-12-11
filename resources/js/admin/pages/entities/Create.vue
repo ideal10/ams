@@ -27,7 +27,7 @@ const form = useForm<Entity & { modules: string[] }>({
 <template>
     <Layout title="Crear entidad">
         <template #actions>
-            <ActionButtons
+            <ActionButtons :back-href="route('admin.entities.index')"
                 enable-submit @submit="form.post(store.url())"
                 disable-new-window
                 disable-duplicate-window

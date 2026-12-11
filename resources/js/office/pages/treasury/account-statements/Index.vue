@@ -33,7 +33,6 @@ const { can } = usePermissions();
         <template #actions>
             <ActionButtons
                 :enable-create="can('treasury.account_statements.create')"
-                disable-go-back
                 @create="router.get(propertiesIndex({ mergeQuery: { to_route: subRoutePrefix + '.create' }}))"
             ></ActionButtons>
         </template>

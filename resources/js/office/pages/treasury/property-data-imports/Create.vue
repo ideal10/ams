@@ -18,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Nueva Importación de Datos Prediales" :form="form" @submit="form.post(store().url)">
+    <FormPage :back-href="route('office.treasury.property_data_imports.index')" :layout="PropertyTax" title="Nueva Importación de Datos Prediales" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="type" label="Tipo de archivo" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="types"></SelectInput>

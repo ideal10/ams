@@ -96,7 +96,7 @@ async function runDebug() {
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Editar Filtro de Tarifa" :form="form" @submit="submit()">
+    <FormPage :back-href="route('office.treasury.property_tax_settings.concept_rate_filters.index')" :layout="PropertyTax" title="Editar Filtro de Tarifa" :form="form" @submit="submit()">
         <FormSection title="Tipo">
             <FormField id="type" label="Tipo de filtro" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

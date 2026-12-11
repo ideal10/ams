@@ -24,7 +24,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Estatutos Prediales">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.statutes.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.statutes.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>

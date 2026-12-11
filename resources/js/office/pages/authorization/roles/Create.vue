@@ -17,7 +17,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage title="Crear Rol" :form="form" @submit="form.post(store())">
+    <FormPage :back-href="route('office.authorization.roles.index')" title="Crear Rol" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

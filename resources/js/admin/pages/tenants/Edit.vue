@@ -23,7 +23,7 @@ const form = useForm({ ...tenant, _method: 'put' });
 <template>
     <Layout :title="`Edit Tenant: '${tenant.name}' (${tenant.id})`">
         <template #actions>
-            <ActionButtons
+            <ActionButtons :back-href="route('admin.tenants.index')"
                 enable-submit @submit="form.post(update.url(tenant))"
                 disable-new-window
                 disable-duplicate-window

@@ -28,7 +28,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage
+    <FormPage :back-href="route('office.treasury.properties.exemptions.index', property.id)"
         :layout="PropertyTax"
         title="Registrar Exoneración o Exento"
         :form="form"

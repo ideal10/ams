@@ -23,7 +23,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Paz y Salvos">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.clearance_certificates.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.clearance_certificates.index')" :enable-create="can('treasury.clearance_certificates.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

@@ -23,7 +23,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Prescripciones">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.forgiveness.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.forgiveness.index')" :enable-create="can('treasury.forgiveness.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

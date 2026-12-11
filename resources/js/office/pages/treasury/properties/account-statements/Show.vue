@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import AssessmentLiquidationTable from '@/office/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
@@ -19,10 +19,8 @@ const { property, account_statement, lookups } = defineProps<{
 <template>
     <Layout title="Estado de Cuenta Predial">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, account_statement }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
+            <ActionButtons :back-href="route('office.treasury.properties.account_statements.index', property.id)" :search-href="route('office.treasury.account_statements.index')">
+                <ActionBarLink external :href="download({ property, account_statement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
             </ActionButtons>
         </template>
 

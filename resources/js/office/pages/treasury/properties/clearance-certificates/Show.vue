@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -18,11 +19,9 @@ const { property, clearanceCertificate } = defineProps<{
 <template>
     <Layout title="Paz y Salvo">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, clearance_certificate: clearanceCertificate }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <ConfirmAction
+            <ActionButtons :back-href="route('office.treasury.properties.clearance_certificates.index', property.id)" :search-href="route('office.treasury.clearance_certificates.index')">
+                <ActionBarLink external :href="download({ property, clearance_certificate: clearanceCertificate }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.clearance_certificates.delete"
                     :label="clearanceCertificate.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="clearanceCertificate.deleted_at ? 'primary' : 'danger'"

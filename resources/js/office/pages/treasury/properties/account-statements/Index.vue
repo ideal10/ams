@@ -22,7 +22,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Estados de Cuenta Predial">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.account_statements.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.account_statements.index')" :enable-create="can('treasury.account_statements.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

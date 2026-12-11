@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ActionButton from '@/office/components/actions/ActionButton.vue';
+import ActionBarButton from '@/shared/components/ActionBarButton.vue';
 import Modal from '@/shared/components/Modal.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 
@@ -12,6 +13,10 @@ const props = withDefaults(defineProps<{
     variant?: 'danger' | 'warning' | 'primary';
     size?: 'sm' | 'md';
     disabled?: boolean;
+    /** Render the trigger as a page action bar button (`#actions` slot) instead of a small inline button. */
+    bar?: boolean;
+    /** Bootstrap Icons name for the bar trigger. */
+    icon?: string;
     /** Permission needed to see the action; hidden without it. The server still enforces it. */
     permission?: string;
 }>(), {
@@ -35,8 +40,16 @@ function confirm() {
 </script>
 
 <template>
+    <ActionBarButton
+        v-if="allowed && bar"
+        :label="label"
+        :icon="icon"
+        :disabled="disabled"
+        @click="confirming = true"
+    ></ActionBarButton>
+
     <ActionButton
-        v-if="allowed"
+        v-else-if="allowed"
         :label="label"
         :size="size"
         variant="outline-secondary"

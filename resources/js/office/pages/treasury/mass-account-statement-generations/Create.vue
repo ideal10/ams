@@ -33,7 +33,7 @@ function togglePropertyType(id: number) {
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Nueva Generación Masiva de Estados de Cuenta" :form="form" @submit="form.post(store().url)">
+    <FormPage :back-href="route('office.treasury.mass_account_statement_generations.index')" :layout="PropertyTax" title="Nueva Generación Masiva de Estados de Cuenta" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="name" label="Nombre (opcional)" :error="form.errors.name" :span="2">
                 <TextInput id="name" v-model="form.name" placeholder="Ej: Facturas 2025"></TextInput>

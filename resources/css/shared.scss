@@ -52,6 +52,13 @@ html, body, .app {
     fill: #000 !important;
 }
 
+.btn-action i.bi {
+    font-size: 1.2rem;
+    line-height: 1;
+    margin-left: 0.3rem;
+    margin-right: 0.3rem;
+}
+
 .table-blue {
     --bs-table-hover-bg: var(--org-bg-dark-blue) !important;
 }

@@ -22,7 +22,7 @@ watch(filters, (filters) => {
 <template>
     <Layout title="Entidades">
         <template #actions>
-            <ActionButtons enable-create disable-new-window disable-duplicate-window disable-go-back
+            <ActionButtons enable-create disable-new-window disable-duplicate-window
                 @create="router.get(create())"
             ></ActionButtons>
         </template>

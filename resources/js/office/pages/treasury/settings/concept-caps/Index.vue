@@ -22,7 +22,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Topes de Tarifa">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.concept_caps.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.concept_caps.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable

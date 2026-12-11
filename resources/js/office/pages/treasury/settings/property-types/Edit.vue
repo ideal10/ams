@@ -17,7 +17,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Editar Tipo de Predio" :form="form" @submit="form.put(update(propertyType))">
+    <FormPage :back-href="route('office.treasury.property_tax_settings.property_types.index')" :layout="PropertyTax" title="Editar Tipo de Predio" :form="form" @submit="form.put(update(propertyType))">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

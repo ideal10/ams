@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import Layout from '@/office/layouts/Default.vue';
-import type { InertiaForm } from '@inertiajs/vue3';
+import { Link, type InertiaForm } from '@inertiajs/vue3';
 import type { Component } from 'vue';
 
 withDefaults(defineProps<{
     title: string;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     form?: InertiaForm<any>;
-    disableGoBack?: boolean;
+    /** Parent page to return to (the resource Index, or its record); no "Atrás" button without it. */
+    backHref?: string;
     submitDisabled?: boolean;
     layout?: Component;
 }>(), {
     form: undefined,
-    disableGoBack: false,
+    backHref: undefined,
     submitDisabled: false,
     layout: () => Layout,
 });
@@ -37,10 +38,10 @@ defineEmits<{ submit: [] }>();
 
                 <slot name="extra-actions"></slot>
 
-                <button v-if="!disableGoBack" class="btn btn-action" type="button" @click="$actions.back">
+                <Link v-if="backHref" class="btn btn-action" :href="backHref">
                     <span>Atrás</span>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M760-200v-160q0-50-35-85t-85-35H273l144 144-57 56-240-240 240-240 57 56-144 144h367q83 0 141.5 58.5T840-360v160h-80Z"></path></svg>
-                </button>
+                </Link>
             </div>
         </template>
 

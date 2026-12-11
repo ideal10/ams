@@ -25,7 +25,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Persuasivas">
         <template #actions>
-            <ActionButtons :enable-create="manual_generation_enabled && can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.persuasive_invoices.index')" :enable-create="manual_generation_enabled && can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

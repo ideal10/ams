@@ -22,7 +22,7 @@ function remove() {
 <template>
     <Layout :title="`Editar entidad: '${entity.name}'`">
         <template #actions>
-            <ActionButtons
+            <ActionButtons :back-href="route('admin.entities.index')"
                 enable-submit @submit="form.put(update.url(entity as { id: string }))"
                 disable-new-window
                 disable-duplicate-window

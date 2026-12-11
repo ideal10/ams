@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { router, usePage } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -22,14 +23,10 @@ const page = usePage<{ errors: Record<string, string> }>();
 <template>
     <Layout title="Prescripción">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, forgiveness }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <a v-if="forgiveness.document_path" :href="downloadDocument({ property, forgiveness }).url" class="btn btn-outline-secondary btn-sm ms-2">
-                    Descargar Soporte
-                </a>
-                <ConfirmAction
+            <ActionButtons :back-href="route('office.treasury.properties.forgiveness.index', property.id)" :search-href="route('office.treasury.forgiveness.index')">
+                <ActionBarLink external :href="download({ property, forgiveness }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink external v-if="forgiveness.document_path" :href="downloadDocument({ property, forgiveness }).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>
+                <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.forgiveness.delete"
                     :label="forgiveness.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="forgiveness.deleted_at ? 'primary' : 'danger'"

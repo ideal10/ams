@@ -23,7 +23,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Exoneraciones y Exentos">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.exemptions.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.exemptions.index')" :enable-create="can('treasury.exemptions.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

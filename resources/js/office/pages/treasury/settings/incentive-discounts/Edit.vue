@@ -20,7 +20,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Editar Descuento Incentivo" :form="form" @submit="form.put(update(incentiveDiscount))">
+    <FormPage :back-href="route('office.treasury.property_tax_settings.incentive_discounts.index')" :layout="PropertyTax" title="Editar Descuento Incentivo" :form="form" @submit="form.put(update(incentiveDiscount))">
         <FormSection>
             <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>

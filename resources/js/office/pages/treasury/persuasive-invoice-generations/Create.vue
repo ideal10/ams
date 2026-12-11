@@ -34,7 +34,7 @@ function togglePropertyType(id: number) {
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Nueva Generación de Facturas Persuasivas" :form="form" @submit="form.post(store().url)">
+    <FormPage :back-href="route('office.treasury.persuasive_invoice_generations.index')" :layout="PropertyTax" title="Nueva Generación de Facturas Persuasivas" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="name" label="Nombre (opcional)" :error="form.errors.name" :span="2">
                 <TextInput id="name" v-model="form.name" placeholder="Ej: Facturas 2025"></TextInput>

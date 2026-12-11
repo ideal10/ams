@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import ActionBarButton from '@/shared/components/ActionBarButton.vue';
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { computed, ref } from 'vue';
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
@@ -74,32 +76,28 @@ function ownersText(owners: { order: number; name: string; identification_number
 <template>
     <Layout :title="`Mutación Predial #${mutation.consecutive}`">
         <template #actions>
-            <ActionButtons>
-                <a v-if="mutation.document_path && can('treasury.property_mutations.download')" :href="downloadDocument(mutation).url" class="btn btn-outline-secondary btn-sm">
-                    Descargar Soporte
-                </a>
-                <Link :href="activityLog({ query: { property_mutation_id: mutation.id } }).url" class="btn btn-outline-secondary btn-sm ms-2">
-                    Ver auditoría
-                </Link>
+            <ActionButtons :search-href="route('office.treasury.property_mutations.index')">
+                <ActionBarLink external v-if="mutation.document_path && can('treasury.property_mutations.download')" :href="downloadDocument(mutation).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>
+                <ActionBarLink :href="activityLog({ query: { property_mutation_id: mutation.id } }).url" label="Ver auditoría" icon="bi-clock-history"></ActionBarLink>
                 <template v-if="isDraft && can('treasury.property_mutations.create')">
-                    <Link :href="edit(mutation).url" class="btn btn-outline-primary btn-sm ms-2">Editar</Link>
-                    <button type="button" class="btn btn-primary btn-sm ms-2" @click="router.post(validateDraft(mutation).url, {}, { preserveScroll: true })">
-                        Validar
-                    </button>
-                    <ConfirmAction
+                    <ActionBarLink :href="edit(mutation).url" label="Editar" icon="bi-pencil"></ActionBarLink>
+                    <ActionBarButton
+                        label="Validar"
+                        icon="bi-check2-circle"
+                        @click="router.post(validateDraft(mutation).url, {}, { preserveScroll: true })"
+                    ></ActionBarButton>
+                    <ConfirmAction bar icon="bi-x-circle"
                         label="Descartar"
                         message="El borrador se descartará sin cambiar ningún predio. ¿Confirmar?"
-                        class="ms-2"
                         @confirm="router.delete(destroy(mutation).url)"
                     ></ConfirmAction>
                 </template>
-                <ConfirmAction
+                <ConfirmAction bar icon="bi-slash-circle"
                     v-if="mutation.status === 'applied'"
                     permission="treasury.property_mutations.annul"
                     label="Anular"
                     :disabled="annulBlockers.length > 0"
                     message="Anular restaura los registros y propietarios cancelados y desactiva los inscritos. ¿Confirmar?"
-                    class="ms-2"
                     @confirm="router.patch(annul(mutation).url)"
                 ></ConfirmAction>
             </ActionButtons>

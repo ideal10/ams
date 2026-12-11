@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -19,11 +20,9 @@ const { property, authorizedInvoice } = defineProps<{
 <template>
     <Layout title="Factura Autorizada">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, authorized_invoice: authorizedInvoice }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <ConfirmAction
+            <ActionButtons :back-href="route('office.treasury.properties.authorized_invoices.index', property.id)" :search-href="route('office.treasury.authorized_invoices.index')">
+                <ActionBarLink external :href="download({ property, authorized_invoice: authorizedInvoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.authorized_invoices.delete"
                     :label="authorizedInvoice.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="authorizedInvoice.deleted_at ? 'primary' : 'danger'"

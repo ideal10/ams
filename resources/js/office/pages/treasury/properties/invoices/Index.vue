@@ -21,7 +21,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Prediales">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.invoices.index')" :enable-create="can('treasury.invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <div class="table-responsive">

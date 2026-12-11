@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { router, usePage } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -22,14 +23,10 @@ const page = usePage<{ errors: Record<string, string> }>();
 <template>
     <Layout :title="exemptionKindLabels[exemption.kind]">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, exemption }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <a v-if="exemption.document_path" :href="downloadDocument({ property, exemption }).url" class="btn btn-outline-secondary btn-sm ms-2">
-                    Descargar Soporte
-                </a>
-                <ConfirmAction
+            <ActionButtons :back-href="route('office.treasury.properties.exemptions.index', property.id)" :search-href="route('office.treasury.exemptions.index')">
+                <ActionBarLink external :href="download({ property, exemption }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink external v-if="exemption.document_path" :href="downloadDocument({ property, exemption }).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>
+                <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.exemptions.delete"
                     :label="exemption.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="exemption.deleted_at ? 'primary' : 'danger'"

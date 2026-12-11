@@ -16,8 +16,8 @@ const { payrollSheet } = defineProps<{
 <template>
     <Layout title="Planilla de Nómina">
         <template #actions>
-            <ActionButtons>
-                <ConfirmAction
+            <ActionButtons :back-href="route('office.payroll_sheets.index')">
+                <ConfirmAction bar icon="bi-slash-circle"
                     permission="human_resources.payroll_sheets.delete"
                     v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"
                     label="Anular"

@@ -33,7 +33,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Filtros de Tarifa">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.concept_rate_filters.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.concept_rate_filters.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceTable

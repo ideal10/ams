@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -18,14 +19,10 @@ const { property, persuasiveInvoice } = defineProps<{
 <template>
     <Layout title="Factura Persuasiva">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, persuasive_invoice: persuasiveInvoice }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <a :href="word({ property, persuasive_invoice: persuasiveInvoice }).url" class="btn btn-outline-secondary btn-sm">
-                    Descargar Word
-                </a>
-                <ConfirmAction
+            <ActionButtons :back-href="route('office.treasury.properties.persuasive_invoices.index', property.id)" :search-href="route('office.treasury.persuasive_invoices.index')">
+                <ActionBarLink external :href="download({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink external :href="word({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar Word" icon="bi-file-earmark-word"></ActionBarLink>
+                <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.persuasive_invoices.delete"
                     :label="persuasiveInvoice.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="persuasiveInvoice.deleted_at ? 'primary' : 'danger'"

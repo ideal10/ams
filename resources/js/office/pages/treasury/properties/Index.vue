@@ -5,7 +5,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import PropertyResultCard from '@/office/components/property/PropertyResultCard.vue';
 import { useTableState } from '@/office/composables/useTableState';
-import { index, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
+import { show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/office/types/treasury/Property';
 import Alert from '@/shared/components/Alert.vue';
@@ -18,6 +18,12 @@ const { to_route } = defineProps<{
 
 const { state } = useTableState();
 
+/**
+ * When a creation flow asked to pick a property (`to_route=office.treasury.invoices.create`),
+ * "Atrás" returns to the Index of that same resource.
+ */
+const backHref = to_route ? route(to_route.replace(/\.[^.]+$/, '.index')) : undefined;
+
 function open(property: Property) {
     router.get(to_route ? route(to_route, property.id) : show(property));
 }
@@ -26,11 +32,7 @@ function open(property: Property) {
 <template>
     <Layout :title="to_route ? 'Seleccionar Predio' : 'Lista de Predios'">
         <template #actions>
-            <ActionButtons
-                :disable-go-back="!to_route"
-                enable-search
-                @search="router.get(index())"
-            ></ActionButtons>
+            <ActionButtons :back-href="backHref"></ActionButtons>
         </template>
 
         <Alert v-if="errors?.error" :message="errors.error" type="danger" dismissable></Alert>

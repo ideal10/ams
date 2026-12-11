@@ -29,7 +29,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Tarifas Prediales">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.concepts.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.concepts.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>

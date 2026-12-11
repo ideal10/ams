@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionBarButton from '@/shared/components/ActionBarButton.vue';
+import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router, usePage } from '@inertiajs/vue3';
 import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
@@ -27,14 +29,14 @@ const { can } = usePermissions();
 <template>
     <Layout title="Factura Predial">
         <template #actions>
-            <ActionButtons>
-                <a :href="download({ property, invoice }).url" class="btn btn-outline-primary btn-sm">
-                    Descargar PDF
-                </a>
-                <button v-if="!invoice.paid_at && can('treasury.invoices.delete')" class="btn btn-outline-warning btn-sm ms-2"
-                    @click="router.patch(trashedToggle({ property, invoice }).url)">
-                    {{ invoice.deleted_at ? 'Restaurar' : 'Anular' }}
-                </button>
+            <ActionButtons :back-href="route('office.treasury.properties.invoices.index', property.id)" :search-href="route('office.treasury.invoices.index')">
+                <ActionBarLink external :href="download({ property, invoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarButton
+                    v-if="!invoice.paid_at && can('treasury.invoices.delete')"
+                    :label="invoice.deleted_at ? 'Restaurar' : 'Anular'"
+                    :icon="invoice.deleted_at ? 'bi-arrow-counterclockwise' : 'bi-slash-circle'"
+                    @click="router.patch(trashedToggle({ property, invoice }).url)"
+                ></ActionBarButton>
             </ActionButtons>
         </template>
 

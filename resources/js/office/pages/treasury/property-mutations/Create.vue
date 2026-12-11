@@ -20,7 +20,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage
+    <FormPage :back-href="route('office.treasury.property_mutations.index')"
         :layout="PropertyTax"
         title="Nueva Mutación Predial (Cancela / Inscribe)"
         :form="form"

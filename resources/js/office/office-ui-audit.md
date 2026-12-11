@@ -48,9 +48,12 @@ Pages affected: all 9 settings Index pages + properties/assessments Index.
 
 ### ActionButtons
 
-Every index page uses `<ActionButtons enable-create disable-go-back @create="router.get(route(...))">`.
-Every form page uses `<ActionButtons>` (no props, just back navigation).
-The shared `ActionButtons` component has many optional props used inconsistently.
+Resolved. Navigation buttons are links to a real parent page, never `history.back()`:
+
+- Index pages: `<ActionButtons enable-create @create="...">`, no "Atrás" (they are module roots), except lists nested under a property (`back-href` to the property).
+- Create/Edit pages: `back-href` to the resource Index (or its Show when it has one), on `ActionButtons` or `FormPage`.
+- Show pages: `search-href` to the resource Index ("Buscar"), and `back-href` when the page is nested.
+- Custom actions in the bar use `ActionBarButton`/`ActionBarLink` (`btn btn-action`), and `ConfirmAction` with `bar`, so the whole bar looks the same.
 
 ---
 

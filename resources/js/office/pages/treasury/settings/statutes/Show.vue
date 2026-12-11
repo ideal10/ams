@@ -7,7 +7,7 @@ import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ActiveToggle from '@/office/components/status/ActiveToggle.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
-import { index, edit as editStatute, debug as debugStatute } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import { edit as editStatute, debug as debugStatute } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
 import { create as createConcept, edit as editConcept, destroy as destroyConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
 import { formatMonth, formatFloat, formatCurrency } from '@/office/formatting';
 import {
@@ -119,7 +119,7 @@ const { can } = usePermissions();
 <template>
     <Layout :title="statute.name">
         <template #actions>
-            <ActionButtons enable-go-back @go-back="router.get(index())"></ActionButtons>
+            <ActionButtons :search-href="route('office.treasury.property_tax_settings.statutes.index')"></ActionButtons>
         </template>
 
         <!-- Statute summary -->

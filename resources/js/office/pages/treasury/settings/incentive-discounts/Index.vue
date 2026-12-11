@@ -24,7 +24,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Descuentos Incentivo">
         <template #actions>
-            <ActionButtons :enable-create="can('treasury.incentive_discounts.manage')" disable-go-back @create="router.get(create())"></ActionButtons>
+            <ActionButtons :enable-create="can('treasury.incentive_discounts.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
         <ResourceFilters>
