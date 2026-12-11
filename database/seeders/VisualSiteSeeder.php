@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Site\Models\PrivacyPolicyVersion;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -116,6 +117,8 @@ class VisualSiteSeeder extends Seeder
             DB::table('support_phones')->insert(['number' => $number, 'type' => $type, 'order' => $i + 1, 'active' => 1] + $this->stamp($i));
         }
 
+        $this->seedPrivacyPolicyAndContactMessages();
+
         $paths = ['/', '/nosotros', '/ideal-10', '/contacto', '/enlaces_de_interes', '/componentes/impuesto-predial'];
         for ($day = 0; $day < 30; $day++) {
             for ($visit = 0; $visit < 2 + $day % 4; $visit++) {
@@ -129,6 +132,61 @@ class VisualSiteSeeder extends Seeder
                     'created_at' => self::NOW,
                 ]);
             }
+        }
+    }
+
+    /**
+     * The data policy (version 1 in force, published by the seeded admin, and
+     * an open draft with one more section) and three contact messages that
+     * accepted it, the first one already read so opening it changes nothing
+     * between runs.
+     */
+    private function seedPrivacyPolicyAndContactMessages(): void
+    {
+        $policy = "Esta política rige desde el {{fecha_vigencia}}.\n\n## Responsable del tratamiento\n\nIDEAL 10 S.A.S. trata los datos que recibe por el formulario de contacto.\n\n## Finalidades\n\n- Responder las solicitudes de información.\n- Enviar propuestas comerciales solicitadas.\n\n## Derechos de los titulares\n\nConocer, actualizar, rectificar y suprimir sus datos.\n";
+
+        $versionId = DB::table('privacy_policy_versions')->insertGetId([
+            'number' => 1,
+            'content' => $policy,
+            'published_at' => '2036-06-01 09:00:00',
+            'published_by_id' => DB::table('admin_users')->where('username', 'admin')->value('id'),
+            'published_by_name' => 'Administrador',
+            'declaration' => PrivacyPolicyVersion::DECLARATION,
+            'confirmed_email' => 'admin@ejemplo.com',
+            'published_ip' => '127.0.0.1',
+            'created_at' => '2036-06-01 09:00:00',
+            'updated_at' => '2036-06-01 09:00:00',
+        ]);
+        DB::table('privacy_policy_versions')->insert([
+            'number' => null,
+            'content' => $policy."\n## Transferencias\n\nNo se transfieren datos a terceros.\n",
+            'created_at' => self::NOW,
+            'updated_at' => self::NOW,
+        ]);
+
+        $messages = [
+            ['Laura', 'Gómez', 'Alcaldía de Ejemplo', '3001112233', 'laura@ejemplo.gov.co', 'Quisiéramos una demostración del módulo de predial.', '2036-06-14 08:30:00'],
+            ['Andrés', 'Ruiz', 'Gobernación de Ejemplo', '3104445566', 'andres@ejemplo.gov.co', 'Necesitamos información sobre la integración con tesorería.', null],
+            ['Marta', 'Pérez', 'Empresa de Servicios Públicos', '3207778899', 'marta@ejemplo.com', null, null],
+        ];
+        foreach ($messages as $i => [$firstName, $lastName, $organization, $phone, $email, $message, $readAt]) {
+            $sentAt = date('Y-m-d H:i:s', strtotime(self::NOW) - 3600 * (3 - $i));
+
+            DB::table('contact_messages')->insert([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'organization' => $organization,
+                'phone' => $phone,
+                'email' => $email,
+                'message' => $message,
+                'privacy_policy_version_id' => $versionId,
+                'privacy_accepted_at' => $sentAt,
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'Mozilla/5.0',
+                'read_at' => $readAt,
+                'created_at' => $sentAt,
+                'updated_at' => self::NOW,
+            ]);
         }
     }
 

@@ -87,6 +87,31 @@ export const adminParityPages: AdminParityPage[] = [
     { area: "admin", name: "audit-logs", path: "/admin/auditoria" },
     {
         area: "admin",
+        name: "contact-messages-index",
+        path: "/admin/mensajes-contacto",
+    },
+    {
+        area: "admin",
+        name: "contact-messages-show",
+        path: "/admin/mensajes-contacto/1",
+    },
+    {
+        area: "admin",
+        name: "privacy-policy-index",
+        path: "/admin/politica-datos",
+    },
+    {
+        area: "admin",
+        name: "privacy-policy-edit",
+        path: "/admin/politica-datos/borrador",
+    },
+    {
+        area: "admin",
+        name: "privacy-policy-show",
+        path: "/admin/politica-datos/versiones/1",
+    },
+    {
+        area: "admin",
         name: "temporary-password",
         path: "/admin",
         temporaryPassword: true,
