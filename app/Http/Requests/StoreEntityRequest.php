@@ -25,12 +25,26 @@ class StoreEntityRequest extends FormRequest
     /** A new tenant (database, domain) is created for the entity. */
     public const TENANT_MODE_NEW = 'new';
 
+    /** Logo uploads: the entity's own image, shown in the directories. */
+    public const LOGO_RULES = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
+
     /**
-     * Whether this request creates a new tenant for the entity (creation wizard only).
+     * Whether this request creates a new tenant for the entity: in the creation
+     * wizard, or from the edit form of an entity that has no tenant yet.
      */
     public function createsTenant(): bool
     {
-        return $this->entity() === null && $this->input('tenant_mode') === self::TENANT_MODE_NEW;
+        return $this->choosesTenant() && $this->input('tenant_mode') === self::TENANT_MODE_NEW;
+    }
+
+    /**
+     * Whether the tenant may still be chosen (none, existing or new): always
+     * when creating, and while the edited entity has no tenant. A tenant, once
+     * attached, stays (there is no "detach AMS").
+     */
+    private function choosesTenant(): bool
+    {
+        return $this->entity()?->tenant_id === null;
     }
 
     /**
@@ -39,8 +53,21 @@ class StoreEntityRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if ($this->entity() === null && in_array($this->input('tenant_mode'), [self::TENANT_MODE_NONE, self::TENANT_MODE_NEW], true)) {
+        if ($this->choosesTenant() && in_array($this->input('tenant_mode'), [self::TENANT_MODE_NONE, self::TENANT_MODE_NEW], true)) {
             $this->merge(['tenant_id' => null]);
+        }
+
+        // Product links may be typed without a scheme ("cubarral.gov.co").
+        $links = $this->input('links');
+
+        if (is_array($links)) {
+            foreach ($links as $key => $row) {
+                if (is_array($row) && is_string($row['href'] ?? null)) {
+                    $links[$key]['href'] = self::normalizeUrl($row['href']);
+                }
+            }
+
+            $this->merge(['links' => $links]);
         }
 
         $subdomain = is_string($this->input('subdomain')) ? Str::lower(trim($this->input('subdomain'))) : $this->input('subdomain');
@@ -70,15 +97,20 @@ class StoreEntityRequest extends FormRequest
             'is_listed' => ['boolean'],
             'is_office_enabled' => ['boolean'],
             'is_counter_enabled' => ['boolean'],
-            'branding' => ['nullable', 'array:logo,primary_color,secondary_color'],
-            'branding.logo' => ['nullable', 'string', 'max:2048'],
-            'branding.primary_color' => ['nullable', 'hex_color'],
-            'branding.secondary_color' => ['nullable', 'hex_color'],
-            'modules' => ['array'],
+            'logo' => self::LOGO_RULES,
+            'client_id' => ['nullable', 'integer', Rule::exists('clients', 'id')],
+            'remove_logo' => ['nullable', 'boolean'],
+            'links' => ['array'],
+            'links.*.id' => ['nullable', 'integer'],
+            'links.*.name' => ['required', 'string', 'max:255'],
+            'links.*.href' => ['required', 'url', 'max:255'],
+            'links.*.client_id' => ['nullable', 'integer', Rule::exists('clients', 'id')],
+            // Null (multipart cannot send an empty list) means no module.
+            'modules' => ['nullable', 'array'],
             'modules.*' => [Rule::enum(OfficeModule::class)],
         ];
 
-        if ($this->entity() !== null) {
+        if (! $this->choosesTenant()) {
             return $rules;
         }
 
@@ -106,6 +138,20 @@ class StoreEntityRequest extends FormRequest
     }
 
     /**
+     * Add https:// to a link typed without a scheme.
+     */
+    public static function normalizeUrl(string $url): string
+    {
+        $url = trim($url);
+
+        if ($url === '' || preg_match('#^[a-z][a-z0-9+.-]*://#i', $url)) {
+            return $url;
+        }
+
+        return 'https://'.ltrim($url, '/');
+    }
+
+    /**
      * @return list<mixed>
      */
     private function baseSubdomainRules(): array
@@ -120,6 +166,9 @@ class StoreEntityRequest extends FormRequest
     {
         return [
             'subdomain' => 'subdominio',
+            'logo' => __('logo'),
+            'links.*.name' => __('nombre del enlace'),
+            'links.*.href' => __('dirección del enlace'),
         ];
     }
 
@@ -130,6 +179,9 @@ class StoreEntityRequest extends FormRequest
     {
         return [
             'subdomain.regex' => 'El subdominio solo admite minúsculas, números y guiones internos.',
+            'logo.mimes' => __('El logo debe ser una imagen JPG, PNG o WEBP.'),
+            'logo.max' => __('El logo no puede pesar más de 2 MB.'),
+            'links.*.href.url' => __('El enlace no es válido. Escribe una dirección como cubarral.gov.co'),
         ];
     }
 
@@ -165,6 +217,13 @@ class StoreEntityRequest extends FormRequest
                     $validator->errors()->add('subdomain', 'El tenant no tiene un dominio que coincida con este subdominio.');
                 } elseif ($tenantSubdomains !== [] && ! in_array($subdomain, $tenantSubdomains, true)) {
                     $validator->errors()->add('subdomain', 'Con un tenant, el subdominio debe ser el del tenant: '.implode(', ', $tenantSubdomains).'.');
+                }
+            },
+            function (Validator $validator): void {
+                $entity = $this->entity();
+
+                if ($entity?->tenant_id !== null && $this->input('tenant_id') !== $entity->tenant_id) {
+                    $validator->errors()->add('tenant_id', 'El tenant de la entidad no se puede cambiar ni quitar.');
                 }
             },
             function (Validator $validator): void {

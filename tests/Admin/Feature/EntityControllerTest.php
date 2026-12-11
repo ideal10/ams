@@ -2,12 +2,17 @@
 
 namespace Tests\Admin\Feature;
 
+use App\Enums\EntityLinkKind;
 use App\Enums\OfficeModule;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\EntityLevel;
+use App\Site\Models\Client;
+use App\Site\Models\EntityLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 use Tests\TestCase;
@@ -56,7 +61,6 @@ class EntityControllerTest extends TestCase
             'is_listed' => true,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
-            'branding' => ['logo' => null, 'primary_color' => '#112233', 'secondary_color' => null],
             'modules' => ['treasury', 'human_resources'],
         ], $overrides);
     }
@@ -65,21 +69,60 @@ class EntityControllerTest extends TestCase
     {
         auth('admin')->logout();
 
-        $this->get(route('admin.entities.index'))->assertRedirect();
+        $this->get(route('admin.entity-directory.index'))->assertRedirect();
         $this->get(route('admin.entity-levels.index'))->assertRedirect();
     }
 
-    public function test_index_lists_and_searches_entities(): void
+    public function test_the_old_entity_index_leads_to_the_directory(): void
     {
-        Entity::factory()->create(['name' => 'Gobernación del Meta']);
-        Entity::factory()->create(['name' => 'Alcaldía de Granada']);
+        $this->get('/admin/entities')->assertRedirect('/admin/directorio-entidades');
+    }
 
-        $this->get(route('admin.entities.index', ['search' => 'Granada']))
+    public function test_the_directory_lists_every_entity_with_its_accesses_links_and_search_text(): void
+    {
+        config(['services.financiero' => ['scheme' => 'https', 'host' => 'ideal-10.test', 'port' => null], 'tenancy.subdomain_tenancy_domains' => ['webams.test'], 'app.url' => 'https://ideal-10.test']);
+        $level = EntityLevel::factory()->create(['name' => 'Municipio']);
+        $parent = Entity::factory()->create(['name' => 'Gobernación del Meta', 'is_listed' => false]);
+        $entity = Entity::factory()->create([
+            'name' => 'Alcaldía de Granada',
+            'slug' => 'granada',
+            'code' => null,
+            'subdomain' => 'granada',
+            'parent_id' => $parent->id,
+            'entity_level_id' => $level->id,
+            'tenant_id' => $this->tenantId('Granada', 'granada'),
+            'is_counter_enabled' => true,
+            'is_office_enabled' => false,
+        ]);
+        EntityLink::factory()->for($entity)->create(['name' => 'Sitio web', 'href' => 'https://granada-meta.gov.co']);
+
+        $this->get(route('admin.entity-directory.index'))
             ->assertInertia(fn ($page) => $page
-                ->component('entities/Index')
-                ->has('entities.data', 1)
-                ->where('entities.data.0.name', 'Alcaldía de Granada')
+                ->component('entity-directory/Index')
+                ->where('summary', '2 entidades · 1 enlace en total')
+                ->has('entities', 2)
+                ->where('entities.0.name', 'Alcaldía de Granada')
+                ->where('entities.0.search', 'alcaldia de granada granada  granada')
+                ->where('entities.0.level', 'Municipio')
+                ->where('entities.0.parentId', $parent->id)
+                ->where('entities.0.tenant', 'Granada')
+                ->where('entities.0.linksLabel', '1 enlace')
+                ->where('entities.0.access', [
+                    'counter' => 'https://granada.webams.test',
+                    'office' => null,
+                    'financiero' => 'https://granada.ideal-10.test',
+                ])
+                ->where('entities.0.links.0.host', 'granada-meta.gov.co')
+                ->where('entities.1.name', 'Gobernación del Meta')
+                ->where('entities.1.tenant', null)
             );
+    }
+
+    public function test_the_directory_needs_the_entities_view_permission(): void
+    {
+        $this->actingAs(AdminUser::factory()->create(), 'admin')
+            ->get(route('admin.entity-directory.index'))
+            ->assertForbidden();
     }
 
     public function test_create_offers_only_unattached_tenants(): void
@@ -106,14 +149,13 @@ class EntityControllerTest extends TestCase
             'is_office_enabled' => true,
             'is_counter_enabled' => true,
             'modules' => ['treasury'],
-        ]))->assertRedirect(route('admin.entities.index'));
+        ]))->assertSessionHas('admin.status', 'Entidad creada.');
 
         $entity = Entity::where('slug', 'cubarral')->sole();
         $this->assertSame($tenantId, $entity->tenant_id);
         $this->assertSame($level->id, $entity->entity_level_id);
         $this->assertTrue($entity->is_listed);
         $this->assertTrue($entity->is_office_enabled);
-        $this->assertSame('#112233', $entity->branding['primary_color']);
         $this->assertTrue(Feature::for($entity)->active(OfficeModule::Treasury->featureName()));
         $this->assertFalse(Feature::for($entity)->active(OfficeModule::HumanResources->featureName()));
     }
@@ -181,10 +223,12 @@ class EntityControllerTest extends TestCase
         $this->post(route('admin.entities.store'), $this->payload([
             'slug' => 'cubarral',
             'tenant_id' => (string) Str::ulid(),
-            'branding' => ['primary_color' => 'red'],
             'is_listed' => 'tal vez',
             'modules' => ['payroll'],
-        ]))->assertSessionHasErrors(['slug', 'tenant_id', 'is_listed', 'branding.primary_color', 'modules.0']);
+            'client_id' => 999,
+            'logo' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'),
+            'links' => [['name' => '', 'href' => 'no es un enlace']],
+        ]))->assertSessionHasErrors(['slug', 'tenant_id', 'is_listed', 'modules.0', 'client_id', 'logo', 'links.0.name', 'links.0.href']);
     }
 
     public function test_a_tenant_can_belong_to_only_one_entity(): void
@@ -198,7 +242,7 @@ class EntityControllerTest extends TestCase
 
     public function test_edit_shows_the_entity_its_modules_and_its_own_tenant(): void
     {
-        $tenantId = $this->tenantId('Propio');
+        $tenantId = $this->tenantId('Propio', 'propio');
         $entity = Entity::factory()->create(['tenant_id' => $tenantId]);
         Entity::factory()->create(['parent_id' => $entity->id]);
         $other = Entity::factory()->create();
@@ -212,7 +256,104 @@ class EntityControllerTest extends TestCase
                 ->where('modules', ['treasury'])
                 ->where('tenants', [['id' => $tenantId, 'name' => 'Propio']])
                 ->where('parents', [['id' => $other->id, 'name' => $other->name]])
+                ->where('tenant', ['id' => $tenantId, 'name' => 'Propio', 'domains' => ['propio']])
+                // The tenant row has no database here: its payment settings cannot be read.
+                ->where('integrations.paymentSettings', null)
+                ->where('integrations.financiero', ['hasApiToken' => false, 'hasServiceToken' => false])
+                ->missing('entity.branding')
             );
+    }
+
+    public function test_edit_offers_the_logo_its_links_and_the_clients(): void
+    {
+        $client = Client::factory()->create(['name' => 'Concejo de Cubarral']);
+        $entity = Entity::factory()->create(['client_id' => $client->id, 'branding' => ['logo' => null]]);
+        $link = EntityLink::factory()->for($entity)->create(['name' => 'Sitio web', 'href' => 'https://cubarral.gov.co', 'client_id' => $client->id]);
+
+        $this->get(route('admin.entities.edit', $entity))
+            ->assertInertia(fn ($page) => $page
+                ->where('identity', ['uploaded' => null, 'clientId' => $client->id])
+                ->where('rows', [['id' => $link->id, 'name' => 'Sitio web', 'href' => 'https://cubarral.gov.co', 'clientId' => $client->id]])
+                ->where('clients.0.name', 'Concejo de Cubarral')
+                ->where('tenant', null)
+                ->where('integrations', null)
+            );
+    }
+
+    public function test_the_logo_is_an_upload_or_a_client_logo_and_the_colours_are_kept(): void
+    {
+        Storage::fake('public');
+        $client = Client::factory()->create();
+        $entity = Entity::factory()->create(['slug' => 'cubarral', 'branding' => ['logo' => null, 'primary_color' => '#112233']]);
+
+        $this->put(route('admin.entities.update', $entity), $this->payload(['logo' => UploadedFile::fake()->image('logo.png')]))->assertSessionHasNoErrors();
+        $uploaded = $entity->fresh()->branding['logo'];
+        Storage::disk('public')->assertExists($uploaded);
+        $this->assertSame('#112233', $entity->fresh()->branding['primary_color'], 'the colours are no longer edited but stay');
+
+        // Saving without touching the logo keeps it.
+        $this->put(route('admin.entities.update', $entity), $this->payload())->assertSessionHasNoErrors();
+        $this->assertSame($uploaded, $entity->fresh()->branding['logo']);
+
+        // Choosing a client drops the upload.
+        $this->put(route('admin.entities.update', $entity), $this->payload(['client_id' => $client->id]))->assertSessionHasNoErrors();
+        $this->assertNull($entity->fresh()->branding['logo']);
+        $this->assertSame($client->id, $entity->fresh()->client_id);
+        Storage::disk('public')->assertMissing($uploaded);
+
+        // Removing the logo leaves the initials.
+        $this->put(route('admin.entities.update', $entity), $this->payload(['remove_logo' => true]))->assertSessionHasNoErrors();
+        $this->assertNull($entity->fresh()->client_id);
+        $this->assertNull($entity->fresh()->logo_url);
+    }
+
+    public function test_update_syncs_the_product_links(): void
+    {
+        $entity = Entity::factory()->create(['slug' => 'cubarral']);
+        $kept = EntityLink::factory()->for($entity)->create(['name' => 'Viejo', 'order' => 1]);
+        $dropped = EntityLink::factory()->for($entity)->create(['order' => 2]);
+
+        $this->put(route('admin.entities.update', $entity), $this->payload(['links' => [
+            ['name' => 'Sede electrónica', 'href' => 'sede.cubarral.gov.co'],
+            ['id' => $kept->id, 'name' => 'Sitio web', 'href' => 'https://cubarral.gov.co'],
+            ['name' => 'Archivos', 'href' => 'ftp://archivos.cubarral.gov.co'],
+        ]]))->assertSessionHasNoErrors();
+
+        $links = $entity->links()->get();
+        $this->assertSame(['Sede electrónica', 'Sitio web', 'Archivos'], $links->pluck('name')->all());
+        $this->assertSame('https://sede.cubarral.gov.co', $links[0]->href, 'a link without a scheme gets https://');
+        $this->assertSame($kept->id, $links[1]->id);
+        $this->assertSame([EntityLinkKind::Website, EntityLinkKind::Website, EntityLinkKind::Other], $links->pluck('kind')->all());
+        $this->assertModelMissing($dropped);
+
+        // A form without rows removes them all.
+        $this->put(route('admin.entities.update', $entity), $this->payload())->assertSessionHasNoErrors();
+        $this->assertSame(0, $entity->links()->count());
+    }
+
+    public function test_an_attached_tenant_cannot_be_changed_or_removed(): void
+    {
+        $tenantId = $this->tenantId('Propio');
+        $entity = Entity::factory()->create(['slug' => 'cubarral', 'tenant_id' => $tenantId]);
+
+        $this->put(route('admin.entities.update', $entity), $this->payload(['tenant_id' => null]))
+            ->assertSessionHasErrors(['tenant_id' => 'El tenant de la entidad no se puede cambiar ni quitar.']);
+        $this->put(route('admin.entities.update', $entity), $this->payload(['tenant_id' => $this->tenantId('Otro')]))
+            ->assertSessionHasErrors('tenant_id');
+
+        $this->assertSame($tenantId, $entity->fresh()->tenant_id);
+    }
+
+    public function test_an_entity_without_a_tenant_can_attach_a_free_one(): void
+    {
+        $tenantId = $this->tenantId('Libre', 'libre');
+        $entity = Entity::factory()->create(['slug' => 'cubarral']);
+
+        $this->put(route('admin.entities.update', $entity), $this->payload(['tenant_mode' => 'existing', 'tenant_id' => $tenantId]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($tenantId, $entity->fresh()->tenant_id);
+        $this->assertSame('libre', $entity->fresh()->subdomain);
     }
 
     public function test_edit_shows_the_links_built_from_the_subdomain(): void
@@ -233,7 +374,8 @@ class EntityControllerTest extends TestCase
         $entity = Entity::factory()->create();
 
         $this->put(route('admin.entities.update', $entity), $this->payload(['name' => 'Nuevo nombre', 'is_listed' => false, 'modules' => []]))
-            ->assertRedirect(route('admin.entities.index'));
+            ->assertRedirect(route('admin.entities.edit', $entity))
+            ->assertSessionHas('admin.status', 'Cambios guardados.');
 
         $this->assertSame('Nuevo nombre', $entity->fresh()->name);
         $this->assertFalse($entity->fresh()->is_listed);
@@ -266,7 +408,7 @@ class EntityControllerTest extends TestCase
         $entity = Entity::factory()->create();
         $child = Entity::factory()->create(['parent_id' => $entity->id]);
 
-        $this->delete(route('admin.entities.destroy', $entity))->assertRedirect();
+        $this->delete(route('admin.entities.destroy', $entity))->assertRedirect(route('admin.entity-directory.index'));
 
         $this->assertModelMissing($entity);
         $this->assertNull($child->fresh()->parent_id);
