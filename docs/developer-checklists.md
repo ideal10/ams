@@ -60,9 +60,11 @@ Use these checklists when implementing or reviewing AMS work.
 1. Add or confirm the route in `routes/admin/web.php`.
 2. Use a controller under `App\Http\Controllers`.
 3. Keep the route on a central domain.
-4. Use `auth:admin` for protected routes.
+4. Use `auth:admin` for protected routes and gate them with the section
+   permission (`permission:<section>.<action>,admin`; add new sections to
+   `App\AdminNavigation`).
 5. Use `resources/js/admin/pages`.
-6. Import `@/admin/layouts/Default.vue`.
+6. Wrap the page in `@/admin/layouts/AdminLayout.vue`.
 7. Do not query tenant models unless the feature deliberately initializes
    tenancy.
 

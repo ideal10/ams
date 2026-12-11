@@ -254,7 +254,7 @@ portal aparezcan en otro a través de la sesión compartida:
 Entradas de Vite:
 
 ```
-resources/css/admin.scss    resources/js/admin.ts
+resources/css/admin.css    resources/js/admin.ts
 resources/css/office-tailwind.css   resources/js/office.ts
 resources/css/counter.scss  resources/js/counter.ts
 ```
@@ -265,7 +265,7 @@ Patrones de importación válidos:
 
 ```ts
 // Admin importando su layout
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 
 // Office importando tabla compartida
 import Table from '@/shared/components/Table.vue';

@@ -11,7 +11,7 @@ Do not add new pages to the old 0.1 `resources/js/Pages` tree.
 
 Vite builds separate bundles:
 
-- Admin: `resources/js/admin.ts` and `resources/css/admin.scss`;
+- Admin: `resources/js/admin.ts` and `resources/css/admin.css` (Tailwind);
 - Office: `resources/js/office.ts` and `resources/css/office-tailwind.css` (Tailwind and the stylebook);
 - Counter: `resources/js/counter.ts` and `resources/css/counter.scss`.
 
@@ -31,7 +31,9 @@ Use these paths:
 | Concern | Path |
 | --- | --- |
 | Admin pages | `resources/js/admin/pages` |
-| Admin layout | `resources/js/admin/layouts` |
+| Admin layouts | `resources/js/admin/layouts` (`AdminLayout`, `GuestLayout`) |
+| Admin components | `resources/js/admin/components` |
+| Admin helpers (`i18n`, `can`, `send`) | `resources/js/admin/lib` |
 | Admin composables | `resources/js/admin/composables` |
 | Admin types | `resources/js/admin/types` |
 | Office pages | `resources/js/office/pages` |
@@ -101,7 +103,7 @@ business calculations that must also be correct on the server.
 
 Admin and each portal own a default layout:
 
-- Admin: `resources/js/admin/layouts/Default.vue`;
+- Admin: `resources/js/admin/layouts/AdminLayout.vue` (signed-in pages, header in `<template #header>` with `PageHeader`) and `GuestLayout.vue` (sign-in and password pages);
 - Office: `resources/js/office/layouts/Default.vue`;
 - Counter: `resources/js/counter/layouts/Default.vue`.
 
@@ -316,17 +318,16 @@ a picker.
 
 ## Styling
 
-Admin and Counter use Bootstrap 5 with Bootstrap Icons. Office uses Tailwind 4
-and the Ideal 10 stylebook (see below).
+Counter uses Bootstrap 5 with Bootstrap Icons. Office, Admin and the Site use
+Tailwind (see below); Office also uses the Ideal 10 stylebook.
 
-Use SCSS entry files by Admin/portal:
+Use SCSS entry files by portal:
 
-- `admin.scss`;
 - `counter.scss`;
 - shared styles imported where appropriate.
 
-Do not reintroduce Tailwind in new 0.2 code unless the project explicitly
-decides to change design systems.
+Do not add Tailwind to Counter pages before their surface is
+converted (Phase 6 of `docs/plans/ideal10-site-merge.md`).
 
 ## Counter Data Discipline
 
@@ -383,7 +384,19 @@ mount themselves.
 Tailwind 4 (`@tailwindcss/vite`, `@tailwindcss/typography`) is installed with
 CSS-first config. Each Tailwind surface has its own entry that imports
 `resources/css/ideal10/components.css` (shared design-system classes):
-`resources/css/site.css` for the marketing site; the Admin entry follows in the
-new-Admin phase (`ideal10/admin-shell.css`). The Bootstrap surfaces keep their
+`resources/css/site.css` for the marketing site and `resources/css/admin.css`
+for Admin (which also imports `ideal10/admin-shell.css`). The Bootstrap surfaces keep their
 SCSS entries untouched until they are converted, so Tailwind's preflight never
 touches them.
+
+### Admin conventions
+
+- Pages are found by `resources/js/admin.ts` under `admin/pages/**`. The Blade
+  root preloads the page file, so run `npm run build` before PHP tests that
+  render a new page.
+- UI text goes through `__()` (template global) or `useTrans()` in script,
+  with keys in `lang/es.json` and `lang/en.json`.
+- Hide actions the user cannot take with `can('<section>.<action>')` (template
+  global) or `useCan()`; sections come from `App\AdminNavigation`. The routes
+  still enforce the same permissions.
+- Use Wayfinder imports (`@/actions/...`, `@/routes/...`) for every link and form.

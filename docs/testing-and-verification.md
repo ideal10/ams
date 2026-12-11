@@ -219,6 +219,14 @@ the guard for the Bootstrap to Tailwind conversion.
   it with the `ideal10-site-*` baselines. It skips itself under
   `--update-snapshots`, so `just visual-update` never overwrites the ideal-10.com
   targets with AMS's rendering.
+- `admin.spec.ts` screenshots the Admin as AMS serves it (pages in
+  `support/admin-pages.ts`) and compares the ported pages with the
+  `ideal10-admin-*`/`ideal10-auth-*` baselines; AMS-only Admin pages (entity
+  levels, payment settings, Financiero bridge) and `/entidades` have their own
+  `admin-*`/`site-entities` baselines. Run `just visual-prepare` and serve on
+  `:8123`, then `tests/Visual/run.sh --project=setup --grep "admin sign-in" --workers=1`
+  and `tests/Visual/run.sh --no-deps --project=desktop --project=tablet --project=mobile admin.spec.ts`.
+  Like `site.spec.ts`, the ideal-10 comparisons skip under `--update-snapshots`.
 - Re-run the prepare recipes before each comparison: signing in writes audit
   rows, so the audit pages only match on a freshly seeded database.
 - Not covered yet: screens that need Financiero or legacy data (payroll sheet
@@ -239,6 +247,10 @@ because most tests need a tenant. Run a single file or filter serially.
 ```bash
 php artisan test --compact tests/Office/Unit/ElectronicPaymentServiceTest.php
 ```
+
+Run `tests/Admin/Feature`, `tests/Admin/Unit` and `tests/Site` as separate
+processes (`php -d memory_limit=2G vendor/bin/phpunit <dir>`): the whole of
+`tests/Admin` in one process crashes PHP at `MorphMapTest`.
 
 ```bash
 php artisan test --compact --filter=PropertyTaxDocumentGenerationTest

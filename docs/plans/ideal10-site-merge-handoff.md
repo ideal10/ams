@@ -1,14 +1,14 @@
-# Handoff: ideal-10.com merge (as of 2026-12-10)
+# Handoff: ideal-10.com merge (as of 2026-12-11)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches; its decisions log has the 2026-12-10 decisions) and then `docs/plans/ideal10-site-merge.md` (status table at the top, then "Restack on the implemented tenant-settings" and "2026-12-10 decisions"). This note is what a new session needs to continue. Phases 0-4, both restacks and the 2026-12-10 decisions are done and pushed; Phase 5 started on 2026-12-11, replanned for ideal-10.com `e5b6208` (see the plan's Phase 5). Work through subagents, one per worktree.
+Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches; its decisions log has the 2026-12-10 decisions) and then `docs/plans/ideal10-site-merge.md` (status table at the top, then "Restack on the implemented tenant-settings" and "2026-12-10 decisions"). This note is what a new session needs to continue. Phases 0-5, both restacks and the 2026-12-10 decisions are done and pushed. Phase 5 (the new Admin on ideal-10.com `e5b6208`) was finished on 2026-12-11; its deviations are in the plan's "Phase 5 outcome". Next is Phase 6. Work through subagents, one per worktree.
 
-## State of the stack (2026-12-10)
+## State of the stack (2026-12-11)
 | Branch | State | Remote |
 |---|---|---|
-| `feature/entity-portals` | Implemented, rebased onto `main` (`27cd374`) on 2026-12-10: Office/Counter rename, `app/Admin` flattened into `app/`, central `entities`/`entity_levels`, morph aliases, Pennant office modules, `migrate:dfu` retired. Owns `docs/plans/ideal10-ecosystem.md` | rewritten locally, not pushed |
-| `feature/tenant-settings` | Implemented (steps 2-8) plus the 2026-12-10 changes (logo/signature and payroll operator edited in Office, `tenants:copy-settings` copies every tenant). Step 9 cleanup is a later release; no PR yet. See `docs/plans/tenant-settings-handoff.md` | rewritten locally, not pushed |
-| `feature/ideal10-site-merge` | Phases 0-4, restack reconciliation (2026-12-06), restack on the implemented tenant-settings and the 2026-12-10 decisions (this note) | rewritten locally, not pushed |
-| `feature/ideal10-oauth-sso` | Plans only; SSO plan rewritten for one central issuer (2026-12-10). **Still based on an old commit of this branch** (the pre-2026-12-10 "docs(plans): update the site merge stack table after the restack"): restack it with `git rebase --onto feature/ideal10-site-merge <that commit> feature/ideal10-oauth-sso` | rewritten locally, not pushed |
+| `feature/entity-portals` | Implemented (pushed 2026-12-11), rebased onto `main` (`27cd374`) on 2026-12-10: Office/Counter rename, `app/Admin` flattened into `app/`, central `entities`/`entity_levels`, morph aliases, Pennant office modules, `migrate:dfu` retired. Owns `docs/plans/ideal10-ecosystem.md` | rewritten locally, not pushed |
+| `feature/tenant-settings` | Implemented (pushed 2026-12-11) (steps 2-8) plus the 2026-12-10 changes (logo/signature and payroll operator edited in Office, `tenants:copy-settings` copies every tenant). Step 9 cleanup is a later release; no PR yet. See `docs/plans/tenant-settings-handoff.md` | rewritten locally, not pushed |
+| `feature/ideal10-site-merge` | Phases 0-5, restack reconciliation (2026-12-06), restack on the implemented tenant-settings, the 2026-12-10 decisions and the Phase 5 Admin rewrite (2026-12-11) | pushed 2026-12-11 |
+| `feature/ideal10-oauth-sso` | Plans only; SSO plan rewritten for one central issuer (2026-12-10). Restacked on the Phase 5 tip of this branch on 2026-12-11 | pushed 2026-12-11 |
 
 SHAs change on every restack, so this note names commits by subject. Pushes of rewritten branches go bottom-up with `git push --force-with-lease=<branch>:<old remote sha>`, and only after asking the user. Backup branches (local, keep unless the user says otherwise): `backup/<branch>-pre-main-rebase` (tips before the 2026-12-10 rebase onto `main`), `backup/<branch>-pre-restack` (before the 2026-12-07 restack), `wip/site-merge-entity-wizard` (the wizard before it moved here).
 
@@ -35,7 +35,7 @@ Judgement calls worth a look:
 - A tenant without a usable domain leaves its entity without a subdomain (no error unless one is typed).
 - AMS links use `APP_URL`'s scheme and port; with no subdomain they fall back to the tenant's first domain.
 - The current Bootstrap entity form keeps the existing colour text inputs (branding from entity-portals); the redesign drops them.
-- Editing a tenant's domains in Admin (`TenantController::update`) does not re-sync the entity subdomain; the entity form rejects a mismatch on its next save. Worth closing in Phase 5.
+- Editing a tenant's domains in Admin now re-syncs the entity subdomain (closed in Phase 5).
 
 ## Verification (2026-12-10)
 See the session report for full output. Summary: `tests/Site` 69 passed; `tests/Admin` 112 passed + 1 failed before the 404 fix (`ElectronicPaymentSettingTest`, now 22/22); `MorphMapTest`, `--filter=EntitySetting`, `--filter=ElectronicPaymentSetting`, `--filter=Routing` green; `npm run build` (client + SSR) passes. Visual suite: see "Visual run" below. Known inherited failure: `tests/Office/Feature/CopyTenantSettingsTest` (tenant-settings code, identical on that branch) fails because `TenantTestCase` seeds a filled `entity_settings` row and the test expects an empty one; it belongs to tenant-settings. **Not run:** the full PHPUnit suite (ask first), `ideal10.spec.ts` (needs the :8124 server).
@@ -64,11 +64,14 @@ Run on 2026-12-10 after the restack (prepare before each viewport): `ams.spec.ts
   - Spec and baseline names still say `private`/`public` on purpose. Details: `docs/testing-and-verification.md`.
 - Build: `npm run build` = client + `vite build --ssr` (`bootstrap/ssr/ssr.js`; the Site feature tests start it on port 13799 and skip without it). If the DB host does not resolve, prefix `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array`.
 
+## Phase 5 (2026-12-11)
+Done in one session, about 42 commits after "docs(plans): rewrite Phase 5 for ideal-10.com e5b6208". Steps: data layer (admin email, `must_change_password`, `last_login_at`, central spatie tables, `ContactMessage`, `PrivacyPolicyVersion`), permissions on the `admin` guard (`App\AdminPermissions`, `App\AdminNavigation`, `app:sync-admin-permissions` in the schedule-node entrypoint, `Gate::before` for Super admin), the Tailwind Admin shell and i18n, every ideal-10 admin page, the Site contact/policy changes, then the merged entity pages and the re-homed AMS pages. Verification at the tip: `tests/Admin/Feature` 437 with only the known order-dependent `AdminDomainsTest::test_tenant_only_domain_apex_redirects_to_the_first_admin_domain` failing, `tests/Admin/Unit` 14, `tests/Site` 115, `npm run build` and `vue-tsc` (admin and site) clean. Run `tests/Admin/Feature`, `tests/Admin/Unit` and `tests/Site` as separate `vendor/bin/phpunit` processes; all of `tests/Admin` in one process crashes PHP at `MorphMapTest`. The full suite was not run.
+Visual: `tests/Visual/admin.spec.ts` compares the Admin with the `ideal10-*` baselines (run it after `just visual-prepare` with the AMS server on :8123; run the "admin sign-in" setup twice for the audit page). Known diffs are listed in the plan.
+
 ## Next session: first steps
-1. Ask the user before pushing the four rewritten branches (bottom-up, `--force-with-lease` pinned to the old remote SHAs). Restack `feature/ideal10-oauth-sso` on this branch first.
-2. Phase 5 (new Admin panel): adopt ideal-10 `AdminLayout` and its CRUD pages (services, clients, product modules, interest links, support phones, admin users), `SiteHealth`/`VisitStats`, the product-module image prune command, admin i18n (`lang/es.json`, `en.json`, `SetUserLocale`).
-3. Phase 5 entities: one page set merging ideal-10's Entities admin with the entity CRUD and the wizard (restyled; keep its explanations and review step). Fields: name, slug, subdomain, level, parent, logo, client, `is_listed`; products = `entity_links` (website/other); Financiero/Counter/Office links built from the subdomain and shown read-only; AMS tenant/domains/portals/modules; no business fields, no "Desvincular AMS", no colour pickers. Re-home the tenant-scoped payment settings and the Financiero bridge. Add the read-only Admin directory and the Site directory (`/entidades`, `Entity::listed()`, buttons "Pagos y consultas" = Counter and "Acceso funcionarios" = Office).
-4. Roadmap edits belong on `feature/entity-portals` only (`docs/plans/ideal10-ecosystem.md`): its landing-order row for site-merge still says "5-7 planned" and does not mention the R2 restack.
+1. Phase 6 (Office + Counter from Bootstrap to Tailwind), guarded by the visual suite. Delete the dead `pages_`/`components_` folders with approval.
+2. Optional: visual baselines for the wizard steps and the payment-setting edit page; a nav link to `/entidades` if the user wants one (it changes every Site baseline).
+3. Roadmap edits belong on `feature/entity-portals` only (`docs/plans/ideal10-ecosystem.md`): its landing-order row for site-merge still says "5-7 planned" and does not mention the R2 restack.
 
 Design mockup of the re-homed Admin: https://claude.ai/artifact/JL7PP6TsQg14hNrtzBfp1H (private to the user's current account; it predates the 2026-12-10 decisions on links and colour pickers).
 
@@ -85,10 +88,10 @@ Design mockup of the re-homed Admin: https://claude.ai/artifact/JL7PP6TsQg14hNrt
 
 ## Known gaps / cautions
 - Importer (`php artisan site:import-legacy --source-db=… [--source-storage=…] [--dry-run]`) is tested only on a synthetic fixture. Dry-run it on a copy of production ideal-10.com data before cutover and review its "not imported" and "not matched" lines; verify tenant hostnames in the `domains` table before any DNS change (old `*.ams.ideal-10.com`).
-- `vue-tsc` has pre-existing errors (`resources/js/office/*`, `shared/format_plugin.ts`); none in the entity pages.
-- Visual coverage gaps: invoices/agreements/assessments have no factories (empty states only); payroll creation needs the Financiero DB; the entity pages and the Office entity-settings page have no visual baselines. Routes `admin/tenants/{tenant}` (show) and `predial/buscar` point at missing controller methods (pre-existing).
+- `vue-tsc` has pre-existing errors in `resources/js/office/*` and `shared/`; none in Admin or Site.
+- Visual coverage gaps: invoices/agreements/assessments have no factories (empty states only); payroll creation needs the Financiero DB; the entity pages and the Office entity-settings page have no visual baselines. Route `predial/buscar` points at a missing controller method (pre-existing).
 - Old `pages_`/`components_` frontend folders are dead code (Ziggy `route()` calls, old `useTenant`); delete in Phase 6 with approval.
 - The main checkout (`/home/jhdg/ideal10/ams`) has an unrelated dirty `financiero` submodule pointer; leave it alone.
 
 ## Next phases
-5 New Admin (above) → 6 Bootstrap→Tailwind per surface, guarded by the visual suite → 7 build/CI/deploy/cutover (SSR supervisord program, CI visual job, Coolify domains).
+6 Bootstrap→Tailwind per surface, guarded by the visual suite → 7 build/CI/deploy/cutover (SSR supervisord program, CI visual job, Coolify domains).

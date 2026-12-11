@@ -1,6 +1,6 @@
 # Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
 
-## Status (2026-12-10)
+## Status (2026-12-11)
 
 | Phase | State | Commits |
 |---|---|---|
@@ -11,7 +11,7 @@
 | 4 Site + SSR | Done: Site subapp on admin domains, SSR for the Site only, ported tests (scope below) | see `git log` after `5abe3fb` |
 | R Restack | Done 2026-12-06; visual suite verified 2026-12-07 (`ams.spec.ts` 255/255 on three viewports, `site.spec.ts` 24/24, 24 AMS baselines refreshed in `805743b7`; `ideal10.spec.ts` not run): rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `git log --grep` "merge the site directory entities", "follow the Office rename", "delete the unrouted Welcome" |
 | R2 Restack on tenant-settings | Done 2026-12-10 (local, not pushed): rebased onto the implemented tenant-settings (incl. its 2026-12-10 changes); the wizard keeps only the subdomain, `VisualSeeder` seeds `entity_settings`; then the 2026-12-10 user decisions (see "2026-12-10 decisions" below). `tests/Site` and `tests/Admin` green (after "fix(site): end tenancy before rendering the Site 404 page"); visual suite run, Admin tenant baselines refreshed, Office document-settings/persuasive-invoice/administration diffs from lower branches await the user (handoff note) | `git log --grep` "ask the creation wizard only", "letterhead into its entity settings", "one subdomain", "Site directory lists", "only when they run Financiero", "links from the subdomain" |
-| 5 | In progress since 2026-12-11: replanned for ideal-10.com `e5b6208` (roles and permissions, temporary passwords, contact messages, data policy); `ideal10-*` baselines recaptured at `e5b6208` | `git log --grep` "recapture ideal-10 baselines" |
+| 5 New Admin panel | Done 2026-12-11 (scope and deviations in "Phase 5 outcome" below): Admin rewritten on ideal-10.com `e5b6208`, roles matrix on the `admin` guard, contact messages, data policy, merged entity directory/form, AMS pages re-homed; `tests/Admin/Feature` green except the known order-dependent `AdminDomainsTest` apex case, `tests/Admin/Unit` and `tests/Site` green; `admin.spec.ts` matches the `ideal10-*` baselines except the listed diffs | `git log f2ca69d..` on this branch |
 | 6-7 | Not started | |
 
 Deviations from the plan as originally written:
@@ -176,6 +176,17 @@ Scope:
 - `site:import-legacy` also imports roles (remapped to guard `admin`), user roles, `email`/`must_change_password`, contact messages and policy versions (legal records, ids kept).
 - Admin drops Bootstrap: `resources/css/admin.css` (Tailwind) replaces `admin.scss`, and Admin stops using the Bootstrap-based `resources/js/shared/components`. New npm dependency: Tiptap (`@tiptap/{vue-3,starter-kit,pm,markdown,extension-image}`).
 - Old AMS `admin-*` visual entries are retired; a new `admin.spec.ts` compares AMS's Admin with the `ideal10-admin-*`/`ideal10-auth-*` baselines, and AMS-only pages get their own baselines once reviewed.
+
+### Phase 5 outcome (2026-12-11)
+Landed as planned, with these deviations (approved by the user on 2026-12-11):
+- **Tenants:** no Tenants pages or nav item; the tenant is edited from the entity form. Tenants can no longer be deleted from the Admin. Saving a tenant replaces its domain list (at least one; a domain that belongs to another tenant is rejected instead of taken over; removed domains are deleted) and re-syncs the entity subdomain (`Entity::syncSubdomainWithTenant()`). Once attached, a tenant cannot be changed or detached; an entity without one can create it from the edit form.
+- **Site `/entidades`** (`site.entities.index`) has no navbar or footer link (adding one would change every Site page against the ideal-10 baselines). Its visual baseline shows no portal buttons, because the demo tenant's entity is not listed.
+- **Wording:** the entity form says "enlaces" where ideal-10 says "subentidades" (AMS sub-entities are child entities), and offers 5 quick-add link suggestions instead of 11.
+- **Roles:** role pivot changes are logged as one `updated` activity with the old and new permissions in `properties` (no `Audit::addChanges`).
+- **Auth:** login errors show on the username field; logout goes to `admin.login`. Rate limiters (`contact`, `policy-code`, `policy-publish`) live in `RouteServiceProvider`.
+- **Visual:** `VisualSeeder` empties `activity_log` and names the admin "Administrador" so the dashboard and audit pages match. Remaining parity diffs: dashboard (the demo tenant's entity and visit figures), roles create/edit (AMS-only permission rows), entity directory/edit (wording and suggestions above), entity create (the AMS 7-step wizard, by design). AMS-only pages have their own baselines (`admin-entity-levels`, `admin-electronic-payment-settings-{index,create}`, `admin-financiero-bridge`, `site-entities`); the wizard steps and the payment-setting edit page have none yet. The old `admin-*` baselines were removed.
+- **History:** the commits are split by topic and not every one builds or passes on its own; the branch tip does.
+- `WelcomeController`/`Welcome.vue`, `layouts/Default.vue`, `types/DirectoryEntry.ts`, `admin.scss` and the unused admin button components are deleted.
 
 ## Phase 6 – Convert AMS Office + Counter (formerly Private + Public, and existing admin pages) from Bootstrap to Tailwind
 

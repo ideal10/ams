@@ -10,7 +10,7 @@ La refactorización de frontend 0.2 separa el código de Admin, del portal Offic
 
 Vite construye bundles separados:
 
-- Admin: `resources/js/admin.ts` y `resources/css/admin.scss`;
+- Admin: `resources/js/admin.ts` y `resources/css/admin.css` (Tailwind);
 - Office: `resources/js/office.ts` y `resources/css/office-tailwind.css` (Tailwind y el stylebook);
 - Counter: `resources/js/counter.ts` y `resources/css/counter.scss`.
 
@@ -101,7 +101,7 @@ contener cálculos de negocio que también deban ser correctos en el servidor.
 
 Admin y cada portal tienen un layout por defecto propio:
 
-- Admin: `resources/js/admin/layouts/Default.vue`;
+- Admin: `resources/js/admin/layouts/AdminLayout.vue`;
 - Office: `resources/js/office/layouts/Default.vue`;
 - Counter: `resources/js/counter/layouts/Default.vue`.
 
@@ -301,7 +301,6 @@ Bootstrap 5 es la base actual. Bootstrap Icons está disponible.
 
 Usar archivos de entrada SCSS por portal:
 
-- `admin.scss`;
 - `counter.scss`;
 - estilos compartidos importados donde corresponda.
 

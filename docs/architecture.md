@@ -344,7 +344,7 @@ another Admin/portal entry.
 
 Vite inputs:
 
-- `resources/css/admin.scss`;
+- `resources/css/admin.css`;
 - `resources/js/admin.ts`;
 - `resources/css/office-tailwind.css`;
 - `resources/js/office.ts`;
@@ -363,7 +363,7 @@ The `@` alias points to `resources/js`.
 Import examples:
 
 - Admin page importing a layout:
-  `@/admin/layouts/Default.vue`
+  `@/admin/layouts/AdminLayout.vue`
 - Office page importing shared table:
   `@/shared/components/Table.vue`
 - Counter page importing Counter layout:

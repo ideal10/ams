@@ -65,7 +65,7 @@ Usa estas listas de verificación al implementar o revisar trabajo de AMS.
 3. Mantén la ruta en un dominio central.
 4. Usa `auth:admin` para las rutas protegidas.
 5. Usa `resources/js/admin/pages`.
-6. Importa `@/admin/layouts/Default.vue`.
+6. Envuelve la página en `@/admin/layouts/AdminLayout.vue`.
 7. No consultes modelos de tenant a menos que la feature inicialice tenancy
    deliberadamente.
 
