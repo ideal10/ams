@@ -10,3 +10,6 @@ Schedule::command('financiero:compare --queue')->dailyAt('02:30')->timezone(conf
 
 // Site visit history older than SiteVisit::KEEP_MONTHS (see App\Site\Support\VisitTracker).
 Schedule::command('model:prune', ['--model' => [SiteVisit::class]])->daily()->onOneServer();
+
+// Content images uploaded to product modules that none of them uses (also run on every upload).
+Schedule::command('site:prune-product-module-images')->daily()->onOneServer();

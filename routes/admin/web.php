@@ -7,6 +7,7 @@ use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
+use App\Http\Controllers\ProductModuleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TenantController;
@@ -42,6 +43,10 @@ Route::prefix('admin')->group(function () use ($guard) {
 
         Route::post('clients/reorder', [ClientController::class, 'reorder'])->name('clients.reorder')->middleware('permission:clients.update,admin');
         $guard(Route::resource('clients', ClientController::class)->except('show'), 'clients');
+
+        Route::post('product-modules/images', [ProductModuleController::class, 'uploadImage'])->name('product-modules.images.store')->middleware('permission:product-modules.create|product-modules.update,admin');
+        Route::post('product-modules/reorder', [ProductModuleController::class, 'reorder'])->name('product-modules.reorder')->middleware('permission:product-modules.update,admin');
+        $guard(Route::resource('product-modules', ProductModuleController::class)->except('show'), 'product-modules');
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
