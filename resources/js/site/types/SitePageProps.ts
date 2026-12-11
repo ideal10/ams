@@ -37,4 +37,12 @@ export interface SitePageProps extends SharedPageProps {
     location: string;
     origin: string;
     supportPhones: SitePhone[];
+    /** A data policy is in force: the footer links to it. */
+    hasPrivacyPolicy: boolean;
+}
+
+/** One section of the data policy page's index (App\Site\Support\Markdown::withSectionAnchors). */
+export interface PolicySection {
+    id: string;
+    title: string;
 }

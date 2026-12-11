@@ -17,14 +17,16 @@ onBeforeUnmount(() => stopReveal());
 
 <template>
     <div ref="root">
-        <Navbar />
+        <!-- Printing a page (e.g. the data policy) prints only its content. -->
+        <div class="print:hidden"><Navbar /></div>
 
-        <main class="min-h-screen">
+        <main class="min-h-screen print:min-h-0">
             <slot />
         </main>
 
-        <Footer />
-
-        <WhatsappFloat />
+        <div class="print:hidden">
+            <Footer />
+            <WhatsappFloat />
+        </div>
     </div>
 </template>

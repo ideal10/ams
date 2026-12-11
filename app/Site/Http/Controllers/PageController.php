@@ -4,11 +4,13 @@ namespace App\Site\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Site\Models\Client;
+use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
 use App\Site\Models\Service;
 use App\Site\Models\SupportPhone;
 use App\Site\Support\Icons;
 use App\Site\Support\IntegrationDiagram;
+use App\Site\Support\Markdown;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -46,6 +48,21 @@ class PageController extends Controller
     {
         return Inertia::render('Contact', [
             'phones' => static::activePhones(),
+        ]);
+    }
+
+    /** Política de tratamiento de datos: the version in force (404 without one). */
+    public function privacyPolicy(): Response
+    {
+        $policy = PrivacyPolicyVersion::current() ?? abort(404);
+
+        $content = Markdown::withSectionAnchors($policy->html());
+
+        return Inertia::render('PrivacyPolicy', [
+            'publishedAt' => $policy->published_at->clone()->setTimezone(config('app.user_timezone'))->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y'),
+            'html' => $content['html'],
+            // One entry per section (## heading), for the page's index.
+            'toc' => $content['toc'],
         ]);
     }
 

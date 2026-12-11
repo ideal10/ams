@@ -3,6 +3,7 @@
 namespace App\Site\Http\Middleware;
 
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
+use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\SupportPhone;
 use App\Site\Support\SiteSsrGateway;
 use Closure;
@@ -49,6 +50,8 @@ class HandleInertiaRequests extends Middleware
             // Footer and floating WhatsApp button, on every Site page.
             'supportPhones' => fn () => SupportPhone::active()->ordered()->get()
                 ->map->publicData()->values(),
+            // Footer link to the data policy, once one is in force.
+            'hasPrivacyPolicy' => fn (): bool => PrivacyPolicyVersion::current() !== null,
         ]);
     }
 

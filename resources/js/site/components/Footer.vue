@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import PinIcon from '@/shared/ideal10/icons/PinIcon.vue';
 import WhatsappIcon from '@/shared/ideal10/icons/WhatsappIcon.vue';
 import type { SitePageProps } from '@/site/types/SitePageProps';
-import { home } from '@/routes/site';
+import { home, privacyPolicy } from '@/routes/site';
 
 const page = usePage<SitePageProps>();
 const year = new Date().getFullYear();
@@ -47,6 +47,7 @@ const year = new Date().getFullYear();
             <div class="border-t border-emerald-800">
                 <div class="container-page flex flex-wrap items-center justify-between gap-3 py-5">
                     <span class="text-sm text-emerald-500">© {{ year }} <a href="https://ideal-10.com" class="text-emerald-400 transition hover:text-white">Ideal S.A.S</a>. Todos los derechos reservados.</span>
+                    <Link v-if="page.props.hasPrivacyPolicy" :href="privacyPolicy()" class="text-sm text-emerald-400 transition hover:text-white">Política de tratamiento de datos</Link>
                 </div>
             </div>
         </div>
