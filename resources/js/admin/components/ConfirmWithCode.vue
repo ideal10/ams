@@ -17,7 +17,15 @@ import Modal from '@/admin/components/Modal.vue';
 import { useTrans } from '@/admin/lib/i18n';
 import type { PendingCode } from '@/admin/types/components';
 
-type CodeForm = InertiaForm<{ declaration: boolean; code: string } & Record<string, unknown>>;
+/**
+ * What the dialog uses of the page's form, whatever else that form sends
+ * (method syntax, so a form with more fields fits).
+ */
+interface CodeForm extends Pick<InertiaForm<{ declaration: boolean; code: string }>, 'declaration' | 'code' | 'errors' | 'hasErrors' | 'processing'> {
+    clearErrors(...fields: string[]): unknown;
+    setError(field: string, value: string): unknown;
+    post(url: string, options?: { preserveScroll?: boolean; preserveState?: boolean; onSuccess?: () => void }): unknown;
+}
 
 const props = withDefaults(defineProps<{
     show?: boolean;

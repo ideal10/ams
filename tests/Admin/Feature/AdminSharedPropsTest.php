@@ -88,8 +88,7 @@ class AdminSharedPropsTest extends TestCase
                 $this->assertContains('Puente Financiero', $labels);
                 $this->assertContains('Monitoreo', $labels);
                 $this->assertContains('Mensajes de contacto', $labels);
-                // Not built yet (no route): the data policy.
-                $this->assertNotContains('Política de datos', $labels);
+                $this->assertContains('Política de datos', $labels);
 
                 $monitoring = collect($groups)->pluck('items')->flatten(1)->firstWhere('label', 'Monitoreo');
                 $this->assertTrue($monitoring['external']);

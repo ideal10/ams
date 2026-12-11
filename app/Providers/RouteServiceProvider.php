@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\PolicyPublishCode;
+use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +42,7 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(600)->by($request->ip());
         });
 
+        $this->limitPolicyPublishing();
         $this->limitCounterLogin();
     }
 
@@ -59,5 +62,28 @@ class RouteServiceProvider extends ServiceProvider
                 Limit::perMinute(20)->by('counter-login-ip:'.$request->ip())->response($tooMany),
             ];
         });
+    }
+
+    /**
+     * Publishing or withdrawing the data policy in the Admin
+     * (PolicyPublishCode): per user, 5 code requests and 10 confirm attempts
+     * every 10 minutes. (The minute between two codes is checked when one is
+     * actually sent, so a request with a mistake doesn't make anyone wait.)
+     * Past a limit the dialog says how long to wait instead of showing an
+     * error page.
+     */
+    private function limitPolicyPublishing(): void
+    {
+        $wait = fn (string $message): Closure => fn (Request $request, array $headers): RedirectResponse => back()->withErrors([
+            'code' => __($message, ['time' => PolicyPublishCode::waitText((int) ($headers['Retry-After'] ?? 60))]),
+        ]);
+
+        RateLimiter::for('policy-code', fn (Request $request): Limit => Limit::perMinutes(10, 5)
+            ->by('policy-code:'.$request->user('admin')?->getAuthIdentifier())
+            ->response($wait('Pediste demasiados códigos. Espera :time e inténtalo de nuevo.')));
+
+        RateLimiter::for('policy-publish', fn (Request $request): Limit => Limit::perMinutes(10, 10)
+            ->by('policy-publish:'.$request->user('admin')?->getAuthIdentifier())
+            ->response($wait('Demasiados intentos de publicar. Espera :time e inténtalo de nuevo.')));
     }
 }

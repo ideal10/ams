@@ -10,6 +10,7 @@ use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\InterestLinkController;
+use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\ProductModuleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
@@ -72,6 +73,21 @@ Route::prefix('admin')->group(function () use ($guard) {
         Route::get('mensajes-contacto/{contactMessage}', [ContactMessageController::class, 'show'])->name('contact-messages.show')->middleware('permission:contact-messages.view,admin');
         Route::patch('mensajes-contacto/{contactMessage}/read', [ContactMessageController::class, 'toggleRead'])->name('contact-messages.toggle-read')->middleware('permission:contact-messages.update,admin');
         Route::delete('mensajes-contacto/{contactMessage}', [ContactMessageController::class, 'destroy'])->name('contact-messages.destroy')->middleware('permission:contact-messages.delete,admin');
+
+        // Contact: the data policy (versions, the draft, publishing and withdrawing confirmed by a code).
+        Route::get('politica-datos', [PrivacyPolicyController::class, 'index'])->name('privacy-policy.index')->middleware('permission:privacy-policy.view,admin');
+        Route::get('politica-datos/versiones/{version}', [PrivacyPolicyController::class, 'show'])->name('privacy-policy.show')->middleware('permission:privacy-policy.view,admin');
+        Route::middleware('permission:privacy-policy.update,admin')->group(function () {
+            Route::get('politica-datos/borrador', [PrivacyPolicyController::class, 'edit'])->name('privacy-policy.edit');
+            Route::put('politica-datos/borrador', [PrivacyPolicyController::class, 'update'])->name('privacy-policy.update');
+            Route::delete('politica-datos/borrador', [PrivacyPolicyController::class, 'discard'])->name('privacy-policy.discard');
+        });
+        Route::middleware('permission:privacy-policy.publish,admin')->group(function () {
+            Route::post('politica-datos/publicar/codigo', [PrivacyPolicyController::class, 'sendCode'])->name('privacy-policy.send-code')->middleware('throttle:policy-code');
+            Route::post('politica-datos/publicar', [PrivacyPolicyController::class, 'publish'])->name('privacy-policy.publish')->middleware('throttle:policy-publish');
+            Route::post('politica-datos/retirar/codigo', [PrivacyPolicyController::class, 'sendWithdrawCode'])->name('privacy-policy.send-withdraw-code')->middleware('throttle:policy-code');
+            Route::post('politica-datos/retirar', [PrivacyPolicyController::class, 'withdraw'])->name('privacy-policy.withdraw')->middleware('throttle:policy-publish');
+        });
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
