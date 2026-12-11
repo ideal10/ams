@@ -47,6 +47,15 @@ trait AuditsChanges
      */
     private static array $auditedAttributesCache = [];
 
+    /**
+     * Changes the model events cannot see (roles and permissions live in
+     * pivot tables), by spl_object_id(), added to the model's next
+     * created/updated activity.
+     *
+     * @var array<int, array<string, array{old: mixed, new: mixed}>>
+     */
+    private static array $pendingAuditChanges = [];
+
     public function getActivitylogOptions(): LogOptions
     {
         $options = LogOptions::defaults()
@@ -129,6 +138,8 @@ trait AuditsChanges
      */
     public function beforeActivityLogged(Activity $activity, string $eventName): void
     {
+        $this->mergePendingAuditChanges($activity);
+
         $contextProperties = AuditContext::properties();
 
         if ($contextProperties !== []) {
@@ -138,5 +149,61 @@ trait AuditsChanges
         if ($activity->causer_id === null) {
             $activity->properties = $activity->properties->put('source', 'system');
         }
+    }
+
+    /**
+     * Adds changes that live outside the model's columns (a role's
+     * permissions, a user's role) to its next created/updated activity. When
+     * the save changes no column there is no such activity:
+     * `flushAuditChanges()` then logs them on their own.
+     *
+     * @param  array<string, array{old: mixed, new: mixed}>  $changes
+     */
+    public function addAuditChanges(array $changes): void
+    {
+        if ($changes !== []) {
+            self::$pendingAuditChanges[spl_object_id($this)] = [...(self::$pendingAuditChanges[spl_object_id($this)] ?? []), ...$changes];
+        }
+    }
+
+    /**
+     * Logs the changes added with `addAuditChanges()` that no model event
+     * picked up, as an "updated" activity.
+     */
+    public function flushAuditChanges(): void
+    {
+        $changes = self::$pendingAuditChanges[spl_object_id($this)] ?? [];
+        unset(self::$pendingAuditChanges[spl_object_id($this)]);
+
+        if ($changes === []) {
+            return;
+        }
+
+        activity($this->auditLogName())
+            ->event('updated')
+            ->performedOn($this)
+            ->withChanges([
+                'attributes' => array_map(fn (array $change): mixed => $change['new'], $changes),
+                'old' => array_map(fn (array $change): mixed => $change['old'], $changes),
+            ])
+            ->log('updated');
+    }
+
+    private function mergePendingAuditChanges(Activity $activity): void
+    {
+        $changes = self::$pendingAuditChanges[spl_object_id($this)] ?? [];
+
+        if ($changes === [] || ! in_array($activity->event, ['created', 'updated'], true)) {
+            return;
+        }
+
+        unset(self::$pendingAuditChanges[spl_object_id($this)]);
+
+        $logged = collect($activity->attribute_changes ?? []);
+        $attributes = [...($logged->get('attributes') ?? []), ...array_map(fn (array $change): mixed => $change['new'], $changes)];
+        $old = [...($logged->get('old') ?? []), ...array_map(fn (array $change): mixed => $change['old'], $changes)];
+
+        $activity->attribute_changes = $logged->put('attributes', $attributes)
+            ->when($activity->event === 'updated', fn ($collection) => $collection->put('old', $old));
     }
 }

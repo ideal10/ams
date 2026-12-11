@@ -10,9 +10,11 @@ use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\InterestLinkController;
 use App\Http\Controllers\ProductModuleController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SupportPhoneController;
 use App\Http\Controllers\TenantController;
+use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use Illuminate\Routing\PendingResourceRegistration;
 use Illuminate\Support\Facades\Route;
@@ -84,5 +86,12 @@ Route::prefix('admin')->group(function () use ($guard) {
                 Route::post('{tenant}/token', [FinancieroBridgeController::class, 'mintToken'])->name('mint-token');
             });
         });
+
+        // System. Who may manage whom (users) and which roles (roles) is decided in the controllers.
+        Route::post('users/{user}/temporary-password', [UserController::class, 'resetPassword'])->name('users.reset-password')->middleware('permission:users.password,admin');
+        $guard(Route::resource('users', UserController::class)->except('show'), 'users');
+
+        $guard(Route::resource('roles', RoleController::class)->except('show'), 'roles');
+
     });
 });
