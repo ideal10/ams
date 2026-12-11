@@ -6,13 +6,15 @@ use App\Models\AdminUser;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Support\Str;
 
 /**
  * Admin sign-ins, sign-outs and failed attempts go to the central audit log
  * (`activity_log`, log "access") next to the content changes. A failed
  * attempt keeps the username or email that was typed (`label`), so repeated
- * guesses against one account are visible. Office and Counter sign-ins are
- * not logged here.
+ * guesses against one account are visible. Each entry keeps the IP address
+ * and browser (shown in Sistema → Auditoría). Office and Counter sign-ins
+ * are not logged here.
  */
 class AdminAuthenticationAuditor
 {
@@ -46,7 +48,7 @@ class AdminAuthenticationAuditor
         activity(self::LOG)
             ->event('login_failed')
             ->when($user !== null, fn ($logger) => $logger->performedOn($user))
-            ->withProperties(['label' => $label])
+            ->withProperties(['label' => $label, ...$this->client()])
             ->log('login_failed');
     }
 
@@ -56,6 +58,18 @@ class AdminAuthenticationAuditor
             ->event($event)
             ->performedOn($user)
             ->causedBy($user)
+            ->withProperties($this->client())
             ->log($event);
+    }
+
+    /**
+     * @return array{ip: string|null, user_agent: string}
+     */
+    private function client(): array
+    {
+        return [
+            'ip' => request()->ip(),
+            'user_agent' => Str::limit((string) request()->userAgent(), 500, ''),
+        ];
     }
 }

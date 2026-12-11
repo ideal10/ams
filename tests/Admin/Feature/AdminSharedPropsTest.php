@@ -78,15 +78,18 @@ class AdminSharedPropsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('adminNav.groups', function ($groups) {
                 $labels = collect($groups)->pluck('items')->flatten(1)->pluck('label')->all();
 
-                // Built: the AMS sections and Pulse.
+                // Built: the AMS sections, the ported content and system sections, and Pulse.
                 $this->assertContains('Directorio de entidades', $labels);
+                $this->assertContains('Servicios', $labels);
+                $this->assertContains('Usuarios', $labels);
+                $this->assertContains('Auditoría', $labels);
                 $this->assertContains('Niveles de entidad', $labels);
                 $this->assertContains('Pagos electrónicos', $labels);
                 $this->assertContains('Puente Financiero', $labels);
                 $this->assertContains('Monitoreo', $labels);
-                // Not built yet (no route): Servicios, Usuarios, ...
-                $this->assertNotContains('Servicios', $labels);
-                $this->assertNotContains('Usuarios', $labels);
+                // Not built yet (no route): the contact sections.
+                $this->assertNotContains('Mensajes de contacto', $labels);
+                $this->assertNotContains('Política de datos', $labels);
 
                 $monitoring = collect($groups)->pluck('items')->flatten(1)->firstWhere('label', 'Monitoreo');
                 $this->assertTrue($monitoring['external']);

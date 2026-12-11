@@ -14,6 +14,8 @@
 @source "../js/admin/**/*.vue";
 @source "../js/admin/**/*.ts";
 @source "../js/shared/ideal10/**/*.vue";
+/* Laravel's pagination markup, rendered by the audit log (v-html). */
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/tailwind.blade.php";
 
 @import "./ideal10/components.css";
 @import "./ideal10/admin-shell.css";

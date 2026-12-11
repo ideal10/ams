@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminCommandRunController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ElectronicPaymentSettingController;
@@ -93,5 +94,6 @@ Route::prefix('admin')->group(function () use ($guard) {
 
         $guard(Route::resource('roles', RoleController::class)->except('show'), 'roles');
 
+        Route::get('auditoria', [AuditLogController::class, 'index'])->name('audit-logs.index')->middleware('permission:audit-logs.view,admin');
     });
 });
