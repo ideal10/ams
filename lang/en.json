@@ -768,7 +768,6 @@
     "Nuevo nivel": "New level",
     "Office, portal de los funcionarios": "Office, the staff portal",
     "Otros enlaces": "Other links",
-    "Otros sistemas de la entidad (sitio web, sede electrónica…). Financiero, Counter y Office no se agregan aquí: se construyen con el subdominio.": "The entity's other systems (website, e-office…). Financiero, Counter and Office are not added here: they are built from the subdomain.",
     "Pagos y consultas": "Payments and inquiries",
     "Pagos y consultas (Counter)": "Payments and inquiries (Counter)",
     "Para un tenant que aún no tiene entidad. La entidad toma su subdominio.": "For a tenant that has no entity yet. The entity takes its subdomain.",
@@ -828,5 +827,6 @@
     "token de servicio emitido": "service token issued",
     "¿Eliminar esta configuración de pagos?": "Delete this payment setting?",
     "¿Eliminar este nivel?": "Delete this level?",
-    "Último uso": "Last used"
+    "Último uso": "Last used",
+    "Cada uno aparece como un acceso en el Directorio de entidades: sitio web, sede electrónica, PQRS…": "Each one appears as an access in the Entity directory: website, e-office, PQRS…"
 }

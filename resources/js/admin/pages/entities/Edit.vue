@@ -476,7 +476,7 @@ const domainError = (index: number): string | undefined => (tenantForm.errors as
                                     {{ __('Enlaces') }}
                                     <span class="ml-1 rounded-full bg-emerald-50 px-2 py-0.5 align-middle text-xs font-bold text-emerald-700">{{ rows.length }}</span>
                                 </h2>
-                                <p class="mt-1 text-sm text-slate-500">{{ __('Otros sistemas de la entidad (sitio web, sede electrónica…). Financiero, Counter y Office no se agregan aquí: se construyen con el subdominio.') }}</p>
+                                <p class="mt-1 text-sm text-slate-500">{{ __('Cada uno aparece como un acceso en el Directorio de entidades: sitio web, sede electrónica, PQRS…') }}</p>
                             </div>
                             <button type="button" class="btn-secondary !px-4 !py-2" @click="addRow()">
                                 <AdminIcon name="plus" class="h-4 w-4" />
