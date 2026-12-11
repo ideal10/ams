@@ -76,11 +76,13 @@ function ownersText(owners: { order: number; name: string; identification_number
 <template>
     <Layout :title="`Mutación Predial #${mutation.consecutive}`">
         <template #actions>
-            <ActionButtons :search-href="route('office.treasury.property_mutations.index')">
+            <ActionButtons
+                :search-href="route('office.treasury.property_mutations.index')"
+                :edit-href="isDraft && can('treasury.property_mutations.create') ? edit(mutation).url : undefined"
+            >
                 <ActionBarLink external v-if="mutation.document_path && can('treasury.property_mutations.download')" :href="downloadDocument(mutation).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>
                 <ActionBarLink :href="activityLog({ query: { property_mutation_id: mutation.id } }).url" label="Ver auditoría" icon="bi-clock-history"></ActionBarLink>
                 <template v-if="isDraft && can('treasury.property_mutations.create')">
-                    <ActionBarLink :href="edit(mutation).url" label="Editar" icon="bi-pencil"></ActionBarLink>
                     <ActionBarButton
                         label="Validar"
                         icon="bi-check2-circle"
