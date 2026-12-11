@@ -1,5 +1,5 @@
 // Builds resources/icons/lucide.json, the full icon library behind the
-// admin icon picker (App\Support\Icons + resources/js/admin-icon-picker.js).
+// admin icon picker (resources/js/admin/lib/icon-search.ts + IconPicker.vue).
 //
 //   npm pack lucide-static && tar xzf lucide-static-*.tgz
 //   node resources/icons/build-lucide.mjs ./package

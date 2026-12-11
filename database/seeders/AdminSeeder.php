@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\AdminRoleName;
 use App\Models\AdminUser;
-use App\Support\AdminPermissions;
+use App\AdminPermissions;
 use Illuminate\Database\Seeder;
 
 class AdminSeeder extends Seeder

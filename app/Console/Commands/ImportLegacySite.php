@@ -6,7 +6,7 @@ use App\Enums\AdminRoleName;
 use App\Enums\EntityLinkKind;
 use App\Models\AdminUser;
 use App\Models\Entity;
-use App\Support\AdminPermissions;
+use App\AdminPermissions;
 use Illuminate\Console\Command;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Config;

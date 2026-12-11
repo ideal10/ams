@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Support;
+namespace App;
 
 use App\Enums\AdminRoleName;
 use App\Models\AdminUser;

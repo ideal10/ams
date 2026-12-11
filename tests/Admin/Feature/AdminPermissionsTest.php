@@ -4,8 +4,8 @@ namespace Tests\Admin\Feature;
 
 use App\Enums\AdminRoleName;
 use App\Models\AdminUser;
-use App\Support\AdminNavigation;
-use App\Support\AdminPermissions;
+use App\AdminNavigation;
+use App\AdminPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Spatie\Activitylog\Models\Activity;

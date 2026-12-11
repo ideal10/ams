@@ -3,7 +3,7 @@
 namespace Tests\Admin\Feature;
 
 use App\Models\AdminUser;
-use App\Support\AdminPermissions;
+use App\AdminPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;

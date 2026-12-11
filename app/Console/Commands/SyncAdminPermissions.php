@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Support\AdminPermissions;
+use App\AdminPermissions;
 use Illuminate\Console\Command;
 
 class SyncAdminPermissions extends Command

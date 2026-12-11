@@ -2,7 +2,7 @@
 
 use App\Enums\AdminRoleName;
 use App\Models\AdminUser;
-use App\Support\AdminPermissions;
+use App\AdminPermissions;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;

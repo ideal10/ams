@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\AdminRoleName;
 use App\Models\AdminUser;
-use App\Support\AdminPermissions;
+use App\AdminPermissions;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
 use Illuminate\Support\Facades\Validator;
