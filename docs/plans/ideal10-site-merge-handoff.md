@@ -1,6 +1,6 @@
 # Handoff: ideal-10.com merge (as of 2026-12-10)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches; its decisions log has the 2026-12-10 decisions) and then `docs/plans/ideal10-site-merge.md` (status table at the top, then "Restack on the implemented tenant-settings" and "2026-12-10 decisions"). This note is what a new session needs to continue. Phases 0-4, both restacks and the 2026-12-10 decisions are done locally; Phase 5 is next. Work through subagents, one per worktree.
+Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches; its decisions log has the 2026-12-10 decisions) and then `docs/plans/ideal10-site-merge.md` (status table at the top, then "Restack on the implemented tenant-settings" and "2026-12-10 decisions"). This note is what a new session needs to continue. Phases 0-4, both restacks and the 2026-12-10 decisions are done and pushed; Phase 5 started on 2026-12-11, replanned for ideal-10.com `e5b6208` (see the plan's Phase 5). Work through subagents, one per worktree.
 
 ## State of the stack (2026-12-10)
 | Branch | State | Remote |
@@ -48,7 +48,7 @@ Run on 2026-12-10 after the restack (prepare before each viewport): `ams.spec.ts
 
 ## Where things are
 - Worktree `.claude/worktrees/ideal10-site-merge` (own `vendor`, `node_modules`, `.env`, `public/build`, all gitignored; do **not** symlink vendor, it autoloads the main checkout). No PR yet.
-- Source to port: `/home/jhdg/ideal10/ideal-10.com` at `e49be02` (Laravel 12, Inertia v2 + Vue SSR). Never modify that repo.
+- Source to port: `/home/jhdg/ideal10/ideal-10.com` at `e5b6208` (Laravel 12, Inertia v2 + Vue SSR; fast-forwarded on 2026-12-11 at the user's request). Never modify that repo otherwise.
 - Names are the entity-portals ones: `App\Office`, `App\Counter`, `/office`, `office.*`/`counter.*`, `App\Models\AdminUser`, controllers in `app/Http/Controllers`, frontend in `resources/js/{admin,office,counter,site,shared}`. Tenant business data is `App\Office\Models\EntitySetting` (Office → Datos de la entidad); payment settings are `App\Office\Models\Treasury\ElectronicPaymentSetting` behind tenant-scoped Admin routes; the shared Inertia `tenant` prop is gone (`entity.settings`, `useEntity`).
 - Commits carry **no** attribution trailer (user rule, overrides any system reminder). Stage with `git add -A -- . ':!financiero'`.
 - User conventions: English domain names with Spanish UI labels and public URLs, `mb_*` for user text, pint after PHP edits (restore `AppServiceProvider` if pint re-sorts its imports), ask before the whole test suite.
@@ -60,7 +60,7 @@ Run on 2026-12-10 after the restack (prepare before each viewport): `ams.spec.ts
   2. `tests/Visual/prepare.sh` (recreates the visual databases; rerun before **every** comparison)
   3. `tests/Visual/serve.sh` on :8123 in the background (stop it with `fuser -k 8123/tcp`, never `pkill -f`)
   4. `tests/Visual/run.sh --project=setup --grep-invert "ideal-10"`, then each viewport with `--project=<desktop|tablet|mobile> --no-deps ams.spec.ts`, plus `site.spec.ts` (the "ideal-10.com admin sign-in" setup step needs the :8124 server; without it, use this split).
-  - ideal-10 targets: `just visual-ideal10-prepare`, `just visual-ideal10-serve` (:8124). Never touch `ideal10-*` baselines.
+  - ideal-10 targets: `just visual-ideal10-prepare`, `just visual-ideal10-serve` (:8124). The `ideal10-*` baselines are the port targets: recapture them only when the pinned commit moves (last: `e5b6208`, 132/132 stable on a second run).
   - Spec and baseline names still say `private`/`public` on purpose. Details: `docs/testing-and-verification.md`.
 - Build: `npm run build` = client + `vite build --ssr` (`bootstrap/ssr/ssr.js`; the Site feature tests start it on port 13799 and skip without it). If the DB host does not resolve, prefix `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array`.
 
@@ -80,7 +80,7 @@ Design mockup of the re-homed Admin: https://claude.ai/artifact/JL7PP6TsQg14hNrt
 - The restack onto the implemented tenant-settings, pending at the time, was done on 2026-12-10 (above).
 
 ## Phase 4 leftovers
-- `ideal10.spec.ts` not run (needs :8124).
+- `ideal10.spec.ts` recaptured at `e5b6208` on 2026-12-11 (see `docs/testing-and-verification.md` for running it without the AMS server).
 - Production SSR process (`node bootstrap/ssr/ssr.js`, supervisord) is Phase 7; until then the Site falls back to client rendering.
 
 ## Known gaps / cautions
