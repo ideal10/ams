@@ -1,74 +1,63 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { store as loginStore } from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
-import Copyright from '@/shared/components/Copyright.vue';
-import FlashMessages from '@/shared/components/FlashMessages.vue';
-import type { LoginForm } from '@/admin/types/models/AdminUser';
-import { useAppName } from '@/shared/composables/useAppName';
+import { create as forgotPassword } from '@/actions/App/Http/Controllers/Auth/PasswordResetLinkController';
+import AuthSessionStatus from '@/admin/components/form/AuthSessionStatus.vue';
+import InputError from '@/admin/components/form/InputError.vue';
+import InputLabel from '@/admin/components/form/InputLabel.vue';
+import PrimaryButton from '@/admin/components/form/PrimaryButton.vue';
+import TextInput from '@/admin/components/form/TextInput.vue';
+import GuestLayout from '@/admin/layouts/GuestLayout.vue';
 
-const appName = useAppName();
-const title = `Sign in - ${appName} Admin`;
+defineProps<{ status?: string | null; canResetPassword?: boolean }>();
 
-const form = useForm<LoginForm>({
-    username: '',
-    password: '',
-    remember: false
-});
+const form = useForm({ username: '', password: '', remember: false });
+
+function submit(): void {
+    form.post(loginStore.url(), { onFinish: () => form.reset('password') });
+}
 </script>
 
-<style scoped>
-.login {
-    display: flex;
-    width: 100%;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    padding-top: 40px;
-    padding-bottom: 40px;
-    background-color: #f5f5f5;
-}
-
-.form-check-input-danger:checked {
-    background-color: rgb(var(--bs-danger-rgb));
-    border-color: rgb(var(--bs-danger-rgb));
-}
-</style>
-
 <template>
-    <Head :title></Head>
+    <Head :title="__('Log in')" />
 
-    <div class="login">
-        <main class="mx-auto w-100" style="max-width: 360px;">
-            <form @submit.prevent="form.post(loginStore())" class="text-center">
-                <i class="mb-4 text-danger bi bi-person-vcard-fill" style="font-size: 4.5rem;"></i>
+    <GuestLayout>
+        <AuthSessionStatus class="mb-4" :status="status" />
 
-                <h1 class="h3 mb-3 fw-normal">Please sign in</h1>
+        <form method="POST" :action="loginStore.url()" @submit.prevent="submit">
+            <div>
+                <InputLabel for="username" :value="__('Usuario o correo')" />
+                <TextInput id="username" v-model="form.username" class="block mt-1 w-full" type="text" name="username" required autofocus autocomplete="username" autocapitalize="off" spellcheck="false" />
+                <InputError :message="form.errors.username" class="mt-2" />
+            </div>
 
-                <FlashMessages></FlashMessages>
+            <div class="mt-4">
+                <InputLabel for="password" :value="__('Password')" />
 
-                <div class="form-floating mb-3">
-                    <input type="text" id="inputUsername" placeholder="Username" required autofocus v-model="form.username" class="form-control">
-                    <label for="inputUsername">Username</label>
-                </div>
+                <TextInput id="password" v-model="form.password" class="block mt-1 w-full"
+                    type="password"
+                    name="password"
+                    required autocomplete="current-password" />
 
-                <div class="form-floating mb-3">
-                    <input type="password" id="inputPassword" placeholder="Password" required v-model="form.password" class="form-control">
-                    <label for="inputPassword">Password</label>
-                </div>
+                <InputError :message="form.errors.password" class="mt-2" />
+            </div>
 
-                <div class="form-check mb-3 text-start">
-                    <input type="checkbox" id="rememberMe" v-model="form.remember" class="form-check-input form-check-input-danger">
-                    <label class="form-check-label" for="rememberMe">
-                        Remember me
-                    </label>
-                </div>
+            <div class="block mt-4">
+                <label for="remember_me" class="inline-flex items-center">
+                    <input id="remember_me" v-model="form.remember" type="checkbox" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
+                    <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
+                </label>
+            </div>
 
-                <button class="btn btn-danger w-100 btn-lg" type="submit">
-                    Sign in
-                </button>
+            <div class="flex items-center justify-end mt-4">
+                <Link v-if="canResetPassword" class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" :href="forgotPassword.url()">
+                    {{ __('Forgot your password?') }}
+                </Link>
 
-                <p class="mt-5 mb-3 text-muted"><Copyright></Copyright></p>
-            </form>
-        </main>
-    </div>
+                <PrimaryButton class="ms-3" :disabled="form.processing">
+                    {{ __('Log in') }}
+                </PrimaryButton>
+            </div>
+        </form>
+    </GuestLayout>
 </template>

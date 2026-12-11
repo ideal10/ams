@@ -2,11 +2,15 @@
 
 namespace App\Providers;
 
+use App\Auth\AdminAuthenticationAuditor;
 use App\Auth\FinancieroServiceGuard;
 use App\Models\AdminUser;
 use App\Office\Authorization\AuthorizationChangeLogger;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\OfficeUser;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -23,8 +27,13 @@ class AuthServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('viewPulse', fn () => Auth::guard('admin')->check() // && Auth::guard('admin')->user()->can('view pulse')
-        );
+        // Pulse (and Telescope, TelescopeServiceProvider) are the Admin's
+        // "Monitoreo" section.
+        Gate::define('viewPulse', fn () => static::canMonitor(Auth::guard('admin')->user()));
+
+        Event::listen(Login::class, [AdminAuthenticationAuditor::class, 'login']);
+        Event::listen(Logout::class, [AdminAuthenticationAuditor::class, 'logout']);
+        Event::listen(Failed::class, [AdminAuthenticationAuditor::class, 'failed']);
 
         Event::listen(RoleAttachedEvent::class, [AuthorizationChangeLogger::class, 'roleAttached']);
         Event::listen(RoleDetachedEvent::class, [AuthorizationChangeLogger::class, 'roleDetached']);
@@ -66,5 +75,14 @@ class AuthServiceProvider extends ServiceProvider
                 $app['auth']->createUserProvider($config['provider'] ?? null),
             );
         });
+    }
+
+    /**
+     * Whether this Admin user may open Pulse and Telescope (permission
+     * `monitoring.view`; the Super admin always).
+     */
+    public static function canMonitor(mixed $user): bool
+    {
+        return $user instanceof AdminUser && $user->can('monitoring.view');
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AdminRoleName;
 use App\Models\Concerns\AuditsChanges;
+use App\Notifications\AdminResetPassword;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -51,6 +52,17 @@ class AdminUser extends Authenticatable
         'remember_token',
     ];
 
+    /**
+     * Same defaults as the columns, so a new instance has them before it is
+     * read back (the panel's language, no temporary password).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'locale' => 'es',
+        'must_change_password' => false,
+    ];
+
     /** Can do everything, and manages users and roles without limits. */
     public function isSuperAdmin(): bool
     {
@@ -65,6 +77,16 @@ class AdminUser extends Authenticatable
     public function canChangeOwnUsername(): bool
     {
         return $this->isSuperAdmin();
+    }
+
+    /**
+     * "¿Olvidaste tu contraseña?": the branded mail, to the account's email.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new AdminResetPassword($token));
     }
 
     /** The one role a user has (the Admin assigns exactly one). */

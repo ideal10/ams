@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Models\AdminUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,34 +16,28 @@ class AuthenticatedSessionController extends Controller
     /**
      * Show the login page.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('auth/Login');
+        return Inertia::render('auth/Login', [
+            'canResetPassword' => true,
+            'status' => $request->session()->get('admin.status'),
+        ]);
     }
 
     /**
      * Handle an incoming authentication request.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(LoginRequest $request): RedirectResponse
     {
-        // $request->authenticate();
-
-        $validated = $request->validate([
-            'username' => 'required|string',
-            'password' => 'required|string',
-            'remember' => 'nullable|boolean',
-        ]);
-
-        if (! Auth::guard('admin')->attempt([
-            'username' => $validated['username'],
-            'password' => $validated['password'],
-        ], $validated['remember'] ?? false)) {
-            return back()->with('admin.error', 'The provided credentials do not match our records');
-        }
+        $request->authenticate();
 
         $request->session()->regenerate();
 
-        return to_route('admin.dashboard');
+        /** @var AdminUser $user */
+        $user = Auth::guard('admin')->user();
+        $user->forceFill(['last_login_at' => now()])->save();
+
+        return redirect()->intended(route('admin.dashboard'));
     }
 
     /**
@@ -54,6 +50,6 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('admin.login')->with('admin.success', 'Logged out');
+        return to_route('admin.login');
     }
 }
