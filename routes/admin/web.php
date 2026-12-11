@@ -6,20 +6,41 @@ use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TenantController;
 use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
+use Illuminate\Routing\PendingResourceRegistration;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('admin')->group(function () {
+/*
+ * Each section is guarded by its permissions from the roles matrix
+ * (App\AdminPermissions): "{section}.view|create|update|delete" on
+ * the `admin` guard. The Super admin passes every check (Gate::before).
+ */
+
+// index → view, create/store → create, edit/update → update, destroy → delete.
+$guard = fn (PendingResourceRegistration $resource, string $section) => $resource
+    ->middlewareFor('index', "permission:{$section}.view,admin")
+    ->middlewareFor(['create', 'store'], "permission:{$section}.create,admin")
+    ->middlewareFor(['edit', 'update'], "permission:{$section}.update,admin")
+    ->middlewareFor('destroy', "permission:{$section}.delete,admin");
+
+Route::prefix('admin')->group(function () use ($guard) {
     require __DIR__.'/auth.php';
 
-    Route::middleware('auth:admin')->group(function () {
+    Route::middleware(['auth:admin', 'user.locale', 'password.temporary'])->group(function () use ($guard) {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-        Route::resource('entities', EntityController::class)->except('show');
-        Route::resource('entity-levels', EntityLevelController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::resource('tenants', TenantController::class);
-        Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show');
+        Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
+
+        // Entities: tenants (with their domains, portals and modules) are part of the section.
+        $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
+        $guard(Route::resource('tenants', TenantController::class)->except('show'), 'entities');
+
+        $guard(Route::resource('entity-levels', EntityLevelController::class)->only(['index', 'store', 'update', 'destroy']), 'entity-levels');
+
+        $guard(Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show'), 'electronic-payment-settings');
 
         // Limited to the users in ADMIN_COMMAND_RUNNER_USERS when set; see config/admin.php.
         Route::middleware(EnsureCommandRunnerIsAvailable::class)->group(function () {
@@ -27,10 +48,12 @@ Route::prefix('admin')->group(function () {
         });
 
         Route::prefix('financiero-bridge')->name('financiero-bridge.')->group(function () {
-            Route::get('/', [FinancieroBridgeController::class, 'index'])->name('index');
-            Route::put('{tenant}/api-token', [FinancieroBridgeController::class, 'updateApiToken'])->name('api-token');
-            Route::post('{tenant}/check', [FinancieroBridgeController::class, 'checkConnectivity'])->name('check');
-            Route::post('{tenant}/token', [FinancieroBridgeController::class, 'mintToken'])->name('mint-token');
+            Route::get('/', [FinancieroBridgeController::class, 'index'])->name('index')->middleware('permission:financiero-bridge.view,admin');
+            Route::middleware('permission:financiero-bridge.update,admin')->group(function () {
+                Route::put('{tenant}/api-token', [FinancieroBridgeController::class, 'updateApiToken'])->name('api-token');
+                Route::post('{tenant}/check', [FinancieroBridgeController::class, 'checkConnectivity'])->name('check');
+                Route::post('{tenant}/token', [FinancieroBridgeController::class, 'mintToken'])->name('mint-token');
+            });
         });
     });
 });

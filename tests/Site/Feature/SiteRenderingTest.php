@@ -42,7 +42,7 @@ class SiteRenderingTest extends TestCase
             ->assertSee('<title data-inertia>Página no encontrada - IDEAL.10</title>', false);
 
         // A signed-in admin on a missing record gets the same page.
-        $this->actingAs(AdminUser::factory()->create(), 'admin')
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin')
             ->get('/admin/tenants/01JZZZZZZZZZZZZZZZZZZZZZZZ/edit')
             ->assertNotFound()
             ->assertSee('Página no encontrada.', false);

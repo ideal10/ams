@@ -99,7 +99,7 @@ class ProvisionTenantEntityTest extends TestCase
 
     public function test_creating_a_tenant_in_admin_provisions_its_entity(): void
     {
-        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
 
         $this->post(route('admin.tenants.store'), [
             'name' => 'Alcaldía Nueva',

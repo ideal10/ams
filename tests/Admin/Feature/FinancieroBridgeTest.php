@@ -44,7 +44,7 @@ class FinancieroBridgeTest extends TestCase
 
     private function actAsAdmin(): void
     {
-        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
     }
 
     public function test_guests_cannot_reach_the_bridge_pages(): void

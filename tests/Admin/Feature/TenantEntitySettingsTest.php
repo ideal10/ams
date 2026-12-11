@@ -72,7 +72,7 @@ class TenantEntitySettingsTest extends TestCase
 
     public function test_creating_a_tenant_in_admin_copies_its_business_data_into_the_tenant_row(): void
     {
-        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
 
         $this->post(route('admin.tenants.store'), [
             'name' => 'Alcaldía Nueva',
@@ -93,7 +93,7 @@ class TenantEntitySettingsTest extends TestCase
 
     public function test_updating_a_tenant_in_admin_copies_its_business_data_into_the_tenant_row(): void
     {
-        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
         $tenant = $this->makeTenant();
 
         $this->put(route('admin.tenants.update', $tenant), [
@@ -141,7 +141,7 @@ class TenantEntitySettingsTest extends TestCase
 
     public function test_the_tenant_list_searches_by_name_and_domain(): void
     {
-        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
         $found = $this->makeTenant('Municipio Encontrado');
         $found->domains()->create(['domain' => 'encontrado']);
         $other = $this->makeTenant('Otro');

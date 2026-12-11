@@ -23,7 +23,7 @@ class TenantImageUploadTest extends TestCase
     {
         parent::setUp();
 
-        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
     }
 
     protected function tearDown(): void
