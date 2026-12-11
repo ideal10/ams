@@ -23,9 +23,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Spatie\Permission\Exceptions\UnauthorizedException;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
 use Stancl\Tenancy\Exceptions\NotASubdomainException;
 use Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedOnDomainException;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Before the framework registers its own shutdown function.
@@ -64,6 +68,12 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ], remove: [
             PreventRequestsDuringMaintenance::class,
+        ]);
+
+        // spatie/laravel-permission route middleware, e.g. `permission:services.update,admin`.
+        $middleware->alias([
+            'permission' => PermissionMiddleware::class,
+            'role' => RoleMiddleware::class,
         ]);
 
         $middleware->appendToGroup('tenancy', [
@@ -257,6 +267,27 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(fn (TenantCouldNotBeIdentifiedOnDomainException|NotASubdomainException $e, Request $request) => app(ExceptionHandler::class)
             ->render($request, new NotFoundHttpException(previous: $e)));
+
+        // No permission on an Admin page: an Inertia visit goes back where it
+        // was, with a flash message, instead of an error page. Spatie's and
+        // the framework's default messages are technical English; messages
+        // our own aborts give are kept.
+
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            if ($response->getStatusCode() !== 403
+                || ! $request->header('X-Inertia')
+                || ! str_starts_with($request->route()?->getName() ?? '', 'admin.')) {
+                return $response;
+            }
+
+            $message = $e instanceof UnauthorizedException || in_array($e->getMessage(), ['', 'This action is unauthorized.'], true)
+                ? __('No tienes permiso para esta acción.')
+                : $e->getMessage();
+
+            $request->session()->flash('admin.error', $message);
+
+            return back();
+        });
 
         // Pages that don't exist on an admin domain get the Site's 404 page.
 
