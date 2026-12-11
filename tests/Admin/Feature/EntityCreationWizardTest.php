@@ -7,8 +7,11 @@ use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\Tenant;
 use App\Office\Models\EntitySetting;
+use App\Site\Models\Client;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 use Tests\TestCase;
@@ -61,7 +64,6 @@ class EntityCreationWizardTest extends TestCase
             'is_active' => true,
             'is_office_enabled' => true,
             'is_counter_enabled' => true,
-            'branding' => ['logo' => null, 'primary_color' => null, 'secondary_color' => null],
             'modules' => ['treasury'],
         ], $overrides);
     }
@@ -81,11 +83,11 @@ class EntityCreationWizardTest extends TestCase
 
     public function test_the_wizard_creates_the_tenant_its_domain_and_the_entity(): void
     {
-        $this->post(route('admin.entities.store'), $this->payload())
-            ->assertRedirect(route('admin.entities.index'))
-            ->assertSessionHas('admin.success', 'Entidad y tenant creados exitosamente');
+        $response = $this->post(route('admin.entities.store'), $this->payload());
 
         $entity = Entity::where('slug', 'cubarral')->sole();
+        $response->assertRedirect(route('admin.entities.edit', $entity))
+            ->assertSessionHas('admin.status', 'Entidad y tenant creados.');
         $tenant = $entity->tenant;
 
         $this->assertNotNull($tenant);
@@ -121,7 +123,7 @@ class EntityCreationWizardTest extends TestCase
         $this->post(route('admin.entities.store'), $this->payload([
             'new_tenant' => ['entity' => 'Municipio', 'identification_number' => '800000000-1'],
             'identification_number' => '800000000-1',
-        ]))->assertRedirect(route('admin.entities.index'));
+        ]))->assertSessionHasNoErrors();
 
         $tenant = Entity::where('slug', 'cubarral')->sole()->tenant;
         $settings = $tenant->run(fn () => EntitySetting::current());
@@ -146,8 +148,7 @@ class EntityCreationWizardTest extends TestCase
         DB::table('domains')->insert(['domain' => 'existente', 'tenant_id' => $tenantId, 'created_at' => now(), 'updated_at' => now()]);
 
         $this->post(route('admin.entities.store'), $this->payload(['tenant_mode' => 'existing', 'tenant_id' => $tenantId, 'subdomain' => null]))
-            ->assertRedirect(route('admin.entities.index'))
-            ->assertSessionHas('admin.success', 'Entidad creada exitosamente');
+            ->assertSessionHas('admin.status', 'Entidad creada.');
 
         $entity = Entity::where('slug', 'cubarral')->sole();
         $this->assertSame($tenantId, $entity->tenant_id);
@@ -165,7 +166,7 @@ class EntityCreationWizardTest extends TestCase
             'subdomain' => null,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
-        ]))->assertRedirect(route('admin.entities.index'));
+        ]))->assertSessionHasNoErrors();
 
         $entity = Entity::where('slug', 'cubarral')->sole();
         $this->assertNull($entity->tenant_id);
@@ -173,16 +174,54 @@ class EntityCreationWizardTest extends TestCase
         $this->assertSame(1, Tenant::count());
     }
 
-    public function test_editing_an_entity_never_creates_a_tenant(): void
+    public function test_editing_creates_a_tenant_only_when_asked_and_only_once(): void
     {
         $entity = Entity::factory()->create(['slug' => 'cubarral']);
 
         $this->put(route('admin.entities.update', $entity), $this->payload([
+            'tenant_mode' => 'none',
+            'subdomain' => null,
             'is_office_enabled' => false,
             'is_counter_enabled' => false,
-        ]))->assertRedirect(route('admin.entities.index'));
-
+        ]))->assertSessionHasNoErrors();
         $this->assertSame(0, Tenant::count());
-        $this->assertNull($entity->fresh()->tenant_id);
+
+        $this->put(route('admin.entities.update', $entity), $this->payload())
+            ->assertRedirect(route('admin.entities.edit', $entity))
+            ->assertSessionHas('admin.status', 'Cambios guardados y tenant creado.');
+
+        $tenant = $entity->fresh()->tenant;
+        $this->assertNotNull($tenant);
+        $this->assertSame(['wizardcubarral'], $tenant->domains()->pluck('domain')->all());
+        $this->assertSame('wizardcubarral', $entity->fresh()->subdomain);
+        $this->assertTrue($entity->fresh()->is_office_enabled);
+
+        // Once attached, asking again neither creates another tenant nor detaches it.
+        $this->put(route('admin.entities.update', $entity), $this->payload(['tenant_id' => $tenant->id]))->assertSessionHasNoErrors();
+        $this->assertSame(1, Tenant::count());
+        $this->assertSame($tenant->id, $entity->fresh()->tenant_id);
+    }
+
+    public function test_the_wizard_takes_a_logo_upload_or_a_client_logo(): void
+    {
+        Storage::fake('public');
+        $client = Client::factory()->create();
+
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_mode' => 'none', 'subdomain' => null, 'is_office_enabled' => false, 'is_counter_enabled' => false, 'logo' => UploadedFile::fake()->image('logo.png')]))
+            ->assertSessionHasNoErrors();
+        Storage::disk('public')->assertExists(Entity::where('slug', 'cubarral')->sole()->branding['logo']);
+
+        $this->post(route('admin.entities.store'), $this->payload(['slug' => 'otra', 'tenant_mode' => 'none', 'subdomain' => null, 'is_office_enabled' => false, 'is_counter_enabled' => false, 'client_id' => $client->id]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame($client->img_url, Entity::where('slug', 'otra')->sole()->logo_url);
+    }
+
+    public function test_the_wizard_may_turn_every_module_off(): void
+    {
+        $this->post(route('admin.entities.store'), $this->payload(['tenant_mode' => 'none', 'subdomain' => null, 'is_office_enabled' => false, 'is_counter_enabled' => false, 'modules' => null]))
+            ->assertSessionHasNoErrors();
+
+        $entity = Entity::where('slug', 'cubarral')->sole();
+        $this->assertFalse(Feature::for($entity)->active(OfficeModule::Treasury->featureName()));
     }
 }
