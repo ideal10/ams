@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import CatalogIcon from '@/site/components/CatalogIcon.vue';
+import CatalogIcon from '@/shared/ideal10/CatalogIcon.vue';
 
 defineProps<{ name: string; description: string | null; svg: string }>();
 </script>

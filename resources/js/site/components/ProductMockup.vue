@@ -10,7 +10,7 @@
  * client's figures are ever shown. Decorative: hidden from screen readers,
  * with a short text description instead.
  */
-import HamburgerIcon from '@/site/components/icons/HamburgerIcon.vue';
+import HamburgerIcon from '@/shared/ideal10/icons/HamburgerIcon.vue';
 
 const tree = [
     { label: 'Certificado Disponibilidad Presupuestal', active: true },

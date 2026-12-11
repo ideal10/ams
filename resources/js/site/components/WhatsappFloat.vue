@@ -4,7 +4,7 @@
 // soporte"), with a greeting already typed. Not shown when there is none.
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import WhatsappIcon from '@/site/components/icons/WhatsappIcon.vue';
+import WhatsappIcon from '@/shared/ideal10/icons/WhatsappIcon.vue';
 import type { SitePageProps } from '@/site/types/SitePageProps';
 
 const page = usePage<SitePageProps>();

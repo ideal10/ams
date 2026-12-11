@@ -200,12 +200,15 @@
     .component-prose > * + * {
         @apply mt-5;
     }
+    .component-prose h2,
     .component-prose h3 {
         @apply mt-12 mb-5 flex items-center gap-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-[1.625rem];
     }
+    .component-prose h2:first-child,
     .component-prose h3:first-child {
         @apply mt-0;
     }
+    .component-prose h2::before,
     .component-prose h3::before {
         content: "";
         @apply block h-7 w-1.5 rounded-full bg-emerald-500;
@@ -228,6 +231,14 @@
     }
     .component-prose ol > li::marker {
         @apply font-bold text-emerald-600 dark:text-emerald-400;
+    }
+    /** The data policy: long legal text, so smaller section headings that
+        stop below the fixed navbar when reached from the index. */
+    .policy-prose h2 {
+        @apply mt-10 mb-4 scroll-mt-28 text-xl sm:text-2xl;
+    }
+    .policy-prose h2::before {
+        @apply h-6;
     }
     .component-prose p {
         @apply leading-7;

@@ -1,0 +1,19 @@
+/**
+ * Admin stylesheet (Tailwind 4, CSS-first): the IDEAL.10 design system plus
+ * the panel shell. Admin pages live in resources/js/admin and
+ * resources/views/admin.blade.php.
+ */
+
+@import "tailwindcss" source(none);
+@plugin "@tailwindcss/typography";
+
+/* Toggle dark mode via a `.dark` class on <html> or any ancestor. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source "../views/admin.blade.php";
+@source "../js/admin/**/*.vue";
+@source "../js/admin/**/*.ts";
+@source "../js/shared/ideal10/**/*.vue";
+
+@import "./ideal10/components.css";
+@import "./ideal10/admin-shell.css";

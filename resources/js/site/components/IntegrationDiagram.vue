@@ -8,8 +8,8 @@
  */
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import CatalogIcon from '@/site/components/CatalogIcon.vue';
-import CheckIcon from '@/site/components/icons/CheckIcon.vue';
+import CatalogIcon from '@/shared/ideal10/CatalogIcon.vue';
+import CheckIcon from '@/shared/ideal10/icons/CheckIcon.vue';
 import type { DiagramLayout, SiteProductModule } from '@/site/types/SitePageProps';
 import { show as productModule } from '@/routes/site/product-modules';
 

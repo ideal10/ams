@@ -43,7 +43,7 @@
     }
 }
 
-/* Admin drawer open state (set by Alpine on the sidebar). The shadow only
+/* Admin drawer open state (set by AdminLayout.vue on the sidebar). The shadow only
    while open: on the hidden drawer it bled in as a line along the left edge. */
 .admin-sidebar[data-open] {
     translate: 0 0;

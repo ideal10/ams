@@ -8,9 +8,10 @@ import path from 'path';
 const env = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Site components: kept apart so their template options don't change how the
-// other subapps compile.
-const siteComponents = /resources\/js\/site\/.*\.vue$/;
+// Site and Admin components (the IDEAL.10 design, ported from ideal-10.com),
+// with the ideal10 components they share: kept apart so their template
+// options don't change how Office and Counter compile.
+const ideal10Components = /resources\/js\/(site|admin|shared\/ideal10)\/.*\.vue$/;
 
 export default defineConfig({
     server: {
@@ -31,7 +32,7 @@ export default defineConfig({
         tailwindcss(),
         laravel({
             input: [
-                'resources/css/admin.scss',
+                'resources/css/admin.css',
                 'resources/js/admin.ts',
                 'resources/css/office-tailwind.css',
                 'resources/js/office.ts',
@@ -44,9 +45,9 @@ export default defineConfig({
             ssr: 'resources/js/ssr.ts',
             refresh: true,
         }),
-        vue({ exclude: siteComponents }),
+        vue({ exclude: ideal10Components }),
         vue({
-            include: siteComponents,
+            include: ideal10Components,
             template: {
                 // Keep whitespace between inline elements, as ideal-10.com did,
                 // so the pages render exactly as before the merge.

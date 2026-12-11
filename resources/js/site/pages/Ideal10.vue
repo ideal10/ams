@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import CatalogIcon from '@/site/components/CatalogIcon.vue';
+import CatalogIcon from '@/shared/ideal10/CatalogIcon.vue';
 import ProductMockup from '@/site/components/ProductMockup.vue';
 import Seo from '@/site/components/Seo.vue';
-import ArrowRightIcon from '@/site/components/icons/ArrowRightIcon.vue';
+import ArrowRightIcon from '@/shared/ideal10/icons/ArrowRightIcon.vue';
 import SiteLayout from '@/site/layouts/SiteLayout.vue';
 import type { SiteProductModule } from '@/site/types/SitePageProps';
 import { contact } from '@/routes/site';

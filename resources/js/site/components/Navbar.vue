@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { onBeforeUnmount, ref } from 'vue';
-import HamburgerIcon from '@/site/components/icons/HamburgerIcon.vue';
+import HamburgerIcon from '@/shared/ideal10/icons/HamburgerIcon.vue';
 import { login } from '@/routes/admin';
 import { about, contact, home, ideal10 } from '@/routes/site';
 import { index as interestLinks } from '@/routes/site/interest-links';

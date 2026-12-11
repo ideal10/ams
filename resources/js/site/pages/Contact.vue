@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
 import Seo from '@/site/components/Seo.vue';
-import ArrowRightIcon from '@/site/components/icons/ArrowRightIcon.vue';
-import PhoneIcon from '@/site/components/icons/PhoneIcon.vue';
-import PinIcon from '@/site/components/icons/PinIcon.vue';
-import WhatsappIcon from '@/site/components/icons/WhatsappIcon.vue';
+import ArrowRightIcon from '@/shared/ideal10/icons/ArrowRightIcon.vue';
+import PhoneIcon from '@/shared/ideal10/icons/PhoneIcon.vue';
+import PinIcon from '@/shared/ideal10/icons/PinIcon.vue';
+import WhatsappIcon from '@/shared/ideal10/icons/WhatsappIcon.vue';
 import SiteLayout from '@/site/layouts/SiteLayout.vue';
 import type { SitePageProps, SitePhone } from '@/site/types/SitePageProps';
 import { store } from '@/routes/site/contact';

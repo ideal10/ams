@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import PinIcon from '@/site/components/icons/PinIcon.vue';
-import WhatsappIcon from '@/site/components/icons/WhatsappIcon.vue';
+import PinIcon from '@/shared/ideal10/icons/PinIcon.vue';
+import WhatsappIcon from '@/shared/ideal10/icons/WhatsappIcon.vue';
 import type { SitePageProps } from '@/site/types/SitePageProps';
 import { home } from '@/routes/site';
 

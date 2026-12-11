@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import Seo from '@/site/components/Seo.vue';
-import ArrowRightIcon from '@/site/components/icons/ArrowRightIcon.vue';
+import ArrowRightIcon from '@/shared/ideal10/icons/ArrowRightIcon.vue';
 import SiteLayout from '@/site/layouts/SiteLayout.vue';
 import { home } from '@/routes/site';
 
