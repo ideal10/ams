@@ -4,9 +4,12 @@ namespace App\Models;
 
 use App\Models\Concerns\AuditsChanges;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -15,7 +18,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property int $id
  * @property string $name
  * @property string $username
+ * @property string|null $email
  * @property string $password
+ * @property bool $must_change_password
  * @property string $locale
  * @property CarbonInterface|null $last_login_at
  * @property CarbonInterface|null $created_at
@@ -30,19 +35,84 @@ class AdminUser extends Authenticatable
     protected $fillable = [
         'name',
         'username',
+        'email',
         'password',
+        'must_change_password',
         'locale',
     ];
 
     protected $hidden = [
         'password',
+        'remember_token',
     ];
 
-    protected function casts(): array
+    /**
+     * Validation rules for the username, the account's sign-in identity. No
+     * "@" allowed, so a sign-in form can tell a username from an email.
+     *
+     * @return list<string|Unique>
+     */
+    public static function usernameRules(?int $ignoreId = null): array
     {
-        return ['password' => 'hashed'];
+        return [
+            'required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9._-]+$/i',
+            Rule::unique('admin_users', 'username')->ignore($ignoreId),
+        ];
     }
 
+    /**
+     * Validation rules for the optional email, used for password recovery
+     * and notification mail only.
+     *
+     * @return list<string|Unique>
+     */
+    public static function emailRules(?int $ignoreId = null): array
+    {
+        return [
+            'nullable', 'string', 'email', 'max:255',
+            Rule::unique('admin_users', 'email')->ignore($ignoreId),
+        ];
+    }
+
+    /**
+     * Stored lowercase and trimmed so signing in is case-insensitive.
+     *
+     * @return Attribute<never, string|null>
+     */
+    protected function username(): Attribute
+    {
+        return Attribute::set(
+            fn (?string $value): ?string => filled($value) ? mb_strtolower(trim($value)) : null,
+        );
+    }
+
+    /**
+     * Stored lowercase and trimmed; empty means "no email".
+     *
+     * @return Attribute<never, string|null>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::set(
+            fn (?string $value): ?string => filled($value) ? mb_strtolower(trim($value)) : null,
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+            'must_change_password' => 'boolean',
+            'last_login_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
     protected function auditExcludedAttributes(): array
     {
         return ['last_login_at'];

@@ -13,7 +13,7 @@ class AdminUserModelTest extends TestCase
         $user = new AdminUser;
 
         $this->assertSame('admin_users', $user->getTable());
-        $this->assertSame(['name', 'username', 'password', 'locale'], $user->getFillable());
+        $this->assertSame(['name', 'username', 'email', 'password', 'must_change_password', 'locale'], $user->getFillable());
         $this->assertContains('password', $user->getHidden());
         $this->assertSame(AdminUser::class, config('auth.providers.admin_users.model'));
         $this->assertSame('admin_users', config('auth.guards.admin.provider'));
