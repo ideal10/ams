@@ -16,7 +16,6 @@ final readonly class NavigationItem
     private function __construct(
         public string $key,
         public ?string $routeName = null,
-        public ?string $action = null,
         public array $children = [],
         public bool $divider = false,
         public array $query = [],
@@ -25,8 +24,6 @@ final readonly class NavigationItem
     ) {}
 
     /**
-     * @param  string|null  $action  Client-side action to run instead of
-     *                               navigating when the page is embedded.
      * @param  array<string, string>  $query  Query string added to the link.
      * @param  string|null  $alsoRequires  A second route the user must be able to
      *                                     reach, for links that only lead on to it
@@ -36,9 +33,9 @@ final readonly class NavigationItem
      *                                      the link leads to) on which the link is
      *                                      highlighted as the current one.
      */
-    public static function link(string $key, string $routeName, ?string $action = null, array $query = [], ?string $alsoRequires = null, array $activeRoutes = []): self
+    public static function link(string $key, string $routeName, array $query = [], ?string $alsoRequires = null, array $activeRoutes = []): self
     {
-        return new self($key, routeName: $routeName, action: $action, query: $query, alsoRequires: $alsoRequires, activeRoutes: $activeRoutes);
+        return new self($key, routeName: $routeName, query: $query, alsoRequires: $alsoRequires, activeRoutes: $activeRoutes);
     }
 
     /**

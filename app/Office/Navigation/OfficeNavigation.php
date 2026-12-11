@@ -29,7 +29,7 @@ class OfficeNavigation
         $settings = $treasury.'property_tax_settings.';
 
         return new NavigationModule('treasury', $treasury.'index', [$treasury], 'bank', [
-            NavigationItem::link('home', $treasury.'index', action: 'goToModuleIndex'),
+            NavigationItem::link('home', $treasury.'index'),
             NavigationItem::link('properties', $treasury.'properties.index'),
 
             NavigationItem::group('documents', [

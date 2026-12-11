@@ -2,10 +2,10 @@
 
 namespace App\Office\Navigation;
 
+use App\Enums\OfficeModule;
 use App\Office\Authorization\RoutePermissionMap;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\Route;
-use App\Enums\OfficeModule;
 use Laravel\Pennant\Feature;
 
 /**
@@ -16,7 +16,7 @@ use Laravel\Pennant\Feature;
  * dividers never end up leading, trailing or doubled. A module only exists
  * for a user who can reach at least one of its links.
  *
- * @phpstan-type NavigationNode array{key: string, label: ?string, href: ?string, action: ?string, divider: bool, children: list<array<string, mixed>>}
+ * @phpstan-type NavigationNode array{key: string, label: ?string, href: ?string, divider: bool, children: list<array<string, mixed>>}
  * @phpstan-type ModuleSummary array{key: string, label: string, description: string, icon: string, href: string}
  * @phpstan-type IndexEntry array{key: string, label: string, group: ?string, module: string, module_key: string, href: string}
  */
@@ -227,7 +227,7 @@ class NavigationBuilder
 
         foreach ($items as $item) {
             if ($item->divider) {
-                $nodes[] = ['key' => $item->key, 'label' => null, 'href' => null, 'action' => null, 'divider' => true, 'children' => []];
+                $nodes[] = ['key' => $item->key, 'label' => null, 'href' => null, 'divider' => true, 'children' => []];
 
                 continue;
             }
@@ -236,7 +236,7 @@ class NavigationBuilder
                 $children = $this->withoutStrayDividers($this->filter($user, $item->children));
 
                 if ($children !== []) {
-                    $nodes[] = ['key' => $item->key, 'label' => $this->label($item), 'href' => null, 'action' => null, 'divider' => false, 'children' => $children];
+                    $nodes[] = ['key' => $item->key, 'label' => $this->label($item), 'href' => null, 'divider' => false, 'children' => $children];
                 }
 
                 continue;
@@ -247,7 +247,6 @@ class NavigationBuilder
                     'key' => $item->key,
                     'label' => $this->label($item),
                     'href' => route($item->routeName, $item->query, false),
-                    'action' => $item->action,
                     'divider' => false,
                     'children' => [],
                     'active_paths' => $this->activePaths($item),

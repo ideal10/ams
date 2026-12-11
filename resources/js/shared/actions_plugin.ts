@@ -1,4 +1,5 @@
 import type { App } from 'vue';
+import { duplicateWindow, newWindow, openUrl } from '@/shared/embed/bridge';
 
 export type OpenPdfEvent = Event & { isOpenPdfFixed?: boolean };
 
@@ -34,47 +35,19 @@ const Actions = {
     },
 
     /**
-     * Navigates back in the browser history.
+     * Opens a URL in a new tab or window (through financiero's page when embedded).
      */
-    back: (_: Event) => window.history.back(),
+    openUrl: (url: string, target?: string) => openUrl(url, target),
 
     /**
-     * Navigates forward in the browser history.
+     * Opens the blank landing page of the current module in a new window.
      */
-    forward: (_: Event) => window.history.forward(),
+    newWindow: () => newWindow(),
 
     /**
-     * Opens a URL in a new tab or window.
+     * Opens a copy of the current page in a new window.
      */
-    openUrl: (url: string, target?: string) => {
-        Actions.topPostAction('open', { url, target });
-    },
-
-    /**
-     * Opens a new window or tab.
-     */
-    newWindow: (_: Event) => {
-        Actions.topPostAction('newWindow');
-    },
-
-    /**
-     * Duplicates the current window or tab.
-     */
-    duplicateWindow: (_: Event) => {
-        Actions.topPostAction('duplicateWindow');
-    },
-
-    /**
-     * Post action to top window.
-     */
-    topPostAction: (action: string, data?: any) => {
-        if (window.top === null) {
-            console.warn('Could not post message to top window: top window is null');
-            return;
-        }
-
-        window.top.postMessage({ action, ...data }, '*');
-    },
+    duplicateWindow: () => duplicateWindow(),
 };
 
 /**

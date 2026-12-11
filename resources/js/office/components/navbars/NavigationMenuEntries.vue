@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { inject } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { useIsEmbedded } from '@/office/composables/useIsEmbedded';
 import type { NavigationNode } from '@/office/types/Navigation';
-import type { Actions } from '@/shared/actions_plugin';
 
 /**
  * Navbar nodes rendered inside a dropdown menu. Bootstrap has no nested
@@ -15,14 +12,6 @@ defineProps<{
     activeKey: string | null,
 }>();
 
-const isEmbedded = useIsEmbedded();
-const $actions = inject<Actions>('$actions');
-
-function runAction(node: NavigationNode) {
-    if (node.action) {
-        $actions?.topPostAction(node.action);
-    }
-}
 </script>
 
 <template>
@@ -36,9 +25,7 @@ function runAction(node: NavigationNode) {
         </template>
 
         <template v-else-if="node.href">
-            <button v-if="isEmbedded && node.action" type="button" class="dropdown-item px-1" @click="runAction(node)">{{ node.label }}</button>
             <Link
-                v-else
                 :href="node.href"
                 class="dropdown-item px-1"
                 :class="{ active: activeKey === node.key }"

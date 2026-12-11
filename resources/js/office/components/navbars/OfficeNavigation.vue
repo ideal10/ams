@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { useActiveNavigation } from '@/office/composables/useActiveNavigation';
-import { useIsEmbedded } from '@/office/composables/useIsEmbedded';
 import { useNavOverflow } from '@/office/composables/useNavOverflow';
 import NavigationMenuEntries from '@/office/components/navbars/NavigationMenuEntries.vue';
 import type { NavigationNode } from '@/office/types/Navigation';
 import type { OfficePageProps } from '@/office/types/OfficePageProps';
-import type { Actions } from '@/shared/actions_plugin';
 
 /**
  * The current module's navbar. Top-level items that do not fit move into a
@@ -15,8 +13,6 @@ import type { Actions } from '@/shared/actions_plugin';
  * bar never wraps or pushes the page wider however many items a module has.
  */
 const page = usePage<OfficePageProps>();
-const isEmbedded = useIsEmbedded();
-const $actions = inject<Actions>('$actions');
 
 const nodes = computed<NavigationNode[]>(() => page.props.navigation?.items ?? []);
 const { activeKey, isActive } = useActiveNavigation(nodes);
@@ -31,12 +27,6 @@ const overflowIsActive = computed(() => overflow.value.some(isActive));
 
 /** Lets open menus escape the bar's `overflow: hidden`. */
 const popperConfig = '{"strategy":"fixed"}';
-
-function runAction(node: NavigationNode) {
-    if (node.action) {
-        $actions?.topPostAction(node.action);
-    }
-}
 </script>
 
 <template>
@@ -61,8 +51,7 @@ function runAction(node: NavigationNode) {
                 </li>
 
                 <li v-else-if="node.href" class="nav-item">
-                    <button v-if="isEmbedded && node.action" type="button" class="priv-nav-link" @click="runAction(node)">{{ node.label }}</button>
-                    <Link v-else :href="node.href" class="priv-nav-link" :class="{ active: activeKey === node.key }">{{ node.label }}</Link>
+                    <Link :href="node.href" class="priv-nav-link" :class="{ active: activeKey === node.key }">{{ node.label }}</Link>
                 </li>
             </template>
 

@@ -67,7 +67,7 @@ class NavigationBuilderTest extends TenantTestCase
             array_column($items, 'key'),
         );
         $this->assertSame('Inicio', $items[0]['label']);
-        $this->assertSame('goToModuleIndex', $items[0]['action']);
+        $this->assertArrayNotHasKey('action', $items[0]);
         $this->assertSame('/office/treasury', $items[0]['href']);
         $this->assertSame('Actos administrativos', $items[3]['label']);
         $this->assertSame(

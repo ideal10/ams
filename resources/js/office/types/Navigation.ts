@@ -7,8 +7,6 @@ export interface NavigationNode {
     key: string,
     label: string | null,
     href: string | null,
-    /** Client action to run instead of navigating when embedded (e.g. `goToModuleIndex`). */
-    action: string | null,
     divider: boolean,
     /** Path patterns (`*` for a route parameter) of other pages on which this link is the current one. */
     active_paths?: string[],

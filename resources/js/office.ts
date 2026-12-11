@@ -3,11 +3,11 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { ZiggyVue } from 'ziggy-js';
 import { ActionsPlugin } from '@/shared/actions_plugin';
 import { PrintPlugin } from '@/shared/format_plugin';
-import { installEmbeddedQueryPersistence } from '@/office/router/persistEmbeddedQuery';
+import { installEmbedBridge } from '@/shared/embed/bridge';
 import 'bootstrap';
 import type { DefineComponent } from 'vue';
 
-installEmbeddedQueryPersistence();
+installEmbedBridge();
 
 createInertiaApp({
     id: 'office-app',
