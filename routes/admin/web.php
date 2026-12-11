@@ -7,6 +7,7 @@ use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
+use App\Http\Controllers\InterestLinkController;
 use App\Http\Controllers\ProductModuleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ServiceController;
@@ -47,6 +48,13 @@ Route::prefix('admin')->group(function () use ($guard) {
         Route::post('product-modules/images', [ProductModuleController::class, 'uploadImage'])->name('product-modules.images.store')->middleware('permission:product-modules.create|product-modules.update,admin');
         Route::post('product-modules/reorder', [ProductModuleController::class, 'reorder'])->name('product-modules.reorder')->middleware('permission:product-modules.update,admin');
         $guard(Route::resource('product-modules', ProductModuleController::class)->except('show'), 'product-modules');
+
+        Route::middleware('permission:interest-links.update,admin')->group(function () {
+            Route::post('interest-links/reorder', [InterestLinkController::class, 'reorder'])->name('interest-links.reorder');
+            Route::post('interest-links/sort-by-title', [InterestLinkController::class, 'sortByTitle'])->name('interest-links.sort-by-title');
+            Route::patch('interest-links/{interest_link}/toggle', [InterestLinkController::class, 'toggle'])->name('interest-links.toggle');
+        });
+        $guard(Route::resource('interest-links', InterestLinkController::class)->except('show'), 'interest-links');
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
