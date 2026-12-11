@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AdminRoleName;
 use App\Models\Concerns\AuditsChanges;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -11,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * Admin User
@@ -28,9 +30,12 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class AdminUser extends Authenticatable
 {
-    use AuditsChanges, HasApiTokens, HasFactory, Notifiable;
+    use AuditsChanges, HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     protected $table = 'admin_users';
+
+    /** Roles and permissions of the Admin live on their own guard. */
+    protected string $guard_name = AdminRoleName::GUARD;
 
     protected $fillable = [
         'name',
@@ -45,6 +50,28 @@ class AdminUser extends Authenticatable
         'password',
         'remember_token',
     ];
+
+    /** Can do everything, and manages users and roles without limits. */
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole(AdminRoleName::SuperAdmin->value, AdminRoleName::GUARD);
+    }
+
+    /**
+     * The username is the account's identity (signing in, recovering the
+     * password), so nobody changes their own: someone who may edit users does
+     * it from the users page. A Super admin may, as nobody is above them.
+     */
+    public function canChangeOwnUsername(): bool
+    {
+        return $this->isSuperAdmin();
+    }
+
+    /** The one role a user has (the Admin assigns exactly one). */
+    public function roleName(): ?string
+    {
+        return $this->roles->first()?->name;
+    }
 
     /**
      * Validation rules for the username, the account's sign-in identity. No
