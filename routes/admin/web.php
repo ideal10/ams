@@ -11,6 +11,7 @@ use App\Http\Controllers\InterestLinkController;
 use App\Http\Controllers\ProductModuleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\SupportPhoneController;
 use App\Http\Controllers\TenantController;
 use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use Illuminate\Routing\PendingResourceRegistration;
@@ -55,6 +56,12 @@ Route::prefix('admin')->group(function () use ($guard) {
             Route::patch('interest-links/{interest_link}/toggle', [InterestLinkController::class, 'toggle'])->name('interest-links.toggle');
         });
         $guard(Route::resource('interest-links', InterestLinkController::class)->except('show'), 'interest-links');
+
+        Route::middleware('permission:support-phones.update,admin')->group(function () {
+            Route::post('support-phones/reorder', [SupportPhoneController::class, 'reorder'])->name('support-phones.reorder');
+            Route::patch('support-phones/{support_phone}/toggle', [SupportPhoneController::class, 'toggle'])->name('support-phones.toggle');
+        });
+        $guard(Route::resource('support-phones', SupportPhoneController::class)->except('show'), 'support-phones');
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
