@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Table from '@/shared/components/Table.vue';
 import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './EntityForm.vue';
 import type { Entity } from '@/shared/types/models/Entity';
@@ -35,6 +35,7 @@ function remove() {
                 enable-submit @submit="form.put(update.url(entity as { id: string }))"
                 disable-new-window
                 disable-duplicate-window
+                disable-go-back
             ></ActionButtons>
         </template>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './ElectronicPaymentSettingForm.vue';
 import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
@@ -35,6 +35,7 @@ const form = useForm<ElectronicPaymentSetting>({
                 enable-submit @submit="form.post(store())"
                 disable-new-window
                 disable-duplicate-window
+                disable-go-back
             ></ActionButtons>
         </template>
 

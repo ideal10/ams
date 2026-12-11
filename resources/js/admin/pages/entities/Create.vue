@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import type { Entity } from '@/shared/types/models/Entity';
 import type { EntityFormOptions } from '@/admin/types/EntityFormOptions';
 import { index, store } from '@/actions/App/Http/Controllers/EntityController';

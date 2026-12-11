@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue';
 import { useForm, router, type InertiaForm } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import Table from '@/shared/components/Table.vue';
 import type { EntityLevel } from '@/shared/types/models/Entity';
 import { destroy, store, update } from '@/actions/App/Http/Controllers/EntityLevelController';

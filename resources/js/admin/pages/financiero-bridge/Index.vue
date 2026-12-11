@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
 import { useHttp } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import Table from '@/shared/components/Table.vue';
 import { checkConnectivity, mintToken, updateApiToken } from '@/actions/App/Http/Controllers/FinancieroBridgeController';
 

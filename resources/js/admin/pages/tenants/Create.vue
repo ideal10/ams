@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/Default.vue';
+import Layout from '@/admin/layouts/AdminLayout.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Form from './TenantForm.vue';
 import type { Tenant } from '@/shared/types/models/Tenant';
@@ -29,6 +29,7 @@ const form = useForm<Tenant>({
                 enable-submit @submit="form.post(store())"
                 disable-new-window
                 disable-duplicate-window
+                disable-go-back
             ></ActionButtons>
         </template>
 
