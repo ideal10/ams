@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminCommandRunController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
@@ -65,6 +66,12 @@ Route::prefix('admin')->group(function () use ($guard) {
             Route::patch('support-phones/{support_phone}/toggle', [SupportPhoneController::class, 'toggle'])->name('support-phones.toggle');
         });
         $guard(Route::resource('support-phones', SupportPhoneController::class)->except('show'), 'support-phones');
+
+        // Contact: messages from the Site's form (Spanish URLs, as on ideal-10.com).
+        Route::get('mensajes-contacto', [ContactMessageController::class, 'index'])->name('contact-messages.index')->middleware('permission:contact-messages.view,admin');
+        Route::get('mensajes-contacto/{contactMessage}', [ContactMessageController::class, 'show'])->name('contact-messages.show')->middleware('permission:contact-messages.view,admin');
+        Route::patch('mensajes-contacto/{contactMessage}/read', [ContactMessageController::class, 'toggleRead'])->name('contact-messages.toggle-read')->middleware('permission:contact-messages.update,admin');
+        Route::delete('mensajes-contacto/{contactMessage}', [ContactMessageController::class, 'destroy'])->name('contact-messages.destroy')->middleware('permission:contact-messages.delete,admin');
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
