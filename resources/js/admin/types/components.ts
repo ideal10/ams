@@ -67,3 +67,10 @@ export interface ResetPasswordTarget {
     name: string;
     email: string | null;
 }
+
+/** The icon already chosen in an icon field (ServiceController::iconPicker()). */
+export interface IconSelection {
+    key: string | null;
+    svg: string;
+    label: string;
+}

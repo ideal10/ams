@@ -7,6 +7,7 @@ use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TenantController;
 use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use Illuminate\Routing\PendingResourceRegistration;
@@ -33,6 +34,10 @@ Route::prefix('admin')->group(function () use ($guard) {
 
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
+
+        // Site content.
+        Route::post('services/reorder', [ServiceController::class, 'reorder'])->name('services.reorder')->middleware('permission:services.update,admin');
+        $guard(Route::resource('services', ServiceController::class)->except('show'), 'services');
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
