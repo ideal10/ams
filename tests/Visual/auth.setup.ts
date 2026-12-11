@@ -3,13 +3,24 @@ import { hosts } from "../../playwright.config";
 
 setup("admin sign-in", async ({ page }) => {
     await page.goto(`${hosts.central}/admin/login`);
-    await page.fill("#inputUsername", "admin");
-    await page.fill("#inputPassword", "password");
+    await page.fill("#username", "admin");
+    await page.fill("#password", "password");
     await page.click("button[type=submit]");
     await expect(page).not.toHaveURL(/\/login/);
     await page
         .context()
         .storageState({ path: "tests/Visual/.auth/admin.json" });
+});
+
+setup("admin sign-in with a temporary password", async ({ page }) => {
+    await page.goto(`${hosts.central}/admin/login`);
+    await page.fill("#username", "editora");
+    await page.fill("#password", "password");
+    await page.click("button[type=submit]");
+    await expect(page).not.toHaveURL(/\/login/);
+    await page
+        .context()
+        .storageState({ path: "tests/Visual/.auth/admin-temporary.json" });
 });
 
 setup("private sign-in", async ({ page }) => {

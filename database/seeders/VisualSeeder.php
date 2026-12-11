@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AdminRoleName;
 use App\Models\AdminUser;
 use App\Models\Tenant;
+use App\Office\Models\Authorization\Role;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concept;
@@ -54,7 +56,8 @@ class VisualSeeder extends Seeder
             Carbon::setTestNow($base->copy()->addSeconds(++$ticks));
         });
 
-        AdminUser::factory()->create(['name' => 'Admin', 'username' => 'admin']);
+        // Named like the ideal-10.com seed's admin, whose Admin baselines the panel is compared with.
+        $admin = AdminUser::factory()->create(['name' => 'Administrador', 'username' => 'admin']);
 
         $this->call(VisualSiteSeeder::class);
 
@@ -87,8 +90,42 @@ class VisualSeeder extends Seeder
         // After the tenant seeders, so its ULID does not shift theirs.
         $tenant->provisionEntity();
 
+        // Last, so no earlier row's id or timestamp moves.
+        $this->seedAdminAccess($admin);
+
         Str::createUlidsNormally();
         Carbon::setTestNow($base);
+    }
+
+    /**
+     * The Admin's roles and users as in the ideal-10.com seed: the admin is a
+     * Super admin, and an "Editor de contenido" role (services, clients and
+     * product modules: view, create, update) belongs to a second user who
+     * still has to replace a temporary password. Then the central audit log
+     * is emptied, like the ideal-10.com seed (which inserts its rows without
+     * audit entries), so the audit pages show only what the run does
+     * (the sign-ins).
+     */
+    private function seedAdminAccess(AdminUser $admin): void
+    {
+        activity()->withoutLogging(function () use ($admin): void {
+            $admin->assignRole(AdminRoleName::SuperAdmin->value);
+
+            $editor = Role::create(['name' => 'Editor de contenido', 'guard_name' => AdminRoleName::GUARD]);
+            $editor->syncPermissions(collect(['services', 'clients', 'product-modules'])
+                ->crossJoin(['view', 'create', 'update'])
+                ->map(fn (array $pair): string => implode('.', $pair))
+                ->all());
+
+            AdminUser::factory()->create([
+                'name' => 'Editora de contenido',
+                'username' => 'editora',
+                'email' => 'editora@ejemplo.com',
+                'must_change_password' => true,
+            ])->assignRole($editor);
+        });
+
+        Activity::on(config('tenancy.database.central_connection'))->delete();
     }
 
     private function writeFixtures(Tenant $tenant): void
