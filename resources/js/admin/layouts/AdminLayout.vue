@@ -5,9 +5,7 @@
  * the hamburger opens it; the backdrop, the close button, Escape and any
  * visit close it.
  *
- * Pages put their heading in the `header` slot (PageHeader). `title` and the
- * `actions` slot are for the pages not rewritten yet: `title` becomes the
- * heading, and `actions` sits above the content.
+ * Pages put their heading in the `header` slot (PageHeader).
  */
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -18,13 +16,10 @@ import ChangeTemporaryPasswordModal from '@/admin/components/ChangeTemporaryPass
 import Dropdown from '@/admin/components/Dropdown.vue';
 import DropdownLink from '@/admin/components/DropdownLink.vue';
 import Flash from '@/admin/components/Flash.vue';
-import PageHeader from '@/admin/components/PageHeader.vue';
 import TemporaryPasswordModal from '@/admin/components/TemporaryPasswordModal.vue';
 import { lockScroll, unlockScroll } from '@/admin/lib/scroll-lock';
 import type { AdminPageProps } from '@/admin/types/AdminPageProps';
 import HamburgerIcon from '@/shared/ideal10/icons/HamburgerIcon.vue';
-
-defineProps<{ title?: string }>();
 
 const page = usePage<AdminPageProps>();
 const menu = ref(false);
@@ -116,9 +111,7 @@ onBeforeUnmount(() => {
                 </button>
 
                 <div class="min-w-0 flex-1">
-                    <slot name="header">
-                        <PageHeader v-if="title" :title="title" />
-                    </slot>
+                    <slot name="header" />
                 </div>
 
                 <Dropdown align="right" width="48">
@@ -142,10 +135,6 @@ onBeforeUnmount(() => {
 
             <main class="p-4 sm:p-6 lg:p-8">
                 <Flash />
-
-                <div v-if="$slots.actions" class="mb-4">
-                    <slot name="actions" />
-                </div>
 
                 <slot />
             </main>
