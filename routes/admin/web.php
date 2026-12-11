@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminCommandRunController;
+use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
@@ -38,6 +39,9 @@ Route::prefix('admin')->group(function () use ($guard) {
         // Site content.
         Route::post('services/reorder', [ServiceController::class, 'reorder'])->name('services.reorder')->middleware('permission:services.update,admin');
         $guard(Route::resource('services', ServiceController::class)->except('show'), 'services');
+
+        Route::post('clients/reorder', [ClientController::class, 'reorder'])->name('clients.reorder')->middleware('permission:clients.update,admin');
+        $guard(Route::resource('clients', ClientController::class)->except('show'), 'clients');
 
         // Entities: tenants (with their domains, portals and modules) are part of the section.
         $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
