@@ -27,6 +27,29 @@ DB::table('users')->insert([
     'password' => Hash::make('password'), 'locale' => 'es',
     'created_at' => $now, 'updated_at' => $now,
 ]);
+// Second user: a content editor who still has to replace a temporary password.
+DB::table('users')->insert([
+    'name' => 'Editora de contenido', 'username' => 'editora', 'email' => 'editora@ejemplo.com',
+    'password' => Hash::make('password'), 'locale' => 'es', 'must_change_password' => true,
+    'created_at' => $now, 'updated_at' => $now,
+]);
+
+// Roles (since e5b6208): the migrations already synced the permissions and created "Super admin".
+$userType = (new App\Models\User)->getMorphClass();
+$superAdmin = DB::table('roles')->where('name', 'Super admin')->value('id');
+$editor = DB::table('roles')->insertGetId(['name' => 'Editor de contenido', 'guard_name' => 'web', 'created_at' => $now, 'updated_at' => $now]);
+foreach (['services', 'clients', 'componentes'] as $section) {
+    foreach (['view', 'create', 'update'] as $action) {
+        DB::table('role_has_permissions')->insert([
+            'role_id' => $editor,
+            'permission_id' => DB::table('permissions')->where('name', "$section.$action")->value('id'),
+        ]);
+    }
+}
+DB::table('model_has_roles')->insert([
+    ['role_id' => $superAdmin, 'model_type' => $userType, 'model_id' => 1],
+    ['role_id' => $editor, 'model_type' => $userType, 'model_id' => 2],
+]);
 
 $services = [
     ['Contabilidad pública', 'Registro contable y presupuestal para entidades territoriales.', 'balance'],
@@ -90,6 +113,33 @@ foreach ([
 
 foreach ([['3001234567', 'whatsapp'], ['3109876543', 'dial']] as $i => [$number, $type]) {
     DB::table('support_phones')->insert(['number' => $number, 'type' => $type, 'order' => $i + 1, 'active' => 1] + $stamp($i));
+}
+
+// Data policy (since e5b6208): version 1 in force and an open draft.
+$policy = "Esta política rige desde el {{fecha_vigencia}}.\n\n## Responsable del tratamiento\n\nIDEAL 10 S.A.S. trata los datos que recibe por el formulario de contacto.\n\n## Finalidades\n\n- Responder las solicitudes de información.\n- Enviar propuestas comerciales solicitadas.\n\n## Derechos de los titulares\n\nConocer, actualizar, rectificar y suprimir sus datos.\n";
+DB::table('privacy_policy_versions')->insert([
+    'number' => 1, 'content' => $policy, 'published_at' => '2036-06-01 09:00:00',
+    'published_by_id' => 1, 'published_by_name' => 'Administrador',
+    'declaration' => App\Models\PrivacyPolicyVersion::DECLARATION, 'confirmed_email' => 'admin@ejemplo.com', 'published_ip' => '127.0.0.1',
+    'created_at' => '2036-06-01 09:00:00', 'updated_at' => '2036-06-01 09:00:00',
+]);
+DB::table('privacy_policy_versions')->insert([
+    'number' => null, 'content' => $policy."\n## Transferencias\n\nNo se transfieren datos a terceros.\n",
+    'created_at' => $now, 'updated_at' => $now,
+]);
+
+// Contact messages (since e5b6208). Message 1 is already read, so opening it changes nothing between runs.
+foreach ([
+    ['Laura', 'Gómez', 'Alcaldía de Ejemplo', '3001112233', 'laura@ejemplo.gov.co', 'Quisiéramos una demostración del módulo de predial.', '2036-06-14 08:30:00'],
+    ['Andrés', 'Ruiz', 'Gobernación de Ejemplo', '3104445566', 'andres@ejemplo.gov.co', 'Necesitamos información sobre la integración con tesorería.', null],
+    ['Marta', 'Pérez', 'Empresa de Servicios Públicos', '3207778899', 'marta@ejemplo.com', null, null],
+] as $i => [$first, $last, $entity, $phone, $email, $message, $readAt]) {
+    DB::table('contact_messages')->insert([
+        'nombre' => $first, 'apellido' => $last, 'entidad' => $entity, 'telefono' => $phone, 'email' => $email,
+        'message' => $message, 'privacy_policy_version_id' => 1, 'privacy_accepted_at' => date('Y-m-d H:i:s', strtotime($now) - 3600 * (3 - $i)),
+        'ip_address' => '127.0.0.1', 'user_agent' => 'Mozilla/5.0', 'read_at' => $readAt,
+        'created_at' => date('Y-m-d H:i:s', strtotime($now) - 3600 * (3 - $i)), 'updated_at' => $now,
+    ]);
 }
 
 $paths = ['/', '/nosotros', '/ideal-10', '/contacto', '/enlaces_de_interes', '/componentes/impuesto-predial'];

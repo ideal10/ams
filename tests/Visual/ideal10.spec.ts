@@ -7,7 +7,9 @@ for (const entry of ideal10Pages) {
         test.use({
             storageState: entry.guest
                 ? { cookies: [], origins: [] }
-                : "tests/Visual/.auth/ideal10.json",
+                : entry.temporaryPassword
+                  ? "tests/Visual/.auth/ideal10-temporary.json"
+                  : "tests/Visual/.auth/ideal10.json",
         });
 
         test(entry.name, async ({ page }) => {

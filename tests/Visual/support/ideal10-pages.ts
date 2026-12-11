@@ -8,6 +8,8 @@ export interface Ideal10Page {
     name: string;
     path: string;
     guest?: boolean;
+    /** Signed in as the editor who still has a temporary password (instead of the admin). */
+    temporaryPassword?: boolean;
     /** Expected HTTP status, for pages that are meant to fail (404). */
     status?: number;
 }
@@ -38,6 +40,12 @@ export const ideal10Pages: Ideal10Page[] = [
     },
     {
         area: "site",
+        name: "politica-datos",
+        path: "/politica-de-tratamiento-de-datos",
+        guest: true,
+    },
+    {
+        area: "site",
         name: "not-found",
         path: "/no-existe",
         guest: true,
@@ -62,7 +70,6 @@ export const ideal10Pages: Ideal10Page[] = [
     { area: "admin", name: "clients-index", path: "/admin/clients" },
     { area: "admin", name: "clients-create", path: "/admin/clients/create" },
     { area: "admin", name: "clients-edit", path: "/admin/clients/1/edit" },
-    { area: "admin", name: "entities-index", path: "/admin/entities" },
     { area: "admin", name: "entities-create", path: "/admin/entities/create" },
     {
         area: "admin",
@@ -118,5 +125,39 @@ export const ideal10Pages: Ideal10Page[] = [
         area: "admin",
         name: "entity-directory",
         path: "/admin/directorio-entidades",
+    },
+    { area: "admin", name: "roles-index", path: "/admin/roles" },
+    { area: "admin", name: "roles-create", path: "/admin/roles/create" },
+    { area: "admin", name: "roles-edit", path: "/admin/roles/2/edit" },
+    {
+        area: "admin",
+        name: "contact-messages-index",
+        path: "/admin/mensajes-contacto",
+    },
+    {
+        area: "admin",
+        name: "contact-messages-show",
+        path: "/admin/mensajes-contacto/1",
+    },
+    {
+        area: "admin",
+        name: "privacy-policy-index",
+        path: "/admin/politica-datos",
+    },
+    {
+        area: "admin",
+        name: "privacy-policy-edit",
+        path: "/admin/politica-datos/borrador",
+    },
+    {
+        area: "admin",
+        name: "privacy-policy-show",
+        path: "/admin/politica-datos/versiones/1",
+    },
+    {
+        area: "admin",
+        name: "temporary-password",
+        path: "/admin",
+        temporaryPassword: true,
     },
 ];

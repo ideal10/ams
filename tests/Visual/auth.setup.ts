@@ -44,3 +44,14 @@ setup("ideal-10.com admin sign-in", async ({ page }) => {
         .context()
         .storageState({ path: "tests/Visual/.auth/ideal10.json" });
 });
+
+setup("ideal-10.com sign-in with a temporary password", async ({ page }) => {
+    await page.goto(`${hosts.ideal10}/login`);
+    await page.fill("#login", "editora");
+    await page.fill("#password", "password");
+    await page.click("button[type=submit]");
+    await expect(page).not.toHaveURL(/\/login/);
+    await page
+        .context()
+        .storageState({ path: "tests/Visual/.auth/ideal10-temporary.json" });
+});

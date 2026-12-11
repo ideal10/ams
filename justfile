@@ -121,14 +121,15 @@ visual-update *args:
     tests/Visual/run.sh --update-snapshots {{args}}
 
 # Clone ideal-10.com at the pinned baseline commit into .visual/ideal10 and seed it (sqlite, frozen clock)
-visual-ideal10-prepare commit="e49be02":
-    [ -d .visual/ideal10 ] || git clone ../ideal-10.com .visual/ideal10
-    git -C .visual/ideal10 checkout --quiet {{commit}}
-    tests/Visual/ideal10/prepare.sh .visual/ideal10
+# (one checkout per commit; IDEAL10_REPO overrides the source repository, e.g. from a worktree)
+visual-ideal10-prepare commit="e5b6208":
+    [ -d .visual/ideal10-{{commit}} ] || git clone --quiet "${IDEAL10_REPO:-../ideal-10.com}" .visual/ideal10-{{commit}}
+    git -C .visual/ideal10-{{commit}} checkout --quiet {{commit}}
+    tests/Visual/ideal10/prepare.sh "$PWD/.visual/ideal10-{{commit}}"
 
 # Serve the prepared ideal-10.com checkout on :8124 (keep running)
-visual-ideal10-serve:
-    tests/Visual/ideal10/serve.sh .visual/ideal10
+visual-ideal10-serve commit="e5b6208":
+    tests/Visual/ideal10/serve.sh "$PWD/.visual/ideal10-{{commit}}"
 
 # --- Interactive dev utilities (docker/dev/bin) ----------------------------
 

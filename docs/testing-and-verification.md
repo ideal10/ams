@@ -203,8 +203,17 @@ the guard for the Bootstrap to Tailwind conversion.
   `VisualSeeder`.
 - `ideal10*` specs capture the standalone ideal-10.com app (the target the
   ported Site and Admin must match) from a scratch clone pinned to commit
-  `e49be02`: `just visual-ideal10-prepare`, then `just visual-ideal10-serve`.
-  Baselines are named `ideal10-{site,auth,admin}-*`.
+  `e5b6208` (one checkout per commit in `.visual/ideal10-<commit>`):
+  `just visual-ideal10-prepare`, then `just visual-ideal10-serve`. From a
+  worktree, set `IDEAL10_REPO` to the ideal-10.com checkout. Baselines are named
+  `ideal10-{site,auth,admin}-*`; the seed adds a content-editor role, a user with
+  a temporary password (the `temporary-password` page signs in as them), contact
+  messages and a published data policy with an open draft.
+- Capture only the ideal-10.com pages without the AMS visual server: run the
+  setup project for its sign-ins first, then the viewports without dependencies:
+  `tests/Visual/run.sh --project=setup --grep "ideal-10"`, then
+  `tests/Visual/run.sh --no-deps --project=desktop --project=tablet --project=mobile ideal10.spec.ts`
+  (add `--update-snapshots` when the pinned commit moves).
 - `site.spec.ts` screenshots the Site as AMS serves it (central host, content
   from `VisualSiteSeeder`, the same rows as the ideal-10.com seed) and compares
   it with the `ideal10-site-*` baselines. It skips itself under
