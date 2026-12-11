@@ -80,7 +80,7 @@ const button = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs 
                 </div>
             </aside>
 
-            <main class="split-main">
+            <main class="split-main w-full min-w-0">
                 <div class="split-group-heading">
                     Entidades
                     <span class="split-group-count">{{ visible.length }}</span>
