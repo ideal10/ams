@@ -8,7 +8,9 @@ use App\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnCounterRoutes;
+use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\SetTenantDefaultParameter;
+use App\Http\Middleware\SetUserLocale;
 use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use App\Office\Services\Financiero\Bridge\Inbound\InboundErrors;
@@ -74,6 +76,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
+            // Signed-in Admin routes: the user's language, and nothing but a
+            // new password while they still have a temporary one.
+            'user.locale' => SetUserLocale::class,
+            'password.temporary' => RequirePasswordChange::class,
         ]);
 
         $middleware->appendToGroup('tenancy', [

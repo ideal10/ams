@@ -89,6 +89,16 @@ return [
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'es'),
 
     /*
+     * Languages an Admin user may choose for the panel (Profile → Idioma),
+     * applied by the `user.locale` middleware. Office and Counter always use
+     * `locale`.
+     */
+    'admin_locales' => [
+        'es' => 'Español',
+        'en' => 'English',
+    ],
+
+    /*
      * Fixed clock for the visual-regression suite (APP_ENV=visual only).
      */
     'visual_frozen_now' => env('VISUAL_FROZEN_NOW'),
