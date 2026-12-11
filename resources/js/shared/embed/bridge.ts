@@ -15,6 +15,8 @@ import { router } from '@inertiajs/vue3';
  *  - `new-window` / `duplicate-window`: the parent knows the host URLs.
  *  - `session-expired`: the AMS session is gone; the parent reloads itself,
  *    which mints a fresh embed token.
+ *  - `progress {state, value}`: visit progress (0-100), drawn by the parent's
+ *    loading title instead of Inertia's progress bar.
  *
  * Parent → child:
  *  - `visit {url}`: go to an AMS URL (browser back/forward, links in financiero).
@@ -26,7 +28,8 @@ export type ChildMessage =
     | { type: 'open'; url: string; target?: string }
     | { type: 'new-window' }
     | { type: 'duplicate-window' }
-    | { type: 'session-expired' };
+    | { type: 'session-expired' }
+    | { type: 'progress'; state: 'start' | 'update' | 'end'; value: number };
 
 export type ParentMessage = { type: 'visit'; url: string };
 
@@ -93,6 +96,45 @@ function onParentMessage(event: MessageEvent): void {
 }
 
 /**
+ * Visit progress for the parent: Inertia's own bar is off when embedded, so the
+ * same NProgress-style trickle (fast at first, never reaching 100 by itself)
+ * is reported to the parent, which draws it on its loading title.
+ */
+function installProgressReporting(): void {
+    let value = 0;
+    let timer: number | undefined;
+
+    const stop = (): void => {
+        window.clearInterval(timer);
+        timer = undefined;
+    };
+
+    router.on('start', () => {
+        stop();
+        value = 8;
+        post({ type: 'progress', state: 'start', value });
+        timer = window.setInterval(() => {
+            value += (100 - value) * 0.1;
+            post({ type: 'progress', state: 'update', value: Math.min(value, 95) });
+        }, 250);
+    });
+
+    // File uploads report their real percentage.
+    router.on('progress', (event) => {
+        const percentage = event.detail.progress?.percentage;
+
+        if (typeof percentage === 'number') {
+            value = Math.max(value, percentage);
+        }
+    });
+
+    router.on('finish', () => {
+        stop();
+        post({ type: 'progress', state: 'end', value: 100 });
+    });
+}
+
+/**
  * Keeps `?embedded=` on every visit and wires the messages above. Does
  * nothing outside financiero's iframe.
  */
@@ -108,6 +150,8 @@ export function installEmbedBridge(): void {
     });
 
     router.on('navigate', announceCurrentPage);
+
+    installProgressReporting();
 
     router.on('httpException', (event) => {
         if ([401, 419].includes(event.detail.response.status)) {

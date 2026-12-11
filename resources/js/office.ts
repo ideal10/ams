@@ -3,7 +3,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { ZiggyVue } from 'ziggy-js';
 import { ActionsPlugin } from '@/shared/actions_plugin';
 import { PrintPlugin } from '@/shared/format_plugin';
-import { installEmbedBridge } from '@/shared/embed/bridge';
+import { installEmbedBridge, isEmbedded } from '@/shared/embed/bridge';
 import 'bootstrap';
 import type { DefineComponent } from 'vue';
 
@@ -23,5 +23,6 @@ createInertiaApp({
             .use(PrintPlugin)
             .mount(el);
     },
-    progress: { showSpinner: true },
+    // Embedded, financiero draws the progress on its loading title (see the embed bridge).
+    progress: isEmbedded ? false : { showSpinner: true },
 });

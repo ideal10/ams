@@ -4,7 +4,7 @@ import { computed } from 'vue';
 const { type, dismissable } = defineProps<{ message: string, type: string, dismissable?: boolean }>();
 
 const alertClass = computed(() => {
-    let alertClass = 'alert ';
+    let alertClass = 'alert my-2 ';
 
     switch (type) {
         case 'success':
