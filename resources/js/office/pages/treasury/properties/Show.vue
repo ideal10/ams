@@ -9,6 +9,7 @@ import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property } = defineProps<{
     property: Property;
@@ -21,7 +22,7 @@ const { property } = defineProps<{
 <template>
     <Layout :title="`Ver Predio (ID: ${property.id})`">
         <template #actions>
-            <ActionButtons :search-href="route('office.treasury.properties.index')">
+            <ActionButtons :search-href="propertiesRoutes.index().url">
                 <ActionBarLink external :href="download(property).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
             </ActionButtons>
         </template>

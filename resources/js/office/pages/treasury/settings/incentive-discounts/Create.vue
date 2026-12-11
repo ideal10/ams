@@ -6,6 +6,7 @@ import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
 import NumberInput from '@/office/components/forms/inputs/NumberInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/IncentiveDiscountController';
+import incentiveDiscountsRoutes from '@/routes/office/treasury/property_tax_settings/incentive_discounts';
 
 const form = useForm({
     value: null as number | null,
@@ -17,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.incentive_discounts.create" :back-href="route('office.treasury.property_tax_settings.incentive_discounts.index')" :layout="PropertyTax" title="Crear Descuento Incentivo" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.treasury.property_tax_settings.incentive_discounts.create" :create-href="incentiveDiscountsRoutes.create().url" :back-href="incentiveDiscountsRoutes.index().url" :layout="PropertyTax" title="Crear Descuento Incentivo" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>

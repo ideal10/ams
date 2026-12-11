@@ -6,6 +6,7 @@ import Form from './EntityForm.vue';
 import type { Entity } from '@/shared/types/models/Entity';
 import type { EntityFormOptions } from '@/admin/types/EntityFormOptions';
 import { store } from '@/actions/App/Http/Controllers/EntityController';
+import entitiesRoutes from '@/routes/admin/entities';
 
 const props = defineProps<EntityFormOptions>();
 
@@ -27,7 +28,7 @@ const form = useForm<Entity & { modules: string[] }>({
 <template>
     <Layout title="Crear entidad">
         <template #actions>
-            <ActionButtons create-route="admin.entities.create" :back-href="route('admin.entities.index')"
+            <ActionButtons create-route="admin.entities.create" :create-href="entitiesRoutes.create().url" :back-href="entitiesRoutes.index().url"
                 enable-submit @submit="form.post(store.url())"
                 disable-new-window
                 disable-duplicate-window

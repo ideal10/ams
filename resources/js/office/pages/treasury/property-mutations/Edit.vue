@@ -8,6 +8,7 @@ import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import PropertyMutationLineEditor from '@/office/components/property/PropertyMutationLineEditor.vue';
 import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyMutationController';
 import type { PropertyMutationFormOptions, PropertyMutationLine } from '@/office/types/treasury/PropertyMutation';
+import propertyMutationsRoutes from '@/routes/office/treasury/property_mutations';
 
 const props = defineProps<PropertyMutationFormOptions & {
     mutation: { id: string; consecutive: number; document_filename: string | null };
@@ -25,7 +26,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_mutations.create" :back-href="route('office.treasury.property_mutations.show', mutation.id)"
+    <FormPage create-route="office.treasury.property_mutations.create" :create-href="propertyMutationsRoutes.create().url" :back-href="propertyMutationsRoutes.show(mutation.id!).url"
         :layout="PropertyTax"
         :title="`Editar Borrador de Mutación #${mutation.consecutive}`"
         :form="form"

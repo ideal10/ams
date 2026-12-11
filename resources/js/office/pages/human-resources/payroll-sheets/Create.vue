@@ -6,6 +6,7 @@ import FormField from '@/office/components/forms/FormField.vue';
 import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/HumanResources/PayrollSheetController';
 import { monthList } from '@/office/formatting';
+import payrollSheetsRoutes from '@/routes/office/payroll_sheets';
 
 const { fiscalYears, format } = defineProps<{
     fiscalYears: Array<{ value: number; name: number }>;
@@ -29,7 +30,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage create-route="office.payroll_sheets.create" :back-href="route('office.payroll_sheets.index')" title="Cargar Planilla de Nómina" :form="form" @submit="submit">
+    <FormPage create-route="office.payroll_sheets.create" :create-href="payrollSheetsRoutes.create().url" :back-href="payrollSheetsRoutes.index().url" title="Cargar Planilla de Nómina" :form="form" @submit="submit">
         <div class="alert alert-info">
             <strong>Operador de planilla configurado: {{ format }}</strong>
         </div>

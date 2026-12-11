@@ -10,6 +10,8 @@ import { filterTypeLabels, buildFilterDetail } from '@/office/formatting/propert
 import type { PropertyTaxConcept } from '@/office/types/treasury/settings/PropertyTaxConcept';
 import type { PropertyTaxConceptRate } from '@/office/types/treasury/settings/PropertyTaxConceptRate';
 import type { PropertyTaxConceptRateFilter } from '@/office/types/treasury/settings/PropertyTaxConceptRateFilter';
+import conceptRatesRoutes from '@/routes/office/treasury/property_tax_settings/concepts/rates';
+import conceptsRoutes from '@/routes/office/treasury/property_tax_settings/concepts';
 
 const props = defineProps<{
     concept: PropertyTaxConcept;
@@ -45,7 +47,7 @@ function filterDetail(rf: PropertyTaxConceptRateFilter): string {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concepts.rates.create" :create-params="concept.id" :back-href="route('office.treasury.property_tax_settings.concepts.edit', concept.id)" :layout="PropertyTax" :title="`Editar Tarifa — ${concept.type_label}`" :form="form" @submit="form.put(update(rate))">
+    <FormPage create-route="office.treasury.property_tax_settings.concepts.rates.create" :create-href="conceptRatesRoutes.create(concept.id!).url" :back-href="conceptsRoutes.edit(concept.id!).url" :layout="PropertyTax" :title="`Editar Tarifa — ${concept.type_label}`" :form="form" @submit="form.put(update(rate))">
         <FormSection title="Valores">
             <FormField id="value" label="Valor" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :step="0.000001"></NumberInput>

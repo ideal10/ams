@@ -10,16 +10,17 @@ withDefaults(defineProps<{
     form?: InertiaForm<any>;
     /** Parent page to return to (the resource Index, or its record); no "Atrás" button without it. */
     backHref?: string;
-    /** Create page of the resource ('Nuevo'), so users can start another record without going back to the listing. */
+    /** Create page URL of the resource ('Nuevo'), so users can start another record without going back to the listing. */
+    createHref?: string;
+    /** Route name of that create page, checked against the shared `auth.creatableRoutes`. */
     createRoute?: string;
-    createParams?: string | number | Record<string, string | number>;
     submitDisabled?: boolean;
     layout?: Component;
 }>(), {
     form: undefined,
     backHref: undefined,
+    createHref: undefined,
     createRoute: undefined,
-    createParams: undefined,
     submitDisabled: false,
     layout: () => Layout,
 });
@@ -31,7 +32,7 @@ defineEmits<{ submit: [] }>();
     <component :is="layout" :title="title">
         <template #actions>
             <div class="d-flex gap-2 group-btn">
-                <NewRecordLink v-if="createRoute" :route-name="createRoute" :params="createParams"></NewRecordLink>
+                <NewRecordLink v-if="createHref && createRoute" :href="createHref" :route-name="createRoute"></NewRecordLink>
 
                 <button
                     class="btn btn-action"

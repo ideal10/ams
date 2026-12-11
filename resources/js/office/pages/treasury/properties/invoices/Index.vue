@@ -9,6 +9,8 @@ import { formatDate, formatCurrency } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import type { Property } from '@/office/types/treasury/Property';
+import invoicesRoutes from '@/routes/office/treasury/invoices';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, invoices } = defineProps<{
     property: Property;
@@ -21,7 +23,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Prediales">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.invoices.index')" :enable-create="can('treasury.invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="invoicesRoutes.index().url" :enable-create="can('treasury.invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <div class="table-responsive">

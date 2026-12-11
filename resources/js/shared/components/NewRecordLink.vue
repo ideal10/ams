@@ -9,10 +9,13 @@ import { Link, usePage } from '@inertiajs/vue3';
  * them (Office permissions); portals that share none (Admin) always show it.
  */
 const props = defineProps<{
-    /** Named route of the create page, e.g. `office.treasury.invoices.create`. */
+    /** URL of the create page, generated with Wayfinder (`create(property).url`). */
+    href: string;
+    /**
+     * Named route of the create page, e.g. `office.treasury.properties.invoices.create`.
+     * Only used as the permission key matched against `auth.creatableRoutes`.
+     */
     routeName: string;
-    /** Route parameters the create page needs (a property id, `{ property, agreement }`…). */
-    params?: string | number | Record<string, string | number>;
 }>();
 
 const page = usePage<{ auth?: { creatableRoutes?: string[] } }>();
@@ -22,8 +25,6 @@ const visible = computed(() => {
 
     return creatable === undefined || creatable.includes(props.routeName);
 });
-
-const href = computed(() => route(props.routeName, props.params));
 </script>
 
 <template>

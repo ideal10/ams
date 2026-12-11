@@ -10,6 +10,7 @@ import { formatCurrency } from '@/office/formatting';
 import { create as createInvoice } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import type { Property } from '@/office/types/treasury/Property';
+import propertyClearanceCertificatesRoutes from '@/routes/office/treasury/properties/clearance_certificates';
 
 const { property } = defineProps<{
     property: Property;
@@ -27,7 +28,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.properties.clearance_certificates.create" :create-params="property.id" :back-href="route('office.treasury.properties.clearance_certificates.index', property.id)" :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt || !has_current_vigencia" @submit="form.post(store(property).url)">
+    <FormPage create-route="office.treasury.properties.clearance_certificates.create" :create-href="propertyClearanceCertificatesRoutes.create(property.id!).url" :back-href="propertyClearanceCertificatesRoutes.index(property.id!).url" :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt || !has_current_vigencia" @submit="form.post(store(property).url)">
         <div class="alert alert-info">
             <strong>Generar paz y salvo para el predio {{ property.cadastral_code }}</strong>
         </div>

@@ -11,6 +11,8 @@ import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
 import type { Property } from '@/office/types/treasury/Property';
+import agreementsRoutes from '@/routes/office/treasury/agreements';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, agreements } = defineProps<{
     property: Property;
@@ -23,7 +25,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Acuerdos de Pago">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.agreements.index')" :enable-create="can('treasury.agreements.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="agreementsRoutes.index().url" :enable-create="can('treasury.agreements.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

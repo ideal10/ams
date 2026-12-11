@@ -11,6 +11,8 @@ import { formatDate, formatCurrency } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxForgiveness } from '@/office/types/treasury/PropertyTaxForgiveness';
 import type { Property } from '@/office/types/treasury/Property';
+import forgivenessRoutes from '@/routes/office/treasury/forgiveness';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, forgiveness } = defineProps<{
     property: Property;
@@ -23,7 +25,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Prescripciones">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.forgiveness.index')" :enable-create="can('treasury.forgiveness.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="forgivenessRoutes.index().url" :enable-create="can('treasury.forgiveness.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

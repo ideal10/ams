@@ -9,6 +9,7 @@ import OutstandingYearsSelector from '@/office/components/property/OutstandingYe
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import type { Property } from '@/office/types/treasury/Property';
 import type { OutstandingYear } from '@/office/types/treasury/OutstandingYear';
+import propertyForgivenessRoutes from '@/routes/office/treasury/properties/forgiveness';
 
 const { property, outstandingYears } = defineProps<{
     property: Property;
@@ -26,7 +27,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.properties.forgiveness.create" :create-params="property.id" :back-href="route('office.treasury.properties.forgiveness.index', property.id)"
+    <FormPage create-route="office.treasury.properties.forgiveness.create" :create-href="propertyForgivenessRoutes.create(property.id!).url" :back-href="propertyForgivenessRoutes.index(property.id!).url"
         :layout="PropertyTax"
         title="Registrar Prescripción"
         :form="form"

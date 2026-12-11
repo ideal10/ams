@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -32,7 +33,24 @@ class PropertyController extends Controller
             ->search($filter_search)
             ->paginate(15)->withQueryString();
 
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['properties' => $properties, 'to_route' => $to_route]);
+        return Inertia::render(static::INERTIA_PREFIX.'/Index', [
+            'properties' => $properties,
+            'to_route' => $to_route,
+            'back_href' => is_string($to_route) ? $this->pickerBackHref($to_route) : null,
+        ]);
+    }
+
+    /**
+     * "Atrás" of the property picker: when a creation flow asked to pick a
+     * property (`office.treasury.properties.invoices.create`), it returns to the
+     * property-less Index of that same resource (`office.treasury.invoices.index`),
+     * or nowhere when that resource has none.
+     */
+    private function pickerBackHref(string $toRoute): ?string
+    {
+        $indexRoute = preg_replace(['/\.properties\./', '/\.[^.]+$/'], ['.', '.index'], $toRoute, 1);
+
+        return Route::has($indexRoute) ? route($indexRoute, [], false) : null;
     }
 
     public function create()

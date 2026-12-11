@@ -13,6 +13,7 @@ import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxA
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
+import propertyAccountStatementsRoutes from '@/routes/office/treasury/properties/account_statements';
 
 const { property, lookups } = defineProps<{
     assessments: PropertyTaxAssessment[];
@@ -29,7 +30,7 @@ const tab = ref<string>('assessment');
 <template>
     <Layout title="Crear Estado de Cuenta Predial">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-params="property.id" :back-href="route('office.treasury.properties.account_statements.index', property.id)" enable-submit @submit="router.post(store(property))"></ActionButtons>
+            <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-href="propertyAccountStatementsRoutes.create(property.id!).url" :back-href="propertyAccountStatementsRoutes.index(property.id!).url" enable-submit @submit="router.post(store(property))"></ActionButtons>
         </template>
 
         <ul class="nav nav-tabs-priv">

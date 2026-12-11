@@ -6,6 +6,7 @@ import Form from './EntityForm.vue';
 import type { Entity } from '@/shared/types/models/Entity';
 import type { EntityFormOptions } from '@/admin/types/EntityFormOptions';
 import { destroy, update } from '@/actions/App/Http/Controllers/EntityController';
+import entitiesRoutes from '@/routes/admin/entities';
 
 const { entity, modules, ...options } = defineProps<{
     entity: Entity,
@@ -22,7 +23,7 @@ function remove() {
 <template>
     <Layout :title="`Editar entidad: '${entity.name}'`">
         <template #actions>
-            <ActionButtons create-route="admin.entities.create" :back-href="route('admin.entities.index')"
+            <ActionButtons create-route="admin.entities.create" :create-href="entitiesRoutes.create().url" :back-href="entitiesRoutes.index().url"
                 enable-submit @submit="form.put(update.url(entity as { id: string }))"
                 disable-new-window
                 disable-duplicate-window

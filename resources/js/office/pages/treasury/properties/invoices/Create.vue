@@ -14,6 +14,7 @@ import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxA
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
+import propertyInvoicesRoutes from '@/routes/office/treasury/properties/invoices';
 
 const { assessments, property, lookups } = defineProps<{
     assessments: PropertyTaxAssessment[];
@@ -35,7 +36,7 @@ const form = useForm({
 <template>
     <Layout title="Generar Factura Predial">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.invoices.index', property.id)" enable-submit @submit="form.post(store(property).url)"></ActionButtons>
+            <ActionButtons create-route="office.treasury.properties.invoices.create" :create-href="propertyInvoicesRoutes.create(property.id!).url" :back-href="propertyInvoicesRoutes.index(property.id!).url" enable-submit @submit="form.post(store(property).url)"></ActionButtons>
         </template>
 
         <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>

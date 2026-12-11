@@ -47,6 +47,30 @@ class PropertyControllerTest extends TenantTestCase
             ->where('invoices.data.0.id', $invoice->id));
     }
 
+    public function test_picker_back_href_points_to_the_property_less_index_of_the_target_resource(): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.properties.index', ['to_route' => 'office.treasury.properties.invoices.create']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('treasury/properties/Index')
+                ->where('to_route', 'office.treasury.properties.invoices.create')
+                ->where('back_href', route('office.treasury.invoices.index', [], false)));
+    }
+
+    public function test_picker_back_href_is_null_without_a_matching_index_or_target(): void
+    {
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.properties.index', ['to_route' => 'office.unknown_resource.create']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('back_href', null));
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.properties.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('back_href', null));
+    }
+
     public function test_show_orders_owners_and_records_by_fiscal_year_not_creation_time(): void
     {
         $newerYearOlderRow = PropertyOwnerFactory::new()->for($this->property)->create(['fiscal_year' => 2025, 'order' => 1, 'is_main' => true]);

@@ -18,6 +18,7 @@ import {
     type PropertyMutationIssue,
     type PropertyMutationShowLine,
 } from '@/office/types/treasury/PropertyMutation';
+import propertyMutationsRoutes from '@/routes/office/treasury/property_mutations';
 
 const props = defineProps<{
     mutation: PropertyMutation;
@@ -77,8 +78,8 @@ function ownersText(owners: { order: number; name: string; identification_number
     <Layout :title="`Mutación Predial #${mutation.consecutive}`">
         <template #actions>
             <ActionButtons
-                create-route="office.treasury.property_mutations.create"
-                :search-href="route('office.treasury.property_mutations.index')"
+                create-route="office.treasury.property_mutations.create" :create-href="propertyMutationsRoutes.create().url"
+                :search-href="propertyMutationsRoutes.index().url"
                 :edit-href="isDraft && can('treasury.property_mutations.create') ? edit(mutation).url : undefined"
             >
                 <ActionBarLink external v-if="mutation.document_path && can('treasury.property_mutations.download')" :href="downloadDocument(mutation).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>

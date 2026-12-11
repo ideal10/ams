@@ -8,6 +8,7 @@ import TextInput from '@/office/components/forms/inputs/TextInput.vue';
 import NumberInput from '@/office/components/forms/inputs/NumberInput.vue';
 import BooleanInput from '@/office/components/forms/inputs/BooleanInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
+import statutesRoutes from '@/routes/office/treasury/property_tax_settings/statutes';
 
 const form = useForm({
     name: null as string | null,
@@ -24,7 +25,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.statutes.create" :back-href="route('office.treasury.property_tax_settings.statutes.index')" :layout="PropertyTax" title="Crear Estatuto Predial" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.treasury.property_tax_settings.statutes.create" :create-href="statutesRoutes.create().url" :back-href="statutesRoutes.index().url" :layout="PropertyTax" title="Crear Estatuto Predial" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name" :error="form.errors.name"></TextInput>

@@ -11,6 +11,8 @@ import { download, downloadDocument, trashedToggle } from '@/actions/App/Office/
 import { formatDate, formatCurrency } from '@/office/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 import { exemptionKindLabels, type PropertyTaxExemption } from '@/office/types/treasury/PropertyTaxExemption';
+import exemptionsRoutes from '@/routes/office/treasury/exemptions';
+import propertyExemptionsRoutes from '@/routes/office/treasury/properties/exemptions';
 
 const { property, exemption } = defineProps<{
     property: Property;
@@ -23,7 +25,7 @@ const page = usePage<{ errors: Record<string, string> }>();
 <template>
     <Layout :title="exemptionKindLabels[exemption.kind]">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.exemptions.create" :create-params="property.id" :back-href="route('office.treasury.properties.exemptions.index', property.id)" :search-href="route('office.treasury.exemptions.index')">
+            <ActionButtons create-route="office.treasury.properties.exemptions.create" :create-href="propertyExemptionsRoutes.create(property.id!).url" :back-href="propertyExemptionsRoutes.index(property.id!).url" :search-href="exemptionsRoutes.index().url">
                 <ActionBarLink external :href="download({ property, exemption }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarLink external v-if="exemption.document_path" :href="downloadDocument({ property, exemption }).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>
                 <ConfirmAction bar :icon="'bi-slash-circle'"

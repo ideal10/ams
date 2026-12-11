@@ -15,6 +15,7 @@ import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
+import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
 
 const { property, accountStatements } = defineProps<{
     property: Property;
@@ -75,7 +76,7 @@ const totalsMatch = computed(() => installmentsMatchTotal(form.installments, req
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.properties.agreements.create" :create-params="property.id" :back-href="route('office.treasury.properties.agreements.index', property.id)" :layout="PropertyTax" title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
+    <FormPage create-route="office.treasury.properties.agreements.create" :create-href="propertyAgreementsRoutes.create(property.id!).url" :back-href="propertyAgreementsRoutes.index(property.id!).url" :layout="PropertyTax" title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <div v-if="!selectedStatement">

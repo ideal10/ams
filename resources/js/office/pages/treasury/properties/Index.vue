@@ -13,22 +13,15 @@ import Alert from '@/shared/components/Alert.vue';
 const { to_route } = defineProps<{
     properties: LengthAwarePaginator<Property>;
     to_route?: string | null;
+    /**
+     * "Atrás" when a creation flow asked to pick a property: the property-less
+     * Index of that same resource, resolved by the server from `to_route`.
+     */
+    back_href?: string | null;
     errors?: any;
 }>();
 
 const { state } = useTableState();
-
-/**
- * When a creation flow asked to pick a property (`to_route=office.treasury.properties.invoices.create`),
- * "Atrás" returns to the property-less Index of that same resource (`office.treasury.invoices.index`).
- */
-function indexRouteFor(target: string): string | undefined {
-    const name = target.replace(/\.properties\./, '.').replace(/\.[^.]+$/, '.index');
-
-    return route().has(name) ? name : undefined;
-}
-
-const backHref = to_route ? (indexRouteFor(to_route) ? route(indexRouteFor(to_route)!) : undefined) : undefined;
 
 function open(property: Property) {
     router.get(to_route ? route(to_route, property.id) : show(property));
@@ -38,7 +31,7 @@ function open(property: Property) {
 <template>
     <Layout :title="to_route ? 'Seleccionar Predio' : 'Lista de Predios'">
         <template #actions>
-            <ActionButtons :back-href="backHref"></ActionButtons>
+            <ActionButtons :back-href="back_href ?? undefined"></ActionButtons>
         </template>
 
         <Alert v-if="errors?.error" :message="errors.error" type="danger" dismissable></Alert>

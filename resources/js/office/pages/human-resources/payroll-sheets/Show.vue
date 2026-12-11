@@ -7,6 +7,7 @@ import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { index, destroy } from '@/actions/App/Office/Http/Controllers/HumanResources/PayrollSheetController';
 import { formatDatetime, formatMonth, formatFloat } from '@/office/formatting';
 import type { PayrollSheet } from '@/office/types/human-resources/PayrollSheet';
+import payrollSheetsRoutes from '@/routes/office/payroll_sheets';
 
 const { payrollSheet } = defineProps<{
     payrollSheet: PayrollSheet;
@@ -16,7 +17,7 @@ const { payrollSheet } = defineProps<{
 <template>
     <Layout title="Planilla de Nómina">
         <template #actions>
-            <ActionButtons create-route="office.payroll_sheets.create" :back-href="route('office.payroll_sheets.index')">
+            <ActionButtons create-route="office.payroll_sheets.create" :create-href="payrollSheetsRoutes.create().url" :back-href="payrollSheetsRoutes.index().url">
                 <ConfirmAction bar icon="bi-slash-circle"
                     permission="human_resources.payroll_sheets.delete"
                     v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"

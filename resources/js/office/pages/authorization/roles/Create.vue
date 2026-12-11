@@ -7,6 +7,7 @@ import TextInput from '@/office/components/forms/inputs/TextInput.vue';
 import PermissionMatrix from '@/office/components/authorization/PermissionMatrix.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Authorization/RoleController';
 import type { PermissionModuleGroup } from '@/office/types/Authorization';
+import rolesRoutes from '@/routes/office/authorization/roles';
 
 defineProps<{ permissionGroups: PermissionModuleGroup[] }>();
 
@@ -17,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.authorization.roles.create" :back-href="route('office.authorization.roles.index')" title="Crear Rol" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.authorization.roles.create" :create-href="rolesRoutes.create().url" :back-href="rolesRoutes.index().url" title="Crear Rol" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

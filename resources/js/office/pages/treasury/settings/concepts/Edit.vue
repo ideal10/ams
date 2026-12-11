@@ -19,6 +19,7 @@ import type { PropertyTaxStatute } from '@/office/types/treasury/settings/Proper
 import type { PropertyTaxConceptRate } from '@/office/types/treasury/settings/PropertyTaxConceptRate';
 import type { PropertyTaxConceptRateFilter } from '@/office/types/treasury/settings/PropertyTaxConceptRateFilter';
 import type { PropertyTaxConceptCap } from '@/office/types/treasury/settings/PropertyTaxConceptCap';
+import conceptsRoutes from '@/routes/office/treasury/property_tax_settings/concepts';
 
 const props = defineProps<{
     concept: PropertyTaxConcept & {
@@ -84,7 +85,7 @@ const { can } = usePermissions();
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concepts.create" :back-href="route('office.treasury.property_tax_settings.concepts.index')" :layout="PropertyTax" title="Editar Tarifa Predial" :form="form" @submit="form.put(update(concept))">
+    <FormPage create-route="office.treasury.property_tax_settings.concepts.create" :create-href="conceptsRoutes.create().url" :back-href="conceptsRoutes.index().url" :layout="PropertyTax" title="Editar Tarifa Predial" :form="form" @submit="form.put(update(concept))">
         <FormSection title="Configuración">
             <FormField id="statute-id" label="Estatuto" :error="form.errors.statute_id" required>
                 <SelectInput id="statute-id" v-model="form.statute_id" :options="statutes.map(s => ({ value: s.id!, label: s.name }))"></SelectInput>

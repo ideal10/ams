@@ -13,6 +13,8 @@ import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTax
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
+import invoicesRoutes from '@/routes/office/treasury/invoices';
+import propertyInvoicesRoutes from '@/routes/office/treasury/properties/invoices';
 
 const { property, owners, invoice, lookups } = defineProps<{
     property: Property;
@@ -29,7 +31,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Factura Predial">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.invoices.index', property.id)" :search-href="route('office.treasury.invoices.index')">
+            <ActionButtons create-route="office.treasury.properties.invoices.create" :create-href="propertyInvoicesRoutes.create(property.id!).url" :back-href="propertyInvoicesRoutes.index(property.id!).url" :search-href="invoicesRoutes.index().url">
                 <ActionBarLink external :href="download({ property, invoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarButton
                     v-if="!invoice.paid_at && can('treasury.invoices.delete')"

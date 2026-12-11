@@ -13,10 +13,10 @@ defineProps<{
     enableDelete?: boolean,
     deleteMessage?: string,
 
-    /** Create page of the current resource, for show/edit/create pages ('Nuevo' as a link). */
+    /** Create page URL of the current resource, for show/edit/create pages ('Nuevo' as a link). */
+    createHref?: string,
+    /** Route name of that create page, checked against the shared `auth.creatableRoutes`. */
     createRoute?: string,
-    /** Route parameters the create page needs. */
-    createParams?: string | number | Record<string, string | number>,
 
     // Navigation. Both are real links (never `history.back()`), so the target
     // is always the page that makes sense for the current context.
@@ -50,7 +50,7 @@ function confirmDelete() {
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"></path></svg>
             </button>
 
-            <NewRecordLink v-if="createRoute" :route-name="createRoute" :params="createParams"></NewRecordLink>
+            <NewRecordLink v-if="createHref && createRoute" :href="createHref" :route-name="createRoute"></NewRecordLink>
 
             <button v-if="enableSubmit" class="btn btn-action" @click="$emit('submit')">
                 <span>Guardar</span>

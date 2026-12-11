@@ -6,6 +6,7 @@ import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
 import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyDataImportResultController';
+import propertyDataImportsRoutes from '@/routes/office/treasury/property_data_imports';
 
 const { types } = defineProps<{
     types: { value: string; label: string }[];
@@ -18,7 +19,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_data_imports.create" :back-href="route('office.treasury.property_data_imports.index')" :layout="PropertyTax" title="Nueva Importación de Datos Prediales" :form="form" @submit="form.post(store().url)">
+    <FormPage create-route="office.treasury.property_data_imports.create" :create-href="propertyDataImportsRoutes.create().url" :back-href="propertyDataImportsRoutes.index().url" :layout="PropertyTax" title="Nueva Importación de Datos Prediales" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="type" label="Tipo de archivo" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="types"></SelectInput>

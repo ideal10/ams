@@ -12,6 +12,7 @@ import { file as downloadFile } from '@/actions/App/Office/Http/Controllers/Trea
 import { formatDate } from '@/office/formatting';
 import type { BackgroundJobState } from '@/office/types/BackgroundJobState';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import propertyDataImportsRoutes from '@/routes/office/treasury/property_data_imports';
 
 interface Detail {
     id: number;
@@ -89,7 +90,7 @@ const emptyMessage = computed(() => {
 <template>
     <Layout :title="`Importación #${props.import.id} — ${props.import.readable_type}`">
         <template #actions>
-            <ActionButtons create-route="office.treasury.property_data_imports.create" :back-href="route('office.treasury.property_data_imports.index')"></ActionButtons>
+            <ActionButtons create-route="office.treasury.property_data_imports.create" :create-href="propertyDataImportsRoutes.create().url" :back-href="propertyDataImportsRoutes.index().url"></ActionButtons>
         </template>
 
         <div class="card mb-4">

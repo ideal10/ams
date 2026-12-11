@@ -12,6 +12,7 @@ import { formatCurrency } from '@/office/formatting';
 import type { FiscalUnit } from '@/office/types/treasury/settings/FiscalUnit';
 import type { FiscalUnitValue } from '@/office/types/treasury/settings/FiscalUnitValue';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
+import fiscalUnitsRoutes from '@/routes/office/treasury/fiscal_units';
 
 defineProps<{
     fiscalUnit: FiscalUnit;
@@ -24,7 +25,7 @@ const { state } = useTableState({ value_year: undefined });
 <template>
     <Layout :title="`Unidad Monetaria: ${fiscalUnit.name}`">
         <template #actions>
-            <ActionButtons :search-href="route('office.treasury.fiscal_units.index')"></ActionButtons>
+            <ActionButtons :search-href="fiscalUnitsRoutes.index().url"></ActionButtons>
         </template>
 
         <ResourceFilters>

@@ -7,6 +7,7 @@ import FormField from '@/office/components/forms/FormField.vue';
 import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
 import NumberInput from '@/office/components/forms/inputs/NumberInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
+import conceptCapsRoutes from '@/routes/office/treasury/property_tax_settings/concept_caps';
 
 const props = defineProps<{
     typeLabels: Record<string, string>;
@@ -22,7 +23,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :back-href="route('office.treasury.property_tax_settings.concept_caps.index')" :layout="PropertyTax" title="Crear Tope de Tarifa" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :create-href="conceptCapsRoutes.create().url" :back-href="conceptCapsRoutes.index().url" :layout="PropertyTax" title="Crear Tope de Tarifa" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="type" label="Tipo de tope" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

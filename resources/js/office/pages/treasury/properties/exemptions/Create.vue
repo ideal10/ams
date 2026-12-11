@@ -10,6 +10,7 @@ import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTa
 import type { Property } from '@/office/types/treasury/Property';
 import type { OutstandingYear } from '@/office/types/treasury/OutstandingYear';
 import type { PropertyTaxExemptionKind } from '@/office/types/treasury/PropertyTaxExemption';
+import propertyExemptionsRoutes from '@/routes/office/treasury/properties/exemptions';
 
 const { property, kinds } = defineProps<{
     property: Property;
@@ -28,7 +29,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.properties.exemptions.create" :create-params="property.id" :back-href="route('office.treasury.properties.exemptions.index', property.id)"
+    <FormPage create-route="office.treasury.properties.exemptions.create" :create-href="propertyExemptionsRoutes.create(property.id!).url" :back-href="propertyExemptionsRoutes.index(property.id!).url"
         :layout="PropertyTax"
         title="Registrar Exoneración o Exento"
         :form="form"

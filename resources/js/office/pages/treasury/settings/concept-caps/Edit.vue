@@ -10,6 +10,7 @@ import NumberInput from '@/office/components/forms/inputs/NumberInput.vue';
 import { update, debug as debugCap } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptCapController';
 import { formatFloat } from '@/office/formatting';
 import type { PropertyTaxConceptCap } from '@/office/types/treasury/settings/PropertyTaxConceptCap';
+import conceptCapsRoutes from '@/routes/office/treasury/property_tax_settings/concept_caps';
 
 const props = defineProps<{
     conceptCap: PropertyTaxConceptCap;
@@ -63,7 +64,7 @@ async function runDebug() {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :back-href="route('office.treasury.property_tax_settings.concept_caps.index')" :layout="PropertyTax" title="Editar Tope de Tarifa" :form="form" @submit="form.put(update(conceptCap))">
+    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :create-href="conceptCapsRoutes.create().url" :back-href="conceptCapsRoutes.index().url" :layout="PropertyTax" title="Editar Tope de Tarifa" :form="form" @submit="form.put(update(conceptCap))">
         <FormSection>
             <FormField id="type" label="Tipo de tope" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

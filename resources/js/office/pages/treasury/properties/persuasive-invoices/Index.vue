@@ -11,6 +11,8 @@ import { formatCurrency, formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoice } from '@/office/types/treasury/PersuasiveInvoice';
 import type { Property } from '@/office/types/treasury/Property';
+import persuasiveInvoicesRoutes from '@/routes/office/treasury/persuasive_invoices';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, persuasiveInvoices, manual_generation_enabled } = defineProps<{
     property: Property;
@@ -25,7 +27,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Persuasivas">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.persuasive_invoices.index')" :enable-create="manual_generation_enabled && can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="persuasiveInvoicesRoutes.index().url" :enable-create="manual_generation_enabled && can('treasury.persuasive_invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

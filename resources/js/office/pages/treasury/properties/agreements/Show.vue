@@ -12,6 +12,8 @@ import { formatDate } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
+import agreementsRoutes from '@/routes/office/treasury/agreements';
+import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
 
 const { property, agreement } = defineProps<{
     property: Property;
@@ -24,7 +26,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Acuerdo de Pago">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.agreements.create" :create-params="property.id" :back-href="route('office.treasury.properties.agreements.index', property.id)" :search-href="route('office.treasury.agreements.index')">
+            <ActionButtons create-route="office.treasury.properties.agreements.create" :create-href="propertyAgreementsRoutes.create(property.id!).url" :back-href="propertyAgreementsRoutes.index(property.id!).url" :search-href="agreementsRoutes.index().url">
                 <ActionBarLink external :href="download({ property, agreement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarLink
                     v-if="!agreement.annulled_at && !agreement.paid_at && can('treasury.agreements.register_payment')"

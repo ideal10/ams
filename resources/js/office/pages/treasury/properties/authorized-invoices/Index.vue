@@ -12,6 +12,8 @@ import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAuthorizedInvoice } from '@/office/types/treasury/PropertyTaxAuthorizedInvoice';
 import type { Property } from '@/office/types/treasury/Property';
+import authorizedInvoicesRoutes from '@/routes/office/treasury/authorized_invoices';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, authorizedInvoices } = defineProps<{
     property: Property;
@@ -24,7 +26,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Facturas Autorizadas">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.authorized_invoices.index')" :enable-create="can('treasury.authorized_invoices.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="authorizedInvoicesRoutes.index().url" :enable-create="can('treasury.authorized_invoices.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

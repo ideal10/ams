@@ -12,6 +12,7 @@ import { formatDate } from '@/office/formatting';
 import type { PersuasiveInvoiceGeneration } from '@/office/types/treasury/PersuasiveInvoiceGeneration';
 import type { PropertyType } from '@/office/types/treasury/settings/PropertyType';
 import { downloadBundle, downloadXlsx, destroy, generateDocuments, index, regenerate } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceGenerationController';
+import persuasiveInvoiceGenerationsRoutes from '@/routes/office/treasury/persuasive_invoice_generations';
 
 const { generation, property_types, mass_generation_enabled } = defineProps<{
     generation: PersuasiveInvoiceGeneration;
@@ -77,7 +78,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Generación de Facturas Persuasivas">
         <template #actions>
-            <ActionButtons :create-route="mass_generation_enabled ? 'office.treasury.persuasive_invoice_generations.create' : undefined" :back-href="route('office.treasury.persuasive_invoice_generations.index')"
+            <ActionButtons create-route="office.treasury.persuasive_invoice_generations.create" :create-href="mass_generation_enabled ? persuasiveInvoiceGenerationsRoutes.create().url : undefined" :back-href="persuasiveInvoiceGenerationsRoutes.index().url"
                 :enable-delete="generation.state !== 'processing' && generation.documents_state !== 'processing' && can('treasury.persuasive_invoice_generations.delete')"
                 @delete="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
             >

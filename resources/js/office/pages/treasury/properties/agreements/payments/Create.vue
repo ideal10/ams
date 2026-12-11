@@ -15,6 +15,8 @@ import { formatCurrency } from '@/shared/formatting/numbers';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
 import type { PropertyTaxAgreementInstallment } from '@/office/types/treasury/PropertyTaxAgreementInstallment';
+import agreementPaymentsRoutes from '@/routes/office/treasury/properties/agreements/payments';
+import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
 
 type BankAccount = { account: string; number: string | null; bank_name: string | null; type: string | null };
 
@@ -70,7 +72,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.properties.agreements.payments.create" :create-params="{ property: property.id!, agreement: agreement.id! }" :back-href="route('office.treasury.properties.agreements.show', { property: property.id, agreement: agreement.id })" :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
+    <FormPage create-route="office.treasury.properties.agreements.payments.create" :create-href="agreementPaymentsRoutes.create({ property: property.id!, agreement: agreement.id! }).url" :back-href="propertyAgreementsRoutes.show({ property: property.id!, agreement: agreement.id! }).url" :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <FormSection title="Cuotas pendientes">

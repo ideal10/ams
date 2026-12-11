@@ -7,6 +7,7 @@ import FormField from '@/office/components/forms/FormField.vue';
 import TextInput from '@/office/components/forms/inputs/TextInput.vue';
 import { update } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
 import type { EconomicDestination } from '@/office/types/treasury/settings/EconomicDestination';
+import economicDestinationsRoutes from '@/routes/office/treasury/property_tax_settings/economic_destinations';
 
 const props = defineProps<{ economicDestination: EconomicDestination }>();
 
@@ -16,7 +17,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.economic_destinations.create" :back-href="route('office.treasury.property_tax_settings.economic_destinations.index')" :layout="PropertyTax" title="Editar Destino Económico" :form="form" @submit="form.put(update(economicDestination))">
+    <FormPage create-route="office.treasury.property_tax_settings.economic_destinations.create" :create-href="economicDestinationsRoutes.create().url" :back-href="economicDestinationsRoutes.index().url" :layout="PropertyTax" title="Editar Destino Económico" :form="form" @submit="form.put(update(economicDestination))">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

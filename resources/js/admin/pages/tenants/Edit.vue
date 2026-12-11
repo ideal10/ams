@@ -6,6 +6,7 @@ import Form from './TenantForm.vue';
 import type { Tenant } from '@/shared/types/models/Tenant';
 import type { DatabaseCredentials } from '@/shared/types/DatabaseCredentials';
 import { update } from '@/actions/App/Http/Controllers/TenantController';
+import tenantsRoutes from '@/routes/admin/tenants';
 
 const { tenant, databaseCredentials, logo, signature } = defineProps<{
     tenant: Tenant,
@@ -23,7 +24,7 @@ const form = useForm({ ...tenant, _method: 'put' });
 <template>
     <Layout :title="`Edit Tenant: '${tenant.name}' (${tenant.id})`">
         <template #actions>
-            <ActionButtons create-route="admin.tenants.create" :back-href="route('admin.tenants.index')"
+            <ActionButtons create-route="admin.tenants.create" :create-href="tenantsRoutes.create().url" :back-href="tenantsRoutes.index().url"
                 enable-submit @submit="form.post(update.url(tenant))"
                 disable-new-window
                 disable-duplicate-window

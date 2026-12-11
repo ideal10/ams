@@ -6,6 +6,7 @@ import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
 import TextInput from '@/office/components/forms/inputs/TextInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTypeController';
+import propertyTypesRoutes from '@/routes/office/treasury/property_tax_settings/property_types';
 
 const form = useForm({
     name: null as string | null,
@@ -14,7 +15,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.property_types.create" :back-href="route('office.treasury.property_tax_settings.property_types.index')" :layout="PropertyTax" title="Crear Tipo de Predio" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.treasury.property_tax_settings.property_types.create" :create-href="propertyTypesRoutes.create().url" :back-href="propertyTypesRoutes.index().url" :layout="PropertyTax" title="Crear Tipo de Predio" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

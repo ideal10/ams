@@ -8,6 +8,7 @@ import TextInput from '@/office/components/forms/inputs/TextInput.vue';
 import NumberInput from '@/office/components/forms/inputs/NumberInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 import type { PropertyType } from '@/office/types/treasury/settings/PropertyType';
+import massAccountStatementGenerationsRoutes from '@/routes/office/treasury/mass_account_statement_generations';
 
 const { property_types } = defineProps<{
     property_types: PropertyType[];
@@ -33,7 +34,7 @@ function togglePropertyType(id: number) {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.mass_account_statement_generations.create" :back-href="route('office.treasury.mass_account_statement_generations.index')" :layout="PropertyTax" title="Nueva Generación Masiva de Estados de Cuenta" :form="form" @submit="form.post(store().url)">
+    <FormPage create-route="office.treasury.mass_account_statement_generations.create" :create-href="massAccountStatementGenerationsRoutes.create().url" :back-href="massAccountStatementGenerationsRoutes.index().url" :layout="PropertyTax" title="Nueva Generación Masiva de Estados de Cuenta" :form="form" @submit="form.post(store().url)">
         <FormSection>
             <FormField id="name" label="Nombre (opcional)" :error="form.errors.name" :span="2">
                 <TextInput id="name" v-model="form.name" placeholder="Ej: Facturas 2025"></TextInput>

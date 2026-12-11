@@ -9,6 +9,7 @@ import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
 import TextInput from '@/office/components/forms/inputs/TextInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptRateFilterController';
 import { PropertyTaxConceptRateFilterType } from '@/office/types/treasury/settings/PropertyTaxConceptRateFilterType';
+import conceptRateFiltersRoutes from '@/routes/office/treasury/property_tax_settings/concept_rate_filters';
 
 const props = defineProps<{
     typeLabels: Record<string, string>;
@@ -56,7 +57,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concept_rate_filters.create" :back-href="route('office.treasury.property_tax_settings.concept_rate_filters.index')" :layout="PropertyTax" title="Crear Filtro de Tarifa" :form="form" @submit="submit()">
+    <FormPage create-route="office.treasury.property_tax_settings.concept_rate_filters.create" :create-href="conceptRateFiltersRoutes.create().url" :back-href="conceptRateFiltersRoutes.index().url" :layout="PropertyTax" title="Crear Filtro de Tarifa" :form="form" @submit="submit()">
         <FormSection title="Tipo">
             <FormField id="type" label="Tipo de filtro" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

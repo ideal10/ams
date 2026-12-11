@@ -11,6 +11,7 @@ import { formatCurrency } from '@/office/formatting';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
+import propertyPersuasiveInvoicesRoutes from '@/routes/office/treasury/properties/persuasive_invoices';
 
 const { property, assessments, invoiced_years } = defineProps<{
     property: Property;
@@ -56,7 +57,7 @@ function formatSelectedTotal(value: number): string {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.properties.persuasive_invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.persuasive_invoices.index', property.id)"
+    <FormPage create-route="office.treasury.properties.persuasive_invoices.create" :create-href="propertyPersuasiveInvoicesRoutes.create(property.id!).url" :back-href="propertyPersuasiveInvoicesRoutes.index(property.id!).url"
         :layout="PropertyTax"
         title="Generar Factura Persuasiva"
         :form="form"

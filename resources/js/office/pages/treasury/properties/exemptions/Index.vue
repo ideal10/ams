@@ -11,6 +11,8 @@ import { formatDate, formatCurrency } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import { exemptionKindLabels, type PropertyTaxExemption, type PropertyTaxExemptionKind } from '@/office/types/treasury/PropertyTaxExemption';
 import type { Property } from '@/office/types/treasury/Property';
+import exemptionsRoutes from '@/routes/office/treasury/exemptions';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, exemptions } = defineProps<{
     property: Property;
@@ -23,7 +25,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Exoneraciones y Exentos">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.exemptions.index')" :enable-create="can('treasury.exemptions.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="exemptionsRoutes.index().url" :enable-create="can('treasury.exemptions.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

@@ -8,6 +8,8 @@ import { formatDate, formatCurrency } from '@/office/formatting';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
+import accountStatementsRoutes from '@/routes/office/treasury/account_statements';
+import propertyAccountStatementsRoutes from '@/routes/office/treasury/properties/account_statements';
 
 const { property, account_statement, lookups } = defineProps<{
     property: Property;
@@ -19,7 +21,7 @@ const { property, account_statement, lookups } = defineProps<{
 <template>
     <Layout title="Estado de Cuenta Predial">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-params="property.id" :back-href="route('office.treasury.properties.account_statements.index', property.id)" :search-href="route('office.treasury.account_statements.index')">
+            <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-href="propertyAccountStatementsRoutes.create(property.id!).url" :back-href="propertyAccountStatementsRoutes.index(property.id!).url" :search-href="accountStatementsRoutes.index().url">
                 <ActionBarLink external :href="download({ property, account_statement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
             </ActionButtons>
         </template>

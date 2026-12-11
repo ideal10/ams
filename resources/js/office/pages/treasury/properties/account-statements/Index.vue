@@ -10,6 +10,8 @@ import { formatDate, formatCurrency } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
+import accountStatementsRoutes from '@/routes/office/treasury/account_statements';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, account_statements } = defineProps<{
     property: Property;
@@ -22,7 +24,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Estados de Cuenta Predial">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.account_statements.index')" :enable-create="can('treasury.account_statements.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="accountStatementsRoutes.index().url" :enable-create="can('treasury.account_statements.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

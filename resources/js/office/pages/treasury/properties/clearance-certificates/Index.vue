@@ -11,6 +11,8 @@ import { formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxClearanceCertificate } from '@/office/types/treasury/PropertyTaxClearanceCertificate';
 import type { Property } from '@/office/types/treasury/Property';
+import clearanceCertificatesRoutes from '@/routes/office/treasury/clearance_certificates';
+import propertiesRoutes from '@/routes/office/treasury/properties';
 
 const { property, clearanceCertificates } = defineProps<{
     property: Property;
@@ -23,7 +25,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Paz y Salvos">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.show', property.id)" :search-href="route('office.treasury.clearance_certificates.index')" :enable-create="can('treasury.clearance_certificates.create')" @create="router.get(create(property))"></ActionButtons>
+            <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="clearanceCertificatesRoutes.index().url" :enable-create="can('treasury.clearance_certificates.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
         <ResourceTable

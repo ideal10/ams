@@ -9,6 +9,8 @@ import { download, trashedToggle } from '@/actions/App/Office/Http/Controllers/T
 import { formatDate } from '@/office/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxClearanceCertificate } from '@/office/types/treasury/PropertyTaxClearanceCertificate';
+import clearanceCertificatesRoutes from '@/routes/office/treasury/clearance_certificates';
+import propertyClearanceCertificatesRoutes from '@/routes/office/treasury/properties/clearance_certificates';
 
 const { property, clearanceCertificate } = defineProps<{
     property: Property;
@@ -19,7 +21,7 @@ const { property, clearanceCertificate } = defineProps<{
 <template>
     <Layout title="Paz y Salvo">
         <template #actions>
-            <ActionButtons create-route="office.treasury.properties.clearance_certificates.create" :create-params="property.id" :back-href="route('office.treasury.properties.clearance_certificates.index', property.id)" :search-href="route('office.treasury.clearance_certificates.index')">
+            <ActionButtons create-route="office.treasury.properties.clearance_certificates.create" :create-href="propertyClearanceCertificatesRoutes.create(property.id!).url" :back-href="propertyClearanceCertificatesRoutes.index(property.id!).url" :search-href="clearanceCertificatesRoutes.index().url">
                 <ActionBarLink external :href="download({ property, clearance_certificate: clearanceCertificate }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.clearance_certificates.delete"

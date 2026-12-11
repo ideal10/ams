@@ -8,6 +8,7 @@ import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import PropertyMutationLineEditor from '@/office/components/property/PropertyMutationLineEditor.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyMutationController';
 import type { PropertyMutationFormOptions, PropertyMutationLineInput } from '@/office/types/treasury/PropertyMutation';
+import propertyMutationsRoutes from '@/routes/office/treasury/property_mutations';
 
 const options = defineProps<PropertyMutationFormOptions>();
 
@@ -20,7 +21,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_mutations.create" :back-href="route('office.treasury.property_mutations.index')"
+    <FormPage create-route="office.treasury.property_mutations.create" :create-href="propertyMutationsRoutes.create().url" :back-href="propertyMutationsRoutes.index().url"
         :layout="PropertyTax"
         title="Nueva Mutación Predial (Cancela / Inscribe)"
         :form="form"

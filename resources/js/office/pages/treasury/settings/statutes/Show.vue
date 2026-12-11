@@ -22,6 +22,7 @@ import type { PropertyTaxConcept } from '@/office/types/treasury/settings/Proper
 import type { PropertyTaxConceptRate } from '@/office/types/treasury/settings/PropertyTaxConceptRate';
 import type { PropertyTaxConceptRateFilter } from '@/office/types/treasury/settings/PropertyTaxConceptRateFilter';
 import type { PropertyTaxConceptCap } from '@/office/types/treasury/settings/PropertyTaxConceptCap';
+import statutesRoutes from '@/routes/office/treasury/property_tax_settings/statutes';
 
 type ConceptWithModifiers = PropertyTaxConcept & {
     caps: PropertyTaxConceptCap[];
@@ -119,7 +120,7 @@ const { can } = usePermissions();
 <template>
     <Layout :title="statute.name">
         <template #actions>
-            <ActionButtons create-route="office.treasury.property_tax_settings.statutes.create" :search-href="route('office.treasury.property_tax_settings.statutes.index')"></ActionButtons>
+            <ActionButtons create-route="office.treasury.property_tax_settings.statutes.create" :create-href="statutesRoutes.create().url" :search-href="statutesRoutes.index().url"></ActionButtons>
         </template>
 
         <!-- Statute summary -->
