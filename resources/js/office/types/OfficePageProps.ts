@@ -8,6 +8,8 @@ export interface OfficePageProps extends SharedPageProps {
         user: OfficeUser | null,
         /** Permission names the user holds. Hides controls only; the server enforces access. */
         permissions: string[],
+        /** Names of the `*.create` routes the user may open (drives the action bar's "Nuevo" link). */
+        creatableRoutes: string[],
     },
     navigation: Navigation,
     /** Every reachable link, for the shortcut search. */

@@ -29,7 +29,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage :back-href="route('office.payroll_sheets.index')" title="Cargar Planilla de Nómina" :form="form" @submit="submit">
+    <FormPage create-route="office.payroll_sheets.create" :back-href="route('office.payroll_sheets.index')" title="Cargar Planilla de Nómina" :form="form" @submit="submit">
         <div class="alert alert-info">
             <strong>Operador de planilla configurado: {{ format }}</strong>
         </div>

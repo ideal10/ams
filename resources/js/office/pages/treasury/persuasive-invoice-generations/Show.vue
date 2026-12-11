@@ -77,7 +77,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Generación de Facturas Persuasivas">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.persuasive_invoice_generations.index')"
+            <ActionButtons :create-route="mass_generation_enabled ? 'office.treasury.persuasive_invoice_generations.create' : undefined" :back-href="route('office.treasury.persuasive_invoice_generations.index')"
                 :enable-delete="generation.state !== 'processing' && generation.documents_state !== 'processing' && can('treasury.persuasive_invoice_generations.delete')"
                 @delete="router.delete(destroy(generation).url, { onSuccess: () => router.get(index().url) })"
             >

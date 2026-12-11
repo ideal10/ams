@@ -119,7 +119,7 @@ const { can } = usePermissions();
 <template>
     <Layout :title="statute.name">
         <template #actions>
-            <ActionButtons :search-href="route('office.treasury.property_tax_settings.statutes.index')"></ActionButtons>
+            <ActionButtons create-route="office.treasury.property_tax_settings.statutes.create" :search-href="route('office.treasury.property_tax_settings.statutes.index')"></ActionButtons>
         </template>
 
         <!-- Statute summary -->

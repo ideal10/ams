@@ -75,7 +75,7 @@ const totalsMatch = computed(() => installmentsMatchTotal(form.installments, req
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.properties.agreements.index', property.id)" :layout="PropertyTax" title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
+    <FormPage create-route="office.treasury.properties.agreements.create" :create-params="property.id" :back-href="route('office.treasury.properties.agreements.index', property.id)" :layout="PropertyTax" title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <div v-if="!selectedStatement">

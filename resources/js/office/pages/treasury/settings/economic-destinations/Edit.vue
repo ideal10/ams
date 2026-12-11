@@ -16,7 +16,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.property_tax_settings.economic_destinations.index')" :layout="PropertyTax" title="Editar Destino Económico" :form="form" @submit="form.put(update(economicDestination))">
+    <FormPage create-route="office.treasury.property_tax_settings.economic_destinations.create" :back-href="route('office.treasury.property_tax_settings.economic_destinations.index')" :layout="PropertyTax" title="Editar Destino Económico" :form="form" @submit="form.put(update(economicDestination))">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name"></TextInput>

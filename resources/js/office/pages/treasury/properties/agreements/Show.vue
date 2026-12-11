@@ -24,7 +24,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Acuerdo de Pago">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.agreements.index', property.id)" :search-href="route('office.treasury.agreements.index')">
+            <ActionButtons create-route="office.treasury.properties.agreements.create" :create-params="property.id" :back-href="route('office.treasury.properties.agreements.index', property.id)" :search-href="route('office.treasury.agreements.index')">
                 <ActionBarLink external :href="download({ property, agreement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarLink
                     v-if="!agreement.annulled_at && !agreement.paid_at && can('treasury.agreements.register_payment')"

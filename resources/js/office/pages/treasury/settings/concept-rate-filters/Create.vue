@@ -56,7 +56,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.property_tax_settings.concept_rate_filters.index')" :layout="PropertyTax" title="Crear Filtro de Tarifa" :form="form" @submit="submit()">
+    <FormPage create-route="office.treasury.property_tax_settings.concept_rate_filters.create" :back-href="route('office.treasury.property_tax_settings.concept_rate_filters.index')" :layout="PropertyTax" title="Crear Filtro de Tarifa" :form="form" @submit="submit()">
         <FormSection title="Tipo">
             <FormField id="type" label="Tipo de filtro" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

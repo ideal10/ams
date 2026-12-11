@@ -25,6 +25,23 @@ class RoleManagementTest extends TenantTestCase
         $this->post(route('office.authorization.roles.store'), ['name' => 'x'])->assertForbidden();
     }
 
+    public function test_shared_creatable_routes_only_list_the_create_pages_the_user_may_open(): void
+    {
+        $viewer = OfficeUser::factory()->withPermissions(Permission::RolesView)->create();
+
+        $this->actingAs($viewer, 'office')
+            ->get(route('office.authorization.roles.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('auth.creatableRoutes', fn ($routes) => ! collect($routes)->contains('office.authorization.roles.create'))
+            );
+
+        $this->actingAs($this->admin(), 'office')
+            ->get(route('office.authorization.roles.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('auth.creatableRoutes', fn ($routes) => collect($routes)->contains('office.authorization.roles.create'))
+            );
+    }
+
     public function test_index_lists_roles_with_counts_and_labels(): void
     {
         $this->actingAs($this->admin(), 'office')

@@ -18,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.property_tax_settings.interest_discounts.index')" :layout="PropertyTax" title="Editar Descuento de Intereses" :form="form" @submit="form.put(update(interestDiscount))">
+    <FormPage create-route="office.treasury.property_tax_settings.interest_discounts.create" :back-href="route('office.treasury.property_tax_settings.interest_discounts.index')" :layout="PropertyTax" title="Editar Descuento de Intereses" :form="form" @submit="form.put(update(interestDiscount))">
         <FormSection>
             <FormField id="value" label="Valor (%)" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :max="100" :step="0.01"></NumberInput>

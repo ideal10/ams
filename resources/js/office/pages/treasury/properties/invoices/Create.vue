@@ -35,7 +35,7 @@ const form = useForm({
 <template>
     <Layout title="Generar Factura Predial">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.invoices.index', property.id)" enable-submit @submit="form.post(store(property).url)"></ActionButtons>
+            <ActionButtons create-route="office.treasury.properties.invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.invoices.index', property.id)" enable-submit @submit="form.post(store(property).url)"></ActionButtons>
         </template>
 
         <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>

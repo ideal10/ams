@@ -50,6 +50,7 @@ Pages affected: all 9 settings Index pages + properties/assessments Index.
 
 Resolved. Navigation buttons are links to a real parent page, never `history.back()`:
 
+- Show, Edit and Create pages carry "Nuevo" as a link (`create-route` + `create-params` on `ActionButtons` or `FormPage`), shown only when the route is in the shared `auth.creatableRoutes`. Singleton pages (document settings, persuasive-invoice template), properties, assessments and fiscal units have no create page and omit it.
 - Button order (fixed by `ActionButtons`): Nuevo, Guardar, Buscar (`search-href`), Editar (`edit-href`), Eliminar, Exportar PDF/Excel, the default slot (downloads first, then page-specific buttons), Nueva ventana, Duplicar ventana, Atrás (`back-href`), and last the `after-back-btn` slot for exit-like buttons. Never put a custom button after "Atrás" unless it is exit-like.
 - Index pages: `<ActionButtons enable-create @create="...">`, no "Atrás" (they are module roots), except lists nested under a property (`back-href` to the property).
 - Create/Edit pages: `back-href` to the resource Index (or its Show when it has one), on `ActionButtons` or `FormPage`.

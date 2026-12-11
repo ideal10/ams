@@ -20,7 +20,7 @@ const { property, authorizedInvoice } = defineProps<{
 <template>
     <Layout title="Factura Autorizada">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.authorized_invoices.index', property.id)" :search-href="route('office.treasury.authorized_invoices.index')">
+            <ActionButtons create-route="office.treasury.properties.authorized_invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.authorized_invoices.index', property.id)" :search-href="route('office.treasury.authorized_invoices.index')">
                 <ActionBarLink external :href="download({ property, authorized_invoice: authorizedInvoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ConfirmAction bar :icon="'bi-slash-circle'"
                     permission="treasury.authorized_invoices.delete"

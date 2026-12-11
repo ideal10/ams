@@ -3,6 +3,7 @@
 namespace App\Office\Http\Middleware;
 
 use App\Http\Middleware\HandleInertiaRequestsBase as Middleware;
+use App\Office\Authorization\RoutePermissionMap;
 use App\Office\Navigation\NavigationBuilder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,6 +27,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user('office'),
                 'permissions' => fn (): array => $request->user('office')?->catalogPermissions() ?? [],
+                'creatableRoutes' => fn (): array => $this->creatableRoutes($request),
             ],
             'navigation' => fn (): array => app(NavigationBuilder::class)
                 ->build($request->user('office'), $request->route()?->getName()),
@@ -36,5 +38,26 @@ class HandleInertiaRequests extends Middleware
                 ->as('navigationIndex.'.($request->user('office')?->getKey() ?? 'guest'))
                 ->until(self::NAVIGATION_INDEX_TTL),
         ]);
+    }
+
+    /**
+     * Names of the `*.create` routes the user may open, so "Nuevo" shortcuts on
+     * show and edit pages only appear when the server would accept them.
+     *
+     * @return list<string>
+     */
+    private function creatableRoutes(Request $request): array
+    {
+        $user = $request->user('office');
+
+        if ($user === null) {
+            return [];
+        }
+
+        return collect(RoutePermissionMap::all())
+            ->filter(fn ($permission, string $name): bool => str_ends_with($name, '.create') && $user->can($permission->value))
+            ->keys()
+            ->values()
+            ->all();
     }
 }

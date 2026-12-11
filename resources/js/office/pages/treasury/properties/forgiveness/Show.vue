@@ -23,7 +23,7 @@ const page = usePage<{ errors: Record<string, string> }>();
 <template>
     <Layout title="Prescripción">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.forgiveness.index', property.id)" :search-href="route('office.treasury.forgiveness.index')">
+            <ActionButtons create-route="office.treasury.properties.forgiveness.create" :create-params="property.id" :back-href="route('office.treasury.properties.forgiveness.index', property.id)" :search-href="route('office.treasury.forgiveness.index')">
                 <ActionBarLink external :href="download({ property, forgiveness }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarLink external v-if="forgiveness.document_path" :href="downloadDocument({ property, forgiveness }).url" label="Descargar Soporte" icon="bi-paperclip"></ActionBarLink>
                 <ConfirmAction bar :icon="'bi-slash-circle'"

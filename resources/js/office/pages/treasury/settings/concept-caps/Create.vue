@@ -22,7 +22,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.property_tax_settings.concept_caps.index')" :layout="PropertyTax" title="Crear Tope de Tarifa" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :back-href="route('office.treasury.property_tax_settings.concept_caps.index')" :layout="PropertyTax" title="Crear Tope de Tarifa" :form="form" @submit="form.post(store())">
         <FormSection>
             <FormField id="type" label="Tipo de tope" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

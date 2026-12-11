@@ -26,7 +26,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.properties.forgiveness.index', property.id)"
+    <FormPage create-route="office.treasury.properties.forgiveness.create" :create-params="property.id" :back-href="route('office.treasury.properties.forgiveness.index', property.id)"
         :layout="PropertyTax"
         title="Registrar Prescripción"
         :form="form"

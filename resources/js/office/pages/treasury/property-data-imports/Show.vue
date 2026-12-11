@@ -89,7 +89,7 @@ const emptyMessage = computed(() => {
 <template>
     <Layout :title="`Importación #${props.import.id} — ${props.import.readable_type}`">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.property_data_imports.index')"></ActionButtons>
+            <ActionButtons create-route="office.treasury.property_data_imports.create" :back-href="route('office.treasury.property_data_imports.index')"></ActionButtons>
         </template>
 
         <div class="card mb-4">

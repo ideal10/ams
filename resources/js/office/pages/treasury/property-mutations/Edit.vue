@@ -25,7 +25,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.property_mutations.show', mutation.id)"
+    <FormPage create-route="office.treasury.property_mutations.create" :back-href="route('office.treasury.property_mutations.show', mutation.id)"
         :layout="PropertyTax"
         :title="`Editar Borrador de Mutación #${mutation.consecutive}`"
         :form="form"

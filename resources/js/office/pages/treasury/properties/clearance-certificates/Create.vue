@@ -27,7 +27,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.properties.clearance_certificates.index', property.id)" :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt || !has_current_vigencia" @submit="form.post(store(property).url)">
+    <FormPage create-route="office.treasury.properties.clearance_certificates.create" :create-params="property.id" :back-href="route('office.treasury.properties.clearance_certificates.index', property.id)" :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt || !has_current_vigencia" @submit="form.post(store(property).url)">
         <div class="alert alert-info">
             <strong>Generar paz y salvo para el predio {{ property.cadastral_code }}</strong>
         </div>

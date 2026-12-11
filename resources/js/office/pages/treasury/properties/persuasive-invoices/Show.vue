@@ -19,7 +19,7 @@ const { property, persuasiveInvoice } = defineProps<{
 <template>
     <Layout title="Factura Persuasiva">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.persuasive_invoices.index', property.id)" :search-href="route('office.treasury.persuasive_invoices.index')">
+            <ActionButtons create-route="office.treasury.properties.persuasive_invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.persuasive_invoices.index', property.id)" :search-href="route('office.treasury.persuasive_invoices.index')">
                 <ActionBarLink external :href="download({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarLink external :href="word({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar Word" icon="bi-file-earmark-word"></ActionBarLink>
                 <ConfirmAction bar :icon="'bi-slash-circle'"

@@ -29,7 +29,7 @@ const tab = ref<string>('assessment');
 <template>
     <Layout title="Crear Estado de Cuenta Predial">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.account_statements.index', property.id)" enable-submit @submit="router.post(store(property))"></ActionButtons>
+            <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-params="property.id" :back-href="route('office.treasury.properties.account_statements.index', property.id)" enable-submit @submit="router.post(store(property))"></ActionButtons>
         </template>
 
         <ul class="nav nav-tabs-priv">

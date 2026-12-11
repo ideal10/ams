@@ -30,7 +30,7 @@ const form = useForm<ElectronicPaymentSetting>({
 <template>
     <Layout title="Create Electronic Payment Setting">
         <template #actions>
-            <ActionButtons :back-href="route('admin.electronic-payment-settings.index')"
+            <ActionButtons create-route="admin.electronic-payment-settings.create" :back-href="route('admin.electronic-payment-settings.index')"
                 enable-submit @submit="form.post(store())"
                 disable-new-window
                 disable-duplicate-window

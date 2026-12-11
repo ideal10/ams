@@ -70,7 +70,7 @@ function submit() {
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.properties.agreements.show', { property: property.id, agreement: agreement.id })" :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
+    <FormPage create-route="office.treasury.properties.agreements.payments.create" :create-params="{ property: property.id!, agreement: agreement.id! }" :back-href="route('office.treasury.properties.agreements.show', { property: property.id, agreement: agreement.id })" :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <FormSection title="Cuotas pendientes">

@@ -56,7 +56,7 @@ function formatSelectedTotal(value: number): string {
 </script>
 
 <template>
-    <FormPage :back-href="route('office.treasury.properties.persuasive_invoices.index', property.id)"
+    <FormPage create-route="office.treasury.properties.persuasive_invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.persuasive_invoices.index', property.id)"
         :layout="PropertyTax"
         title="Generar Factura Persuasiva"
         :form="form"

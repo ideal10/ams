@@ -19,7 +19,7 @@ const { property, account_statement, lookups } = defineProps<{
 <template>
     <Layout title="Estado de Cuenta Predial">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.account_statements.index', property.id)" :search-href="route('office.treasury.account_statements.index')">
+            <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-params="property.id" :back-href="route('office.treasury.properties.account_statements.index', property.id)" :search-href="route('office.treasury.account_statements.index')">
                 <ActionBarLink external :href="download({ property, account_statement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
             </ActionButtons>
         </template>

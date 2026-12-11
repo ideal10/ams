@@ -24,7 +24,7 @@ const form = useForm<Tenant>({
 <template>
     <Layout title="Create Tenant">
         <template #actions>
-            <ActionButtons :back-href="route('admin.tenants.index')"
+            <ActionButtons create-route="admin.tenants.create" :back-href="route('admin.tenants.index')"
                 enable-submit @submit="form.post(store())"
                 disable-new-window
                 disable-duplicate-window

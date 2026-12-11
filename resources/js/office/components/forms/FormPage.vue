@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Layout from '@/office/layouts/Default.vue';
 import { Link, type InertiaForm } from '@inertiajs/vue3';
+import NewRecordLink from '@/shared/components/NewRecordLink.vue';
 import type { Component } from 'vue';
 
 withDefaults(defineProps<{
@@ -9,11 +10,16 @@ withDefaults(defineProps<{
     form?: InertiaForm<any>;
     /** Parent page to return to (the resource Index, or its record); no "Atrás" button without it. */
     backHref?: string;
+    /** Create page of the resource ('Nuevo'), so users can start another record without going back to the listing. */
+    createRoute?: string;
+    createParams?: string | number | Record<string, string | number>;
     submitDisabled?: boolean;
     layout?: Component;
 }>(), {
     form: undefined,
     backHref: undefined,
+    createRoute: undefined,
+    createParams: undefined,
     submitDisabled: false,
     layout: () => Layout,
 });
@@ -25,6 +31,8 @@ defineEmits<{ submit: [] }>();
     <component :is="layout" :title="title">
         <template #actions>
             <div class="d-flex gap-2 group-btn">
+                <NewRecordLink v-if="createRoute" :route-name="createRoute" :params="createParams"></NewRecordLink>
+
                 <button
                     class="btn btn-action"
                     type="button"

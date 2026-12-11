@@ -29,7 +29,7 @@ const { can } = usePermissions();
 <template>
     <Layout title="Factura Predial">
         <template #actions>
-            <ActionButtons :back-href="route('office.treasury.properties.invoices.index', property.id)" :search-href="route('office.treasury.invoices.index')">
+            <ActionButtons create-route="office.treasury.properties.invoices.create" :create-params="property.id" :back-href="route('office.treasury.properties.invoices.index', property.id)" :search-href="route('office.treasury.invoices.index')">
                 <ActionBarLink external :href="download({ property, invoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
                 <ActionBarButton
                     v-if="!invoice.paid_at && can('treasury.invoices.delete')"

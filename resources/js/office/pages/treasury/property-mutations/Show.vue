@@ -77,6 +77,7 @@ function ownersText(owners: { order: number; name: string; identification_number
     <Layout :title="`Mutación Predial #${mutation.consecutive}`">
         <template #actions>
             <ActionButtons
+                create-route="office.treasury.property_mutations.create"
                 :search-href="route('office.treasury.property_mutations.index')"
                 :edit-href="isDraft && can('treasury.property_mutations.create') ? edit(mutation).url : undefined"
             >
