@@ -5,6 +5,7 @@ namespace App\Site\Models;
 use App\Models\Concerns\AuditsChanges;
 use App\Site\Models\Concerns\HasManualOrder;
 use App\Site\Support\Icons;
+use App\Site\Support\Markdown;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -140,10 +141,7 @@ class ProductModule extends Model
      */
     public static function renderMarkdown(?string $markdown): string
     {
-        return Str::markdown((string) $markdown, [
-            'html_input' => 'strip',
-            'allow_unsafe_links' => false,
-        ]);
+        return Markdown::render($markdown);
     }
 
     public function getRouteKeyName(): string

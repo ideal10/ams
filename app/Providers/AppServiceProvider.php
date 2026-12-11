@@ -72,8 +72,10 @@ use App\Office\Models\Treasury\PropertyType;
 use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
 use App\Site\Models\Client;
+use App\Site\Models\ContactMessage;
 use App\Site\Models\EntityLink;
 use App\Site\Models\InterestLink;
+use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
 use App\Site\Models\Service;
 use App\Site\Models\SiteVisit;
@@ -170,6 +172,7 @@ class AppServiceProvider extends ServiceProvider
             'concept_cap' => ConceptCap::class,
             'concept_rate' => ConceptRate::class,
             'concept_rate_filter' => ConceptRateFilter::class,
+            'contact_message' => ContactMessage::class,
             'counter_user' => CounterUser::class,
             'document_setting' => DocumentSetting::class,
             'economic_destination' => EconomicDestination::class,
@@ -206,6 +209,7 @@ class AppServiceProvider extends ServiceProvider
             'permission' => Permission::class,
             'persuasive_invoice' => PersuasiveInvoice::class,
             'persuasive_invoice_generation' => PersuasiveInvoiceGeneration::class,
+            'privacy_policy_version' => PrivacyPolicyVersion::class,
             'product_module' => ProductModule::class,
             'property' => Property::class,
             'property_data_import_result' => PropertyDataImportResult::class,
