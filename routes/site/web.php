@@ -25,7 +25,7 @@ Route::middleware(RecordPageView::class)->group(function () {
     Route::get('/componentes/{productModule}', [ProductModuleController::class, 'show'])->name('product-modules.show');
 });
 
-Route::post('/contacto', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
+Route::post('/contacto', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
 Route::get('/enlaces_de_interes/{interestLink}/descargar', [InterestLinkController::class, 'download'])->name('interest-links.download');
 
 // WhatsApp buttons go through here so the click is counted, then on to wa.me.

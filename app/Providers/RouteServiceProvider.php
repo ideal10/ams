@@ -42,6 +42,7 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(600)->by($request->ip());
         });
 
+        $this->limitContactForm();
         $this->limitPolicyPublishing();
         $this->limitCounterLogin();
     }
@@ -61,6 +62,29 @@ class RouteServiceProvider extends ServiceProvider
                 Limit::perMinute(5)->by('counter-login:'.Str::lower(trim($request->string('email')->toString())).'|'.$request->ip())->response($tooMany),
                 Limit::perMinute(20)->by('counter-login-ip:'.$request->ip())->response($tooMany),
             ];
+        });
+    }
+
+    /**
+     * The Site's contact form, per IP (5 a minute, 10 an hour, 20 a day) and
+     * per sender email (3 a day). Past a limit the form shows why, in its
+     * own error slot, instead of an error page.
+     */
+    private function limitContactForm(): void
+    {
+        RateLimiter::for('contact', function (Request $request): array {
+            $ip = $request->ip();
+            $email = Str::lower(trim($request->string('email')->toString()));
+            $tooMany = fn (): RedirectResponse => back()->withInput()->withErrors([
+                'form' => __('Recibimos demasiados mensajes desde aquí. Vuelve a intentarlo más tarde o escríbenos por WhatsApp.'),
+            ]);
+
+            return array_map(fn (Limit $limit): Limit => $limit->response($tooMany), array_values(array_filter([
+                Limit::perMinute(5)->by('contact-minute:'.$ip),
+                Limit::perHour(10)->by('contact-hour:'.$ip),
+                Limit::perDay(20)->by('contact-day:'.$ip),
+                $email !== '' ? Limit::perDay(3)->by('contact-email:'.$email) : null,
+            ])));
         });
     }
 

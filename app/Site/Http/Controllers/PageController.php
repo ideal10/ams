@@ -8,6 +8,7 @@ use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
 use App\Site\Models\Service;
 use App\Site\Models\SupportPhone;
+use App\Site\Support\ContactSpamFilter;
 use App\Site\Support\Icons;
 use App\Site\Support\IntegrationDiagram;
 use App\Site\Support\Markdown;
@@ -48,6 +49,10 @@ class PageController extends Controller
     {
         return Inertia::render('Contact', [
             'phones' => static::activePhones(),
+            // When the page was opened, signed: the spam filter's timer.
+            'formToken' => ContactSpamFilter::token(),
+            // The data policy the form asks to accept; null while none is in force.
+            'privacyVersion' => PrivacyPolicyVersion::current()?->number,
         ]);
     }
 
