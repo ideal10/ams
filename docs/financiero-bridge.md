@@ -270,13 +270,37 @@ Both pages also edit their side's config, write-only: AMS stores each tenant's
   ability `embed-login`).
 - `GET /office/embed/login` (`EmbedLoginController`, outside `auth:office`
   by design) redeems that token, logs the mapped `OfficeUser` in, and
-  redirects to `{redirect}?embedded=1`.
+  redirects to `{redirect}` (financiero puts `embedded=<its origin>` in it).
 - financiero's `usuarios` table is still the identity source of truth;
   `OfficeUser` is a mirror. If AMS hasn't seen the user before,
   `EmbedTokenController` creates the mirror row directly from the identity
   fields financiero asserts in the request body (`identification_number`,
   `email`, `name`) — no credential challenge, since financiero is already an
   authenticated server-to-server caller at that point.
+
+### Embed bridge (page and iframe behave as one)
+
+financiero hosts each AMS module in one page, `/ams-{module}/<path>` for AMS
+`/office/{module}/<path>` (`treasury`, `administration`). The `?embedded=`
+value is financiero's origin: the only origin the iframe posts to and accepts
+messages from, and only from `window.parent`
+(`resources/js/shared/embed/bridge.ts`, installed by `office.ts`). Messages
+carry `channel: "ams-embed"`.
+
+- AMS → financiero: `navigated {url, title}` after every visit (and on load),
+  `open {url, target}`, `new-window`, `duplicate-window`, `session-expired`
+  (401/419 responses).
+- financiero → AMS: `visit {url}` for browser back/forward.
+- `?embedded` is kept on every Inertia visit by the bridge.
+
+The action bar's "Nueva ventana" and "Duplicar ventana" buttons use these
+messages; "Atrás" and "Buscar" are plain links to the parent page and the
+Index of the current context (`ActionButtons` `back-href`/`search-href`).
+
+New AMS modules (ICA Tax included, once implemented) are integrated the same
+way, as one module page and one menu link in financiero, never one embed per
+route. The financiero side is described in its `docs/ams-modules.md`. Gestión
+humana still uses the older per-page wrapper.
 
 ## financiero Side (`ams/financiero` repo)
 
