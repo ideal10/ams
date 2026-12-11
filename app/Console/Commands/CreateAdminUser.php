@@ -2,39 +2,72 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\AdminRoleName;
 use App\Models\AdminUser;
+use App\Support\AdminPermissions;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 use function Laravel\Prompts\password;
 
+/**
+ * Creates a Super admin (full access to the Admin) that signs in with its
+ * username. The email is optional: it is only where password-recovery and
+ * notification mail goes.
+ */
 class CreateAdminUser extends Command implements PromptsForMissingInput
 {
-    protected $signature = 'app:create-admin-user {name} {username} {password}';
-    protected $description = 'Create a new admin user';
+    protected $signature = 'app:create-admin-user
+        {name : Full name}
+        {username : Username to sign in with}
+        {password : Password}
+        {--email= : Optional email, to recover the password}';
 
-    public function handle()
+    protected $description = 'Create a Super admin account (full access to the Admin)';
+
+    public function handle(): int
     {
-        $name = $this->argument('name');
-        $username = $this->argument('username');
-        $password = $this->argument('password');
+        $email = mb_strtolower(trim((string) $this->option('email'))) ?: null;
 
-        try {
-            AdminUser::create([
-                'name' => $name,
-                'username' => $username,
-                'password' => Hash::make($password)
-            ]);
+        $validator = Validator::make(
+            [
+                'name' => $this->argument('name'),
+                'username' => mb_strtolower(trim((string) $this->argument('username'))),
+                'email' => $email,
+                'password' => $this->argument('password'),
+            ],
+            [
+                'name' => ['required', 'string', 'max:255'],
+                'username' => AdminUser::usernameRules(),
+                'email' => AdminUser::emailRules(),
+                'password' => ['required', 'string', Password::defaults()],
+            ],
+        );
 
-            $this->info('Successfully created admin user - you may now log in to the application.');
-        } catch (\Throwable $e) {
-            $this->error('Could not create admin user: ' . $e->getMessage());
-            return;
+        if ($validator->fails()) {
+            foreach ($validator->errors()->all() as $error) {
+                $this->error($error);
+            }
+
+            return self::FAILURE;
         }
+
+        AdminPermissions::sync();
+
+        $user = AdminUser::create($validator->validated());
+        $user->assignRole(AdminRoleName::SuperAdmin->value);
+
+        $this->info("Admin user {$user->username} created - you may now log in to the application.");
+
+        return self::SUCCESS;
     }
 
-    protected function promptForMissingArgumentsUsing()
+    /**
+     * @return array<string, string|callable>
+     */
+    protected function promptForMissingArgumentsUsing(): array
     {
         return [
             'name' => 'What should the account be named?',

@@ -9,6 +9,7 @@ cache_config
 
 if [ "$RUN_MIGRATIONS" = "true" ]; then
     php artisan migrate --force
+    php artisan app:sync-admin-permissions
     php artisan tenants:migrate --force
 fi
 
