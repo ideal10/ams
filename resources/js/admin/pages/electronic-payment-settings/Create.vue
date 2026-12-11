@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import Layout from '@/admin/layouts/AdminLayout.vue';
-import ActionButtons from '@/shared/components/ActionButtons.vue';
-import Form from './ElectronicPaymentSettingForm.vue';
-import type { ElectronicPaymentSetting } from '@/shared/types/models/ElectronicPaymentSetting';
-import { store } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
-import electronicPaymentSettingsRoutes from '@/routes/admin/electronic-payment-settings';
+import { index, store } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
+import BackLink from '@/admin/components/BackLink.vue';
+import PageHeader from '@/admin/components/PageHeader.vue';
+import PrimaryButton from '@/admin/components/form/PrimaryButton.vue';
+import AdminLayout from '@/admin/layouts/AdminLayout.vue';
+import SettingForm, { type PaymentSettingFormData } from './ElectronicPaymentSettingForm.vue';
 
 defineProps<{ tenants: { id: string; name: string }[] }>();
 
-const form = useForm<ElectronicPaymentSetting>({
+const form = useForm<PaymentSettingFormData>({
     tenant_id: '',
     type: '',
     is_active: true,
@@ -29,16 +29,23 @@ const form = useForm<ElectronicPaymentSetting>({
 </script>
 
 <template>
-    <Layout title="Create Electronic Payment Setting">
-        <template #actions>
-            <ActionButtons create-route="admin.electronic-payment-settings.create" :create-href="electronicPaymentSettingsRoutes.create().url" :back-href="electronicPaymentSettingsRoutes.index().url"
-                enable-submit @submit="form.post(store())"
-                disable-new-window
-                disable-duplicate-window
-                disable-go-back
-            ></ActionButtons>
+    <AdminLayout>
+        <template #header>
+            <PageHeader :title="__('Nueva configuración de pagos')" />
         </template>
 
-        <Form :form :tenants></Form>
-    </Layout>
+        <div class="mx-auto max-w-3xl">
+            <BackLink :href="index.url()" />
+
+            <div class="card">
+                <form @submit.prevent="form.post(store.url())">
+                    <SettingForm :form :tenants />
+
+                    <div class="mt-6 flex justify-end">
+                        <PrimaryButton :disabled="form.processing">{{ __('Guardar') }}</PrimaryButton>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </AdminLayout>
 </template>
