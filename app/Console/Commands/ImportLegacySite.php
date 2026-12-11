@@ -2,8 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\AdminRoleName;
 use App\Enums\EntityLinkKind;
+use App\Models\AdminUser;
 use App\Models\Entity;
+use App\Support\AdminPermissions;
 use Illuminate\Console\Command;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Config;
@@ -11,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * One-off import of the standalone ideal-10.com app (SQLite database plus its
@@ -25,6 +29,10 @@ use Illuminate\Support\Str;
  * its link is not stored because the Financiero URL is built from the
  * subdomain. Any other sub-entity link becomes a product link of the parent.
  * Rows that cannot be placed safely are reported, not guessed.
+ *
+ * Users bring their optional email, temporary-password flag and role; roles
+ * move to the `admin` guard with their permissions. The data policy versions
+ * and the contact messages are legal records and keep their ids.
  */
 class ImportLegacySite extends Command
 {
@@ -55,6 +63,28 @@ class ImportLegacySite extends Command
         'support_phones' => 'support_phones',
     ];
 
+    /**
+     * Legal records copied with their ids (legacy => central): the data policy
+     * versions and the contact messages that accepted them.
+     *
+     * @var array<string, string>
+     */
+    private const RECORD_TABLES = [
+        'privacy_policy_versions' => 'privacy_policy_versions',
+        'contact_messages' => 'contact_messages',
+    ];
+
+    /** Contact message columns renamed to English: legacy => central. */
+    private const CONTACT_MESSAGE_COLUMNS = [
+        'nombre' => 'first_name',
+        'apellido' => 'last_name',
+        'entidad' => 'organization',
+        'telefono' => 'phone',
+    ];
+
+    /** Permission sections renamed in AMS: legacy => central. */
+    private const RENAMED_SECTIONS = ['componentes' => 'product-modules'];
+
     /** Uploaded folder renamed on import: legacy => central. */
     private const MOVED_FOLDERS = ['componentes' => 'product-modules'];
 
@@ -79,7 +109,7 @@ class ImportLegacySite extends Command
             return self::INVALID;
         }
 
-        foreach ([...self::TABLES, 'entity_links' => 'entity_links'] as $target) {
+        foreach ([...self::TABLES, 'entity_links' => 'entity_links', ...self::RECORD_TABLES] as $target) {
             if (DB::table($target)->exists()) {
                 $this->error("Central table [{$target}] is not empty; the import only runs on a fresh site.");
 
@@ -117,27 +147,13 @@ class ImportLegacySite extends Command
             [$linkReport, $skipped] = $this->importSubEntities($legacy, $entityIds);
             array_push($report, $entityReport, ...$linkReport);
 
-            $imported = 0;
+            [$userIds, $collisions, $droppedEmails] = $this->importUsers($legacy);
+            $report[] = ['users', 'admin_users', $legacy->table('users')->count(), count($userIds)];
 
-            foreach ($legacy->table('users')->orderBy('id')->get() as $user) {
-                if (DB::table('admin_users')->where('username', $user->username)->exists()) {
-                    $collisions[] = $user->username;
+            array_push($report, ...$this->importRecords($legacy, $userIds));
 
-                    continue;
-                }
-
-                DB::table('admin_users')->insert([
-                    'name' => $user->name,
-                    'username' => $user->username,
-                    'password' => $user->password,
-                    'locale' => $user->locale ?? 'es',
-                    'created_at' => $user->created_at,
-                    'updated_at' => $user->updated_at,
-                ]);
-                $imported++;
-            }
-
-            $report[] = ['users', 'admin_users', $legacy->table('users')->count(), $imported];
+            [$roleReport, $unknownPermissions] = $this->importRoles($legacy, $userIds);
+            array_push($report, ...$roleReport);
 
             $dryRun ? DB::rollBack() : DB::commit();
         } catch (\Throwable $e) {
@@ -150,6 +166,14 @@ class ImportLegacySite extends Command
 
         if ($collisions !== []) {
             $this->warn('Admin usernames already present, not overwritten: '.implode(', ', $collisions));
+        }
+
+        if ($droppedEmails !== []) {
+            $this->warn('Admin emails already used by another account, imported without email: '.implode(', ', $droppedEmails));
+        }
+
+        if ($unknownPermissions !== []) {
+            $this->warn('Legacy permissions with no Admin section, not granted: '.implode(', ', $unknownPermissions));
         }
 
         foreach ($skipped as $reason) {
@@ -407,6 +431,192 @@ class ImportLegacySite extends Command
         ]);
 
         return $id;
+    }
+
+    /**
+     * Merge the legacy users into `admin_users` (bcrypt hashes kept). A taken
+     * username is reported and not overwritten; that user's roles and records
+     * are not linked to the existing account. A taken email is dropped, so
+     * the account is still imported.
+     *
+     * @return array{0: array<int, int>, 1: list<string>, 2: list<string>} legacy user id => admin user id, username collisions, dropped emails
+     */
+    private function importUsers(ConnectionInterface $legacy): array
+    {
+        $ids = [];
+        $collisions = [];
+        $droppedEmails = [];
+
+        foreach ($legacy->table('users')->orderBy('id')->get() as $user) {
+            if (DB::table('admin_users')->where('username', $user->username)->exists()) {
+                $collisions[] = $user->username;
+
+                continue;
+            }
+
+            $email = filled($user->email ?? null) ? mb_strtolower(trim($user->email)) : null;
+
+            if ($email !== null && DB::table('admin_users')->where('email', $email)->exists()) {
+                $droppedEmails[] = "{$user->username} ({$email})";
+                $email = null;
+            }
+
+            $ids[$user->id] = DB::table('admin_users')->insertGetId([
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $email,
+                'password' => $user->password,
+                'must_change_password' => (bool) ($user->must_change_password ?? false),
+                'locale' => $user->locale ?? 'es',
+                'created_at' => $user->created_at,
+                'updated_at' => $user->updated_at,
+            ]);
+        }
+
+        return [$ids, $collisions, $droppedEmails];
+    }
+
+    /**
+     * Copy the data policy versions and the contact messages with their ids:
+     * they are legal records, and each message points to the version its
+     * sender accepted. Who published or withdrew a version is linked through
+     * the imported users (their names are kept as text either way). Legacy
+     * databases from before these tables existed are skipped.
+     *
+     * @param  array<int, int>  $userIds  legacy user id => admin user id
+     * @return list<list<string|int>>
+     */
+    private function importRecords(ConnectionInterface $legacy, array $userIds): array
+    {
+        $report = [];
+
+        foreach (self::RECORD_TABLES as $source => $target) {
+            if (! $legacy->getSchemaBuilder()->hasTable($source)) {
+                $report[] = [$source, $target, 'absent', 0];
+
+                continue;
+            }
+
+            $columns = DB::getSchemaBuilder()->getColumnListing($target);
+            $rows = $legacy->table($source)->orderBy('id')->get()->map(function (object $row) use ($source, $userIds, $columns): array {
+                $row = (array) $row;
+
+                if ($source === 'contact_messages') {
+                    foreach (self::CONTACT_MESSAGE_COLUMNS as $from => $to) {
+                        $row[$to] = $row[$from] ?? '';
+                    }
+                }
+
+                if ($source === 'privacy_policy_versions') {
+                    foreach (['published_by_id', 'withdrawn_by_id'] as $column) {
+                        $row[$column] = isset($row[$column]) ? ($userIds[$row[$column]] ?? null) : null;
+                    }
+                }
+
+                return array_intersect_key($row, array_flip($columns));
+            });
+
+            foreach ($rows->chunk(200) as $chunk) {
+                DB::table($target)->insert($chunk->all());
+            }
+
+            $report[] = [$source, $target, $rows->count(), $rows->count()];
+        }
+
+        return $report;
+    }
+
+    /**
+     * Import the legacy roles onto the `admin` guard (matched by name, so the
+     * Super admin role is reused), their permissions (sections renamed in AMS
+     * are mapped; permissions with no Admin section are reported) and the
+     * roles of the imported users.
+     *
+     * @param  array<int, int>  $userIds  legacy user id => admin user id
+     * @return array{0: list<list<string|int>>, 1: list<string>}
+     */
+    private function importRoles(ConnectionInterface $legacy, array $userIds): array
+    {
+        $schema = $legacy->getSchemaBuilder();
+
+        if (! $schema->hasTable('roles') || ! $schema->hasTable('model_has_roles')) {
+            return [[['roles', 'roles (guard admin)', 'absent', 0]], []];
+        }
+
+        AdminPermissions::sync();
+
+        $roleIds = [];
+        $newRoles = 0;
+        $legacyRoles = $legacy->table('roles')->orderBy('id')->get();
+
+        foreach ($legacyRoles as $role) {
+            $existing = DB::table('roles')->where('name', $role->name)->where('guard_name', AdminRoleName::GUARD)->value('id');
+
+            if ($existing === null) {
+                $existing = DB::table('roles')->insertGetId([
+                    'name' => $role->name,
+                    'guard_name' => AdminRoleName::GUARD,
+                    'created_at' => $role->created_at,
+                    'updated_at' => $role->updated_at,
+                ]);
+                $newRoles++;
+            }
+
+            $roleIds[$role->id] = $existing;
+        }
+
+        $permissionIds = DB::table('permissions')->where('guard_name', AdminRoleName::GUARD)->pluck('id', 'name');
+        $legacyPermissions = $schema->hasTable('permissions') ? $legacy->table('permissions')->pluck('name', 'id') : collect();
+        $unknown = [];
+        $grants = 0;
+        $legacyGrants = $schema->hasTable('role_has_permissions') ? $legacy->table('role_has_permissions')->get() : collect();
+
+        foreach ($legacyGrants as $grant) {
+            $name = $this->centralPermissionName((string) ($legacyPermissions[$grant->permission_id] ?? ''));
+            $roleId = $roleIds[$grant->role_id] ?? null;
+
+            if (! isset($permissionIds[$name])) {
+                $unknown[] = $name;
+
+                continue;
+            }
+
+            if ($roleId !== null) {
+                $grants += DB::table('role_has_permissions')->insertOrIgnore(['permission_id' => $permissionIds[$name], 'role_id' => $roleId]);
+            }
+        }
+
+        $assigned = 0;
+        $legacyAssignments = $legacy->table('model_has_roles')->get();
+
+        foreach ($legacyAssignments as $assignment) {
+            $userId = $userIds[$assignment->model_id] ?? null;
+            $roleId = $roleIds[$assignment->role_id] ?? null;
+
+            if ($userId !== null && $roleId !== null) {
+                $assigned += DB::table('model_has_roles')->insertOrIgnore([
+                    'role_id' => $roleId,
+                    'model_type' => (new AdminUser)->getMorphClass(),
+                    'model_id' => $userId,
+                ]);
+            }
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return [[
+            ['roles', 'roles (guard admin)', $legacyRoles->count(), $newRoles.' new, '.($legacyRoles->count() - $newRoles).' matched by name'],
+            ['role_has_permissions', 'role_has_permissions', $legacyGrants->count(), $grants],
+            ['model_has_roles', 'model_has_roles (imported users)', $legacyAssignments->count(), $assigned],
+        ], array_values(array_unique(array_filter($unknown)))];
+    }
+
+    /** A legacy permission name with AMS's section names ("componentes.view" → "product-modules.view"). */
+    private function centralPermissionName(string $name): string
+    {
+        [$section, $action] = array_pad(explode('.', $name, 2), 2, '');
+
+        return isset(self::RENAMED_SECTIONS[$section]) ? self::RENAMED_SECTIONS[$section].'.'.$action : $name;
     }
 
     /**

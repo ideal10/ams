@@ -2,15 +2,19 @@
 
 namespace Tests\Site\Feature;
 
+use App\Enums\AdminRoleName;
 use App\Enums\EntityLinkKind;
 use App\Models\AdminUser;
 use App\Models\Entity;
+use App\Site\Models\ContactMessage;
+use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use PDO;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class ImportLegacySiteTest extends TestCase
@@ -161,8 +165,87 @@ class ImportLegacySiteTest extends TestCase
         $this->assertEquals($links, DB::table('entity_links')->orderBy('id')->get(['entity_id', 'kind', 'name', 'href'])->toArray());
     }
 
+    public function test_imports_user_emails_temporary_passwords_and_roles_on_the_admin_guard(): void
+    {
+        $this->addAccessAndRecordTables($this->workDir.'/legacy.sqlite');
+        AdminUser::factory()->create(['username' => 'taken']);
+        AdminUser::factory()->withEmail('used@example.com')->create();
+
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])
+            ->expectsOutputToContain('imported without email: editora (used@example.com)')
+            ->expectsOutputToContain('no Admin section, not granted: old-section.view')
+            ->assertSuccessful();
+
+        $legacy = AdminUser::where('username', 'legacy')->sole();
+        $this->assertSame('legacy@example.com', $legacy->email);
+        $this->assertTrue($legacy->must_change_password);
+        $this->assertSame('Editor', $legacy->roleName());
+        $this->assertTrue($legacy->can('services.view'));
+        $this->assertTrue($legacy->can('product-modules.update'), 'componentes.* became product-modules.*');
+        $this->assertFalse($legacy->can('services.delete'));
+
+        $editora = AdminUser::where('username', 'editora')->sole();
+        $this->assertNull($editora->email);
+        $this->assertFalse($editora->must_change_password);
+        $this->assertTrue($editora->isSuperAdmin(), 'the legacy Super admin role is the Admin one');
+
+        $this->assertFalse(AdminUser::where('username', 'taken')->sole()->isSuperAdmin(), 'an existing account gains no role');
+        $this->assertSame(['admin'], DB::table('roles')->distinct()->pluck('guard_name')->all());
+        $this->assertSame(1, DB::table('roles')->where('name', AdminRoleName::SuperAdmin->value)->count());
+    }
+
+    public function test_imports_policy_versions_and_contact_messages_keeping_their_ids(): void
+    {
+        $this->addAccessAndRecordTables($this->workDir.'/legacy.sqlite');
+        AdminUser::factory()->create(['username' => 'taken']);
+        Activity::query()->delete();
+
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])->assertSuccessful();
+
+        $version = PrivacyPolicyVersion::findOrFail(5);
+        $this->assertSame(1, $version->number);
+        $this->assertSame('Texto v1 {{fecha_vigencia}}', $version->content);
+        $this->assertSame(AdminUser::where('username', 'legacy')->value('id'), $version->published_by_id);
+        $this->assertSame('Legacy', $version->published_by_name);
+        $this->assertTrue($version->isWithdrawn());
+        $this->assertNull($version->withdrawn_by_id, 'its withdrawer was not imported (username taken)');
+        $this->assertSame('Taken', $version->withdrawn_by_name);
+        $this->assertSame('Error en el NIT', $version->withdrawal_reason);
+        $this->assertNull(PrivacyPolicyVersion::current());
+        $this->assertSame(6, PrivacyPolicyVersion::draft()->id);
+
+        $message = ContactMessage::findOrFail(9);
+        $this->assertSame(['Ana', 'Gómez', 'Alcaldía de Cubarral', '3001234567'], [$message->first_name, $message->last_name, $message->organization, $message->phone]);
+        $this->assertTrue($message->privacyPolicyVersion->is($version));
+        $this->assertFalse($message->isRead());
+
+        $this->assertSame(0, Activity::whereIn('subject_type', ['contact_message', 'privacy_policy_version'])->count());
+    }
+
+    public function test_a_legacy_database_from_before_roles_and_records_still_imports(): void
+    {
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])
+            ->expectsOutputToContain('absent')
+            ->assertSuccessful();
+
+        $this->assertNull(AdminUser::where('username', 'legacy')->value('email'));
+        $this->assertSame(0, ContactMessage::count());
+        $this->assertSame(0, DB::table('model_has_roles')->count());
+    }
+
+    public function test_refuses_to_import_over_existing_records(): void
+    {
+        PrivacyPolicyVersion::factory()->create();
+
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite'])
+            ->expectsOutputToContain('[privacy_policy_versions] is not empty')
+            ->assertFailed();
+    }
+
     public function test_dry_run_writes_nothing(): void
     {
+        $this->addAccessAndRecordTables($this->workDir.'/legacy.sqlite');
+
         $this->artisan('site:import-legacy', [
             '--source-db' => $this->workDir.'/legacy.sqlite',
             '--source-storage' => $this->workDir.'/storage',
@@ -172,6 +255,10 @@ class ImportLegacySiteTest extends TestCase
         $this->assertSame(0, DB::table('product_modules')->count());
         $this->assertSame(0, DB::table('entities')->count());
         $this->assertSame(0, DB::table('admin_users')->count());
+        $this->assertSame(0, DB::table('contact_messages')->count());
+        $this->assertSame(0, DB::table('privacy_policy_versions')->count());
+        $this->assertSame(0, DB::table('model_has_roles')->count());
+        $this->assertFalse(DB::table('roles')->where('name', 'Editor')->exists());
         Storage::disk('public')->assertMissing('clients/logo.svg');
     }
 
@@ -217,5 +304,35 @@ class ImportLegacySiteTest extends TestCase
         $pdo->exec("insert into support_phones values (1, '3125863064', 'whatsapp', 1, 1, null, null)");
         $pdo->exec("insert into users values (1, 'Legacy', 'legacy', 'hash', 'en', null, null)");
         $pdo->exec("insert into users values (2, 'Taken', 'taken', 'hash', 'es', null, null)");
+    }
+
+    /**
+     * What ideal-10.com added at e5b6208: user emails and temporary
+     * passwords, roles and permissions (guard `web`), the data policy
+     * versions and the contact messages.
+     */
+    private function addAccessAndRecordTables(string $path): void
+    {
+        $pdo = new PDO('sqlite:'.$path);
+        $pdo->exec('alter table users add column email text');
+        $pdo->exec('alter table users add column must_change_password integer not null default 0');
+        $pdo->exec("update users set email = ' Legacy@Example.com ', must_change_password = 1 where id = 1");
+        $pdo->exec("insert into users (id, name, username, password, locale, email) values (3, 'Editora', 'editora', 'hash', 'es', 'used@example.com')");
+
+        $pdo->exec('create table roles (id integer primary key, name text, guard_name text, created_at text, updated_at text)');
+        $pdo->exec('create table permissions (id integer primary key, name text, guard_name text, created_at text, updated_at text)');
+        $pdo->exec('create table role_has_permissions (permission_id integer, role_id integer)');
+        $pdo->exec('create table model_has_roles (role_id integer, model_type text, model_id integer)');
+        $pdo->exec("insert into roles values (1, 'Super admin', 'web', null, null), (2, 'Editor', 'web', null, null)");
+        $pdo->exec("insert into permissions values (1, 'services.view', 'web', null, null), (2, 'componentes.update', 'web', null, null), (3, 'old-section.view', 'web', null, null)");
+        $pdo->exec('insert into role_has_permissions values (1, 2), (2, 2), (3, 2)');
+        $pdo->exec("insert into model_has_roles values (2, 'App\\Models\\User', 1), (1, 'App\\Models\\User', 2), (1, 'App\\Models\\User', 3)");
+
+        $pdo->exec('create table privacy_policy_versions (id integer primary key, number integer, content text, published_at text, published_by_id integer, published_by_name text, declaration text, confirmed_email text, published_ip text, withdrawn_at text, withdrawn_by_id integer, withdrawn_by_name text, withdrawal_reason text, withdrawal_declaration text, withdrawal_confirmed_email text, withdrawn_ip text, created_at text, updated_at text)');
+        $pdo->exec("insert into privacy_policy_versions values (5, 1, 'Texto v1 {{fecha_vigencia}}', '2026-12-01 10:00:00', 1, 'Legacy', 'Declaro', 'legacy@example.com', '10.0.0.1', '2026-12-02 10:00:00', 2, 'Taken', 'Error en el NIT', 'Declaro retirar', 'taken@example.com', '10.0.0.2', '2026-11-30 10:00:00', '2026-12-02 10:00:00')");
+        $pdo->exec("insert into privacy_policy_versions (id, content, created_at, updated_at) values (6, 'Borrador', '2026-12-03 10:00:00', '2026-12-03 10:00:00')");
+
+        $pdo->exec('create table contact_messages (id integer primary key, nombre text, apellido text, entidad text, telefono text, email text, message text, privacy_policy_version_id integer, privacy_accepted_at text, ip_address text, user_agent text, read_at text, created_at text, updated_at text)');
+        $pdo->exec("insert into contact_messages values (9, 'Ana', 'Gómez', 'Alcaldía de Cubarral', '3001234567', 'ana@example.com', 'Hola', 5, '2026-12-01 11:00:00', '10.0.0.3', 'Mozilla', null, '2026-12-01 11:00:00', '2026-12-01 11:00:00')");
     }
 }
