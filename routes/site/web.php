@@ -1,6 +1,7 @@
 <?php
 
 use App\Site\Http\Controllers\ContactController;
+use App\Site\Http\Controllers\EntityDirectoryController;
 use App\Site\Http\Controllers\InterestLinkController;
 use App\Site\Http\Controllers\PageController;
 use App\Site\Http\Controllers\ProductModuleController;
@@ -22,6 +23,7 @@ Route::middleware(RecordPageView::class)->group(function () {
     Route::get('/politica-de-tratamiento-de-datos', [PageController::class, 'privacyPolicy'])->name('privacy-policy');
     Route::get('/ideal-10', [PageController::class, 'ideal10'])->name('ideal10');
     Route::get('/enlaces_de_interes', [InterestLinkController::class, 'index'])->name('interest-links.index');
+    Route::get('/entidades', [EntityDirectoryController::class, 'index'])->name('entities.index');
     Route::get('/componentes/{productModule}', [ProductModuleController::class, 'show'])->name('product-modules.show');
 });
 
