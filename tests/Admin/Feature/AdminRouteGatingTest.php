@@ -27,10 +27,8 @@ class AdminRouteGatingTest extends TestCase
     public static function pages(): array
     {
         return [
-            'entities index' => ['admin.entities.index', 'entities.view'],
+            'entity directory' => ['admin.entity-directory.index', 'entities.view'],
             'entities create' => ['admin.entities.create', 'entities.create'],
-            'tenants index' => ['admin.tenants.index', 'entities.view'],
-            'tenants create' => ['admin.tenants.create', 'entities.create'],
             'entity levels' => ['admin.entity-levels.index', 'entity-levels.view'],
             'payment settings' => ['admin.electronic-payment-settings.index', 'electronic-payment-settings.view'],
             'payment settings create' => ['admin.electronic-payment-settings.create', 'electronic-payment-settings.create'],
@@ -59,7 +57,6 @@ class AdminRouteGatingTest extends TestCase
         $this->actingAs(AdminUser::factory()->withPermissions('entities.view', 'entity-levels.view', 'electronic-payment-settings.view', 'financiero-bridge.view')->create(), 'admin');
 
         $this->postJson(route('admin.entities.store'), [])->assertForbidden();
-        $this->postJson(route('admin.tenants.store'), [])->assertForbidden();
         $this->postJson(route('admin.entity-levels.store'), [])->assertForbidden();
         $this->postJson(route('admin.electronic-payment-settings.store'), [])->assertForbidden();
 
@@ -70,7 +67,7 @@ class AdminRouteGatingTest extends TestCase
         }
         $this->assertContains('permission:electronic-payment-settings.update,admin', app('router')->getRoutes()->getByName('admin.electronic-payment-settings.update')->gatherMiddleware());
         $this->assertContains('permission:electronic-payment-settings.delete,admin', app('router')->getRoutes()->getByName('admin.electronic-payment-settings.destroy')->gatherMiddleware());
-        $this->assertContains('permission:entities.delete,admin', app('router')->getRoutes()->getByName('admin.tenants.destroy')->gatherMiddleware());
+        $this->assertContains('permission:entities.update,admin', app('router')->getRoutes()->getByName('admin.tenants.update')->gatherMiddleware());
     }
 
     public function test_the_dashboard_and_profile_need_no_permission(): void
@@ -81,10 +78,14 @@ class AdminRouteGatingTest extends TestCase
         $this->get(route('admin.profile.edit'))->assertOk();
     }
 
-    public function test_tenants_have_no_show_page(): void
+    public function test_tenants_have_no_pages_of_their_own(): void
     {
-        $this->assertFalse(app('router')->has('admin.tenants.show'));
+        foreach (['show', 'index', 'create', 'store', 'destroy'] as $action) {
+            $this->assertFalse(app('router')->has("admin.tenants.{$action}"), "admin.tenants.{$action}");
+        }
+
         $this->assertFalse(app('router')->has('admin.entities.show'));
+        $this->assertFalse(app('router')->has('admin.entities.index'));
     }
 
     public function test_pulse_and_telescope_need_the_monitoring_permission(): void

@@ -87,7 +87,7 @@ class AdminTemporaryPasswordTest extends TestCase
     {
         $user = AdminUser::factory()->superAdmin()->mustChangePassword()->create();
 
-        $this->actingAs($user, 'admin')->get(route('admin.entities.index'))->assertOk();
+        $this->actingAs($user, 'admin')->get(route('admin.entity-directory.index'))->assertOk();
         $this->actingAs($user, 'admin')->post(route('admin.logout'))->assertRedirect(route('admin.login'));
         $this->assertGuest('admin');
     }

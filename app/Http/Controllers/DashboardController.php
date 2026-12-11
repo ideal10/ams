@@ -137,7 +137,7 @@ class DashboardController extends Controller
                 'key' => 'e'.$entity->id,
                 'text' => $normalize($entity->name.' '.$entity->slug),
                 'href' => route('admin.entities.edit', $entity),
-                'logo' => static::entityLogo($entity),
+                'logo' => EntityController::logo($entity),
                 'name' => $entity->name,
                 'entity' => null,
                 'host' => null,
@@ -146,7 +146,7 @@ class DashboardController extends Controller
                 'key' => 'l'.$link->id,
                 'text' => $normalize($link->name.' '.$entity->name.' '.$link->host()),
                 'href' => $link->href,
-                'logo' => static::linkLogo($link),
+                'logo' => EntityController::linkLogo($link),
                 'name' => $link->name,
                 'entity' => $entity->name,
                 'host' => $link->host(),
@@ -155,29 +155,7 @@ class DashboardController extends Controller
 
         return [
             'rows' => $rows,
-            'entities' => $entities->map(fn (Entity $entity): array => ['id' => $entity->id, 'name' => $entity->name, 'logo' => static::entityLogo($entity)])->values()->all(),
-        ];
-    }
-
-    /**
-     * @return array{name: string, url: string|null, initials: string}
-     */
-    private static function entityLogo(Entity $entity): array
-    {
-        return ['name' => $entity->name, 'url' => $entity->logo_url, 'initials' => $entity->initials];
-    }
-
-    /**
-     * A product link shows its client's logo, or its initials.
-     *
-     * @return array{name: string, url: string|null, initials: string}
-     */
-    private static function linkLogo(EntityLink $link): array
-    {
-        return [
-            'name' => $link->name,
-            'url' => $link->client?->img_url,
-            'initials' => (new Entity)->forceFill(['name' => $link->name])->initials,
+            'entities' => $entities->map(fn (Entity $entity): array => ['id' => $entity->id, 'name' => $entity->name, 'logo' => EntityController::logo($entity)])->values()->all(),
         ];
     }
 

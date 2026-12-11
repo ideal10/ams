@@ -11,7 +11,8 @@
 import { Link } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import { create as entityCreate, index as entityIndex } from '@/actions/App/Http/Controllers/EntityController';
+import { create as entityCreate } from '@/actions/App/Http/Controllers/EntityController';
+import { index as entityIndex } from '@/actions/App/Http/Controllers/EntityDirectoryController';
 import AdminIcon from '@/admin/components/AdminIcon.vue';
 import EntityLogo from '@/admin/components/EntityLogo.vue';
 import { useTrans } from '@/admin/lib/i18n';

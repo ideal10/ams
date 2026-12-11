@@ -7,6 +7,7 @@ use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
+use App\Http\Controllers\EntityDirectoryController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\InterestLinkController;
@@ -89,9 +90,17 @@ Route::prefix('admin')->group(function () use ($guard) {
             Route::post('politica-datos/retirar', [PrivacyPolicyController::class, 'withdraw'])->name('privacy-policy.withdraw')->middleware('throttle:policy-publish');
         });
 
-        // Entities: tenants (with their domains, portals and modules) are part of the section.
-        $guard(Route::resource('entities', EntityController::class)->except('show'), 'entities');
-        $guard(Route::resource('tenants', TenantController::class)->except('show'), 'entities');
+        // Entities: the directory is the index (as on ideal-10.com); tenants
+        // (with their domains, portals and modules) are part of the section
+        // and are edited from their entity, so only the tenant update remains
+        // and the old tenant pages lead to the entity.
+        Route::get('directorio-entidades', [EntityDirectoryController::class, 'index'])->name('entity-directory.index')->middleware('permission:entities.view,admin');
+        Route::redirect('entities', '/admin/directorio-entidades');
+        $guard(Route::resource('entities', EntityController::class)->except(['index', 'show']), 'entities');
+
+        Route::redirect('tenants', '/admin/directorio-entidades');
+        Route::redirect('tenants/create', '/admin/entities/create');
+        $guard(Route::resource('tenants', TenantController::class)->only(['edit', 'update']), 'entities');
 
         $guard(Route::resource('entity-levels', EntityLevelController::class)->only(['index', 'store', 'update', 'destroy']), 'entity-levels');
 

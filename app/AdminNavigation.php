@@ -54,7 +54,7 @@ class AdminNavigation
                 'label' => __('Entidades'),
                 'items' => [
                     // The directory is the index: tenant, domains, portals and modules are edited from each entity.
-                    ['label' => __('Directorio de entidades'), 'icon' => 'squares', 'index' => 'admin.entities.index', 'pattern' => ['admin.entities.*', 'admin.tenants.*'], 'model' => Entity::class, 'permission' => 'entities'],
+                    ['label' => __('Directorio de entidades'), 'icon' => 'squares', 'index' => 'admin.entity-directory.index', 'edit' => 'admin.entities.edit', 'pattern' => ['admin.entity-directory.*', 'admin.entities.*', 'admin.tenants.*'], 'model' => Entity::class, 'permission' => 'entities'],
                     ['label' => __('Niveles de entidad'), 'icon' => 'layers', 'index' => 'admin.entity-levels.index', 'pattern' => 'admin.entity-levels.*', 'model' => EntityLevel::class, 'recent' => false, 'permission' => 'entity-levels'],
                 ],
             ],

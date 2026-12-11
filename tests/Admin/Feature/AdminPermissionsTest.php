@@ -2,10 +2,10 @@
 
 namespace Tests\Admin\Feature;
 
-use App\Enums\AdminRoleName;
-use App\Models\AdminUser;
 use App\AdminNavigation;
 use App\AdminPermissions;
+use App\Enums\AdminRoleName;
+use App\Models\AdminUser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Spatie\Activitylog\Models\Activity;
@@ -129,6 +129,6 @@ class AdminPermissionsTest extends TestCase
 
         $this->assertNull(AdminNavigation::href(['index' => 'admin.not-built-yet.index']));
         $this->assertSame('admin.services.index', $services['index']);
-        $this->assertStringEndsWith('/admin/entities', AdminNavigation::href($entities));
+        $this->assertStringEndsWith('/admin/directorio-entidades', AdminNavigation::href($entities));
     }
 }

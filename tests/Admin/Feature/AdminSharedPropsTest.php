@@ -55,7 +55,7 @@ class AdminSharedPropsTest extends TestCase
     {
         $user = AdminUser::factory()->withPermissions('entities.view')->create();
 
-        $this->actingAs($user, 'admin')->get(route('admin.entities.index'))
+        $this->actingAs($user, 'admin')->get(route('admin.entity-directory.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('adminNav.home.active', false)
@@ -65,7 +65,7 @@ class AdminSharedPropsTest extends TestCase
                 ->where('adminNav.groups.0.items.0', [
                     'label' => 'Directorio de entidades',
                     'icon' => 'squares',
-                    'href' => route('admin.entities.index'),
+                    'href' => route('admin.entity-directory.index'),
                     'active' => true,
                     'badge' => null,
                     'external' => false,

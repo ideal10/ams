@@ -52,7 +52,7 @@ class AdminUserLocaleTest extends TestCase
         $english = AdminUser::factory()->superAdmin()->create(['locale' => 'en']);
         $spanish = AdminUser::factory()->superAdmin()->create();
 
-        $this->actingAs($english, 'admin')->get(route('admin.entities.index'))
+        $this->actingAs($english, 'admin')->get(route('admin.entity-directory.index'))
             ->assertOk()
             ->assertSee('<html lang="en">', false)
             ->assertInertia(fn (Assert $page) => $page
@@ -61,7 +61,7 @@ class AdminUserLocaleTest extends TestCase
                 ->where('adminNav.groups.0.label', 'Entities')
                 ->where('adminNav.groups.0.items.1.label', 'Entity levels'));
 
-        $this->actingAs($spanish, 'admin')->get(route('admin.entities.index'))
+        $this->actingAs($spanish, 'admin')->get(route('admin.entity-directory.index'))
             ->assertOk()
             ->assertSee('<html lang="es-CO">', false)
             ->assertInertia(fn (Assert $page) => $page
