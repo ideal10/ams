@@ -273,6 +273,28 @@ class Entity extends Model
     }
 
     /**
+     * Keep the subdomain one of the tenant's after its domains changed: it
+     * stays when still valid, else it becomes the tenant's first subdomain no
+     * other entity uses, or none.
+     */
+    public function syncSubdomainWithTenant(): void
+    {
+        if ($this->tenant_id === null) {
+            return;
+        }
+
+        $tenantSubdomains = self::tenantSubdomains($this->tenant_id);
+
+        if ($this->subdomain !== null && in_array($this->subdomain, $tenantSubdomains, true)) {
+            return;
+        }
+
+        $taken = self::query()->whereKeyNot($this->getKey())->whereIn('subdomain', $tenantSubdomains)->pluck('subdomain')->all();
+
+        $this->update(['subdomain' => collect($tenantSubdomains)->first(fn (string $subdomain): bool => ! in_array($subdomain, $taken, true))]);
+    }
+
+    /**
      * @param  Builder<self>  $query
      */
     public function scopeActive(Builder $query): void

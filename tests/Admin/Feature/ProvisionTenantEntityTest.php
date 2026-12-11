@@ -3,7 +3,6 @@
 namespace Tests\Admin\Feature;
 
 use App\Enums\OfficeModule;
-use App\Enums\Portal;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\Tenant;
@@ -97,28 +96,17 @@ class ProvisionTenantEntityTest extends TestCase
         $this->assertFalse($this->tenant('Inactiva', ['inactiva'], isActive: false)->provisionEntity()->is_active);
     }
 
-    public function test_creating_a_tenant_in_admin_provisions_its_entity(): void
+    public function test_admin_creates_tenants_only_together_with_their_entity(): void
     {
         $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
 
-        $this->post(route('admin.tenants.store'), [
-            'name' => 'Alcaldía Nueva',
-            'entity' => 'Municipio',
-            'department' => 'Meta',
-            'identification_number' => '800000000-1',
-            'slogan' => 'Slogan',
-            'address' => 'Calle 1',
-            'email' => 'tenant@example.test',
-            'website' => 'https://example.test',
-            'domains' => [['domain' => 'nueva']],
-        ])->assertRedirect(route('admin.tenants.index'));
+        // The bare tenant form (which provisioned an entity afterwards) is
+        // gone: the entity wizard and the entity form create the tenant for
+        // their entity, so no second entity is provisioned.
+        $this->post('/admin/tenants', ['name' => 'Alcaldía Nueva', 'domains' => [['domain' => 'nueva']]])
+            ->assertRedirect('/admin/directorio-entidades');
 
-        $tenant = Tenant::where('name', 'Alcaldía Nueva')->firstOrFail();
-        $this->provisionedTenantIds[] = $tenant->id;
-
-        $entity = $tenant->entityRecord;
-        $this->assertSame('nueva', $entity?->slug);
-        $this->assertTrue($entity->isPortalEnabled(Portal::Office));
-        $this->assertTrue($entity->isPortalEnabled(Portal::Counter));
+        $this->assertSame(0, Tenant::count());
+        $this->assertSame(0, Entity::count());
     }
 }

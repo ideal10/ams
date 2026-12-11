@@ -4,6 +4,7 @@ namespace Tests\Admin\Feature;
 
 use App\Enums\TenantFeature;
 use App\Models\AdminUser;
+use App\Models\Entity;
 use App\Models\Tenant;
 use App\Office\Helpers\Treasury\TreasuryLogoHelper;
 use App\Office\Helpers\Treasury\TreasurySignatureHelper;
@@ -12,6 +13,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
+/**
+ * The PDF logo and signature uploads of the tenant update (sent from the
+ * entity's AMS section), kept while the tenant has `tenant-settings` off.
+ */
 class TenantImageUploadTest extends TestCase
 {
     use RefreshDatabase;
@@ -58,7 +63,7 @@ class TenantImageUploadTest extends TestCase
             'address' => 'Calle 1',
             'email' => 'tenant@example.test',
             'website' => 'https://example.test',
-            'domains' => [],
+            'domains' => [['domain' => 'image-tenant']],
         ];
     }
 
@@ -79,7 +84,7 @@ class TenantImageUploadTest extends TestCase
 
         $this->put(route('admin.tenants.update', $tenant), $this->payload([
             'image_file' => UploadedFile::fake()->image('logo.png'),
-        ]))->assertRedirect(route('admin.tenants.index'));
+        ]))->assertRedirect(route('admin.entity-directory.index'))->assertSessionHasNoErrors();
 
         $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedLogo($tenant));
         $this->assertNull($this->storedSignature($tenant));
@@ -114,19 +119,6 @@ class TenantImageUploadTest extends TestCase
         $this->assertNull($this->storedLogo($tenant));
     }
 
-    public function test_store_saves_the_logo_for_a_new_tenant(): void
-    {
-        $this->post(route('admin.tenants.store'), $this->payload([
-            'name' => 'Logo Tenant',
-            'image_file' => UploadedFile::fake()->image('logo.png'),
-        ]))->assertRedirect(route('admin.tenants.index'));
-
-        $tenant = Tenant::where('name', 'Logo Tenant')->firstOrFail();
-        $this->tenantIds[] = $tenant->id;
-
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedLogo($tenant));
-    }
-
     public function test_update_stores_the_signature_where_the_pdf_helper_reads_it(): void
     {
         $tenant = $this->makeTenant();
@@ -134,7 +126,7 @@ class TenantImageUploadTest extends TestCase
 
         $this->put(route('admin.tenants.update', $tenant), $this->payload([
             'signature_file' => UploadedFile::fake()->image('signature.png'),
-        ]))->assertRedirect(route('admin.tenants.index'));
+        ]))->assertSessionHasNoErrors();
 
         $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedSignature($tenant));
     }
@@ -179,36 +171,9 @@ class TenantImageUploadTest extends TestCase
         $this->assertNull($this->storedSignature($tenant));
     }
 
-    public function test_store_saves_the_signature_for_a_new_tenant(): void
-    {
-        $this->post(route('admin.tenants.store'), $this->payload([
-            'name' => 'Brand New Tenant',
-            'signature_file' => UploadedFile::fake()->image('signature.png'),
-        ]))->assertRedirect(route('admin.tenants.index'));
-
-        $tenant = Tenant::where('name', 'Brand New Tenant')->firstOrFail();
-        $this->tenantIds[] = $tenant->id;
-
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedSignature($tenant));
-    }
-
-    public function test_edit_page_exposes_the_current_signature(): void
-    {
-        $tenant = $this->makeTenant();
-        $this->put(route('admin.tenants.update', $tenant), $this->payload([
-            'signature_file' => UploadedFile::fake()->image('signature.png'),
-        ]));
-
-        $this->get(route('admin.tenants.edit', $tenant))
-            ->assertInertia(fn ($page) => $page
-                ->component('tenants/Edit', false)
-                ->where('signature', $this->storedSignature($tenant))
-                ->where('logo', null));
-    }
-
     /**
      * PHP never populates $_FILES for a real PUT/PATCH request body, only
-     * POST, so the Edit page submits updates as POST with a spoofed
+     * POST, so the entity page submits updates as POST with a spoofed
      * `_method` field instead of an actual PUT. Exercise that exact shape
      * here rather than Laravel's `put()` test helper, which builds the
      * request object directly and would mask this PHP limitation.
@@ -220,7 +185,7 @@ class TenantImageUploadTest extends TestCase
         $this->post(route('admin.tenants.update', $tenant), $this->payload([
             '_method' => 'put',
             'image_file' => UploadedFile::fake()->image('logo.png'),
-        ]))->assertRedirect(route('admin.tenants.index'));
+        ]))->assertSessionHasNoErrors();
 
         $this->assertStringStartsWith('data:image/png;base64,', (string) $this->storedLogo($tenant));
     }
@@ -230,17 +195,43 @@ class TenantImageUploadTest extends TestCase
         $tenant = $this->makeTenant();
         TenantFeature::TenantSettings->activate($tenant);
 
-        $this->put(route('admin.tenants.update', $tenant), ['name' => 'Image Tenant', 'domains' => [], 'image_file' => UploadedFile::fake()->image('logo.png'), 'signature_file' => UploadedFile::fake()->image('signature.png')])
-            ->assertRedirect(route('admin.tenants.index'))
-            ->assertSessionHasNoErrors();
+        $this->put(route('admin.tenants.update', $tenant), [
+            'name' => 'Image Tenant',
+            'domains' => [['domain' => 'image-tenant']],
+            'image_file' => UploadedFile::fake()->image('logo.png'),
+            'signature_file' => UploadedFile::fake()->image('signature.png'),
+        ])->assertSessionHasNoErrors();
 
         $this->assertNull($this->storedLogo($tenant));
         $this->assertNull($this->storedSignature($tenant));
+    }
 
-        $this->get(route('admin.tenants.edit', $tenant))
-            ->assertInertia(fn ($page) => $page
-                ->where('managesEntitySettings', false)
-                ->where('logo', null)
-                ->where('signature', null));
+    public function test_the_creation_wizard_ignores_logo_and_signature_uploads(): void
+    {
+        $this->post(route('admin.entities.store'), $this->payload([
+            'name' => 'Brand New Tenant',
+            'slug' => 'brand-new-tenant',
+            'subdomain' => 'brand-new-tenant',
+            'tenant_mode' => 'new',
+            'image_file' => UploadedFile::fake()->image('logo.png'),
+            'signature_file' => UploadedFile::fake()->image('signature.png'),
+        ]))->assertSessionHasNoErrors();
+
+        $tenant = Tenant::where('name', 'Brand New Tenant')->firstOrFail();
+        $this->tenantIds[] = $tenant->id;
+
+        $this->assertNull($this->storedLogo($tenant));
+        $this->assertNull($this->storedSignature($tenant));
+    }
+
+    public function test_the_old_tenant_page_leads_to_the_entity(): void
+    {
+        $tenant = $this->makeTenant();
+
+        $this->get(route('admin.tenants.edit', $tenant))->assertRedirect(route('admin.entity-directory.index'));
+
+        $entity = Entity::factory()->create(['tenant_id' => $tenant->id]);
+
+        $this->get(route('admin.tenants.edit', $tenant))->assertRedirect(route('admin.entities.edit', $entity));
     }
 }

@@ -3,124 +3,81 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TenantFeature;
-use App\Http\Requests\StoreTenantRequest;
 use App\Http\Requests\UpdateTenantRequest;
 use App\Models\Tenant;
-use App\Office\Helpers\Treasury\TreasuryLogoHelper;
-use App\Office\Helpers\Treasury\TreasurySignatureHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Inertia\Inertia;
-use Inertia\Response;
 
 /**
- * Admin's tenant form. Until a tenant turns on `tenant-settings`, it also
- * edits the entity's business data and its PDF logo and signature; after
- * that, the entity's staff edit them in Office and the form only keeps the
- * name and domains. A new tenant starts with the flag off.
+ * A tenant is edited from its entity (Entidades → Directorio → Editar): its
+ * name and domains are saved here. Tenants are created by the entity wizard
+ * or the entity form, and there is no separate tenant page any more.
+ *
+ * Until a tenant turns on `tenant-settings`, the entity's AMS section also
+ * edits the tenant's business data and its PDF logo and signature (the
+ * central `tenants` columns, as on main); after that, the entity's staff
+ * edit them in Office and only the name and domains are saved here. A new
+ * tenant starts with the flag off.
  */
 class TenantController extends Controller
 {
-    protected const INERTIA_PREFIX = 'tenants';
+    /**
+     * The business data fields Admin keeps editing while `tenant-settings` is off.
+     */
+    public const BUSINESS_FIELDS = ['entity', 'department', 'identification_number', 'slogan', 'address', 'email', 'website', 'phone_number'];
 
-    protected const ROUTE_PREFIX = 'admin.tenants';
-
-    public function index(): Response
+    /**
+     * The old tenant page leads to the tenant's entity.
+     */
+    public function edit(Tenant $tenant): RedirectResponse
     {
-        $filterSearch = request()->query('search');
+        $entity = $tenant->entityRecord;
 
-        $tenants = Tenant::query()
-            ->with('domains')
-            ->when($filterSearch, fn ($q) => $q->where('name', 'like', '%'.$filterSearch.'%')
-                ->orWhere('entity', 'like', '%'.$filterSearch.'%')
-                ->orWhere('department', 'like', '%'.$filterSearch.'%')
-                ->orWhereHas('domains', fn ($q) => $q->where('domain', 'like', '%'.$filterSearch.'%'))
-            )
-            ->paginate(15)->withQueryString();
-
-        return Inertia::render(static::INERTIA_PREFIX.'/Index', ['tenants' => $tenants]);
-    }
-
-    public function create(): Response
-    {
-        return Inertia::render(static::INERTIA_PREFIX.'/Create');
-    }
-
-    public function store(StoreTenantRequest $request): RedirectResponse
-    {
-        $data = $request->safe()->except(['domains', 'image_file', 'signature_file']);
-
-        foreach ($data as $k => $v) {
-            if (empty($k)) {
-                unset($data[$v]);
-            }
-        }
-
-        $tenant = Tenant::create($data);
-
-        foreach ($request->validated('domains') as $domain) {
-            $tenant->createDomain($domain);
-        }
-
-        $tenant->provisionEntity();
-
-        $this->storeUploadedImages($request, $tenant);
-
-        return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant creado exitosamente']);
-    }
-
-    public function edit(Tenant $tenant): Response
-    {
-        $database_credentials = [
-            'database' => $tenant->tenancy_db_name,
-            'username' => $tenant->tenancy_db_username,
-        ];
-
-        $managesEntitySettings = self::managesEntitySettings($tenant);
-
-        return Inertia::render(static::INERTIA_PREFIX.'/Edit', [
-            'tenant' => $tenant->load('domains'),
-            'databaseCredentials' => $database_credentials,
-            'managesEntitySettings' => $managesEntitySettings,
-            'logo' => $managesEntitySettings ? $tenant->run(fn (): ?string => TreasuryLogoHelper::base64ForTenant()) : null,
-            'signature' => $managesEntitySettings ? $tenant->run(fn (): ?string => TreasurySignatureHelper::base64ForTenant()) : null,
-        ]);
-    }
-
-    public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
-    {
-        $data = $request->safe()->except(['domains', 'image_file', 'signature_file']);
-
-        foreach ($data as $k => $v) {
-            if (empty($k)) {
-                unset($data[$v]);
-            }
-        }
-
-        $tenant->update($data);
-
-        $tenant->domains()->upsert($request->validated('domains'), ['domain']);
-
-        if (self::managesEntitySettings($tenant)) {
-            $this->storeUploadedImages($request, $tenant);
-        }
-
-        return to_route(static::ROUTE_PREFIX.'.index')->with(['admin.success' => 'Tenant actualizado exitosamente']);
-    }
-
-    public function destroy(Tenant $tenant): RedirectResponse
-    {
-        $tenant->domains()->delete();
-        $tenant->delete();
-
-        return back()->with([
-            'admin.success' => 'Tenant eliminado exitosamente',
-        ]);
+        return $entity === null
+            ? to_route('admin.entity-directory.index')
+            : to_route('admin.entities.edit', $entity);
     }
 
     /**
-     * Whether this form still edits the tenant's business data and images.
+     * Saves the name and makes the domains match the submitted list. The
+     * entity's subdomain must be one of the tenant's, so it is re-synced.
+     * With `tenant-settings` off, also saves the business data and images.
+     */
+    public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
+    {
+        $domains = $request->domainNames();
+        $managesEntitySettings = self::managesEntitySettings($tenant);
+
+        DB::transaction(function () use ($request, $tenant, $domains, $managesEntitySettings): void {
+            $attributes = ['name' => $request->validated('name')];
+
+            if ($managesEntitySettings) {
+                $attributes += $request->safe()->only(self::BUSINESS_FIELDS);
+            }
+
+            $tenant->update($attributes);
+
+            $tenant->domains()->whereNotIn('domain', $domains)->get()->each->delete();
+            $existing = $tenant->domains()->pluck('domain')->all();
+
+            foreach (array_diff($domains, $existing) as $domain) {
+                $tenant->createDomain(['domain' => $domain]);
+            }
+
+            $tenant->entityRecord?->syncSubdomainWithTenant();
+        });
+
+        if ($managesEntitySettings) {
+            $this->storeUploadedImages($request, $tenant);
+        }
+
+        return $this->edit($tenant->refresh())->with('admin.status', __('Tenant actualizado.'));
+    }
+
+    /**
+     * Whether Admin still edits the tenant's business data and images.
      */
     public static function managesEntitySettings(Tenant $tenant): bool
     {
@@ -130,7 +87,7 @@ class TenantController extends Controller
     /**
      * Save the optional logo (`image_file`) and signature (`signature_file`) uploads.
      */
-    private function storeUploadedImages(StoreTenantRequest|UpdateTenantRequest $request, Tenant $tenant): void
+    private function storeUploadedImages(UpdateTenantRequest $request, Tenant $tenant): void
     {
         foreach (['image_file' => 'logo', 'signature_file' => 'signature'] as $field => $name) {
             if ($request->hasFile($field)) {
