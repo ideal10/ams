@@ -313,6 +313,11 @@ picked property to:
 <PropertyPickerModal v-model="pickingProperty" :target-url="(property) => create(property.id).url"></PropertyPickerModal>
 ```
 
+The modal stays open, with a spinner on the picked card, until the visit
+finishes. When the target create page can't open (e.g. the debt can't be
+calculated), its controller flashes `office.error` back to the listing and the
+layout toast shows it. It is built on the shared `Modal`.
+
 Never send route names through query strings to make the property list act as
 a picker.
 

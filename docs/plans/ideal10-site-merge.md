@@ -192,6 +192,7 @@ Landed as planned, with these deviations (approved by the user on 2026-12-11):
 
 - Per-surface, per-page loop: rewrite templates with Tailwind utilities/component classes, run visual tests against the Phase 0 baselines, fix until within threshold, commit. Order: Admin (already in new shell) → Counter → Office (largest: property search/assessment tables; follow memory notes on Private design scope: white background, denser spacing, don't touch ActionButtons).
 - Shared primitives first (buttons, forms, tables, modals, alerts, badges, grid/spacing) as Tailwind `@layer components` so pages convert mechanically. Replace Bootstrap JS behaviours (modals, dropdowns, tooltips, collapse) with Vue implementations (ideal-10 `Modal`/`Dropdown` are reusable).
+- Office: done with the Ideal 10 stylebook (`@ideal10/stylebook`) in entity-portals; every later branch adds its Office screens on it, without Bootstrap or a `tw:` prefix (see `docs/frontend-guide.md`).
 - Only after all three surfaces pass: remove `bootstrap`, `bootstrap-icons`, `sass`, scss files; `package.json` cleanup (needs approval already covered by this plan).
 - Risk: pixel parity across Bootstrap→Tailwind is time-consuming; agree thresholds (suggest ≤0.1% pixel ratio, per-page overrides documented) and treat intentional differences via explicit baseline updates in the same commit.
 
