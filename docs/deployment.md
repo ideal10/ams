@@ -23,7 +23,7 @@ build produces both images:
 2. **vendor**: `composer install --no-dev` and an optimized autoloader.
 3. **schedule** target: source and `vendor/` only, no Node, and the base
    image's health check disabled (no web server runs there).
-4. **app** target: source, `vendor/`, supervisord, and Node 24 from Alpine's
+4. **app** target: source, `vendor/`, supervisord, and Node 26 from Alpine's
    repository with `npm ci` for the boot build. PDFs are rendered by dompdf,
    which needs only the `gd` extension, so the image carries no browser. The
    one PDF binary is `qpdf`, which merges the persuasive invoice PDFs into

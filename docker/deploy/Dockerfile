@@ -55,11 +55,11 @@ CMD []
 
 FROM php AS app
 
-# Node 24 from Alpine's own repository, matching docker/dev and CI. dompdf
+# Node 26 (Alpine's LTS) from Alpine's own repository, matching docker/dev and CI. dompdf
 # renders the PDFs with nothing beyond the gd extension; qpdf merges the
 # persuasive invoice PDFs into one bundle (GenerateMassPersuasiveInvoiceDocuments).
 RUN apk add --no-cache \
-    'nodejs~24' \
+    'nodejs~26' \
     npm \
     supervisor \
     mariadb-client \

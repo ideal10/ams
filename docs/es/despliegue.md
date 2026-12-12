@@ -24,7 +24,7 @@ multi-etapa produce ambas imágenes:
 2. **vendor**: `composer install --no-dev` y autoloader optimizado.
 3. Target **schedule**: solo código fuente y `vendor/`, sin Node, y con el
    health check de la imagen base desactivado (allí no corre servidor web).
-4. Target **app**: código fuente, `vendor/`, supervisord, y Node 24 del
+4. Target **app**: código fuente, `vendor/`, supervisord, y Node 26 del
    repositorio de Alpine con `npm ci` para el build de arranque. Los PDFs los
    genera dompdf, que solo necesita la extensión `gd`, así que la imagen no
    lleva navegador. El único binario de PDF es `qpdf`, que une los PDFs de
