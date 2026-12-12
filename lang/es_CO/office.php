@@ -234,6 +234,11 @@ return [
             'financiero_voucher' => 'Envío del comprobante a Financiero',
         ],
 
+        // Links shown in the error toast next to a failure the linked page fixes.
+        'flash_actions' => [
+            'interest_rates' => 'Ir a tasas de interés',
+        ],
+
         'property_tax_rate_setting_type' => [
             'property' => 'Predial',
             'fire_department' => 'Bomberil',

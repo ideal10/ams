@@ -525,6 +525,32 @@ class InvoiceControllerTest extends TenantTestCase
             ->get(route('office.treasury.properties.invoices.create', $property))
             ->assertRedirect(route('office.treasury.invoices.index'))
             ->assertSessionHas('office.error', __('exceptions.office.treasury.property_tax.no_pending_debt'))
+            ->assertSessionMissing('office.error_action')
             ->assertSessionHasNoErrors();
+    }
+
+    /**
+     * A missing interest rate is fixed on the interest rates page, so the
+     * error toast links there.
+     */
+    public function test_create_links_a_missing_interest_rate_error_to_the_interest_rates_page(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $exception = new PropertyTaxCalculationException('exceptions.office.treasury.no_applicable_interest_rate', ['month' => 2, 'year' => 2026]);
+        $this->mock(PropertyTaxCalculationService::class, fn ($mock) => $mock->shouldReceive('calculate')->andThrow($exception));
+
+        $this->actingAs($this->user, 'office')
+            ->from(route('office.treasury.invoices.index'))
+            ->get(route('office.treasury.properties.invoices.create', $property))
+            ->assertRedirect(route('office.treasury.invoices.index'))
+            ->assertSessionHas('office.error', __('exceptions.office.treasury.no_applicable_interest_rate', ['month' => 2, 'year' => 2026]))
+            ->assertSessionHas('office.error_action', [
+                'label' => 'Ir a tasas de interés',
+                'href' => route('office.treasury.interest_rates.index'),
+            ]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.invoices.index'))
+            ->assertInertia(fn ($page) => $page->where('flash.errorAction.href', route('office.treasury.interest_rates.index')));
     }
 }

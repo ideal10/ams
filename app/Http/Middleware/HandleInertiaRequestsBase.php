@@ -41,6 +41,8 @@ class HandleInertiaRequestsBase extends Middleware
         return array_merge(parent::share($request), [
             'flash' => [
                 'error' => fn () => $request->session()->get("{$p}error"),
+                // Optional link next to the error, to the page that fixes it: {label, href}.
+                'errorAction' => fn () => $request->session()->get("{$p}error_action"),
                 'warning' => fn () => $request->session()->get("{$p}warning"),
                 'success' => fn () => $request->session()->get("{$p}success"),
                 'info' => fn () => $request->session()->get("{$p}info"),

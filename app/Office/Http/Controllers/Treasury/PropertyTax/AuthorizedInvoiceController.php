@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
@@ -20,6 +21,8 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class AuthorizedInvoiceController extends Controller
 {
+    use FlashesCalculationErrors;
+
     protected const INERTIA_PREFIX = 'treasury/properties/authorized-invoices';
 
     protected const ROUTE_PREFIX = 'office.treasury.properties.authorized_invoices';
@@ -88,7 +91,7 @@ class AuthorizedInvoiceController extends Controller
                 $validated['assessment_ids'] ?? null,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $authorizedInvoice]);

@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Treasury\PropertyTaxSettlementDocumentService;
@@ -18,6 +19,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ForgivenessController extends Controller
 {
+    use FlashesCalculationErrors;
+
     protected const INERTIA_PREFIX = 'treasury/properties/forgiveness';
 
     protected const ROUTE_PREFIX = 'office.treasury.properties.forgiveness';
@@ -77,7 +80,7 @@ class ForgivenessController extends Controller
                 $request->file('document'),
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $forgiveness]);
@@ -126,7 +129,7 @@ class ForgivenessController extends Controller
         try {
             $this->settlementService->restore($forgiveness);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return back();

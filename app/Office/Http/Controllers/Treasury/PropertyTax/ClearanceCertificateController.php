@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Office\Services\Financiero\Treasury\FinancieroCashReceipt;
@@ -20,6 +21,8 @@ use Throwable;
 
 class ClearanceCertificateController extends Controller
 {
+    use FlashesCalculationErrors;
+
     protected const INERTIA_PREFIX = 'treasury/properties/clearance-certificates';
 
     protected const ROUTE_PREFIX = 'office.treasury.properties.clearance_certificates';
@@ -61,7 +64,7 @@ class ClearanceCertificateController extends Controller
         try {
             $debt = $this->documentService->outstandingDebtForProperty($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
@@ -105,7 +108,7 @@ class ClearanceCertificateController extends Controller
                 $validated,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $certificate]);

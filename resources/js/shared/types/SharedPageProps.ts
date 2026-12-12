@@ -4,6 +4,8 @@ import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 export interface SharedPageProps extends PageProps {
     flash: {
         error?: string,
+        /** Link to the page that fixes the error, shown next to it. */
+        errorAction?: { label: string, href: string },
         warning?: string,
         success?: string,
         info?: string,

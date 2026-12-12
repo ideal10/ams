@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
@@ -21,6 +22,8 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class PersuasiveInvoiceController extends Controller
 {
+    use FlashesCalculationErrors;
+
     protected const INERTIA_PREFIX = 'treasury/properties/persuasive-invoices';
 
     protected const ROUTE_PREFIX = 'office.treasury.properties.persuasive_invoices';
@@ -87,7 +90,7 @@ class PersuasiveInvoiceController extends Controller
                 now: isset($validated['notice_date']) ? Carbon::parse($validated['notice_date']) : null,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $persuasiveInvoice]);

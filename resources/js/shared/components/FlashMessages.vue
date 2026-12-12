@@ -6,7 +6,7 @@ const flashMessages = useFlashMessages();
 </script>
 
 <template>
-    <Alert v-if="flashMessages.error" :message="flashMessages.error" type="danger" dismissable></Alert>
+    <Alert v-if="flashMessages.error" :message="flashMessages.error" :action="flashMessages.errorAction" type="danger" dismissable></Alert>
 
     <Alert v-if="flashMessages.warning" :message="flashMessages.warning" type="warning" dismissable></Alert>
 

@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
@@ -18,7 +19,7 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class AccountStatementController extends Controller
 {
-    use HasPropertyTaxLookups;
+    use FlashesCalculationErrors, HasPropertyTaxLookups;
 
     protected const INERTIA_PREFIX = 'treasury/properties/account-statements';
 
@@ -64,7 +65,7 @@ class AccountStatementController extends Controller
         try {
             $assessments = collect($this->taxService->calculate($property));
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
         $filter_record_year = $request->query('record_year');
 
@@ -106,7 +107,7 @@ class AccountStatementController extends Controller
         try {
             $account_statement = $this->documentService->generateAndPersistAccountStatementForProperty($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $account_statement]);

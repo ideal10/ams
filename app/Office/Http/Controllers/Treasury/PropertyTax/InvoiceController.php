@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\Property;
@@ -22,7 +23,7 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class InvoiceController extends Controller
 {
-    use HasPropertyTaxLookups;
+    use FlashesCalculationErrors, HasPropertyTaxLookups;
 
     protected const INERTIA_PREFIX = 'treasury/properties/invoices';
 
@@ -66,7 +67,7 @@ class InvoiceController extends Controller
         try {
             $assessments = collect($this->taxService->calculate($property));
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
         $filter_record_year = $request->query('record_year');
 
@@ -118,7 +119,7 @@ class InvoiceController extends Controller
         } catch (PropertyTaxPendingInvoiceOverlapException $e) {
             return back()->with('office.error', $e->getMessage());
         } catch (PropertyTaxCalculationException $e) {
-            return back()->with('office.error', $e->getMessage());
+            return $this->backWithCalculationError($e);
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $invoice]);
