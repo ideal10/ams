@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { UiDetails, UiInput, UiPanel, UiTabs } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -16,8 +16,6 @@ import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
 import propertyInvoicesRoutes from '@/routes/office/treasury/properties/invoices';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { assessments, property, lookups } = defineProps<{
     assessments: PropertyTaxAssessment[];
@@ -37,7 +35,6 @@ const form = useForm({
 
 <template>
     <Layout title="Generar Factura Predial">
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.invoices.create" :create-href="propertyInvoicesRoutes.create(property.id!).url" :back-href="propertyInvoicesRoutes.index(property.id!).url" enable-submit @submit="form.post(store(property).url)"></ActionButtons>
         </template>

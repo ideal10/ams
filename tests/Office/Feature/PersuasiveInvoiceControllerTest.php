@@ -96,7 +96,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
                 'years' => [2099],
             ]);
 
-        $response->assertSessionHasErrors('error');
+        $response->assertSessionHas('office.error');
         $this->assertSame(0, PersuasiveInvoice::count());
     }
 
@@ -219,7 +219,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
                 'years' => [2026],
             ]);
 
-        $response->assertSessionHasErrors(['error' => __('exceptions.office.treasury.property_tax.notice_years_already_invoiced', ['years' => '2026', 'consecutive' => '7'])]);
+        $response->assertSessionHas('office.error', __('exceptions.office.treasury.property_tax.notice_years_already_invoiced', ['years' => '2026', 'consecutive' => '7']));
         $this->assertSame(1, PersuasiveInvoice::count());
     }
 
@@ -232,7 +232,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
                 'years' => [2026],
             ]);
 
-        $response->assertSessionHasErrors('error');
+        $response->assertSessionHas('office.error');
         $this->assertSame(1, PersuasiveInvoice::count());
     }
 

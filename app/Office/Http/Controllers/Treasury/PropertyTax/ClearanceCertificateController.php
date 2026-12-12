@@ -61,7 +61,7 @@ class ClearanceCertificateController extends Controller
         try {
             $debt = $this->documentService->outstandingDebtForProperty($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
@@ -105,7 +105,7 @@ class ClearanceCertificateController extends Controller
                 $validated,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $certificate]);

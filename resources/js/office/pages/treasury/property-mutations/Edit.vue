@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, usePage } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -15,7 +15,6 @@ const props = defineProps<PropertyMutationFormOptions & {
     lines: PropertyMutationLine[];
 }>();
 
-const page = usePage<{ errors: Record<string, string> }>();
 
 // Files cannot be sent with PUT, so the update is a POST spoofing the method.
 const form = useForm({
@@ -36,7 +35,6 @@ const form = useForm({
             Guardar cambios descarta la validación anterior; vuelva a validar antes de aplicar.
         </UiAlert>
 
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <ErrorAlert v-if="form.errors.lines" :key="form.errors.lines" :message="form.errors.lines"></ErrorAlert>
 
         <FormSection>

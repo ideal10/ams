@@ -136,7 +136,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertSame(0, ClearanceCertificate::count());
     }
@@ -171,7 +171,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertSame(0, ClearanceCertificate::count());
     }

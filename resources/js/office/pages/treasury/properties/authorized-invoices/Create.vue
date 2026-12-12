@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useForm, usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { useForm } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { UiAlert, UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -9,8 +8,6 @@ import { formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, accountStatements } = defineProps<{
     property: Property;
@@ -36,7 +33,6 @@ function selectStatement(statement: PropertyTaxAccountStatement) {
 
 <template>
     <Layout title="Generar Factura Autorizada">
-        <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
         <UiAlert tone="info" message="Selecciona el estado de cuenta a partir del cual se generará la factura autorizada."></UiAlert>
 
         <UiTable

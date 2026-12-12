@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -15,8 +14,6 @@ import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
 import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, accountStatements } = defineProps<{
     property: Property;
@@ -83,7 +80,6 @@ const totalsMatch = computed(() => installmentsMatchTotal(form.installments, req
 
 <template>
     <FormPage create-route="office.treasury.properties.agreements.create" :create-href="propertyAgreementsRoutes.create(property.id!).url" :back-href="propertyAgreementsRoutes.index(property.id!).url" :layout="PropertyTax" title="Crear Acuerdo de Pago" :form="form" @submit="form.post(store(property).url)">
-        <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <template v-if="!selectedStatement">
             <UiAlert tone="info" message="Selecciona el estado de cuenta a partir del cual se creará el acuerdo de pago."></UiAlert>

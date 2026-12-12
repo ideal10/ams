@@ -3,6 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\InterestRate;
@@ -10,6 +11,7 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Office\Models\OfficeUserFactory;
@@ -276,7 +278,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.invoices.annul', [$property->id, $invoice->id]))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertFalse($invoice->fresh()->isAnnulled());
     }
@@ -289,7 +291,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->delete(route('office.treasury.properties.invoices.destroy', [$property->id, $invoice->id]))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertModelExists($invoice);
     }
@@ -315,7 +317,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.invoices.annul', [$property->id, $inProgress->id]))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
         $this->assertFalse($inProgress->fresh()->isAnnulled());
 
         $this->actingAs($this->user, 'office')
@@ -446,7 +448,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post($url, ['years' => [2026]])
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertSame(1, Invoice::count());
     }
@@ -505,5 +507,24 @@ class InvoiceControllerTest extends TenantTestCase
             ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
             ->where('assessments.1.fiscal_year', fn ($year) => (int) $year === 2025)
         );
+    }
+
+    /**
+     * The property picker on the global listing opens the create page; when
+     * the debt cannot be calculated, staff land back on the listing with the
+     * reason flashed for the layout's error toast.
+     */
+    public function test_create_flashes_the_calculation_error_back_to_the_listing(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $exception = new PropertyTaxCalculationException('exceptions.office.treasury.property_tax.no_pending_debt');
+        $this->mock(PropertyTaxCalculationService::class, fn ($mock) => $mock->shouldReceive('calculate')->andThrow($exception));
+
+        $this->actingAs($this->user, 'office')
+            ->from(route('office.treasury.invoices.index'))
+            ->get(route('office.treasury.properties.invoices.create', $property))
+            ->assertRedirect(route('office.treasury.invoices.index'))
+            ->assertSessionHas('office.error', __('exceptions.office.treasury.property_tax.no_pending_debt'))
+            ->assertSessionHasNoErrors();
     }
 }

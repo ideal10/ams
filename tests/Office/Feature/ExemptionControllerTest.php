@@ -159,7 +159,7 @@ class ExemptionControllerTest extends TenantTestCase
     {
         $this->store(['years' => [2025]]);
 
-        $this->store(['years' => [2025, 2026], 'kind' => ExemptionKind::EXEMPTION->value])->assertSessionHasErrors('error');
+        $this->store(['years' => [2025, 2026], 'kind' => ExemptionKind::EXEMPTION->value])->assertSessionHas('office.error');
 
         $this->assertSame(1, Exemption::count());
     }

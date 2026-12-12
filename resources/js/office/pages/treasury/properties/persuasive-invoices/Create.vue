@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { useForm } from '@inertiajs/vue3';
 import { UiAlert, UiCheckbox, UiPanel, UiStat, UiTable, type UiColumn } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
@@ -13,8 +12,6 @@ import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTa
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 import propertyPersuasiveInvoicesRoutes from '@/routes/office/treasury/properties/persuasive_invoices';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, assessments, invoiced_years } = defineProps<{
     property: Property;
@@ -71,7 +68,6 @@ function formatSelectedTotal(value: number): string {
         :form="form"
         @submit="form.post(store(property).url)"
     >
-        <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <UiAlert tone="info">
             <strong>Generar factura persuasiva para el predio {{ property.cadastral_code }}</strong>

@@ -191,7 +191,7 @@ class PropertyMutationControllerTest extends TenantTestCase
                 ->where('lines.0.before.record.paid_at', '2026-01-10'));
 
         $as->post(route('office.treasury.property_mutations.apply', $mutation), ['acknowledge_warnings' => false])
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
         $this->assertSame(PropertyMutationStatus::DRAFT, $mutation->refresh()->status);
 
         $as->post(route('office.treasury.property_mutations.apply', $mutation), ['acknowledge_warnings' => true])
@@ -221,9 +221,9 @@ class PropertyMutationControllerTest extends TenantTestCase
         $as->get(route('office.treasury.property_mutations.edit', $mutation))
             ->assertRedirect(route('office.treasury.property_mutations.show', $mutation));
         $as->delete(route('office.treasury.property_mutations.destroy', $mutation))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
         $as->post(route('office.treasury.property_mutations.validate', $mutation))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
         $this->assertNotSoftDeleted($mutation);
     }
 

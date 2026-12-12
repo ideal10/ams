@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, usePage } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -12,7 +12,6 @@ import propertyMutationsRoutes from '@/routes/office/treasury/property_mutations
 
 const options = defineProps<PropertyMutationFormOptions>();
 
-const page = usePage<{ errors: Record<string, string> }>();
 
 const form = useForm({
     document: null as File | null,
@@ -34,7 +33,6 @@ const form = useForm({
             Al guardar se crea un <strong>borrador</strong>: nada cambia hasta validarlo y aplicarlo.
         </UiAlert>
 
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <ErrorAlert v-if="form.errors.lines" :key="form.errors.lines" :message="form.errors.lines"></ErrorAlert>
 
         <FormSection>

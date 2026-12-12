@@ -39,7 +39,7 @@ class AssessmentController extends Controller
         try {
             $assessments = $this->taxService->calculate($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return Inertia::render(static::INERTIA_PREFIX.'/Index', [

@@ -66,7 +66,7 @@ class InvoiceController extends Controller
         try {
             $assessments = collect($this->taxService->calculate($property));
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
         $filter_record_year = $request->query('record_year');
 
@@ -116,9 +116,9 @@ class InvoiceController extends Controller
                 filter_years: array_map('intval', $validated['years']),
             );
         } catch (PropertyTaxPendingInvoiceOverlapException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $invoice]);
@@ -178,7 +178,7 @@ class InvoiceController extends Controller
         try {
             $invoice->annul();
         } catch (DocumentAnnulmentException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
@@ -200,7 +200,7 @@ class InvoiceController extends Controller
         try {
             $invoice->assertCanBeAnnulled();
         } catch (DocumentAnnulmentException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         $invoice->delete();

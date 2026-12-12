@@ -64,7 +64,7 @@ class AccountStatementController extends Controller
         try {
             $assessments = collect($this->taxService->calculate($property));
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
         $filter_record_year = $request->query('record_year');
 
@@ -106,7 +106,7 @@ class AccountStatementController extends Controller
         try {
             $account_statement = $this->documentService->generateAndPersistAccountStatementForProperty($property);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $account_statement]);

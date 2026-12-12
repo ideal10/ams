@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Link, useForm, usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { Link, useForm } from '@inertiajs/vue3';
 import { UiAlert } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
@@ -12,8 +11,6 @@ import { create as createInvoice } from '@/actions/App/Office/Http/Controllers/T
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import type { Property } from '@/office/types/treasury/Property';
 import propertyClearanceCertificatesRoutes from '@/routes/office/treasury/properties/clearance_certificates';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property } = defineProps<{
     property: Property;
@@ -31,7 +28,6 @@ const form = useForm({
 
 <template>
     <FormPage create-route="office.treasury.properties.clearance_certificates.create" :create-href="propertyClearanceCertificatesRoutes.create(property.id!).url" :back-href="propertyClearanceCertificatesRoutes.index(property.id!).url" :layout="PropertyTax" title="Generar Paz y Salvo" :form="form" :submit-disabled="has_debt || !has_current_vigencia" @submit="form.post(store(property).url)">
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <UiAlert tone="info">
             <strong>Generar paz y salvo para el predio {{ property.cadastral_code }}</strong>
         </UiAlert>

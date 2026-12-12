@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
-import { usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import AnnulAction from '@/office/components/actions/AnnulAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
@@ -16,8 +14,6 @@ import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import invoicesRoutes from '@/routes/office/treasury/invoices';
 import propertyInvoicesRoutes from '@/routes/office/treasury/properties/invoices';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, owners, invoice, lookups } = defineProps<{
     property: Property;
@@ -48,7 +44,6 @@ const propertyDetails = [
 
 <template>
     <Layout title="Factura Predial">
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.invoices.create" :create-href="propertyInvoicesRoutes.create(property.id!).url" :back-href="propertyInvoicesRoutes.index(property.id!).url" :search-href="invoicesRoutes.index().url">
                 <ActionBarLink external :href="download({ property, invoice }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>

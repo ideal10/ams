@@ -2,8 +2,7 @@
 import ActionBarButton from '@/shared/components/ActionBarButton.vue';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { computed, ref } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { router } from '@inertiajs/vue3';
 import { UiAlert, UiBadge, UiCheckbox, UiDetails, UiPanel, UiTable } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -20,8 +19,6 @@ import {
     type PropertyMutationShowLine,
 } from '@/office/types/treasury/PropertyMutation';
 import propertyMutationsRoutes from '@/routes/office/treasury/property_mutations';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const props = defineProps<{
     mutation: PropertyMutation;
@@ -129,7 +126,6 @@ function ownersText(owners: { order: number; name: string; identification_number
 
 <template>
     <Layout :title="`Mutación Predial #${mutation.consecutive}`">
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <template #actions>
             <ActionButtons
                 create-route="office.treasury.property_mutations.create" :create-href="propertyMutationsRoutes.create().url"

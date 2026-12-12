@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { computed } from 'vue';
-import { usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -15,8 +13,6 @@ import type { Property } from '@/office/types/treasury/Property';
 import { exemptionKindLabels, type PropertyTaxExemption } from '@/office/types/treasury/PropertyTaxExemption';
 import exemptionsRoutes from '@/routes/office/treasury/exemptions';
 import propertyExemptionsRoutes from '@/routes/office/treasury/properties/exemptions';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, exemption } = defineProps<{
     property: Property;
@@ -38,7 +34,6 @@ const details = computed(() => [
 
 <template>
     <Layout :title="exemptionKindLabels[exemption.kind]">
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.exemptions.create" :create-href="propertyExemptionsRoutes.create(property.id!).url" :back-href="propertyExemptionsRoutes.index(property.id!).url" :search-href="exemptionsRoutes.index().url">
                 <ActionBarLink external :href="download({ property, exemption }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>

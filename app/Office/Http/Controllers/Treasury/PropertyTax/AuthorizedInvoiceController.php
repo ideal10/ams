@@ -88,7 +88,7 @@ class AuthorizedInvoiceController extends Controller
                 $validated['assessment_ids'] ?? null,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $authorizedInvoice]);
@@ -109,7 +109,7 @@ class AuthorizedInvoiceController extends Controller
         try {
             $authorizedInvoice->annul();
         } catch (DocumentAnnulmentException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         SyncPropertyTaxLiquidation::dispatch($authorizedInvoice->consecutive)->afterCommit();

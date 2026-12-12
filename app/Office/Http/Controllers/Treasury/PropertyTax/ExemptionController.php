@@ -94,7 +94,7 @@ class ExemptionController extends Controller
                 $request->file('document'),
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $exemption]);
@@ -143,7 +143,7 @@ class ExemptionController extends Controller
         try {
             $this->settlementService->restore($exemption);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return back();

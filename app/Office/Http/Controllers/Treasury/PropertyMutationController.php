@@ -21,6 +21,7 @@ use App\Office\Services\Treasury\PropertyMutation\PropertyMutationDraftService;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationLookup;
 use App\Office\Services\Treasury\PropertyMutation\PropertyMutationValidator;
 use App\Office\Support\Money\MoneyFactory;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,6 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 class PropertyMutationController extends Controller
 {
@@ -134,7 +134,7 @@ class PropertyMutationController extends Controller
     {
         if (! $mutation->isDraft()) {
             return to_route(static::ROUTE_PREFIX.'.show', $mutation)
-                ->withErrors(['error' => __('exceptions.office.treasury.property_mutation.not_draft')]);
+                ->with('office.error', __('exceptions.office.treasury.property_mutation.not_draft'));
         }
 
         $mutation->load('lines.owners');
@@ -151,7 +151,7 @@ class PropertyMutationController extends Controller
         try {
             $this->draftService->update($mutation, $request->validated('lines'), $request->file('document'));
         } catch (PropertyMutationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return to_route(static::ROUTE_PREFIX.'.show', $mutation)
@@ -163,7 +163,7 @@ class PropertyMutationController extends Controller
         try {
             $this->draftService->discard($mutation);
         } catch (PropertyMutationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return to_route(static::ROUTE_PREFIX.'.index')
@@ -173,7 +173,7 @@ class PropertyMutationController extends Controller
     public function validateDraft(PropertyMutation $mutation): RedirectResponse
     {
         if (! $mutation->isDraft()) {
-            return back()->withErrors(['error' => __('exceptions.office.treasury.property_mutation.not_draft')]);
+            return back()->with('office.error', __('exceptions.office.treasury.property_mutation.not_draft'));
         }
 
         $validation = $this->validator->validateAndStore($mutation);
@@ -201,7 +201,7 @@ class PropertyMutationController extends Controller
                 $this->validator->validateAndStore($mutation);
             }
 
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return back()->with('office.success', "Mutación #{$mutation->consecutive} aplicada.");
@@ -212,7 +212,7 @@ class PropertyMutationController extends Controller
         try {
             $this->annuller->annul($mutation, $request->user('office'));
         } catch (PropertyMutationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return back()->with('office.success', "Mutación #{$mutation->consecutive} anulada; los registros anteriores fueron restaurados.");

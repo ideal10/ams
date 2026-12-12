@@ -74,7 +74,7 @@ class AgreementPaymentController extends Controller
     public function reverse(Property $property, Agreement $agreement, AgreementPayment $payment): RedirectResponse
     {
         if ($payment->hasLaterActivePayment()) {
-            return back()->withErrors(['error' => __('exceptions.office.treasury.property_tax.reverse_latest_agreement_payment_first')]);
+            return back()->with('office.error', __('exceptions.office.treasury.property_tax.reverse_latest_agreement_payment_first'));
         }
 
         $payment->reverse();

@@ -146,7 +146,7 @@ class ForgivenessControllerTest extends TenantTestCase
 
     public function test_a_year_short_of_the_five_year_term_cannot_be_forgiven(): void
     {
-        $this->store(['years' => [2019, 2026]])->assertSessionHasErrors('error');
+        $this->store(['years' => [2019, 2026]])->assertSessionHas('office.error');
 
         $this->assertSame(0, Forgiveness::count());
         $this->assertSame(0, Assessment::count(), 'a refused forgiveness persists nothing');
@@ -157,7 +157,7 @@ class ForgivenessControllerTest extends TenantTestCase
     {
         $this->property->records()->inYear(2018)->first()->update(['paid_at' => now()]);
 
-        $this->store()->assertSessionHasErrors('error');
+        $this->store()->assertSessionHas('office.error');
 
         $this->assertSame(0, Forgiveness::count());
     }
@@ -255,7 +255,7 @@ class ForgivenessControllerTest extends TenantTestCase
         $this->actingAs($this->user, 'office')->post(route('office.treasury.properties.forgiveness.annul', [$this->property, $forgiveness]));
         $this->property->records()->inYear(2019)->first()->update(['paid_at' => now()]);
 
-        $this->actingAs($this->user, 'office')->post(route('office.treasury.properties.forgiveness.restore', [$this->property, $forgiveness]))->assertSessionHasErrors('error');
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.properties.forgiveness.restore', [$this->property, $forgiveness]))->assertSessionHas('office.error');
 
         $this->assertTrue($forgiveness->fresh()->isAnnulled());
     }

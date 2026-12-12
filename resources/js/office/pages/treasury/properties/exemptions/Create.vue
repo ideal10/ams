@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, usePage } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { UiAlert, UiFileInput } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
@@ -13,8 +13,6 @@ import type { Property } from '@/office/types/treasury/Property';
 import type { OutstandingYear } from '@/office/types/treasury/OutstandingYear';
 import type { PropertyTaxExemptionKind } from '@/office/types/treasury/PropertyTaxExemption';
 import propertyExemptionsRoutes from '@/routes/office/treasury/properties/exemptions';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, kinds } = defineProps<{
     property: Property;
@@ -39,7 +37,6 @@ const form = useForm({
         :submit-disabled="form.years.length === 0"
         @submit="form.post(store(property).url)"
     >
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <UiAlert tone="info">
             <strong>Exoneración o exento de impuesto predial para el predio {{ property.cadastral_code }}</strong>
             <p class="text-note">

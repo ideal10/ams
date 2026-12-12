@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -14,8 +13,6 @@ import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAg
 import type { PropertyTaxAgreementInstallment } from '@/office/types/treasury/PropertyTaxAgreementInstallment';
 import agreementPaymentsRoutes from '@/routes/office/treasury/properties/agreements/payments';
 import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 type BankAccount = { account: string; number: string | null; bank_name: string | null; type: string | null };
 
@@ -71,7 +68,6 @@ function submit() {
 
 <template>
     <FormPage create-route="office.treasury.properties.agreements.payments.create" :create-href="agreementPaymentsRoutes.create({ property: property.id!, agreement: agreement.id! }).url" :back-href="propertyAgreementsRoutes.show({ property: property.id!, agreement: agreement.id! }).url" :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
-        <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
         <FormSection title="Cuotas pendientes" :cols="1">
             <div v-for="(installment, index) in installments" :key="installment.id" class="flex items-center gap-gap">

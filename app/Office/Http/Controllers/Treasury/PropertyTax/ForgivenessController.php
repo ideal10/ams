@@ -77,7 +77,7 @@ class ForgivenessController extends Controller
                 $request->file('document'),
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $forgiveness]);
@@ -126,7 +126,7 @@ class ForgivenessController extends Controller
         try {
             $this->settlementService->restore($forgiveness);
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return back();

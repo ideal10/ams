@@ -130,7 +130,7 @@ class AgreementController extends Controller
                 $validated['assessment_ids'] ?? null,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $agreement]);

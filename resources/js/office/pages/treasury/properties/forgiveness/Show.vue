@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { computed } from 'vue';
-import { usePage } from '@inertiajs/vue3';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -15,8 +13,6 @@ import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxForgiveness } from '@/office/types/treasury/PropertyTaxForgiveness';
 import forgivenessRoutes from '@/routes/office/treasury/forgiveness';
 import propertyForgivenessRoutes from '@/routes/office/treasury/properties/forgiveness';
-
-const page = usePage<{ errors: Record<string, string> }>();
 
 const { property, forgiveness } = defineProps<{
     property: Property;
@@ -37,7 +33,6 @@ const details = computed(() => [
 
 <template>
     <Layout title="Prescripción">
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.forgiveness.create" :create-href="propertyForgivenessRoutes.create(property.id!).url" :back-href="propertyForgivenessRoutes.index(property.id!).url" :search-href="forgivenessRoutes.index().url">
                 <ActionBarLink external :href="download({ property, forgiveness }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>

@@ -237,7 +237,7 @@ class AgreementControllerTest extends TenantTestCase
                 ],
             ]);
 
-        $response->assertSessionHasErrors('error');
+        $response->assertSessionHas('office.error');
         $this->assertSame(0, Agreement::count());
     }
 
@@ -260,7 +260,7 @@ class AgreementControllerTest extends TenantTestCase
                 ],
             ]);
 
-        $response->assertSessionHasErrors('error');
+        $response->assertSessionHas('office.error');
         $this->assertSame(1, Agreement::count());
     }
 

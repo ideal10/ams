@@ -87,7 +87,7 @@ class PersuasiveInvoiceController extends Controller
                 now: isset($validated['notice_date']) ? Carbon::parse($validated['notice_date']) : null,
             );
         } catch (PropertyTaxCalculationException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return redirect()->route(static::ROUTE_PREFIX.'.show', [$property, $persuasiveInvoice]);
@@ -125,7 +125,7 @@ class PersuasiveInvoiceController extends Controller
         try {
             $persuasiveInvoice->annul();
         } catch (DocumentAnnulmentException $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('office.error', $e->getMessage());
         }
 
         return back();

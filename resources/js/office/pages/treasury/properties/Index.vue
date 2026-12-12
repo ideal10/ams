@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { UiAlert, UiEmpty, UiInput } from '@ideal10/stylebook';
+import { UiEmpty, UiInput } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -12,7 +12,6 @@ import type { Property } from '@/office/types/treasury/Property';
 
 defineProps<{
     properties: LengthAwarePaginator<Property>;
-    errors?: any;
 }>();
 
 const { state } = useTableState();
@@ -27,8 +26,6 @@ function open(property: Property) {
         <template #actions>
             <ActionButtons></ActionButtons>
         </template>
-
-        <UiAlert v-if="errors?.error" tone="danger" :message="errors.error" dismissible></UiAlert>
 
         <UiInput
             id="filter-search"

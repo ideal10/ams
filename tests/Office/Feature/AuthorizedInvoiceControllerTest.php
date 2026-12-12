@@ -228,7 +228,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ])
-            ->assertSessionHasErrors(['error' => __('exceptions.office.treasury.property_tax.pending_invoice_overlap', ['consecutive' => 5])]);
+            ->assertSessionHas('office.error', __('exceptions.office.treasury.property_tax.pending_invoice_overlap', ['consecutive' => 5]));
 
         $this->assertSame(0, AuthorizedInvoice::count());
     }
@@ -241,7 +241,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             ->post(route('office.treasury.properties.authorized_invoices.store', $this->property), [
                 'account_statement_id' => $this->accountStatement->id,
             ])
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertSame(1, AuthorizedInvoice::count());
     }
@@ -285,7 +285,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.annul', [$this->property, $invoice]))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertNull($invoice->fresh()->annulled_at);
     }

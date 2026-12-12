@@ -236,7 +236,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.agreements.payments.reverse', [$this->property, $this->agreement, $first]))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
         $this->assertNull($first->fresh()->reversed_at);
 
         $this->actingAs($this->user, 'office')

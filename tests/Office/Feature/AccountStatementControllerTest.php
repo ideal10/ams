@@ -2,11 +2,13 @@
 
 namespace Tests\Office\Feature;
 
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
@@ -325,5 +327,24 @@ class AccountStatementControllerTest extends TenantTestCase
             ->where('assessments.0.fiscal_year', fn ($year) => (int) $year === 2026)
             ->where('assessments.1.fiscal_year', fn ($year) => (int) $year === 2025)
         );
+    }
+
+    /**
+     * The property picker on the global listing opens the create page; when
+     * the debt cannot be calculated, staff land back on the listing with the
+     * reason flashed for the layout's error toast.
+     */
+    public function test_create_flashes_the_calculation_error_back_to_the_listing(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $exception = new PropertyTaxCalculationException('exceptions.office.treasury.property_tax.no_pending_debt');
+        $this->mock(PropertyTaxCalculationService::class, fn ($mock) => $mock->shouldReceive('calculate')->andThrow($exception));
+
+        $this->actingAs($this->user, 'office')
+            ->from(route('office.treasury.account_statements.index'))
+            ->get(route('office.treasury.properties.account_statements.create', $property))
+            ->assertRedirect(route('office.treasury.account_statements.index'))
+            ->assertSessionHas('office.error', __('exceptions.office.treasury.property_tax.no_pending_debt'))
+            ->assertSessionHasNoErrors();
     }
 }
