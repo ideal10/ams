@@ -229,6 +229,12 @@ the guard for the Bootstrap to Tailwind conversion.
   Like `site.spec.ts`, the ideal-10 comparisons skip under `--update-snapshots`.
 - Re-run the prepare recipes before each comparison: signing in writes audit
   rows, so the audit pages only match on a freshly seeded database.
+- `office-property-picker.spec.ts` (desktop project only) opens the property
+  picker from the invoice and account statement listings, checks that the
+  dialog is wider than tall and fits 1366×768 and 1920×1080, and that picking a
+  property opens its create page. It needs only the "private sign-in" setup:
+  `tests/Visual/run.sh --project=setup --grep "private sign-in"`, then
+  `tests/Visual/run.sh --no-deps --project=desktop office-property-picker.spec.ts`.
 - Not covered yet: screens that need Financiero or legacy data (payroll sheet
   creation) or debug mode (calculation debug), and records that have no factory
   (invoices, agreements, assessments), which show their empty states.

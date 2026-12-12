@@ -1,16 +1,43 @@
-# Handoff: ideal-10.com merge (as of 2026-12-11)
+# Handoff: ideal-10.com merge (as of 2026-12-12)
 
 Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches; its decisions log has the 2026-12-10 decisions) and then `docs/plans/ideal10-site-merge.md` (status table at the top, then "Restack on the implemented tenant-settings" and "2026-12-10 decisions"). This note is what a new session needs to continue. Phases 0-5, both restacks and the 2026-12-10 decisions are done and pushed. Phase 5 (the new Admin on ideal-10.com `e5b6208`) was finished on 2026-12-11; its deviations are in the plan's "Phase 5 outcome". Next is Phase 6. Work through subagents, one per worktree.
 
-## State of the stack (2026-12-11)
+## State of the stack (2026-12-12)
 | Branch | State | Remote |
 |---|---|---|
 | `feature/entity-portals` | Implemented (pushed 2026-12-11), rebased onto `main` (`27cd374`) on 2026-12-10: Office/Counter rename, `app/Admin` flattened into `app/`, central `entities`/`entity_levels`, morph aliases, Pennant office modules, `migrate:dfu` retired. Owns `docs/plans/ideal10-ecosystem.md` | rewritten locally, not pushed |
 | `feature/tenant-settings` | Implemented (pushed 2026-12-11) (steps 2-8) plus the 2026-12-10 changes (logo/signature and payroll operator edited in Office, `tenants:copy-settings` copies every tenant). Step 9 cleanup is a later release; no PR yet. See `docs/plans/tenant-settings-handoff.md` | rewritten locally, not pushed |
-| `feature/ideal10-site-merge` | Phases 0-5, restack reconciliation (2026-12-06), restack on the implemented tenant-settings, the 2026-12-10 decisions and the Phase 5 Admin rewrite (2026-12-11) | pushed 2026-12-11 |
-| `feature/ideal10-oauth-sso` | Plans only; SSO plan rewritten for one central issuer (2026-12-10). Restacked on the Phase 5 tip of this branch on 2026-12-11 | pushed 2026-12-11 |
+| `feature/ideal10-site-merge` | Phases 0-5, restack reconciliation (2026-12-06), restack on the implemented tenant-settings, the 2026-12-10 decisions, the Phase 5 Admin rewrite (2026-12-11) and the 2026-12-12 session (property picker, flashed Office errors, Office Tailwind entry) | pushed 2026-12-12 |
+| `feature/ideal10-oauth-sso` | Plans only; SSO plan rewritten for one central issuer (2026-12-10). Restacked on this branch's tip on 2026-12-12 | pushed 2026-12-12 |
 
 SHAs change on every restack, so this note names commits by subject. Pushes of rewritten branches go bottom-up with `git push --force-with-lease=<branch>:<old remote sha>`, and only after asking the user. Backup branches (local, keep unless the user says otherwise): `backup/<branch>-pre-main-rebase` (tips before the 2026-12-10 rebase onto `main`), `backup/<branch>-pre-restack` (before the 2026-12-07 restack), `wip/site-merge-entity-wizard` (the wizard before it moved here).
+
+## What the 2026-12-12 session did
+Started from the remote stack after Joseph's force-pushed restack of 2026-12-11 (entity-portals gained the embed bridge, Wayfinder action-bar links, property descriptions on the global document lists and the financiero embed docs; this branch gained "feat(treasury): pick the property for new documents from a modal"). Local stack branches were reset to origin; the old local `backup/*` branches were deleted at the user's request.
+
+Commits on this branch (by subject):
+- "fix(office): flash non-field errors for the layout toast": every Office controller failure that belongs to no field (property tax calculation, overlapping pending invoice, invoice annulment, agreement payment reversal, property mutation state) is flashed as `office.error` instead of `withErrors(['error' => …])`, and the per-page `errors.error` alerts are gone. Root cause of the picker "not working" on create invoice / create account statement / the others: the create pages calculate the debt first, and on failure redirected back to a global listing that had no `errors.error` alert, so nothing showed. User rule: non-field errors are flashed for the layout's `FlashMessages` toast; `withErrors` is for field validation only.
+- "test(visual): cover the property picker dialog": `tests/Visual/office-property-picker.spec.ts` (7 tests, desktop project only). The picker itself is built on the stylebook where it is introduced (treasury-transaction-interim-log), so its four `private-property-picker-*` baselines must be captured again.
+- "docs: describe flashed Office errors and Tailwind in Office" (`docs/frontend-guide.md`, the plan's Phase 6).
+- "feat(treasury): link the missing interest rate error to the interest rates page": `FlashesCalculationErrors::backWithCalculationError()` (`app/Office/Http/Controllers/Treasury/PropertyTax/Concerns`) flashes `office.error` plus `office.error_action` (`{label, href}`) when the exception's translation key has a fixing page (today only `no_applicable_interest_rate` → `office.treasury.interest_rates.index`, label `office.treasury.flash_actions.interest_rates`). Shared as `flash.errorAction` by `HandleInertiaRequestsBase`; `Alert` renders it as an `alert-link` after the message. Add a key to `CALCULATION_ERROR_ACTIONS` to link another failure.
+- This handoff section, the status table and the testing notes ("docs: record the 2026-12-12 session and the stale Office baselines").
+
+Verification: the affected `tests/Office/Feature` controller tests pass (Invoice, AccountStatement, Agreement, AgreementPayment, AuthorizedInvoice, ClearanceCertificate, Exemption, Forgiveness, PersuasiveInvoice, PropertyMutation). `ForgivenessControllerTest::test_download_document_streams_the_uploaded_file` can end the PHP process when run after several other files ("Premature end of PHP process"); it passes alone. Full suite not run. `npm run build` passes; `vue-tsc` reports no errors in the touched files (the existing Office errors remain).
+
+### Stale Office baselines (refresh notes, not refreshed yet)
+`ams.spec.ts --grep private` on desktop (2026-12-12, freshly prepared visual DB): 58 passed, 12 failed, all from upstream changes the 2026-12-11 Bootstrap-era baselines ("test(visual): add Bootstrap-era baselines for Admin, Private and Public pages") predate. None come from the Office Tailwind entry (it ships no preflight, and the diffs are content, not styling):
+- **Action bar** (entity-portals "refactor(ui): generate the action bar and Nuevo links with Wayfinder instead of Ziggy" adds "Buscar"/"Nuevo" links): `private-treasury-property-show`, `private-treasury-property-{invoices,account-statements,agreements,exemptions,forgiveness,clearance-certificates,authorized-invoices}-index`, `private-treasury-property-invoices-create`.
+- **Global document lists** (entity-portals "feat(treasury): describe the property on the global document lists like invoices" changes the filters and empty state): `private-treasury-exemptions`, `private-treasury-forgiveness`.
+- **Document settings** (main's persuasive-invoice generation-mode select): `private-settings-document-settings` (already listed as pending in "Visual run" below).
+- Tablet and mobile were not run; expect the same pages, plus the persuasive-invoice pages listed below.
+
+To refresh, with the user's approval (the user decides; refreshed PNGs are committed deliberately, one commit per cause):
+1. `set -a; . ./.env.visual; set +a; npm run build`, then `tests/Visual/prepare.sh`, then `tests/Visual/serve.sh` in the background.
+2. `tests/Visual/run.sh --project=setup --grep-invert "ideal-10"` (the ideal-10 sign-ins need the :8124 server).
+3. Per viewport: `tests/Visual/run.sh --no-deps --project=<desktop|tablet|mobile> ams.spec.ts --grep "<page names>" --update-snapshots` with only the pages above, rerunning `prepare.sh` before each viewport. Review every diff image in `tests/Visual/.results` first.
+4. Rebuild with the normal `.env` afterwards (`npm run build`), since the visual build bakes the visual hosts.
+
+Notes for this machine: artisan (and therefore `npm run build`, through the Wayfinder plugin) hangs when the Sail containers are down, because the `.env` DB host does not resolve; prefix `DB_HOST=127.0.0.1 REDIS_HOST=127.0.0.1` (fails fast) or start the containers (`docker compose start mariadb valkey` in the main checkout).
 
 ## What the 2026-12-10 session did
 Restack: `git rebase --onto <tenant-settings tip> <old plan-only tip> feature/ideal10-site-merge`. Only `app/Providers/AppServiceProvider.php` conflicted (imports and Site morph aliases), resolved on tenant-settings' import order without re-sorting. Follow-up commits:
@@ -69,6 +96,7 @@ Done in one session, about 42 commits after "docs(plans): rewrite Phase 5 for id
 Visual: `tests/Visual/admin.spec.ts` compares the Admin with the `ideal10-*` baselines (run it after `just visual-prepare` with the AMS server on :8123; run the "admin sign-in" setup twice for the audit page). Known diffs are listed in the plan.
 
 ## Next session: first steps
+0. Refresh the stale Office baselines listed in "Stale Office baselines" once the user approves.
 1. Phase 6 (Office + Counter from Bootstrap to Tailwind), guarded by the visual suite. Delete the dead `pages_`/`components_` folders with approval.
 2. Optional: visual baselines for the wizard steps and the payment-setting edit page; a nav link to `/entidades` if the user wants one (it changes every Site baseline).
 3. Roadmap edits belong on `feature/entity-portals` only (`docs/plans/ideal10-ecosystem.md`): its landing-order row for site-merge still says "5-7 planned" and does not mention the R2 restack.

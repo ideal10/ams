@@ -1,6 +1,6 @@
 # Plan: Fold ideal-10.com into AMS (new Admin panel + marketing site on the central domain)
 
-## Status (2026-12-11)
+## Status (2026-12-12)
 
 | Phase | State | Commits |
 |---|---|---|
@@ -12,7 +12,8 @@
 | R Restack | Done 2026-12-06; visual suite verified 2026-12-07 (`ams.spec.ts` 255/255 on three viewports, `site.spec.ts` 24/24, 24 AMS baselines refreshed in `805743b7`; `ideal10.spec.ts` not run): rebased onto the implemented entity-portals; `entities` unified, Site models aliased, importer merges by slug, Welcome deleted, specs use `/office` | `git log --grep` "merge the site directory entities", "follow the Office rename", "delete the unrouted Welcome" |
 | R2 Restack on tenant-settings | Done 2026-12-10 (local, not pushed): rebased onto the implemented tenant-settings (incl. its 2026-12-10 changes); the wizard keeps only the subdomain, `VisualSeeder` seeds `entity_settings`; then the 2026-12-10 user decisions (see "2026-12-10 decisions" below). `tests/Site` and `tests/Admin` green (after "fix(site): end tenancy before rendering the Site 404 page"); visual suite run, Admin tenant baselines refreshed, Office document-settings/persuasive-invoice/administration diffs from lower branches await the user (handoff note) | `git log --grep` "ask the creation wizard only", "letterhead into its entity settings", "one subdomain", "Site directory lists", "only when they run Financiero", "links from the subdomain" |
 | 5 New Admin panel | Done 2026-12-11 (scope and deviations in "Phase 5 outcome" below): Admin rewritten on ideal-10.com `e5b6208`, roles matrix on the `admin` guard, contact messages, data policy, merged entity directory/form, AMS pages re-homed; `tests/Admin/Feature` green except the known order-dependent `AdminDomainsTest` apex case, `tests/Admin/Unit` and `tests/Site` green; `admin.spec.ts` matches the `ideal10-*` baselines except the listed diffs | `git log f2ca69d..` on this branch |
-| 6-7 | Not started | |
+| 6 Office/Counter to Tailwind | Started 2026-12-12: `tw:`-prefixed Office Tailwind entry, Office Tailwind modal, property picker restyled; Office non-field errors flashed for the layout toast (session notes and stale Office baselines in the handoff) | `git log --grep` "flash non-field errors", "tw:-prefixed Tailwind entry", "restyle the property picker", "missing interest rate error" |
+| 7 | Not started | |
 
 Deviations from the plan as originally written:
 - Phase 2: models are in `app/Site/Models` (log name `site_content`); route/icon-dependent helpers (`publicData`, `publicHref`) were left out and belong in Phase 4. `admin_users` only gained `locale` (no email column). The importer reads the legacy SQLite file via `--source-db`, keeps row ids, rewrites `/storage/componentes/` to `/storage/product-modules/`. Old `audit_logs` are not imported.

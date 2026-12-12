@@ -268,7 +268,11 @@ Rules:
   `FlashMessages` toast shows it on whatever page the redirect lands on. Never
   return it as `withErrors(['error' => …])`: a page without its own
   `errors.error` alert drops it silently. Keep `withErrors` for field
-  validation;
+  validation. When another page fixes the failure, also flash
+  `office.error_action` (`{label, href}`; shared as `flash.errorAction`) and
+  the toast links to it; property tax calculation failures go through
+  `FlashesCalculationErrors::backWithCalculationError()`, which does this for
+  a missing interest rate;
 - avoid duplicating backend enum labels manually when the backend can provide
   maps;
 - disable or indicate long-running actions when appropriate;
