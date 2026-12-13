@@ -59,7 +59,7 @@ domain code unless configuring that compatibility service.
 `compose.yaml` defines:
 
 - `laravel.test`: main AMS app container;
-- `financiero`: legacy/parallel app container for migration context;
+- `financiero` and `financiero-db`: optional (Compose profile `financiero`) Financiero app, built from `./financiero/docker/dev/Dockerfile` with the checked-out submodule bind-mounted (works for its `master` and `main` branches), plus its own MariaDB, for testing AMS↔Financiero interoperability;
 - `mariadb`: primary database service;
 - `valkey`: cache/Redis-compatible service;
 - `soketi`: local broadcasting service;
@@ -73,7 +73,35 @@ The main app maps:
 
 The legacy/parallel service maps:
 
-- `${FINANCIERO_APP_PORT:-8000}:80`.
+- `${FORWARD_FINANCIERO_PORT:-8000}:80` (app) and
+  `${FORWARD_FINANCIERO_DB_PORT:-3307}:3306` (its database).
+
+The Financiero services are off by default and are driven by interactive
+bash utilities in `docker/dev/bin/` (pure bash, no dependencies; every one
+accepts `--yes` to take all defaults non-interactively):
+
+| Command (`just` recipe) | What it does |
+|---|---|
+| `docker/dev/bin/menu` (`just menu`) | Pretty top-level menu over everything below |
+| `docker/dev/bin/setup` (`just setup`) | AMS first steps: `.env` defaults, composer, Sail, key, migrations, demo tenant, assets |
+| `docker/dev/bin/financiero` (`just fin-setup`) | Financiero env: pick `master` or `main`, ports/DB/xdebug, build, start, dependencies |
+| `docker/dev/bin/bridge` (`just bridge`) | Mints the tenant service token, runs Financiero's `ams-configure`, stores the inbound token in AMS, smoke-tests both directions |
+
+Both apps share the `sail` network. AMS reaches Financiero as
+`http://financiero` (`FINANCIERO_APP_HOST=financiero`, `FINANCIERO_APP_PORT=80`;
+the tenant subdomain is prefixed, hence the `demo.financiero` alias), and
+Financiero reaches AMS through the `demo.localhost` alias (`AMS_HOST=localhost`
+in `financiero/.env`). The published host ports are separate
+(`FORWARD_FINANCIERO_PORT`, `FORWARD_FINANCIERO_DB_PORT`) so they don't collide
+with those in-network values. Financiero's DB credentials come from
+`FINANCIERO_DB_DATABASE/USERNAME/PASSWORD` (defaults `financiero`/`financiero`/`secret`).
+
+For Financiero's production image (baked source, no bind mount) use
+`docker compose -f compose.yaml -f compose.financiero-deploy.yaml --profile financiero up -d --build`.
+
+Financiero's `main` branch still calls `/office/api/financiero` while AMS
+serves `/private/api/financiero`; the bridge check reports that mismatch
+instead of failing silently. Financiero's `master` matches AMS.
 
 ## Common Commands
 

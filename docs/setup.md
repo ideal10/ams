@@ -70,6 +70,10 @@ APP_DOMAIN=localhost
 The other database/cache variables will be handled by Sail's defaults — do not
 change `DB_HOST`, `REDIS_HOST`, etc. unless you know what you are doing.
 
+> Shortcut: `docker/dev/bin/setup` (or `just setup`, `docker/dev/bin/menu`)
+> runs steps 1–5 below interactively with sane defaults. See
+> `docs/local-development.md` for the Financiero utilities.
+
 ### 4. Start Sail
 
 ```bash
