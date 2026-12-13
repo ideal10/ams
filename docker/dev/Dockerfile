@@ -45,8 +45,7 @@ RUN curl -sLS https://getcomposer.org/installer \
 # Node.js
 RUN curl -fsSL "https://deb.nodesource.com/setup_$NODE_VERSION.x" | bash - \
     && apt-get update \
-    && apt-get install -y --no-install-recommends nodejs \
-    && corepack enable
+    && apt-get install -y --no-install-recommends nodejs
 
 # MySQL client + WeasyPrint + qpdf (merges persuasive invoice PDF bundles)
 RUN apt-get update && apt-get install -y --no-install-recommends \
