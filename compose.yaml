@@ -90,6 +90,70 @@ services:
                 - ping
             retries: 3
             timeout: 5s
+    financiero:
+        # Financiero's dev image with the checked-out submodule bind-mounted
+        # (works for both its master and main branches). For its production
+        # image add: -f compose.yaml -f compose.financiero-deploy.yaml
+        profiles:
+            - financiero
+        build:
+            context: ./financiero
+            dockerfile: docker/dev/Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP:-1000}'
+        image: ams/financiero-dev
+        ports:
+            - '${FORWARD_FINANCIERO_PORT:-8000}:80'
+        environment:
+            WWWUSER: '${WWWUSER:-1000}'
+            XDEBUG_MODE: '${FINANCIERO_XDEBUG_MODE:-off}'
+            XDEBUG_CLIENT_PORT: '${FINANCIERO_XDEBUG_CLIENT_PORT:-9003}'
+            TENANCY_ENABLED: '${FINANCIERO_TENANCY_ENABLED:-false}'
+            DB_HOST: financiero-db
+            DB_PORT: '3306'
+            DB_DATABASE: '${FINANCIERO_DB_DATABASE:-financiero}'
+            DB_USERNAME: '${FINANCIERO_DB_USERNAME:-financiero}'
+            DB_PASSWORD: '${FINANCIERO_DB_PASSWORD:-secret}'
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        volumes:
+            - './financiero:/var/www/html'
+        depends_on:
+            financiero-db:
+                condition: service_healthy
+        networks:
+            sail:
+                # AMS prefixes the tenant subdomain onto FINANCIERO_APP_HOST
+                # and Financiero reads the tenant from the Host header's
+                # first label, so the demo tenant needs its own name.
+                aliases:
+                    - demo.financiero
+    financiero-db:
+        profiles:
+            - financiero
+        image: 'mariadb:10.11'
+        # Legacy code relies on MySQL 5.x non-strict mode.
+        command: ['--sql-mode=NO_ENGINE_SUBSTITUTION']
+        ports:
+            - '${FORWARD_FINANCIERO_DB_PORT:-3307}:3306'
+        environment:
+            MARIADB_ROOT_PASSWORD: '${FINANCIERO_DB_PASSWORD:-secret}'
+            MARIADB_ROOT_HOST: '%'
+            MARIADB_DATABASE: '${FINANCIERO_DB_DATABASE:-financiero}'
+            MARIADB_USER: '${FINANCIERO_DB_USERNAME:-financiero}'
+            MARIADB_PASSWORD: '${FINANCIERO_DB_PASSWORD:-secret}'
+        volumes:
+            - 'sail-financiero-db:/var/lib/mysql'
+        networks:
+            - sail
+        healthcheck:
+            test:
+                - CMD
+                - healthcheck.sh
+                - '--connect'
+                - '--innodb_initialized'
+            retries: 3
+            timeout: 5s
 networks:
     sail:
         driver: bridge
@@ -97,6 +161,8 @@ volumes:
     sail-mariadb:
         driver: local
     sail-valkey:
+        driver: local
+    sail-financiero-db:
         driver: local
     sail-pgsql:
         driver: local

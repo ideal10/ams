@@ -1,0 +1,9 @@
+# Opt-in override: run Financiero from its production image (docker/deploy/Dockerfile,
+# source baked in, no bind mount) instead of the dev image.
+#   docker compose -f compose.yaml -f compose.financiero-deploy.yaml --profile financiero up -d --build
+services:
+    financiero:
+        build:
+            dockerfile: docker/deploy/Dockerfile
+        image: ams/financiero
+        volumes: !reset []
