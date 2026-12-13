@@ -18,9 +18,7 @@ down: sail-down fin-down
 
 # Tail logs from both stacks
 logs:
-    {{sail}} logs -f &
-    just -f financiero/justfile logs &
-    wait
+    docker compose --profile financiero logs -f
 
 # --- Sail (AMS) ---------------------------------------------------------
 
@@ -80,16 +78,34 @@ pint:
 tinker:
     {{sail}} tinker
 
-# --- Financiero submodule -----------------------------------------------
+# --- Interactive dev utilities (docker/dev/bin) ----------------------------
 
-# Start the Financiero dev docker stack
+# Pretty top-level menu for everything below
+menu:
+    docker/dev/bin/menu
+
+# AMS first-time setup wizard (.env, dependencies, Sail, migrations)
+setup *args:
+    docker/dev/bin/setup {{args}}
+
+# Wire and smoke-test the AMS <-> Financiero bridge
+bridge *args:
+    docker/dev/bin/bridge {{args}}
+
+# --- Financiero (optional compose profile, runs on the sail network) -----
+
+# Financiero environment wizard (master or main), e.g. `just fin-setup --yes`
+fin-setup *args:
+    docker/dev/bin/financiero {{args}}
+
+# Start the Financiero dev containers
 fin-up:
-    just -f financiero/justfile up
+    docker/dev/bin/financiero up
 
-# Stop the Financiero dev docker stack
+# Stop the Financiero dev containers
 fin-down:
-    just -f financiero/justfile down
+    docker/dev/bin/financiero down
 
 # Open a shell in the Financiero app container
 fin-shell:
-    just -f financiero/justfile shell
+    docker/dev/bin/financiero shell

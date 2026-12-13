@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Wire the AMS <-> Financiero bridge for a tenant and smoke-test both ways.
+#
+#   docker/dev/bin/bridge          interactive
+#   docker/dev/bin/bridge --yes    demo tenant, all defaults
+#   docker/dev/bin/bridge check    only run the two connectivity checks
+#
+# What it does:
+#   1. mints the tenant's Financiero service token in AMS
+#      (php artisan financiero:ensure-service-token) -> Financiero's AMS_TOKEN
+#   2. runs Financiero's ams-configure with it, which also generates the
+#      inbound AMS_INBOUND_TOKEN
+#   3. stores that inbound token on the tenant in AMS (financiero_api_token)
+#   4. checks Financiero -> AMS and AMS -> Financiero
+#
+# Needs both stacks up: docker/dev/bin/setup, then docker/dev/bin/financiero.
+
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+parse_common_args "$@"
+UI_STEP_TOTAL=5
+
+TENANT=''; APP_DOMAIN=''; SERVICE_TOKEN=''; INBOUND_TOKEN=''
+
+gather() {
+    APP_DOMAIN=$(env_get .env APP_DOMAIN); APP_DOMAIN=${APP_DOMAIN:-localhost}
+    ui_ask TENANT "Tenant domain (first label, as created in AMS)" "demo"
+    [ "$TENANT" = demo ] || ui_warn "only 'demo' has network aliases (demo.$APP_DOMAIN, demo.financiero); other tenants need hosts entries/aliases of your own."
+}
+
+preflight() {
+    require_docker
+    service_running laravel.test || ui_die "AMS is not running — docker/dev/bin/setup"
+    service_running financiero || ui_die "Financiero is not running — docker/dev/bin/financiero"
+    ui_ok "AMS and Financiero containers are up (financiero branch: $(fin_branch))"
+    [ -f financiero/ams-configure ] || ui_die "financiero/ams-configure not found in this checkout."
+}
+
+mint_token() {
+    local out
+    out=$(ams_artisan financiero:ensure-service-token "$TENANT" --scheme=http --host="$APP_DOMAIN" --port=80 2>&1) ||
+        { ui_err "$out"; ui_die "could not mint the token (does tenant '$TENANT' exist? docker/dev/bin/setup seeds 'demo')"; }
+    SERVICE_TOKEN=$(printf '%s\n' "$out" | sed -n 's/.*--token="\([^"]*\)".*/\1/p' | tail -n1)
+    [ -n "$SERVICE_TOKEN" ] || { ui_err "$out"; ui_die "no token in the command's output"; }
+    ui_ok "minted a fresh service token for '$TENANT' (older ones for this tenant are revoked)"
+}
+
+configure_financiero() {
+    fin_exec php ams-configure --scheme=http --host="$APP_DOMAIN" --port=80 --token="$SERVICE_TOKEN" >/dev/null
+    INBOUND_TOKEN=$(env_get financiero/.env AMS_INBOUND_TOKEN)
+    [ -n "$INBOUND_TOKEN" ] || ui_die "ams-configure did not leave an AMS_INBOUND_TOKEN in financiero/.env"
+    ui_ok "Financiero's .env now points at http://$TENANT.$APP_DOMAIN:80"
+}
+
+store_inbound_token() {
+    local out
+    out=$(dc exec -T -u sail -e T_DOMAIN="$TENANT" -e T_TOKEN="$INBOUND_TOKEN" laravel.test php artisan tinker --execute '
+        $t = App\Models\Tenant::whereRelation("domains", "domain", getenv("T_DOMAIN"))->first();
+        if (! $t) { echo "RESULT:no-tenant"; return; }
+        $t->financiero_api_token = getenv("T_TOKEN"); $t->save(); echo "RESULT:ok";' 2>&1) || true
+    case "$out" in
+        *RESULT:ok*) ui_ok "stored the inbound token on tenant '$TENANT' (financiero_api_token)" ;;
+        *RESULT:no-tenant*) ui_die "no tenant with domain '$TENANT' in AMS" ;;
+        *) ui_err "$out"; ui_die "could not store the token via tinker" ;;
+    esac
+}
+
+check_financiero_to_ams() {
+    local token code
+    token=$(env_get financiero/.env AMS_TOKEN)
+    code=$(fin_exec curl -s -o /dev/null -m 10 -w '%{http_code}' -H "Authorization: Bearer $token" -H 'Accept: application/json' \
+        "http://$TENANT.$APP_DOMAIN/private/api/financiero/health" || true)
+    if [ "$code" = 200 ]; then ui_ok "Financiero -> AMS   200 (/private/api/financiero/health)"; return 0; fi
+    ui_err "Financiero -> AMS   got '${code:-none}' from http://$TENANT.$APP_DOMAIN/private/api/financiero/health"
+    if [ "$(fin_branch)" = main ]; then
+        ui_warn "Financiero main still calls /office/api/financiero (ams/Helpers.php AMS_API_PATH) while AMS serves /private/api — that mismatch is on Financiero's side."
+    fi
+    return 1
+}
+
+check_ams_to_financiero() {
+    local out
+    out=$(dc exec -T -u sail -e T_DOMAIN="$TENANT" laravel.test php artisan tinker --execute '
+        try {
+            tenancy()->initialize(App\Models\Tenant::whereRelation("domains", "domain", getenv("T_DOMAIN"))->firstOrFail());
+            echo "RESULT:" . json_encode((new App\Private\Services\Financiero\FinancieroApiClient)->get("/health"));
+        } catch (Throwable $e) { echo "RESULT:error " . $e->getMessage(); }' 2>&1) || true
+    if [[ "$out" == *'RESULT:{'* && "$out" == *'"ok"'* ]]; then ui_ok "AMS -> Financiero   200 (FinancieroApiClient /health)"; return 0; fi
+    ui_err "AMS -> Financiero   $(printf '%s' "$out" | sed -n 's/.*RESULT:\(.*\)/\1/p' | head -c 300)"
+    return 1
+}
+
+run_checks() {
+    local bad=0
+    check_financiero_to_ams || bad=1
+    check_ams_to_financiero || bad=1
+    return $bad
+}
+
+action_wizard() {
+    ui_banner "AMS <-> Financiero bridge" "tenant token, inbound token, smoke tests"
+    ui_step "Checking both stacks"; preflight; gather
+    ui_step "Minting the service token in AMS"; mint_token
+    ui_step "Configuring Financiero (ams-configure)"; configure_financiero
+    ui_step "Telling AMS how to call Financiero"; store_inbound_token
+    ui_step "Smoke tests"
+    if run_checks; then ui_ok "bridge is working both ways"; else ui_die "bridge checks failed (see above)"; fi
+}
+
+case "${ACTION:-wizard}" in
+    wizard) action_wizard ;;
+    check) require_docker; gather; run_checks ;;
+    *) ui_die "unknown action: $ACTION" ;;
+esac

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Top-level dev menu for AMS and the optional Financiero stack.
+#
+#   docker/dev/bin/menu
+
+set -euo pipefail
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$BIN/../lib/common.sh"
+parse_common_args "$@"
+require_docker
+
+while :; do
+    choice=''
+    ui_banner "AMS dev" "$(service_running laravel.test && echo 'AMS: up' || echo 'AMS: down') · $(service_running financiero && echo "Financiero: up ($(fin_branch))" || echo 'Financiero: down')"
+    ui_choose choice "What do you want to do?" \
+        "setup      — AMS first-time setup" \
+        "financiero — Financiero environment (master/main)" \
+        "bridge     — wire and test the AMS <-> Financiero bridge" \
+        "up         — start AMS" \
+        "down       — stop everything (incl. Financiero)" \
+        "status     — containers" \
+        "logs       — follow AMS logs" \
+        "shell      — shell in the AMS container" \
+        "fin-shell  — shell in the Financiero container" \
+        "quit"
+    case "${choice%% *}" in
+        setup) "$BIN/setup" ;;
+        financiero) "$BIN/financiero" ;;
+        bridge) "$BIN/bridge" ;;
+        up) ui_run "docker compose up -d" docker compose up -d ;;
+        down) dc down ;;
+        status) dc ps ;;
+        logs) dc logs -f laravel.test || true ;;
+        shell) dc exec -u sail laravel.test bash || true ;;
+        fin-shell) dc exec -u www-data -e HOME=/var/www financiero bash || true ;;
+        quit) exit 0 ;;
+    esac
+    ui_interactive || exit 0
+    printf '\n  %sPress Enter to return to the menu…%s' "$C_DIM" "$C_RESET"; read -r _
+done

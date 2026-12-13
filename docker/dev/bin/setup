@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# AMS first-time setup: .env with sane defaults, dependencies, Sail up,
+# app key, migrations, demo tenant and frontend assets.
+#
+#   docker/dev/bin/setup          interactive wizard
+#   docker/dev/bin/setup --yes    accept every default, no prompts
+#
+# Idempotent: existing .env values are kept unless you choose to change them.
+
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+parse_common_args "$@"
+UI_STEP_TOTAL=7
+
+# Sets KEY only when it is missing/empty, so re-runs never clobber a tuned .env.
+default_env() { [ -n "$(env_get .env "$1")" ] || env_set .env "$1" "$2"; }
+
+configure_env() {
+    if [ ! -f .env ]; then cp .env.example .env; ui_ok "created .env from .env.example"; fi
+
+    local domain='' dbname='' dbuser='' dbpass='' cur
+    cur=$(env_get .env APP_DOMAIN);    ui_ask domain "App domain (tenants live on <name>.<domain>)" "${cur:-localhost}"
+    cur=$(env_get .env DB_DATABASE);   ui_ask dbname "Database name" "${cur:-ams}"
+    cur=$(env_get .env DB_USERNAME);   ui_ask dbuser "Database user" "${cur:-sail}"
+    cur=$(env_get .env DB_PASSWORD);   ui_ask dbpass "Database password" "${cur:-password}" secret
+
+    env_set .env APP_DOMAIN "$domain"
+    env_set .env DB_DATABASE "$dbname"
+    env_set .env DB_USERNAME "$dbuser"
+    env_set .env DB_PASSWORD "$dbpass"
+
+    # Sail-network service names (the example file targets a host-run app).
+    env_set .env DB_HOST mariadb
+    env_set .env REDIS_HOST valkey
+    env_set .env MAIL_HOST mailpit
+    env_set .env PUSHER_HOST soketi
+    env_set .env PUSHER_PORT 6001
+    env_set .env PUSHER_SCHEME http
+    default_env WWWUSER "$(id -u)"
+    default_env WWWGROUP "$(id -g)"
+    default_env PUSHER_APP_ID ams
+    default_env PUSHER_APP_KEY "$(random_hex 10)"
+    default_env PUSHER_APP_SECRET "$(random_hex 16)"
+    default_env QUEUE_CONNECTION sync
+    default_env SESSION_DRIVER file
+    default_env FINANCIERO_APP_SCHEME http
+    default_env FORWARD_FINANCIERO_PORT 8000
+    default_env FORWARD_FINANCIERO_DB_PORT 3307
+    default_env FINANCIERO_DB_DATABASE financiero
+    default_env FINANCIERO_DB_USERNAME financiero
+    default_env FINANCIERO_DB_PASSWORD secret
+    ui_ok ".env ready (http://$domain, tenants on <name>.$domain)"
+}
+
+install_composer() {
+    if [ -d vendor ] && [ -f vendor/autoload.php ]; then ui_ok "vendor/ already installed"; return; fi
+    if command -v php >/dev/null && command -v composer >/dev/null && php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);'; then
+        ui_run "composer install (local PHP)" composer install --no-interaction --prefer-dist
+    else
+        ui_info "no local PHP 8.5, installing through the composer image"
+        ui_run "composer install (docker)" docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$AMS_ROOT:/var/www/html" -w /var/www/html composer:2 \
+            composer install --ignore-platform-reqs --no-interaction --prefer-dist
+    fi
+}
+
+action_wizard() {
+    ui_banner "AMS dev setup" "Laravel Sail · MariaDB · tenancy"
+    ui_step "Checking prerequisites"; require_docker; ui_ok "docker compose $(docker compose version --short)"
+    ui_step "Configuring .env"; configure_env
+    ui_step "Installing PHP dependencies"; install_composer
+    ui_step "Starting Sail"
+    ui_run "docker compose build laravel.test" docker compose build laravel.test
+    ui_run "docker compose up -d" docker compose up -d
+    ui_run "waiting for MariaDB" wait_healthy mariadb
+    ui_step "Application key and migrations"
+    if [ -z "$(env_get .env APP_KEY)" ]; then ui_run "artisan key:generate" ams_artisan key:generate --force; fi
+    ui_run "artisan migrate --seed (central schema, admin user, demo tenant)" ams_artisan migrate --seed --force
+    if ui_confirm "Seed demo data into the demo tenant (test users, property tax)?" y; then
+        ui_run "artisan tenants:seed" ams_artisan tenants:seed --force || ui_warn "tenant seeding failed (see above); the tenant DB is still usable"
+    fi
+    ui_step "Frontend"
+    ui_run "npm install" ams_exec npm install
+    if ui_confirm "Build assets once now? (otherwise run: just dev)" y; then ui_run "npm run build" ams_exec npm run build; fi
+    ui_step "Done"
+    local domain; domain=$(env_get .env APP_DOMAIN)
+    ui_ok "admin:   http://$domain/admin/login   (user: admin)"
+    ui_ok "tenant:  http://demo.$domain/  — add '127.0.0.1 demo.$domain' to /etc/hosts if it doesn't resolve"
+    ui_info "next: docker/dev/bin/financiero then docker/dev/bin/bridge (or docker/dev/bin/menu)"
+}
+
+case "${ACTION:-wizard}" in
+    wizard) action_wizard ;;
+    *) ui_die "unknown action: $ACTION" ;;
+esac
