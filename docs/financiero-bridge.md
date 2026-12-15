@@ -131,6 +131,19 @@ of each post is stored on the payment (`financiero_synced_at`,
 
 Deploy order: Financiero first (the endpoints), then AMS.
 
+**While agreements are kept in Financiero** (until the agreement endpoints above
+reach production), Financiero's abono screen records abonos against its own
+`tesoacuerdopredial` and settles the fiscal years an abono brings to fully paid
+through endpoints AMS already has: `POST authorized-invoices` from the account
+statement the agreement was made from (its consecutive is
+`tesoacuerdopredial.recibo`) with only those years' assessments, then
+`POST payment-receipts` with the local cash receipt number. Its consecutive is
+the abono's `cierre` and the receipt's `id_recaudo`, and the mirror gives
+Financiero the `tesoliquidapredial*` rows. A reversal checks the document
+(`GET documents/{consecutive}`), then calls
+`DELETE invoices/{consecutive}/payment-receipt` and `DELETE invoices/{consecutive}`.
+See Financiero's `SettledYearsInvoice`.
+
 ### Agreement installments paid through eCollect
 
 For tenants whose property tax payment agreements are still in Financiero,
@@ -193,10 +206,10 @@ The queued `SyncPropertyTaxLiquidation` job calls
 `FinancieroPropertyTaxLiquidation` (upsert, then state `S`/`P`/`N`) when an
 invoice is created, paid or unpaid (`PaymentReconciliationService`), annulled,
 restored or deleted (staff UI, financiero's annulment call,
-`treasury:annul-expired-invoices`). Only `Invoice` is mirrored. `AuthorizedInvoice`
-now shares `Invoice`'s consecutive series (see `HasConsecutive::nextConsecutive()`'s
-`$siblings` param), so the two no longer collide on `idpredial`; `Agreement` still
-has its own independent series and is not mirrored at all.
+`treasury:annul-expired-invoices`). `Invoice` and `AuthorizedInvoice` are both
+mirrored: they share one consecutive series (see `HasConsecutive::nextConsecutive()`'s
+`$siblings` param), so they never collide on `idpredial`; `Agreement` has its own
+independent series and is not mirrored at all.
 
 It exists only because `teso-recibocaja.php`, the `*-recibocaja-reflejar*` /
 `presu-reflejarrecibosmasivo.php` pages and `ReconocimientoLiquidacionModel`

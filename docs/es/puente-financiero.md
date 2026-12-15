@@ -135,6 +135,19 @@ retiradas de Financiero) y por el backfill DFU se crean con
 `syncToFinanciero: false`: su contabilidad ya existe en Financiero. Orden de
 despliegue: primero Financiero, luego AMS.
 
+**Mientras los acuerdos se lleven en Financiero** (hasta que los endpoints de
+acuerdos lleguen a producción), la pantalla de abonos de Financiero registra los
+abonos contra su propio `tesoacuerdopredial` y salda las vigencias que un abono
+deja totalmente pagas con endpoints que AMS ya tiene: `POST authorized-invoices`
+desde el estado de cuenta del que se hizo el acuerdo (su consecutivo es
+`tesoacuerdopredial.recibo`) con solo las liquidaciones de esas vigencias, y luego
+`POST payment-receipts` con el número del recibo de caja local. Su consecutivo es
+el `cierre` del abono y el `id_recaudo` del recibo, y el reflejo le da a
+Financiero las filas de `tesoliquidapredial*`. Una reversión verifica el
+documento (`GET documents/{consecutive}`) y luego llama
+`DELETE invoices/{consecutive}/payment-receipt` y `DELETE invoices/{consecutive}`.
+Ver `SettledYearsInvoice` en Financiero.
+
 ### Cuotas de acuerdo pagadas por eCollect
 
 Para los tenants cuyos acuerdos de pago predial siguen en Financiero,
@@ -188,9 +201,9 @@ llama a `FinancieroPropertyTaxLiquidation` (upsert y luego estado `S`/`P`/`N`)
 cuando una factura se crea, se paga o se revierte el pago
 (`PaymentReconciliationService`), se anula, se restaura o se elimina (UI de
 funcionarios, llamada de anulación de financiero,
-`treasury:annul-expired-invoices`). Solo se refleja `Invoice`; las facturas
-autorizadas y los acuerdos tienen series de consecutivos independientes que
-colisionarían en `idpredial`.
+`treasury:annul-expired-invoices`). Se reflejan `Invoice` y `AuthorizedInvoice`:
+comparten una serie de consecutivos, así que no colisionan en `idpredial`; los
+acuerdos tienen su propia serie y no se reflejan.
 
 Existe solo porque `teso-recibocaja.php`, las páginas `*-recibocaja-reflejar*` /
 `presu-reflejarrecibosmasivo.php` y `ReconocimientoLiquidacionModel` todavía
