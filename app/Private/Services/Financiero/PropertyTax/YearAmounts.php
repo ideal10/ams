@@ -117,16 +117,65 @@ class YearAmounts
     }
 
     /**
-     * The year amounts with every money value as a whole-peso string.
+     * The year amounts with every money value as a whole-peso string, the
+     * components adding up to the whole-peso `total`.
+     *
+     * Ceiling every component on its own can add a peso or two over the
+     * ceiled total, and Financiero books the components while checking the
+     * total. Interest absorbs the difference, or the first net amount when the
+     * year has no interest.
      *
      * @param  array<string, int|float|Money|null>  $year
      * @return array<string, int|float|string|null>
      */
     public static function toWholeUnits(array $year): array
     {
-        return array_map(
+        $whole = array_map(
             fn (mixed $value) => $value instanceof Money ? MoneyFactory::toWholeUnitDecimalString($value) : $value,
             $year,
         );
+
+        if (! ($year['total'] ?? null) instanceof Money) {
+            return $whole;
+        }
+
+        $nets = array_values(array_filter(['property', 'fire_department', 'environmental', 'street_lighting'], fn (string $key) => isset($whole[$key])));
+        $interests = array_values(array_filter(['property', 'fire_department', 'environmental'], fn (string $key) => isset($whole["{$key}_interest"])));
+
+        $booked = (int) ($whole['administrative_charge'] ?? 0);
+
+        foreach ($nets as $key) {
+            $booked += (int) $whole[$key];
+        }
+
+        foreach ($interests as $key) {
+            $booked += (int) $whole["{$key}_interest"] - (int) ($whole["{$key}_interest_discount"] ?? 0);
+        }
+
+        $drift = (int) $whole['total'] - $booked;
+
+        if ($drift === 0) {
+            return $whole;
+        }
+
+        foreach (array_reverse($interests) as $key) {
+            $interest = (int) $whole["{$key}_interest"];
+
+            if ($interest > 0 && $interest + $drift >= (int) ($whole["{$key}_interest_discount"] ?? 0)) {
+                $whole["{$key}_interest"] = (string) ($interest + $drift);
+
+                return $whole;
+            }
+        }
+
+        foreach ($nets as $key) {
+            if ((int) $whole[$key] + $drift >= 0) {
+                $whole[$key] = (string) ((int) $whole[$key] + $drift);
+
+                return $whole;
+            }
+        }
+
+        return $whole;
     }
 }

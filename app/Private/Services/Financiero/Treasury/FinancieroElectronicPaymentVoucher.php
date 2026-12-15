@@ -101,7 +101,7 @@ class FinancieroElectronicPaymentVoucher
     {
         return collect($assessments)->map(fn (Assessment $assessment) => [
             'fiscal_year' => $assessment->fiscal_year,
-            'details' => $assessment->details->map(fn (AssessmentDetail $detail) => [
+            'details' => $assessment->details->map(fn (AssessmentDetail $detail) => self::balanceDetail([
                 'type' => $detail->type,
                 'gross_value' => MoneyFactory::toWholeUnitDecimalString($detail->gross_value ?? $detail->net_value ?? MoneyFactory::zero()),
                 'net_value' => MoneyFactory::toWholeUnitDecimalString($detail->net_value ?? MoneyFactory::zero()),
@@ -109,8 +109,37 @@ class FinancieroElectronicPaymentVoucher
                 'interest' => MoneyFactory::toWholeUnitDecimalString($detail->interest ?? MoneyFactory::zero()),
                 'interest_discount' => MoneyFactory::toWholeUnitDecimalString($detail->interest_discount ?? MoneyFactory::zero()),
                 'total' => MoneyFactory::toWholeUnitDecimalString($detail->total),
-            ])->all(),
+            ]))->all(),
         ])->all();
+    }
+
+    /**
+     * Makes a detail's whole-peso components add up to its whole-peso total
+     * (`net_value + interest - interest_discount`). Ceiling each component on
+     * its own can add a peso or two over the ceiled total, and Financiero
+     * books the components while checking the total, so the receipt would not
+     * match what was paid. Interest absorbs the difference, or the net value
+     * when the detail has no interest.
+     *
+     * @param  array<string, mixed>  $detail  whole-peso strings, as built by `assessmentsPayload()`
+     * @return array<string, mixed>
+     */
+    public static function balanceDetail(array $detail): array
+    {
+        $total = (int) $detail['total'];
+        $net = (int) $detail['net_value'];
+        $interest = (int) $detail['interest'];
+        $discount = (int) $detail['interest_discount'];
+
+        if ($interest > 0) {
+            $netInterest = max(0, $total - $net);
+            $net = $total - $netInterest;
+            $interest = $netInterest + $discount;
+        } else {
+            $net = $total - ($interest - $discount);
+        }
+
+        return [...$detail, 'net_value' => (string) $net, 'interest' => (string) $interest];
     }
 
     /**
@@ -146,9 +175,9 @@ class FinancieroElectronicPaymentVoucher
         $drift = ((int) MoneyFactory::toWholeUnitDecimalString($target)) - $sum;
 
         [$lastAssessmentIndex, $lastDetailIndex] = $paths[array_key_last($paths)];
-        $assessments[$lastAssessmentIndex]['details'][$lastDetailIndex]['total'] = (string) (
-            (int) $assessments[$lastAssessmentIndex]['details'][$lastDetailIndex]['total'] + $drift
-        );
+        $lastDetail = $assessments[$lastAssessmentIndex]['details'][$lastDetailIndex];
+        $lastDetail['total'] = (string) ((int) $lastDetail['total'] + $drift);
+        $assessments[$lastAssessmentIndex]['details'][$lastDetailIndex] = self::balanceDetail($lastDetail);
 
         return $assessments;
     }
