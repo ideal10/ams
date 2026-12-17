@@ -426,7 +426,8 @@ side, with tests:
   `{ok:true, already_reversed:true}`.
 - `POST api/electronic-payment-voucher-reversal.php` `{electronic_payment_id, booking_cycle}` covers both
   kinds: `{ok:true, reversed:true}`, `{ok:true, nothing_to_reverse:true}` or
-  `{ok:true, already_reversed:true}`. Reversing cycle N never touches a higher cycle.
+  `{ok:true, already_reversed:true}`. Reversing cycle N never touches a higher cycle. Added after the
+  review: optional `user_document` (only on a staff retry), and 422 when the voucher's period is closed.
 
 Things to know:
 
@@ -437,6 +438,31 @@ Things to know:
   may have undone it by hand before.
 - ERP Agent `03`/`04` payments keep the manual booking; nothing is automatic if they are undone.
 - The `financiero_postings` create migration gained `booking_cycle` (same reasoning as "Category change").
+
+## Review fixes (2026-12-17)
+
+All six findings were confirmed in the code and fixed, each with a test that covers it.
+
+| Finding | What was done | Where |
+|---|---|---|
+| A reversal sent to a Financiero without the endpoint ended `posted` (302 to the home page, then a 200 page) | POST calls do not follow redirects; electronic payment vouchers need `ok: true`, reversals also an outcome | `FinancieroApiClient::post()`, `FinancieroElectronicPaymentVoucher::confirmed()` |
+| A closed period did not stop a reversal | Financiero checks it: for `user_document` when sent, else for any active user with a lock date. AMS sends the retrying user's `identification_number` | Financiero `WriteGuard::forAnyUser()`, `ClosedPeriod::isOpenForAnyone()`; AMS `ElectronicPaymentVoucherHandler` |
+| The backfill invented a cycle for documents withdrawn after the deploy | Skips documents with a voucher or reversal posting | `BackfillFinancieroPostings::once()` |
+| The voucher of a payment whose invoice was annulled was skipped silently | Loads annulled documents; fails if the row is gone | `ElectronicPayment::settledPayable()` |
+| `treasury_ledger_events` was not checked by the migrations test | Added | `TreasuryLedgerMigrationsTest` |
+| Financiero's endpoint tests never ran in CI | MariaDB 10.11 service, non-strict as production | Financiero `.github/workflows/tests.yml` |
+
+- Financiero commits, on its branch `feature/treasury-transaction-interim-log`: `9b89e55d2` (CI) and
+  `828a88480` (closed period). Its full suite passed against a throwaway MariaDB 10.11 (2759 tests, 4
+  skipped). The workflow itself has not run on GitHub.
+- AMS: the paths listed under "Verified" passed again, one process at a time (471 passed, then 70
+  passed, two test classes repeated). AMS and the real endpoints have still not been tried together.
+- A staff member with no open period in Financiero cannot retry a reversal, even one that only failed on the
+  network: Financiero checks whoever it is told about, as it does for abonos.
+- **Open, not part of this review: abonos and settlements.** This Financiero also requires `user_document` on
+  the abono, forgiveness and exemption endpoints (vouchers and reversals), and AMS does not send it, so
+  deploying it makes those postings `failed` (422). The deployed pointer (`c60a9b17`) does not require it.
+  AMS must store who made each abono or settlement and send their document before the submodule is bumped.
 
 ## Original questions (kept for context; all settled above)
 
@@ -509,10 +535,11 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Merge the Financiero side of the contract, bump the submodule, and try both ends together against a
+1. Send `user_document` on abono and settlement vouchers (see "Review fixes"), or Financiero will refuse them.
+2. Merge the Financiero side of the contract, bump the submodule, and try both ends together against a
    staging Financiero: book, reverse, book again, for property tax and ICA, and a closed period.
-2. Push the rebased branch with `--force-with-lease`, and its backup, once approved.
-3. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
+3. Push the rebased branch with `--force-with-lease`, and its backup, once approved.
+4. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
    and add their `*_type` columns to the alias conversion, `treasury_ledger_events.source_type` included.
    `treasury_ledger_events.stream` and both `idempotency_key` columns also embed the morph name.
-4. Ask the user before running the full suite, and open a PR only if the user asks.
+5. Ask the user before running the full suite, and open a PR only if the user asks.
