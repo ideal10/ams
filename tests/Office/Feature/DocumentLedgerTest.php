@@ -62,7 +62,7 @@ class DocumentLedgerTest extends TenantTestCase
 
     public function test_a_payment_leaving_succeeded_is_reversed_in_the_ledger_and_in_financiero(): void
     {
-        Http::fake(['*' => Http::response(['ok' => true])]);
+        Http::fake(['*' => Http::response(['ok' => true, 'reversed' => true])]);
         $payment = $this->payment();
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
 

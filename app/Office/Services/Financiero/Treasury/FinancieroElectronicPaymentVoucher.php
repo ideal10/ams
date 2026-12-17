@@ -13,7 +13,9 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\FinancieroApiClient;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Str;
 use Money\Money;
+use RuntimeException;
 
 /**
  * Pushes an electronic payment's accounting breakdown into Financiero, which
@@ -41,6 +43,7 @@ class FinancieroElectronicPaymentVoucher
      * @return array<string, mixed>|null null when the payable type has no voucher, Financiero's answer once it accepted it
      *
      * @throws RequestException
+     * @throws RuntimeException when Financiero answered without confirming it
      */
     public function post(ElectronicPayment $payment, int $bookingCycle = 0): ?array
     {
@@ -51,17 +54,17 @@ class FinancieroElectronicPaymentVoucher
         }
 
         if ($payable instanceof IcaPayment) {
-            $response = app(FinancieroIcaLiquidation::class)->postVoucher($payment, $payable, $bookingCycle);
+            $response = self::confirmed(app(FinancieroIcaLiquidation::class)->postVoucher($payment, $payable, $bookingCycle));
 
             $payable->forceFill(['financiero_receipt_id' => $response['id_recibos'] ?? null])->save();
 
             return $response;
         }
 
-        return app(FinancieroApiClient::class)->post('/electronic-payment-voucher', [
+        return self::confirmed(app(FinancieroApiClient::class)->post('/electronic-payment-voucher', [
             ...$this->buildPayload($payment, $payable),
             'booking_cycle' => $bookingCycle,
-        ]);
+        ]));
     }
 
     /**
@@ -69,19 +72,41 @@ class FinancieroElectronicPaymentVoucher
      * a cycle never booked or already reversed answers ok, and a later cycle is
      * never touched.
      *
-     * @return array{ok?: bool, reversed?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
+     * @return array{ok: true, reversed?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
      *
      * @throws RequestException
+     * @throws RuntimeException when Financiero answered without confirming it
      */
     public function reverse(ElectronicPayment $payment, int $bookingCycle): array
     {
-        $response = app(FinancieroApiClient::class)->post('/electronic-payment-voucher-reversal', [
+        $response = self::confirmed(app(FinancieroApiClient::class)->post('/electronic-payment-voucher-reversal', [
             'electronic_payment_id' => $payment->id,
             'booking_cycle' => $bookingCycle,
-        ]);
+        ]), ['reversed', 'nothing_to_reverse', 'already_reversed']);
 
         if ($payment->payable instanceof IcaPayment) {
             $payment->payable->forceFill(['financiero_receipt_id' => null])->save();
+        }
+
+        return $response;
+    }
+
+    /**
+     * Any other answer, such as the login page of a Financiero without the
+     * endpoint, must not pass for a booking or a reversal.
+     *
+     * @param  array<string, mixed>  $response
+     * @param  list<string>  $outcomes  the outcomes it must report one of; none when `ok` is enough
+     * @return array<string, mixed>
+     *
+     * @throws RuntimeException
+     */
+    private static function confirmed(array $response, array $outcomes = []): array
+    {
+        $hasOutcome = $outcomes === [] || array_filter($outcomes, fn (string $outcome): bool => ($response[$outcome] ?? null) === true) !== [];
+
+        if (($response['ok'] ?? null) !== true || ! $hasOutcome) {
+            throw new RuntimeException('Financiero did not confirm the operation. It answered: '.($response === [] ? 'nothing AMS can read (is it up to date?)' : Str::limit((string) json_encode($response), 300)));
         }
 
         return $response;

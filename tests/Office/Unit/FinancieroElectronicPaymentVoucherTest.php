@@ -23,7 +23,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 {
     public function test_posts_a_self_contained_payload_for_the_invoice(): void
     {
-        Http::fake();
+        Http::fake(['*' => Http::response(['ok' => true])]);
 
         $property = PropertyFactory::new()->create(['cadastral_code' => '01-02-03']);
         $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
@@ -108,8 +108,9 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 
     public function test_payload_carries_the_debit_account_and_per_detail_discounts(): void
     {
-        Http::fake();
         $this->updateEntitySettings(['bank_account' => '111005']);
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        $this->tenant->update(['bank_account' => '111005']);
 
         $payment = $this->succeededInvoicePayment();
         $record = PropertyRecordFactory::new()->for($payment->payable->property)->create(['fiscal_year' => 2024]);
@@ -139,7 +140,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         // reconciled (last detail absorbs the drift) to sum exactly to the
         // once-ceiled paid amount, the same technique
         // FinancieroPropertyTaxLiquidation uses for its per-year totals.
-        Http::fake();
+        Http::fake(['*' => Http::response(['ok' => true])]);
 
         $property = PropertyFactory::new()->create();
         $invoice = Invoice::create([

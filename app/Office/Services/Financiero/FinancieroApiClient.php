@@ -3,6 +3,7 @@
 namespace App\Office\Services\Financiero;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -41,10 +42,25 @@ class FinancieroApiClient
         return explode('.', $domain)[0].'.'.$financieroHost;
     }
 
+    /**
+     * Redirects are failures: Financiero redirects an endpoint it does not have
+     * to its home page, and following it would end in a 200 for a call nobody
+     * handled. A 2xx whose body is not JSON comes back as an empty array.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws RequestException
+     */
     public function post(string $path, array $data = []): array
     {
-        // A 2xx with an empty or non-JSON body still means Financiero accepted the call.
-        return $this->http()->post($path, $data)->throw()->json() ?? [];
+        $response = $this->http()->withoutRedirecting()->post($path, $data)->throw();
+
+        if ($response->redirect()) {
+            throw new RequestException($response);
+        }
+
+        return (array) $response->json();
     }
 
     public function get(string $path, array $query = []): array

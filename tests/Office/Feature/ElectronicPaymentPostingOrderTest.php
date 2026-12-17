@@ -18,6 +18,7 @@ use Closure;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,7 +39,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     /** The latest booking Financiero holds: its cycle and whether it was reversed. */
     private ?array $booking = null;
 
-    /** How Financiero answers: `ok`, `error` (refuses) or `timeout` (books, but AMS never hears). */
+    /** How Financiero answers: `ok`, `error` (refuses), `timeout` (books, but AMS never hears), `redirect` or `html` (it lacks the endpoint), or `unconfirmed` (no outcome). */
     private string $financiero = 'ok';
 
     /** @var list<array{Request, int}> Calls AMS gave up on that Financiero is still working on, and when they finish */
@@ -71,9 +72,13 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
                 throw new ConnectionException('timed out');
             }
 
-            return $this->financiero === 'error'
-                ? Http::response(['error' => 'closed period'], 422)
-                : Http::response($this->apply($request));
+            return match ($this->financiero) {
+                'error' => Http::response(['error' => 'closed period'], 422),
+                'redirect' => Http::response('', 302, ['Location' => 'http://financiero.test/principal/inicio']),
+                'html' => Http::response('<html><body>Login</body></html>', 200, ['Content-Type' => 'text/html']),
+                'unconfirmed' => Http::response(['ok' => true]),
+                default => Http::response($this->apply($request)),
+            };
         });
     }
 
@@ -233,6 +238,72 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->runPending();
 
         $this->assertBooked(1);
+    }
+
+    #[DataProvider('answersThatConfirmNoReversal')]
+    public function test_a_reversal_financiero_does_not_confirm_fails_and_holds_the_next_voucher_back(string $answer, string $kind): void
+    {
+        $payment = $this->payment($kind);
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->runPending();
+        $payment->updateStatus(TransactionStatus::CANCELLED);
+        $this->financiero = $answer;
+        $this->runJob($this->reversal(0));
+
+        $this->assertSame(FinancieroPostingStatus::FAILED, $this->reversal(0)->status);
+        $this->assertNotEmpty($this->reversal(0)->last_error);
+        $this->assertSame([$this->reversal(0)->id], FinancieroPosting::needingAttention()->pluck('id')->all());
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'principal/inicio'));
+        $kind === 'ica' && $this->assertSame(900, $payment->payable->fresh()->financiero_receipt_id);
+
+        $this->financiero = 'ok';
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->runPending();
+
+        $this->assertSame(['voucher:0', 'reversal:0'], $this->calls);
+        $this->assertSame(FinancieroPostingStatus::PENDING, $this->voucher(1)->status);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function answersThatConfirmNoReversal(): array
+    {
+        return [
+            'redirect' => ['redirect', 'invoice'],
+            'HTML page' => ['html', 'invoice'],
+            'JSON without an outcome' => ['unconfirmed', 'invoice'],
+            'HTML page, ICA' => ['html', 'ica'],
+        ];
+    }
+
+    #[DataProvider('answersThatConfirmNoBooking')]
+    public function test_a_voucher_financiero_does_not_confirm_fails(string $answer, string $kind): void
+    {
+        $this->payment($kind)->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->financiero = $answer;
+        $this->runJob($this->voucher(0));
+
+        $this->assertSame(FinancieroPostingStatus::FAILED, $this->voucher(0)->status);
+
+        $this->financiero = 'ok';
+        $this->runJob($this->voucher(0));
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, $this->voucher(0)->status);
+        $this->assertBooked(0);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function answersThatConfirmNoBooking(): array
+    {
+        return [
+            'redirect' => ['redirect', 'invoice'],
+            'HTML page' => ['html', 'invoice'],
+            'redirect, ICA' => ['redirect', 'ica'],
+            'HTML page, ICA' => ['html', 'ica'],
+        ];
     }
 
     public function test_replays_change_nothing(): void
@@ -401,7 +472,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         try {
             $job->handle(app(FinancieroPostingHandlers::class), app(FinancieroPostingOrder::class));
         } catch (Throwable $e) {
-            if (! str_contains($e->getMessage(), 'timed out') && ! str_contains($e->getMessage(), 'closed period') && ! $e instanceof RuntimeException) {
+            if (! $e instanceof ConnectionException && ! $e instanceof RequestException && ! $e instanceof RuntimeException) {
                 throw $e;
             }
         }
