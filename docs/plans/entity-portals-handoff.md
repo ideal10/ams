@@ -36,6 +36,11 @@ decisions and notes). This note is what a new session needs to finish the branch
   empty, so the companion `feature/entity-portals` is now `828a88480` itself. Backup in the
   submodule: `backup/entity-portals-pre-restack-20261217` (`ea220aca5`). The submodule pointer
   stays at `828a88480`, the same as the ledger branch. Pushed 2026-12-17 (`feature/entity-portals` was force-updated from `ea220aca5`).
+  Rebased again 2026-12-17 on Financiero's `main` `092c2da5c` (which moved its classes to `modules/` with Spanish
+  names): the ledger companion is now `e1eaf6e6e`, the entity-portals companion is that commit, and the submodule
+  pointer is `e1eaf6e6e` (backups in the submodule: `backup/treasury-transaction-interim-log-pre-rebase-20261217`,
+  `828a88480`). Not pushed yet; push Financiero first. This branch's AMS backup of its previous tip is
+  `backup/entity-portals-pre-restack-20261217-3`.
 - Tests: see "Verification status" below, entry 2026-12-17.
 
 
@@ -121,7 +126,7 @@ Follow-up fixes after Phase 6, each its own commit:
   portal, routing, embed, morph-alias, rename-migration, sync-permissions, TenantSeeder and DFU
   tests. Pint run by file name on the changed PHP files. `vite build` passes; `vue-tsc` reports 219
   errors, none in the ledger pages (220 before the restack).
-- Financiero companion, on `828a88480`: PropertyTaxClient, Embed, SettledYearsInvoice,
+- Financiero companion, on `828a88480` (before the rebase on `main` `092c2da5c`; not run again): PropertyTaxClient, Embed, SettledYearsInvoice,
   AgreementPaymentService and Modules tests, 47 tests, no failures (1 warning, 12 skipped).
 
 - After the 2026-12-10 rebase onto `main`, green: every test file main added or changed, morph-map
