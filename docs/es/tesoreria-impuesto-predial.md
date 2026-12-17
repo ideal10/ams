@@ -620,16 +620,17 @@ La deuda de una vigencia puede terminar sin pago.
   acuerdo vigente;
 - anular reabre solo las vigencias que saldó ese documento y
   encola la reversa del comprobante; restaurar vuelve a verificarlas;
-- el comprobante se envía por vigencia y concepto mediante el job en cola
-  `PostSettlementVoucher`.
+- el comprobante se envía por vigencia y concepto mediante el registro de
+  contabilizaciones (`puente-financiero.md`).
 
 El artículo 817 del Estatuto Tributario aplica solo a la prescripción y es
 obligatorio: `PropertyTaxStatuteOfLimitations` considera prescrita una vigencia
 cinco años después del `interest_start_month` de su estatuto (1 de enero si no
 está definido), y una prescripción solo puede incluir vigencias prescritas.
 
-Pagos y saldos siguen siendo marcas separadas; `gaps.md` §12 registra el libro
-centralizado de deuda que debe reemplazarlas.
+Pagos y saldos siguen siendo las marcas que lee el cálculo de deuda; el libro de
+tesorería (abajo) registra los mismos hechos en paralelo, y `brechas.md` §12 sigue
+el traslado del cálculo a él.
 
 
 ### Mutaciones Prediales (Cancela / Inscribe)
@@ -693,6 +694,41 @@ facturas generadas masivamente como actos de liquidación oficial bajo
 `/notificaciones` (búsqueda + descarga de PDF individual/masiva),
 reemplazando al `NotificacionesController` v0.1 que leía la tabla
 `facturas_masivas` poblada externamente.
+
+## Libro de Tesorería
+
+AMS lleva su propio registro de lo que cada contribuyente debe y pagó, por
+vigencia y concepto, antes e independientemente de lo que registra la
+Contabilidad de Financiero.
+
+- **Cuentas** (`TaxpayerAccount`): una por identificación e impuesto
+  (`property_tax`, `ica`).
+- **Transacciones** (`Ledger\Transaction`): de solo inserción (`charge`,
+  `payment`, `settlement`, `reversal`). Una corrección es una reversa que niega
+  las líneas originales.
+- **Líneas** (`TransactionLine`): predio, registro, vigencia, concepto y valor
+  con signo (positivo se debe, negativo reduce la deuda). `concept_code` y
+  `period` (1 a 12) son para ICA; los códigos distinguen mayúsculas de minúsculas.
+- **Imputación** (`ImputationAllocator`): artículo 804 del Estatuto Tributario;
+  la vigencia más antigua primero y, dentro de ella, sanciones, intereses e
+  impuesto. Lo que sobra es saldo a favor.
+
+**Nunca bloquea un pago.** El libro se escribe después de confirmar el pago
+(`LedgerOutbox`): dentro de su transacción, cada flujo solo guarda un
+`LedgerEvent` (`treasury_ledger_events`), que luego se registra en el libro. Un
+fallo queda en el log y en el evento, nunca rechaza el pago, y
+`treasury:repair-ledger [--tenant=]` (idempotente, cada 15 minutos) registra lo
+que faltó, en orden. El tablero cuenta lo que sigue pendiente. Los flujos nuevos
+deben usar `LedgerOutbox::record()`, no `TreasuryLedger`.
+
+Lo escriben los acuerdos y sus abonos, los pagos electrónicos (predial e ICA), los
+recibos de caja y las prescripciones y exenciones, junto con sus reversas. Un
+recibo de caja con `allocation` conserva el reparto que hizo Financiero. Crear una
+factura o una factura autorizada no escribe nada; solo pagarla.
+
+El libro funciona en paralelo con `paid_at` / `settled_by`, que el cálculo de
+deuda sigue leyendo. `treasury:backfill-agreement-ledger [--tenant=]` incorpora
+los acuerdos anteriores.
 
 ## Servicios de Pago Electrónico
 
@@ -839,9 +875,11 @@ predial.
   curso y los intereses son los fijados al liquidar.
 - Con una notificación verificada, AMS guarda el `IcaPayment` (`ica_payments`,
   único por liquidación y cuota) y un `ElectronicPayment`; al conciliarlo
-  se encola `PostElectronicPaymentVoucher`, que registra el recibo de caja
-  con `FinancieroIcaLiquidation::postVoucher()`
-  (`POST /ica-electronic-payment-voucher`). Financiero recalcula la cuota,
+  se registra la cuota en la cuenta de ICA del contribuyente y se crea una
+  contabilización `voucher`, que registra el recibo de caja con
+  `FinancieroIcaLiquidation::postVoucher()`
+  (`POST /ica-electronic-payment-voucher`). Si el pago sale de `SUCCEEDED`, el
+  recibo se reversa automáticamente. Financiero recalcula la cuota,
   rechaza un valor distinto o una cuota que ya no sea la siguiente, y es
   idempotente sobre pago + liquidación + cuota. Ver
   [puente-financiero.md](puente-financiero.md).

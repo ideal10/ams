@@ -50,8 +50,8 @@ amount was paid. AMS currently has no record of its own between "payment happene
     ledger in a later branch, after backfill and comparison.
   - The `financiero_*` columns keep being written, so the existing badges keep working; they are dropped
     in a later branch.
-- **The Financiero HTTP contracts do not change.** Payloads stay as they are, so nothing changes in the
-  `financiero` repo or submodule. The breakdown lives in AMS.
+- **The Financiero HTTP contracts do not change**, except for electronic payments (2026-12-17):
+  `booking_cycle` and the reversal endpoint, see the handoff. The breakdown lives in AMS.
 
 ## Setup
 
@@ -182,7 +182,7 @@ amount was paid. AMS currently has no record of its own between "payment happene
 | Electronic payment SUCCEEDED (`ElectronicPayment::updateStatus()`, payable `Invoice`/`AuthorizedInvoice`) | `charge` + `pay` of the invoice's assessments | `voucher` |
 | ICA via ERP Agent `02` | `charge` + `pay` on the `ica` account from the `IcaPayment` snapshot | `voucher` |
 | ERP Agent `03`/`04` (`recordOtherCollection()` / `recordAgreementInstallment()`) | none (not AMS-owned debt) | `manual_booking` with status `manual_required` |
-| Electronic payment leaving SUCCEEDED | `reverse` | `manual_booking` `manual_required` ("needs reversal"; Financiero has no endpoint) |
+| Electronic payment leaving SUCCEEDED | `reverse` | `voucher_reversal` (decided 2026-12-17; was a manual booking) |
 | Forgiveness / Exemption (`PropertyTaxSettlementDocumentService`, annul/restore) | `charge` + `settle` / `reverse` | `voucher` / `voucher_reversal` |
 | Cash desk receipt (`PaymentReceipt::record()` / reversal) | `charge` + `pay`, using the given `allocation` when present | `external`, with `financiero_receipt_number` as the reference |
 
@@ -303,8 +303,8 @@ under PropertyTax).
 - Worktree: `/home/jhdg/ideal10/ams/.claude/worktrees/treasury-transaction-interim-log`, branch
   `feature/treasury-transaction-interim-log`. No PR opened yet.
 - **Place in the stack: first**, directly on `main` and below `feature/entity-portals`. Its migrations
-  (2026-12-03) reference `private_users`, which entity-portals renames on 2026-12-06, and it can ship
-  alone. Every branch above must be restacked on it.
+  (2026-12-03) reference `private_users`, or `office_users` once entity-portals renamed it (2026-12-06), and
+  it can ship alone. Every branch above must be restacked on it.
 - **Base: `main` @ `f8156a52`** (2026.12.9), rebased 2026-12-17 from `f53b900e`.
   - One conflict, in the imports of `PaymentNotificationTest`: kept `ProcessFinancieroPosting` (this
     branch) and main's `SyncPropertyTaxLiquidation` and `AuthorizedInvoice`; the now unused
@@ -327,7 +327,7 @@ under PropertyTax).
   - `ab0761f2` concept code and period on the taxpayer account screen
 - Deviations from the plan above (deliberate):
   - Transaction idempotency is `{morph}:{id}:{kind}:{reversed count}`, not unique (source, kind), so a restored settlement or re-pay records again.
-  - Posting key is `{morph}:{id}:{operation}:{cycle}`. Manual postings use `...:manual_booking:{purpose}`.
+  - Posting key is `{morph}:{id}:{operation}:{cycle}` (`booking_cycle`). Manual postings use `...:manual_booking:{purpose}`.
   - The sweep is `treasury:dispatch-stalled-postings`.
   - There is no `next_attempt_at` column; backoff is left to the queue.
   - A `skipped` status was added.
@@ -343,6 +343,11 @@ under PropertyTax).
     `Financiero*` voucher, whole-unit and liquidation tests, `ElectronicPaymentServiceTest`,
     `PaymentReconciliationServiceTest`, `FrontendPermissionNamesTest`, `QueueConfigTest`; and
     `tests/Public/Feature/ElectronicPayment*Test`.
+  - After the 2026-12-17 fixes, the same paths plus the new tests (`LedgerOutboxTest`,
+    `ElectronicPaymentPostingOrderTest`, `TreasuryLedgerMigrationsTest`, `LedgerEntryTest`), all of
+    `Api/Financiero`, `AnnulExpiredInvoicesTest`, `PropertyMutationAnnullerTest` and
+    `PropertyTaxDocumentGenerationTest`: 486 passed (2256 assertions). Financiero is faked: nothing here ran
+    against the real endpoints.
   - The frontend compiles (`vite build`, to a temporary folder). `vue-tsc` reports many older errors,
     none in the posting or taxpayer account files.
   - **The full suite was not run.** Ask the user before running it.
@@ -357,12 +362,9 @@ under PropertyTax).
   - Run `tenants:run private:sync-permissions` (new `treasury.financiero_postings.*` and `treasury.taxpayer_accounts.view` permissions).
   - Run the tenant migrations.
   - Then run `treasury:backfill-financiero-postings` and `treasury:backfill-agreement-ledger`, but **drain the queue first** (see Q1).
-  - **Databases that already renamed `private_users`.** Staging deploys `feature/ideal10-oauth-sso`
-    (`STAGING_BRANCH`), so its tenants should have run entity-portals' 2026-12-06 rename, and 10 local
-    databases have `office_users`. This branch's 2026-12-03 migrations would then run late and fail,
-    because `private_users` no longer exists. Decide how to handle those databases (re-provision, or make
-    the reference tolerate either name) when restacking entity-portals. Databases that only followed
-    `main` are fine.
+  - **Databases that already renamed `private_users`** (staging, which deploys `feature/ideal10-oauth-sso`,
+    and some local ones) are handled: these migrations reference whichever table exists.
+  - Deploy Financiero first (booking cycle and reversal endpoint).
 
 ## Category change (2026-12-17)
 
@@ -396,16 +398,55 @@ Lets the ledger hold ICA, whose concepts each municipality configures.
   - `SyncPropertyTaxLiquidation` is untouched.
 - The exceptions below are where Financiero could see a difference, mostly a send or a reversal that used to happen and now doesn't.
 
-## Open questions / proposed fixes (awaiting user decision)
+## Decisions and fixes (2026-12-17)
 
-The proposal given to the user: fix Q1, Q2, Q4, Q5, Q6 and Q7, each with tests, and choose "isolate" for Q3. **The user has not answered yet.** Confirm before implementing.
+The user decided: isolate ledger failures for both taxes (Q3), replace the manual reversal tasks with
+automatic management (Q5), and fix Q1, Q2, Q4, Q6, Q7 and the cheap minor items. All are done on the AMS
+side, with tests:
 
-**Rechecked against `main` @ `f8156a52` (2026-12-17).** None is fixed by main. What its newer commits change:
+| Item | What was done | Where |
+|---|---|---|
+| Q1 | The old job shims send what the backfill adopted (a posting with no attempt rows); "drain the queue" is documented. Still open: the backfill cannot tell a lost job from an abono made in Financiero | `FinancieroPostingRecorder::queueFromLegacyJob()` |
+| Q2 | A retry that has not started counts as sent | `FinancieroPosting::mayHaveReachedFinanciero()`, `FinancieroPostingRecorder::withdraw()` |
+| Q3 | Every flow saves a `LedgerEvent` in its transaction; the ledger is written after the commit, and `treasury:repair-ledger` (every 15 min) records what was missed. Counted in `PendingWork`. A posting goes out without its transaction and is linked later | `LedgerOutbox` |
+| Q3, `persist` | A taken `consecutive` is retried with a new number, up to 5 times | `TreasuryLedger::persist()` |
+| Q4 | The job is released until the posting is stale | `ProcessFinancieroPosting::claim()` |
+| Q5 | Automatic reversal and rebooking by cycle, in order | `FinancieroPostingOrder`, `ElectronicPaymentVoucherHandler` |
+| Q6 | The receipt's `allocation` is what the ledger charges and pays | `DocumentLedger::recordPayment()` |
+| Q7 | Handler lookup is inside the try; a failed mirror is logged and changes nothing | `ProcessFinancieroPosting` |
+| Minor | `resolve` locks the row; abonos and their reversals lock the agreement; totals far from their assessments are logged; reversal keys no longer repeat on legacy documents; identification filter on the postings list | |
+| Migrations | All three 2026_12_03 migrations reference `office_users` when it exists, else `private_users` | |
+| Concepts | `concept_code` has a binary collation; `LedgerEntry` refuses a period outside 1-12 | |
+
+**HTTP contract shared with Financiero** (its side is built separately; deploy it first):
+
+- `POST api/electronic-payment-voucher.php` and `POST api/ica-electronic-payment-voucher.php` take an
+  optional integer `booking_cycle` (default 0). Active booking: already processed. Latest booking reversed:
+  book again only if `booking_cycle` is greater than its cycle, else book nothing and answer
+  `{ok:true, already_reversed:true}`.
+- `POST api/electronic-payment-voucher-reversal.php` `{electronic_payment_id, booking_cycle}` covers both
+  kinds: `{ok:true, reversed:true}`, `{ok:true, nothing_to_reverse:true}` or
+  `{ok:true, already_reversed:true}`. Reversing cycle N never touches a higher cycle.
+
+Things to know:
+
+- A reversal whose voucher did not end `posted` waits 15 minutes from the voucher's last attempt, because a
+  call AMS timed out on may still book. This also applies to abonos and settlements.
+- A `failed` reversal holds the next voucher back until staff retry it.
+- An already withdrawn payment found by the backfill gets a `failed` reversal, not an automatic one: staff
+  may have undone it by hand before.
+- ERP Agent `03`/`04` payments keep the manual booking; nothing is automatic if they are undone.
+- The `financiero_postings` create migration gained `booking_cycle` (same reasoning as "Category change").
+
+## Original questions (kept for context; all settled above)
+
+**Rechecked against `main` @ `f8156a52` (2026-12-17), before the fixes.** None was fixed by main. What its newer commits change:
 
 - **Q3 covers more traffic.** eCollect can now find and pay authorized invoices (`890580f2`), and while
   agreements are kept in Financiero its abono screen settles years through `authorized-invoices` and
-  `payment-receipts` (`2667c4d7`, `20144b7d`). All of these write the ledger inside the payment
-  transaction, so a ledger failure would also reject them.
+  `payment-receipts` (`2667c4d7`, `20144b7d`). Creating an authorized invoice writes no ledger entry; paying
+  one does (the eCollect notification or the cash-desk receipt), so it was there that a ledger failure
+  would have rejected the payment.
 - **Q5 now also applies to authorized invoices** paid through eCollect, for the same reason.
 - **Q6 can differ by a peso or two per concept.** Since `f8156a52` the whole-peso components AMS sends
   Financiero add up to the total, with interest absorbing the rounding. `AssessmentLedgerEntries` instead
@@ -468,10 +509,10 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Push the rebased branch with `--force-with-lease`, and its backup, once approved.
-2. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
-   add their `*_type` columns to the alias conversion, and settle the `private_users` note under Deploy notes.
-3. Get the user's answers on Q1–Q7, especially Q3 (a or b) and Q5.
-4. Implement the agreed fixes as atomic commits, with tests. Run Pint. Commit with no attribution trailers.
-5. Run the affected suites, then ask the user before running the full suite.
-6. Open a PR only if the user asks.
+1. Merge the Financiero side of the contract, bump the submodule, and try both ends together against a
+   staging Financiero: book, reverse, book again, for property tax and ICA, and a closed period.
+2. Push the rebased branch with `--force-with-lease`, and its backup, once approved.
+3. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
+   and add their `*_type` columns to the alias conversion, `treasury_ledger_events.source_type` included.
+   `treasury_ledger_events.stream` and both `idempotency_key` columns also embed the morph name.
+4. Ask the user before running the full suite, and open a PR only if the user asks.

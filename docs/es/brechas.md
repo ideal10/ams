@@ -475,8 +475,8 @@ elegibilidad ni anulación.
   (`PropertyTaxStatuteOfLimitations`): una vigencia prescribe cinco años
   después del `interest_start_month` de su estatuto, y solo las vigencias que
   cumplen ese plazo pueden incluirse en una prescripción.
-- Comprobante: tipo 18, una línea por vigencia y concepto, enviado por el job
-  en cola `PostSettlementVoucher` mediante `api/forgiveness-vouchers.php`
+- Comprobante: tipo 18, una línea por vigencia y concepto, enviado por
+  el registro de contabilizaciones mediante `api/forgiveness-vouchers.php`
   (reversa: `api/forgiveness-voucher-reversal.php`).
 
 El código muerto heredado `PrescripcionController`/`ContabilidadPrescripcion`/
@@ -585,7 +585,7 @@ reemplazado por un webhook específico por pasarela, con la ULID del
 - Financiero no guarda fecha límite del ICA: `MaxDateArray` es el fin del año en curso y los intereses son los fijados al liquidar (sin recalcular por mora). No se admiten pagos parciales (el valor debe ser la cuota).
 - Una liquidación con saldo negativo tras retenciones y anticipos, o cuyas cifras no concilian con `valortotal / ncuotas`, no se ofrece en línea; debe atenderla la caja.
 - `teso-anularecibocaja.php` no decrementa `tesoindustria.pagos` al anular un recibo de ICA, así que anular el recibo de una cuota de varias deja la liquidación en la cuota equivocada (ya existía; también afecta a los recibos de este flujo).
-- Un pago que sale de `SUCCEEDED` no revierte su voucher en Financiero (igual que en predial).
+- **Cerrado 2026-12-17:** un pago de predial o ICA que sale de `SUCCEEDED` reversa su comprobante en Financiero automáticamente, y si vuelve a ser exitoso se contabiliza en el siguiente ciclo (`puente-financiero.md`). Sigue abierto para los pagos `03`/`04`, que no tienen endpoint de registro.
 - `tesoindustria_det` ahora se lee por nombre de columna; la pantalla del cajero sigue leyéndola por posición.
 
 ---
@@ -1425,7 +1425,7 @@ una.
 
 ---
 
-## 12. Libro de Deuda — No Hay un Registro Central de Cómo Termina la Deuda (ABIERTO, 2026-10-25)
+## 12. Libro de Deuda — No Hay un Registro Central de Cómo Termina la Deuda (PARCIAL, 2026-12-04)
 
 **Brecha:** la deuda de una vigencia termina en varios lugares que nada une:
 `property_records.paid_at` (recibos de caja, pagos eCollect/Wompi, un acuerdo
@@ -1453,6 +1453,12 @@ prescripción, exención o ajuste, fecha, usuario), del que se derivan
 el saldo en lugar de las marcas. Fuera del alcance del trabajo de vigencias
 saldadas del 2026-10-25, que mantuvo deliberadamente `settled_by` como la única
 marca adicional para que el libro pueda reemplazar ambas más adelante.
+
+**Actualización 2026-12-17 — PARCIAL.** El libro de tesorería existe
+(`tesoreria-impuesto-predial.md`, "Libro de Tesorería") y registra acuerdos,
+abonos, pagos electrónicos, recibos de caja y saldos, sin bloquear nunca un pago.
+**Sigue abierto:** el cálculo de deuda lee `paid_at`/`settled_by`, no el libro, y
+los ajustes tras un recálculo no tienen pantalla.
 
 ---
 

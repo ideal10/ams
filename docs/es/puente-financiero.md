@@ -110,12 +110,83 @@ durante la migración.
   (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
   usan).
 
+### Registro de contabilizaciones
+
+Todo lo que AMS debe registrar en Contabilidad es una fila de
+`financiero_postings` (`FinancieroPosting`), escrita en la misma transacción que
+el pago o documento, de modo que un job perdido nunca la pierde. Reemplaza los
+jobs `PostAgreementPaymentVoucher`, `PostSettlementVoucher` y
+`PostElectronicPaymentVoucher`, que solo quedan para los que ya estaban en cola
+al desplegar. Cada una tiene una operación (`voucher`, `voucher_reversal`,
+`manual_booking`), un estado, una `idempotency_key` única y un ciclo
+(`booking_cycle`): cuántas veces se contabilizó y reversó antes el documento. Un
+comprobante y su reversa comparten ciclo; el siguiente comprobante usa el
+siguiente.
+
+| Estado | Significado |
+|---|---|
+| `pending`, `processing` | en cola o enviándose |
+| `posted` | Financiero respondió; `financiero_reference` guarda su respuesta |
+| `failed` | el último intento falló; `last_error` dice por qué |
+| `skipped` | ya no hay nada que enviar: el documento se retiró antes de que saliera el comprobante, o la reversa ya lo cubre |
+| `external` | ya estaba en Financiero (recibo de caja, abono registrado desde Financiero) |
+| `manual_required` | Financiero no tiene endpoint; el personal lo registra a mano (solo Agente ERP `03`/`04`) |
+| `resolved` | registrado a mano y confirmado en AMS |
+
+`ProcessFinancieroPosting` envía cada una (5 intentos; cada intento queda en
+`financiero_posting_attempts`) y sigue escribiendo las columnas `financiero_*`.
+Las de un mismo documento salen en orden (`FinancieroPostingOrder`):
+
+- al retirar un pago o documento, un comprobante que nunca empezó se cancela
+  (`skipped`) y no necesita reversa; uno que se envió al menos una vez, aunque
+  fallara, recibe un `voucher_reversal` y no se vuelve a enviar;
+- la reversa espera mientras el comprobante pueda seguir en curso en Financiero:
+  hasta que quede `posted`, o 15 minutos después de su último intento si no se
+  sabe en qué terminó;
+- el siguiente comprobante espera a que la reversa anterior quede `posted`. Si
+  esa reversa falla, lo retiene: se reintenta la reversa y el comprobante sigue.
+
+`treasury:dispatch-stalled-postings` (cada 15 minutos) reenvía las detenidas;
+`treasury:list-unposted-vouchers` lista las que requieren atención. Tesorería →
+Contabilización en Financiero las muestra y permite reintentar una fallida o
+marcar como registrada una manual.
+
+`treasury:backfill-financiero-postings [--tenant=]` crea las de documentos
+anteriores al registro sin enviar nada. **Vaciar la cola antes de ejecutarlo.** Si
+aún queda en cola un job antiguo, su contabilización parece terminada pero no
+tiene intentos, y el job la envía de todos modos. Un abono sin columnas de
+sincronización queda `external`: nada en él distingue un job perdido de un abono
+que llegó de Financiero.
+
+### Comprobantes de pagos electrónicos y su reversa
+
+Los pagos de predial (facturas y facturas autorizadas) y de ICA se contabilizan y
+reversan automáticamente al entrar y salir de `SUCCEEDED`:
+
+- `POST api/electronic-payment-voucher.php` y
+  `POST api/ica-electronic-payment-voucher.php` aceptan un entero
+  `booking_cycle` (0 por defecto). Con un registro vigente responden
+  `already_processed`. Si el último se reversó, registran de nuevo solo cuando
+  `booking_cycle` es mayor que el reversado; si no, no registran nada y responden
+  `{ok: true, already_reversed: true}`. AMS toma esa respuesta a un comprobante
+  de un pago exitoso como un fallo, porque nada quedó registrado.
+- `POST api/electronic-payment-voucher-reversal.php`
+  `{electronic_payment_id, booking_cycle}` deshace ambos tipos. Responde
+  `reversed`, `nothing_to_reverse` o `already_reversed`, y nunca toca un registro
+  de un ciclo mayor. Otros errores (un periodo contable cerrado, por ejemplo)
+  dejan la contabilización `failed` para reintentarla.
+
+Los pagos `03`/`04` del Agente ERP no tienen endpoint de registro y siguen igual:
+un registro manual, y nada automático si luego se deshacen.
+
+Orden de despliegue: primero Financiero, luego AMS.
+
 ### Abonos de acuerdos de pago
 
 AMS es dueño de los acuerdos de pago (`Agreement`, `AgreementInstallment`,
 `AgreementPayment`); Financiero conserva la contabilidad. Al registrar un abono
-en AMS se encola `PostAgreementPaymentVoucher`, que llama a
-`FinancieroAgreementPaymentVoucher` (dos endpoints estrechos, idempotentes por
+en AMS se crea una contabilización `voucher` (ver "Registro de
+contabilizaciones"), que usa `FinancieroAgreementPaymentVoucher` (dos endpoints estrechos, idempotentes por
 el `consecutive` del pago en AMS):
 
 - `POST api/agreement-payment-voucher.php` — etapa 1: comprobante tipo 34,

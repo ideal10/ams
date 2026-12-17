@@ -389,10 +389,11 @@ turns v0.1's `pagado` prescribed years into settled ones.
 
 ### Electronic payment reversals (2026-12-04)
 
-An electronic payment that leaves `SUCCEEDED` after its voucher was sent still has no
-Financiero endpoint to undo it. It is no longer silent: the ledger reverses the payment and a
-`manual_required` posting asks staff to reverse it in Financiero and mark it as booked
-(`financiero-bridge.md`, "Posting log").
+**CLOSED 2026-12-17 for property tax and ICA.** A payment that leaves `SUCCEEDED` queues its
+voucher's reversal (`api/electronic-payment-voucher-reversal.php`), and one that succeeds again
+books in the next cycle, in order (`financiero-bridge.md`, "Electronic payment vouchers and
+their reversal"). **Open:** ERP Agent `03`/`04` payments have no booking endpoint, so undoing one
+is still manual and nothing asks for it.
 
 ### PARTIAL — eCollect ERP Agent for ICA (2026-10-14)
 
@@ -1158,7 +1159,8 @@ deliberately kept `settled_by` as the single extra flag so the ledger can replac
 "Treasury Ledger"): taxpayer accounts per tax, append-only transactions with signed lines per
 year and concept, ET art. 804 imputation, balances in favor. Agreements, abonos, electronic
 payments, cash-desk receipts and settlements all write it, and agreements show their progress
-per concept from it. **Still open:** the debt calculation reads `paid_at`/`settled_by`, not the
+per concept from it. Since 2026-12-17 the ledger is written after the payment commits, so its
+failures never reject a payment (`treasury:repair-ledger` records what it missed). **Still open:** the debt calculation reads `paid_at`/`settled_by`, not the
 ledger; adjustments after a recalculation have no writer or screen; the flags and the legacy
 `financiero_*` columns are still written. Next step: compare the ledger with the flags on real
 tenants after `treasury:backfill-agreement-ledger`, then move the calculation onto it.

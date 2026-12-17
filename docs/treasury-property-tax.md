@@ -777,7 +777,8 @@ per fiscal year and concept, including partial payments and balances in favor.
   always its concept's, set by `TreasuryLedger`. `concept_code` and `period`
   are for taxes whose concepts each municipality configures or that are filed
   several times a year (ICA): amounts with a different code or period are
-  separate debts. Property tax leaves both empty.
+  separate debts. Codes compare case-sensitively and a period goes from 1 to
+  12. Property tax leaves both empty.
 - **Imputation** follows Estatuto Tributario art. 804 (`ImputationAllocator`):
   oldest year first (the administrative charge, which has no year, before
   all); within a year, by category: sanctions (the administrative charge
@@ -790,7 +791,23 @@ per fiscal year and concept, including partial payments and balances in favor.
   returns the first transaction, while recording it after a reversal (a
   restored settlement) writes a new one.
 
-What writes it:
+**It never blocks a payment.** The ledger is written after the payment commits
+(`LedgerOutbox`):
+
+- inside its own transaction, each flow only saves a `LedgerEvent`
+  (`treasury_ledger_events`): what happened, to what, when and by whom;
+- once that transaction commits, the event is recorded in the ledger and marked
+  in one transaction. A failure is logged and kept on the event, never thrown,
+  so eCollect, Wompi and Financiero's cash desk get their normal answer;
+- events of one document (an agreement and its abonos count as one) are recorded
+  in order and stop at the first failure;
+- `treasury:repair-ledger [--tenant=]` (idempotent, every 15 minutes) records
+  what failed and what a process that died left behind. The dashboard counts
+  what is still missing and the accounts list warns about it.
+
+New flows must call `LedgerOutbox::record()`, never `TreasuryLedger` directly.
+
+What writes it (recorded through the outbox):
 
 | Event | Ledger |
 |---|---|
@@ -798,8 +815,10 @@ What writes it:
 | Abono recorded / reversed | `AgreementLedger::recordPayment` (split over what the agreement still owes) / `reversePayment` |
 | Agreement annulled | the agreement's charge is reversed |
 | Electronic payment settles an invoice, authorized invoice or ICA installment / leaves `SUCCEEDED` | `DocumentLedger::recordPayment` (charge + payment under the payment) / `reversePayment` |
-| Cash-desk receipt recorded / reversed | `DocumentLedger::recordPayment` / `reversePayment` |
+| Cash-desk receipt recorded / reversed | `DocumentLedger::recordPayment` / `reversePayment`; when Financiero sent its `allocation`, that split is kept as is |
 | Forgiveness or exemption created / annulled / restored | `DocumentLedger::recordSettlement` / `reverseSettlement` |
+
+Making an invoice or an authorized invoice writes nothing; only paying it does.
 
 ICA installments are one `ica` line each: Financiero holds the liquidation and
 reports no breakdown AMS can trust per installment.
@@ -951,7 +970,8 @@ overridden) is an ICA installment instead of a property tax invoice.
   taxpayer's ICA ledger account and queues a `voucher` posting, which posts
   the cash receipt through
   `FinancieroIcaLiquidation::postVoucher()`
-  (`POST /ica-electronic-payment-voucher`). Financiero recomputes the
+  (`POST /ica-electronic-payment-voucher`). If the payment leaves `SUCCEEDED`
+  the receipt is reversed automatically. Financiero recomputes the
   installment, refuses a different amount or an installment that is no
   longer the next one, and is idempotent on payment + liquidation +
   installment. See [financiero-bridge.md](financiero-bridge.md).

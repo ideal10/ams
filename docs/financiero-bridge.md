@@ -104,18 +104,21 @@ Every booking AMS owes Contabilidad is a row in `financiero_postings`
 (`FinancieroPosting`), written in the same database transaction as the
 payment or document it books (an outbox), so a lost job never loses it. Each
 posting has an operation (`voucher`, `voucher_reversal`, `manual_booking`), a
-status and a unique `idempotency_key` (`{morph}:{id}:{operation}:{cycle}`; the
-cycle counts earlier voucher/reversal rounds of the same document, so a
-restored settlement books again).
+status and a unique `idempotency_key` (`{morph}:{id}:{operation}:{cycle}`). The
+cycle (`booking_cycle`) counts how many times the document was booked and
+reversed before: a voucher and its reversal share one, and the next voucher (a
+restored settlement, an electronic payment that succeeds again) has the next.
+The posting's ledger transaction (`transaction_id`) is written after the payment
+commits, so a posting can go out before it has one; it is linked once recorded.
 
 | Status | Meaning |
 |---|---|
 | `pending`, `processing` | queued or being sent |
 | `posted` | Financiero answered; `financiero_reference` keeps what it returned |
 | `failed` | the last attempt failed; `last_error` says why |
-| `skipped` | nothing to send (a payable Financiero has no voucher for) |
+| `skipped` | nothing left to send: the document was withdrawn before its voucher went out, or the reversal now covers it |
 | `external` | already booked in Financiero (a cash-desk receipt, an abono recorded from Financiero) |
-| `manual_required` | Financiero has no endpoint; staff book it by hand (ERP Agent `03`/`04`, an electronic payment leaving `SUCCEEDED`) |
+| `manual_required` | Financiero has no endpoint; staff book it by hand (ERP Agent `03`/`04` only) |
 | `resolved` | booked by hand and confirmed in AMS |
 
 `ProcessFinancieroPosting` sends a posting: it claims the row under a lock,
@@ -129,16 +132,37 @@ service data entry, so the existing badges keep working. Financiero is
 idempotent on the same document keys, so resending after an unclear failure
 never books twice.
 
+One document's postings reach Financiero in order
+(`FinancieroPostingOrder`, checked when the job claims the row):
+
+- when a payment or document is withdrawn (`FinancieroPostingRecorder::withdraw()`),
+  a voucher that never started is called off (`skipped`) and no reversal is
+  needed; one that was sent at least once, even if it failed, gets a
+  `voucher_reversal` and is not sent again;
+- the reversal waits while its voucher may still be running in Financiero: until
+  the voucher is `posted`, or 15 minutes after its last attempt when the outcome
+  is unknown (a timeout, an error, a dead worker);
+- the next voucher waits until the previous reversal is `posted`. A failed
+  reversal therefore holds it back; retry the reversal and the voucher follows.
+
+A posting that waits stays `pending` with no attempt: it is sent when the one
+before it is done, or by the sweep below.
+
 - `tries` 5, backoff 30 s, 2 min, 10 min, 30 min; a posting left `failed`
   stays visible.
 - `treasury:dispatch-stalled-postings` (every 15 minutes, on one server)
   re-dispatches `pending` postings whose job was lost and `processing` ones
-  stuck for more than 15 minutes.
+  stuck for more than 15 minutes. The queue's own retry of a worker that died
+  is released until those 15 minutes pass.
 - `treasury:list-unposted-vouchers` lists the postings needing attention or
   stalled, plus legacy electronic payments that have no posting.
 - `treasury:backfill-financiero-postings [--tenant=]` creates postings for
   documents booked before the log, from the legacy columns and service data
-  (idempotent).
+  (idempotent). It sends nothing: what was never sent, and the reversal of an
+  electronic payment that left `SUCCEEDED`, come out `failed` for staff to
+  retry. **Drain the queue before running it** (see below). An abono with no
+  sync columns comes out `external`: nothing on it tells one whose job was lost
+  from one that came from Financiero.
 - Tesorería → Contabilización en Financiero lists the postings
   (`treasury.financiero_postings.view`). A failed or stalled posting can be
   sent again (`treasury.financiero_postings.retry`); a manual one can be
@@ -149,7 +173,35 @@ never books twice.
 
 The old `PostAgreementPaymentVoucher`, `PostSettlementVoucher` and
 `PostElectronicPaymentVoucher` jobs remain only as deprecated shims that queue
-a posting, so jobs already queued at deploy time still run.
+a posting, so jobs already queued at deploy time still run. If the backfill ran
+while one was queued, its posting looks settled (`external` or `posted`) but has
+no attempts, and the job sends it anyway
+(`FinancieroPostingRecorder::queueFromLegacyJob()`); Financiero is idempotent.
+
+### Electronic payment vouchers and their reversal
+
+Property tax (invoices, authorized invoices) and ICA payments are booked and
+reversed automatically as they enter and leave `SUCCEEDED`:
+
+- `POST api/electronic-payment-voucher.php` and
+  `POST api/ica-electronic-payment-voucher.php` accept an integer
+  `booking_cycle` (default 0). With an active booking they answer
+  `already_processed`. If the latest booking was reversed, they book again only
+  when `booking_cycle` is greater than the reversed one's; otherwise they book
+  nothing and answer `{ok: true, already_reversed: true}`, so a late replay never
+  books again. AMS treats that answer to a voucher of a succeeded payment as a
+  failure, since nothing was booked.
+- `POST api/electronic-payment-voucher-reversal.php`
+  `{electronic_payment_id, booking_cycle}` undoes either kind. It answers
+  `reversed`, `nothing_to_reverse` or `already_reversed`, and never touches a
+  booking of a higher cycle. Other errors (a closed accounting period, for
+  example) leave the posting `failed`, to retry once fixed.
+
+ERP Agent `03`/`04` payments have no booking endpoint, so they stay as they were:
+a `manual_required` booking, and nothing automatic if the payment is later undone.
+
+Deploy order: Financiero first (an old Financiero has no reversal endpoint and
+ignores `booking_cycle`), then AMS.
 
 ### Agreement payments (abonos)
 
@@ -181,7 +233,8 @@ Financiero's retired abono pages) and the DFU backfill are created with
 posting is `external`. The outcome of each post is kept on the posting and
 still mirrored on the payment (`financiero_synced_at`,
 `financiero_receipt_ids`, `financiero_sync_error`). A reversal is queued when
-the abono's voucher posting is posted, failed or in flight, as before.
+the abono's voucher was sent at least once, and goes out in the order described
+in "Posting log".
 
 Deploy order: Financiero first (the endpoints), then AMS.
 

@@ -348,7 +348,8 @@ Current Office backend contains:
   `AgreementPayment`) — see `gaps.md` §7;
 - the treasury ledger (`Models/Treasury/Ledger`, `Services/Treasury/Ledger`)
   and the Financiero posting log (`Models/Treasury/Financiero`,
-  `Services/Treasury/Financiero`, `ProcessFinancieroPosting`) — see
+  `Services/Treasury/Financiero`, `ProcessFinancieroPosting`), both written
+  through an outbox — see
   `treasury-property-tax.md` "Treasury Ledger" and `financiero-bridge.md`
   "Posting log";
 - a Financiero API bridge subtree (`app/Office/Http/Controllers/Api/Financiero/`)
