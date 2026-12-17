@@ -5,6 +5,7 @@ namespace App\Office\Services\Treasury\Ledger;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
 use App\Office\Enums\Treasury\Ledger\TaxType;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
@@ -12,6 +13,7 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Support\Money\MoneyFactory;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Money\Money;
 
@@ -59,7 +61,8 @@ class AgreementLedger
      * was never charged and replays, oldest first, the abonos the ledger has
      * not seen (a reversed one is reversed right away, which leaves the same
      * result, since only the latest standing abono can be reversed). An
-     * annulled agreement ends with its charge reversed.
+     * annulled agreement ends with its charge reversed. What still waits in the
+     * outbox (`LedgerOutbox`) is left to it, in its own order.
      */
     public function sync(Agreement $agreement, ?AgreementPayment $except = null): void
     {
@@ -71,7 +74,8 @@ class AgreementLedger
             ->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except->getKey()))
             ->orderBy('consecutive')
             ->get()
-            ->reject(fn (AgreementPayment $payment): bool => $this->ledger->ofSource($payment)->exists())
+            ->reject(fn (AgreementPayment $payment): bool => $this->ledger->ofSource($payment)->exists()
+                || LedgerEvent::query()->unrecorded()->ofSource($payment)->exists())
             ->each(function (AgreementPayment $payment): void {
                 $this->recordPayment($payment);
 
@@ -80,14 +84,14 @@ class AgreementLedger
                 }
             });
 
-        if ($agreement->annulled_at !== null) {
+        if ($agreement->annulled_at !== null && LedgerEvent::query()->unrecorded()->ofSource($agreement)->doesntExist()) {
             $this->annul($agreement);
         }
     }
 
     public function recordPayment(AgreementPayment $payment): Transaction
     {
-        $agreement = $payment->agreement;
+        $agreement = $payment->agreement()->withTrashed()->firstOrFail();
 
         if (! $this->ledger->ofSource($agreement)->where('kind', TransactionKind::CHARGE)->exists()) {
             $this->sync($agreement, except: $payment);
@@ -106,18 +110,18 @@ class AgreementLedger
         );
     }
 
-    public function reversePayment(AgreementPayment $payment): ?Transaction
+    public function reversePayment(AgreementPayment $payment, ?CarbonInterface $occurredOn = null, ?string $createdBy = null): ?Transaction
     {
-        return $this->ledger->reverseLatest($payment, TransactionKind::PAYMENT);
+        return $this->ledger->reverseLatest($payment, TransactionKind::PAYMENT, $occurredOn, $createdBy);
     }
 
     /**
      * An annulled agreement no longer holds the debt: its charge is reversed
      * (its payments are reversed one by one before).
      */
-    public function annul(Agreement $agreement): ?Transaction
+    public function annul(Agreement $agreement, ?CarbonInterface $occurredOn = null, ?string $createdBy = null): ?Transaction
     {
-        return $this->ledger->reverseLatest($agreement, TransactionKind::CHARGE);
+        return $this->ledger->reverseLatest($agreement, TransactionKind::CHARGE, $occurredOn, $createdBy);
     }
 
     /**

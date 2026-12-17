@@ -3,22 +3,28 @@
 namespace Tests\Office\Feature\Api\Ecollect;
 
 use App\Models\ElectronicPaymentSetting;
+use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
+use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Tests\TenantTestCase;
 
 class PaymentNotificationTest extends TenantTestCase
@@ -272,6 +278,72 @@ class PaymentNotificationTest extends TenantTestCase
 
         $this->assertSame('SUCCESS', $ica->getData(true)['ReturnCode']);
         $this->assertSame(1, IcaPayment::count());
+    }
+
+    public function test_a_ledger_failure_never_rejects_a_property_tax_notification(): void
+    {
+        $this->fakeFinanciero();
+        $invoice = $this->makeInvoice('900123456', 2050);
+        $broken = true;
+        Transaction::creating(function () use (&$broken): void {
+            if ($broken) {
+                throw new RuntimeException('ledger down');
+            }
+        });
+
+        $response = app(PaymentNotificationController::class)
+            ->store($this->notifyRequest('TICKET-AGENT-050', '900123456', '2050', serviceCode: '01'));
+
+        $this->assertLedgerFailureKeptThePayment($response, 'TICKET-AGENT-050');
+        $this->assertNotNull($invoice->fresh()->paid_at);
+
+        $broken = false;
+        $this->assertRepairRecordsThePayment();
+    }
+
+    public function test_a_ledger_failure_never_rejects_an_ica_notification(): void
+    {
+        $this->fakeFinanciero([$this->icaLiquidation()]);
+        $broken = true;
+        Transaction::creating(function () use (&$broken): void {
+            if ($broken) {
+                throw new RuntimeException('ledger down');
+            }
+        });
+
+        $response = app(PaymentNotificationController::class)->store($this->notifyIca('TICKET-ICA-050'));
+
+        $this->assertLedgerFailureKeptThePayment($response, 'TICKET-ICA-050');
+        $this->assertNotNull(IcaPayment::sole()->paid_at);
+
+        $broken = false;
+        $this->assertRepairRecordsThePayment();
+    }
+
+    private function assertLedgerFailureKeptThePayment(JsonResponse $response, string $ticketId): void
+    {
+        $this->assertSame('SUCCESS', $response->getData(true)['ReturnCode']);
+        $this->assertSame(TransactionStatus::SUCCEEDED, ElectronicPayment::where('service_transaction_id', $ticketId)->sole()->status);
+        $this->assertSame(0, Transaction::count());
+
+        $event = LedgerEvent::sole();
+        $this->assertNull($event->recorded_at);
+        $this->assertSame('ledger down', $event->last_error);
+
+        // The voucher goes out regardless, with no ledger transaction yet.
+        $posting = FinancieroPosting::sole();
+        $this->assertNull($posting->transaction_id);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($posting));
+    }
+
+    private function assertRepairRecordsThePayment(): void
+    {
+        $this->artisan('treasury:repair-ledger', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+
+        tenancy()->initialize($this->tenant);
+        $payment = Transaction::where('kind', TransactionKind::PAYMENT)->sole();
+        $this->assertSame($payment->id, FinancieroPosting::sole()->transaction_id);
+        $this->assertNotNull(LedgerEvent::sole()->recorded_at);
     }
 
     public function test_notification_pays_an_ica_installment_and_queues_the_financiero_voucher(): void

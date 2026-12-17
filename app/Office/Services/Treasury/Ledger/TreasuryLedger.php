@@ -104,6 +104,8 @@ class TreasuryLedger
                 $line->period,
             ))->all();
 
+            $this->lockReferencedRows($entries);
+
             return $this->persist(
                 $transaction->account,
                 TransactionKind::REVERSAL,
@@ -215,8 +217,29 @@ class TreasuryLedger
                 return $existing;
             }
 
+            $this->lockReferencedRows($entries);
+
             return $this->persist($account, $kind, $source->getMorphClass(), (string) $source->getKey(), $key, $entries, $amount, $occurredOn, $createdBy, $notes);
         });
+    }
+
+    /**
+     * The lines' foreign keys lock their property and record rows. Taking those
+     * locks first, in the order payments and settlements update the rows
+     * (property, then records by id), makes the ledger wait for them instead of
+     * deadlocking with them.
+     *
+     * @param  list<LedgerEntry>  $entries
+     */
+    private function lockReferencedRows(array $entries): void
+    {
+        foreach (['properties' => 'propertyId', 'property_records' => 'propertyRecordId'] as $table => $attribute) {
+            $ids = array_values(array_unique(array_filter(array_map(fn (LedgerEntry $entry): ?string => $entry->{$attribute}, $entries))));
+
+            if ($ids !== []) {
+                DB::table($table)->whereIn('id', $ids)->orderBy('id')->sharedLock()->pluck('id');
+            }
+        }
     }
 
     /**

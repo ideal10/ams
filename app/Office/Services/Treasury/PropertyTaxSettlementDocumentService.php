@@ -2,16 +2,17 @@
 
 namespace App\Office\Services\Treasury;
 
-use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
-use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
+use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
-use App\Office\Services\Treasury\Ledger\DocumentLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
@@ -38,7 +39,7 @@ class PropertyTaxSettlementDocumentService
         protected PropertyRecordSettlementService $settlement_service,
         protected PropertyTaxStatuteOfLimitations $statute_of_limitations,
         protected FinancieroPostingRecorder $postings,
-        protected DocumentLedger $ledger,
+        protected LedgerOutbox $ledger,
     ) {}
 
     /**
@@ -126,11 +127,12 @@ class PropertyTaxSettlementDocumentService
             }
 
             $this->settlement_service->unsettle($document);
-            $this->ledger->reverseSettlement($document);
 
-            if ($this->voucherMayHaveReachedFinanciero($document)) {
-                $this->postings->queue($document, FinancieroPostingOperation::VOUCHER_REVERSAL);
-            }
+            $posting = $this->voucherMayHaveReachedFinanciero($document)
+                ? $this->postings->queue($document, FinancieroPostingOperation::VOUCHER_REVERSAL)
+                : null;
+
+            $this->ledger->record(LedgerEventKind::SETTLEMENT_REVERSAL, $document, posting: $posting);
         });
     }
 
@@ -166,8 +168,7 @@ class PropertyTaxSettlementDocumentService
             $document->reinstate();
             $this->settlement_service->settle($document, $property, $years);
 
-            $transaction = $this->ledger->recordSettlement($document, $property, $document->assessments()->get());
-            $this->postings->queue($document, FinancieroPostingOperation::VOUCHER, $transaction);
+            $this->ledger->record(LedgerEventKind::SETTLEMENT, $document, posting: $this->postings->queue($document, FinancieroPostingOperation::VOUCHER));
         });
     }
 
@@ -223,8 +224,7 @@ class PropertyTaxSettlementDocumentService
                 $settled->assessments()->attach($assessments);
                 $this->settlement_service->settle($settled, $property, $years, $now);
 
-                $transaction = $this->ledger->recordSettlement($settled, $property, $assessments);
-                $this->postings->queue($settled, FinancieroPostingOperation::VOUCHER, $transaction);
+                $this->ledger->record(LedgerEventKind::SETTLEMENT, $settled, posting: $this->postings->queue($settled, FinancieroPostingOperation::VOUCHER));
 
                 return $settled;
             });

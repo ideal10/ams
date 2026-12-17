@@ -28,6 +28,7 @@ use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\FiscalUnitValue;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\InterestRate;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
@@ -170,6 +171,7 @@ class AppServiceProvider extends ServiceProvider
             'interest_discount' => InterestDiscount::class,
             'interest_rate' => InterestRate::class,
             'invoice' => Invoice::class,
+            'ledger_event' => LedgerEvent::class,
             'mass_account_statement_generation' => MassAccountStatementGeneration::class,
             'office_user' => OfficeUser::class,
             'payment_receipt' => PaymentReceipt::class,

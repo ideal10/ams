@@ -6,9 +6,10 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Models\OfficeUser;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
-use App\Office\Services\Treasury\Ledger\AgreementLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
@@ -102,6 +103,9 @@ class AgreementPayment extends Model
         bool $syncToFinanciero = true,
     ): self {
         return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $officeUserId, $details, $syncToFinanciero) {
+            // Two abonos at once would both count the same years as covered.
+            Agreement::query()->whereKey($agreement->getKey())->lockForUpdate()->first();
+
             $amount = array_sum($installmentAmounts);
 
             $paidBefore = $agreement->activePaidAmount();
@@ -141,14 +145,12 @@ class AgreementPayment extends Model
                 app(PaymentReconciliationService::class)->markPaid($agreement);
             }
 
-            $transaction = app(AgreementLedger::class)->recordPayment($payment);
             $postings = app(FinancieroPostingRecorder::class);
+            $posting = $syncToFinanciero
+                ? $postings->queue($payment, FinancieroPostingOperation::VOUCHER)
+                : $postings->external($payment, ['source' => 'financiero']);
 
-            if ($syncToFinanciero) {
-                $postings->queue($payment, FinancieroPostingOperation::VOUCHER, $transaction);
-            } else {
-                $postings->external($payment, ['source' => 'financiero'], $transaction);
-            }
+            app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $payment, $payment->paid_on ?? $payment->created_at, $officeUserId, $posting);
 
             return $payment;
         });
@@ -170,28 +172,35 @@ class AgreementPayment extends Model
 
     public function reverse(): void
     {
-        if ($this->reversed_at !== null) {
-            return;
-        }
+        DB::transaction(function (): void {
+            Agreement::query()->whereKey($this->agreement_id)->lockForUpdate()->first();
+            $reversedAt = static::query()->whereKey($this->getKey())->lockForUpdate()->value('reversed_at');
 
-        $this->reversed_at = now();
-        $this->save();
+            if ($this->reversed_at !== null || $reversedAt !== null) {
+                $this->reversed_at ??= $reversedAt;
 
-        app(AgreementLedger::class)->reversePayment($this);
+                return;
+            }
 
-        foreach ($this->installments as $installment) {
-            $installment->forceFill(['paid_at' => null])->save();
-        }
+            $this->reversed_at = now();
+            $this->save();
 
-        $agreement = $this->agreement;
+            foreach ($this->installments as $installment) {
+                $installment->forceFill(['paid_at' => null])->save();
+            }
 
-        if ($agreement->paid_at !== null) {
-            app(PaymentReconciliationService::class)->markUnpaid($agreement);
-        }
+            $agreement = $this->agreement;
 
-        if ($this->voucherMayHaveReachedFinanciero()) {
-            app(FinancieroPostingRecorder::class)->queue($this, FinancieroPostingOperation::VOUCHER_REVERSAL);
-        }
+            if ($agreement->paid_at !== null) {
+                app(PaymentReconciliationService::class)->markUnpaid($agreement);
+            }
+
+            $posting = $this->voucherMayHaveReachedFinanciero()
+                ? app(FinancieroPostingRecorder::class)->queue($this, FinancieroPostingOperation::VOUCHER_REVERSAL)
+                : null;
+
+            app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT_REVERSAL, $this, posting: $posting);
+        });
     }
 
     /**

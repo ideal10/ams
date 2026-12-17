@@ -7,12 +7,14 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\DocumentLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,7 +97,8 @@ class ElectronicPayment extends Model
      * The stored status is read under a row lock so two simultaneous
      * notifications for the same payment cannot both see it as not yet
      * succeeded and settle the payable twice. The Financiero voucher is queued
-     * and only dispatched once the transaction commits.
+     * and only dispatched once the transaction commits, and so is the ledger
+     * written, so neither can undo the payment.
      */
     public function updateStatus(TransactionStatus $status): void
     {
@@ -112,17 +115,24 @@ class ElectronicPayment extends Model
             $service = app(PaymentReconciliationService::class);
 
             $postings = app(FinancieroPostingRecorder::class);
+            $ledger = app(LedgerOutbox::class);
 
             if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
                 $service->markPaid($this->payable);
-                $transaction = app(DocumentLedger::class)->recordPayment($this, $this->payable, $this->amount, $this->processed_at);
 
-                if (FinancieroElectronicPaymentVoucher::supports($this->payable)) {
-                    $postings->queue($this, FinancieroPostingOperation::VOUCHER, $transaction);
+                $posting = FinancieroElectronicPaymentVoucher::supports($this->payable)
+                    ? $postings->queue($this, FinancieroPostingOperation::VOUCHER)
+                    : null;
+
+                if (DocumentLedger::supports($this->payable)) {
+                    $ledger->record(LedgerEventKind::PAYMENT, $this, $this->processed_at, posting: $posting);
                 }
             } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
                 $service->markUnpaid($this->payable);
-                app(DocumentLedger::class)->reversePayment($this);
+
+                if (DocumentLedger::supports($this->payable)) {
+                    $ledger->record(LedgerEventKind::PAYMENT_REVERSAL, $this);
+                }
 
                 // Financiero has no reversal endpoint for these vouchers: staff undo it by hand.
                 $voucher = $postings->latest($this, FinancieroPostingOperation::VOUCHER);

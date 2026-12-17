@@ -2,9 +2,14 @@
 
 namespace Tests\Office\Feature\Api\Financiero;
 
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
+use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use RuntimeException;
 use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
@@ -39,6 +44,36 @@ class PaymentReceiptControllerTest extends TenantTestCase
 
         $response->assertCreated()->assertJsonPath('consecutive', 1);
         $this->assertNotNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_a_ledger_failure_never_refuses_a_cash_desk_receipt_or_its_reversal(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $invoice = $this->makeBilledInvoice(consecutive: 7);
+        $broken = true;
+        Transaction::creating(function () use (&$broken): void {
+            if ($broken) {
+                throw new RuntimeException('ledger down');
+            }
+        });
+
+        $this->postJson(route('office.api.financiero.property-tax.payment-receipts.store'), ['invoice_consecutive' => 7, 'amount' => 1310])->assertCreated();
+
+        $this->assertNotNull($invoice->fresh()->paid_at);
+        $this->assertSame(FinancieroPostingStatus::EXTERNAL, FinancieroPosting::sole()->status);
+
+        $this->deleteJson(route('office.api.financiero.property-tax.payment-receipts.destroy_for_invoice', 7))->assertOk();
+
+        $this->assertNull($invoice->fresh()->paid_at);
+        $this->assertSame(0, Transaction::count());
+        $this->assertSame(2, LedgerEvent::unrecorded()->count());
+
+        $broken = false;
+        $this->artisan('treasury:repair-ledger', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(['charge', 'payment', 'reversal', 'reversal'], Transaction::orderBy('consecutive')->get()->map(fn (Transaction $transaction) => $transaction->kind->value)->all());
+        $this->assertSame(Transaction::where('kind', 'payment')->sole()->id, FinancieroPosting::sole()->transaction_id);
     }
 
     public function test_receipts_get_consecutive_numbers_in_sequence(): void

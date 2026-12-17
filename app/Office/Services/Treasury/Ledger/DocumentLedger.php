@@ -8,7 +8,6 @@ use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Property;
-use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -43,9 +42,10 @@ class DocumentLedger
 
     /**
      * @param  Model  $source  the electronic payment or cash-desk receipt
+     * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>|null  $allocation  how Financiero split a cash receipt, when it said so
      * @return Transaction|null the payment, or null when the payable is not a document the ledger knows
      */
-    public function recordPayment(Model $source, mixed $payable, Money $amount, ?CarbonInterface $paidOn = null, ?string $createdBy = null): ?Transaction
+    public function recordPayment(Model $source, mixed $payable, Money $amount, ?CarbonInterface $paidOn = null, ?string $createdBy = null, ?array $allocation = null): ?Transaction
     {
         if ($payable instanceof IcaPayment) {
             return $this->recordIcaPayment($source, $payable, $amount, $paidOn, $createdBy);
@@ -61,13 +61,18 @@ class DocumentLedger
             ? $this->accounts->forIdentification(TaxpayerAccountResolver::UNKNOWN_OWNER_PREFIX.class_basename($payable).'-'.$payable->consecutive, TaxType::PROPERTY_TAX)
             : $this->accounts->forProperty($property, max($years));
 
-        $entries = $this->assessmentEntries->forAssessments(
-            $payable->assessments()->with(['details', 'record'])->get(),
-            $payable->administrative_charge,
-            $payable->amount,
-        );
+        $assessments = $payable->assessments()->with(['details', 'record'])->get();
         $label = class_basename($payable)." Nro. {$payable->consecutive}";
 
+        // The split Financiero booked settles every year of the document, so it is also what the document charged.
+        if ($allocation !== null) {
+            $entries = $this->assessmentEntries->forAllocation($allocation, $assessments);
+            $this->ledger->charge($account, $source, $entries, $paidOn, $createdBy, $label);
+
+            return $this->ledger->payAllocated($account, $source, $entries, $paidOn, $createdBy, $label);
+        }
+
+        $entries = $this->assessmentEntries->forAssessments($assessments, $payable->administrative_charge, $payable->amount);
         $charge = $this->ledger->charge($account, $source, $entries, $paidOn, $createdBy, $label);
 
         return $this->ledger->pay($account, $source, $amount, $this->ledger->outstanding($this->ledger->ofSource($source)->whereKey($charge->id)), $paidOn, $createdBy, $label);
@@ -89,31 +94,35 @@ class DocumentLedger
 
     /**
      * Undoes the payment recorded for the source, and its charge.
+     *
+     * @return Transaction|null the payment's reversal, or null when the ledger never saw the payment
      */
-    public function reversePayment(Model $source): void
+    public function reversePayment(Model $source, ?CarbonInterface $occurredOn = null, ?string $createdBy = null): ?Transaction
     {
-        $this->ledger->reverseLatest($source, TransactionKind::PAYMENT);
-        $this->ledger->reverseLatest($source, TransactionKind::CHARGE);
+        $reversal = $this->ledger->reverseLatest($source, TransactionKind::PAYMENT, $occurredOn, $createdBy);
+        $this->ledger->reverseLatest($source, TransactionKind::CHARGE, $occurredOn, $createdBy);
+
+        return $reversal;
     }
 
-    /**
-     * @param  iterable<Assessment>  $assessments  the years the document settles
-     */
-    public function recordSettlement(Forgiveness|Exemption $document, Property $property, iterable $assessments): Transaction
+    public function recordSettlement(Forgiveness|Exemption $document, ?CarbonInterface $occurredOn = null): Transaction
     {
-        $assessments = collect($assessments)->each->loadMissing(['details', 'record']);
+        $property = Property::query()->withTrashed()->findOrFail($document->property_id);
+        $assessments = $document->assessments()->with(['details', 'record'])->get();
         $account = $this->accounts->forProperty($property, (int) ($assessments->max('fiscal_year') ?? now()->year));
         $entries = $this->assessmentEntries->forAssessments($assessments, target: $document->amount);
         $label = ($document instanceof Forgiveness ? 'Prescripción' : 'Exoneración/Exento')." Nro. {$document->consecutive}";
 
-        $this->ledger->charge($account, $document, $entries, createdBy: $document->created_by, notes: $label);
+        $this->ledger->charge($account, $document, $entries, $occurredOn, createdBy: $document->created_by, notes: $label);
 
-        return $this->ledger->settle($account, $document, $entries, createdBy: $document->created_by, notes: $label);
+        return $this->ledger->settle($account, $document, $entries, $occurredOn, createdBy: $document->created_by, notes: $label);
     }
 
-    public function reverseSettlement(Forgiveness|Exemption $document): void
+    public function reverseSettlement(Forgiveness|Exemption $document, ?CarbonInterface $occurredOn = null, ?string $createdBy = null): ?Transaction
     {
-        $this->ledger->reverseLatest($document, TransactionKind::SETTLEMENT);
-        $this->ledger->reverseLatest($document, TransactionKind::CHARGE);
+        $reversal = $this->ledger->reverseLatest($document, TransactionKind::SETTLEMENT, $occurredOn, $createdBy);
+        $this->ledger->reverseLatest($document, TransactionKind::CHARGE, $occurredOn, $createdBy);
+
+        return $reversal;
     }
 }

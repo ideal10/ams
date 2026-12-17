@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
 use App\Office\Enums\Treasury\Ledger\TaxType;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
@@ -49,6 +50,7 @@ class TaxpayerAccountController extends Controller
         return Inertia::render('treasury/taxpayer-accounts/Index', [
             'accounts' => $accounts,
             'filters' => $filters,
+            'unrecordedEvents' => LedgerEvent::query()->overdue()->count(),
             'taxTypes' => array_map(fn (TaxType $type) => ['value' => $type->value, 'label' => $type->label()], TaxType::cases()),
         ]);
     }

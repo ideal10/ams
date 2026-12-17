@@ -67,6 +67,31 @@ class AssessmentLedgerEntries
     }
 
     /**
+     * The split of a cash receipt as Financiero reported it, each amount tied
+     * to the property and record of its fiscal year.
+     *
+     * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>  $allocation  `concept` as in `YearAmounts::ALLOCATABLE`
+     * @param  iterable<Assessment>  $assessments  the document's, with `record` loaded or loadable
+     * @return list<LedgerEntry> positive amounts
+     */
+    public function forAllocation(array $allocation, iterable $assessments): array
+    {
+        $byYear = collect($assessments)->keyBy('fiscal_year');
+
+        return array_map(function (array $line) use ($byYear): LedgerEntry {
+            $assessment = $byYear->get($line['fiscal_year']);
+
+            return new LedgerEntry(
+                LedgerConcept::from($line['concept']),
+                MoneyFactory::fromDecimalString((string) $line['amount']),
+                (int) $line['fiscal_year'],
+                $assessment?->record?->property_id,
+                $assessment?->record_id,
+            );
+        }, $allocation);
+    }
+
+    /**
      * @param  list<LedgerEntry>  $entries
      * @return list<LedgerEntry>
      */

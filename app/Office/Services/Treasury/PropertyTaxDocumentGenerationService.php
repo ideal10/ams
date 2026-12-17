@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Treasury;
 
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
@@ -22,7 +23,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Models\Treasury\PropertyTax\Statute;
-use App\Office\Services\Treasury\Ledger\AgreementLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
@@ -702,7 +703,7 @@ class PropertyTaxDocumentGenerationService
                 ]);
             }
 
-            app(AgreementLedger::class)->charge($agreement);
+            app(LedgerOutbox::class)->record(LedgerEventKind::CHARGE, $agreement, $agreement->agreed_at);
 
             return $agreement;
         });

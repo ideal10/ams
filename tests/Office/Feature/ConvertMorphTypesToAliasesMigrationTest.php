@@ -73,4 +73,68 @@ class ConvertMorphTypesToAliasesMigrationTest extends TenantTestCase
         $this->assertSame(self::LEGACY_PRIVATE_USER, DB::table('activity_log')->value('subject_type'));
         $this->assertSame(self::LEGACY_PRIVATE_USER, DB::table('activity_log')->value('causer_type'));
     }
+
+    public function test_up_and_down_rewrite_the_ledger_and_posting_types_and_keys(): void
+    {
+        $this->seedLegacyLedgerRows();
+        $legacy = $this->ledgerTypesAndKeys();
+
+        $this->migration()->up();
+
+        $this->assertSame([
+            'transactions' => [
+                ['agreement', 'agreement:01AGREEMENT:charge:0'],
+                ['agreement', 'agreement:01AGREEMENT:charge:0:reversal'],
+                ['agreement_payment', 'agreement_payment:01PAYMENT:payment:0'],
+            ],
+            'events' => [['agreement_payment', 'agreement:01AGREEMENT']],
+            'postings' => [['agreement_payment', 'agreement_payment:01PAYMENT:voucher:0']],
+        ], $this->ledgerTypesAndKeys());
+
+        $this->migration()->down();
+
+        $this->assertSame($legacy, $this->ledgerTypesAndKeys());
+    }
+
+    private function seedLegacyLedgerRows(): void
+    {
+        $agreement = 'App\\Private\\Models\\Treasury\\PropertyTax\\Agreement';
+        $payment = 'App\\Private\\Models\\Treasury\\PropertyTax\\AgreementPayment';
+
+        DB::table('taxpayer_accounts')->insert(['id' => '01ACCOUNT', 'taxpayer_identification' => '123', 'tax_type' => 'property_tax']);
+
+        foreach ([
+            [$agreement, '01AGREEMENT', 'charge', "{$agreement}:01AGREEMENT:charge:0"],
+            [$agreement, '01AGREEMENT', 'reversal', "{$agreement}:01AGREEMENT:charge:0:reversal"],
+            [$payment, '01PAYMENT', 'payment', "{$payment}:01PAYMENT:payment:0"],
+        ] as $index => [$type, $id, $kind, $key]) {
+            DB::table('treasury_transactions')->insert([
+                'id' => "01TRANSACTION{$index}", 'consecutive' => $index + 1, 'taxpayer_account_id' => '01ACCOUNT', 'kind' => $kind,
+                'source_type' => $type, 'source_id' => $id, 'idempotency_key' => $key, 'amount' => 1000, 'occurred_on' => '2026-12-03',
+            ]);
+        }
+
+        DB::table('financiero_postings')->insert([
+            'id' => '01POSTING', 'postable_type' => $payment, 'postable_id' => '01PAYMENT', 'operation' => 'voucher', 'status' => 'posted',
+            'idempotency_key' => "{$payment}:01PAYMENT:voucher:0",
+        ]);
+        DB::table('treasury_ledger_events')->insert([
+            'stream' => "{$agreement}:01AGREEMENT", 'kind' => 'payment', 'source_type' => $payment, 'source_id' => '01PAYMENT', 'occurred_on' => '2026-12-03',
+        ]);
+    }
+
+    /**
+     * @return array<string, list<list<string>>>
+     */
+    private function ledgerTypesAndKeys(): array
+    {
+        $read = fn (string $table, string $type, string $key): array => DB::table($table)->orderBy('id')->get([$type, $key])
+            ->map(fn (object $row): array => [$row->{$type}, $row->{$key}])->all();
+
+        return [
+            'transactions' => $read('treasury_transactions', 'source_type', 'idempotency_key'),
+            'events' => $read('treasury_ledger_events', 'source_type', 'stream'),
+            'postings' => $read('financiero_postings', 'postable_type', 'idempotency_key'),
+        ];
+    }
 }

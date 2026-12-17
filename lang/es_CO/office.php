@@ -69,6 +69,7 @@ return [
         'unposted_forgiveness_vouchers' => 'Prescripciones sin comprobante en Financiero',
         'unposted_exemption_vouchers' => 'Exoneraciones y exentos sin comprobante en Financiero',
         'financiero_postings_needing_attention' => 'Contabilizaciones en Financiero fallidas o por registrar a mano',
+        'unrecorded_ledger_events' => 'Movimientos sin registrar en las cuentas de contribuyentes',
     ],
 
     'navigation' => [

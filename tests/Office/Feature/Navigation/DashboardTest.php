@@ -52,11 +52,13 @@ class DashboardTest extends TenantTestCase
             ->get(route('office.root'))
             ->assertInertia(fn ($page) => $page
                 ->loadDeferredProps(fn ($reload) => $reload
-                    ->has('pendingWork', 5)
+                    ->has('pendingWork', 6)
                     ->where('pendingWork.0.key', 'property_mutation_drafts')
                     ->where('pendingWork.0.count', 3)
                     ->where('pendingWork.4.key', 'financiero_postings_needing_attention')
                     ->where('pendingWork.4.count', 0)
+                    ->where('pendingWork.5.key', 'unrecorded_ledger_events')
+                    ->where('pendingWork.5.count', 0)
                 )
             );
     }

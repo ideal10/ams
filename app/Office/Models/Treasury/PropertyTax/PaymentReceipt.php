@@ -4,9 +4,11 @@ namespace App\Office\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Models\OfficeUser;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\DocumentLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
@@ -79,8 +81,11 @@ class PaymentReceipt extends Model
             app(PaymentReconciliationService::class)->markPaid($payable);
 
             // Financiero booked the cash receipt before telling AMS: the ledger records it, nothing is sent back.
-            $transaction = app(DocumentLedger::class)->recordPayment($receipt, $payable, $receipt->amount, $receipt->created_at, $officeUserId);
-            app(FinancieroPostingRecorder::class)->external($receipt, ['financiero_receipt_number' => $financieroReceiptNumber], $transaction);
+            $posting = app(FinancieroPostingRecorder::class)->external($receipt, ['financiero_receipt_number' => $financieroReceiptNumber]);
+
+            if (DocumentLedger::supports($payable)) {
+                app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $receipt, $receipt->created_at, $officeUserId, $posting);
+            }
 
             return $receipt;
         });
@@ -88,14 +93,23 @@ class PaymentReceipt extends Model
 
     public function reverse(): void
     {
-        if ($this->reversed_at !== null) {
-            return;
-        }
+        DB::transaction(function (): void {
+            $reversedAt = static::query()->whereKey($this->getKey())->lockForUpdate()->value('reversed_at');
 
-        $this->reversed_at = now();
-        $this->save();
+            if ($this->reversed_at !== null || $reversedAt !== null) {
+                $this->reversed_at ??= $reversedAt;
 
-        app(PaymentReconciliationService::class)->markUnpaid($this->payable);
-        app(DocumentLedger::class)->reversePayment($this);
+                return;
+            }
+
+            $this->reversed_at = now();
+            $this->save();
+
+            app(PaymentReconciliationService::class)->markUnpaid($this->payable);
+
+            if (DocumentLedger::supports($this->payable)) {
+                app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT_REVERSAL, $this);
+            }
+        });
     }
 }

@@ -4,8 +4,9 @@ namespace App\Office\Models\Treasury\PropertyTax;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Models\Treasury\Property;
-use App\Office\Services\Treasury\Ledger\AgreementLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Money\Money;
 
 /**
@@ -168,16 +170,20 @@ class Agreement extends Model
             return;
         }
 
-        // Newest first: a payment's settled years assume every earlier payment still stands.
-        $this->payments()
-            ->whereNull('reversed_at')
-            ->orderByDesc('consecutive')
-            ->get()
-            ->each(fn (AgreementPayment $payment) => $payment->reverse());
+        DB::transaction(function (): void {
+            static::query()->whereKey($this->getKey())->lockForUpdate()->first();
 
-        app(AgreementLedger::class)->annul($this);
+            // Newest first: a payment's settled years assume every earlier payment still stands.
+            $this->payments()
+                ->whereNull('reversed_at')
+                ->orderByDesc('consecutive')
+                ->get()
+                ->each(fn (AgreementPayment $payment) => $payment->reverse());
 
-        $this->annulled_at = now();
-        $this->save();
+            $this->annulled_at = now();
+            $this->save();
+
+            app(LedgerOutbox::class)->record(LedgerEventKind::CHARGE_REVERSAL, $this);
+        });
     }
 }

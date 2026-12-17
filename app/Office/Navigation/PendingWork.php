@@ -4,6 +4,7 @@ namespace App\Office\Navigation;
 
 use App\Office\Enums\Treasury\PropertyMutationStatus;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\PropertyDataImportResult;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutation;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
@@ -103,6 +104,13 @@ class PendingWork
                 'route' => $treasury.'financiero_postings.index',
                 'query' => ['attention' => '1'],
                 'count' => fn (): int => FinancieroPosting::query()->needingAttention()->count(),
+            ],
+            [
+                'key' => 'unrecorded_ledger_events',
+                'module' => 'treasury',
+                'route' => $treasury.'taxpayer_accounts.index',
+                'query' => [],
+                'count' => fn (): int => LedgerEvent::query()->overdue()->count(),
             ],
         ];
     }

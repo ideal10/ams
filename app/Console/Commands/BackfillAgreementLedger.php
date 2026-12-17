@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Tenant;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Services\Treasury\Ledger\AgreementLedger;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,7 +26,7 @@ class BackfillAgreementLedger extends Command
 
     protected $description = 'Charge the agreements made before the treasury ledger and replay their abonos into it';
 
-    public function handle(AgreementLedger $ledger): int
+    public function handle(AgreementLedger $ledger, LedgerOutbox $outbox): int
     {
         $tenants = $this->option('tenant')
             ? Tenant::where('id', $this->option('tenant'))->get()
@@ -39,7 +40,15 @@ class BackfillAgreementLedger extends Command
 
                 $count = 0;
 
-                Agreement::withTrashed()->lazyById()->each(function (Agreement $agreement) use ($ledger, &$count): void {
+                Agreement::withTrashed()->lazyById()->each(function (Agreement $agreement) use ($ledger, $outbox, $tenant, &$count, &$failed): void {
+                    // What the outbox still holds goes first, so the replay does not get ahead of it.
+                    if (! $outbox->process(LedgerOutbox::stream($agreement))) {
+                        $failed++;
+                        $this->error("{$tenant->id}: agreement {$agreement->consecutive} has ledger events that could not be recorded");
+
+                        return;
+                    }
+
                     DB::transaction(fn () => $ledger->sync($agreement));
 
                     $count++;

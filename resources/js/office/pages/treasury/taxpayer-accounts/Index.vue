@@ -14,6 +14,8 @@ import type { FinancieroPostingOption, TaxpayerAccountRow } from '@/office/types
 const props = defineProps<{
     accounts: LengthAwarePaginator<TaxpayerAccountRow>;
     taxTypes: FinancieroPostingOption[];
+    /** Payments and documents received but not yet in these accounts. */
+    unrecordedEvents: number;
 }>();
 
 const { state } = useTableState({ identification: undefined, tax_type: undefined });
@@ -37,6 +39,11 @@ const columns: UiColumn[] = [
         <UiAlert tone="info">
             Lo que cada contribuyente debe (saldo en contra) o tiene a favor por impuesto, según los cobros,
             pagos, abonos y prescripciones que registra AMS antes de contabilizarlos en Financiero.
+        </UiAlert>
+
+        <UiAlert v-if="unrecordedEvents > 0" tone="warning">
+            Hay {{ unrecordedEvents }} movimiento(s) que aún no se han podido registrar en estas cuentas. El pago o
+            documento sí quedó registrado; AMS lo reintenta automáticamente cada 15 minutos.
         </UiAlert>
 
         <ResourceFilters>

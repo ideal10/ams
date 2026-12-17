@@ -11,6 +11,7 @@ use App\Office\Models\Authorization\Permission;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
@@ -51,6 +52,7 @@ class AuditCoverageTest extends TestCase
         FinancieroPosting::class => 'Posting log written by the queue on every attempt; it is itself the audit trail of what reached Financiero.',
         FinancieroPostingAttempt::class => 'Insert-only log of each try at sending a posting.',
         TaxpayerAccount::class => 'Opened automatically by the ledger the first time a taxpayer has a movement; its balance lives in its transactions.',
+        LedgerEvent::class => 'Outbox of what the ledger still has to record; the payment or document it names is audited.',
         Transaction::class => 'Append-only ledger written only by TreasuryLedger; a correction is a new reversal transaction, never an update.',
         TransactionLine::class => 'Insert-only lines of an append-only ledger transaction.',
         FinancieroServicePrincipal::class => 'Service identity minted by an artisan command and written with tenancy initialized, so its activity would land in a tenant database.',
