@@ -9,10 +9,13 @@ decisions and notes). This note is what a new session needs to finish the branch
 
 **Restack of 2026-12-17 (current state; the bullets after this block are older history).**
 
-- The branch is now **second in the stack**, on `feature/treasury-transaction-interim-log` `85b1dbd9`
-  (the ledger branch, itself on `main` `f8156a52`). It was moved with
-  `git rebase --onto 85b1dbd9 ca1c5723`, from tip `c67d04b4`. Backup: local branch
-  `backup/entity-portals-pre-restack-20261217` (`c67d04b4`), not pushed.
+- The branch is now **second in the stack**, on `feature/treasury-transaction-interim-log` (the
+  ledger branch, itself on `main` `f8156a52`). It was moved with
+  `git rebase --onto 85b1dbd9 ca1c5723`, from tip `c67d04b4`, giving `bd49eca3`. When the ledger
+  branch then updated the roadmap (`78c64d18`), it was moved again with
+  `git rebase --onto 78c64d18 85b1dbd9`; only the two plan files changed. Backups, local branches
+  not pushed: `backup/entity-portals-pre-restack-20261217` (`c67d04b4`) and
+  `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`).
 - The ledger's files were renamed inside the commits that rename everything else: `App\Office`,
   `tests/Office`, `database/factories/Office`, `routes/office`, `resources/js/office`, guard
   `office`, route names `office.*`, `OfficeUser` and `office_user_id`, `/office/api`. The action bar
@@ -23,8 +26,7 @@ decisions and notes). This note is what a new session needs to finish the branch
 - `docker/dev/bin/bridge` and the bridge docs (English and `docs/es`) now say both sides use
   `/office`; only Financiero's `master` line still calls `/private/api/financiero`.
 - `docs/plans/ideal10-ecosystem.md` is the ledger branch's copy, unchanged here. Its "Resume
-  here" block still shows this branch at `c67d04b4` and not restacked; update it on the ledger
-  branch.
+  here" block records this restack and the push order.
 - New commit `style(office): sort the imports the portal renames left out of order` (Pint).
 - **Financiero companion.** Its own commits (`bd40f590f` "fix(ams): call the AMS Office portal
   under /office" and `ea220aca5`, the comment fix) are already in Financiero's `main` (`b827e8840`
@@ -135,9 +137,11 @@ Follow-up fixes after Phase 6, each its own commit:
 ## Next steps (Phase 7)
 
 1. Full suite (with the user's OK).
-2. Push the restack (after asking): financiero `feature/entity-portals` (now `828a88480`, which is
-   already on the remote as the ledger companion) and then this branch, both with
-   `--force-with-lease`. The ledger branch merges first; this branch's PR then targets `main`.
+2. Push the restack in the order of the roadmap's "Resume here": financiero's backup and
+   `feature/entity-portals` (now `828a88480`, already on the remote as the ledger companion) with
+   `--force-with-lease=feature/entity-portals:ea220aca5`, the AMS backups, the ledger branch, then
+   this branch with `--force-with-lease=feature/entity-portals:c67d04b4`. The ledger branch merges
+   first; this branch's PR then targets `main`.
 3. Restack the downstream branches (tenant-settings onward) onto the new tip, then update the
    roadmap's "Resume here" block on the ledger branch.
 4. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
