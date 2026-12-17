@@ -70,18 +70,21 @@ class FinancieroElectronicPaymentVoucher
     /**
      * Undoes what `post()` booked in the given cycle, of either kind. Idempotent:
      * a cycle never booked or already reversed answers ok, and a later cycle is
-     * never touched.
+     * never touched. The voucher's accounting period must be open in Financiero:
+     * for the user given, or for anyone when AMS reverses it by itself.
      *
+     * @param  string|null  $userDocument  the identification number of the staff user who asked for it
      * @return array{ok: true, reversed?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
      *
      * @throws RequestException
      * @throws RuntimeException when Financiero answered without confirming it
      */
-    public function reverse(ElectronicPayment $payment, int $bookingCycle): array
+    public function reverse(ElectronicPayment $payment, int $bookingCycle, ?string $userDocument = null): array
     {
         $response = self::confirmed(app(FinancieroApiClient::class)->post('/electronic-payment-voucher-reversal', [
             'electronic_payment_id' => $payment->id,
             'booking_cycle' => $bookingCycle,
+            ...(filled($userDocument) ? ['user_document' => $userDocument] : []),
         ]), ['reversed', 'nothing_to_reverse', 'already_reversed']);
 
         if ($payment->payable instanceof IcaPayment) {

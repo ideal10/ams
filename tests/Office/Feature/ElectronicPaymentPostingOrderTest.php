@@ -7,6 +7,7 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
@@ -15,6 +16,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingHandlers;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingOrder;
 use Closure;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -50,6 +52,9 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
     private ?Closure $duringCall = null;
 
+    /** The only user with the accounting period open, when it is closed for everyone else. */
+    private ?string $periodOpenFor = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -70,6 +75,10 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
                 $this->inFlight[] = [$request, now()->addMinutes(10)->timestamp];
 
                 throw new ConnectionException('timed out');
+            }
+
+            if ($this->periodOpenFor !== null && str_ends_with($request->url(), '-reversal') && ($request->data()['user_document'] ?? null) !== $this->periodOpenFor) {
+                return Http::response(['error' => 'closed period'], 422);
             }
 
             return match ($this->financiero) {
@@ -238,6 +247,45 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->runPending();
 
         $this->assertBooked(1);
+    }
+
+    public function test_a_reversal_in_a_closed_period_is_completed_by_staff_who_have_it_open(): void
+    {
+        $payment = $this->payment();
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->runPending();
+        $payment->updateStatus(TransactionStatus::CANCELLED);
+        $this->periodOpenFor = '1010';
+
+        $this->runJob($this->reversal(0));
+        $this->assertSame(FinancieroPostingStatus::FAILED, $this->reversal(0)->status);
+
+        $this->retryAs(OfficeUserFactory::new()->create(['identification_number' => '2020']), $this->reversal(0));
+        $this->assertSame(FinancieroPostingStatus::FAILED, $this->reversal(0)->status);
+
+        $this->retryAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), $this->reversal(0));
+        $this->assertSame(FinancieroPostingStatus::POSTED, $this->reversal(0)->status);
+        $this->assertNotBooked();
+
+        $sent = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '-reversal'))->map(fn (array $call) => $call[0]->data())->all();
+        $base = ['electronic_payment_id' => $payment->id, 'booking_cycle' => 0];
+        $this->assertSame([$base, [...$base, 'user_document' => '2020'], [...$base, 'user_document' => '1010']], array_values($sent));
+    }
+
+    public function test_a_retry_by_staff_without_an_identification_names_nobody(): void
+    {
+        $payment = $this->payment();
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->runPending();
+        $payment->updateStatus(TransactionStatus::CANCELLED);
+        $this->financiero = 'error';
+        $this->runJob($this->reversal(0));
+        $this->financiero = 'ok';
+
+        $this->retryAs(OfficeUserFactory::new()->create(['identification_number' => null]), $this->reversal(0));
+
+        $this->assertNotBooked();
+        Http::assertNotSent(fn (Request $request) => array_key_exists('user_document', $request->data()));
     }
 
     #[DataProvider('answersThatConfirmNoReversal')]
@@ -465,9 +513,9 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     /**
      * Runs a posting's job once, as a queue worker would.
      */
-    private function runJob(FinancieroPosting $posting): ProcessFinancieroPosting
+    private function runJob(FinancieroPosting $posting, ?string $triggeredBy = null): ProcessFinancieroPosting
     {
-        $job = (new ProcessFinancieroPosting($posting))->withFakeQueueInteractions();
+        $job = (new ProcessFinancieroPosting($posting, $triggeredBy))->withFakeQueueInteractions();
 
         try {
             $job->handle(app(FinancieroPostingHandlers::class), app(FinancieroPostingOrder::class));
@@ -478,6 +526,19 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         }
 
         return $job;
+    }
+
+    /**
+     * Retries the posting from its screen and runs the job that queues.
+     */
+    private function retryAs(OfficeUser $user, FinancieroPosting $posting): void
+    {
+        $this->actingAs($user, 'office')
+            ->post(route('office.treasury.financiero_postings.retry', $posting))
+            ->assertSessionHas('office.success');
+
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($posting) && $job->triggeredBy === $user->id);
+        $this->runJob($posting, $user->id);
     }
 
     /**

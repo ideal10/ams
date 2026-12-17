@@ -3,6 +3,7 @@
 namespace App\Office\Services\Treasury\Financiero\Handlers;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
@@ -20,7 +21,7 @@ class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
         return $posting->postable_type === (new AgreementPayment)->getMorphClass();
     }
 
-    public function send(FinancieroPosting $posting): ?array
+    public function send(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?array
     {
         $payment = $posting->loadPostable();
 

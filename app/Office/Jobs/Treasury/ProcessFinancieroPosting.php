@@ -58,7 +58,7 @@ class ProcessFinancieroPosting implements ShouldQueue
 
         try {
             $handler = $handlers->for($posting);
-            $response = $handler->send($posting);
+            $response = $handler->send($posting, $attempt->trigger);
         } catch (Throwable $e) {
             $this->fails($posting, $attempt, $handler ?? null, $e, $order);
 

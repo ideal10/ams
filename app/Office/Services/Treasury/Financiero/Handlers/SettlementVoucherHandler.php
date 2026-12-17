@@ -3,6 +3,7 @@
 namespace App\Office\Services\Treasury\Financiero\Handlers;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -20,7 +21,7 @@ class SettlementVoucherHandler implements FinancieroPostingHandler
         return in_array($posting->postable_type, [(new Forgiveness)->getMorphClass(), (new Exemption)->getMorphClass()], true);
     }
 
-    public function send(FinancieroPosting $posting): ?array
+    public function send(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?array
     {
         $document = $posting->loadPostable();
 

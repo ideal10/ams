@@ -4,6 +4,7 @@ namespace App\Office\Services\Treasury\Financiero\Handlers;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
@@ -31,7 +32,7 @@ class ElectronicPaymentVoucherHandler implements FinancieroPostingHandler
             && $posting->operation !== FinancieroPostingOperation::MANUAL_BOOKING;
     }
 
-    public function send(FinancieroPosting $posting): ?array
+    public function send(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?array
     {
         $payment = $posting->loadPostable();
 
@@ -40,7 +41,7 @@ class ElectronicPaymentVoucherHandler implements FinancieroPostingHandler
         }
 
         if ($posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL) {
-            return $this->voucher->reverse($payment, $posting->booking_cycle);
+            return $this->voucher->reverse($payment, $posting->booking_cycle, $triggeredBy?->identification_number);
         }
 
         if ($payment->status !== TransactionStatus::SUCCEEDED) {
