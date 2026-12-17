@@ -14,8 +14,9 @@ decisions and notes). This note is what a new session needs to finish the branch
   `git rebase --onto 85b1dbd9 ca1c5723`, from tip `c67d04b4`, giving `bd49eca3`. When the ledger
   branch then updated the roadmap (`78c64d18`), it was moved again with
   `git rebase --onto 78c64d18 85b1dbd9`; only the two plan files changed. Backups, local branches
-  not pushed: `backup/entity-portals-pre-restack-20261217` (`c67d04b4`) and
-  `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`).
+  pushed: `backup/entity-portals-pre-restack-20261217` (`c67d04b4`) and
+  `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`). After the ledger branch recorded the
+  pause (2026-12-17), this branch was rebased once more onto its new tip (docs only).
 - The ledger's files were renamed inside the commits that rename everything else: `App\Office`,
   `tests/Office`, `database/factories/Office`, `routes/office`, `resources/js/office`, guard
   `office`, route names `office.*`, `OfficeUser` and `office_user_id`, `/office/api`. The action bar
@@ -26,7 +27,7 @@ decisions and notes). This note is what a new session needs to finish the branch
 - `docker/dev/bin/bridge` and the bridge docs (English and `docs/es`) now say both sides use
   `/office`; only Financiero's `master` line still calls `/private/api/financiero`.
 - `docs/plans/ideal10-ecosystem.md` is the ledger branch's copy, unchanged here. Its "Resume
-  here" block records this restack and the push order.
+  here" block records the pause and the pushed state.
 - New commit `style(office): sort the imports the portal renames left out of order` (Pint).
 - **Financiero companion.** Its own commits (`bd40f590f` "fix(ams): call the AMS Office portal
   under /office" and `ea220aca5`, the comment fix) are already in Financiero's `main` (`b827e8840`
@@ -34,7 +35,7 @@ decisions and notes). This note is what a new session needs to finish the branch
   `feature/treasury-transaction-interim-log` `828a88480` with only those two commits, both came out
   empty, so the companion `feature/entity-portals` is now `828a88480` itself. Backup in the
   submodule: `backup/entity-portals-pre-restack-20261217` (`ea220aca5`). The submodule pointer
-  stays at `828a88480`, the same as the ledger branch. Not pushed.
+  stays at `828a88480`, the same as the ledger branch. Pushed 2026-12-17 (`feature/entity-portals` was force-updated from `ea220aca5`).
 - Tests: see "Verification status" below, entry 2026-12-17.
 
 
@@ -137,12 +138,9 @@ Follow-up fixes after Phase 6, each its own commit:
 ## Next steps (Phase 7)
 
 1. Full suite (with the user's OK).
-2. Push the restack in the order of the roadmap's "Resume here": financiero's backup and
-   `feature/entity-portals` (now `828a88480`, already on the remote as the ledger companion) with
-   `--force-with-lease=feature/entity-portals:ea220aca5`, the AMS backups, the ledger branch, then
-   this branch with `--force-with-lease=feature/entity-portals:c67d04b4`. The ledger branch merges
-   first; this branch's PR then targets `main`.
-3. Restack the downstream branches (tenant-settings onward) onto the new tip, then update the
+2. Done 2026-12-17: the restack, Financiero's `feature/entity-portals` and all backups are pushed, the ledger branch
+   first. The ledger branch merges first; this branch's PR then targets `main`. Work is paused at the user's request.
+3. Back up and restack the downstream branches (tenant-settings onward) onto the new tip, then update the
    roadmap's "Resume here" block on the ledger branch.
 4. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
 5. Keep the downstream branches restacked on this branch (restacked and pushed 2026-12-10; push
