@@ -6,8 +6,11 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\Transaction;
+use App\Office\Models\Treasury\Ledger\TransactionLine;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Office\Services\Treasury\Ledger\TreasuryLedger;
+use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use RuntimeException;
 use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
@@ -118,6 +121,38 @@ class PaymentReceiptControllerTest extends TenantTestCase
         ])->assertCreated()->assertJsonPath('financiero_receipt_number', 48266);
 
         $this->assertNotNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_the_ledger_keeps_the_allocation_financiero_booked(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $invoice = $this->makeBilledInvoice(consecutive: 7);
+
+        // A peso of 2024 moved from the surcharge to its interest, as Financiero's rounding may do.
+        $this->postJson(route('office.api.financiero.property-tax.payment-receipts.store'), [
+            'invoice_consecutive' => 7,
+            'amount' => 1310,
+            'allocation' => [
+                ['fiscal_year' => 2023, 'concept' => 'property', 'amount' => 800],
+                ['fiscal_year' => 2024, 'concept' => 'fire_department', 'amount' => 299],
+                ['fiscal_year' => 2024, 'concept' => 'fire_department_interest', 'amount' => 61],
+                ['fiscal_year' => 2024, 'concept' => 'street_lighting', 'amount' => 150],
+            ],
+        ])->assertCreated();
+
+        $payment = Transaction::where('kind', 'payment')->sole();
+        $this->assertSame('1310.00', MoneyFactory::toDecimalString($payment->amount));
+        $this->assertSame([
+            [2023, 'property', '-800.00'],
+            [2024, 'fire_department', '-299.00'],
+            [2024, 'fire_department_interest', '-61.00'],
+            [2024, 'street_lighting', '-150.00'],
+        ], $payment->lines->map(fn (TransactionLine $line) => [$line->fiscal_year, $line->concept->value, MoneyFactory::toDecimalString($line->amount)])->all());
+        $this->assertEqualsCanonicalizing(
+            $invoice->assessments()->pluck('record_id')->all(),
+            $payment->lines->pluck('property_record_id')->unique()->values()->all(),
+        );
+        $this->assertSame([], app(TreasuryLedger::class)->outstanding(Transaction::query()));
     }
 
     public function test_an_allocation_that_leaves_a_year_partly_unpaid_is_refused(): void

@@ -21,7 +21,7 @@ class PaymentReceiptController extends Controller
      * `consecutive` (its `idpredial` / `id_recaudo`), not the AMS ULID. It may
      * send its own cash receipt number and how the money splits over fiscal
      * years and concepts (`allocation`); when it does, the allocation must
-     * settle the document.
+     * settle the document, and the ledger keeps that split instead of its own.
      */
     public function store(Request $request): JsonResponse
     {
@@ -52,6 +52,7 @@ class PaymentReceiptController extends Controller
             $validated['amount'],
             $validated['ip'] ?? $request->ip(),
             financieroReceiptNumber: $validated['financiero_receipt_number'] ?? null,
+            allocation: $validated['allocation'] ?? null,
         );
 
         return response()->json($receipt, 201);

@@ -64,9 +64,12 @@ class PaymentReceipt extends Model
         return $this->belongsTo(OfficeUser::class);
     }
 
-    public static function record(Model $payable, float $amount, ?string $ip = null, ?string $officeUserId = null, ?int $financieroReceiptNumber = null): self
+    /**
+     * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>|null  $allocation  how Financiero split the money, when it said so; it must settle the document
+     */
+    public static function record(Model $payable, float $amount, ?string $ip = null, ?string $officeUserId = null, ?int $financieroReceiptNumber = null, ?array $allocation = null): self
     {
-        return DB::transaction(function () use ($payable, $amount, $ip, $officeUserId, $financieroReceiptNumber) {
+        return DB::transaction(function () use ($payable, $amount, $ip, $officeUserId, $financieroReceiptNumber, $allocation) {
             $receipt = new self([
                 'consecutive' => static::nextConsecutive(),
                 'amount' => $amount,
@@ -84,7 +87,7 @@ class PaymentReceipt extends Model
             $posting = app(FinancieroPostingRecorder::class)->external($receipt, ['financiero_receipt_number' => $financieroReceiptNumber]);
 
             if (DocumentLedger::supports($payable)) {
-                app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $receipt, $receipt->created_at, $officeUserId, $posting);
+                app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $receipt, $receipt->created_at, $officeUserId, $posting, $allocation);
             }
 
             return $receipt;
