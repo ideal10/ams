@@ -149,7 +149,7 @@ class TreasuryLedgerMigrationsTest extends TenantTestCase
      */
     private function referencedUserTables(): array
     {
-        return collect(['treasury_transactions', 'financiero_postings', 'financiero_posting_attempts'])
+        return collect(self::TABLES)
             ->flatMap(fn (string $table): array => Schema::getForeignKeys($table))
             ->whereIn('foreign_table', ['private_users', 'office_users'])
             ->pluck('foreign_table')
