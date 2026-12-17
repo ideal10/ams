@@ -1,10 +1,40 @@
-# Handoff: entity portals (as of 2026-12-10)
+# Handoff: entity portals (as of 2026-12-17)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches), then
+Read `docs/plans/ideal10-ecosystem.md` (roadmap of the stacked branches; it lives on
+`feature/treasury-transaction-interim-log` and this branch keeps that copy), then
 `docs/plans/entity-portals.md` (the plan, its production rollout, and the implementation
 decisions and notes). This note is what a new session needs to finish the branch.
 
 ## Where things are
+
+**Restack of 2026-12-17 (current state; the bullets after this block are older history).**
+
+- The branch is now **second in the stack**, on `feature/treasury-transaction-interim-log` `85b1dbd9`
+  (the ledger branch, itself on `main` `f8156a52`). It was moved with
+  `git rebase --onto 85b1dbd9 ca1c5723`, from tip `c67d04b4`. Backup: local branch
+  `backup/entity-portals-pre-restack-20261217` (`c67d04b4`), not pushed.
+- The ledger's files were renamed inside the commits that rename everything else: `App\Office`,
+  `tests/Office`, `database/factories/Office`, `routes/office`, `resources/js/office`, guard
+  `office`, route names `office.*`, `OfficeUser` and `office_user_id`, `/office/api`. The action bar
+  commit also gives the two ledger Show pages `search-href` and bar buttons.
+- Morph aliases for the six ledger and posting models, and the FQCN migration's ledger columns and
+  key prefixes, are in the morph-map commit (see the plan, "Treasury ledger (restack of
+  2026-12-17)"). `TreasuryLedgerMigrationsTest` covers both migration orders.
+- `docker/dev/bin/bridge` and the bridge docs (English and `docs/es`) now say both sides use
+  `/office`; only Financiero's `master` line still calls `/private/api/financiero`.
+- `docs/plans/ideal10-ecosystem.md` is the ledger branch's copy, unchanged here. Its "Resume
+  here" block still shows this branch at `c67d04b4` and not restacked; update it on the ledger
+  branch.
+- New commit `style(office): sort the imports the portal renames left out of order` (Pint).
+- **Financiero companion.** Its own commits (`bd40f590f` "fix(ams): call the AMS Office portal
+  under /office" and `ea220aca5`, the comment fix) are already in Financiero's `main` (`b827e8840`
+  and an identical patch). Restacked onto the ledger companion
+  `feature/treasury-transaction-interim-log` `828a88480` with only those two commits, both came out
+  empty, so the companion `feature/entity-portals` is now `828a88480` itself. Backup in the
+  submodule: `backup/entity-portals-pre-restack-20261217` (`ea220aca5`). The submodule pointer
+  stays at `828a88480`, the same as the ledger branch. Not pushed.
+- Tests: see "Verification status" below, entry 2026-12-17.
+
 
 - Branch `feature/entity-portals`, worktree `.claude/worktrees/entity-portals`, based on `main`.
   On 2026-12-10 it was rebased onto `main` `27cd374` (12 treasury commits plus the staging-branch CI
@@ -78,6 +108,19 @@ Follow-up fixes after Phase 6, each its own commit:
 
 ## Verification status
 
+- After the 2026-12-17 restack onto the ledger branch (one run, own database
+  `testing_entity_portals`): 742 tests, 3805 assertions, green with one PHPUnit notice (a mock
+  without expectations in main's `PropertyTaxDocumentGenerationTest`). The run covered every ledger
+  and posting test in its new place (`tests/Office/Feature` ledger, outbox, backfill, posting,
+  unposted vouchers, taxpayer accounts, agreement, forgiveness, exemption, settlement, authorized
+  invoice, annul and mutation annuller tests; `Api`, `Audit`, `Navigation`, `Authorization`), the
+  ledger and Financiero unit tests, all of `tests/Counter` and `tests/Admin`, and the branch's
+  portal, routing, embed, morph-alias, rename-migration, sync-permissions, TenantSeeder and DFU
+  tests. Pint run by file name on the changed PHP files. `vite build` passes; `vue-tsc` reports 219
+  errors, none in the ledger pages (220 before the restack).
+- Financiero companion, on `828a88480`: PropertyTaxClient, Embed, SettledYearsInvoice,
+  AgreementPaymentService and Modules tests, 47 tests, no failures (1 warning, 12 skipped).
+
 - After the 2026-12-10 rebase onto `main`, green: every test file main added or changed, morph-map
   and FQCN-rewrite migration tests, and `--filter` Entity (38), Routing (11), Navigation (30),
   Permission (59), Ecollect (109), AuthorizedInvoice (15), PersuasiveInvoice (114). Host PHP's
@@ -92,12 +135,15 @@ Follow-up fixes after Phase 6, each its own commit:
 ## Next steps (Phase 7)
 
 1. Full suite (with the user's OK).
-2. Push the financiero `feature/entity-portals` branch before or with this branch, so the submodule
-   pointer resolves on the remote.
-3. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
-4. Keep the downstream branches restacked on this branch (restacked and pushed 2026-12-10; push
+2. Push the restack (after asking): financiero `feature/entity-portals` (now `828a88480`, which is
+   already on the remote as the ledger companion) and then this branch, both with
+   `--force-with-lease`. The ledger branch merges first; this branch's PR then targets `main`.
+3. Restack the downstream branches (tenant-settings onward) onto the new tip, then update the
+   roadmap's "Resume here" block on the ledger branch.
+4. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
+5. Keep the downstream branches restacked on this branch (restacked and pushed 2026-12-10; push
    again with `--force-with-lease` after any rewrite, after asking).
-5. Release follows `docs/plans/entity-portals.md`, "Production rollout".
+6. Release follows `docs/plans/entity-portals.md`, "Production rollout".
 
 Optional leftovers: Office components still use `priv-` CSS class prefixes (internal only);
 `docs/es/guia-backend.md` says PHP 8.2; `docs/es/brechas.md` references `RateCapCallables`, which no

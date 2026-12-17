@@ -101,6 +101,8 @@ No Caddy or container changes are needed: neither has path-specific rules.
 - **Entity backfill is a migration**, idempotent, so the rollout's "migrations handle everything" holds.
 - **financiero** is changed on its own `feature/entity-portals` branch in the submodule (rebased onto financiero's `main` on 2026-12-10; it started from `origin/master`): `ams/Helpers.php` (`AMS_API_PATH`), `ams/Embed.php` (embed login URL), `.env.example` and the client tests. The AMS commit bumps the submodule pointer; both deploy together.
 
+- **Treasury ledger (restack of 2026-12-17).** The branch now sits on `feature/treasury-transaction-interim-log`, whose ledger and Financiero posting log (`App\Office\…\Ledger`, `…\Financiero`) were renamed with everything else. Their six models have aliases (`taxpayer_account`, `transaction`, `transaction_line`, `ledger_event`, `financiero_posting`, `financiero_posting_attempt`). The tenant FQCN migration also rewrites `treasury_transactions.source_type`, `treasury_ledger_events.source_type` and `financiero_postings.postable_type`, plus the class-name prefix of `treasury_transactions.idempotency_key`, `financiero_postings.idempotency_key` and `treasury_ledger_events.stream`, so an event recorded before the rename is not recorded again. It skips the ledger tables when they are missing (a rollback on a database that ran the renames first drops them first). `TreasuryLedgerMigrationsTest` checks that a database that ran the ledger migrations before the renames (production) and one that ran them after (staging) end with the same schema and rows.
+
 ## Implementation notes (2026-12-06)
 
 Where the implementation narrows or adjusts §5:

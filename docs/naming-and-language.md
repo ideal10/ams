@@ -60,7 +60,10 @@ an entity.
 Polymorphic `*_type` columns store morph-map aliases (`office_user`,
 `counter_user`, `admin_user`, `entity`, ...) registered in
 `AppServiceProvider::morphMap()`, never class names. Add an alias there for
-every new model that can be a morph target.
+every new model that can be a morph target. Strings that embed the type, such
+as the treasury ledger's idempotency keys and event streams, are built from
+`getMorphClass()` too, and code that turns a stored type back into a class uses
+`Model::getActualClassNameForMorph()`.
 
 ## Module Names
 

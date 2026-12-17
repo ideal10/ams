@@ -53,7 +53,10 @@ datos AMS detrás de una entidad.
 Las columnas polimórficas `*_type` guardan alias del morph map (`office_user`,
 `counter_user`, `admin_user`, `entity`, ...) registrados en
 `AppServiceProvider::morphMap()`, nunca nombres de clase. Todo modelo nuevo que
-pueda ser destino de una relación morph necesita su alias ahí.
+pueda ser destino de una relación morph necesita su alias ahí. Los textos que
+incluyen el tipo, como las claves de idempotencia y los flujos de eventos del
+libro de tesorería, también se arman con `getMorphClass()`, y el código que
+convierte un tipo guardado en clase usa `Model::getActualClassNameForMorph()`.
 
 ## Nombres de Módulo
 
