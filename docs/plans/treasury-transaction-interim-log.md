@@ -82,6 +82,8 @@ amount was paid. AMS currently has no record of its own between "payment happene
 3. **`treasury_transaction_lines`**
    - Columns: bigint id, `transaction_id`, `property_id` / `property_record_id` (nullable), `fiscal_year`
      (nullable), `concept` (string enum), signed `amount` decimal(29,2).
+   - Added 2026-12-17: `category` (string enum), `concept_code` (nullable), `period` (nullable). See
+     the handoff, "Category change".
    - Sign convention: a positive amount increases what the taxpayer owes; a negative amount reduces it.
    - Indexes: (`property_record_id`, `concept`) and (`fiscal_year`).
 4. **`financiero_postings`**
@@ -294,41 +296,95 @@ under PropertyTax).
 
 ---
 
-# Handoff — status as of 2026-12-04
+# Handoff — status as of 2026-12-17
 
 ## Where things stand
 
 - Worktree: `/home/jhdg/ideal10/ams/.claude/worktrees/treasury-transaction-interim-log`, branch
-  `feature/treasury-transaction-interim-log`, **pushed to origin** (no PR opened yet). Base: `main` @ `02011816`.
-- This file is the approved plan plus this handoff, committed in tree as
-  `docs/plans/treasury-transaction-interim-log.md` (the original lived outside the repo).
+  `feature/treasury-transaction-interim-log`. No PR opened yet.
+- **Place in the stack: first**, directly on `main` and below `feature/entity-portals`. Its migrations
+  (2026-12-03) reference `private_users`, which entity-portals renames on 2026-12-06, and it can ship
+  alone. Every branch above must be restacked on it.
+- **Base: `main` @ `f8156a52`** (2026.12.9), rebased 2026-12-17 from `f53b900e`.
+  - One conflict, in the imports of `PaymentNotificationTest`: kept `ProcessFinancieroPosting` (this
+    branch) and main's `SyncPropertyTaxLiquidation` and `AuthorizedInvoice`; the now unused
+    `PostElectronicPaymentVoucher` import is gone.
+  - The `financiero` submodule pointer equals main's (`c60a9b17`).
+  - Backup of the previous tip `66a723ce`: local branch
+    `backup/treasury-transaction-interim-log-pre-restack-20261217`.
+  - **Not pushed yet:** `origin` still has `66a723ce`, so the next push needs `--force-with-lease`.
+- This file is the approved plan plus this handoff.
 - Commits (all 8 plan steps landed; steps 1–2 and 4–5 were merged into fewer commits):
-  - `b1514ff6` taxpayer account ledger with ET art. 804 imputation
-  - `ce5a256f` Financiero posting log with outbox and retries
-  - `d08b0d56` agreement charges, abonos and reversals in the ledger
-  - `ac97b38e` electronic payments, settlements and cash receipts in the ledger
-  - `eef1c4a5` backfill the agreement ledger and the Financiero posting log
-  - `90941612` Financiero postings and taxpayer account screens
-  - `c8ffcc6e` docs
+  - `ebc73d33` taxpayer account ledger with ET art. 804 imputation
+  - `fa091488` Financiero posting log with outbox and retries
+  - `2ad27113` agreement charges, abonos and reversals in the ledger
+  - `1d23c7fa` electronic payments, settlements and cash receipts in the ledger
+  - `45538e6c` backfill the agreement ledger and the Financiero posting log
+  - `0bbd1604` Financiero postings and taxpayer account screens
+  - `6bac7649` docs
+  - `0c1b50c1` this plan and handoff
+  - `6506c9d5` ledger category, concept code and period
+  - `ab0761f2` concept code and period on the taxpayer account screen
 - Deviations from the plan above (deliberate):
   - Transaction idempotency is `{morph}:{id}:{kind}:{reversed count}`, not unique (source, kind), so a restored settlement or re-pay records again.
   - Posting key is `{morph}:{id}:{operation}:{cycle}`. Manual postings use `...:manual_booking:{purpose}`.
   - The sweep is `treasury:dispatch-stalled-postings`.
   - There is no `next_attempt_at` column; backoff is left to the queue.
   - A `skipped` status was added.
-- Verified so far:
-  - Targeted suites pass: ledger, posting job, agreements, eCollect, Forgiveness, DocumentLedger, backfills, the new controller tests, the coverage tests (route permissions, frontend permission names, audit) and Navigation.
-  - `npm run build` passes.
-  - **The full suite has not been run** since commit 2. Ask the user before running it.
+- Verified 2026-12-17, one process at a time against `testing_ledger`:
+  - Rebased tip `0c1b50c1`, before the category change: 404 passed (1910 assertions).
+  - `ab0761f2`, same paths: 414 passed (1939 assertions). The 10 new tests are the only difference; no
+    existing test was changed.
+  - Paths, under `tests/Private/Feature` unless noted: the ledger, backfill, taxpayer account, posting
+    and unposted voucher tests; `AgreementControllerTest`, `AgreementPaymentControllerTest`,
+    `ForgivenessControllerTest`, `ExemptionControllerTest`, `PropertyRecordSettlementTest`,
+    `AuthorizedInvoiceControllerTest`; `Api/Ecollect`, `Api/Financiero`, `Audit`, `Navigation`,
+    `Authorization/RoutePermissionCoverageTest`; in `tests/Private/Unit`, `ImputationAllocatorTest`, the
+    `Financiero*` voucher, whole-unit and liquidation tests, `ElectronicPaymentServiceTest`,
+    `PaymentReconciliationServiceTest`, `FrontendPermissionNamesTest`, `QueueConfigTest`; and
+    `tests/Public/Feature/ElectronicPayment*Test`.
+  - The frontend compiles (`vite build`, to a temporary folder). `vue-tsc` reports many older errors,
+    none in the posting or taxpayer account files.
+  - **The full suite was not run.** Ask the user before running it.
 - Test environment:
   - Tests run inside the Sail container against DB `testing_ledger`, because the main checkout uses `testing`:
     `docker exec -u sail -e DB_DATABASE=testing_ledger ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/treasury-transaction-interim-log && php artisan test --compact <paths>'`.
   - Never run two test processes at once.
+  - Git does not work in this worktree from inside the container, so do not rely on `pint --dirty`
+    there: pass Pint the changed files by name.
   - `public/build` in the worktree is a git-ignored copy of the main checkout's build.
 - Deploy notes:
   - Run `tenants:run private:sync-permissions` (new `treasury.financiero_postings.*` and `treasury.taxpayer_accounts.view` permissions).
   - Run the tenant migrations.
   - Then run `treasury:backfill-financiero-postings` and `treasury:backfill-agreement-ledger`, but **drain the queue first** (see Q1).
+  - **Databases that already renamed `private_users`.** Staging deploys `feature/ideal10-oauth-sso`
+    (`STAGING_BRANCH`), so its tenants should have run entity-portals' 2026-12-06 rename, and 10 local
+    databases have `office_users`. This branch's 2026-12-03 migrations would then run late and fail,
+    because `private_users` no longer exists. Decide how to handle those databases (re-provision, or make
+    the reference tolerate either name) when restacking entity-portals. Databases that only followed
+    `main` are fine.
+
+## Category change (2026-12-17)
+
+Lets the ledger hold ICA, whose concepts each municipality configures.
+
+- `treasury_transaction_lines` gains `category`, nullable `concept_code` and nullable `period` (the filing
+  period within the fiscal year; null for a yearly amount).
+- `LedgerCategory`: `sanction`, `interest`, `tax`, `credit`. `LedgerConcept::category()` maps every
+  concept; `administrative_charge` is a sanction. `TreasuryLedger` writes the category itself, so a caller
+  cannot set a wrong one.
+- `ImputationAllocator` orders by fiscal year, then category, then the concept's fixed order, then period,
+  then concept code. Property tax sets neither code nor period, so its split is unchanged.
+- `LedgerEntry::key()` and `TreasuryLedger::outstanding()` keep different codes and periods apart, and
+  reversals copy both.
+- **The branch's own create migration was edited** instead of adding one. The rule against editing
+  protects databases that already ran a migration. None ran this one: it is on no other branch or tag, the
+  branch has only had `Tests` runs in CI (never `Deploy`), and no local database has the table. The test
+  database is rebuilt from the migrations.
+- `AgreementLedger::progress()` still groups by year and concept only, since agreements are property tax.
+- For the ICA branch to settle: `LedgerConcept` has no ICA sanction case yet, so ICA sanctions need one
+  (category `sanction`). Within a year all interest is paid before any tax, across periods; confirm that is
+  the wanted reading of art. 804 for taxes filed by period.
 
 ## Sonnet QA pass — result
 
@@ -343,6 +399,21 @@ under PropertyTax).
 ## Open questions / proposed fixes (awaiting user decision)
 
 The proposal given to the user: fix Q1, Q2, Q4, Q5, Q6 and Q7, each with tests, and choose "isolate" for Q3. **The user has not answered yet.** Confirm before implementing.
+
+**Rechecked against `main` @ `f8156a52` (2026-12-17).** None is fixed by main. What its newer commits change:
+
+- **Q3 covers more traffic.** eCollect can now find and pay authorized invoices (`890580f2`), and while
+  agreements are kept in Financiero its abono screen settles years through `authorized-invoices` and
+  `payment-receipts` (`2667c4d7`, `20144b7d`). All of these write the ledger inside the payment
+  transaction, so a ledger failure would also reject them.
+- **Q5 now also applies to authorized invoices** paid through eCollect, for the same reason.
+- **Q6 can differ by a peso or two per concept.** Since `f8156a52` the whole-peso components AMS sends
+  Financiero add up to the total, with interest absorbing the rounding. `AssessmentLedgerEntries` instead
+  puts the rounding on the last entry. Using the `allocation` (or the same rule) would make both agree.
+  Receipts of authorized invoices can now also be reversed by invoice consecutive.
+- **Q1, Q2, Q4 and Q7:** no change; main did not touch the code they are about.
+- The QA verdict above that payloads are unchanged still holds relative to `main`: the rebase keeps main's
+  new rounding, and this branch adds only the return value.
 
 1. **Backfill vs. queued old jobs (deploy hazard).**
    - `FinancieroPostingRecorder::queue()` returns without dispatching when a non-SKIPPED posting already exists.
@@ -397,7 +468,10 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Get the user's answers on Q1–Q7, especially Q3 (a or b) and Q5.
-2. Implement the agreed fixes as atomic commits, with tests. Run Pint (`vendor/bin/pint --dirty --format agent` inside the container). Commit with no attribution trailers.
-3. Run the affected suites, then ask the user before running the full suite.
-4. Push, then open a PR only if the user asks.
+1. Push the rebased branch with `--force-with-lease`, and its backup, once approved.
+2. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
+   add their `*_type` columns to the alias conversion, and settle the `private_users` note under Deploy notes.
+3. Get the user's answers on Q1–Q7, especially Q3 (a or b) and Q5.
+4. Implement the agreed fixes as atomic commits, with tests. Run Pint. Commit with no attribution trailers.
+5. Run the affected suites, then ask the user before running the full suite.
+6. Open a PR only if the user asks.
