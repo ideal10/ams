@@ -40,14 +40,18 @@ class FinancieroElectronicPaymentVoucher
 
     /**
      * @param  int  $bookingCycle  how many times this payment was booked and reversed before; Financiero books again only in a later cycle than the reversed one
-     * @return array<string, mixed>|null null when the payable type has no voucher, Financiero's answer once it accepted it
+     * @return array<string, mixed>|null null when the payment settles nothing Financiero books here, Financiero's answer once it accepted it
      *
      * @throws RequestException
      * @throws RuntimeException when Financiero answered without confirming it
      */
     public function post(ElectronicPayment $payment, int $bookingCycle = 0): ?array
     {
-        $payable = $payment->payable;
+        $payable = $payment->settledPayable();
+
+        if ($payable === null && $payment->payable_id !== null) {
+            throw new RuntimeException("The document this payment settled [{$payment->payable_type} {$payment->payable_id}] no longer exists, so its voucher cannot be built.");
+        }
 
         if (! self::supports($payable)) {
             return null;
@@ -87,8 +91,10 @@ class FinancieroElectronicPaymentVoucher
             ...(filled($userDocument) ? ['user_document' => $userDocument] : []),
         ]), ['reversed', 'nothing_to_reverse', 'already_reversed']);
 
-        if ($payment->payable instanceof IcaPayment) {
-            $payment->payable->forceFill(['financiero_receipt_id' => null])->save();
+        $payable = $payment->settledPayable();
+
+        if ($payable instanceof IcaPayment) {
+            $payable->forceFill(['financiero_receipt_id' => null])->save();
         }
 
         return $response;

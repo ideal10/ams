@@ -135,6 +135,19 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
         $this->assertSame([...$reversedOnly, [FinancieroPostingOperation::VOUCHER, 1, FinancieroPostingStatus::POSTED]], $postings($payment));
     }
 
+    public function test_the_payment_of_an_annulled_invoice_gets_its_posting_too(): void
+    {
+        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $payment = ElectronicPayment::create(['status' => TransactionStatus::SUCCEEDED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
+        $invoice->delete();
+
+        $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])->expectsOutputToContain($payment->id)->assertExitCode(1);
+        $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(FinancieroPostingStatus::FAILED, FinancieroPosting::where('postable_id', $payment->id)->sole()->status);
+    }
+
     public function test_an_abono_whose_old_job_is_still_queued_is_booked_after_the_backfill(): void
     {
         Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [7]])]);

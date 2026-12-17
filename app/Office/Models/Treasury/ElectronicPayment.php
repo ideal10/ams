@@ -110,28 +110,28 @@ class ElectronicPayment extends Model
             $this->processed_at = $status->isTerminal() ? ($this->processed_at ?? now()) : $this->processed_at;
             $this->save();
 
+            $payable = $this->settledPayable();
             $service = app(PaymentReconciliationService::class);
-
             $postings = app(FinancieroPostingRecorder::class);
             $ledger = app(LedgerOutbox::class);
 
             if ($status === TransactionStatus::SUCCEEDED && ! $wasSucceeded) {
-                $service->markPaid($this->payable);
+                $service->markPaid($payable);
 
-                $posting = FinancieroElectronicPaymentVoucher::supports($this->payable)
+                $posting = FinancieroElectronicPaymentVoucher::supports($payable)
                     ? $postings->queue($this, FinancieroPostingOperation::VOUCHER)
                     : null;
 
-                if (DocumentLedger::supports($this->payable)) {
+                if (DocumentLedger::supports($payable)) {
                     $ledger->record(LedgerEventKind::PAYMENT, $this, $this->processed_at, posting: $posting);
                 }
             } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
-                $service->markUnpaid($this->payable);
+                $service->markUnpaid($payable);
 
                 // Queued in order behind the voucher, or not needed when the voucher had not gone out.
-                $posting = $postings->withdraw($this, bookedBeforeLog: FinancieroElectronicPaymentVoucher::supports($this->payable));
+                $posting = $postings->withdraw($this, bookedBeforeLog: FinancieroElectronicPaymentVoucher::supports($payable));
 
-                if (DocumentLedger::supports($this->payable)) {
+                if (DocumentLedger::supports($payable)) {
                     $ledger->record(LedgerEventKind::PAYMENT_REVERSAL, $this, posting: $posting);
                 }
             }
@@ -218,6 +218,19 @@ class ElectronicPayment extends Model
     public function payable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * The document it settles, even if annulled (soft-deleted) since: the money
+     * was received, so it must still be booked, or reversed.
+     */
+    public function settledPayable(): ?Model
+    {
+        if ($this->payable !== null || $this->payable_type === null || $this->payable_id === null) {
+            return $this->payable;
+        }
+
+        return (new (self::getActualClassNameForMorph($this->payable_type)))->newQueryWithoutScopes()->find($this->payable_id);
     }
 
     protected function auditExcludedAttributes(): array

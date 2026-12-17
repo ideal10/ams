@@ -412,6 +412,53 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->assertSame([], $this->calls);
     }
 
+    #[DataProvider('annullableInvoices')]
+    public function test_a_payment_of_an_invoice_annulled_meanwhile_is_still_booked_and_reversed(string $kind): void
+    {
+        $payment = $this->payment($kind);
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $payment->payable->delete();
+
+        $this->runJob($this->voucher(0));
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, $this->voucher(0)->status);
+        $this->assertBooked(0);
+
+        $payment->fresh()->updateStatus(TransactionStatus::CANCELLED);
+        $this->runPending();
+
+        $this->assertNotBooked();
+        $this->assertNull($payment->fresh()->settledPayable()->paid_at);
+
+        // The gateway confirms it after all, with the invoice still annulled.
+        $payment->fresh()->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->runPending();
+
+        $this->assertBooked(1);
+        $this->assertSame(0, FinancieroPosting::needingAttention()->count());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function annullableInvoices(): array
+    {
+        return ['invoice' => ['invoice'], 'authorized invoice' => ['authorized_invoice']];
+    }
+
+    public function test_a_payment_whose_invoice_is_gone_fails_instead_of_being_skipped(): void
+    {
+        $payment = $this->payment();
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $payment->payable->forceDelete();
+
+        $this->runJob($this->voucher(0));
+
+        $this->assertSame(FinancieroPostingStatus::FAILED, $this->voucher(0)->status);
+        $this->assertStringContainsString('no longer exists', $this->voucher(0)->last_error);
+        $this->assertSame([], $this->calls);
+    }
+
     /**
      * Random lives of one payment: it succeeds and is withdrawn at any moment,
      * jobs run in any order, late or twice, and Financiero answers, refuses or

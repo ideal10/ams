@@ -82,7 +82,7 @@ class ListUnpostedVouchers extends Command
                 ->select('postable_id'))
             ->lazy()
             ->each(function (ElectronicPayment $payment) use ($tenant, &$rows): void {
-                if (! FinancieroElectronicPaymentVoucher::supports($payment->payable)) {
+                if (! FinancieroElectronicPaymentVoucher::supports($payment->settledPayable())) {
                     return;
                 }
 

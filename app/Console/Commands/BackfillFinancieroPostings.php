@@ -131,7 +131,7 @@ class BackfillFinancieroPostings extends Command
 
     private function electronicPayment(FinancieroPostingRecorder $postings, ElectronicPayment $payment): void
     {
-        if (! FinancieroElectronicPaymentVoucher::supports($payment->payable)) {
+        if (! FinancieroElectronicPaymentVoucher::supports($payment->settledPayable())) {
             return;
         }
 
