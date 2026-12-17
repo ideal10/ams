@@ -571,11 +571,12 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Push this branch (Financiero's `828a88480` is already on its remote).
-2. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
-   and add their `*_type` columns to the alias conversion, `treasury_ledger_events.source_type` included.
-   `treasury_ledger_events.stream` and both `idempotency_key` columns also embed the morph name.
-   Keep this branch's `ideal10-ecosystem.md`.
+1. Push this branch (Financiero's `828a88480` is already on its remote), in the order given in
+   `ideal10-ecosystem.md`, "Resume here": Financiero's `feature/entity-portals` and the backups first.
+2. `feature/entity-portals` is already restacked on it locally (ledger files in `Office`, morph aliases,
+   the `*_type` columns and the morph-name prefixes of `stream` and both `idempotency_key` columns in the
+   alias conversion). It is pushed right after this branch; do not restack it again unless this branch
+   changes.
 3. Decide how this branch is released before entity-portals, given that the pinned Financiero calls `/office`
    (`ideal10-ecosystem.md`, "Open questions").
 4. Decide whether to give settlement vouchers booking cycles in Financiero, so a restored document is booked again.
