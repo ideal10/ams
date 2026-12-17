@@ -22,6 +22,9 @@ use Database\Factories\Office\Models\Treasury\Ledger\TaxpayerAccountFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Tests\TenantTestCase;
 
@@ -151,6 +154,65 @@ class TreasuryLedgerTest extends TenantTestCase
         $this->payOutstanding('110');
 
         $this->assertSame([['P10', null, '30.00']], $this->outstandingIca());
+    }
+
+    public function test_concept_codes_that_differ_only_in_case_stay_separate(): void
+    {
+        $this->ledger->charge($this->account, $this->source, [
+            $this->icaEntry('100', 'P02'),
+            $this->icaEntry('40', 'p02'),
+        ]);
+
+        $this->assertSame([['P02', null, '100.00'], ['p02', null, '40.00']], $this->outstandingIca());
+        $this->assertSame(1, TransactionLine::where('concept_code', 'p02')->count());
+
+        $this->payOutstanding('110');
+
+        $this->assertSame([['p02', null, '30.00']], $this->outstandingIca());
+    }
+
+    public function test_a_taken_consecutive_is_retried_with_a_new_number(): void
+    {
+        $other = Agreement::create(['consecutive' => 2, 'total_amount' => 50, 'years' => [2024], 'agreed_at' => now()]);
+        $collided = false;
+
+        Transaction::creating(function (Transaction $transaction) use (&$collided, $other): void {
+            if ($collided) {
+                return;
+            }
+
+            $collided = true;
+            DB::table('treasury_transactions')->insert([
+                ...$transaction->getAttributes(),
+                'id' => (string) Str::ulid(),
+                'source_id' => $other->id,
+                'idempotency_key' => 'another-event',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $charge = $this->ledger->charge($this->account, $this->source, [$this->icaEntry('100', 'P02')]);
+
+        $this->assertTrue($collided);
+        $this->assertSame($this->source->id, $charge->source_id);
+        $this->assertSame(2, $charge->consecutive);
+        $this->assertCount(1, $charge->lines);
+    }
+
+    public function test_a_total_far_from_its_assessments_is_logged(): void
+    {
+        Log::spy();
+        $property = PropertyFactory::new()->create();
+        $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2023]);
+        $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2023]);
+        $assessment = Assessment::forceCreate(['fiscal_year' => 2023, 'total_value' => 100, 'total' => 100, 'record_id' => $record->id, 'statute_id' => $statute->id]);
+        AssessmentDetail::forceCreate(['type' => 'property', 'value' => 100, 'net_value' => 100, 'total' => 100, 'assessment_id' => $assessment->id]);
+
+        $entries = app(AssessmentLedgerEntries::class)->forAssessments([$assessment], target: MoneyFactory::fromDecimalString('130'));
+
+        $this->assertSame('100.00', MoneyFactory::toDecimalString($entries[0]->amount));
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context['document_total'] === '130.00' && $context['assessments_total'] === '100.00');
     }
 
     public function test_periods_of_one_year_stay_separate(): void

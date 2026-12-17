@@ -6,6 +6,7 @@ use App\Office\Enums\Treasury\Ledger\LedgerConcept;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Support\Money\MoneyFactory;
+use Illuminate\Support\Facades\Log;
 use Money\Money;
 
 /**
@@ -78,7 +79,18 @@ class AssessmentLedgerEntries
         $drift = $target->subtract(ImputationAllocator::total($entries));
         $tolerance = MoneyFactory::fromDecimalString((string) count($entries));
 
-        if ($drift->isZero() || $drift->absolute()->greaterThanOrEqual($tolerance)) {
+        if ($drift->isZero()) {
+            return $entries;
+        }
+
+        if ($drift->absolute()->greaterThanOrEqual($tolerance)) {
+            // More than rounding: the ledger will show the difference as still owed or as a balance in favor.
+            Log::warning('A document total does not match its assessments in the treasury ledger.', [
+                'document_total' => MoneyFactory::toDecimalString($target),
+                'assessments_total' => MoneyFactory::toDecimalString(ImputationAllocator::total($entries)),
+                'assessment_record_ids' => array_values(array_unique(array_filter(array_map(fn (LedgerEntry $entry): ?string => $entry->propertyRecordId, $entries)))),
+            ]);
+
             return $entries;
         }
 

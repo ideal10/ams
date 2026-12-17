@@ -27,6 +27,9 @@ use Money\Money;
  */
 class TreasuryLedger
 {
+    /** Tries at taking a free `consecutive` before giving up. */
+    private const MAX_NUMBERING_ATTEMPTS = 5;
+
     public function __construct(private ImputationAllocator $allocator) {}
 
     /**
@@ -232,22 +235,36 @@ class TreasuryLedger
         ?string $notes,
         ?string $reverses = null,
     ): Transaction {
-        try {
-            $transaction = Transaction::query()->create([
-                'consecutive' => Transaction::nextConsecutive(),
-                'taxpayer_account_id' => $account->id,
-                'kind' => $kind,
-                'source_type' => $sourceType,
-                'source_id' => $sourceId,
-                'idempotency_key' => $key,
-                'amount' => $amount,
-                'occurred_on' => ($occurredOn ?? now())->toDateString(),
-                'reverses_transaction_id' => $reverses,
-                'created_by' => $createdBy ?? auth('office')->id(),
-                'notes' => $notes,
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            return Transaction::query()->where('idempotency_key', $key)->firstOrFail();
+        $transaction = null;
+
+        for ($attempt = 1; $transaction === null; $attempt++) {
+            try {
+                $transaction = Transaction::query()->create([
+                    'consecutive' => Transaction::nextConsecutive(),
+                    'taxpayer_account_id' => $account->id,
+                    'kind' => $kind,
+                    'source_type' => $sourceType,
+                    'source_id' => $sourceId,
+                    'idempotency_key' => $key,
+                    'amount' => $amount,
+                    'occurred_on' => ($occurredOn ?? now())->toDateString(),
+                    'reverses_transaction_id' => $reverses,
+                    'created_by' => $createdBy ?? auth('office')->id(),
+                    'notes' => $notes,
+                ]);
+            } catch (UniqueConstraintViolationException $e) {
+                // A locking read: the winner's row may be newer than this transaction's snapshot.
+                $existing = Transaction::query()->where('idempotency_key', $key)->lockForUpdate()->first();
+
+                if ($existing !== null) {
+                    return $existing;
+                }
+
+                // Not the same event, so another one took the number: take the next.
+                if ($attempt >= self::MAX_NUMBERING_ATTEMPTS) {
+                    throw $e;
+                }
+            }
         }
 
         foreach ($entries as $entry) {
