@@ -97,6 +97,8 @@ class TreasuryLedger
                 $line->fiscal_year,
                 $line->property_id,
                 $line->property_record_id,
+                $line->concept_code,
+                $line->period,
             ))->all();
 
             return $this->persist(
@@ -140,8 +142,9 @@ class TreasuryLedger
 
     /**
      * What is still owed per item, from the lines of the given transactions:
-     * charges minus payments, settlements and reversals. Balances in favor are
-     * left out.
+     * charges minus payments, settlements and reversals. Amounts with a
+     * different concept code or period are different items. Balances in favor
+     * are left out.
      *
      * @param  Builder<Transaction>  $transactions
      * @return list<LedgerEntry> positive amounts
@@ -151,8 +154,8 @@ class TreasuryLedger
         $rows = TransactionLine::query()
             ->whereIn('transaction_id', $transactions->select('id'))
             ->where('concept', '!=', LedgerConcept::CREDIT_BALANCE)
-            ->groupBy('fiscal_year', 'concept', 'property_id', 'property_record_id')
-            ->selectRaw('fiscal_year, concept, property_id, property_record_id, SUM(amount) as balance')
+            ->groupBy('fiscal_year', 'concept', 'property_id', 'property_record_id', 'period', 'concept_code')
+            ->selectRaw('fiscal_year, concept, property_id, property_record_id, period, concept_code, SUM(amount) as balance')
             ->get();
 
         $entries = [];
@@ -167,6 +170,8 @@ class TreasuryLedger
                     $row->fiscal_year,
                     $row->property_id,
                     $row->property_record_id,
+                    $row->concept_code,
+                    $row->period,
                 );
             }
         }
@@ -251,9 +256,12 @@ class TreasuryLedger
             }
 
             $transaction->lines()->create([
+                'category' => $entry->concept->category(),
                 'concept' => $entry->concept,
+                'concept_code' => $entry->conceptCode,
                 'amount' => $entry->amount,
                 'fiscal_year' => $entry->fiscalYear,
+                'period' => $entry->period,
                 'property_id' => $entry->propertyId,
                 'property_record_id' => $entry->propertyRecordId,
             ]);

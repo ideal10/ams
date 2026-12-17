@@ -164,8 +164,8 @@ class AgreementLedger
 
         $rows = array_map(fn (array $row): array => [...$row, 'outstanding' => $row['charged']->subtract($row['paid'])], array_values($rows));
 
-        usort($rows, fn (array $a, array $b): int => [$a['fiscal_year'] ?? PHP_INT_MIN, $a['concept']->imputationOrder()]
-            <=> [$b['fiscal_year'] ?? PHP_INT_MIN, $b['concept']->imputationOrder()]);
+        usort($rows, fn (array $a, array $b): int => [$a['fiscal_year'] ?? PHP_INT_MIN, $a['concept']->category()->imputationOrder(), $a['concept']->imputationOrder()]
+            <=> [$b['fiscal_year'] ?? PHP_INT_MIN, $b['concept']->category()->imputationOrder(), $b['concept']->imputationOrder()]);
 
         return $rows;
     }

@@ -2,11 +2,13 @@
 
 namespace Tests\Office\Feature;
 
+use App\Office\Enums\Treasury\Ledger\LedgerCategory;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
 use App\Office\Enums\Treasury\Ledger\TaxType;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
+use App\Office\Models\Treasury\Ledger\TransactionLine;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
@@ -117,6 +119,73 @@ class TreasuryLedgerTest extends TenantTestCase
         $this->ledger->reverse($this->ledger->reverse($charge));
     }
 
+    public function test_every_line_is_written_with_its_concepts_category(): void
+    {
+        $entries = array_map(fn (LedgerConcept $concept): LedgerEntry => new LedgerEntry($concept, MoneyFactory::fromDecimalString('10'), 2024), LedgerConcept::cases());
+
+        $charge = $this->ledger->charge($this->account, $this->source, $entries);
+
+        $this->assertSame([
+            'administrative_charge' => LedgerCategory::SANCTION,
+            'property' => LedgerCategory::TAX,
+            'property_interest' => LedgerCategory::INTEREST,
+            'fire_department' => LedgerCategory::TAX,
+            'fire_department_interest' => LedgerCategory::INTEREST,
+            'environmental' => LedgerCategory::TAX,
+            'environmental_interest' => LedgerCategory::INTEREST,
+            'street_lighting' => LedgerCategory::TAX,
+            'ica' => LedgerCategory::TAX,
+            'ica_interest' => LedgerCategory::INTEREST,
+            'credit_balance' => LedgerCategory::CREDIT,
+        ], $charge->fresh('lines')->lines->mapWithKeys(fn (TransactionLine $line) => [$line->concept->value => $line->category])->all());
+        $this->assertSame(0, TransactionLine::whereNotNull('concept_code')->orWhereNotNull('period')->count());
+    }
+
+    public function test_two_concept_codes_in_one_year_stay_separate(): void
+    {
+        $this->ledger->charge($this->account, $this->source, [
+            $this->icaEntry('100', 'P02'),
+            $this->icaEntry('40', 'P10'),
+        ]);
+
+        $this->payOutstanding('110');
+
+        $this->assertSame([['P10', null, '30.00']], $this->outstandingIca());
+    }
+
+    public function test_periods_of_one_year_stay_separate(): void
+    {
+        $this->ledger->charge($this->account, $this->source, [
+            $this->icaEntry('100', 'P02', 2),
+            $this->icaEntry('100', 'P02', 1),
+        ]);
+
+        $this->assertSame([['P02', 1, '100.00'], ['P02', 2, '100.00']], $this->outstandingIca());
+
+        $this->payOutstanding('130');
+
+        $this->assertSame([['P02', 2, '70.00']], $this->outstandingIca());
+    }
+
+    public function test_a_reversal_gives_each_concept_code_and_period_back(): void
+    {
+        $this->ledger->charge($this->account, $this->source, [
+            $this->icaEntry('100', 'P02', 1),
+            $this->icaEntry('40', 'P10', 1),
+            $this->icaEntry('100', 'P02', 2),
+        ]);
+        $payment = $this->payOutstanding('150');
+
+        $reversal = $this->ledger->reverse($payment);
+
+        $this->assertSame(
+            [['P02', 1, '100.00'], ['P10', 1, '40.00'], ['P02', 2, '10.00']],
+            $reversal->fresh('lines')->lines->map(fn (TransactionLine $line) => [$line->concept_code, $line->period, MoneyFactory::toDecimalString($line->amount)])->all(),
+        );
+        $this->assertSame([LedgerCategory::TAX], $reversal->lines->pluck('category')->unique()->values()->all());
+        $this->assertSame([['P02', 1, '100.00'], ['P10', 1, '40.00'], ['P02', 2, '100.00']], $this->outstandingIca());
+    }
+
     public function test_assessments_charge_net_capital_and_net_interest_per_year(): void
     {
         $property = PropertyFactory::new()->create();
@@ -155,5 +224,31 @@ class TreasuryLedgerTest extends TenantTestCase
         $this->assertTrue($account->is($resolver->forIdentification('123', TaxType::PROPERTY_TAX)));
         $this->assertFalse($account->is($resolver->forIdentification('123', TaxType::ICA)));
         $this->assertSame('predio:00-12', $resolver->forProperty(PropertyFactory::new()->create(['cadastral_code' => '00-12']), 2024)->taxpayer_identification);
+    }
+
+    private function icaEntry(string $amount, string $code, ?int $period = null): LedgerEntry
+    {
+        return new LedgerEntry(LedgerConcept::ICA, MoneyFactory::fromDecimalString($amount), 2024, conceptCode: $code, period: $period);
+    }
+
+    private function payOutstanding(string $amount): Transaction
+    {
+        return $this->ledger->pay(
+            $this->account,
+            $this->source->payments()->create(['consecutive' => 1, 'amount' => $amount]),
+            MoneyFactory::fromDecimalString($amount),
+            $this->ledger->outstanding($this->account->transactions()->getQuery()),
+        );
+    }
+
+    /**
+     * @return list<array{string|null, int|null, string}>
+     */
+    private function outstandingIca(): array
+    {
+        return array_map(
+            fn (LedgerEntry $entry): array => [$entry->conceptCode, $entry->period, MoneyFactory::toDecimalString($entry->amount)],
+            $this->ledger->outstanding($this->account->transactions()->getQuery()),
+        );
     }
 }

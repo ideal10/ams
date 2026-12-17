@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\Schema;
  * points at the one it undoes), never an update. Line amounts are signed: a
  * positive amount increases what the taxpayer owes, a negative one reduces it,
  * so an account's balance is the sum of its lines.
+ *
+ * A line's `category` (sanction, interest, tax, credit) decides what a payment
+ * covers first. `concept_code` and `period` tell apart the concepts each
+ * municipality configures and the filings of one year (ICA); property tax
+ * leaves them empty.
  */
 return new class extends Migration
 {
@@ -75,7 +80,10 @@ return new class extends Migration
                 ->cascadeOnUpdate()
                 ->nullOnDelete();
             $table->unsignedSmallInteger('fiscal_year')->nullable()->index();
+            $table->unsignedTinyInteger('period')->nullable();
+            $table->string('category');
             $table->string('concept');
+            $table->string('concept_code')->nullable();
             $table->decimal('amount', 29, 2);
             $table->timestamps();
 

@@ -772,11 +772,18 @@ per fiscal year and concept, including partial payments and balances in favor.
 - **Lines** (`TransactionLine`) carry the property, record, fiscal year,
   concept (`LedgerConcept`) and a signed amount: positive is owed, negative
   reduces the debt. An account's balance is the sum of its lines; a negative
-  balance is in the taxpayer's favor (`credit_balance` lines).
+  balance is in the taxpayer's favor (`credit_balance` lines). Every line has
+  a `category` (`LedgerCategory`: `sanction`, `interest`, `tax`, `credit`),
+  always its concept's, set by `TreasuryLedger`. `concept_code` and `period`
+  are for taxes whose concepts each municipality configures or that are filed
+  several times a year (ICA): amounts with a different code or period are
+  separate debts. Property tax leaves both empty.
 - **Imputation** follows Estatuto Tributario art. 804 (`ImputationAllocator`):
   oldest year first (the administrative charge, which has no year, before
-  all); within a year, charges, then interest, then capital. What exceeds
-  the open items becomes `credit_balance`.
+  all); within a year, by category: sanctions (the administrative charge
+  counts as one), then interest, then the tax. Within a category concepts keep
+  the fixed order of `LedgerConcept::imputationOrder()`, then go by period and
+  concept code. What exceeds the open items becomes `credit_balance`.
 - **Idempotency:** `TreasuryLedger` is the only writer. A transaction's
   `idempotency_key` is its source, kind and how many earlier transactions of
   that source and kind were reversed, so recording the same event twice

@@ -9,9 +9,11 @@ use Money\Money;
 /**
  * Splits a payment over what is owed following Estatuto Tributario art. 804:
  * the oldest fiscal year first (document-level charges, with no fiscal year,
- * before any year), and within a year charges, then interest, then the tax
- * itself (`LedgerConcept::imputationOrder()`). Whatever is left once every
- * item is covered is a balance in favor (`CREDIT_BALANCE`).
+ * before any year), and within a year sanctions and charges, then interest,
+ * then the tax itself (`LedgerCategory::imputationOrder()`). Within a category
+ * concepts keep a fixed order (`LedgerConcept::imputationOrder()`), and one
+ * concept's amounts go by period, oldest first, then by concept code. Whatever
+ * is left once every item is covered is a balance in favor (`CREDIT_BALANCE`).
  *
  * Pure: it neither reads nor writes the database.
  */
@@ -53,8 +55,11 @@ class ImputationAllocator
      */
     public function inImputationOrder(array $items): array
     {
-        usort($items, fn (LedgerEntry $a, LedgerEntry $b): int => [$a->fiscalYear ?? PHP_INT_MIN, $a->concept->imputationOrder()]
-            <=> [$b->fiscalYear ?? PHP_INT_MIN, $b->concept->imputationOrder()]);
+        usort($items, fn (LedgerEntry $a, LedgerEntry $b): int => [
+            $a->fiscalYear ?? PHP_INT_MIN, $a->concept->category()->imputationOrder(), $a->concept->imputationOrder(), $a->period ?? 0,
+        ] <=> [
+            $b->fiscalYear ?? PHP_INT_MIN, $b->concept->category()->imputationOrder(), $b->concept->imputationOrder(), $b->period ?? 0,
+        ] ?: strcmp($a->conceptCode ?? '', $b->conceptCode ?? ''));
 
         return $items;
     }

@@ -45,24 +45,44 @@ enum LedgerConcept: string
     }
 
     /**
-     * Where a payment goes first within one fiscal year, following Estatuto
-     * Tributario art. 804: charges and sanctions, then interest, then the tax
-     * itself. Lower goes first; concepts of the same group keep this order.
+     * The group the concept is imputed with. The administrative charge counts
+     * as a sanction, as art. 804 pays it before interest and the tax.
+     */
+    public function category(): LedgerCategory
+    {
+        return match ($this) {
+            self::ADMINISTRATIVE_CHARGE => LedgerCategory::SANCTION,
+            self::PROPERTY_INTEREST,
+            self::FIRE_DEPARTMENT_INTEREST,
+            self::ENVIRONMENTAL_INTEREST,
+            self::ICA_INTEREST => LedgerCategory::INTEREST,
+            self::PROPERTY,
+            self::FIRE_DEPARTMENT,
+            self::ENVIRONMENTAL,
+            self::STREET_LIGHTING,
+            self::ICA => LedgerCategory::TAX,
+            self::CREDIT_BALANCE => LedgerCategory::CREDIT,
+        };
+    }
+
+    /**
+     * The concept's place among those of its category, lower first. The
+     * category decides first (`LedgerCategory::imputationOrder()`).
      */
     public function imputationOrder(): int
     {
         return match ($this) {
             self::ADMINISTRATIVE_CHARGE => 0,
-            self::PROPERTY_INTEREST => 10,
-            self::FIRE_DEPARTMENT_INTEREST => 11,
-            self::ENVIRONMENTAL_INTEREST => 12,
-            self::ICA_INTEREST => 13,
-            self::PROPERTY => 20,
-            self::FIRE_DEPARTMENT => 21,
-            self::ENVIRONMENTAL => 22,
-            self::STREET_LIGHTING => 23,
-            self::ICA => 24,
-            self::CREDIT_BALANCE => 99,
+            self::PROPERTY_INTEREST => 0,
+            self::FIRE_DEPARTMENT_INTEREST => 1,
+            self::ENVIRONMENTAL_INTEREST => 2,
+            self::ICA_INTEREST => 3,
+            self::PROPERTY => 0,
+            self::FIRE_DEPARTMENT => 1,
+            self::ENVIRONMENTAL => 2,
+            self::STREET_LIGHTING => 3,
+            self::ICA => 4,
+            self::CREDIT_BALANCE => 0,
         };
     }
 
