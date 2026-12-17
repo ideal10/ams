@@ -82,6 +82,21 @@ class FinancieroPostingControllerTest extends TenantTestCase
                 ->where('postings.data.0.id', $failed->id));
     }
 
+    public function test_index_filters_by_the_taxpayers_identification(): void
+    {
+        $posting = $this->failedPosting();
+        app(FinancieroPostingRecorder::class)->manual($this->payment, 'booking');
+        $identification = $posting->transaction->account->taxpayer_identification;
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.financiero_postings.index', ['identification' => $identification]))
+            ->assertInertia(fn ($page) => $page->has('postings.data', 1)->where('postings.data.0.id', $posting->id));
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.financiero_postings.index', ['identification' => 'nobody']))
+            ->assertInertia(fn ($page) => $page->has('postings.data', 0));
+    }
+
     public function test_index_rejects_an_unknown_status(): void
     {
         $this->actingAs($this->user, 'office')

@@ -56,6 +56,7 @@ class FinancieroPostingController extends Controller
             'operation' => ['nullable', Rule::enum(FinancieroPostingOperation::class)],
             'source' => ['nullable', Rule::in(array_keys(self::SOURCES))],
             'attention' => ['nullable', 'boolean'],
+            'identification' => ['nullable', 'string', 'max:50'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
         ]);
@@ -65,6 +66,8 @@ class FinancieroPostingController extends Controller
             ->when($filters['operation'] ?? null, fn (Builder $query, string $operation) => $query->where('operation', $operation))
             ->when($filters['source'] ?? null, fn (Builder $query, string $source) => $query->where('postable_type', (new (self::SOURCES[$source]))->getMorphClass()))
             ->when($request->boolean('attention'), fn (Builder $query) => $query->needingAttention())
+            ->when($filters['identification'] ?? null, fn (Builder $query, string $identification) => $query
+                ->whereHas('transaction.account', fn (Builder $query) => $query->where('taxpayer_identification', 'like', trim($identification).'%')))
             ->when($request->date('from'), fn (Builder $query, $from) => $query->where('created_at', '>=', $from->startOfDay()))
             ->when($request->date('to'), fn (Builder $query, $to) => $query->where('created_at', '<=', $to->endOfDay()))
             ->latest()

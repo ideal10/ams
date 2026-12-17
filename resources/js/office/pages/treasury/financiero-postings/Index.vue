@@ -26,7 +26,7 @@ const props = defineProps<{
     sources: FinancieroPostingOption[];
 }>();
 
-const { state } = useTableState({ status: undefined, operation: undefined, source: undefined, attention: undefined, from: undefined, to: undefined });
+const { state } = useTableState({ status: undefined, operation: undefined, source: undefined, attention: undefined, identification: undefined, from: undefined, to: undefined });
 
 const withAll = (label: string, options: FinancieroPostingOption[]) => [{ value: '', label }, ...options.map((option) => ({ value: String(option.value), label: option.label }))];
 const statusOptions = computed(() => withAll('Todos', props.statuses));
@@ -58,6 +58,7 @@ const columns: UiColumn[] = [
             <UiSelect id="filter-operation" label="Operación" class="w-full sm:w-44" :options="operationOptions" :model-value="state.operation ?? ''" @update:model-value="state.operation = $event === '' ? undefined : $event"></UiSelect>
             <UiSelect id="filter-source" label="Documento" class="w-full sm:w-44" :options="sourceOptions" :model-value="state.source ?? ''" @update:model-value="state.source = $event === '' ? undefined : $event"></UiSelect>
             <UiSelect id="filter-attention" label="Atención" class="w-full sm:w-44" :options="attentionOptions" :model-value="state.attention ?? ''" @update:model-value="state.attention = $event === '' ? undefined : $event"></UiSelect>
+            <FilterField id="filter-identification" v-model="state.identification" label="Identificación"></FilterField>
             <FilterField id="filter-from" v-model="state.from" label="Desde" type="date"></FilterField>
             <FilterField id="filter-to" v-model="state.to" label="Hasta" type="date"></FilterField>
         </ResourceFilters>

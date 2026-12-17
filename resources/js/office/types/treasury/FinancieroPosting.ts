@@ -66,6 +66,7 @@ export interface FinancieroPostingFilters {
     operation?: FinancieroPostingOperation | null;
     source?: string | null;
     attention?: boolean | string | null;
+    identification?: string | null;
     from?: string | null;
     to?: string | null;
 }
