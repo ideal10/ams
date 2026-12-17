@@ -51,7 +51,7 @@ amount was paid. AMS currently has no record of its own between "payment happene
   - The `financiero_*` columns keep being written, so the existing badges keep working; they are dropped
     in a later branch.
 - **The Financiero HTTP contracts do not change**, except for electronic payments (2026-12-17):
-  `booking_cycle` and the reversal endpoint, see the handoff. The breakdown lives in AMS.
+  `booking_cycle`, the reversal endpoint and `user_document`, see the handoff. The breakdown lives in AMS.
 
 ## Setup
 
@@ -302,17 +302,18 @@ under PropertyTax).
 
 - Worktree: `/home/jhdg/ideal10/ams/.claude/worktrees/treasury-transaction-interim-log`, branch
   `feature/treasury-transaction-interim-log`. No PR opened yet.
-- **Place in the stack: first**, directly on `main` and below `feature/entity-portals`. Its migrations
+- **Place in the stack: first** (`ideal10-ecosystem.md`, which now lives on this branch), directly on `main` and below `feature/entity-portals`. Its migrations
   (2026-12-03) reference `private_users`, or `office_users` once entity-portals renamed it (2026-12-06), and
   it can ship alone. Every branch above must be restacked on it.
 - **Base: `main` @ `f8156a52`** (2026.12.9), rebased 2026-12-17 from `f53b900e`.
   - One conflict, in the imports of `PaymentNotificationTest`: kept `ProcessFinancieroPosting` (this
     branch) and main's `SyncPropertyTaxLiquidation` and `AuthorizedInvoice`; the now unused
     `PostElectronicPaymentVoucher` import is gone.
-  - The `financiero` submodule pointer equals main's (`c60a9b17`).
+  - The `financiero` submodule points at the companion branch, `828a88480` (2026-12-17; main's is `c60a9b17`).
   - Backup of the previous tip `66a723ce`: local branch
     `backup/treasury-transaction-interim-log-pre-restack-20261217`.
-  - **Not pushed yet:** `origin` still has `66a723ce`, so the next push needs `--force-with-lease`.
+  - Pushed up to `47288d2f`. The commits after it ("Staff document and Financiero comparison") are not pushed
+    yet; a normal push is enough.
 - This file is the approved plan plus this handoff.
 - Commits (all 8 plan steps landed; steps 1–2 and 4–5 were merged into fewer commits):
   - `ebc73d33` taxpayer account ledger with ET art. 804 imputation
@@ -350,7 +351,7 @@ under PropertyTax).
     against the real endpoints.
   - The frontend compiles (`vite build`, to a temporary folder). `vue-tsc` reports many older errors,
     none in the posting or taxpayer account files.
-  - **The full suite was not run.** Ask the user before running it.
+  - **The full suite was not run.** It runs only at milestones, on the top of the stack.
 - Test environment:
   - Tests run inside the Sail container against DB `testing_ledger`, because the main checkout uses `testing`:
     `docker exec -u sail -e DB_DATABASE=testing_ledger ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/treasury-transaction-interim-log && php artisan test --compact <paths>'`.
@@ -459,10 +460,45 @@ All six findings were confirmed in the code and fixed, each with a test that cov
   passed, two test classes repeated). AMS and the real endpoints have still not been tried together.
 - A staff member with no open period in Financiero cannot retry a reversal, even one that only failed on the
   network: Financiero checks whoever it is told about, as it does for abonos.
-- **Open, not part of this review: abonos and settlements.** This Financiero also requires `user_document` on
-  the abono, forgiveness and exemption endpoints (vouchers and reversals), and AMS does not send it, so
-  deploying it makes those postings `failed` (422). The deployed pointer (`c60a9b17`) does not require it.
-  AMS must store who made each abono or settlement and send their document before the submodule is bumped.
+- Abonos and settlements also needed `user_document`; done afterwards, see the next section.
+
+## Staff document and Financiero comparison (2026-12-17)
+
+**`user_document` on abonos and settlements.** `FinancieroPostingUser` chooses it and the handlers send it on
+all six endpoints: the retrying user's `identification_number`, else that of whoever made the change.
+
+- No column was added: `treasury_ledger_events` already records who created, restored, reversed or annulled a
+  document (`created_by`) and which posting it belongs to (`posting_id`).
+- Jobs queued before the posting log have no event: their vouchers use the creator on the document, and their
+  reversals the audit trail (`activity_log`).
+- If nobody has a document, the posting ends `failed` without calling Financiero, with a Spanish message. The
+  queue still makes its 5 tries, so completing the document in that time is enough.
+- No AMS screen edits a staff user's document, so `EmbedTokenController` now fills a missing one from what
+  Financiero sends at each embed login. It never replaces one.
+- An abono or agreement undone through the bridge names no staff user. If AMS booked the abono, its reversal
+  fails until staff retry it.
+
+**Everything AMS calls on Financiero, `c60a9b17` against `828a88480`** (read and compared, not run). All 18
+endpoints exist and keep their paths, token check and answers. Differences that matter:
+
+| What | Effect on AMS |
+|---|---|
+| `user_document` required on abonos, settlements and their reversals; their dates must be open for that user | handled above; a closed period leaves the posting `failed` |
+| Reversals are refused if the voucher has lines in a closed bank reconciliation | posting `failed`; reopen it in Financiero and retry |
+| `property-tax-agreement-installments` no longer leaves out agreements whose installments do not add up | more agreements can be paid through eCollect `04`; no change needed |
+| `other-collections-pending` and `electronic-payment-voucher-reversal` did not exist at the old pointer | AMS already calls both, so they start to work |
+| Financiero needs PHP 8.5, and its image serves with FrankenPHP | the compose files build it from the submodule; no AMS change |
+| **Opposite direction:** `AMS_API_PATH` and the embed login moved from `/private` to `/office` (`b827e8840`, on Financiero's `main`) | **incompatible with this branch**, which serves `/private`. `feature/entity-portals` fixes it. See "Open questions" in `ideal10-ecosystem.md` |
+
+**Found, not new and not fixed:** Financiero keys a settlement voucher by its consecutive only. After an
+annulment its registry row stays, so booking the restored document answers `already_processed` with the old,
+annulled voucher and AMS marks it `posted`: nothing is booked. The old pointer does the same. It needs booking
+cycles on those endpoints, as electronic payments have.
+
+Tests, one process at a time against `testing_ledger`: the paths under "Verified" plus the new
+`FinancieroPostingUserTest`, 483 passed (2286 assertions); `AnnulExpiredInvoicesTest`,
+`PropertyMutationAnnullerTest` and `PropertyTaxDocumentGenerationTest`, 26 passed (65 assertions). Financiero is
+faked in all of them. The full suite was not run.
 
 ## Original questions (kept for context; all settled above)
 
@@ -535,11 +571,14 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Send `user_document` on abono and settlement vouchers (see "Review fixes"), or Financiero will refuse them.
-2. Merge the Financiero side of the contract, bump the submodule, and try both ends together against a
-   staging Financiero: book, reverse, book again, for property tax and ICA, and a closed period.
-3. Push the rebased branch with `--force-with-lease`, and its backup, once approved.
-4. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
+1. Push this branch (Financiero's `828a88480` is already on its remote).
+2. Restack `feature/entity-portals` on it: move the ledger files to `Office`, register their morph aliases,
    and add their `*_type` columns to the alias conversion, `treasury_ledger_events.source_type` included.
    `treasury_ledger_events.stream` and both `idempotency_key` columns also embed the morph name.
-5. Ask the user before running the full suite, and open a PR only if the user asks.
+   Keep this branch's `ideal10-ecosystem.md`.
+3. Decide how this branch is released before entity-portals, given that the pinned Financiero calls `/office`
+   (`ideal10-ecosystem.md`, "Open questions").
+4. Decide whether to give settlement vouchers booking cycles in Financiero, so a restored document is booked again.
+5. Try both ends together against a staging Financiero: book, reverse, book again, for property tax and ICA; an
+   abono and a settlement with their users; and a closed period.
+6. The full suite runs only at milestones, on the top of the stack. Open a PR only if the user asks.
