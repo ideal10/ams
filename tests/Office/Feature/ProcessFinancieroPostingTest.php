@@ -29,7 +29,7 @@ class ProcessFinancieroPostingTest extends TenantTestCase
 
         $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
         $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 600]);
-        $this->payment = AgreementPayment::record($agreement, [$installment->id => 600], syncToFinanciero: false);
+        $this->payment = AgreementPayment::record($agreement, [$installment->id => 600], officeUserId: OfficeUserFactory::new()->create(['identification_number' => '1010'])->id, syncToFinanciero: false);
 
         // A payment recorded from Financiero is already booked; these tests send it as if it were not.
         FinancieroPosting::query()->delete();
@@ -108,7 +108,8 @@ class ProcessFinancieroPostingTest extends TenantTestCase
 
         $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::sole()->status);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), 'agreement-payment-voucher')
-            && $request['payment_consecutive'] === $this->payment->consecutive);
+            && $request['payment_consecutive'] === $this->payment->consecutive
+            && $request['user_document'] === '1010');
     }
 
     public function test_stalled_postings_are_queued_again(): void
@@ -185,6 +186,7 @@ class ProcessFinancieroPostingTest extends TenantTestCase
         Queue::fake();
         $posting->refresh()->update(['status' => FinancieroPostingStatus::PENDING]);
 
+        $this->actingAs($this->payment->officeUser, 'office');
         $this->payment->reverse();
 
         $reversal = FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)->sole();

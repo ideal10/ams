@@ -18,11 +18,12 @@ use Illuminate\Http\Client\RequestException;
 class FinancieroExemptionVoucher
 {
     /**
+     * @param  string  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
      * @return array{numerotipo?: int, already_processed?: bool}
      *
      * @throws RequestException
      */
-    public function post(Exemption $exemption): array
+    public function post(Exemption $exemption, string $userDocument): array
     {
         $property = $exemption->property;
         $amount = $exemption->amount ?? MoneyFactory::zero();
@@ -31,6 +32,7 @@ class FinancieroExemptionVoucher
             'kind' => $exemption->kind->value,
             'voucher_type' => $exemption->kind->voucherType(),
             'exemption_consecutive' => $exemption->consecutive,
+            'user_document' => $userDocument,
             'cadastral_code' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : now()->year)->first()?->identification_number,
             'date' => $exemption->created_at->format('Y-m-d'),
@@ -45,15 +47,17 @@ class FinancieroExemptionVoucher
     }
 
     /**
+     * @param  string  $userDocument  as in `post()`
      * @return array{ok?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
      *
      * @throws RequestException
      */
-    public function reverse(Exemption $exemption): array
+    public function reverse(Exemption $exemption, string $userDocument): array
     {
         return app(FinancieroApiClient::class)->post('/exemption-voucher-reversal', [
             'kind' => $exemption->kind->value,
             'exemption_consecutive' => $exemption->consecutive,
+            'user_document' => $userDocument,
         ]);
     }
 }

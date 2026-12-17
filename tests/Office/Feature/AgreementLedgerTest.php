@@ -13,6 +13,7 @@ use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Support\Money\MoneyFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
@@ -27,6 +28,8 @@ class AgreementLedgerTest extends TenantTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
 
         $property = PropertyFactory::new()->create(['cadastral_code' => '01-02-03']);
         PropertyOwnerFactory::new()->create(['property_id' => $property->id, 'fiscal_year' => 2024, 'is_main' => true, 'identification_number' => '900100']);
@@ -76,7 +79,7 @@ class AgreementLedgerTest extends TenantTestCase
         $this->assertSame('900.00', MoneyFactory::toDecimalString($account->balance()));
     }
 
-    public function test_the_financiero_voucher_is_the_same_as_before(): void
+    public function test_the_financiero_voucher_books_the_settled_years(): void
     {
         Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [1]])]);
         $installments = $this->agreement->installments()->orderBy('number')->get();

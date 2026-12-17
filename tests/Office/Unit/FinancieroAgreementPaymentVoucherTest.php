@@ -4,7 +4,6 @@ namespace Tests\Office\Unit;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
-use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
@@ -12,7 +11,9 @@ use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Support\Money\MoneyFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Http\Client\RequestException;
@@ -26,6 +27,8 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
 
         $property = PropertyFactory::new()->create(['cadastral_code' => '01-02-03']);
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2023]);
@@ -88,6 +91,7 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
         Http::assertSent(fn ($request) => str_contains($request->url(), 'agreement-payment-voucher')
             && $request['payment_consecutive'] === $payment->consecutive
             && $request['agreement_consecutive'] === 7
+            && $request['user_document'] === '1010'
             && $request['cadastral_code'] === '01-02-03'
             && $request['amount'] === '600'
             && $request['paid_on'] === '2026-10-21'
@@ -131,6 +135,7 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
         $payment->fresh()->reverse();
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'agreement-payment-voucher-reversal')
+            && $request['user_document'] === '1010'
             && $request['payment_consecutive'] === $payment->consecutive);
         $this->assertNull($payment->fresh()->financiero_receipt_ids);
     }
@@ -157,6 +162,6 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
 
         $this->expectException(RequestException::class);
 
-        app(FinancieroAgreementPaymentVoucher::class)->post($payment);
+        app(FinancieroAgreementPaymentVoucher::class)->post($payment, '1010');
     }
 }

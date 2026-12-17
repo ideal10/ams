@@ -7,6 +7,7 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingUser;
 use Throwable;
 
 /**
@@ -14,7 +15,7 @@ use Throwable;
  */
 class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
 {
-    public function __construct(private FinancieroAgreementPaymentVoucher $voucher) {}
+    public function __construct(private FinancieroAgreementPaymentVoucher $voucher, private FinancieroPostingUser $user) {}
 
     public function supports(FinancieroPosting $posting): bool
     {
@@ -31,9 +32,11 @@ class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
             return null;
         }
 
+        $userDocument = $this->user->document($posting, $triggeredBy);
+
         return $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL
-            ? $this->voucher->reverse($payment)
-            : $this->voucher->post($payment);
+            ? $this->voucher->reverse($payment, $userDocument)
+            : $this->voucher->post($payment, $userDocument);
     }
 
     public function recordOutcome(FinancieroPosting $posting, ?array $response, ?Throwable $error): void

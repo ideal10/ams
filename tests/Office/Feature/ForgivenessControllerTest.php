@@ -43,7 +43,7 @@ class ForgivenessControllerTest extends TenantTestCase
             ? Http::response(null, 500)
             : Http::response(['ok' => true, 'numerotipo' => 77]));
 
-        $this->user = OfficeUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         $this->property = $this->makeBillablePropertyForYears([2018, 2019, 2026]);
     }
 
@@ -167,6 +167,7 @@ class ForgivenessControllerTest extends TenantTestCase
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'forgiveness-vouchers')
             && $request['forgiveness_consecutive'] === $forgiveness->consecutive
+            && $request['user_document'] === '1010'
             && $request['cadastral_code'] === $this->property->cadastral_code
             && collect($request['assessments'])->pluck('fiscal_year')->map(fn ($year) => (int) $year)->all() === [2018, 2019]);
         $this->assertSame(77, $forgiveness->financiero_voucher_number);
@@ -205,11 +206,12 @@ class ForgivenessControllerTest extends TenantTestCase
 
     public function test_annulling_reopens_only_its_years_and_reverses_the_voucher(): void
     {
+        $annuller = OfficeUserFactory::new()->create(['identification_number' => '2020']);
         $this->property->records()->inYear(2026)->first()->update(['paid_at' => now()]);
         $this->store();
         $forgiveness = Forgiveness::firstOrFail();
 
-        $this->actingAs($this->user, 'office')
+        $this->actingAs($annuller, 'office')
             ->post(route('office.treasury.properties.forgiveness.annul', [$this->property, $forgiveness]))
             ->assertRedirect();
 
@@ -217,7 +219,8 @@ class ForgivenessControllerTest extends TenantTestCase
         $this->assertSame([2018, 2019], $this->outstandingYears());
         $this->assertNotNull($this->property->records()->inYear(2026)->first()->paid_at);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'forgiveness-voucher-reversal')
-            && $request['forgiveness_consecutive'] === $forgiveness->consecutive);
+            && $request['forgiveness_consecutive'] === $forgiveness->consecutive
+            && $request['user_document'] === '2020');
         $this->assertSame(
             ['charge', 'settlement', 'reversal', 'reversal'],
             Transaction::orderBy('consecutive')->get()->map(fn (Transaction $transaction) => $transaction->kind->value)->all(),

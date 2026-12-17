@@ -5,8 +5,8 @@ namespace Tests\Office\Feature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
-use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -41,7 +41,7 @@ class AgreementPaymentControllerTest extends TenantTestCase
 
         Http::fake();
 
-        $this->user = OfficeUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         $this->property = PropertyFactory::new()->create();
 
         $record = PropertyRecordFactory::new()->for($this->property)->create(['fiscal_year' => 2024]);

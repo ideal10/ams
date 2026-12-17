@@ -40,7 +40,7 @@ class ExemptionControllerTest extends TenantTestCase
             ? Http::response(null, 500)
             : Http::response(['ok' => true, 'numerotipo' => 12]));
 
-        $this->user = OfficeUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         $this->property = $this->makeBillablePropertyForYears([2024, 2025, 2026]);
     }
 

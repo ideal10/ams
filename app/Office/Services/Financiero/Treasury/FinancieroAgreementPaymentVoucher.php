@@ -19,24 +19,30 @@ use Illuminate\Http\Client\RequestException;
 class FinancieroAgreementPaymentVoucher
 {
     /**
+     * @param  string  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
      * @return array{id_recibos?: array<int, int>, already_processed?: bool}
      *
      * @throws RequestException
      */
-    public function post(AgreementPayment $payment): array
+    public function post(AgreementPayment $payment, string $userDocument): array
     {
-        return app(FinancieroApiClient::class)->post('/agreement-payment-voucher', $this->buildPayload($payment));
+        return app(FinancieroApiClient::class)->post('/agreement-payment-voucher', [
+            ...$this->buildPayload($payment),
+            'user_document' => $userDocument,
+        ]);
     }
 
     /**
+     * @param  string  $userDocument  as in `post()`
      * @return array{ok?: bool, nothing_to_reverse?: bool}
      *
      * @throws RequestException
      */
-    public function reverse(AgreementPayment $payment): array
+    public function reverse(AgreementPayment $payment, string $userDocument): array
     {
         return app(FinancieroApiClient::class)->post('/agreement-payment-voucher-reversal', [
             'payment_consecutive' => $payment->consecutive,
+            'user_document' => $userDocument,
         ]);
     }
 

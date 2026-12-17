@@ -17,17 +17,19 @@ use Illuminate\Http\Client\RequestException;
 class FinancieroForgivenessVoucher
 {
     /**
+     * @param  string  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
      * @return array{numerotipo?: int, already_processed?: bool}
      *
      * @throws RequestException
      */
-    public function post(Forgiveness $forgiveness): array
+    public function post(Forgiveness $forgiveness, string $userDocument): array
     {
         $property = $forgiveness->property;
         $amount = $forgiveness->amount ?? MoneyFactory::zero();
 
         return app(FinancieroApiClient::class)->post('/forgiveness-vouchers', [
             'forgiveness_consecutive' => $forgiveness->consecutive,
+            'user_document' => $userDocument,
             'cadastral_code' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first()?->identification_number,
             'date' => $forgiveness->created_at->format('Y-m-d'),
@@ -42,14 +44,16 @@ class FinancieroForgivenessVoucher
     }
 
     /**
+     * @param  string  $userDocument  as in `post()`
      * @return array{ok?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
      *
      * @throws RequestException
      */
-    public function reverse(Forgiveness $forgiveness): array
+    public function reverse(Forgiveness $forgiveness, string $userDocument): array
     {
         return app(FinancieroApiClient::class)->post('/forgiveness-voucher-reversal', [
             'forgiveness_consecutive' => $forgiveness->consecutive,
+            'user_document' => $userDocument,
         ]);
     }
 }

@@ -20,6 +20,7 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Support\Money\MoneyFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Support\Facades\Http;
@@ -32,6 +33,8 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
 
         Http::fake(['*' => Http::response(['ok' => true, 'reversed' => true])]);
 
@@ -152,7 +155,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
     {
         Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [7]])]);
         $installment = $this->agreement->installments()->sole();
-        $payment = AgreementPayment::record($this->agreement, [$installment->id => 300], syncToFinanciero: false);
+        $payment = AgreementPayment::record($this->agreement, [$installment->id => 300], officeUserId: auth('office')->id(), syncToFinanciero: false);
         FinancieroPosting::query()->delete();
         $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
         tenancy()->initialize($this->tenant);

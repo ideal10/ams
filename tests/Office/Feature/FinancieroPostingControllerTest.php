@@ -30,7 +30,7 @@ class FinancieroPostingControllerTest extends TenantTestCase
     {
         parent::setUp();
 
-        $this->user = OfficeUserFactory::new()->create();
+        $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         Http::fake(fn () => $this->financieroUnreachable
             ? Http::response(null, 500)
             : Http::response(['ok' => true, 'id_recibos' => [41]]));
