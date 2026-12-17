@@ -5,6 +5,8 @@ namespace Tests\Office\Feature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
+use App\Office\Jobs\Treasury\PostSettlementVoucher;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\Transaction;
@@ -12,6 +14,7 @@ use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
@@ -101,9 +104,41 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
         $this->assertSame(FinancieroPostingStatus::FAILED, $status($failed));
         $this->assertSame(FinancieroPostingStatus::FAILED, $status($unsent));
         $this->assertSame(FinancieroPostingStatus::POSTED, $status($reversible));
-        $this->assertSame(FinancieroPostingStatus::MANUAL_REQUIRED, $status($reversible, FinancieroPostingOperation::MANUAL_BOOKING));
+        $this->assertSame(FinancieroPostingStatus::FAILED, $status($reversible, FinancieroPostingOperation::VOUCHER_REVERSAL));
         $this->assertSame(5, FinancieroPosting::count());
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'voucher'));
+    }
+
+    public function test_an_abono_whose_old_job_is_still_queued_is_booked_after_the_backfill(): void
+    {
+        Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [7]])]);
+        $installment = $this->agreement->installments()->sole();
+        $payment = AgreementPayment::record($this->agreement, [$installment->id => 300], syncToFinanciero: false);
+        FinancieroPosting::query()->delete();
+        $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+        tenancy()->initialize($this->tenant);
+        $this->assertSame(FinancieroPostingStatus::EXTERNAL, FinancieroPosting::sole()->status);
+
+        PostAgreementPaymentVoucher::dispatchSync($payment);
+        PostAgreementPaymentVoucher::dispatchSync($payment);
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::sole()->status);
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), 'agreement-payment-voucher')));
+    }
+
+    public function test_an_annulment_whose_old_job_is_still_queued_is_reversed_after_the_backfill(): void
+    {
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        // Booked, then annulled: the columns still describe the booking, since the reversal's job has not run.
+        $document = Forgiveness::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'years' => [2024], 'amount' => 1000, 'financiero_synced_at' => now()]);
+        $document->delete();
+        $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+        tenancy()->initialize($this->tenant);
+
+        app()->call([new PostSettlementVoucher($document, reversal: true), 'handle']);
+
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), 'forgiveness-voucher-reversal')));
+        $this->assertSame([FinancieroPostingStatus::POSTED], FinancieroPosting::where('postable_id', $document->id)->pluck('status')->unique()->all());
     }
 
     /**

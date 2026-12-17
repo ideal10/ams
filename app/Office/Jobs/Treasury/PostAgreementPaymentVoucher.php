@@ -27,6 +27,6 @@ class PostAgreementPaymentVoucher implements ShouldQueue
 
     public function handle(FinancieroPostingRecorder $postings): void
     {
-        $postings->queue($this->payment, $this->reversal ? FinancieroPostingOperation::VOUCHER_REVERSAL : FinancieroPostingOperation::VOUCHER);
+        $postings->queueFromLegacyJob($this->payment, $this->reversal ? FinancieroPostingOperation::VOUCHER_REVERSAL : FinancieroPostingOperation::VOUCHER);
     }
 }

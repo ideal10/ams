@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Schema;
  * One row per booking AMS owes Financiero's Contabilidad (a voucher, its
  * reversal, or a booking staff must do by hand), written in the same database
  * transaction as the payment it books, so a lost queue job never loses it.
+ * `booking_cycle` counts how many times the document was booked and reversed
+ * before: a voucher and its reversal share one, the next voucher has the next.
  * `idempotency_key` keeps a booking from being queued twice; each try is kept
  * in `financiero_posting_attempts`, so a failure stays visible and can be
  * retried by staff.
@@ -25,6 +27,7 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->ulidMorphs('postable');
             $table->string('operation');
+            $table->unsignedInteger('booking_cycle')->default(0);
             $table->string('status')->index();
             $table->string('idempotency_key')->unique();
             $table->unsignedInteger('attempts')->default(0);

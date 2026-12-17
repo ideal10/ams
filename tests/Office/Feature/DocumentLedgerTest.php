@@ -60,7 +60,7 @@ class DocumentLedgerTest extends TenantTestCase
         $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::sole()->status);
     }
 
-    public function test_a_payment_leaving_succeeded_is_reversed_and_needs_a_manual_reversal(): void
+    public function test_a_payment_leaving_succeeded_is_reversed_in_the_ledger_and_in_financiero(): void
     {
         Http::fake(['*' => Http::response(['ok' => true])]);
         $payment = $this->payment();
@@ -70,9 +70,10 @@ class DocumentLedgerTest extends TenantTestCase
 
         $this->assertSame(2, Transaction::where('kind', TransactionKind::REVERSAL)->count());
         $this->assertSame('0.00', MoneyFactory::toDecimalString(TaxpayerAccount::sole()->balance()));
-        $manual = FinancieroPosting::where('operation', FinancieroPostingOperation::MANUAL_BOOKING)->sole();
-        $this->assertSame(FinancieroPostingStatus::MANUAL_REQUIRED, $manual->status);
-        $this->assertSame(1, $this->voucherRequests());
+        $reversal = FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)->sole();
+        $this->assertSame(FinancieroPostingStatus::POSTED, $reversal->status);
+        $this->assertSame(TransactionKind::REVERSAL, $reversal->transaction->kind);
+        $this->assertSame(2, $this->voucherRequests());
     }
 
     public function test_a_cash_desk_receipt_is_recorded_as_booked_by_financiero(): void

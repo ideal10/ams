@@ -6,7 +6,6 @@ use App\Events\ElectronicPaymentStatusUpdated;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
-use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -23,7 +22,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Money\Money;
 
 /**
@@ -130,20 +128,12 @@ class ElectronicPayment extends Model
             } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
                 $service->markUnpaid($this->payable);
 
+                // Queued in order behind the voucher, or not needed when the voucher had not gone out.
+                $posting = $postings->withdraw($this, bookedBeforeLog: FinancieroElectronicPaymentVoucher::supports($this->payable));
+
                 if (DocumentLedger::supports($this->payable)) {
-                    $ledger->record(LedgerEventKind::PAYMENT_REVERSAL, $this);
+                    $ledger->record(LedgerEventKind::PAYMENT_REVERSAL, $this, posting: $posting);
                 }
-
-                // Financiero has no reversal endpoint for these vouchers: staff undo it by hand.
-                $voucher = $postings->latest($this, FinancieroPostingOperation::VOUCHER);
-
-                if (in_array($voucher?->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true)) {
-                    $postings->manual($this, 'reversal', ['status' => $status->value]);
-                }
-
-                Log::warning('Electronic payment left SUCCEEDED; its Financiero voucher must be reversed by hand.', [
-                    'electronic_payment_id' => $this->id,
-                ]);
             }
         });
 

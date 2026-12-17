@@ -5,7 +5,6 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
-use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Models\OfficeUser;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
@@ -195,28 +194,14 @@ class AgreementPayment extends Model
                 app(PaymentReconciliationService::class)->markUnpaid($agreement);
             }
 
-            $posting = $this->voucherMayHaveReachedFinanciero()
-                ? app(FinancieroPostingRecorder::class)->queue($this, FinancieroPostingOperation::VOUCHER_REVERSAL)
-                : null;
+            // An abono from before the posting log is judged by its own sync columns.
+            $posting = app(FinancieroPostingRecorder::class)->withdraw(
+                $this,
+                bookedBeforeLog: $this->financiero_synced_at !== null || $this->financiero_sync_error !== null,
+            );
 
             app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT_REVERSAL, $this, posting: $posting);
         });
-    }
-
-    /**
-     * Payments never sent to Financiero (historical backfill, or reversed
-     * before their voucher went out) have nothing to undo there. Payments
-     * from before the posting log are judged by their own sync columns.
-     */
-    private function voucherMayHaveReachedFinanciero(): bool
-    {
-        $voucher = app(FinancieroPostingRecorder::class)->latest($this, FinancieroPostingOperation::VOUCHER);
-
-        if ($voucher === null) {
-            return $this->financiero_synced_at !== null || $this->financiero_sync_error !== null;
-        }
-
-        return in_array($voucher->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true);
     }
 
     /**

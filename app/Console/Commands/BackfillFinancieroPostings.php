@@ -25,7 +25,11 @@ use Throwable;
  * Builds the Financiero posting log for what was recorded before it existed,
  * from the sync columns (`financiero_*`) and the electronic payments'
  * `financiero_voucher` service data. Sends nothing to Financiero: failed and
- * never-sent vouchers come out `FAILED`, for staff to retry from the screen.
+ * never-sent vouchers come out `FAILED`, for staff to retry from the screen,
+ * and so does the reversal of an electronic payment that left `SUCCEEDED`.
+ * Drain the queue first: a `Post*Voucher` job still queued makes its document
+ * look already settled here (that job still sends it, see
+ * `FinancieroPostingRecorder::queueFromLegacyJob()`).
  * Idempotent: a document that already has its posting is left alone.
  *
  * eCollect agreement installments (04) and other collections (03) are left
@@ -34,6 +38,8 @@ use Throwable;
 class BackfillFinancieroPostings extends Command
 {
     private const NEVER_SENT = 'No voucher attempt was recorded before the posting log.';
+
+    private const REVERSAL_OWED = 'The payment stopped being succeeded before the posting log; its voucher was never reversed from AMS.';
 
     protected $signature = 'treasury:backfill-financiero-postings
         {--tenant= : Only process the given tenant ID (defaults to all active tenants)}';
@@ -132,18 +138,25 @@ class BackfillFinancieroPostings extends Command
         $posted = $attempts->contains(fn (array $entry) => ($entry['data']['posted'] ?? false) === true);
         $succeeded = $payment->status === TransactionStatus::SUCCEEDED;
 
-        if (! $succeeded && ! $posted) {
+        if (! $succeeded && $attempts->isEmpty()) {
             return;
         }
 
         $this->once($payment, FinancieroPostingOperation::VOUCHER, function () use ($postings, $payment, $attempts, $posted, $succeeded): void {
-            $postings->adopt($payment, FinancieroPostingOperation::VOUCHER, $posted ? FinancieroPostingStatus::POSTED : FinancieroPostingStatus::FAILED, [
+            $postings->adopt($payment, FinancieroPostingOperation::VOUCHER, match (true) {
+                $posted => FinancieroPostingStatus::POSTED,
+                $succeeded => FinancieroPostingStatus::FAILED,
+                default => FinancieroPostingStatus::SKIPPED,
+            }, [
                 'attempts' => $attempts->count(),
                 'last_error' => $posted ? null : ($attempts->last()['data']['error'] ?? self::NEVER_SENT),
             ]);
 
-            if ($posted && ! $succeeded) {
-                $postings->manual($payment, 'reversal', ['status' => $payment->status->value]);
+            // Even a failed attempt may have booked it. Left for staff to send: they may have undone it by hand already.
+            if (! $succeeded) {
+                $postings->adopt($payment, FinancieroPostingOperation::VOUCHER_REVERSAL, FinancieroPostingStatus::FAILED, [
+                    'last_error' => self::REVERSAL_OWED,
+                ]);
             }
         });
     }

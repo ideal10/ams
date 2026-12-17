@@ -42,13 +42,14 @@ class FinancieroIcaLiquidation
 
     /**
      * Posts the payment's cash receipt. Financiero is idempotent on the
-     * payment, liquidation and installment, so a retry is safe.
+     * payment, liquidation and installment, so a retry is safe, and
+     * books again after a reversal only in a later booking cycle.
      *
-     * @return array{ok: bool, already_processed?: bool, id_recibos?: int}
+     * @return array{ok: bool, already_processed?: bool, already_reversed?: bool, id_recibos?: int}
      *
      * @throws RequestException
      */
-    public function postVoucher(ElectronicPayment $payment, IcaPayment $icaPayment): array
+    public function postVoucher(ElectronicPayment $payment, IcaPayment $icaPayment, int $bookingCycle = 0): array
     {
         return $this->client->post('/ica-electronic-payment-voucher', [
             'electronic_payment_id' => $payment->id,
@@ -57,6 +58,8 @@ class FinancieroIcaLiquidation
             'installment' => $icaPayment->installment,
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'debit_account' => EntitySetting::current()->bank_account,
+            'debit_account' => tenant()->bank_account,
+            'booking_cycle' => $bookingCycle,
         ]);
     }
 }

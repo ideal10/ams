@@ -3,7 +3,6 @@
 namespace App\Office\Services\Treasury;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
-use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
@@ -128,28 +127,14 @@ class PropertyTaxSettlementDocumentService
 
             $this->settlement_service->unsettle($document);
 
-            $posting = $this->voucherMayHaveReachedFinanciero($document)
-                ? $this->postings->queue($document, FinancieroPostingOperation::VOUCHER_REVERSAL)
-                : null;
+            // A document from before the posting log is judged by its own sync columns.
+            $posting = $this->postings->withdraw(
+                $document,
+                bookedBeforeLog: $document->financiero_synced_at !== null || $document->financiero_sync_error !== null,
+            );
 
             $this->ledger->record(LedgerEventKind::SETTLEMENT_REVERSAL, $document, posting: $posting);
         });
-    }
-
-    /**
-     * Documents never sent to Financiero (imported, or annulled before their
-     * voucher went out) have nothing to undo there. Documents from before the
-     * posting log are judged by their own sync columns.
-     */
-    private function voucherMayHaveReachedFinanciero(Forgiveness|Exemption $document): bool
-    {
-        $voucher = $this->postings->latest($document, FinancieroPostingOperation::VOUCHER);
-
-        if ($voucher === null) {
-            return $document->financiero_synced_at !== null || $document->financiero_sync_error !== null;
-        }
-
-        return in_array($voucher->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true);
     }
 
     /**

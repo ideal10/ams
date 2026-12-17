@@ -37,11 +37,12 @@ class FinancieroElectronicPaymentVoucher
     }
 
     /**
+     * @param  int  $bookingCycle  how many times this payment was booked and reversed before; Financiero books again only in a later cycle than the reversed one
      * @return array<string, mixed>|null null when the payable type has no voucher, Financiero's answer once it accepted it
      *
      * @throws RequestException
      */
-    public function post(ElectronicPayment $payment): ?array
+    public function post(ElectronicPayment $payment, int $bookingCycle = 0): ?array
     {
         $payable = $payment->payable;
 
@@ -50,14 +51,40 @@ class FinancieroElectronicPaymentVoucher
         }
 
         if ($payable instanceof IcaPayment) {
-            $response = app(FinancieroIcaLiquidation::class)->postVoucher($payment, $payable);
+            $response = app(FinancieroIcaLiquidation::class)->postVoucher($payment, $payable, $bookingCycle);
 
             $payable->forceFill(['financiero_receipt_id' => $response['id_recibos'] ?? null])->save();
 
             return $response;
         }
 
-        return app(FinancieroApiClient::class)->post('/electronic-payment-voucher', $this->buildPayload($payment, $payable));
+        return app(FinancieroApiClient::class)->post('/electronic-payment-voucher', [
+            ...$this->buildPayload($payment, $payable),
+            'booking_cycle' => $bookingCycle,
+        ]);
+    }
+
+    /**
+     * Undoes what `post()` booked in the given cycle, of either kind. Idempotent:
+     * a cycle never booked or already reversed answers ok, and a later cycle is
+     * never touched.
+     *
+     * @return array{ok?: bool, reversed?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
+     *
+     * @throws RequestException
+     */
+    public function reverse(ElectronicPayment $payment, int $bookingCycle): array
+    {
+        $response = app(FinancieroApiClient::class)->post('/electronic-payment-voucher-reversal', [
+            'electronic_payment_id' => $payment->id,
+            'booking_cycle' => $bookingCycle,
+        ]);
+
+        if ($payment->payable instanceof IcaPayment) {
+            $payment->payable->forceFill(['financiero_receipt_id' => null])->save();
+        }
+
+        return $response;
     }
 
     /**

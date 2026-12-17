@@ -9,10 +9,14 @@ use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingHandlers;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingOrder;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Financiero\Handlers\AgreementPaymentVoucherHandler;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\TenantTestCase;
 
 class ProcessFinancieroPostingTest extends TenantTestCase
@@ -123,4 +127,83 @@ class ProcessFinancieroPostingTest extends TenantTestCase
         Queue::assertNotPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($fresh));
     }
 
+    public function test_the_queues_retry_of_a_worker_that_died_waits_until_that_is_certain(): void
+    {
+        Http::fake();
+        Queue::fake();
+        $posting = app(FinancieroPostingRecorder::class)->queue($this->payment, FinancieroPostingOperation::VOUCHER);
+        $posting->update(['status' => FinancieroPostingStatus::PROCESSING, 'attempts' => 1, 'last_attempted_at' => now()]);
+
+        $job = $this->runJob($posting);
+
+        Http::assertNothingSent();
+        $this->assertEqualsWithDelta(FinancieroPosting::STALE_AFTER_MINUTES * 60, $job->job->releaseDelay, 5);
+
+        $this->travel($job->job->releaseDelay)->seconds();
+        $this->runJob($posting);
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+    }
+
+    public function test_a_posting_no_handler_sends_fails_instead_of_staying_in_progress(): void
+    {
+        $posting = FinancieroPosting::create([
+            'postable_type' => $this->payment->agreement->getMorphClass(),
+            'postable_id' => $this->payment->agreement_id,
+            'operation' => FinancieroPostingOperation::VOUCHER,
+            'status' => FinancieroPostingStatus::PENDING,
+            'idempotency_key' => 'unsupported',
+        ]);
+
+        ProcessFinancieroPosting::dispatchSync($posting);
+
+        $this->assertSame(FinancieroPostingStatus::FAILED, $posting->fresh()->status);
+        $this->assertSame('failed', $posting->attemptLog()->sole()->outcome);
+    }
+
+    public function test_a_document_that_cannot_mirror_the_outcome_does_not_hide_it(): void
+    {
+        $this->mock(AgreementPaymentVoucherHandler::class, function ($mock): void {
+            $mock->shouldReceive('supports')->andReturnTrue();
+            $mock->shouldReceive('send')->once()->andThrow(new RuntimeException('Financiero refused'));
+            $mock->shouldReceive('send')->once()->andReturn(['ok' => true]);
+            $mock->shouldReceive('recordOutcome')->twice()->andThrow(new RuntimeException('column gone'));
+        });
+
+        $posting = app(FinancieroPostingRecorder::class)->queue($this->payment, FinancieroPostingOperation::VOUCHER)->refresh();
+        $this->assertSame(FinancieroPostingStatus::FAILED, $posting->status);
+        $this->assertSame('Financiero refused', $posting->last_error);
+
+        ProcessFinancieroPosting::dispatchSync($posting);
+        $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+    }
+
+    public function test_reversing_after_a_retry_that_has_not_started_still_reverses_the_first_attempt(): void
+    {
+        Http::fake(['*' => Http::sequence()->push(null, 500)->push(['ok' => true])]);
+        $posting = app(FinancieroPostingRecorder::class)->queue($this->payment, FinancieroPostingOperation::VOUCHER);
+        Queue::fake();
+        $posting->refresh()->update(['status' => FinancieroPostingStatus::PENDING]);
+
+        $this->payment->reverse();
+
+        $reversal = FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)->sole();
+        $this->assertSame(FinancieroPostingStatus::SKIPPED, $posting->fresh()->status);
+
+        $this->travel(FinancieroPosting::STALE_AFTER_MINUTES + 1)->minutes();
+        $this->runJob($posting);
+        $this->runJob($reversal);
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, $reversal->fresh()->status);
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), 'agreement-payment-voucher-reversal'));
+    }
+
+    private function runJob(FinancieroPosting $posting): ProcessFinancieroPosting
+    {
+        $job = (new ProcessFinancieroPosting($posting))->withFakeQueueInteractions();
+        $job->handle(app(FinancieroPostingHandlers::class), app(FinancieroPostingOrder::class));
+
+        return $job;
+    }
 }

@@ -9,6 +9,7 @@ use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Writes the Financiero posting log. Called inside the transaction that
@@ -17,10 +18,12 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * transaction commits, and a lost job is picked up again by
  * `treasury:dispatch-stalled-postings`.
  *
- * A posting is keyed by its postable, its operation and how many times the
- * opposite operation was already recorded for it, so asking twice for the
- * same booking returns the first posting, while a voucher after a reversal
- * (a restored settlement) gets a new one.
+ * A posting is keyed by its postable, its operation and its booking cycle: a
+ * voucher starts a new cycle once the previous one was reversed, and a reversal
+ * shares its voucher's. Asking twice for the same booking returns the first
+ * posting, while a voucher after a reversal (a restored settlement, a payment
+ * that succeeds again) gets a new one. `FinancieroPostingOrder` keeps them in
+ * order on their way out.
  */
 class FinancieroPostingRecorder
 {
@@ -29,7 +32,7 @@ class FinancieroPostingRecorder
      */
     public function queue(Model $postable, FinancieroPostingOperation $operation, ?Transaction $transaction = null): FinancieroPosting
     {
-        $posting = $this->firstOrCreate($postable, $operation, $this->key($postable, $operation), [
+        $posting = $this->firstOrCreate($postable, $operation, $this->nextCycle($postable, $operation), [
             'status' => FinancieroPostingStatus::PENDING,
             'transaction_id' => $transaction?->id,
         ]);
@@ -47,13 +50,83 @@ class FinancieroPostingRecorder
     }
 
     /**
+     * Undoes the postable's booking: called, inside the transaction that
+     * withdraws it, when a payment is reversed or a document annulled. A voucher
+     * that never started is called off and needs no reversal; one that may have
+     * reached Financiero gets a reversal, which waits until that voucher can no
+     * longer be on its way.
+     *
+     * @param  bool  $bookedBeforeLog  whether a postable with no voucher posting may have been booked anyway, before the posting log
+     * @return FinancieroPosting|null the reversal, or null when there is nothing to undo
+     */
+    public function withdraw(Model $postable, bool $bookedBeforeLog = false): ?FinancieroPosting
+    {
+        return DB::transaction(function () use ($postable, $bookedBeforeLog): ?FinancieroPosting {
+            $voucher = $this->latest($postable, FinancieroPostingOperation::VOUCHER);
+
+            if ($voucher === null) {
+                return $bookedBeforeLog ? $this->queue($postable, FinancieroPostingOperation::VOUCHER_REVERSAL) : null;
+            }
+
+            // The job claims a posting under this same lock, so it either started before and is seen here, or never starts.
+            $voucher = FinancieroPosting::query()->whereKey($voucher->id)->lockForUpdate()->firstOrFail();
+
+            if (! $voucher->mayHaveReachedFinanciero()) {
+                if ($voucher->status === FinancieroPostingStatus::PENDING) {
+                    $voucher->update(['status' => FinancieroPostingStatus::SKIPPED]);
+                }
+
+                return null;
+            }
+
+            if (in_array($voucher->status, [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::FAILED], true)) {
+                $voucher->update(['status' => FinancieroPostingStatus::SKIPPED]);
+            }
+
+            return $this->queue($postable, FinancieroPostingOperation::VOUCHER_REVERSAL);
+        });
+    }
+
+    /**
+     * A booking asked for by a job queued before the posting log existed. The
+     * backfill may have rebuilt its posting meanwhile from columns that did not
+     * know the job was still to run; such a posting has no attempts on record,
+     * and is sent whatever status it was given.
+     */
+    public function queueFromLegacyJob(Model $postable, FinancieroPostingOperation $operation): FinancieroPosting
+    {
+        $rebuilt = DB::transaction(function () use ($postable, $operation): ?FinancieroPosting {
+            $posting = $this->latest($postable, $operation);
+            $posting = $posting === null ? null : FinancieroPosting::query()->whereKey($posting->id)->lockForUpdate()->first();
+
+            if ($posting === null
+                || ! in_array($posting->status, [FinancieroPostingStatus::EXTERNAL, FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED], true)
+                || $posting->attemptLog()->exists()) {
+                return null;
+            }
+
+            $posting->update(['status' => FinancieroPostingStatus::PENDING]);
+
+            return $posting;
+        });
+
+        if ($rebuilt === null) {
+            return $this->queue($postable, $operation);
+        }
+
+        ProcessFinancieroPosting::dispatch($rebuilt)->afterCommit();
+
+        return $rebuilt;
+    }
+
+    /**
      * A booking Financiero made first (a cash-desk receipt), with what it was booked as.
      *
      * @param  array<string, mixed>  $reference
      */
     public function external(Model $postable, array $reference, ?Transaction $transaction = null): FinancieroPosting
     {
-        return $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER, $this->key($postable, FinancieroPostingOperation::VOUCHER), [
+        return $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER, $this->nextCycle($postable, FinancieroPostingOperation::VOUCHER), [
             'status' => FinancieroPostingStatus::EXTERNAL,
             'transaction_id' => $transaction?->id,
             'financiero_reference' => $reference,
@@ -64,18 +137,18 @@ class FinancieroPostingRecorder
     /**
      * A booking Financiero has no endpoint for, which staff must make by hand.
      *
-     * @param  string  $purpose  what must be booked, e.g. `booking` or `reversal`; part of the key
+     * @param  string  $purpose  what must be booked, e.g. `booking`; part of the key
      * @param  array<string, mixed>  $reference  what staff need to find it in Financiero
      */
     public function manual(Model $postable, string $purpose, array $reference = [], ?Transaction $transaction = null): FinancieroPosting
     {
         $key = sprintf('%s:%s:%s:%s', $postable->getMorphClass(), $postable->getKey(), FinancieroPostingOperation::MANUAL_BOOKING->value, $purpose);
 
-        return $this->firstOrCreate($postable, FinancieroPostingOperation::MANUAL_BOOKING, $key, [
+        return $this->firstOrCreate($postable, FinancieroPostingOperation::MANUAL_BOOKING, 0, [
             'status' => FinancieroPostingStatus::MANUAL_REQUIRED,
             'transaction_id' => $transaction?->id,
             'financiero_reference' => $reference === [] ? null : $reference,
-        ]);
+        ], $key);
     }
 
     /**
@@ -86,7 +159,7 @@ class FinancieroPostingRecorder
      */
     public function adopt(Model $postable, FinancieroPostingOperation $operation, FinancieroPostingStatus $status, array $attributes = []): FinancieroPosting
     {
-        return $this->firstOrCreate($postable, $operation, $this->key($postable, $operation), ['status' => $status, ...$attributes]);
+        return $this->firstOrCreate($postable, $operation, $this->nextCycle($postable, $operation), ['status' => $status, ...$attributes]);
     }
 
     /**
@@ -98,36 +171,32 @@ class FinancieroPostingRecorder
             ->where('postable_type', $postable->getMorphClass())
             ->where('postable_id', $postable->getKey())
             ->where('operation', $operation)
-            ->latest('created_at')
+            ->orderByDesc('booking_cycle')
             ->latest('id')
             ->first();
     }
 
-    private function key(Model $postable, FinancieroPostingOperation $operation): string
+    /**
+     * The cycle a new posting of the operation belongs to.
+     */
+    private function nextCycle(Model $postable, FinancieroPostingOperation $operation): int
     {
-        $opposite = $operation === FinancieroPostingOperation::VOUCHER
-            ? FinancieroPostingOperation::VOUCHER_REVERSAL
-            : FinancieroPostingOperation::VOUCHER;
-
-        $cycle = FinancieroPosting::query()
-            ->where('postable_type', $postable->getMorphClass())
-            ->where('postable_id', $postable->getKey())
-            ->where('operation', $opposite)
-            ->count();
-
-        // A reversal pairs with the voucher before it, so it shares that voucher's cycle.
         if ($operation === FinancieroPostingOperation::VOUCHER_REVERSAL) {
-            $cycle = max(0, $cycle - 1);
+            return $this->latest($postable, FinancieroPostingOperation::VOUCHER)->booking_cycle ?? 0;
         }
 
-        return sprintf('%s:%s:%s:%d', $postable->getMorphClass(), $postable->getKey(), $operation->value, $cycle);
+        $reversal = $this->latest($postable, FinancieroPostingOperation::VOUCHER_REVERSAL);
+
+        return $reversal === null ? 0 : $reversal->booking_cycle + 1;
     }
 
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function firstOrCreate(Model $postable, FinancieroPostingOperation $operation, string $key, array $attributes): FinancieroPosting
+    private function firstOrCreate(Model $postable, FinancieroPostingOperation $operation, int $cycle, array $attributes, ?string $key = null): FinancieroPosting
     {
+        $key ??= sprintf('%s:%s:%s:%d', $postable->getMorphClass(), $postable->getKey(), $operation->value, $cycle);
+
         $existing = FinancieroPosting::query()->where('idempotency_key', $key)->first();
 
         if ($existing !== null) {
@@ -139,11 +208,13 @@ class FinancieroPostingRecorder
                 'postable_type' => $postable->getMorphClass(),
                 'postable_id' => $postable->getKey(),
                 'operation' => $operation,
+                'booking_cycle' => $cycle,
                 'idempotency_key' => $key,
                 ...$attributes,
             ]);
         } catch (UniqueConstraintViolationException) {
-            return FinancieroPosting::query()->where('idempotency_key', $key)->firstOrFail();
+            // A locking read: the row may be newer than this transaction's snapshot.
+            return FinancieroPosting::query()->where('idempotency_key', $key)->lockForUpdate()->firstOrFail();
         }
     }
 }

@@ -151,20 +151,30 @@ class FinancieroPostingController extends Controller
      */
     public function resolve(ResolveFinancieroPostingRequest $request, FinancieroPosting $financieroPosting): RedirectResponse
     {
-        if (! $financieroPosting->isResolvable()) {
+        $resolved = DB::transaction(function () use ($request, $financieroPosting): bool {
+            $posting = FinancieroPosting::query()->whereKey($financieroPosting->id)->lockForUpdate()->firstOrFail();
+
+            if (! $posting->isResolvable()) {
+                return false;
+            }
+
+            $posting->update([
+                'status' => FinancieroPostingStatus::RESOLVED,
+                'posted_at' => now(),
+                'resolved_by' => $request->user('office')->id,
+                'resolution_note' => $request->validated('note'),
+                'financiero_reference' => [
+                    ...($posting->financiero_reference ?? []),
+                    'manual_reference' => $request->validated('financiero_reference'),
+                ],
+            ]);
+
+            return true;
+        });
+
+        if (! $resolved) {
             return back()->withErrors(['error' => 'Solo se puede marcar como registrada una contabilización que requiere registro manual.']);
         }
-
-        $financieroPosting->update([
-            'status' => FinancieroPostingStatus::RESOLVED,
-            'posted_at' => now(),
-            'resolved_by' => $request->user('office')->id,
-            'resolution_note' => $request->validated('note'),
-            'financiero_reference' => [
-                ...($financieroPosting->financiero_reference ?? []),
-                'manual_reference' => $request->validated('financiero_reference'),
-            ],
-        ]);
 
         return back()->with('office.success', 'Contabilización marcada como registrada en Financiero.');
     }

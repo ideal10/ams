@@ -30,6 +30,6 @@ class PostElectronicPaymentVoucher implements ShouldQueue
 
     public function handle(FinancieroPostingRecorder $postings): void
     {
-        $postings->queue($this->electronicPayment, FinancieroPostingOperation::VOUCHER);
+        $postings->queueFromLegacyJob($this->electronicPayment, FinancieroPostingOperation::VOUCHER);
     }
 }

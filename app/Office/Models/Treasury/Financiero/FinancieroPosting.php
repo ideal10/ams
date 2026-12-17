@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $postable_type
  * @property string $postable_id
  * @property FinancieroPostingOperation $operation
+ * @property int $booking_cycle How many times the document was booked and reversed before; a voucher and its reversal share it
  * @property FinancieroPostingStatus $status
  * @property string $idempotency_key
  * @property int $attempts
@@ -148,6 +149,24 @@ class FinancieroPosting extends Model
     public function isResolvable(): bool
     {
         return $this->status === FinancieroPostingStatus::MANUAL_REQUIRED;
+    }
+
+    /**
+     * Whether Financiero may have booked it: it was sent at least once, even if
+     * the answer was an error or staff asked for a retry that has not started.
+     */
+    public function mayHaveReachedFinanciero(): bool
+    {
+        return in_array($this->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true)
+            || ($this->status === FinancieroPostingStatus::PENDING && $this->attempts > 0);
+    }
+
+    /**
+     * Seconds until a posting being sent is taken for one whose worker died.
+     */
+    public function secondsUntilStale(): int
+    {
+        return (int) max(1, ceil(now()->diffInSeconds($this->updated_at->addMinutes(self::STALE_AFTER_MINUTES), false)) + 1);
     }
 
     private function isStale(): bool
