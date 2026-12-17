@@ -179,6 +179,36 @@ while one was queued, its posting looks settled (`external` or `posted`) but has
 no attempts, and the job sends it anyway
 (`FinancieroPostingRecorder::queueFromLegacyJob()`); Financiero is idempotent.
 
+### Who Financiero is told about (`user_document`)
+
+Financiero writes an abono, forgiveness or exemption voucher, or reverses it, only
+for a named user whose accounting period is open (`usuarios.cc_usu`, matched with
+AMS's `identification_number`). `FinancieroPostingUser` picks the document to send:
+
+1. whoever retries the posting from the postings screen;
+2. else whoever made the change: the creator, or the user who restored it, for a
+   voucher; the user who reversed or annulled it for a reversal. They are on the
+   posting's ledger event (`treasury_ledger_events.created_by`). Documents from
+   before the posting log, including the old jobs still queued at deploy time, use
+   the creator on the document and the audit trail.
+
+When neither has one, nothing is sent and the posting ends `failed` with a message
+for staff: complete that user's document, or have another user retry. AMS takes it
+from Financiero: a user with none gets theirs the next time they enter AMS from
+Financiero (`EmbedTokenController`). A user whose period is closed gets a 422 and
+the posting also ends `failed`; open the period for them, or have someone with an
+open one retry it. An abono or agreement undone through the bridge has no staff
+user, so if AMS booked it, its reversal waits for a staff retry.
+
+| Endpoint | `user_document` |
+|---|---|
+| `agreement-payment-voucher`, `forgiveness-vouchers`, `exemption-vouchers` and their reversals | required |
+| `electronic-payment-voucher-reversal` | optional: sent on a staff retry only |
+| `electronic-payment-voucher`, `ica-electronic-payment-voucher` | not used |
+
+A reversal is also refused (422) when the voucher has lines in a closed bank
+reconciliation; it must be reopened in Financiero before retrying.
+
 ### Electronic payment vouchers and their reversal
 
 Property tax (invoices, authorized invoices) and ICA payments are booked and
@@ -219,6 +249,12 @@ Deploy order: Financiero first, then AMS. Against an older Financiero, vouchers
 still go out (it ignores `booking_cycle`), but every reversal ends `failed` and
 holds the payment's next voucher back. After upgrading it, retry the failed
 reversals from the postings screen.
+
+**Both sides use `/office`.** The pinned Financiero (its `main` line) calls AMS
+under `/office/api/financiero` and signs users in at `/office/embed/login`, which
+is what AMS serves since the Office rename. Financiero's `master` line still calls
+`/private/api/financiero` and gets a 404 here: move it to `main` together with
+this release.
 
 ### Agreement payments (abonos)
 

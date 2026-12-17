@@ -159,6 +159,38 @@ tiene intentos, y el job la envía de todos modos. Un abono sin columnas de
 sincronización queda `external`: nada en él distingue un job perdido de un abono
 que llegó de Financiero.
 
+### A quién se le informa a Financiero (`user_document`)
+
+Financiero registra o reversa el comprobante de un abono, una prescripción o una
+exoneración / exento solo a nombre de un usuario con el periodo contable abierto
+(`usuarios.cc_usu`, que corresponde al `identification_number` de AMS).
+`FinancieroPostingUser` elige el documento que se envía:
+
+1. el de quien reintenta la contabilización desde la pantalla;
+2. si no, el de quien hizo el cambio: en un comprobante, quien creó o restauró el
+   documento; en una reversa, quien lo reversó o anuló. Queda en el evento del libro
+   de la contabilización (`treasury_ledger_events.created_by`). Los documentos
+   anteriores al registro, incluidos los jobs antiguos en cola al desplegar, usan el
+   creador del documento y la auditoría.
+
+Si ninguno tiene documento, no se envía nada y la contabilización queda `failed` con
+un mensaje para el personal: completar el documento de ese usuario o pedir a otro que
+la reintente. AMS lo toma de Financiero: un usuario sin documento lo recibe la próxima
+vez que entre a AMS desde Financiero (`EmbedTokenController`). Si el periodo está
+cerrado para ese usuario, Financiero responde 422 y también queda `failed`: abrirle el
+periodo, o que la reintente alguien que lo tenga abierto. Un abono o acuerdo deshecho
+por el puente no tiene usuario, así que si AMS lo contabilizó, su reversa espera un
+reintento del personal.
+
+| Endpoint | `user_document` |
+|---|---|
+| `agreement-payment-voucher`, `forgiveness-vouchers`, `exemption-vouchers` y sus reversas | obligatorio |
+| `electronic-payment-voucher-reversal` | opcional: solo en un reintento del personal |
+| `electronic-payment-voucher`, `ica-electronic-payment-voucher` | no se usa |
+
+Una reversa también se rechaza (422) si el comprobante tiene movimientos en una
+conciliación bancaria cerrada; hay que reabrirla en Financiero antes de reintentar.
+
 ### Comprobantes de pagos electrónicos y su reversa
 
 Los pagos de predial (facturas y facturas autorizadas) y de ICA se contabilizan y
@@ -198,6 +230,12 @@ Orden de despliegue: primero Financiero, luego AMS. Con un Financiero anterior l
 comprobantes salen (ignora `booking_cycle`), pero toda reversa queda `failed` y
 retiene el siguiente comprobante del pago. Después de actualizarlo, reintentar las
 reversas fallidas desde la pantalla.
+
+**Ambos lados usan `/office`.** El Financiero fijado (su línea `main`) llama a AMS por
+`/office/api/financiero` e inicia la sesión embebida en `/office/embed/login`, que es
+lo que AMS sirve desde el cambio de nombre a Office. La línea `master` de Financiero
+todavía llama a `/private/api/financiero` y aquí recibe 404: debe pasar a `main` junto
+con esta versión.
 
 ### Abonos de acuerdos de pago
 
