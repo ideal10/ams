@@ -152,7 +152,8 @@ Contabilización en Financiero las muestra y permite reintentar una fallida o
 marcar como registrada una manual.
 
 `treasury:backfill-financiero-postings [--tenant=]` crea las de documentos
-anteriores al registro sin enviar nada. **Vaciar la cola antes de ejecutarlo.** Si
+anteriores al registro sin enviar nada; no toca los que ya tienen un comprobante o
+una reversa. **Vaciar la cola antes de ejecutarlo.** Si
 aún queda en cola un job antiguo, su contabilización parece terminada pero no
 tiene intentos, y el job la envía de todos modos. Un abono sin columnas de
 sincronización queda `external`: nada en él distingue un job perdido de un abono
@@ -173,13 +174,30 @@ reversan automáticamente al entrar y salir de `SUCCEEDED`:
 - `POST api/electronic-payment-voucher-reversal.php`
   `{electronic_payment_id, booking_cycle}` deshace ambos tipos. Responde
   `reversed`, `nothing_to_reverse` o `already_reversed`, y nunca toca un registro
-  de un ciclo mayor. Otros errores (un periodo contable cerrado, por ejemplo)
-  dejan la contabilización `failed` para reintentarla.
+  de un ciclo mayor. Otros errores dejan la contabilización `failed` para
+  reintentarla.
+- **Periodo contable cerrado.** El comprobante lleva la fecha en que se registra y
+  no se revisa; la reversa cambia uno anterior y responde 422 si esa fecha está
+  cerrada. Cuando la envía AMS por sí solo, la fecha debe estar abierta para al
+  menos un usuario activo de Financiero. Al reintentarla desde la pantalla lleva
+  además `user_document` (el `identification_number` de quien reintenta) y la fecha
+  debe estar abierta para ese usuario. Para completarla: abrir el periodo a alguien
+  en Financiero y que esa persona la reintente.
+- **Cuándo se da por hecha.** AMS la marca `posted` solo si la respuesta trae
+  `ok: true` y, en una reversa, uno de sus tres resultados; si no, queda `failed`.
+  `FinancieroApiClient::post()` no sigue redirecciones, porque Financiero responde
+  a un endpoint que no tiene con una redirección a su inicio (302 y luego la página
+  de ingreso con 200), no con 404.
+- El pago de una factura anulada entretanto igual se contabiliza y se reversa: el
+  dinero se recibió. Si la factura ya no existe, la contabilización falla.
 
 Los pagos `03`/`04` del Agente ERP no tienen endpoint de registro y siguen igual:
 un registro manual, y nada automático si luego se deshacen.
 
-Orden de despliegue: primero Financiero, luego AMS.
+Orden de despliegue: primero Financiero, luego AMS. Con un Financiero anterior los
+comprobantes salen (ignora `booking_cycle`), pero toda reversa queda `failed` y
+retiene el siguiente comprobante del pago. Después de actualizarlo, reintentar las
+reversas fallidas desde la pantalla.
 
 ### Abonos de acuerdos de pago
 

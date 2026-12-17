@@ -158,7 +158,8 @@ before it is done, or by the sweep below.
   stalled, plus legacy electronic payments that have no posting.
 - `treasury:backfill-financiero-postings [--tenant=]` creates postings for
   documents booked before the log, from the legacy columns and service data
-  (idempotent). It sends nothing: what was never sent, and the reversal of an
+  (idempotent; a document that already has a voucher or reversal posting is left
+  alone). It sends nothing: what was never sent, and the reversal of an
   electronic payment that left `SUCCEEDED`, come out `failed` for staff to
   retry. **Drain the queue before running it** (see below). An abono with no
   sync columns comes out `external`: nothing on it tells one whose job was lost
@@ -194,14 +195,30 @@ reversed automatically as they enter and leave `SUCCEEDED`:
 - `POST api/electronic-payment-voucher-reversal.php`
   `{electronic_payment_id, booking_cycle}` undoes either kind. It answers
   `reversed`, `nothing_to_reverse` or `already_reversed`, and never touches a
-  booking of a higher cycle. Other errors (a closed accounting period, for
-  example) leave the posting `failed`, to retry once fixed.
+  booking of a higher cycle. Other errors leave the posting `failed`, to retry
+  once fixed.
+- **Closed accounting period.** A voucher is dated the day it is booked and is not
+  checked; a reversal changes an older one and answers 422 when that date is
+  closed. Sent by AMS itself, it needs the date open for at least one active
+  Financiero user. Retried from the postings screen, it also carries
+  `user_document` (the `identification_number` of whoever retries), and then the
+  date must be open for that user. To complete one: open the period in Financiero
+  for someone, and have them retry it.
+- **What counts as done.** AMS marks the posting `posted` only when the answer has
+  `ok: true` and, for a reversal, one of its three outcomes. Anything else leaves
+  it `failed`. `FinancieroApiClient::post()` does not follow redirects, because
+  Financiero answers an endpoint it does not have with a redirect to its home page
+  (a 302, then a 200 login page), not a 404.
+- A payment whose invoice was annulled (soft-deleted) meanwhile is still booked and
+  reversed: the money was received. If the invoice row is gone, the posting fails.
 
 ERP Agent `03`/`04` payments have no booking endpoint, so they stay as they were:
 a `manual_required` booking, and nothing automatic if the payment is later undone.
 
-Deploy order: Financiero first (an old Financiero has no reversal endpoint and
-ignores `booking_cycle`), then AMS.
+Deploy order: Financiero first, then AMS. Against an older Financiero, vouchers
+still go out (it ignores `booking_cycle`), but every reversal ends `failed` and
+holds the payment's next voucher back. After upgrading it, retry the failed
+reversals from the postings screen.
 
 ### Agreement payments (abonos)
 
