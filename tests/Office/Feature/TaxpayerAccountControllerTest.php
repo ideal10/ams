@@ -76,6 +76,23 @@ class TaxpayerAccountControllerTest extends TenantTestCase
                 ->where('transactions.data.0.reversed', false));
     }
 
+    public function test_show_names_the_concept_code_and_period_of_configured_concepts(): void
+    {
+        $account = TaxpayerAccountFactory::new()->ica()->create();
+        $source = Agreement::create(['consecutive' => 10, 'total_amount' => 100, 'years' => [2024], 'agreed_at' => now()]);
+        app(TreasuryLedger::class)->charge($account, $source, [
+            new LedgerEntry(LedgerConcept::ICA, MoneyFactory::fromDecimalString('100'), 2024, conceptCode: 'P02', period: 3),
+        ]);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.taxpayer_accounts.show', $account))
+            ->assertInertia(fn ($page) => $page
+                ->where('outstanding.0.concept_code', 'P02')
+                ->where('outstanding.0.period', 3)
+                ->where('transactions.data.0.lines.0.concept_code', 'P02')
+                ->where('transactions.data.0.lines.0.period', 3));
+    }
+
     public function test_the_accounts_require_the_view_permission(): void
     {
         $this->actingAs(OfficeUserFactory::new()->withoutRoles()->create(), 'office')

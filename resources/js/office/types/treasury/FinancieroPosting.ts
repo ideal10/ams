@@ -39,7 +39,9 @@ export interface FinancieroPostingAttempt {
 
 export interface LedgerLine {
     fiscal_year: number | null;
+    period?: number | null;
     concept: string;
+    concept_code?: string | null;
     amount: DecimalString;
 }
 

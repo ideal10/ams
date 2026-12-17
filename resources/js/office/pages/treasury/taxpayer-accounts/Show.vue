@@ -57,8 +57,9 @@ const transactionColumns: UiColumn[] = [
             </UiPanel>
 
             <UiPanel title="Saldo en contra por vigencia y concepto" class="md:col-span-3" flush>
-                <UiTable v-if="outstanding.length" bare :columns="outstandingColumns" :rows="outstanding">
-                    <template #cell-fiscal_year="{ row }">{{ row.fiscal_year ?? '—' }}</template>
+                <UiTable v-if="outstanding.length" bare :columns="outstandingColumns" :rows="outstanding" :row-key="(entry: LedgerLine) => `${entry.fiscal_year}-${entry.period}-${entry.concept_code}-${entry.concept}`">
+                    <template #cell-fiscal_year="{ row }">{{ row.fiscal_year ?? '—' }}<template v-if="row.period"> (período {{ row.period }})</template></template>
+                    <template #cell-concept="{ row }">{{ row.concept }}<template v-if="row.concept_code"> ({{ row.concept_code }})</template></template>
                 </UiTable>
                 <UiEmpty v-else title="Nada pendiente."></UiEmpty>
             </UiPanel>
@@ -76,7 +77,8 @@ const transactionColumns: UiColumn[] = [
                     <div>{{ row.notes ?? '—' }}</div>
                     <ul class="text-note text-muted">
                         <li v-for="(line, position) in row.lines" :key="position">
-                            {{ line.fiscal_year ?? '—' }} · {{ line.concept }}: {{ formatCurrency(line.amount) }}
+                            {{ line.fiscal_year ?? '—' }}<template v-if="line.period"> (período {{ line.period }})</template> ·
+                            {{ line.concept }}<template v-if="line.concept_code"> ({{ line.concept_code }})</template>: {{ formatCurrency(line.amount) }}
                         </li>
                     </ul>
                     <div v-if="row.created_by" class="text-note text-muted">Por {{ row.created_by }}</div>

@@ -76,7 +76,9 @@ class TaxpayerAccountController extends Controller
                 'created_by' => $transaction->creator?->name,
                 'lines' => $transaction->lines->map(fn (TransactionLine $line) => [
                     'fiscal_year' => $line->fiscal_year,
+                    'period' => $line->period,
                     'concept' => $line->concept->label(),
+                    'concept_code' => $line->concept_code,
                     'amount' => MoneyFactory::toDecimalString($line->amount),
                 ]),
             ]);
@@ -92,7 +94,9 @@ class TaxpayerAccountController extends Controller
             ],
             'outstanding' => array_map(fn (LedgerEntry $entry) => [
                 'fiscal_year' => $entry->fiscalYear,
+                'period' => $entry->period,
                 'concept' => $entry->concept->label(),
+                'concept_code' => $entry->conceptCode,
                 'amount' => MoneyFactory::toDecimalString($entry->amount),
             ], $ledger->outstanding(Transaction::query()->where('taxpayer_account_id', $taxpayerAccount->id))),
             'transactions' => $transactions,
