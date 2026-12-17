@@ -3,6 +3,7 @@
 namespace App\Office\Services\Treasury\Ledger;
 
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
+use InvalidArgumentException;
 use Money\Money;
 
 /**
@@ -15,7 +16,9 @@ use Money\Money;
 final readonly class LedgerEntry
 {
     /**
-     * @param  int|null  $period  the filing period within the fiscal year; null for a yearly amount
+     * @param  int|null  $period  the filing period within the fiscal year (1 to 12); null for a yearly amount
+     *
+     * @throws InvalidArgumentException when the period is out of range
      */
     public function __construct(
         public LedgerConcept $concept,
@@ -25,7 +28,11 @@ final readonly class LedgerEntry
         public ?string $propertyRecordId = null,
         public ?string $conceptCode = null,
         public ?int $period = null,
-    ) {}
+    ) {
+        if ($period !== null && ($period < 1 || $period > 12)) {
+            throw new InvalidArgumentException("A ledger period goes from 1 to 12, got {$period}.");
+        }
+    }
 
     public function withAmount(Money $amount): self
     {

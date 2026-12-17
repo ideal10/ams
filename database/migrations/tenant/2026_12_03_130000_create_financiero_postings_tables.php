@@ -34,7 +34,7 @@ return new class extends Migration
             $table->text('last_error')->nullable();
             $table->foreignUlid('resolved_by')
                 ->nullable()
-                ->constrained('private_users')
+                ->constrained($this->usersTable())
                 ->cascadeOnUpdate()
                 ->nullOnDelete();
             $table->text('resolution_note')->nullable();
@@ -54,11 +54,20 @@ return new class extends Migration
             $table->json('response')->nullable();
             $table->foreignUlid('triggered_by')
                 ->nullable()
-                ->constrained('private_users')
+                ->constrained($this->usersTable())
                 ->cascadeOnUpdate()
                 ->nullOnDelete();
             $table->timestamps();
         });
+    }
+
+    /**
+     * The staff users table. A database may have renamed `private_users` to
+     * `office_users` (2026-12-06) before this migration reached it.
+     */
+    private function usersTable(): string
+    {
+        return Schema::hasTable('office_users') ? 'office_users' : 'private_users';
     }
 
     public function down(): void

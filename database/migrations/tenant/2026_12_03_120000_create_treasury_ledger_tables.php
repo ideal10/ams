@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Schema;
  * A line's `category` (sanction, interest, tax, credit) decides what a payment
  * covers first. `concept_code` and `period` tell apart the concepts each
  * municipality configures and the filings of one year (ICA); property tax
- * leaves them empty.
+ * leaves them empty. Codes compare case-sensitively (binary collation), so `P02`
+ * and `p02` are different concepts in SQL as they are in PHP.
  */
 return new class extends Migration
 {
@@ -50,7 +51,7 @@ return new class extends Migration
             $table->ulid('reverses_transaction_id')->nullable()->unique();
             $table->foreignUlid('created_by')
                 ->nullable()
-                ->constrained('private_users')
+                ->constrained($this->usersTable())
                 ->cascadeOnUpdate()
                 ->nullOnDelete();
             $table->text('notes')->nullable();
@@ -83,12 +84,21 @@ return new class extends Migration
             $table->unsignedTinyInteger('period')->nullable();
             $table->string('category');
             $table->string('concept');
-            $table->string('concept_code')->nullable();
+            $table->string('concept_code')->charset('utf8mb4')->collation('utf8mb4_bin')->nullable();
             $table->decimal('amount', 29, 2);
             $table->timestamps();
 
             $table->index(['property_record_id', 'concept']);
         });
+    }
+
+    /**
+     * The staff users table. A database may have renamed `private_users` to
+     * `office_users` (2026-12-06) before this migration reached it.
+     */
+    private function usersTable(): string
+    {
+        return Schema::hasTable('office_users') ? 'office_users' : 'private_users';
     }
 
     public function down(): void
