@@ -312,8 +312,7 @@ under PropertyTax).
   - The `financiero` submodule points at the companion branch, `828a88480` (2026-12-17; main's is `c60a9b17`).
   - Backup of the previous tip `66a723ce`: local branch
     `backup/treasury-transaction-interim-log-pre-restack-20261217`.
-  - Pushed up to `47288d2f`. The commits after it ("Staff document and Financiero comparison") are not pushed
-    yet; a normal push is enough.
+  - Pushed (2026-12-17); the remote is level with local.
 - This file is the approved plan plus this handoff.
 - Commits (all 8 plan steps landed; steps 1–2 and 4–5 were merged into fewer commits):
   - `ebc73d33` taxpayer account ledger with ET art. 804 imputation
@@ -571,12 +570,11 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Push this branch (Financiero's `828a88480` is already on its remote), in the order given in
-   `ideal10-ecosystem.md`, "Resume here": Financiero's `feature/entity-portals` and the backups first.
-2. `feature/entity-portals` is already restacked on it locally (ledger files in `Office`, morph aliases,
-   the `*_type` columns and the morph-name prefixes of `stream` and both `idempotency_key` columns in the
-   alias conversion). It is pushed right after this branch; do not restack it again unless this branch
-   changes.
+1. Done and pushed 2026-12-17: this branch, Financiero's `828a88480` and the backups. Work is paused at the user's
+   request; see `ideal10-ecosystem.md`, "Resume here".
+2. `feature/entity-portals` is restacked on it and pushed (ledger files in `Office`, morph aliases, the `*_type`
+   columns and the morph-name prefixes of `stream` and both `idempotency_key` columns in the alias conversion). Do
+   not restack it again unless this branch changes.
 3. Decide how this branch is released before entity-portals, given that the pinned Financiero calls `/office`
    (`ideal10-ecosystem.md`, "Open questions").
 4. Decide whether to give settlement vouchers booking cycles in Financiero, so a restored document is booked again.

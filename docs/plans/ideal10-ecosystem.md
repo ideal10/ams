@@ -4,22 +4,30 @@
 
 Last updated: 2026-12-17. Keep this block current after every workflow and before stopping.
 
-- **Current step:** workflow 0 (restack branches 1-6 with the PDF branch added, publish plans and handoffs; `ica-tax.md` section 7). Branch 1 is done; branch 2 is restacked on it locally and not pushed.
-- **Done on branch 1:** rebased on `main`, the category change, all known ledger fixes and their review, the staff document Financiero requires, and the submodule pointer at the companion branch.
-- **Done on branch 2:** restacked on branch 1 with the ledger files moved to `Office` and their morph aliases registered (`entity-portals-handoff.md`, "Restack of 2026-12-17"). Its Financiero companion `feature/entity-portals` came out with no commits of its own and now equals `828a88480`. Nothing of this is pushed.
+- **Paused 2026-12-17 by the user.** Nothing is running. Everything below is pushed.
+- **Current step:** workflow 0 (restack branches 1-6 with the PDF branch added, publish plans and handoffs; `ica-tax.md` section 7). Branches 1 and 2 are done and pushed.
+- **Pushed (verified 2026-12-17, remotes level with local):**
+  - AMS `feature/treasury-transaction-interim-log` and `feature/entity-portals` (rebased on branch 1's tip).
+  - AMS backups: `backup/treasury-transaction-interim-log-pre-restack-20261217`, `backup/entity-portals-pre-restack-20261217` (`c67d04b4`), `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`).
+  - Financiero: `feature/treasury-transaction-interim-log` and `feature/entity-portals`, both `828a88480` (the latter force-updated from `ea220aca5`), and `backup/entity-portals-pre-restack-20261217` (`ea220aca5`).
+  - The ICA original is archived at `archive/ica-tax-original`; the plan is on `feature/ica-tax` (`96c7f08e`).
 - **Do not restack branch 2 again** unless branch 1 changes; then rebase only branch 2's own commits (`git rebase --onto <branch 1 tip> <branch 1 tip it sits on> feature/entity-portals`).
-- **Next action, in this order** (`--force-with-lease` everywhere, never a plain `--force`):
-  1. Financiero, from the entity-portals worktree's submodule: push `backup/entity-portals-pre-restack-20261217` (`ea220aca5`), then `feature/entity-portals` with `--force-with-lease=feature/entity-portals:ea220aca5`. `828a88480` is already on the remote as the ledger companion.
-  2. AMS backups: `backup/entity-portals-pre-restack-20261217` (`c67d04b4`, the old tip) and `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`, the first restack, before this block was updated).
-  3. AMS branch 1 (a fast-forward from `47288d2f`).
-  4. AMS branch 2, with `--force-with-lease=feature/entity-portals:c67d04b4`.
-  5. Back up, restack and push branches 3 to 6 in order.
+- **Next action when resuming, in this order** (back up first, `--force-with-lease` everywhere, never a plain `--force`):
+  1. Back up and restack `feature/tenant-settings` onto `feature/entity-portals`'s new tip.
+  2. Add `feature/pdf-document-restyle` (resolve the 7 shared Blade files).
+  3. Restack `feature/ideal10-site-merge`, then finish its Counter Tailwind conversion.
+  4. Restack `feature/ideal10-oauth-sso`.
+- **Open decisions still waiting for the user:**
+  - How branch 1 is released alone: `/office` vs `/private` for the pinned Financiero (see "Open questions").
+  - Whether settlement vouchers get booking cycles in Financiero.
+  - The backfill abono case (see the handoff in `treasury-transaction-interim-log.md`).
+  - The closed-period rule.
 - **Blocked or to know:** branch 1's pinned Financiero calls AMS under `/office/api/financiero`, which AMS serves only from branch 2 on. Do not deploy that Financiero with branch 1 alone (see "Financiero companion branches" and "Open questions").
 
 | # | Branch | Tip on 2026-12-17 | Restacked in the new order |
 |---|---|---|---|
-| 1 | `feature/treasury-transaction-interim-log` | the last commit of this branch; pushed up to `47288d2f` when this was written | yes, on `main` `f8156a52` |
-| 2 | `feature/entity-portals` | local: branch 1's last commit plus 45 of its own (first restacked as `bd49eca3` on `85b1dbd9`, then redone when this block changed); origin: `c67d04b4` | yes, locally; not pushed |
+| 1 | `feature/treasury-transaction-interim-log` | the last commit of this branch; pushed | yes, on `main` `f8156a52`; pushed |
+| 2 | `feature/entity-portals` | branch 1's last commit plus 45 of its own; pushed (old tip `c67d04b4` is a backup) | yes; pushed |
 | 3 | `feature/tenant-settings` | `b5d39f8e` | no, on old #2 |
 | 4 | `feature/pdf-document-restyle` | `60355c71` (only on origin) | no, still on `main` `f53b900e` |
 | 5 | `feature/ideal10-site-merge` | `f374dd86` | no, on old #3 |
@@ -27,7 +35,7 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
 | 7 | `feature/parties` | not created | |
 | 8 | `feature/ica-tax` | `96c7f08e` (documents only, on the old base) | no; rebuilt last |
 
-Branches 3 to 8 match their remotes; branches 1 and 2 do not (above). Backups: `backup/treasury-transaction-interim-log-pre-restack-20261217` (`66a723ce`) is pushed; the two entity-portals backups above, and Financiero's, exist only locally. Financiero: `feature/treasury-transaction-interim-log` `828a88480` (pushed); `feature/entity-portals` `828a88480` locally, `ea220aca5` on origin, no commits of its own; `feature/ideal10-oauth-sso` `f20f9bd41`; `main` `24751b5ab`. Both AMS branches pin `828a88480`.
+All branches match their remotes. The backups named above are all pushed (`backup/treasury-transaction-interim-log-pre-restack-20261217` is `66a723ce`). Financiero: `feature/treasury-transaction-interim-log` `828a88480` (pushed); `feature/entity-portals` `828a88480` (pushed), no commits of its own; `feature/ideal10-oauth-sso` `f20f9bd41`; `main` `24751b5ab`. Both AMS branches pin `828a88480`.
 
 **Reading order:**
 
@@ -53,7 +61,7 @@ The record that ties these together is the **entity**: one central row for every
 | # | Branch | Delivers | Plan | State |
 |---|---|---|---|---|
 | 1 | `feature/treasury-transaction-interim-log` | Taxpayer account ledger and the Financiero posting log with retries and automatic reversals | `treasury-transaction-interim-log.md` | implemented and rebased on `main`; not tried against a real Financiero |
-| 2 | `feature/entity-portals` | Admin flattened into `app/`; `Private` → `Office`, `Public` → `Counter`; central `entities` with an optional tenant; morph map | `entity-portals.md` | implemented; restacked on #1 locally with the ledger files in `Office` and their morph aliases; not pushed |
+| 2 | `feature/entity-portals` | Admin flattened into `app/`; `Private` → `Office`, `Public` → `Counter`; central `entities` with an optional tenant; morph map | `entity-portals.md` | implemented; restacked on #1 with the ledger files in `Office` and their morph aliases; pushed |
 | 3 | `feature/tenant-settings` | The entity's own business data and payment settings move into its tenant database | `tenant-settings.md` | implemented; restack. Its step 9 cleanup is a later release |
 | 4 | `feature/pdf-document-restyle` | Shared PDF document kit for the property tax documents | `pdf-document-restyle.md` (to be written) | implemented on an older `main`; joins here. Resolve 7 shared Blade files; `DocumentIssuer` must read `EntitySetting`, not `tenant()` |
 | 5 | `feature/ideal10-site-merge` | ideal-10.com folded in: Site + SSR, the ideal-10 Admin shell, content tables, entity directory, Bootstrap → Tailwind | `ideal10-site-merge.md` | Phases 0-5 implemented; restack, then finish the Counter half of Phase 6 before the ICA portal pages start |
@@ -70,7 +78,7 @@ Financiero (the `financiero` submodule, `github.com/ideal10/financiero`) carries
 | AMS branch | Financiero branch | Delivers on the financiero side | Submodule pointer |
 |---|---|---|---|
 | `feature/treasury-transaction-interim-log` | `feature/treasury-transaction-interim-log`, on `main` `24751b5ab` | Booking cycles and reversal of electronic payments, their closed-period check, database tests in CI | pinned at `828a88480` |
-| `feature/entity-portals` | `feature/entity-portals` | The AMS client calls the Office portal under `/office`. Financiero's `main` has since made the same change (`b827e8840`), so its restack onto #1's companion left no commits of its own | pinned at `828a88480`, the same commit as #1's companion (restacked 2026-12-17; push pending) |
+| `feature/entity-portals` | `feature/entity-portals` | The AMS client calls the Office portal under `/office`. Financiero's `main` has since made the same change (`b827e8840`), so its restack onto #1's companion left no commits of its own | pinned at `828a88480`, the same commit as #1's companion (restacked and pushed 2026-12-17) |
 | `feature/tenant-settings`, `feature/pdf-document-restyle`, `feature/ideal10-site-merge` | none | | inherited once restacked (`pdf-document-restyle` still has `c60a9b178`) |
 | `feature/ideal10-oauth-sso` | `feature/ideal10-oauth-sso`, stacked on financiero's `feature/entity-portals` | `App\Identity`: the `usuarios` inventory and guard, `UserDirectory`, `LoginSession`, `IDENTITY_MODE`; sign-in through the central AMS issuer later | not pinned; the pairing is documented only (user decision 2026-12-10) |
 | `feature/parties` | `feature/parties`, to be created | Create/update and fingerprint endpoints for `terceros` | pin when it exists |
