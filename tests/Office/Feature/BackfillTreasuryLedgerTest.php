@@ -33,7 +33,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
     {
         parent::setUp();
 
-        Http::fake();
+        Http::fake(['*' => Http::response(['ok' => true, 'reversed' => true])]);
 
         $property = PropertyFactory::new()->create();
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2023]);
@@ -107,6 +107,32 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
         $this->assertSame(FinancieroPostingStatus::FAILED, $status($reversible, FinancieroPostingOperation::VOUCHER_REVERSAL));
         $this->assertSame(5, FinancieroPosting::count());
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'voucher'));
+    }
+
+    public function test_documents_withdrawn_between_the_deploy_and_the_backfill_owe_nothing_more(): void
+    {
+        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $payment = ElectronicPayment::create(['status' => TransactionStatus::SUCCEEDED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
+        $payment->insertServiceData(ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION, ['posted' => true]);
+        $payment->save();
+        $abono = AgreementPayment::record($this->agreement, [$this->agreement->installments()->sole()->id => 300], syncToFinanciero: false);
+        $abono->forceFill(['financiero_synced_at' => now()])->saveQuietly();
+        FinancieroPosting::query()->delete();
+
+        $payment->updateStatus(TransactionStatus::CANCELLED);
+        $abono->reverse();
+        $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+
+        tenancy()->initialize($this->tenant);
+        $postings = fn ($postable): array => FinancieroPosting::where('postable_id', $postable->id)->orderBy('id')->get()
+            ->map(fn (FinancieroPosting $posting): array => [$posting->operation, $posting->booking_cycle, $posting->status])->all();
+        $reversedOnly = [[FinancieroPostingOperation::VOUCHER_REVERSAL, 0, FinancieroPostingStatus::POSTED]];
+        $this->assertSame($reversedOnly, $postings($payment));
+        $this->assertSame($reversedOnly, $postings($abono));
+
+        $payment->fresh()->updateStatus(TransactionStatus::SUCCEEDED);
+
+        $this->assertSame([...$reversedOnly, [FinancieroPostingOperation::VOUCHER, 1, FinancieroPostingStatus::POSTED]], $postings($payment));
     }
 
     public function test_an_abono_whose_old_job_is_still_queued_is_booked_after_the_backfill(): void

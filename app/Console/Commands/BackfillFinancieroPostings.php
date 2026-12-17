@@ -30,7 +30,8 @@ use Throwable;
  * Drain the queue first: a `Post*Voucher` job still queued makes its document
  * look already settled here (that job still sends it, see
  * `FinancieroPostingRecorder::queueFromLegacyJob()`).
- * Idempotent: a document that already has its posting is left alone.
+ * Idempotent: a document that already has a voucher or reversal posting is
+ * left alone.
  *
  * eCollect agreement installments (04) and other collections (03) are left
  * out: whether staff already booked them in Financiero is not recorded.
@@ -64,7 +65,7 @@ class BackfillFinancieroPostings extends Command
                 Forgiveness::withTrashed()->lazyById()->each(fn (Forgiveness $document) => $this->withVoucherColumns($postings, $document, $document->trashed(), ['numerotipo' => $document->financiero_voucher_number], $document->resolution_number !== null));
                 Exemption::withTrashed()->lazyById()->each(fn (Exemption $document) => $this->withVoucherColumns($postings, $document, $document->trashed(), ['numerotipo' => $document->financiero_voucher_number], $document->resolution_number !== null));
                 ElectronicPayment::query()->with('payable')->lazyById()->each(fn (ElectronicPayment $payment) => $this->electronicPayment($postings, $payment));
-                PaymentReceipt::query()->lazyById()->each(fn (PaymentReceipt $receipt) => $this->once($receipt, FinancieroPostingOperation::VOUCHER, fn () => $postings->adopt(
+                PaymentReceipt::query()->lazyById()->each(fn (PaymentReceipt $receipt) => $this->once($receipt, fn () => $postings->adopt(
                     $receipt,
                     FinancieroPostingOperation::VOUCHER,
                     FinancieroPostingStatus::EXTERNAL,
@@ -95,7 +96,7 @@ class BackfillFinancieroPostings extends Command
      */
     private function withVoucherColumns(FinancieroPostingRecorder $postings, Model $document, bool $reversed, array $reference, bool $imported = false): void
     {
-        $this->once($document, FinancieroPostingOperation::VOUCHER, function () use ($postings, $document, $reversed, $reference, $imported): void {
+        $this->once($document, function () use ($postings, $document, $reversed, $reference, $imported): void {
             $synced = $document->financiero_synced_at !== null;
             $error = $document->financiero_sync_error;
 
@@ -142,7 +143,7 @@ class BackfillFinancieroPostings extends Command
             return;
         }
 
-        $this->once($payment, FinancieroPostingOperation::VOUCHER, function () use ($postings, $payment, $attempts, $posted, $succeeded): void {
+        $this->once($payment, function () use ($postings, $payment, $attempts, $posted, $succeeded): void {
             $postings->adopt($payment, FinancieroPostingOperation::VOUCHER, match (true) {
                 $posted => FinancieroPostingStatus::POSTED,
                 $succeeded => FinancieroPostingStatus::FAILED,
@@ -161,12 +162,17 @@ class BackfillFinancieroPostings extends Command
         });
     }
 
-    private function once(Model $postable, FinancieroPostingOperation $operation, callable $build): void
+    /**
+     * Builds the document's postings unless it has any already. A reversal alone
+     * counts: the document was withdrawn after the log existed, so its booking
+     * cycle is being closed, and a voucher adopted now would open the next one.
+     */
+    private function once(Model $postable, callable $build): void
     {
         $exists = FinancieroPosting::query()
             ->where('postable_type', $postable->getMorphClass())
             ->where('postable_id', $postable->getKey())
-            ->where('operation', $operation)
+            ->whereIn('operation', [FinancieroPostingOperation::VOUCHER, FinancieroPostingOperation::VOUCHER_REVERSAL])
             ->exists();
 
         if (! $exists) {
