@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
-use Tests\Office\Feature\Concerns\MakesBillableProperty;
 use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
+use Tests\Office\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
 
 class ForgivenessControllerTest extends TenantTestCase

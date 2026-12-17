@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Audit;
 
+use App\Counter\Models\CounterUser;
 use App\Models\Concerns\AuditsChanges;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
@@ -13,7 +14,6 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutationIssue;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
-use App\Counter\Models\CounterUser;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionClass;
 use Symfony\Component\Finder\Finder;

@@ -2,8 +2,8 @@
 
 namespace App\Office\Http\Controllers\Api\Ecollect;
 
-use App\Models\ElectronicPaymentSetting;
 use App\Http\Controllers\Controller;
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
