@@ -51,6 +51,9 @@ class EmbedTokenController extends Controller
             ]);
 
             $this->assignDefaultRole($user);
+        } elseif (blank($user->identification_number) && filled($validated['identification_number'] ?? null)) {
+            // Financiero refuses vouchers whose user has no document, and no AMS screen edits it.
+            $user->update(['identification_number' => $validated['identification_number']]);
         }
 
         $token = $user->createToken('financiero-embed', ['embed-login'], now()->addMinutes(2));

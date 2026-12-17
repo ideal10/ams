@@ -133,6 +133,24 @@ class EmbedTokenControllerTest extends TenantTestCase
         ]);
     }
 
+    public function test_an_existing_user_without_an_identification_gets_financieros(): void
+    {
+        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+        $incomplete = OfficeUser::factory()->create(['username' => 'incomplete', 'identification_number' => null]);
+        $complete = OfficeUser::factory()->create(['username' => 'complete', 'identification_number' => '1010']);
+
+        foreach ([$incomplete, $complete] as $user) {
+            $this->postJson('/office/api/financiero/embed-tokens', [
+                'username' => $user->username,
+                'name' => $user->name,
+                'identification_number' => '2020',
+            ])->assertOk();
+        }
+
+        $this->assertSame('2020', $incomplete->fresh()->identification_number);
+        $this->assertSame('1010', $complete->fresh()->identification_number);
+    }
+
     public function test_new_embed_users_get_the_configured_default_role(): void
     {
         Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
