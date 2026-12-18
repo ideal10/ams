@@ -456,7 +456,7 @@ All six findings were confirmed in the code and fixed, each with a test that cov
 | Financiero's endpoint tests never ran in CI | MariaDB 10.11 service, non-strict as production | Financiero `.github/workflows/tests.yml` |
 
 - Financiero commits, on its branch `feature/treasury-transaction-interim-log`, rebased on `main` `092c2da5c`
-  (2026-12-17; before: `94b862117`..`828a88480` on `24751b5ab`). The five commits are `94b862117` (booking
+  (2026-12-17; before: `f661c286c`..`828a88480` on `24751b5ab`). The five commits are `94b862117` (booking
   cycles), `53b81ad4c` (reversal), `d1a7417c0` (docs), `7b2ff224e` (CI) and `e1eaf6e6e` (closed period; the tip).
   The endpoint code is now `modules/Tesoreria/PagoElectronico/` (`ContabilizacionRegistry`,
   `PagoElectronicoReversal`, `ReversalRefused`), the tests `tests/Unit/Modules/Tesoreria/PagoElectronico/`; the
