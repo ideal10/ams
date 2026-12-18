@@ -4,13 +4,17 @@
 
 Last updated: 2026-12-17. Keep this block current after every workflow and before stopping.
 
-- **Paused 2026-12-17 by the user.** Nothing is running. Everything below is pushed.
+- **Paused 2026-12-17 by the user.** Nothing is running. Everything below is pushed (Financiero first, then AMS), with `--force-with-lease`.
 - **Current step:** workflow 0 (restack branches 1-6 with the PDF branch added, publish plans and handoffs; `ica-tax.md` section 7). Branches 1 and 2 are done and pushed.
-- **Pushed (verified 2026-12-17, remotes level with local):**
-  - AMS `feature/treasury-transaction-interim-log` and `feature/entity-portals` (rebased on branch 1's tip).
-  - AMS backups: `backup/treasury-transaction-interim-log-pre-restack-20261217`, `backup/entity-portals-pre-restack-20261217` (`c67d04b4`), `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`).
-  - Financiero: `feature/treasury-transaction-interim-log` and `feature/entity-portals`, both `828a88480` as last pushed (the latter force-updated from `ea220aca5`), and `backup/entity-portals-pre-restack-20261217` (`ea220aca5`).
-  - **Financiero companions rebased on its `main` `092c2da5c` (2026-12-17, local until pushed):** `feature/treasury-transaction-interim-log` and `feature/entity-portals` are both `e1eaf6e6e` (the ledger companion's five commits; entity-portals still has none of its own); `feature/ideal10-oauth-sso` is `037ec5945`. Backups: `backup/treasury-transaction-interim-log-pre-rebase-20261217` (`828a88480`) and `backup/ideal10-oauth-sso-pre-rebase-20261217` (`f20f9bd41`). Push Financiero first, with `--force-with-lease`, then the AMS branches that pin it.
+- **Full test run after the rebase: pending**
+- **Pushed tips (remotes level with local):**
+  - Financiero, based on its `main` `092c2da5c`:
+    - `feature/treasury-transaction-interim-log` and `feature/entity-portals`: both `e1eaf6e6e` (the ledger companion's five commits; entity-portals has none of its own).
+    - `feature/ideal10-oauth-sso`: `037ec5945` (its own 10 commits plus a regenerated inventory, rebased onto `e1eaf6e6e`).
+  - AMS `feature/treasury-transaction-interim-log` (branch 1) and `feature/entity-portals` (branch 2, rebased on branch 1's tip): the last commit of each. Both pin Financiero `e1eaf6e6e`.
+  - Backups, all pushed:
+    - Financiero: `backup/treasury-transaction-interim-log-pre-rebase-20261217` (`828a88480`) and `backup/ideal10-oauth-sso-pre-rebase-20261217` (`f20f9bd41`).
+    - AMS: `backup/entity-portals-pre-restack-20261217-3`, plus the earlier `backup/treasury-transaction-interim-log-pre-restack-20261217`, `backup/entity-portals-pre-restack-20261217` and `backup/entity-portals-pre-restack-20261217-2`.
   - The ICA original is archived at `archive/ica-tax-original`; the plan is on `feature/ica-tax` (`96c7f08e`).
 - **Do not restack branch 2 again** unless branch 1 changes; then rebase only branch 2's own commits (`git rebase --onto <branch 1 tip> <branch 1 tip it sits on> feature/entity-portals`).
 - **Next action when resuming, in this order** (back up first, `--force-with-lease` everywhere, never a plain `--force`):
@@ -21,6 +25,7 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
 - **Open decisions still waiting for the user:**
   - How branch 1 is released alone: `/office` vs `/private` for the pinned Financiero (see "Open questions").
   - Whether settlement vouchers get booking cycles in Financiero.
+  - When branch 6 is restacked, should the Financiero `App\Identity` code move to `modules/` like the rest of `main`?
   - The backfill abono case (see the handoff in `treasury-transaction-interim-log.md`).
   - The closed-period rule.
 - **Blocked or to know:** branch 1's pinned Financiero calls AMS under `/office/api/financiero`, which AMS serves only from branch 2 on. Do not deploy that Financiero with branch 1 alone (see "Financiero companion branches" and "Open questions").
@@ -36,7 +41,7 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
 | 7 | `feature/parties` | not created | |
 | 8 | `feature/ica-tax` | `96c7f08e` (documents only, on the old base) | no; rebuilt last |
 
-All branches match their remotes. The backups named above are all pushed (`backup/treasury-transaction-interim-log-pre-restack-20261217` is `66a723ce`). Financiero as last pushed: `feature/treasury-transaction-interim-log` `828a88480`; `feature/entity-portals` `828a88480`, no commits of its own; `feature/ideal10-oauth-sso` `f20f9bd41`; `main` `24751b5ab`. Financiero's `main` is now `092c2da5c`, and its companions were rebased on it locally: `e1eaf6e6e` (ledger and entity-portals) and `037ec5945` (oauth-sso). Both AMS branches pin `e1eaf6e6e` in their local commits.
+All branches match their remotes. Financiero's pushed tips: `feature/treasury-transaction-interim-log` and `feature/entity-portals` `e1eaf6e6e` (no commits of its own on entity-portals), `feature/ideal10-oauth-sso` `037ec5945`, all on `main` `092c2da5c`. Both AMS branches pin `e1eaf6e6e`. The backups are named under "Resume here" and are all pushed.
 
 **Reading order:**
 
@@ -238,7 +243,7 @@ Issuer model (decided 2026-12-10): **one central issuer** with entity-scoped acc
   - The full test suite runs only at milestones, on the top of the stack. Every other run covers the affected suites.
   - **Correction:** the older rule of one full test run per branch does not apply.
   - This file moves from entity-portals to branch 1, `feature/treasury-transaction-interim-log`.
-- 2026-12-17 (Financiero `main` moved): `main` is now `092c2da5c` and moved its classes to `modules/` with Spanish names (for example `app/Accounting/ClosedPeriod.php` is `modules/Contabilidad/PeriodoCerrado.php`). The ledger companion's five commits were rebased on it and adapted (tip `e1eaf6e6e`); entity-portals' companion is the same commit; oauth-sso's is `037ec5945`. The docs that named Financiero paths and classes were updated. Pending: push (Financiero first), restack of the other branches.
+- 2026-12-17 (Financiero `main` moved): `main` is now `092c2da5c` and moved its classes to `modules/` with Spanish names (for example `app/Accounting/ClosedPeriod.php` is `modules/Contabilidad/PeriodoCerrado.php`). The ledger companion's five commits were rebased on it and adapted (tip `e1eaf6e6e`); entity-portals' companion is the same commit; oauth-sso's is `037ec5945`. The docs that named Financiero paths and classes were updated. Pushed (Financiero first). Pending: restack of the other branches.
 
 ## Open questions
 
