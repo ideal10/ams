@@ -354,6 +354,7 @@ under PropertyTax).
   - The frontend compiles (`vite build`, to a temporary folder). `vue-tsc` reports many older errors,
     none in the posting or taxpayer account files.
   - **The full suite was not run.** It runs only at milestones, on the top of the stack.
+  - These runs were on earlier tips (`0c1b50c1`, `ab0761f2`). No tests were run on the tips pushed after the 2026-12-17 rebase: the user chose to push untested; run one full suite per branch before building on them.
 - Test environment:
   - Tests run inside the Sail container against DB `testing_ledger`, because the main checkout uses `testing`:
     `docker exec -u sail -e DB_DATABASE=testing_ledger ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/treasury-transaction-interim-log && php artisan test --compact <paths>'`.
@@ -463,7 +464,7 @@ All six findings were confirmed in the code and fixed, each with a test that cov
   endpoints in `api/` keep their paths. The old hashes are `9b89e55d2` (CI) and `828a88480` (closed period).
   The results below are from before the rebase. Its full suite passed against a throwaway MariaDB 10.11 (2759 tests, 4
   skipped). The workflow itself has not run on GitHub.
-- AMS: the paths listed under "Verified" passed again, one process at a time (471 passed, then 70
+- AMS (before the final rebase; not re-run on the pushed tips): the paths listed under "Verified" passed again, one process at a time (471 passed, then 70
   passed, two test classes repeated). AMS and the real endpoints have still not been tried together.
 - A staff member with no open period in Financiero cannot retry a reversal, even one that only failed on the
   network: Financiero checks whoever it is told about, as it does for abonos.

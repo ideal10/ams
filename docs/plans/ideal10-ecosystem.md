@@ -6,7 +6,7 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
 
 - **Paused 2026-12-17 by the user.** Nothing is running. Everything below is pushed (Financiero first, then AMS), with `--force-with-lease`.
 - **Current step:** workflow 0 (restack branches 1-6 with the PDF branch added, publish plans and handoffs; `ica-tax.md` section 7). Branches 1 and 2 are done and pushed.
-- **Full test run after the rebase: pending**
+- **Full test run after the rebase: not run. The user chose to push untested on 2026-12-17; run one full suite per branch (both Financiero companions, AMS branches 1 and 2) before building on them.**
 - **Pushed tips (remotes level with local):**
   - Financiero, based on its `main` `092c2da5c`:
     - `feature/treasury-transaction-interim-log` and `feature/entity-portals`: both `e1eaf6e6e` (the ledger companion's five commits; entity-portals has none of its own).
@@ -18,6 +18,7 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
   - The ICA original is archived at `archive/ica-tax-original`; the plan is on `feature/ica-tax` (`96c7f08e`).
 - **Do not restack branch 2 again** unless branch 1 changes; then rebase only branch 2's own commits (`git rebase --onto <branch 1 tip> <branch 1 tip it sits on> feature/entity-portals`).
 - **Next action when resuming, in this order** (back up first, `--force-with-lease` everywhere, never a plain `--force`):
+  0. Run one full test suite per branch (both Financiero companions, AMS branches 1 and 2); the rebased tips were pushed untested.
   1. Back up and restack `feature/tenant-settings` onto `feature/entity-portals`'s new tip.
   2. Add `feature/pdf-document-restyle` (resolve the 7 shared Blade files).
   3. Restack `feature/ideal10-site-merge`, then finish its Counter Tailwind conversion.
