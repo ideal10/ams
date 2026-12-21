@@ -1,6 +1,55 @@
-# Handoff: ideal-10.com merge (as of 2026-12-12)
+# Handoff: ideal-10.com merge (as of 2026-12-21: restacked onto pdf-document-restyle, landed dark, pushed, no PR yet)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap of the four stacked branches; its decisions log has the 2026-12-10 decisions) and then `docs/plans/ideal10-site-merge.md` (status table at the top, then "Restack on the implemented tenant-settings" and "2026-12-10 decisions"). This note is what a new session needs to continue. Phases 0-5, both restacks and the 2026-12-10 decisions are done and pushed. Phase 5 (the new Admin on ideal-10.com `e5b6208`) was finished on 2026-12-11; its deviations are in the plan's "Phase 5 outcome". Next is Phase 6. Work through subagents, one per worktree.
+Read `docs/plans/ideal10-ecosystem.md` (roadmap; its stack order predates the 2026-12-21 order below) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The 2026-12-21 section is the current state; the older sections are history.
+
+## 2026-12-21: restack onto pdf-document-restyle and land dark
+
+### Where things are
+- Stack (bottom to top): `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> `feature/admin-command-runner` -> `feature/pdf-document-restyle` -> **`feature/ideal10-site-merge`** -> `feature/ideal10-oauth-sso` -> `feature/parties` -> `feature/ica-tax`.
+- Worktree `.claude/worktrees/ideal10-site-merge` (own `vendor`, `node_modules`, `.env`; never symlink vendor). Pushed with `--force-with-lease`; no PR.
+- Backup: `backup/ideal10-site-merge-pre-restack-2026-12-21` (pushed) = the pre-restack tip `f374dd86`, based on the old tenant-settings tip `b5d39f8e`. Do not delete it without asking.
+
+### What the restack did
+- `git rebase --onto c9e5d00c b5d39f8e` (the old base is the old `feature/tenant-settings` tip). 90 commits replayed; "fix(admin): return to central when a tenant's settings cannot be read" dropped out because the dark tenant-settings keeps payment settings central again (the controller no longer runs inside tenants).
+- Conflicts were resolved on the new names; then every file the branch touched was checked by a three-way merge (base `b5d39f8e`, ours `c9e5d00c`, theirs `f374dd86`) against the result. Remaining differences are deliberate: import order, the command runner routes and `commandRunnerAvailable` (later replaced), the central payment settings (routes `electronic-payment-settings` with `except('show')`, the Index/Edit pages and the entity's payment counts read the central table), `TenantController` / `UpdateTenantRequest` keeping the business fields while `tenant-settings` is off, and the visual seeder writing both settings copies.
+
+### Commits on top (by subject)
+- `fix(treasury): flash the Financiero posting retry and resolve errors`, `fix(admin): count the entity's payment settings from the central table`, `test(visual): seed the visual tenant's letterhead into both settings copies`: follow-ups of the lower branches.
+- `feat(admin): edit the tenant's business data from its entity until tenant-settings`: the tenant pages are gone, so the entity's AMS section edits main's business fields and the PDF logo/signature while the tenant has `tenant-settings` off.
+- `feat(admin): move the command runner into the IDEAL.10 Admin shell`: `command-runs/Index.vue` and `Show.vue` in the Tailwind panel, a "Sistema" sidebar item shown only to users `EnsureCommandRunnerIsAvailable` lets in; the old Bootstrap Admin layout is deleted with its last user.
+- `feat(site): keep the Site dark until APP_SITE_DOMAINS lists the domain`: new `tenancy.site_domains` (`APP_SITE_DOMAINS`, empty by default) and `App\Site\Support\SiteDomains`. Site routes are registered only on admin domains in that list; the others get main's welcome page back at `/` (`WelcomeController`, route `admin.welcome`, own Bootstrap bundle `welcome.blade.php` / `welcome.ts` / `welcome.scss` / `resources/js/welcome/pages/Welcome.vue`). The Site 404 page only renders on Site domains. Outside the Site, links to Site routes fall back (tenancy `onFail`, `BrandedMail` footer, `SupportPhone::publicHref()`, the Admin interest-link download URL). `phpunit.xml` and `.env.visual` set `APP_SITE_DOMAINS` so the Site tests keep running; `tests/Admin/Concerns/BootsWithTheSiteDark` boots without it.
+- `refactor(counter): start the Echo client from a module both bundles share` (`resources/js/counter/echo.ts`).
+- `feat(counter): restyle the Counter in the IDEAL.10 design behind counter-restyle`: `TenantFeature::CounterRestyle`; the Counter Inertia middleware picks `counter` or `counter-tailwind` as root view per request and suffixes the asset version with `-restyle`; all 8 Counter pages, the layout, navbar, footer and components converted under `resources/js/counter/tailwind`.
+- Docs: `docs/deployment.md`, `docs/es/despliegue.md`, `docs/frontend-guide.md`, `docs/es/guia-frontend.md`, `docs/architecture.md`, `docs/es/arquitectura.md`, the plan and this note.
+
+### Flags off (what deploying this branch changes)
+With `APP_ADMIN_DOMAINS`, `APP_SITE_DOMAINS` unset and `counter-restyle` off for every tenant:
+- every central domain serves Admin, `/` is main's welcome page, no apex redirects, Site URLs answer the framework 404;
+- the Counter renders the Bootstrap layout and pages as before;
+- nothing new is sent to Financiero or anywhere else (this branch adds no Financiero call).
+- Covered by `tests/Admin/Feature/SiteMergeFlagsOffTest`, `tests/Admin/Feature/WelcomeDirectoryTest`, `tests/Counter/Feature/CounterRestyleFlagTest` and `tests/Counter/Unit/CounterRestylePagesTest`.
+- What changes anyway (cannot be flagged): the Admin itself is the new IDEAL.10 Tailwind panel (operators only; roles migrate every existing admin to Super admin), the additive central migrations (site content, admin email/flags, admin permission tables, contact messages and policy versions, central password reset tokens), Ziggy removed in favour of Wayfinder, and the schedule entries for Site visit pruning and product-module image pruning (harmless with no Site data).
+
+### Judgement calls
+- The Site gate is a separate env (`APP_SITE_DOMAINS`) rather than "Site on when `APP_ADMIN_DOMAINS` is set", so Admin domains can be restricted before the marketing site goes live; the Site needs both.
+- The welcome page keeps main's Bootstrap look in its own bundle instead of being ported to Tailwind, since it disappears at the Site cutover. Its "Acceso administrativo" link is a plain link (full load), and an Inertia visit to `/` from the Admin bundle gets a 409 location reload.
+- Counter: converted whole (8 pages) rather than page by page, with both designs complete. The Tailwind bundle has no Bootstrap underneath, so it ships preflight, but keeps the `tw:` prefix as Office does so components can be shared later. Icons stay on the Bootstrap Icons font (imported from the Tailwind entry). The navbar dropdowns are Vue state (no Bootstrap JS); the Impuesto Predial submenu opens on hover and focus.
+- Admin links to Site pages (Wayfinder URLs in the Admin content sections) point at URLs that answer 404 while the Site is dark; the content can still be edited.
+
+### Deferred (not run in this session; the user deferred all test runs)
+- No PHPUnit, no `npm run build`, no `vue-tsc`, no visual runs. Only `php -l`, pint, commitlint and a Vue SFC compile check of the new files.
+- Tests to run, in this worktree's own database (after a server restart, first `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same `-e` flags):
+  - full suite: `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_ideal10_site_merge ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/ideal10-site-merge && php artisan test --parallel --processes=$(nproc) --compact'`
+  - focused: add `--filter='SiteMergeFlagsOffTest|WelcomeDirectoryTest|CounterRestyleFlagTest|CounterRestylePagesTest|AdminCommandRunTest|EntityControllerTest|AdminDomainsTest|AdminRoutingTest|InterestLinkControllerTest|TenantFeaturesOffTest'`
+  - build: `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array npm run build` (client + SSR), then `npx vue-tsc --noEmit -p tsconfig.json` for the new Counter and welcome files.
+  - visual: Counter baselines are Bootstrap-era and stay valid with the flag off; the restyled Counter has no baselines yet.
+- `ForgivenessControllerTest::test_download_document_streams_the_uploaded_file` was known to end the PHP process when run after other files (2026-12-12); watch for it.
+
+### Next steps
+1. Run the deferred tests above and fix what fails.
+2. Visual baselines for the restyled Counter (turn `counter-restyle` on for the visual tenant in a separate spec).
+3. Office to Tailwind (Phase 6 continues), then Phase 7 (SSR process, CI, cutover: set `APP_ADMIN_DOMAINS` and `APP_SITE_DOMAINS`, import, DNS).
+4. After the cutover: delete the welcome page bundle; after every tenant has `counter-restyle` on: delete the Bootstrap Counter set and the flag.
 
 ## State of the stack (2026-12-12)
 | Branch | State | Remote |
