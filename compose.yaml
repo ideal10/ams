@@ -26,6 +26,7 @@ services:
                     - demo.localhost
         depends_on:
             - mariadb
+            - mariadb-testing
             - valkey
             - soketi
             - mailpit
@@ -44,6 +45,40 @@ services:
         volumes:
             - 'sail-mariadb:/var/lib/mysql'
             - './vendor/laravel/sail/database/mariadb/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
+            - './docker/dev/mariadb-init.sh:/docker-entrypoint-initdb.d/20-dev.sh'
+        networks:
+            - sail
+        healthcheck:
+            test:
+                - CMD
+                - healthcheck.sh
+                - '--connect'
+                - '--innodb_initialized'
+            retries: 3
+            timeout: 5s
+    mariadb-testing:
+        # Test-only server (phpunit.xml points DB_HOST here). Its data lives in
+        # memory and nothing is flushed to disk, so parallel runs aren't held
+        # back by fsync; every restart starts empty.
+        image: 'mariadb:latest'
+        command:
+            - '--innodb-flush-log-at-trx-commit=0'
+            - '--innodb-doublewrite=0'
+            - '--innodb-flush-method=fsync'
+            - '--innodb-buffer-pool-size=${DB_TESTING_BUFFER_POOL:-2G}'
+            - '--skip-log-bin'
+            - '--max-connections=1000'
+        environment:
+            MARIADB_ROOT_PASSWORD: '${DB_PASSWORD}'
+            MARIADB_ROOT_HOST: '%'
+            MARIADB_DATABASE: testing
+            MARIADB_USER: '${DB_USERNAME}'
+            MARIADB_PASSWORD: '${DB_PASSWORD}'
+            MARIADB_ALLOW_EMPTY_PASSWORD: 'yes'
+            MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+        tmpfs:
+            - '/var/lib/mysql:size=${DB_TESTING_TMPFS_SIZE:-8g}'
+        volumes:
             - './docker/dev/mariadb-init.sh:/docker-entrypoint-initdb.d/20-dev.sh'
         networks:
             - sail

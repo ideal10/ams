@@ -3,6 +3,7 @@
 namespace Tests\Private\Feature;
 
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Stancl\Tenancy\Exceptions\NotASubdomainException;
 use Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedOnDomainException;
@@ -12,6 +13,8 @@ use Tests\TestCase;
 
 class MultipleCentralDomainsTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
