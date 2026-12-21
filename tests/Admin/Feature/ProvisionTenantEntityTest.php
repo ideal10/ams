@@ -2,6 +2,7 @@
 
 namespace Tests\Admin\Feature;
 
+use App\Enums\OfficeModule;
 use App\Enums\Portal;
 use App\Models\AdminUser;
 use App\Models\Entity;
@@ -9,6 +10,7 @@ use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 use Tests\TestCase;
 
 class ProvisionTenantEntityTest extends TestCase
@@ -44,7 +46,7 @@ class ProvisionTenantEntityTest extends TestCase
         return Tenant::findOrFail($id);
     }
 
-    public function test_a_tenant_gets_an_entity_with_both_portals_enabled(): void
+    public function test_a_tenant_gets_an_entity_with_every_portal_and_module_enabled(): void
     {
         $tenant = $this->tenant('Alcaldía de Cubarral', ['cubarral']);
 
@@ -56,6 +58,10 @@ class ProvisionTenantEntityTest extends TestCase
         $this->assertTrue($entity->is_active);
         $this->assertTrue($entity->is_office_enabled);
         $this->assertTrue($entity->is_counter_enabled);
+
+        foreach (OfficeModule::cases() as $module) {
+            $this->assertTrue(Feature::for($entity)->active($module->featureName()), "Module {$module->value} starts off.");
+        }
     }
 
     public function test_provisioning_again_keeps_the_existing_entity(): void

@@ -2,10 +2,12 @@
 
 namespace Tests\Admin\Feature;
 
+use App\Enums\OfficeModule;
 use App\Models\Entity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 use Tests\TestCase;
 
 class BackfillEntitiesForExistingTenantsMigrationTest extends TestCase
@@ -42,7 +44,7 @@ class BackfillEntitiesForExistingTenantsMigrationTest extends TestCase
         return $id;
     }
 
-    public function test_every_tenant_gets_an_entity_with_both_portals_enabled(): void
+    public function test_every_tenant_gets_an_entity_with_every_portal_and_module_enabled(): void
     {
         $tenantId = $this->tenant('Alcaldía de Cubarral', ['cubarral', 'cubarral-old']);
 
@@ -54,6 +56,10 @@ class BackfillEntitiesForExistingTenantsMigrationTest extends TestCase
         $this->assertTrue($entity->is_active);
         $this->assertTrue($entity->is_office_enabled);
         $this->assertTrue($entity->is_counter_enabled);
+
+        foreach (OfficeModule::cases() as $module) {
+            $this->assertTrue(Feature::for($entity)->active($module->featureName()), "Module {$module->value} starts off.");
+        }
     }
 
     public function test_slugs_fall_back_to_the_name_and_stay_unique(): void
