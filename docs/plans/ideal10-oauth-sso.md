@@ -1,10 +1,10 @@
 # AMS as the SSO identity provider for ideal10 products
 
-Status: proposal, issuer model decided 2026-12-10 (one central issuer). Nothing here is implemented yet.
+Status: phase 1 (central identity store and issuer core) and the Financiero side of phase 3 implemented on 2026-12-21, **dark** (off unless `IDENTITY_ISSUER_ENABLED`; Financiero stays on `IDENTITY_MODE=legacy`). Tests written, not run yet. What was built, the decisions taken on the open questions and what is left: "Implementation (2026-12-21)" below and `docs/plans/ideal10-oauth-sso-handoff.md`.
 
 ## Order
 
-This branch is last in a four-branch stack: `main` → `feature/entity-portals` → `feature/tenant-settings` → `feature/ideal10-site-merge` → **`feature/ideal10-oauth-sso`**. It is stacked on the site-merge tip and gets re-planned in detail once those three have landed. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`.
+This branch is #6 of the stack: `feature/treasury-transaction-interim-log` → `feature/entity-portals` → `feature/tenant-settings` → `feature/admin-command-runner` → `feature/pdf-document-restyle` → `feature/ideal10-site-merge` → **`feature/ideal10-oauth-sso`** → `feature/parties` → `feature/ica-tax` (order of 2026-12-21). It is stacked on the site-merge tip. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`.
 
 What the earlier branches give this one:
 - **Stable identities.** entity-portals renames `PrivateUser` → `OfficeUser` (`office` guard) and `PublicUser` → `CounterUser` (`counter` guard). It also registers morph aliases, so `sub` mapping and token tables never depend on class names.
@@ -64,7 +64,7 @@ its own users and no shared identity.
 
 ## Financiero side
 
-The financiero work lives on financiero's own `feature/ideal10-oauth-sso`, the companion of this branch, stacked on financiero's `feature/entity-portals` and based on financiero's `main` (see "Financiero companion branches" in the roadmap). It is checked out as the `financiero` submodule of this worktree; the AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test) and phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) are done; its phase 6 is sign-in through the central issuer described here. Keep its `sub` and `entity` wording in step with this plan.
+The financiero work lives on financiero's own `feature/ideal10-oauth-sso` (tip `6ecb4490c`, 2026-12-21), the companion of this branch, stacked on financiero's `feature/entity-portals` and based on financiero's `main` `df4ab5f05` (see "Financiero companion branches" in the roadmap). The AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test), phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) and phase 6 (sign-in through the central issuer described here, `App\Identity\Oidc`) are done. Keep its `sub` and `entity` wording in step with this plan.
 
 Financiero is plain PHP with no framework. Add one small `App\` service
 (per the multi-tenancy decoupling plan) that does the OIDC code flow against
@@ -95,3 +95,25 @@ come from each deployment's config, not hardcoded.
 - Should the Office embed iframe flow reuse this session instead of its
   current handoff?
 - Admin (central) users: also signed in by the central issuer, or out of scope?
+
+## Implementation (2026-12-21)
+
+Lands dark: with `IDENTITY_ISSUER_ENABLED` unset no issuer route is registered, the tables stay empty and nothing is sent anywhere (`tests/Admin/Feature/Identity/IdentityIssuerFlagsOffTest`). It is a config switch, not a per-tenant Pennant flag, because the issuer is central; the per-entity switch is whether the entity has an OAuth client (`identity:client`) and Financiero's `IDENTITY_MODE`.
+
+AMS (`config/identity.php`, `app/Services/Identity`, `app/Http/Controllers/Identity`, `routes/identity/{api,web}.php`, views `resources/views/identity`):
+- **Protocol:** authorization code + PKCE (S256 required), discovery (`/.well-known/openid-configuration`), JWKS (`/oauth/jwks`), token (`/oauth/token`, `client_secret_basic` or `_post`), userinfo (`/oauth/userinfo`), RP-initiated logout (`/oauth/logout`, by `client_id` or `id_token_hint`). No implicit, password or refresh grants. Issuer routes are bound to the host (and path) of `IDENTITY_ISSUER_URL` and registered before every other host route.
+- **Library:** none added. ID tokens are RS256 JWTs signed with ext-openssl (`App\Services\Identity\Jwt`, `SigningKey`; key from `IDENTITY_ISSUER_PRIVATE_KEY` or `php artisan identity:keys`). Passport and `league/oauth2-server` would need dependency approval; the small surface did not justify one.
+- **Store (central, migration `2026_12_21_130000`):** `identity_accounts` (ULID = `sub`, own password, `identity` session guard), `identity_memberships` (account × entity, with the tenant `office_user_id` and a copy of its role names), `oauth_clients` (one per entity and product, hashed secret, exact redirect URIs), `oauth_authorization_codes` and `oauth_access_tokens` (SHA-256 of the value, short-lived, a reused code revokes its token).
+- **Claims:** `sub`; `profile` → `name`; `email` → `email`, `email_verified`; `entity` → `entity {id, slug, subdomain, name}` plus `roles` and `office_user_id` when the membership is linked to an Office user. All central data.
+- **Sign-in page:** a plain Blade page (email and password, five attempts a minute), no frontend bundle. All clients are first-party: no consent screen.
+- **Console:** `identity:keys`, `identity:client {entity}` (Financiero redirect URIs derived from `Entity::financieroUrl()`; prints the `IDENTITY_*` values Financiero needs; `--rotate-secret`, `--revoke`), `identity:link-office-users {entity}`.
+
+Decisions on the open questions:
+- Library: neither Passport nor `league/oauth2-server`; Laravel primitives plus ext-openssl.
+- Central accounts: provisioned up front per entity with `identity:link-office-users` (matched by email; a new account copies the Office password hash; role names refreshed on every run; removed users' memberships deactivated). One person in two entities is one account with two memberships.
+- Issuer host: configurable; `https://accounts.ideal-10.com` is the documented example, a path on `ideal-10.com` also works.
+- Financiero users with no AMS account: not auto-provisioned. The first sign-in links the AMS subject to the one active local user with the same email; no match refuses the sign-in.
+- Office embed iframe and Admin users: unchanged, out of scope for now.
+
+Not done yet: Admin screens for clients and accounts (console only), back-channel logout, refresh tokens, key rotation with more than one published key, Office/Admin as relying parties (phase 2), the per-entity rollout (phase 4).
+
