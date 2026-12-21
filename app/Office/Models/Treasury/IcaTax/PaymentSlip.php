@@ -19,7 +19,8 @@ use Money\Money;
  * barcodes and slips share one service code.
  *
  * @property string $id
- * @property int $number
+ * @property int|null $number null for a Financiero cash receipt imported by `dfu:ica-tax`
+ * @property int|null $legacy_receipt_id Financiero's `tesoreciboscaja.id_recibos`, for an imported receipt
  * @property string $declaration_id
  * @property int|null $installment
  * @property PaymentSlipStatus $status
