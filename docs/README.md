@@ -26,6 +26,7 @@ Read these files in order when joining the project:
 1. [Backend Guide](./backend-guide.md)
 1. [Frontend Guide](./frontend-guide.md)
 1. [Treasury and Property Tax](./treasury-property-tax.md)
+1. [Treasury: ICA](./treasury-ica-tax.md)
 1. [Data, Tenancy, and Legacy Systems](./data-tenancy-legacy.md)
 1. [Financiero Bridge](./financiero-bridge.md)
 1. [Testing and Verification](./testing-and-verification.md)

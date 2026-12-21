@@ -1,17 +1,61 @@
 # ICA tax: handoff
 
-Last updated: 2026-12-21 (end of ICA pass 1 of 2). Plan: [ica-tax.md](ica-tax.md) (approved 2026-12-17).
+Last updated: 2026-12-21 (end of ICA pass 2 of 2). Plan: [ica-tax.md](ica-tax.md) (approved 2026-12-17). Reference doc: [../treasury-ica-tax.md](../treasury-ica-tax.md) (Spanish: [../es/tesoreria-industria-comercio.md](../es/tesoreria-industria-comercio.md)).
 
 ## Where this stopped
 
-Pass 1 did workflows A, D and E (plan section 7). **Next: pass 2, workflows F, G, H and I.** Nothing is left as `wip:`; every commit on this branch is finished work. No test was run locally (the user deferred local test runs); Financiero's CI ran its suite.
+Passes 1 and 2 did workflows A, D, E, F, G, H and I of plan section 7. Everything is committed as finished work, with no `wip:` commits. **No test was run locally in either pass, because the user deferred local test runs.** The first job when resuming is to run the suites under "Tests" and fix what fails. Pass 2 did not touch Financiero.
 
-| Repo | Branch | Base | Tip after pass 1 |
+| Repo | Branch | Base | Tip |
 |---|---|---|---|
-| AMS | `feature/ica-tax` | `feature/parties` `496f20cb` | see `git log origin/feature/ica-tax` (pushed with `--force-with-lease` over the plan-only `96c7f08e`, backed up as `backup/ica-tax-pre-restack-2026-12-21`) |
-| Financiero | `feature/ica-tax` | `feature/parties` `60e7f800b` | `442a00e64`, pushed; CI "Tests" green (run 50839732718) |
+| AMS | `feature/ica-tax` | `feature/parties` `496f20cb` | after pass 2, see `git log origin/feature/ica-tax`. Fast-forward from the pass-1 tip `eb6cb153`. |
+| Financiero | `feature/ica-tax` | `feature/parties` `60e7f800b` | `442a00e64`, unchanged in pass 2. CI "Tests" is green (run 50839732718). |
 
-The AMS submodule pin is still `e1eaf6e6e`, as on the branches below (no stack branch bumps it yet). Never base the Financiero companion on the staging squash in Financiero `main`.
+## Done in pass 2
+
+| Commit | What |
+|---|---|
+| `9d234292` | **F.** Withholding (ReteICA) and self-withholding returns use the same engine and service. Rows are kept in `ica_tax_withholding_details`. Booked like Financiero's ReteICA screen: P11 tax, sanction codes, P16 interest. An annual draft prefills lines 27, 28, 29 and 32 (`IcaPrefill`) and flags typed values that differ. The SIMPLE regime is not filed; staff record DIAN's transfers instead (`ica_simple_transfers`). |
+| `eff605c4` | **G.** `dfu:ica-tax` (`MigrateDfuIcaTax`, `Import\LegacyIcaImporter`, `IcaImportReport`). Sections: preflight, catalogs, registry, declarations, withholdings, payments and ledger, plus `--verify`, `--dry-run`, `--only`, `--report` and a lock. Idempotent on `legacy_id`. Logs to `dfu_migration_log` with sections `ica_tax.*`. Exit code 2 means it finished with warnings. |
+| `41079264` | Counter sign-in is throttled to 5/min per e-mail and IP and 20/min per IP. Sign-up is limited to 5/min, new passwords need 8 characters, and the Spanish error message is fixed. **This belongs to the Counter itself.** It went in here because ICA signing relies on the password. When restacking, consider moving it down the stack. |
+| `da5a7c1e` | **eCollect.** With `ica-tax` on, the ICA service code reads AMS slips (`EcollectIcaSlipLookup`): query by slip number and the notification pays it through `PaymentSlipService::recordPayment`, which queues the Financiero receipt. With the flag off nothing changes. |
+| `67be6441` | **H and I.** The Counter portal, signing, the verification page, the declaration and slip PDFs (kit plus classic), the Office pages for portal requests, access codes, revocation and PDF downloads, and the reports (non-filers, late payers, income by activity). The Counter Home links ICA when the flag is on. `TaxpayerRegistration` is extracted from `IcaTaxpayerController`. |
+
+New incremental tenant migrations: `2026_12_22_090000_create_ica_tax_withholding_and_simple_tables`, `2026_12_22_100000_add_legacy_receipts_to_ica_tax_payment_slips`, `2026_12_22_110000_create_ica_tax_counter_tables`.
+
+### Security review of the Counter surface (H)
+
+The review covered authorization, IDOR, rate limits and input validation. Fixed in this pass:
+
+- **Authorization and IDOR.** A user reaches a taxpayer only through `ica_tax_representations`, which come from an access code or an approved request. The self-declared `CounterUser.identification_number` grants nothing. Every taxpayer, declaration, slip and PDF route checks `IcaPortal::representation`, `canSee` or `canEdit` and answers 404, not 403, so ids reveal nothing. Office drafts are hidden from the Counter. A slip without a number (imported) has no PDF.
+- **Access codes.**
+  - 10 characters from an alphabet without ambiguous letters, stored as a bcrypt hash, shown once.
+  - Valid 1-90 days. A new code retires the old one.
+  - Single use, spent under a row lock. Locked after 5 failures; the failure count is kept outside the transaction, so it is never rolled back.
+  - One generic error for an unknown taxpayer, a wrong code or a locked code.
+- **Registration requests.** The agent flags are `prohibited` from the Counter; only staff set them on approval. When the party already exists, the citizen's party data is dropped, so an approval cannot overwrite a known party's address or e-mail.
+- **Input validation.** `SaveCounterDeclarationRequest` prohibits `manual_amounts`, `overrides`, `discount_percentage`, `interest_percentage`, `filed_on`, `paid_on` and `taxpayer_id`. Calculation is automatic only, with at most 12 installments and 50 activities. Identification fields are regex- and length-limited, and so are the login and register inputs.
+- **Rate limits.**
+
+  | Route | Limit |
+  |---|---|
+  | link | 5/min |
+  | sign | 5/min |
+  | registration | 5/min |
+  | store, update | 20/min |
+  | preview | 60/min |
+  | slip | 10/min |
+  | PDFs, public verification | 30/min |
+  | sign-in | per e-mail and IP, and per IP |
+  | sign-up | 5/min |
+
+- **Signing.** The user re-types the password (`Hash::check`). AMS stores the IP, user agent and a sha256 of the lines. The verification code is 80 random bits, and the verification page masks the name and identification.
+
+Left open:
+
+- E-mail verification is not enforced: the Counter has no verification routes.
+- Two users who both represent a taxpayer can see and edit each other's Counter drafts. This is by design: both act for it.
+- The Office ICA preview uses `fetch` with an empty meta CSRF token. That is likely a 419 in production, from pass 1. The Counter sends the XSRF cookie instead. Fix the Office form the same way.
 
 ## Done in pass 1
 
@@ -23,26 +67,40 @@ The AMS submodule pin is still `e1eaf6e6e`, as on the branches below (no stack b
 - Engine `IcaDeclarationEngine` with dated configurable concepts mapped to the fixed form lines 8-40, `LegacyRounding` (activity tax rounded to the thousand only when the year says so, fixing the old branch), sanctions (late filing per month or fraction with the UVT minimum, correction), discounts, daily or percentage interest, staff overrides with reason, and posting components per Financiero concept code. `LegacyIcaDefaults` installs concepts that reproduce Financiero's screen. Unit tests reproduce lines 8-40 (`tests/Office/Unit/IcaTax/IcaDeclarationEngineTest.php`).
 
 **Workflow E (registry, staff filing, slips, posting).**
-- Register (RIT): taxpayers are parties. The register form looks the number up (`ica_taxpayers.lookup`: AMS's party, or Financiero's `terceros` when the entity is on `financiero-main-line`) and collects what Financiero's third-party rules require for a new party (document and person type, names or business name, address, DANE department and municipality, e-mail, Financiero regime code). The party is written through `PartyWriter` (`save`, or `ensureInFinanciero` when nothing was typed), so registering needs `financiero-main-line`.
+- Register (RIT): taxpayers are parties. The register form looks the number up (`ica_taxpayers.lookup`: AMS's party, or Financiero's `terceros` when the entity's Financiero shares them) and collects what Financiero's third-party rules require for a new party (document and person type, names or business name, address, DANE department and municipality, e-mail, Financiero regime code). The party is written through `PartyWriter` (`save`, or `ensureInFinanciero` when nothing was typed), so registering needs a Financiero that shares its third parties.
 - `IcaFilingService` (draft, update, preview, file, correct, void) and `PaymentSlipService` (numbered slips above imported numbers, installments, daily interest to expiry, payment in ET art. 804 order). Filing charges the ledger and queues the posting in one transaction; a correction charges only the difference.
 - Office pages: settings (year, concepts, activities, sanctions, calendar, discounts), taxpayers, dense declaration form with live preview, declaration page with slips. Permissions, route map, navigation group (only with the flag on), audit.
-- Posting: `IcaTaxPostingHandler` sends `accrual`, `adjustment`, `void` and `receipt` to Financiero `api/ica-tax-posting.php`; every ICA posting needs `financiero-main-line` (otherwise it is left to staff as a manual booking).
+- Posting: `IcaTaxPostingHandler` builds `accrual`, `adjustment`, `void` and `receipt` for Financiero `api/ica-tax-posting.php`; they wait in the posting log until Financiero reports the `ica_tax_posting` capability.
 - Financiero companion: `api/ica-tax-posting.php` and `modules/Tesoreria/IndustriaComercio/ContabilizacionIca.php` (type 3 accrual and adjustment, type 2003 reversal, ICA cash receipt with budget lines), idempotent on `posting_key` (`ams_ica_tax_postings`), balanced, closed-period checked. Doc: Financiero `docs/es/industria-comercio-ams.md`.
 
 ## Tests
 
-Written or updated, **not run locally** (run them first when resuming, one suite at a time):
+Written or updated, **not run locally** (run them first when resuming, one suite at a time; migrate the testing database first):
 
 ```
-vendor/bin/sail artisan test --compact tests/Office/Unit/IcaTax tests/Office/Feature/IcaTax \
-  tests/Office/Feature/TreasuryLedgerTest.php tests/Office/Unit/ImputationAllocatorTest.php \
+vendor/bin/sail artisan test --compact tests/Office/Unit/IcaTax tests/Office/Feature/IcaTax tests/Counter/Feature \
+  tests/Office/Feature/Api/Ecollect tests/Office/Feature/TreasuryLedgerTest.php tests/Office/Unit/ImputationAllocatorTest.php \
   tests/Office/Feature/Audit/AuditCoverageTest.php tests/Office/Feature/Authorization \
   tests/Office/Feature/Navigation tests/Office/Feature/Parties
 ```
 
-- `IcaDeclarationEngineTest` (unit), `IcaFilingTest` (services, ledger, postings), `IcaTaxpayerRegistrationTest` (party writes and lookup), `IcaStaffFilingControllerTest` (pages end to end), `IcaTaxFlagsOffTest` (flag off: 404s, no navigation, no writes, no Financiero calls).
+- Pass 1: `IcaDeclarationEngineTest` (unit), `IcaFilingTest`, `IcaTaxpayerRegistrationTest`, `IcaStaffFilingControllerTest`, `IcaTaxFlagsOffTest`.
+- Pass 2:
+  - `IcaWithholdingReturnTest` (unit) and `IcaWithholdingAndSimpleTest` (F).
+  - `MigrateDfuIcaTaxCommandTest` (G, against a sqlite source).
+  - `IcaEcollectSlipTest`, plus `PaymentNotificationTest`, which now turns `ica-tax` off for its Financiero-liquidation cases.
+  - `tests/Counter/Feature/IcaTax/IcaTaxPortalTest` (portal end to end, IDOR, access codes, signing, registration and review, verification).
+  - `IcaReportsAndDocumentsTest` (reports, PDFs in both looks).
+  - `AuthenticatedSessionControllerTest` and `RegisteredUserControllerTest` (throttle, Spanish message, password length).
+  - `AuditCoverageTest`, which excludes `AccessCode` and `DeclarationSignature`.
+  - `IcaTaxFlagsOffTest`, extended to the SIMPLE, portal-admin and report routes, every Counter ICA route, the Home flag and eCollect.
+- Cheap checks done in pass 2:
+  - `php -l` on every changed PHP file;
+  - pint;
+  - commitlint on every message;
+  - `vue-tsc`: no errors in any ICA file. The remaining errors are pre-existing legacy `pages_` files and `@/routes/site`.
 - Financiero: `tests/Unit/Modules/Tesoreria/IndustriaComercio/IcaTaxPostingEndpointTest.php`, green in CI.
-- AMS CI ("Tests", run 50841834443): `migrate --seed` passes with the ICA migration (an earlier run caught two index names over 64 characters, fixed in `fix(ica): name the two ICA indexes…`). It then stops at "Build frontend assets" on Wayfinder `@/routes/site/*` imports that CI does not generate, the same failure as on `feature/parties` and `feature/ideal10-oauth-sso`, so PHPUnit did not run in CI either. No ICA file is among the build errors.
+- AMS CI stops at "Build frontend assets" on the Wayfinder `@/routes/site/*` imports, as on the lower branches, so its PHPUnit step does not run there either.
 
 ## Judgment calls (no user available; revisit if wrong)
 
@@ -53,14 +111,46 @@ vendor/bin/sail artisan test --compact tests/Office/Unit/IcaTax tests/Office/Fea
 - Activating a concept stamps `financiero_account_confirmed_at` (staff confirm); an automatic check against Financiero's chart is left for pass 2.
 - The ecosystem "Resume here" block lives on branch #1 and was not edited from this branch.
 
-## Next (pass 2)
+Pass 2:
 
-1. Run the tests above and fix what fails; get both CIs green.
-2. **F:** withholding returns, self-withholding, SIMPLE; prefill lines 27, 28, 29 and 32.
-3. **G:** `dfu:ica-tax` (preflight, catalogs, registry, declarations, withholdings, payments, ledger; `--verify`).
-4. **H:** Counter portal (access requests, registration, guided and official-form filing, signing, slips and payment), plus eCollect and the cash desk reading AMS slips (`EcollectAgentIcaLookupService`, `PaymentNotificationController`, Financiero `app/Treasury/CashReceipt/*`).
-5. **I:** documents (declaration, slip with GS1-128, certificates, QR), reports, Financiero ICA screens retired, docs in English and Spanish.
-6. Open: accountant approval of the posting rules; whether the ecosystem doc should list branch #8's new tip.
+- **F.**
+  - Withholding returns are booked P11 (tax), sanction codes and P16 (interest), with no discount, and line 38 is rounded to the thousand. P11 has no budget line in Financiero's `PRESUPUESTO` map; check with the accountant.
+  - SIMPLE taxpayers are recorded as DIAN transfers and are never filed.
+  - Prefill fills only blank lines and flags lines that were edited.
+- **G.**
+  - Imported debt is frozen: interest stays as Financiero computed it.
+  - Financiero receipts become paid slips without a number (`legacy_receipt_id`).
+  - The ledger opens without Financiero postings (note `LEDGER_NOTE`).
+  - Filers who never registered are registered, with a warning.
+  - CIIU rates are valid from 2000.
+  - Concepts are installed from `LegacyIcaDefaults` only when none exist.
+  - Lines 22 and 24 are imported without a concept code.
+  - When a correction's `numcorreccion` does not match, the newest version is in force without `replaces_id`.
+- **H.**
+  - Representation comes only from an access code or an approved request.
+  - Signing is password re-entry, not a certificate.
+  - The Counter allows automatic calculation only.
+  - Counter slips expire at the end of the month.
+  - The access code is shown once, in the `office.info` flash.
+  - With `ica-tax` on, eCollect pays only AMS slips. Open Financiero liquidations no longer resolve, so pay them before turning the flag on, or import them with `dfu:ica-tax` first.
+- **I.**
+  - The slip barcode reuses `PropertyTaxBarcodeService::fromCodes` with the ICA service code (default `02`) and the slip number as the consecutive, so the eCollect barcode path resolves the slip.
+  - The reports are Inertia tables, not exports.
+  - Late payers checks at most 2000 returns per year; non-filers lists at most 5000.
+
+## Next
+
+1. Run the tests above, fix what fails, and get AMS CI past the frontend build.
+2. Get an accountant to approve the posting rules in `ContabilizacionIca`, including P11 without a budget line.
+3. **Not done:**
+   - Financiero's cash desk (`app/Treasury/CashReceipt/*`) does not look up AMS slips yet. A slip paid at the Financiero cash desk must be registered at the Office.
+   - Financiero's ICA screens are not retired.
+   - Certificates (paz y salvo ICA) are not built.
+   - The Counter has only the guided form; the official-form view is not built.
+   - The Counter has no e-mail verification.
+4. Fix the Office preview's CSRF token: use the XSRF cookie, as the Counter composable does.
+5. Run `dfu:ica-tax --dry-run --verify` on a copy of real data. Running it on live municipal data needs a separate yes.
+6. When restacking, consider moving `41079264` (Counter login throttle) down to the branch that owns the Counter.
 
 ## Working agreements
 
@@ -86,4 +176,4 @@ vendor/bin/sail artisan test --compact tests/Office/Unit/IcaTax tests/Office/Fea
 
 - The register reuses `parties` through `PartyWriter`; there is no separate taxpayer bridge.
 - Rate filters and caps are columns of `ica_tax_concept_rates` (`filters` JSON, `minimum_amount`, `maximum_amount`), not separate `concept_rate_filters`, `concept_caps` and `statutes` tables (statutes are a `statute_reference` text).
-- `party_representations`, `registration_requests`, `declaration_signatures`, `withholding_details`, `installments` and `simple_regime_transfers` are not created yet; they come with F and H as further incremental migrations.
+- Pass 2 adds `ica_tax_withholding_details`, `ica_tax_simple_regime_transfers`, `ica_tax_representations`, `ica_tax_access_codes`, `ica_tax_registration_requests` and `ica_tax_declaration_signatures`. Installments stay a column on the declaration and on the slip; there is no separate table.

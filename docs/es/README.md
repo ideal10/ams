@@ -20,6 +20,7 @@ Leer estos archivos en orden al incorporarse al proyecto:
 1. [Desarrollo Local](./desarrollo-local.md)
 1. [Nomenclatura](./nomenclatura.md)
 1. [Tesorería e Impuesto Predial](./tesoreria-impuesto-predial.md)
+1. [Tesorería: Industria y Comercio](./tesoreria-industria-comercio.md)
 1. [Despliegue](./despliegue.md)
 
 ## Documentación Adicional
